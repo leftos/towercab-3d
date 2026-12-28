@@ -4,7 +4,7 @@ Lessons met while building this airport's models. The facts are in the [dossier]
 
 The tower is complete and installed, and has been seen in the app by day, in low sun and at night, with terrain flattening on and off. It is the present tower; no plan to replace it is known.
 
-The old terminal and the new terminal are complete and installed too, and have been seen in the app in the same ways. What is still wrong with each stands under its "Still open".
+The old terminal, the new terminal, the Del Monte hangar and the Del Monte terminal are complete and installed too, and have been seen in the app in the same ways. What is still wrong with each stands under its "Still open". The four north hangars are not built yet; [their brief](briefs/kmry-hangars.md) is.
 
 ## Control tower
 
@@ -203,3 +203,161 @@ Built by `scripts/scenery/kmry/new_terminal.py`: about 4,500 triangles, 0.3 MB, 
 - **The decks lie up to 0.56 m under the brief's levels** at their far ends, the price of the two falls.
 - **The west end of the black box and the start of the west wall** stand about 1 m farther west in photo 154, 17 pixels in still 15. Only that photo shows them; check on the next NAIP photo.
 - **Place and wall ends are good to 2 to 4 m and 10 m.** Check them on the next NAIP photo, and finish the model from photos once the building opens.
+
+## Del Monte hangar
+
+Built by `scripts/scenery/kmry/del_monte_hangar.py`: about 2,200 triangles, 0.2 MB, 8 materials, 3 images. Sizes are in [its brief](briefs/kmry-hangars.md#del-monte-hangar), corrected where this build measured something else. The doors stand shut, as in October 2025.
+
+### How it is put together
+
+- **Walls, roof, front and door are one closed shape,** made face by face with `Shell`. No two walls meet end to end, so there is no joint to draw a line. Only the shed, the lamps and the rod are shapes of their own.
+- **A face with marks on it is cut by one triangulation,** `painted()`, which also holds the lines where the darkening at the ground changes. Cut afterwards, those lines left slivers with no area and the build stopped.
+- **Do not round the corners of a mark before that.** `split` rounds to five decimals. On a slanting edge that lies off the line by a hair, and the triangulation made slivers of it.
+- **Bars inside another shape end at 45 degrees,** top and foot. As level discs the rod's and the stem's ends failed the gate for hidden faces.
+
+### What the photos corrected
+
+- **The pylons carry a lattice, not two boxed crosses.** Between the two crosses stands one diamond. No dark line runs where the lower cross would have its top edge, in four frames. All lines run at 45 degrees and the arms are 0.55 m wide, not 0.9.
+- **The stepped band is sunk between two faces of one plane.** The strip at the building's corner runs from the ground to the top without a step.
+- **The east pylon is the west one mirrored, 0.15 m higher** and 0.17 m farther out, as its door head and wall top are.
+- **A street lamp's head stands on the east corner,** where the brief had a second flood lamp by symmetry.
+- **The lines under sunk edges are far darker than a shade of 0.85.** They have 0.34 to 0.49 of the wall's light. They are built at 0.60, the look guide's limit.
+- **Read a wall's chroma beside something known to be grey.** In the film of October 2025 the east wall measures C\* 7 to 13, and the concrete apron in the same frame 10.
+
+### Seen in the app
+
+- **The app's sun shines through the building into its own recesses.** Its shadows are those of aircraft only by default. The west jamb and the ends of the leaves, which look along the wall, drew pale upright lines on a front that has no sun all winter. Such faces are at tone 0.60 and 0.30 now.
+- **A threshold is painted as the door it stands under.** In a lighter paint it read as a pale sill 0.3 m high, which no film shows; the darkening at the ground then draws the dark foot line the film has.
+- **A vertex tone does not dim a reflection.** The floor's top, seen edge-on toward the sun, stayed a pale line of L\* 35 to 42 at tone 0.16 and of 34 to 37 at 0.06, and the ends of the leaves drew a pale hairline. Only the material's reflection takes them away: `door_grey` has reflection 0, the floor's top is painted with it at tone 0.30, and both lines are gone. The price is a door 3 L\* darker and a little less blue.
+- **Seen from the runway, the roof shows through the crown.** From 1 km, 15 m up and 15 degrees wide, five dashes 6 to 8 pixels long and one high stand on the crown, up to 16 L\* over it, and a broken pale line runs along the front's top. They stay in place when the camera moves 0.5 m.
+- **From 300 m, 5 and 40 m up, no dash shows, and from 3 km none can be picked out by eye.** **Accepted in the review.** The predictor says no rise of the roof under the front's measured top ends them: 96 pixels as built, 62 to 83 with a wedge behind the crown, 19 with the last 10 m of the whole roof rising 0.06 m. It also expects them from 300 m with the eye 14 m up, where no still was taken.
+- **A relief of 0.012 m on a wall the noon sun grazes swings 8 L\* from rib to rib** and beats at 3 pixels a rib. Check such a wall at noon from the cab, not in low sun. At 0.005 m the east wall swings 4.
+- **From the cab no edge draws a dash,** at 25 and 15 degrees with flattening on, and at 25 and 15 with it off.
+- **The ground is where the brief has it:** 16.15 m at the origin with flattening on and 17.40 with it off, and equal at five more points.
+- **The outline of OpenStreetMap is gone,** with flattening on and off, and both neighbours stand as before.
+
+| Part | L\* measured, C\* | Brief |
+|---|---|---|
+| Back wall, sun; low sun; dusk | 62, 6; 63, 5; 29, 2 | 58 to 65 |
+| Front, shade; its back from the cab, sun | 30, 10; 63, 18 | 24 to 31; 58 to 65 |
+| Door leaves, shade; its ribs and grooves; the dark lines | 22, 1; 24 and 16; 4 to 12 | 17 to 25 |
+| Door's floor, shade: front; top, seen edge-on | 13 to 14; 17 to 21 | no lighter than the leaves |
+| Box lamps, shade | 13 to 22 | under the wall's 30 |
+| Roof, sun; low sun; flattening off | 68; 55; 72 | 64 to 72, never over 80 |
+| Roof edge, sun; red lamp, sun | 38; 44 | 30 to 38; 30 to 45 |
+| Night: back wall; front's back; roof | 22, 6; 25, 16; 37 | under C\* 7 from the cab |
+| Night, darkening on: the same | 10, 6; 14, 14; 17 | 8 to 17 |
+| Night: flood lamp; box lamps | 79; 60 | under the lit OSM windows, 87 to 91 |
+
+- **The metal walls were changed once,** from `#C8B3A2` to `#C2B5A9`: the first measured C\* 9.6 at night from the cab.
+- **The leaves are 8 L\* under the front,** the far end of the photo's 2 to 8.
+
+### Measuring it
+
+- **The solved cameras hold at both ends.** At 2:52 the east corner falls 5 pixels from its place in the film, the crown 3 and the west corner 11; at 2:54 the west corner 7. Laid over the straightened frames, the lattice runs along the film's lines.
+- **Turn the photo, not the app's camera.** A stills plan has no roll. Straighten the frame, turn it by the solved roll about its middle, and lay the still over it.
+- **Half the lidar returns lie within 0.023 m of the roof,** and within 0.021 without its last 3 m before the front, which lie 0.08 m lower.
+- **A model hidden in one view of a stills plan stays hidden in all later ones.** Put that view last.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Ribs, colour and relief | `side_metal`, `door_grey` | Sixteen upright ribs, 0.30 m apart, on a tile 4.8 m wide and 40 m high. Lower half for walls, relief 0.005 m; upper half for the door, grooves at tone 0.65 and relief 0.012 m |
+| Lattice, relief alone | `front_tan` | The seven sunk fields of one pylon; the east one reads it mirrored |
+
+### For the terminal's runs
+
+- **The hangar's west edge stands at u 21.3 in the terminal's frame,** 0.7 m from its eave at 20.6. It runs from v -20.1 to 14.5, and its roof is 10.4 to 12.0 m over the hangar's zero, which lies 0.5 m higher.
+- **`front_tan` can be used as it is.** It measures what the table above says; at night it is C\* 16, so a wall the controller sees needs a paler one or an exception.
+- **Shade under eaves, in arches and beside balconies has to be painted:** the app's sun lights them through the roof.
+
+### Still open
+
+- **The shed's roof is 0.06 m higher than the lidar has it,** at the brief's figure.
+- **The back wall, the number of leaves and their depth** rest on no measured photo.
+
+## Del Monte terminal
+
+Built by `scripts/scenery/kmry/del_monte_terminal.py`: about 10,200 triangles, 0.4 MB, 10 materials, 5 images. Sizes are in [its brief](briefs/kmry-hangars.md#del-monte-terminal), corrected where this build measured something else.
+
+### How it is put together
+
+- **All roofs and walls are one closed shape, made by a boolean union.** Each roof is a slab whose top is the lowest of a few planes, each mass a block under the same planes. Blender's exact solver cuts the valleys, eaves and walls where they meet, so nothing lies hidden behind a wall and no two walls meet end to end.
+- **A face carries its paint through the union as a material slot.** Tone, tile coordinates, the darkening at the ground and the shade under the eaves are worked out afterwards, from where each face lies.
+- **Faces inside the building have a paint of their own, `INSIDE`,** and the build stops when one is left in sight. That found every hollow between two roofs.
+- **Check that each shape is closed before the union.** An open one does not fail: the solver keeps the faces it should take away.
+- **Two roofs of one sloped plane touch, and never overlap.** Overlapping, they left slivers. `SEAM` is that line for the slope behind, and the east wing's two roofs are cut along their hip and valley.
+- **Cut triangles, not hollow faces.** `bisect_plane` across a face with a notch joined the wrong corners and left open edges. `parted()` makes triangles first.
+- **Shade the cut shape in triangles.** A cut leaves a corner on the slanting edge of the face beside it, and `Shell` then filled in a triangle without area there, which opened the shape. `shaded()` ends with `triangulate`.
+- **A pit is one more step of the union,** a `DIFFERENCE`: the block's sides become the pit's sides and its foot the floor, each with its own paint. The plant's wells are made so.
+- **An end that is lit as a level face has to lean back.** The gate for normals refuses an upright face with an upward normal, so a cap's end leans 0.35 m a metre.
+- **Caps, lanterns, roof lights and the chimney are shapes of their own,** so the gates can count them. A cap's foot is a V and a lantern's lid hangs at its rim, since level faces there fail the gate for hidden levels.
+
+- **Panes are cells of the wall, and so are their frames and bars.** The films show dark timber round panes as light as the wall. `pane()` lays the timber first and one cell of glass for each pane on it, so only the glass reflects. It costs triangles, and no bar needs a picture.
+- **The glass picture has one column for each kind of light,** dark at the sill and lighter at the head. A pane carries its window's foot and head, so the fall runs over the whole window, and every leaf is lit or dark as a whole.
+- **A cut for a tone needs room at the corners.** The lines where the tiles change their shade left slivers beside the hips, whose texture direction was wrong. `cut` now lets a corner within 0.08 m take the line.
+
+### What the photos corrected
+
+- **Solve the cameras on both buildings at once.** Solved on the terminal alone they fitted its roofs within 6 pixels, yet put the hangar's back corner 55 pixels off and every wall behind the fronts 0.8 m too near. With the hangar's corners in the solution, the points used in both front frames fall within 4 pixels, each free to move by its own error and with one reading (the far eave corner at 2:54) left out. Corners as they stand in the file miss by 3 to 16.
+- **The middle has depth.** The brief had arches, gallery and glass nearly flush. The posts stand 0.5 m before the arches, and glass and gallery wall 1.05 m behind them, in one plane. **Measure depth from something whose place is known in the same frames.** Three frames 50 m apart put the arches anywhere from v 7.8 to 8.4, but always 2.4 m before the roof lights, whose place two aerial photos give. The slant from east to west is the cameras', since the roof lights show it too.
+- **The west side is in the film,** from 2:59 to 3:02, two seconds after the frames the brief used. A room stands out under the low roof there, with its door facing the ramp.
+- **The low roof has a hip at both ends.** The lidar's returns fall to the eave's height at v 11.9 and -0.8.
+- **The roof lights lie 0.75 m farther down the front slope.** Two aerial photos laid on the eaves agree, and so does the film.
+- **Look at both sides of a court.** The brief had one inner wall's windows; the frames taken from the other side showed the second wall's.
+- **Seventeen lanterns, not seven,** each 0.30 by 0.53 m. They show best on the walls seen at an angle.
+- **Eaves are 0.18 m thick,** as the brief has them: 0.18 to 0.22 on five eaves. Posts, chimney and lanterns were not as thick as it said.
+
+- **Lay the film on the wall's plane to read bars.** With the solved cameras each frame gives a flat picture of a wall at 100 pixels a metre. The wide windows have four leaves of two panes, three high, where the brief had six panes; the west windows are plain sheets, but for one of three.
+- **The panes are as light as the wall beside them,** L\* 37 and 35, from the bright apron and sky before them. At the brief's reflection of 2 they measured 15 in the app under a wall of 30; at 5 they measure 30. **Only those that face the open apron.** On the inner and west walls the film's glass is dark; there reflection 2 is right.
+- **The balcony's bars stand 0.104 m apart,** the same in three readings from two frames.
+
+### Seen in the app
+
+- **A pale line from a flat face is reflection, not paint.** The gallery's floor drew one from 300 m, 40 m up: L\* 47 between 14 and 19. With no reflection at all, in `tan_matt` tinted to the timber's colour, it measures 19 under a beam of 30. A darker tone alone had only taken it from 50 to 47.
+- **Give the same matt paint to walls seen along their length.** The wings' sides toward the arches and the east wing's outer side mirrored the sky and drew pale upright strips. In `tan_matt` the outer side measures 30, as the front does. Without the sky's blue the tan turns ochre, C\* 13 beside 10; a tint of 0.76, 0.80, 0.90 takes it back.
+- **Relief cannot draw barrels on a slope the sun runs along.** The channel's own tone has to: at 0.90 the north slopes swing 2.5 L\* seen from the ramp, at 0.70 5.5, at 0.60 7.3. From 173 m at 60 degrees they swing 2 at most; at 15 degrees 22, alike in two stills 0.5 m apart.
+- **Dark timber needs little reflection too.** `#4A4744` at full reflection measured L\* 21 in sun and turned blue at a flat angle. `#504C48` at 0.3 measures 19 in sun and 4 in shade.
+- **A tile picture seen flat blurs in both directions.** From the ramp the slopes are squeezed five times, and the renderer picks the smaller picture for both ways, so the barrels vanished. A picture of 256 by 64 pixels, fewer up the slope, keeps them in sight from the ramp, and from 173 m the roof is calm in two stills 0.5 m apart.
+- **Only a cap's crest is pale.** Lit as a level face all round, caps drew bands 0.25 m wide and 15 L\* over the tiles. The film has one thin pale line between two dark ones. The sides need a paint without reflection: at tone 0.60 in the tiles' own paint they still mirrored the sky, L\* 63. That paint needs a greyer tint as the walls do, or the caps draw an orange line round the roofs.
+- **A hip need not run into the corner of the eaves.** On the west wing it meets the eave of u -0.75 before the front one, and a cap ended by v alone hung before the timber as a ball. `hip_end()` stops at the first eave.
+- **A cap's foot has to go well under the tiles.** Upright, its lowest 4 cm drew a dark line along the ridge; flared and ending 1 mm under them, a dotted one. It ends 2 cm under them.
+- **From the cab only the south-west corner shows,** as the brief worked out, with flattening on and off. With night on, one lit window of the south wall is in sight.
+- **The hangar hides the terminal from bearing 137,** where the brief has the tiles judged from afar. They were judged from the same distance at u -62, v -162, which no building stands before.
+- **The ground is where the brief has it:** 15.26 m at the origin with flattening on and 17.09 with it off, and within 0.01 at four more points.
+- **The outline of OpenStreetMap is gone,** with flattening on and off.
+
+| Part | L\* measured, C\* | Brief |
+|---|---|---|
+| South wall, sun; front, shade | 62, 17; 28 to 30, 10 | 58 to 65; 24 to 31 |
+| Tiles, sun; from the air; north slopes from the ramp | 57, 18; 62, 22; 52, 12 | 50 to 64, C\* 20 to 30 |
+| Tiles in low sun, from the cab | 53, 17 | under 80 |
+| Timber, sun; shade | 19; 4 | 9 to 18; under 8 |
+| Wall behind the gallery; inside the arches | 22; 22, 9 | none |
+| Wings' inner sides, shade | 27, 9 | C\* 7 to 11 |
+| Beam under the gallery; the wall under it | 30; 26 | 30; 24 to 27 |
+| Ridge caps from the ramp: crest; sides and ends | 62; 44 | crest at most 3 pixels over 60 |
+| Balcony's middle | 16, 0 | 11 to 18, C\* under 6 |
+| Panes, front; south; east and west | 30; 32; 15 to 16 | 15 to 32 within 300 m; 12 to 20 |
+| Lanterns by day, sun; shade | 62; 29 | 55 to 65 |
+| Night: lanterns; lit panes; half lit | 69; 54; 37 | under the lit OSM windows, 87 to 89 |
+| Night: front; south wall from the cab; tiles | 24, 16; 25, 16; 28, 20 | 8 to 17 |
+| Night, darkening on: front; south wall from the cab; tiles | 13, 14; 14, 14; 16, 17 | 8 to 17 |
+| Unlit side panes at night, darkening off; on | 4; 2 | 2 to 12 |
+
+- **Loaded from a stills plan, without installing it.** A view's `prepare` imports `/utils/groundedModel.ts` and hands `addGroundedModel` the GLB as a data URL. Such stills run about 10 L\* darker in the shade than the installed model, whose fronts measured 28 to 30 without a change of paint: judge tones only after the install.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Tiles, colour and relief, 256 by 64 | `tile_clay` | Four rows of barrels by three courses; caps and tiled edges sit on the top of one barrel |
+| Glass, colour and light, 512 by 64 | `glass` | One column for each kind of light |
+| Rail, 256 by 16 | `rail` | Eight bars, tan between them, since nothing may be seen through |
+
+### Still open
+
+- **The far north-east eave tip** stands 16 pixels from its place at 2:56. The lidar has it where it is built.
+- **The south side** rests on no photo.
+- **Left out:** the lamp on an arm at the west wing's corner, downpipes, vents on the roofs, and the thin bars of the gallery's rail.

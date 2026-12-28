@@ -92,6 +92,14 @@ Each view stands alone: settings and weather go back to the start-up state befor
 The token reaches only the script and its dev server, never the browser, git, a log, the report or a picture. Any other child process that the script or the dev server starts takes its environment from `withoutIonToken` (`scripts/dev/childEnv.ts`).
 Source: scripts/dev/stills/shoot.ts; scripts/dev/stills/plan.ts; scripts/dev/childEnv.ts; scripts/dev/gate-with-ion-token.ps1. Seen: documented.
 
+### Trial a CesiumJS shader change from a stills plan
+<!-- rule: shader-trial-in-page scope: project -->
+
+A plan's `prepare` script can swap globe shader text through `globe._surfaceShaderSet` and read exact floats back with `floatBitsToUint`. A changed built-in function needs a changed source text too, or the cached shader is used.
+
+`isnan()` in a shader is compiled away on ANGLE D3D11; test the bits instead.
+Source: scripts/dev/stills/shoot.ts; ShaderSource.getCacheKey in @cesium/engine. Seen: 1.
+
 ### Compare builds with the compare script
 <!-- rule: compare-builds-script scope: project -->
 

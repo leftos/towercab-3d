@@ -319,17 +319,18 @@ From the dusk pair (M). NAIP of 2024 has the roof within 0.7 m of this.
 |---|---|---|---|
 | Hall, walls | u -22.6 to 23.5, v -23.7 to 22.9 | eaves **10.4 m** | L |
 | Roof, slope 1 to 6 | ridge along v -0.4 | **14.25 m** | L |
-| Rows of solar panels, south slope | v about -20.5, -17, -13, -10.5, -7.5 and -4 | 0.3 m above the roof | L, N |
+| Rows of solar panels, south slope | v about -20.5, -17, -13, -10.5, -7.5 and -4 | 0.3 m above the roof; 1.5 to 1.65 m wide (L) | L, N |
 | Door opening, front | v **-21.7 to 14.9** | head **8.55 m** | M |
 | Six door leaves | each 6.1 m wide; faces at u -21.75, -21.33, -20.90, -20.45, -19.98 and -19.5 from the north, 0.44 m apart | | L, M |
 | North wing | u 2 to 22.3, v 22.9 to 50.3 | roof falls from 7.3 to 3.95 m | L |
 | Its west part | u -5.5 to 2, v 22.9 to 30 | the same slope | L |
+| Recess under the west part | u -5.3 to 2.3, v 27.4 to 29.4, open to the north and the west | upper storey's foot 2.95 m | L, M |
 | South wing | u -4.3 to 23, v -31.2 to -23.7 | roof falls from 5.2 to 3.9 m | L |
 | Shed at the north-west corner | u -32.3 to -25, v 14.9 to 22, gabled | ridge 4.37 m, eaves 3.4 m; a flat link 2.57 m high joins it to the front | L, M |
 | Ten skylights, both slopes | u -10.9, 4.7 and 19.5 at 17 m from the ridge, u -2.3 and 12.4 at 5.4 m; 0.9 by 2.6 m | flush | N |
 
-- **High windows**: small ones, each under a flat awning at 9.35 m that stands out about 1.2 m. On the north wall at u -12.3, -6, 0.5, 7 and 13.3; the south wall alike; on the back wall at v -16.5, -9.5, 8.5 and 16.5 (L; the windows F).
-- **North wing**: a deep ribbed grey band over a glass shopfront at its north end, with an overhang. A bakery is in it. It was added in 2017 ([layout plan report](https://sonomacountyairport.org/wp-content/uploads/STS-ALP-REPORT-FULL-DOCUMENT.pdf)).
+- **High windows**: small ones, each under a flat awning at 9.35 m that is 3.25 m wide and stands out about 1.2 m. On the north wall at u -12.3, -6, 0.5, 7 and 13.3; the south wall alike; on the back wall at v -16.5, -9.5, 8.5 and 16.5 (L; the windows F).
+- **North wing**: a deep ribbed grey band over a glass shopfront at its north end, with an overhang. The upper storey of its west part stands out over a glazed ground floor with a door, partly behind a bush. A bakery is in it. It was added in 2017 ([layout plan report](https://sonomacountyairport.org/wp-content/uploads/STS-ALP-REPORT-FULL-DOCUMENT.pdf)).
 
 ### OpenStreetMap
 
@@ -343,12 +344,13 @@ From the dusk pair (M). NAIP of 2024 has the roof within 0.7 m of this.
 
 | Part | Measured | Build with (F) |
 |---|---|---|
-| Front and doors, ribbed metal, ribs 0.31 m apart | `#F1EACB` and `#F2EBCB` in low sun, 7 June 2026, where the tower's white reads `#F2EDDA`; `#AEB0AF` at noon, 6 July 2025 | pale cream `#D7D2C1` |
+| Front and doors, ribbed metal, ribs 0.31 m apart | `#F1EACB` and `#F2EBCB` in low sun, 7 June 2026, where the tower's white reads `#F2EDDA`; `#AEB0AF` at noon, 6 July 2025 | pale cream `#CBC7B9` |
 | North wall | greyer than the front, 6 July 2025 | the same cream |
 | Roof | white in NAIP 2024 and Sentinel-2 | white metal `#E4E5E3` |
 | North wing's band | mid grey, 6 July 2025 | `#7F858A` |
 | Inside, through open doors | almost black, December 2026 | doors shut |
 
+- The shed has the hall's ribs on its gable, and lines 0.31 m apart on its roof (walk of July 2025, 252 and 266 s).
 - Build it with the doors shut. The name and the emblem on the gable are a company's: leave them out.
 - No night view was found.
 
@@ -385,7 +387,7 @@ From the dusk pair (M). NAIP of 2024 has the roof within 0.7 m of this.
 | Height | 5.95 | 5.55 | 5.05 | 4.45 | 3.7 | 3.2 | 2.65 | 2.0 | 0 |
 
 - These heights are of the **old** sheets. The new ones lie on the same frame, and the drone photo fits the old curve within 0.25 m, except at the north foot of the east end.
-- The new sheets are deep ribs that run over the arch, **0.41 m apart** (M, drone photo, over 48 m of the south side). A narrow paler cap follows the ridge, and a blue strip about 0.35 m deep closes the edge at both ends (F).
+- The new sheets are deep ribs that run over the arch, **0.41 m apart** (M, drone photo, over 48 m of the south side). A narrow pale blue cap follows the ridge, and a blue strip about 0.35 m deep closes the edge at both ends (F).
 
 ### Trusses
 
@@ -397,9 +399,10 @@ From the dusk pair (M). NAIP of 2024 has the roof within 0.7 m of this.
 | Height | 0 | 1.33 | 3.33 | 4.78 | 5.72 | 6.58 | 7.47 | 8.09 | 8.65 | meets the ridge at 9.5 |
 
 - **The clear bends are at 16.8 and 14.8.** From there to the middle the chord is nearly straight.
-- From each lower point one upright and two slanting bars go up to the upper chord. Bars are about 0.1 m thick and the chords 0.15 to 0.2 m (F).
+- **A plate joins the bars at each lower point,** about 0.60 m along the chord and 0.28 m high, on the chord's outer side, seen as a dark knot in every photo (M). They are built at the points from 1.5 to 18.5, on both sides of every truss.
+- From each lower point one upright and two slanting bars go up to the upper chord. Bars are 0.06 to 0.09 m thick and the lower chords 0.09 to 0.10 m deep (M, CC001 and CC003).
 - Straight beams run the length of the hall on the trusses, about 1.5 m apart (M), with a double one at the ridge. Slanting tubes brace the trusses along the hall.
-- **The cameras of the drone photo and of the 2011 photo** are in the [brief](../briefs/ksts-hangars.md#stills), solved with the points of both end trusses. The drone, held to the position its photo carries, fits both ends; the near arch misses by at most 0.7 m, on one short piece.
+- **The cameras of the drone photo and of the 2011 photo** are in the [brief](../briefs/ksts-hangars.md#stills), solved with the points of both end trusses. The drone, held within 8 m of the position its photo carries, fits the trusses at both ends within 6 pixels, 0.1 m.
 
 ### OpenStreetMap
 
@@ -413,18 +416,18 @@ From the dusk pair (M). NAIP of 2024 has the roof within 0.7 m of this.
 
 | Part | Measured | Build with (F) |
 |---|---|---|
-| Shell outside | `#5987BB` clear sun from above, 2025; `#1D436B` dull light, 15 December 2025 | mid blue `#3F74A8` |
+| Shell outside | `#5987BB` clear sun from above, 2025; `#1D436B` dull light, 15 December 2025 | mid blue `#6A97CC`: in the app L\* 55, C\* 31 on the sunny flank, as in the photo |
 | Shell inside | `#A3A79D`, December 2025 | pale grey, almost white `#C3C5C6` |
-| Trusses | `#A0A59B` lit, `#53626F` in shade | galvanised grey `#9EA3A6` |
+| Trusses | `#A0A59B` lit, `#53626F` in shade | painted grey `#A9ADAF` |
 | Floor | `#918E89` outside it | grey concrete |
 
 - The blue is an accent. Match it on the screen as the art direction says, against the photos in sun.
-- At night: no source shows it lit. Two lamp boxes hang under the lower chord of each end truss, about 5.3 m either side of the ridge (M).
+- At night: no source shows it lit. Two lamp boxes stand on the lower chord of each end truss, 4.5 to 5.6 m either side of the ridge (M).
 
 ### What a controller would notice
 
 1. A blue curved back over the hangar rows, 383 m off. Its top is 1.4 degrees under the horizon.
-2. The west end faces the cab at a slant, so daylight shows through the arch. A closed shell would look wrong at once.
+2. The west end faces the cab at a slant, so trusses and the far inner side show in it. A closed shell would look wrong at once. Daylight through both ends is seen along the hall only, not from the cab.
 3. Rows of hangars stand in front: the lower part is probably hidden (I).
 
 ## Planned works

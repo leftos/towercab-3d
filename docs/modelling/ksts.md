@@ -1,8 +1,8 @@
 # KSTS: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksts.md), the sizes in the briefs of the [tower](briefs/ksts-tower.md) and the [terminal](briefs/ksts-terminal.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksts.md), the sizes in the briefs of the [tower](briefs/ksts-tower.md), the [terminal](briefs/ksts-terminal.md) and the [two hangars](briefs/ksts-hangars.md); what holds for every model is in [the guide](README.md).
 
-Tower and terminal are installed, and have been seen in the app by day, in low sun, at dusk and at night, with terrain flattening on and off.
+Tower, terminal and both hangars are installed, and have been seen in the app by day, in low sun, at dusk and at night, with terrain flattening on and off.
 
 ## Control tower
 
@@ -133,3 +133,179 @@ Built by `scripts/scenery/ksts/terminal.py`: 4,874 triangles, 0.36 MB, 12 materi
 - **The courtyard windows mirror the sky from the airfield,** where the film of July 2025 shows them dark.
 - **The airfield side at night is a guess,** and so are the dark bays: no photo shows them.
 - **When the walkway canopy stands,** look at the gate canopy, the low wall and the slat screens again.
+
+## Vine Jet hangar
+
+Built by `scripts/scenery/ksts/vine_jet_hangar.py`: 2,996 triangles, 0.19 MB, 11 materials, 3 images. The hall with its door takes 824 triangles, the north wing 762, shed and link 510, awnings and lamps 464, the solar rows 156, the south wing 148 and three posts 132. A build with its measures takes about 5 s.
+
+### Measuring the real hangar
+
+- **A part hidden in one frame shows in another.** The brief had a plain wall behind the bushes; the walk shows a recessed glass front with a door 16 seconds earlier, from farther off. Look at every frame of a walk before a part is called hidden.
+- **Ground returns under a roof show an open ground floor.** The lidar lies at the ground in to v 27.2 under a storey whose wall stands at v 29.4. A plan of the returns, coloured by height, shows it at a glance.
+- **Check a solved camera at the far end of the building.** Those of the views V2 and V3 fit the roof's corners within 3 pixels and miss the southern door leaf by 11 and 14. Solved again with all six leaves and the shed among their points, both fit everything within 6 pixels, so the leaves are right.
+- **The camera of view V4 missed the wing's far corner by 49 pixels.** Its points all lay to the right. With both road corners among them it fits within 5 pixels.
+
+  | Frame of the walk | Eye | Yaw, pitch, roll | Focal length |
+  |---|---|---|---|
+  | 252 s, V2 | -55.42, 87.34, 1.51 | -66.06, 1.03, -0.02 | 1754 |
+  | 266 s, V3 | -49.59, 68.85, 1.51 | -74.37, 1.27, -0.32 | 1714 |
+  | 280 s, V4 | -36.83, 59.93, 1.35 | -25.97, 1.12, -0.18 | 1760 |
+
+- **Lamps, awnings and posts were up to 1.3 m or two thirds off,** though every gate passed: lamps moved by 0.6 and 1.3 m, awnings 3.25 m wide and not 3.8, posts 0.12 m and not 0.20. The model's edges drawn over the photo at three to four times its size showed each one.
+- **The end returns of a small part give its width.** The awnings' outermost returns lie 3.2 to 3.5 m apart on the north side, and two photos give 3.1 and 3.2.
+- **The outline misses the solved photos by 0.8 to 4.2 pixels at twelve corners,** with the brief's own cameras.
+- **Half the lidar returns lie within 0.01 m of the hall's north slope and of the north wing's roof,** 0.03 m of the south slope with its solar rows, 0.01 m of the south wing and 0.02 m of the shed.
+- **The NAIP photo of 2024 bears out the plan.** The whole roof lies about 0.6 m to the back and 0.5 m to the road in it, as a roof 10 to 14 m high leans; less that, skylights and solar rows are within 0.5 m. The dark rows look about 1.1 m wide there; the lidar has them 1.5 to 1.65 m wide. A blurred photo gives a panel's place, not its width.
+- **Read a small part's tone as its share of the light of the wall beside it, in two frames.** Awnings came out at 0.21 to 0.26, not the 0.37 of the first paint, lamp boxes at 0.02 to 0.05 and the shed's corner strips at 0.05. The three had one grey in the brief.
+- **What is smooth and what is ribbed shows in the frame from farthest off.** At 236 s of the walk the west part's upper storey is ribbed only from the wing to u 0.75.
+
+### Building it
+
+- **Make a door part of the wall's own shape.** The front turns in at the jambs, runs along the head and over the floor to the leaves. Nothing lies hidden behind the front, and the floor needs no edge of its own.
+- **One plane for the head's underside is enough.** It climbs 0.10 m to the farthest leaf, so the nearer leaves meet it a little lower. Six planes would leave slivers 4 cm high between them.
+- **Let a soffit follow the roof's slope.** The wall then ends at one height below the roof everywhere, and soffits of eaves and gables meet at the corner without a gap. At the eaves they climb 0.09 to 0.13 m instead of 0.05.
+- **Slope the top of a post that ends inside a roof.** A level top 0.15 m behind the glass was found by `hidden_levels`; one that falls inward at 17 degrees is not.
+- **Undersides need steps too.** Posts and link end 0.03 m above the skirt's foot, or their undersides lie in one plane with the wing's.
+- **An awning with a lip is one shape,** its underside a U round the box: no faces in one plane, and the outline stays.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Relief tile, 4.93 m wide | `cream_ribbed`, `grey_ribbed` | Sixteen high ribs, with two low ones in each pan, as the close frame of the walk shows them; steepest slope 0.25 |
+| Pane sheet, colour | `shop_glass` | Five bays of three panes with half a frame round each |
+| Pane sheet, light | `shop_glass` | The same, two of its five bays at half, from head to foot; frames black |
+
+- **One sheet serves bays of 1.0 to 1.45 m and three sets of level bars.** Each pane of the wall shows one pane of the sheet, stretched over it, so frames come out 0.06 to 0.085 m wide. A bay that is cut in two keeps its picture, since the place on the sheet comes from the bay and not from the face.
+- **The recess glows at half without an image of its own:** it shows only the bays that are at half on the sheet.
+- **Ribs whose slopes cancel average to flat.** No stripe or false wave was seen at 300 m or 1 km.
+
+### Seen in the app
+
+- **Steps between door leaves do not show from the north or from the front.** They face south, and buildings cast no shadow by default: in the first stills the door could not be told from the wall. A dark line down each leaf's southern edge, leaves at 0.93 and soft shade under the head brought it back from the cab, at 300 m and at 1 km.
+- **Ground at the origin:** 35.36 m with terrain flattening on and 34.54 m with it off, as in the brief. No gap shows on any side either way, and nothing pale shows under the door.
+- **The satellite picture's own roof shows as a pale strip** 3 to 5 m wide before the door. It stays.
+- **Half-lit panes scattered over all rows read as a chessboard;** dim whole bays.
+- **A floor at a tenth of white draws a black line under a door 36 m wide,** seen to 1 km. The photo shows none.
+
+| Part, by day | L\* and C\* measured | Brief |
+|---|---|---|
+| Cream walls, sun | 66 to 69, C\* 4.4 to 5.0 | 60 to 68, 4 to 8 |
+| Cream walls, shade; front in raking sun | 34 to 35, C\* 1.4 to 1.8; 46 | 32 to 44 |
+| Hall roof, sunny and other slope; wing roofs | 72 and 63; 53 | 64 to 72; 50 to 58 |
+| Ribbed band, low sun; shade | 41, C\* 6; 23 to 26 | 32 to 42; 14 to 26 |
+| Smooth grey wall, low sun; shade | 44; 22 to 30 | 34 to 44 |
+| Shop glass from the cab; from the road | 10 to 12; 14 to 16 | 8 to 35 |
+| Frames of the shop glass from the cab | 45 | 42 to 52 |
+| Head's underside, and the wall over it (view V3) | 47; 52 | 47 to 54, at most 6 under the wall |
+| Floor before the door from the cab; its front from 300 m and 1 km | 30; 25 | 26 to 30; at least 24 |
+| Shed's roof and its lines from the cab, noon; low sun | 58 and 50; 48 and 40 | lines 4 to 10 under the sheet |
+| Solar rows | 19 | 14 to 26 |
+
+- **Cream, greys and the glass' foot were changed after stills:** cream and grey stood 2 to 4 L\* over their range in full sun. The cream was then made a little weaker for the night, where the leaves stood over C\* 7; its lightness did not move.
+- **An underside seen at a flat angle shows more sky than paint.** From tone 0.60 to 1.0 the head's underside rose by 4 L\* only and stayed 6 under the wall. A paler paint in the wall's tint gave 2 more; it is still slightly blue, where the photo has it cream.
+- **The darkening at the ground takes a low front with it.** A front 0.3 m high at tone 0.45 measured 22 from 300 m, at 0.55 it measures 25.
+- **Lines on a small roof can be strips of the roof itself:** 24 lines cost 288 triangles, no image and no relief. They read from the cab and make no dots at 1 km. At a flat angle, from 300 m or from beside the shed, they melt into a faint fine grain.
+- **In low sun the front stands 7 L\* over the lightest OSM wall that faces the same way.** No roof passes L\* 72.
+- **At night the cream walls measure L\* 27 with night darkening off and 13 with it on,** C\* 5.4 to 5.8, the leaves 5.9 to 6.0; the roof 38 and 17, the grey band 10 and 4. Lit panes measure 58 at most, those of the nearest OSM building 64 to 92.
+- **Dusk is short.** At the end of December the glass glows at 17:00 already, under a black sky.
+
+### Still open
+
+- **The recess is partly a guess:** its uprights are good to 0.3 m, and what stands west of u -1.2 is hidden by the bush.
+- **The cream is still slightly warm at night,** under the guide's limit.
+- **The hall's roof is plain;** no view from the ground shows lines on it.
+- **The solar rows are closed blocks,** heavier than the real panels. They show from the air only.
+- **The shed's pale roof edge breaks into dots at 3 km,** zoomed to 15 degrees.
+- **The night is a guess:** no photo shows it.
+
+## Butler Hangar
+
+Built by `scripts/scenery/ksts/butler_hangar.py` and installed: 16,752 triangles, 0.88 MB, 7 materials, 2 images. The nine trusses take 9,612 triangles, their plates 1,728, the shell with its edge strips 2,488, the purlins 1,920, the struts 768, the floor 188 and the lamps 48.
+
+### Measuring the real hangar
+
+- **Two of three cameras were wrong at one end.** B2 fits both. B3 missed the nearest truss by up to 106 pixels, B4 the far truss by up to 40 on its north side. Solved again with nodes of both ends, B3 is within 38 and B4 within 17 at every node.
+- **The table of the lower chord holds.** All three photos solved together, with the nodes left free, move none by more than 0.13 m.
+- **Lamps stand on the chord, not under it,** and lie up to 0.9 m from where the brief had them. Three photos show it at four to eight times their size.
+- **Struts meet in the middle of the bay.** From inside, the strut that leans away from the camera is foreshortened to a stub and looks like a bracket. A ray through its head to the purlin's plane gave the place.
+- **Half the lidar returns lie within 0.012 m of the outer skin's curve,** nine in ten within 0.034 m.
+- **The photos put the blue edge about 0.15 m lower than the lidar,** in 2011 and in 2025 alike. The lidar's number is built.
+- **Measure a bar's width in photo and model with the same camera, at half height, before the shape is accepted.** The brief's lower chord was 0.18 m deep and its bars 0.11 m square. In the drone photo's camera the model's chord was 12 pixels wide and the photo's 6, its bars 7 to 9 and the photo's 3 to 6. Every gate had passed, since gates compare with the brief.
+- **The best picture of the steel is CC003 of the Press Democrat,** a close view of the south-east corner: strip, bars, plates, struts and foot.
+
+### Building it
+
+- **Put the edge strip into the shell's own skin.** Before each end the lining runs down to the strip's lower edge over 0.60 m. The brief's lining behind an upright strip would be a level face hidden 0.10 m behind an outer wall.
+- **End purlins 0.65 m before the edge.** Carried on to 0.15 m, as in the first brief, their level undersides lie hidden behind the strip.
+- **End the bars of a node beside each other,** 0.15 m apart along the lower chord and 0.10 along the upper one, as on the real plates. Aimed at one point their sides lie in one plane outside the chord.
+- **End them at different depths too.** Inside the chord neighbouring ends are almost parallel, and `flicker` found 50 pairs within 0.02 m.
+- **Give a plate a thickness between that of bar and chord.** At 0.14 m its faces stand 0.03 m off both. A ray that has to meet the chord then goes up beside the plate.
+- **A plate at a bend that opens upward stands farther out.** Real plates sit on the chord's side toward the roof and never pass its lower edge. At point 1 the chord bends up on both sides, so the plate's ends came out under it until its middle stood 0.151 m over the point, not 0.109. No other gate saw it; one now casts a ray at each end.
+- **Fit a smooth curve to the profile, not a line through every point.** The table is rounded to 0.05 m at the bend. A line through all points changes its radius there between 5 and 144 m; a fit within 0.02 m keeps it even.
+- **Two bars that share one corner count as one shape.** Sixteen pairs of struts did, and the count gate showed it.
+- **Give a finished shape its tone afterward.** `light_inside` goes over the faces of a bar, a purlin or the floor and multiplies each corner by the tone for its place and its normal. No builder has to know about light, and `chain` keeps its darkening at the ground.
+
+### The light inside
+
+- **The app lights an upward face from the sky even in shadow.** With building shadows on, the floor's middle measures L\* 18, where the brief had worked out 5 or 6. Work such a tone out from one still, not from the factors of upright walls.
+- **The sunny row went down once,** from 0.37 and 0.27 to 0.29 and 0.20 at 6 and 12 m. Floor and north side fell from L\* 31 and 32 to 26.
+- **Deep steel is darker than the lining in every photo; only the first two trusses stand out light.** At the lining's own tone of 0.62 it stood 7 to 8 L\* over the lining from the cab, at 0.37 it was 1 to 2.5 under it, and at 0.29 it is 3 to 5 under it. The eighth truss is as light as the lining, since the east end lights it.
+- **A kerb that slopes away from the sun is no sunny face,** though it looks up. Counted as one it drew a black band along the south wall. The tone now takes the lean to the north off the lean upward.
+
+### Lines through the blue
+
+The app draws a face through a skin that stands close before it, most of all one seen edge-on. Four kinds showed, and each was found by casting the pixels that stand out back onto the skin, which gives their height.
+
+| What showed | From | What removed it |
+|---|---|---|
+| The underside of the lowest purlin, at right angles to the lining: a line over half the length | 1 km south at 25 degrees; 300 m on bearings 220 and 309, 40 m up | A level underside, wider at the lining. Nobody above it can see it then |
+| The kerb along the wall, climbing by 10 degrees, its edge 0.03 m behind the blue: a row of dashes | 300 m on bearings 220 and 309, 40 m up | 24 degrees, and the edge 0.08 m behind |
+| The nearly level bars to fork G: single dots, up to 8 L\* | 1 km north | Their outer ends 0.10 m farther in. With 0.05 m three were left |
+| The sides toward the foot of purlins 12 and 13, 0.3 m behind the blue at \|v\| 17 and 18: single dots, 4.3 L\* at tone 0.29 and 3.0 at 0.62 | The cab at 60 degrees | Tone 0.90 on those sides, which nobody sees: 1.8 |
+
+- **What shows through is not always the nearest face.** The purlins' backs lie closer to the blue than their sides, and a lighter tone there changed no pixel. List every face that a dot's ray meets within a metre, and change one at a time.
+- **A hidden face can be as light as it likes.** Where a dot cannot be moved, bring the tone of the face behind it near the skin's own.
+- **The angle that counts is the one across the wall.** On bearing 309 the camera looks down at 8 degrees, but at 12 in the plane at right angles to the ridge. That is why a slope of 10 degrees was not enough.
+- **`hidden_levels` finds only faces within 8 degrees of level.** The purlin's underside leaned by 22 and drew the longest line of all.
+- **A level underside can be left where it cannot be seen from above.** `LEVELS_LEFT` names it. Turned 9 degrees farther it was seen from the cab through the opening, as pale dashes in the dark hall.
+- **What is left:** hairlines of a few pixels at the trusses, 3 to 7 L\*, from straight north at 300 m and 1 km, where one looks along the upper chords' sides; and short faint dashes over purlins from straight above. From the cab nothing on the blue stands out by more than 1.8 L\*. By the look guide's rule for hidden level faces the floor's north edge and the lining under the crown would show through at 60 degrees; nothing of them shows in the stills.
+
+### Seen in the app
+
+- **Ground at the origin:** 35.71 m with terrain flattening on, 35.71 with it off from the cab and 35.89 from above, as in the brief. No gap on any side.
+- **Trusses hold their tone.** Moved by 0.5 and 1 m, the field of trusses from the cab changes by 0.6 and 1.0 L\* a pixel on average and by 0.02 as a whole.
+- **Daylight through the arch shows from the lane, not from the cab.** Of 30,732 lines of sight from the cab through the west opening none leaves by the east one.
+- **A dark strip lies before the east end,** L\* 18 to 20 from u 27 to 30. It is a shadow in the satellite picture. The floor's ramp in front of it measures 44 to 48, the floor inside 48; the upright front it replaces measured 26.
+- **The hangar rows in front hide the lower part of the opening,** as the brief has it. The satellite picture's old roof shows as a pale strip before the west end.
+
+| Part | L\* and C\* measured | Brief |
+|---|---|---|
+| Blue: crown; flank in the noon sun; flank in shade | 48 to 50, C\* 23 to 27; 55, C\* 31; 27 to 28, C\* 24 | 40 to 56, C\* 26 to 36; shade 16 to 30 |
+| Lining deep inside: crown, north, south | 27, 26, 22 | 14 to 30 |
+| Steel of trusses 3 to 7 before the south lining; the lining there | 17 to 19; 22 | 3 to 6 darker |
+| End truss; the hall behind it | 38; 24 | at least 8 lighter |
+| Ridge line; the blue beside it | 55 to 58, C\* 26 to 29; 44 to 50, C\* 26 to 30 | 7 to 13 lighter |
+| Floor: middle; 3 m in; edge | 26 to 28; 36; 47 | 14 to 30; edge 42 to 52 |
+| The same floor with building shadows on | 18; 25; 47 | darker |
+| Blue at night, darkening off and on | 20 to 21, C\* 19 to 21; 12, C\* 15 | on: 6 to 12, C\* under 16 |
+| Hall at night, darkening off and on | 14; 5 | dark, nothing glows |
+
+- **The sunny flank is as light as in the photo,** L\* 55 and C\* 31 against 55 and 32. The brief had asked for less, 40 to 50; darker paint would have dimmed the shaded flank, which is the side the controller sees.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Relief tile | `blue_ribbed`, `lining` | Sixteen ribs in 6.56 m, slope 0.25; they run over the arch |
+| Colour tile | `blue_ribbed` | White with a line 0.06 m wide at 0.80 in the trough beside each rib |
+
+- Picture u runs along the hall and v along the arch, so that the tangent is the same everywhere.
+- From the cab at 15 degrees the ribs show as fine lines on the flank and fade on the crown; at 60 degrees they are gone. No false stripes at 300 m or 1 km.
+
+### Still open
+
+- **The end bays' crossed rods under the roof are missing,** and so are the short plates between the two ridge purlins.
+- **The feet may stand 0.2 to 0.4 m farther out.** Two photos ask for it at the lowest node; the skin leaves no room for it.
+- **Bars are square boxes.** The real ones are angle irons, and the struts round or paired.
+- **That it is dark at night is a guess:** its four lamps are proved, but no photo shows them lit.

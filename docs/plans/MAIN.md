@@ -14,21 +14,11 @@
   - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
   - [ ] TC3D-542 Model KOAK scenery: control tower and key buildings · release vNext
     - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
+      - [ ] TC3D-742 Model KOAK: hangar B on its own, and the number 8 on hangar A · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
-  - [ ] TC3D-545 Model KRNO scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-691 Model KRNO: main terminal · release vNext
-    - [ ] TC3D-692 Model KRNO: Concourses B and C · release vNext
-    - [ ] TC3D-693 Model KRNO: Grand Sierra hotel tower · release vNext
   - [ ] TC3D-546 Model KMRY scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-676 Model KMRY: new terminal as a closed shell · release vNext
-    - [ ] TC3D-677 Model KMRY: Del Monte Aviation terminal and hangar · release vNext
     - [ ] TC3D-678 Model KMRY: four north-side hangars · release vNext
-  - [ ] TC3D-547 Model KSTS scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-681 Model KSTS: Butler Hangar · release vNext
-    - [ ] TC3D-682 Model KSTS: Vine Jet hangar beside the terminal · release vNext
-  - [ ] TC3D-548 Model KAPC scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-695 Model KAPC: Skyservice terminal and hangar · release vNext
-    - [ ] TC3D-696 Model KAPC: Atlantic Aviation terminal and hangar · release vNext
+    - [ ] TC3D-739 Give KMRY's old terminal its red obstruction lamp, or note why not · release vNext+1
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
     - [ ] TC3D-697 Model KSFO: Harvey Milk Terminal 1 with Boarding Area B · release vNext
     - [ ] TC3D-699 Model KSFO: Terminal 2 with Boarding Area D · release vNext
@@ -45,7 +35,6 @@
 - [ ] TC3D-668 Make KOAK's run-up enclosure rebuild with the colours it has now
 - [ ] TC3D-673 Add KMRY's newer north-east hangars and fire station
 - [ ] TC3D-709 Merge the OAK tower cab mod into the official KOAK scenery · release vNext
-  - [ ] TC3D-719 Build the KOAK cab from DN's model · release vNext
   - [ ] TC3D-720 Drop the tower mod type and name old tower mods under Errors · release vNext
   - [ ] TC3D-721 Move a scenery package's cab with the Reposition tool · release vNext
   - [ ] TC3D-722 Guide, examples and credit for scenery packages with a cab · release vNext
@@ -54,6 +43,7 @@
 - [ ] TC3D-713 Keep a script that measures a lidar cut for a building dossier
 - [ ] TC3D-715 Bring in DN's tower cabs for KSFO, KSJC, KSMF, KLAX and KMRY · release vNext
 - [ ] TC3D-724 Archive the old KOAK tower mod repo with a pointer to the built-in cab · release vNext+1
+- [ ] TC3D-744 Reposition: keep the camera and the cab steady at save and cancel · release vNext+1
 
 ## Babylon to Cesium migration
 
@@ -307,6 +297,8 @@
 - [ ] TC3D-714 Split or map the oversized timeline, MSFS, vNAS and Jeppesen files agents re-read
 - [ ] TC3D-735 Let Biome check the tests folder · release vNext+1
 - [ ] TC3D-736 Clear a stale Vite lock before a stills run · release vNext+1
+- [ ] TC3D-737 Stop tests from pinning the exact wording of sentences people read
+- [ ] TC3D-743 Lint and format the tests folder with Biome
 
 ## Dependency updates
 
@@ -377,9 +369,10 @@
 - [ ] TC3D-640 Stop an airport flight from overwriting the view of an airport picked during it · release vNext+1
 - [ ] TC3D-657 Drop runway ends that lie far from their own airport from the bundled data
 - [ ] TC3D-660 Review the app's own words for the habits of LLM prose
-- [ ] TC3D-672 Stop the ground turning noisy yellow just before sunset with night darkening on
 - [ ] TC3D-706 Move KRNO's built-in tower position to the tower in use · release vNext+1
 - [ ] TC3D-708 Stop map buildings hanging in the air on slopes beside a flattened airport · release vNext+1
+- [ ] TC3D-738 Close the hole in the flattened ground on KMRY's north side · release vNext+1
+- [ ] TC3D-741 Find what draws a faint grey mark in the view from Napa's tower cab · release vNext+1
 
 ## Design files
 
@@ -388,7 +381,7 @@
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, Cinematic camera
-- [custom-scenery.md](custom-scenery.md) — TC3D-461, TC3D-469, TC3D-470, TC3D-515, TC3D-542, TC3D-543, TC3D-545, TC3D-546, TC3D-547, TC3D-548, TC3D-549, TC3D-634, Custom scenery
+- [custom-scenery.md](custom-scenery.md) — TC3D-461, TC3D-469, TC3D-470, TC3D-515, TC3D-542, TC3D-543, TC3D-546, TC3D-549, TC3D-634, Custom scenery
 - [macos-release.md](macos-release.md) — TC3D-671
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras

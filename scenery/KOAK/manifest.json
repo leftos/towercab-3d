@@ -51,6 +51,34 @@
       ]
     },
     {
+      "id": "north-field-hangar-a",
+      "modelFile": "north-field-hangar.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.735334,
+        "lon": -122.216664,
+        "height": 0,
+        "rotation": 56.8
+      },
+      "replaces": [
+        "way/244726085"
+      ]
+    },
+    {
+      "id": "north-field-hangar-b",
+      "modelFile": "north-field-hangar.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.73411,
+        "lon": -122.215655,
+        "height": 0,
+        "rotation": 56.8
+      },
+      "replaces": [
+        "way/244726086"
+      ]
+    },
+    {
       "id": "run-up-enclosure",
       "modelFile": "run-up-enclosure.glb",
       "scale": 1,

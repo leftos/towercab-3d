@@ -199,6 +199,7 @@ The June 2026 film is under an overcast sky. The white parts of the trailer besi
 - **The published 40,000 sq ft ([MP Drafting](https://mpdrafting.com/insights/skyservice-napa-hangar-aep-span-metal-panel-shop-drawings/)) is a square of 61 m,** and seven photos solved together give 61.1 m along the front, within 0.9 m. The terminal's table below was measured before that, up to 3 m off along v; the [brief](../briefs/kapc-hangars.md#terminal) has its sizes again.
 - The roof is one low gable, 2.5 degrees, with a pale ridge cap and no plant on it. It projects very little over the walls.
 - **Each leaf stands about 0.4 m behind its outer neighbour,** which shows as a dark upright line at each joint (M).
+- **A nearly black band about 0.45 m high lies under the door's head,** L\* 4 to 15 beside leaves of 37 (M, drafter's photo). The head's underside is black.
 - The wall is ribbed metal. The panels run level by the drafter's text, but every photo shows upright ribs on the hangar (F). The photos win.
 - **Road side** (u 29.6): a plain dark wall, seen from the air only. Four windows, 1.55 m wide, stand in a row in the middle, h 5.2 to 7.2 m, as a photo of the inside confirms, and there is a sign near its north-west end.
 - **South side** (v -29.8): plain and dark in the January 2026 clip, no openings seen (F).
@@ -222,6 +223,8 @@ Two storeys in two parts: a tall pale block beside the hangar, and a lower dark 
 
 - The block stands **6.3 m proud** of the hangar's door front. Its south face, 6.3 m wide, meets the hangar wall at v 28.2.
 - The wing's ramp wall is in one plane with the block's.
+- **The block's road end steps back** from u -4.3 to -8.0 at v 37.5. Two windows, one over the other, stand in its road wall (M, helicopter film, two frames).
+- The outside stair is black.
 - There is a thin aerial mast on the block, about 2.5 m high (F).
 
 ### Windows of the terminal
@@ -237,6 +240,8 @@ Two storeys in two parts: a tall pale block beside the hangar, and a lower dark 
 | Block, south side | one window below it | 1.3 to 3.1 m | M |
 | Wing, outer side (v 48.9) | five narrow windows upstairs, 1.8 to 2.1 m wide, from u -34.7, -30.2, -26.6, -22.6 and -16.9 | 4.4 to 6.6 m | M |
 
+- **Bars** (M, both close photos): the wing's window wall upstairs has seven lights and a level bar 0.6 m under its head, its glass on the ground floor six, the block's eight and no level bar. The panes sit about 0.25 m behind the wall.
+- **In every photo the frames are nearly black and most panes paler than the wing's wall:** L\* 43 to 45 on 20 along the outer side (M).
 - Two brown downpipes run down the outer wall between those windows.
 - **The road side is seen only from the air.** Its windows, doors and the canopy's posts are UNCONFIRMED. The survey calls the canopy a "round entrance drum"; from above it is a curved canopy.
 
@@ -278,9 +283,11 @@ The makers' names come from [MP Drafting](https://mpdrafting.com/insights/skyser
 
 In the dusk film of December 2026:
 
-- the wide upstairs windows of both terminal parts glow **orange**, wall to wall;
-- the lamps on arms over the hangar doors are lit, warm white, and wash the wall under them;
-- the ground floor under the balcony is lit more weakly;
+- the wide upstairs windows of both terminal parts glow **orange**, wall to wall: L\* 55, hue 45 as filmed, about 50 corrected by the pale block;
+- **the lamps on arms over the hangar doors are the brightest points,** L\* 93 to 99, 0.75 m wide, nearly white, and wash the wall under them;
+- the low windows in the leaves show L\* 39 to 49;
+- the ground floor under the balcony is lit more weakly, L\* 28 to 31;
+- both windows on the block's south side are dark;
 - the hangar behind an open leaf is brightly lit, white.
 
 No obstruction light was seen, and the obstacle file has no record for the building.
@@ -322,7 +329,8 @@ No obstruction light was seen, and the obstacle file has no record for the build
 - **The hangar is 260 by 150 ft, 79.25 by 45.7 m**: that is exactly the published 39,000 sq ft. The films alone give a depth of 46.2 m, within 0.6 m. An earlier solution with fewer photos gave 43.2 m.
 - The published 3,100 sq ft of shops and offices are 13 percent under the 48.3 by 6.8 m of the row's outside walls.
 - The roof is one low gable, 3.6 degrees, with a pale ridge cap. The published 2,000 sq ft of solar panels were not seen on either roof in August 2026.
-- All walls are white upright ribbed metal. The shop row and the terminal stand on a base of split-faced concrete block, about 1.2 m high at the shops.
+- All walls are white upright ribbed metal. The shop row and the terminal stand on a base of split-faced concrete block, about 1.2 m high at the shops. The same block stands beside the hangar door at the front's south end, up to 3.05 m, 5.5 m under the door's head (M, the company's day photo). The dusk film of December 2026 shows the same stone at the north end.
+- **A tan-grey rail runs along the top of every door leaf,** 0.45 to 0.65 m high (M, both films). In the day photo it measures L\* 68 beside a leaf of 89.
 - **South side** (v -39.7): seen in no usable view. UNCONFIRMED.
 
 ### Terminal
@@ -389,14 +397,18 @@ A separate roof over the drive, in front of the entrance.
 | Window frames | | near black `#3A3C3E` |
 | Door surround and lobby ceiling | | brown timber `#8A5A3A` |
 
+- **Roof edges:** L\* 63 in sun beside a wall of 89 (day photo); 44 in shade beside 29 to 33 (October 2025); pale warm grey.
+- The paints in this table are first guesses. Those set in the app are in the [brief](../briefs/kapc-hangars.md#materials).
 - **Leave out the Atlantic signs and the "2100" on the hangar.**
 - [Atlantic's day photo](https://www.atlanticaviation.com/media/sq4b0jq2/02_apc_back_exterior_day.png) shows the ramp end of the terminal and the door front from close by. It carries no date.
 
 ### At night
 
-- Road side, from the [dusk photo](https://www.atlanticaviation.com/media/m52lbcko/01v2_apc_front_exterior_dusk.png): white lamps under the shop row's eave, evenly spaced; downlights in the canopy; white wall lamps between the terminal's window groups; the lobby glows warm white through all its glass.
-- The high hangar windows are lit, white and pale yellow.
+- Road side, from the [dusk photo](https://www.atlanticaviation.com/media/m52lbcko/01v2_apc_front_exterior_dusk.png): white lamps under the shop row's eave, evenly spaced; downlights in the canopy; white wall lamps between the terminal's window groups; the lobby glows near white through all its glass.
+- Two more lamps burn in the same photo: on the shop row's north end wall at u 26.4, 3.5 m high, and on the hangar's north wall at u 22, 3.6 m high (M).
+- The high hangar windows are lit, white and pale yellow. The three northern doors of the shop row show light.
 - Ramp side, from the [dusk film](https://www.youtube.com/watch?v=E3TFD5r_JII&t=630s): a row of four warm lamps over the hangar doors, about 9.35 m high and 18 m apart, at v 27.65, 10.2, -7.9 and -26.5 (M); two lamps on the terminal's end wall; an orange glow behind the main doors.
+- In the film of December 2026 the ramp windows are nearly dark and the board over the main door is the brightest glow. In the dusk photo the glass is near white with a faint green, hue 118 to 178, and not amber.
 - The very bright group of four lamps at the door's north-west jamb looks like a mobile floodlight. Leave it out.
 - No obstruction light was seen, and the obstacle file has no record for the building.
 

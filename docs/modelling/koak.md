@@ -1,8 +1,8 @@
 # KOAK: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/koak.md), the sizes in the briefs for [tower and enclosure](briefs/koak-tower-and-run-up-enclosure.md) for the [hangar](briefs/koak-maintenance-hangar.md) and for [Terminal 1](briefs/koak-terminal-1.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/koak.md), the sizes in the briefs for [tower and enclosure](briefs/koak-tower-and-run-up-enclosure.md) for the [hangar](briefs/koak-maintenance-hangar.md), for [Terminal 1](briefs/koak-terminal-1.md) and for the [North Field](briefs/koak-north-field.md); what holds for every model is in [the guide](README.md).
 
-All four models are complete and installed, and have been seen in the app. Tower and enclosure have the corrections their first look asked for: the camera's height, no hidden level faces, a dark floor under the enclosure's north-east cap, single lamps in a paler red.
+Tower, enclosure, maintenance hangar, Terminal 1 and the two North Field hangars are complete and installed, and have been seen in the app. Tower and enclosure have the corrections their first look asked for: the camera's height, no hidden level faces, a dark floor under the enclosure's north-east cap, single lamps in a paler red.
 
 ## Control tower
 
@@ -399,3 +399,106 @@ The panes stand in `tower.glb` twice, each time as a node of its own: `cab_glass
 - Seven of the eleven monitors that look at the eye are partly hidden from it, mostly by chairs; the note under gate 11 in `cab_measures.json` counts the rays. `monitor_016_info` is free.
 - The stands under a clock, a wind display and an amplifier are plain posts.
 - Two faint creases lie in the bottom of the sink, seen from half a metre only.
+
+## North Field hangars
+
+Built by `scripts/scenery/koak/north_field_hangar.py`: 8 materials and four images of 512 pixels. **One GLB stands twice,** as `north-field-hangar-a` and `north-field-hangar-b`; the script installs both entries.
+
+### Measuring the real hangars
+
+- **The model fits the lidar of both hangars.** Half the returns lie within 0.03 m of the large vaults, 0.04 m of the small vaults, the middle roof, the hoods and the lean-tos, and 0.05 m of the long walls. On hangar A the folded roof is within 0.06 m and the low roof on the road side within 0.04 m.
+- **Hangar B's own annexes do not fit, as the brief accepts:** half its returns lie within 0.22 m there, since the model has A's. Where the wedges stand, the real roofs are about 0.4 m lower.
+- **The solved cameras hold at both ends.** With the model's visible edges drawn over the three ground photos and the frame of the film, vaults, hoods, leaf joints, windows and lamps lie on the picture. Two places are off: the near corner of T4, by the 7 to 9 pixels the brief gives, and the far inner arch in T3, which the model draws about 5 pixels low. In T5 the annexes differ, since that photo shows hangar B.
+- **Measure a thin band in photo and model with one script, at half height.** The red band over the end walls was 1.6 and 2 times as thick in T5 and T4 as the brief's 0.12 m, and thicker still in the less sharp T3. It is now 0.22 m. The rims of the four inner arches are thinner than those over the hoods, 0.24 m against 0.40, on both hangars.
+- **The eaves of the large vaults stay at 0.33 m though the photos disagree:** 0.26 m in T5 and 0.35 in T4. Rims over the hoods, annex eaves and small vaults' eaves agree within half a pixel there.
+- **Measure a door against the leaf it stands in.** The small door in the north-west front came out 2.65 m high that way, not 2.2, though the photo's near corner is 8 pixels off.
+- **Look at a small opening in every picture of it.** The brief read the louvres as dark fields in a pale frame. At sixteen times its size the photo shows the opposite, a dark line round a pale field, and the newer film shows both louvres darker than their arch.
+
+### Building it
+
+- **Mirror the points and let the shell turn the faces.** `Part` takes |u| and |v| and a rough outward direction, and `Shell.add` in `common/shell.py` orders the corners by it. No face came out inside out, and one function builds all four vaults.
+- **Draw a vault's front back under the hood.** The deepest door leaves stand 2 cm behind the plane of the arch's wall. The arch therefore ends inside the hood, and the wall under it stands 0.55 m farther in.
+- **End the hood's top along the line where it meets the vault.** In plan that edge runs on a slant, from |u| 5.86 to 5.48. Behind it the hood's body falls away inward at 57 degrees, so nothing hidden there is seen edge-on.
+- **Build neighbouring annexes as strips of one shape.** `Annex` compares the roofs' sections on both sides of a joint and closes what differs. The lines to compare are both tops and both undersides: with the tops alone, one eave that crossed the roof of the next left two open edges.
+- **Give a step of a few centimetres between two roofs no red edge.** A sliver 3 cm high in `trim_red` drew a dark dash 8 pixels long from 60 m.
+- **Take the height of an eave from the arc, not from the table.** The arc ends at 9.997 m where the table says 10.0, and two shapes' corners weld within 0.1 mm only.
+- **Bring a lamp's back into what carries it.** By the brief's sizes the boxes hang 5 cm before the fascia. Their backs now end 2 cm inside it.
+
+### Dashes
+
+- **Gate 3 finds more places than show.** It counts every upward face whose hidden edge lies 0.15 to 6 m behind what covers it. A roof that ends 3 cm inside a wall lies up to 0.13 m behind it along a slanting line of sight, so nearer ones are left out.
+- **What stays is named in `DASHES_LEFT`:** the folded roof's slopes behind one another, the outer ends of the wedges, and the corners where hood and large vaults meet. A copy of the app's sampling (four samples to a pixel, the depth from its middle) found no mark there in another paint, and stills from the app show none, from the cab at 60 and 15 degrees with flattening on and off, from 300 m and from 1 km.
+- **A small level top far behind a hood counts too.** The lamps' tops were such faces for the cab. They now fall outward by 4 cm.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Ribs, relief | `wall_white` | Sixteen upright ribs on 4.88 m, slope 0.18, each begun at mid-height so that they average to flat |
+| Ribs, colour | `wall_white` | The same ribs, groove at 0.84 of the crest, on the sheets below |
+| Sheets, colour | `roof_white` | Five sheets on the same 4.88 m, at most 1.5 L\* apart |
+| Windows, colour | `glass` | Four kinds of window with frame, rail and small panes, a quarter of the picture each |
+
+- **Frames and bars are in the picture, not cells.** The frame is 0.08 m wide, and a cell of that width crawls. The four windows meet in their frames, so a shrunk picture mixes frame with frame.
+- **`dark_gap` has twice the light of the brief's colour,** so that tones up to 2.0 of it fit in the file. Louvre lines are at 0.5 of it, the small door at 0.65. Nothing else wears it.
+- **Small faces and undersides sit on one spot of the picture,** the crest of a rib (`on_spot`), where the relief is flat.
+
+### Seen in the app
+
+| Part | L\* measured, C\* | Brief |
+|---|---|---|
+| Walls in sun: from the cab; runway side from the air | 60 to 61, 2; 65 | 60 to 73 |
+| Walls in shade; in low sun | 34 to 38, 4; 74 | 30 to 42 |
+| Ribs, swing from rib to rib: in shade; in sun close by; in sun from 300 m | 3.2 to 3.6; 7 to 9; 3.9 to 4.3, on end walls and inner arches 6 to 7 | the photos have 5 to 7 in shade |
+| Vaults in sun; in low sun; hood in sun | 69 to 72, 3; 54 to 65; 59 | 60 to 72; never over 80; 48 to 60 |
+| Red in sun; in shade | 30 to 33, C\* 35 to 37; 15 to 16, C\* 26 to 27 | 26 to 38, C\* 30 to 45; 9 to 18 |
+| North-west doors, nearest jamb: at 9:00, 13:00 and 16:06; at night | 26 on a wall of 38; 18 on 31 | the photo has 26 to 28 on 43 |
+| Night: walls, roofs, red door | 29, 35, 12.5; walls C\* under 1 | 31 to 36 |
+| Night, darkening on: the same | 12, 16, 6 | 11 to 17, under 18, 3 to 8 |
+| Night: lenses | 66, C\* 5 | under the lit OSM windows, 91 |
+
+- **The app's sun shines through the building,** since its shadows are those of aircraft only.
+- **Light a step in a front by the front's normal.** Lit from its own side it is pale when the front is dark and black at night. `Front.solid` gives steps and jambs that normal, with tone 0.30 in the south-east front and 0.55 in the north-west one, and they stay darker than their leaves at 9:00, 13:00, 16:06 and at night. A twentieth of the face's own direction stays in, since the gate on turned normals refuses a right angle.
+- **Relief alone vanishes in the shade.** Walls without direct sun swung 0.4 L\* from rib to rib where the photos have 5 to 7. Draw the groove in the colour too.
+- **Look for a band on every side before giving it to all.** Two photos of one corner put a red foot on the whole building.
+- **An underside takes the paint of the wall below it.** White over the red leaves drew a pale line along their heads.
+- **Red faces seen edge-on were paler than the shaded wall at reflection 1.** A step in the annex's eave measured L\* 45 with C\* 19. At 0.3 it has 35 and 30.
+- **Light a hidden wall as the wall beside it.** The back walls of the ends touch the lean-tos' walls in one edge, and in the shade that edge drew a pale upright line. The part behind the lean-to now has the end wall's normal and the ribbed wall's mean tone, 0.94, and the line is gone.
+- **A line thinner than half a pixel is better drawn wider and paler.** The seam between the two middle leaves, 0.05 m at tone 0.45, broke up from 1 km. At 0.10 m and 0.72 it takes away the same light and stays whole.
+- **The brief's white was too light beside the map's walls:** 70.4 on the runway side, where the lightest OSM wall facing that way has 58.5. `#D8D9D7` with the ribs in its colour measures 64.9, which is 6.4 over where 8 is allowed, and in low sun 74.2 beside 68.7.
+- **The louvres are 13 and 10 L\* under their arches on hangar A,** seen from the film's place, where the film has 17 and 11.
+- **The red lines do not crawl as a whole, and keep their tone.** From the cab at 60 degrees they are under half a pixel thick and break into single pixels. Two stills 0.5 m apart, tower hidden, rims and eaves only:
+
+| View | Line pixels | Median change, L\* | 95 percent under | Largest | Places over 6 |
+|---|---|---|---|---|---|
+| 60 degrees, flattening on | 165 | 0.9 to 1.1 | 4.2 to 4.6 | 7.9 | 0 to 2 % |
+| 60 degrees, flattening off | 198 | 1.1 to 1.3 | 4.7 to 5.5 | 10.1 | 3 % |
+| 15 degrees, flattening on | 1,364 | 0.0 | 1.5 | 4.7 | none |
+
+- **Hide the tower for such a pair.** Half a metre aside, a post of the cab covered half of hangar A. A plan's `prepare` can switch off `tower.glb`; it stays off in all later views, so put them last.
+- **The north end of the runway side needs no wedge.** Without it neither a patch nor a dash shows from the cab.
+- **Pale and dark lines on the ground along the walls are the satellite picture's.** With the models off it shows the real roof about 1 m outside the runway side and the hood of the north-west front, and the hood's shadow before the south-east doors.
+- **The drawn ground is where the brief has it:** -30.57 and -30.53 m at the origins with flattening on, -30.86 and -30.73 off, seen from the cab at 15 degrees.
+
+### Trying it
+
+- **Try a model in the app without installing it:** copy `scenery/KOAK` to a folder under `.tmp/routed/`, add GLB and entries there, and give the stills command `--env TC3D_SCENERY_DIR=<that folder>` before its `--`.
+- **From bearing 195 the control tower stands before hangar A** at 3 km. Use 207.
+
+### Still open
+
+- **The road-side wedge shows from the road** as a ramp on the northern lean-to's roof.
+
+### Measured
+
+| Part | Triangles |
+|---|---|
+| Large vaults | 2,024 |
+| Fronts with their doors | 1,620 |
+| Annexes and canopy | 1,276 |
+| Middle roof | 340 |
+| Lamps | 288 |
+| Small vaults | 240 |
+| **Whole model** | **5,788** |
+
+The GLB is 0.40 MB. Building and measuring take under half a minute on the builder.

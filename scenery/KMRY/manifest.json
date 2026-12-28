@@ -25,6 +25,34 @@
       ]
     },
     {
+      "id": "del-monte-hangar",
+      "modelFile": "del-monte-hangar.glb",
+      "scale": 1,
+      "position": {
+        "lat": 36.58844,
+        "lon": -121.853776,
+        "height": 0,
+        "rotation": 111.7
+      },
+      "replaces": [
+        "way/24403860"
+      ]
+    },
+    {
+      "id": "del-monte-terminal",
+      "modelFile": "del-monte-terminal.glb",
+      "scale": 1,
+      "position": {
+        "lat": 36.588642,
+        "lon": -121.854321,
+        "height": 0,
+        "rotation": 111.7
+      },
+      "replaces": [
+        "way/151681769"
+      ]
+    },
+    {
       "id": "new-terminal",
       "modelFile": "new-terminal.glb",
       "scale": 1,

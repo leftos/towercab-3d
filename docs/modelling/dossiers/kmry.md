@@ -334,14 +334,16 @@ Photos of 2 November 2026 unless named.
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
 | Walls | u -32.3 to 32.3, v -17.2 to 17.2 | | L |
-| Roof, a shallow gable with its ridge along v | ridge at u 0 | ridge **12.0 m**, sides 10.4 to 10.9 m | L |
-| Front wall's top line, following the roof | v 17.2 | 10.9 m at the corners | L, M |
-| Raised middle of it, with a quarter-round step at each end | u -6.2 to 7.5 | **12.4 m**; the step at 11.7 m | L, M |
-| Raised blocks at the corners | u 26.8 to 31.1 and -26.6 to -31.0 | 11.4 m | M |
-| Door opening | u -25.1 to 25.7 | 8.9 m | M |
+| Roof, a shallow gable with its ridge along v | ridge at u 0 | ridge **12.0 m**, sides 10.4 m west, 10.6 m east | L |
+| Front wall's top line, following the roof | v 17.2 | 10.5 m at the west corner, 10.7 m at the east | L, M |
+| Raised middle of it, with a quarter-round step at each end | u -6.4 to 6.6, the step out to -7.2 and 7.4 | **12.5 m**; the step at 11.9 m | L, M |
+| Raised blocks at the corners | u 26.9 to 31.1 and -26.7 to -31.0 | 11.35 m east, 11.15 m west | M |
+| Door opening | u -25.4 to 25.6 | 8.7 m west, 8.9 m east | M |
+| Shed at the east wall | u 32.4 to 37.3, v 11.7 to 15.8 | 3.4 m | L, N |
+| Red obstruction lamp on a rod | u 0, v 17 | 12.9 m | P, M |
 
-- **Doors**: about eight ribbed grey metal leaves, shut in the October film and open in July (F).
-- **Corner towers**: shallow relief lines, a stepped frame at the top and two tall crosses below, on both sides of the door (F).
+- **Doors**: eight ribbed grey metal leaves, shut in the October film and open in July. Grooves have about two thirds of the ribs' light, the joints are 0.23 to 0.25 m wide and dark, a dark line 0.2 to 0.25 m high runs under the head, and the leaves reach the apron without a sill (M).
+- **Corner towers**: on both sides of the door a stepped band at the top, sunk between the field over it and the pylon under it, and below it a lattice of two crosses with a diamond between them, all at 45 degrees (M, both film frames). The sunk band is a fifth darker than the fields beside it (M).
 - Sign: red letters and a square logo. **Leave them out.** A row of small lamps runs above them at 10.9 m.
 - Four rows of roof lights run along v (N).
 
@@ -351,16 +353,21 @@ Photos of 2 November 2026 unless named.
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
-| East wing, hipped roof | u 10.9 to 18.4, v -8 to 15.2; to u 20 south of v 8.5 | ridge **8.1 m** at u 14.7; eaves 6.65 m | L |
+| East wing, hipped roof | u 10.9 to 18.4, v -8 to 15.2; to u 20.6 south of v 8.4 | two ridges: 7.8 m at u 14.6 in the north, **8.2 m** at u 15.8 in the south; eaves 6.6 m | L |
 | West wing, hipped roof | u -9.2 to -1, v -1.5 to 15.2 | ridge 8.1 m at u -5; eaves 6.65 m | L |
 | Middle, sloped roof | u -1 to 10.9, v 0 to 9.8 | ridge 7.5 m at v 3.5; north eave 5.8 m | L, M |
 | South part, one storey | u -9 to 11, v -8 to 0; a porch to v -9.2 at u -4 to 3 | from 4.0 m at the eave up to about 5.4 m | L |
-| Low roof on the west side | u -10.3 to -9.2, v -1 to 12 | 3.7 m | L |
+| Low roof on the west side, hipped at both ends | u -10.4 to the wall, v -1.1 to 12 | 3.65 m at the eave | L, M |
 
 - **Wing fronts** (v 14.4): a wide window below, 1.6 to 3.0 m; above it glass doors to 6.1 m behind a balcony 1 m deep, its rail at 4.75 m and its foot at 3.35 m (M).
-- **Middle** (v 9.3): four round arches, 2.5 m wide, middles at u 10.4, 7.0, 3.65 and 0.35, tops at 3.15 m. Over them a dark timber gallery with four bays of windows, rail at 4.1 m (M).
-- Two rows of four roof lights on the middle roof; a brick chimney (N, M).
-- The south side shows in no ground photo.
+- **Middle**: four round arches, 2.5 m wide, middles at u 10.24, 7.03, 3.75 and 0.47, tops at 3.22 m, in a wall at v 8.35. Over them an open gallery with dark posts at v 8.85, a rail at 4.7 m and four bays of windows; dark boards close both ends of the gallery. Its back wall and the glass in the arches stand at v 7.30 (M, 0.2 m, three frames tied to the roof lights).
+- **West side** (M, the same film from 2:59 to 3:02): four upper windows; under the low roof a room 1.15 m before the wall, v -0.95 to 9.5, with two windows and a dark door in its north end; one window and a door north of it, one window south of it.
+- **Inner sides** (M): on both wings an upper and a lower window, a lantern on each side of the lower one, three small hanging lamps, and a dark door beside the arches.
+- **Lanterns**: fourteen on the walls and three on the piers between the arches (M).
+- **Panes** (M, the same frames laid on each wall's plane): dark frames and bars round panes as light as the wall in shade. The wide windows have four leaves of two panes, three high; the upper ones two by three; the gallery's bands six by three; the west windows are plain sheets, but for one of three. Windows on the inner and west sides are dark, 0.16 to 0.46 of the wall's light.
+- Balcony bars 0.104 m apart (M).
+- Two rows of four roof lights on the middle roof, their middles at v 5.3 and 1.4 (N, the pictures of 2020 and 2022); a brick chimney at u 12.25, v 3.7, top 8.9 m (N, M).
+- The south side shows in no ground photo. Its roofs are known from lidar and NAIP; the [brief](../briefs/kmry-hangars.md#roofs) has every plane.
 
 ### OpenStreetMap
 
@@ -379,16 +386,19 @@ Photos of 2 November 2026 unless named.
 | Hangar doors | `#938A85` | grey metal `#A3A09C` |
 | Hangar roof | near NAIP's white limit in 2024 | white `#EBEBE8` |
 | Terminal walls | `#8E765C`, shade | the hangar's tan, a little yellower |
-| Tiles | `#D59C87` | orange clay `#C9805E` |
-| Timber and window frames | dark brown to black | `#3A3C3E` |
+| Tiles | `#D59C87`; pale clay in four NAIP years, C\* 12 to 31 | pale clay `#D9AD8A` |
+| Timber and window frames | dark brown to black, L\* 5 to 18 in shade | `#504C48` with little reflection |
 
 ### At night
 
-- Flood lamps stand at both front corners of the hangar, on in the film. Wall lanterns on the terminal (F). No night photo was found.
+- **The hangar carries a red obstruction lamp** in the middle of its front: obstacle file, record 06-025870, lit red, 210 ft above sea level (64.0 m). The take-off film shows its head there.
+- A flood lamp hangs at the hangar's west front corner, on in the film. At the east one a street lamp's head stands on the wall's top instead (M, the take-off film at 2:52; also in the film of October 2025). Wall lanterns on the terminal (F). No night photo was found.
 
 ### What a controller would notice
 
-1. **The nearest building of all, seen from 33 m above its ground**: the hangar's white roof and the orange tiles beside it. The cab looks at their backs and roofs. The decorated front faces the ramp, away from the cab.
+1. **The nearest building of all**: the hangar's white roof and its long back wall. The eye is 33 m above its ground in reality, and in the app with terrain flattening off; with it on, 20.5 m.
+2. **The hangar hides nearly all of the terminal.** Only the south-west corner of its tiled roof shows beside the back wall; the west wing's roof rises over the hangar with flattening off.
+3. The decorated fronts face the ramp, away from the cab.
 
 ## North-side hangars
 
@@ -435,7 +445,7 @@ They face the cab across the runway, 520 to 630 m off. All stand in the lidar an
 | Block beside it | u 8.5 to 12.2, v 6 to 17.5 | 11.6 to 12.1 m | L |
 | Low part beside that | u 12.2 to 17, v 5.4 to 17.5 | 4.4 falling to 3.6 m | L |
 
-- **Front**: pale panels 5 m wide that slide past each other behind the beam. Two or three stand open. The outer 5 m on each side are fixed screens as high as the beam, with nothing behind them but the low sides (M, F).
+- **Front**: pale panels 5 m wide that slide past each other behind the beam. Two or three stand open: in August 2026 u -14.2 to -9.6 and -4.6 to 5.2 (M). The outer 5 m on each side are fixed screens as high as the beam, with nothing behind them but the low sides (M, F).
 
 ### D, gable
 
@@ -447,7 +457,7 @@ They face the cab across the runway, 520 to 630 m off. All stand in the lidar an
 | East side | u 13.9 to 21.9, v -17 to 14.5; higher from v -6 to 2 | 3.1 m; 5.0 m | L |
 | Back | u -17 to 13.9, v 14.5 to 20.4 | 5.6 falling to 3.6 m | L |
 
-- **Front**: door about u -9 to 13, 5.75 m high, half open (M, within 1 m). A shingled porch roof stands before the west side, top at 3.7 m (M). Red letters on the gable: leave them out.
+- **Front**: two piers, u -13.5 to -10.0 and 12.8 to 16.3, 7.6 m high, stand before the gable, with a white rail between them, 5.8 to 6.4 m. Under it the door, u -9.6 to 12.8, half open, one leaf at u 1.3 to 7.2 (M, L). A shingled edge runs round the west strip and the porch before the west side, 2.35 to 2.9 m (M, L). Red letters on the gable: leave them out.
 
 ### Colours
 
@@ -503,8 +513,9 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 |---|---|---|---|---|---|
 | **Tower, sharp**: [article photo](https://www.montereycountynow.com/blogs/news_blog/monterey-regional-airport-control-tower-will-operate-with-reduced-hours-to-protect-faa-employees-during/article_e325194e-8681-11ea-bd33-37d0241f9f53.html), 2020 | 36.590829, -121.852360 | 52.3 m | bearing 188.8, 3.4 up | 9046, 1762 x 1176 | 0.4 |
 | **Tower and Del Monte, 2025**: [take-off film](https://www.youtube.com/watch?v=O7v8XcAoEcA), 2:48 | 36.589003, -121.853195 | 55.4 m | bearing 196.7, 3.4 down | 3205, 3840 x 2160 | -2.5 |
-| **Del Monte hangar**: the same, 2:52 | 36.589037, -121.853511 | 55.6 m | bearing 201.4, 4.8 down | 2740, 3840 x 2160 | -1.7 |
-| **Del Monte terminal**: the same, 2:56 | 36.589218, -121.853863 | 54.1 m | bearing 198.5, 2.9 down | 3068, 3840 x 2160 | -1.9 |
+| **Del Monte hangar**: the same, 2:52 | 36.589197, -121.853505 | 53.4 m | bearing 197.3, 1.9 down | 3620, 3840 x 2160; distortion 0.067 | -1.4 |
+| **Both Del Monte buildings**: the same, 2:54 | 36.589253, -121.853675 | 53.0 m | bearing 197.3, 1.6 down | the same | -1.4 |
+| **Del Monte terminal**: the same, 2:56 | 36.589309, -121.853840 | 52.9 m | bearing 197.8, 1.6 down | the same | -1.4 |
 | **Old terminal, ramp side**: [traveller's film](https://www.youtube.com/watch?v=6P3Y5bU3xIE), 0:07 | 36.588063, -121.850091 | 57.7 m | bearing 194.4, 2.8 up | 2694, 1920 x 1080; centre 120 left, 3 up | 0.9 |
 | **Old terminal, east part**: the same, 4:06 | 36.587758, -121.849361 | 60.9 m | bearing 207.8, 2.5 down | 2750, 1920 x 1080 | 1.4 |
 | **Old terminal, street**: [KSBW](https://www.youtube.com/watch?v=-V3JTU3ly0w), 0:04 | 36.587001, -121.850403 | 58.4 m | bearing 11.7, 1.9 up | 777, 1280 x 720 | 0.2 |
@@ -513,7 +524,8 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | **Hangars A and B**: [22 December 2026](https://www.youtube.com/watch?v=Af8sle6zjBg), 3:42 | 36.587494, -121.850287 | 60.8 m | bearing 344.2, 1.7 down | 4624, 1920 x 1080 | -0.1 |
 | **Hangars B, C and D**: [August 2026](https://www.youtube.com/watch?v=hEM-JEChLWI), 5:14 | 36.587473, -121.850133 | 61.1 m | bearing 354.4, 2.9 down | 6024, 1920 x 1080 | 1.2 |
 
-- **The take-off film's three frames** are the weakest: a phone behind an aircraft window. Use the hangar front near the middle of the frame, not the edges.
+- **The take-off film's frame at 2:48** is the weakest: a phone behind an aircraft window, solved without lens distortion. Use the middle of the frame, not the edges.
+- **The three Del Monte frames were solved together,** with one focal length and one distortion term: a point q from the middle is read at q (1 + 0.067 r²), r being q's length over the focal length. They fit within 17 pixels, 0.4 m, at both ends of both buildings.
 - **The hangar films were shot from the old terminal's roof deck.** That place was assumed within 8 m, since distance and focal length cannot be told apart so far off.
 - **Every camera is in the lidar's and NAIP's own coordinates.**
 
