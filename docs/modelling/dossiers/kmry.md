@@ -357,11 +357,16 @@ Photos of 2 November 2026 unless named.
 | West wing, hipped roof | u -9.2 to -1, v -1.5 to 15.2 | ridge 8.1 m at u -5; eaves 6.65 m | L |
 | Middle, sloped roof | u -1 to 10.9, v 0 to 9.8 | ridge 7.5 m at v 3.5; north eave 5.8 m | L, M |
 | South part, one storey | u -9 to 11, v -8 to 0; a porch to v -9.2 at u -4 to 3 | from 4.0 m at the eave up to about 5.4 m | L |
-| Low roof on the west side | u -10.3 to -9.2, v -1 to 12 | 3.7 m | L |
+| Low roof on the west side, hipped at both ends | u -10.4 to the wall, v -1.1 to 12 | 3.65 m at the eave | L, M |
 
 - **Wing fronts** (v 14.4): a wide window below, 1.6 to 3.0 m; above it glass doors to 6.1 m behind a balcony 1 m deep, its rail at 4.75 m and its foot at 3.35 m (M).
-- **Middle** (v 9.3): four round arches, 2.5 m wide, middles at u 10.4, 7.0, 3.65 and 0.35, tops at 3.15 m. Over them a dark timber gallery with four bays of windows, rail at 4.1 m (M).
-- Two rows of four roof lights on the middle roof; a brick chimney at u 12.25, v 3.7, top 8.9 m (N, M).
+- **Middle**: four round arches, 2.5 m wide, middles at u 10.24, 7.03, 3.75 and 0.47, tops at 3.22 m, in a wall at v 8.35. Over them an open gallery with dark posts at v 8.85, a rail at 4.7 m and four bays of windows; dark boards close both ends of the gallery. Its back wall and the glass in the arches stand at v 7.30 (M, 0.2 m, three frames tied to the roof lights).
+- **West side** (M, the same film from 2:59 to 3:02): four upper windows; under the low roof a room 1.15 m before the wall, v -0.95 to 9.5, with two windows and a dark door in its north end; one window and a door north of it, one window south of it.
+- **Inner sides** (M): on both wings an upper and a lower window, a lantern on each side of the lower one, three small hanging lamps, and a dark door beside the arches.
+- **Lanterns**: fourteen on the walls and three on the piers between the arches (M).
+- **Panes** (M, the same frames laid on each wall's plane): dark frames and bars round panes as light as the wall in shade. The wide windows have four leaves of two panes, three high; the upper ones two by three; the gallery's bands six by three; the west windows are plain sheets, but for one of three. Windows on the inner and west sides are dark, 0.16 to 0.46 of the wall's light.
+- Balcony bars 0.104 m apart (M).
+- Two rows of four roof lights on the middle roof, their middles at v 5.3 and 1.4 (N, the pictures of 2020 and 2022); a brick chimney at u 12.25, v 3.7, top 8.9 m (N, M).
 - The south side shows in no ground photo. Its roofs are known from lidar and NAIP; the [brief](../briefs/kmry-hangars.md#roofs) has every plane.
 
 ### OpenStreetMap
@@ -382,7 +387,7 @@ Photos of 2 November 2026 unless named.
 | Hangar roof | near NAIP's white limit in 2024 | white `#EBEBE8` |
 | Terminal walls | `#8E765C`, shade | the hangar's tan, a little yellower |
 | Tiles | `#D59C87`; pale clay in four NAIP years, C\* 12 to 31 | pale clay `#D9AD8A` |
-| Timber and window frames | dark brown to black | `#3A3C3E` |
+| Timber and window frames | dark brown to black, L\* 5 to 18 in shade | `#504C48` with little reflection |
 
 ### At night
 

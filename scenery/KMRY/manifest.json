@@ -39,6 +39,20 @@
       ]
     },
     {
+      "id": "del-monte-terminal",
+      "modelFile": "del-monte-terminal.glb",
+      "scale": 1,
+      "position": {
+        "lat": 36.588642,
+        "lon": -121.854321,
+        "height": 0,
+        "rotation": 111.7
+      },
+      "replaces": [
+        "way/151681769"
+      ]
+    },
+    {
       "id": "new-terminal",
       "modelFile": "new-terminal.glb",
       "scale": 1,

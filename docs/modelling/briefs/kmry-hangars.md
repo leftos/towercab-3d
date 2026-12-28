@@ -105,7 +105,7 @@ The look guide's rule: a hidden face shows through the wall before it while its 
 | C's two open bays; D's door | **The same, 2.0 m behind the leaves** | One dark wall behind the whole door line; leaves are closed slabs in front of it |
 | Del Monte's door | **Shut,** leaves 0.4 m behind the front | As in the film of October 2025. In the July film it stands open; it moves |
 | Doors and windows everywhere else | Flush cells | Under 0.10 m deep, or not known |
-| The terminal's four arches | Glass 0.25 m behind the wall | Over the look guide's 0.10 m, and the first thing a pilot parked there sees |
+| The terminal's four arches | Glass 1.05 m behind the wall (M, three frames) | Over the look guide's 0.10 m, and the first thing a pilot parked there sees |
 
 - **Dark rooms use `dark_gap` with reflection 0.3.** At 1 it measured L\* 22 and blue at the old terminal, at 0.3 it measured 13. Films show B's hall at L\* 8 to 18, the walls beside it at 64 to 87.
 
@@ -192,6 +192,8 @@ All M, 0.1 m, on the plane v 17.22, unless marked. Measured on the west pylon; t
 
 # Del Monte terminal
 
+**It is built and installed** by `del_monte_terminal.py`; what it taught is in [the KMRY lessons](../kmry.md#del-monte-terminal). Figures below marked "run 2" and "run 3" were corrected by that build: six frames of the take-off film, 2:54 to 3:03, also show the west side.
+
 ## What is seen of it, and by whom
 
 **The hangar hides it from the cab.** Worked out with all masses in place: with flattening on the controller sees its south-west corner alone, a piece of tiled roof and the tan wall under it, west of u -3. With flattening off the west wing's roof also rises over the hangar's edge. The roof lights and the chimney stay hidden.
@@ -205,7 +207,7 @@ So the tiles are judged first **from the ramp and from the air**: pilots park 30
 3. Behind, one long slope runs down from the middle's ridge to a single storey.
 4. The eaves stand 0.85 to 1.15 m out over dark timber.
 5. Each wing front: a balcony with dark rails before a pair of glass doors, a wide window below.
-6. **Four round arches** between the wings, under a dark timber gallery with four window bands.
+6. **Four round arches** between the wings, 1 m deep, under an open gallery: dark posts and a rail before a tan wall with four window bands (run 2); dark boards close the gallery's two ends.
 7. Tan plaster, dark brown timber, clay tiles. Nothing white but the plant in the roof wells.
 8. Four roof lights in a row on the front slope, four behind the ridge, two small grey ones below.
 9. One brick chimney at the inner side of the east wing.
@@ -230,20 +232,20 @@ All L; half the returns within 0.01 to 0.02 m. Eaves are the lower edges.
 | Hip at the south-west | 6.649 + 0.3303 u | u -9.1, h 3.64 |
 | Entrance gable | 4.90 + 0.3335 u and 4.96 - 0.3163 u | u -3.8 and 3.9; its end at v -9.3 |
 | Lean-to along the south-east | 5.856 + 0.2822 v | v -9.35, h 3.22; u 8.6 to 21.3, up to v -8.0 |
-| Low roof on the west side | 6.51 + 0.2749 u | u -10.4, h 3.65; v -0.9 to 12.0, up to the wall |
+| Low roof on the west side | 6.51 + 0.2749 u, with a hip of 0.33 at both ends (run 2, L) | u -10.4, h 3.65; v -1.1 to 12.0, up to the wall |
 
 **Points to check the planes by:** east wing's ridges u 14.64, h **7.79**, v 11.4 to 4.7, and u 15.81, h **8.17**, v 3.55 to -3.2; west wing's ridge u -4.89, h **7.98**, v 10.6 to 3.0; middle's ridge v 3.31, h **7.35**; entrance gable's ridge u 0.1, h 4.93, running into the slope at v -4.0.
 
 - **Build each roof as a closed slab 0.18 m thick,** its top the plane above. The edge is dark timber. Its underside is parallel to the top, dark, and closed against the wall.
-- **Ridge and hip caps:** closed half-round strips of five faces, 0.26 m wide, 0.12 m high, in the tiles' paint at tone 0.92. They run along every ridge and hip. Valleys get none.
+- **Ridge and hip caps:** closed half-round strips of five faces, 0.26 m wide, 0.12 m high, in the tiles' paint. One face along the crest, 0.08 m wide, at tone 0.92; the sides and the ends at 0.60, all lit as level faces. The sides are `tan_matt` at a tint of 0.62, 0.65, 0.78, since in the tiles' paint they mirrored the sky and measured L\* 63. In the film a cap is one thin pale line between two dark ones. They run along every ridge and hip. Valleys get none.
 - **The gap to the hangar,** 0.7 m wide, stays open. The lidar has something low in it, seen by nobody.
 
 ## How the tiles are drawn
 
-- **One tile that wraps both ways,** 1.16 m across the slope (four rows of barrels at **0.29 m**) by 1.20 m down it (three courses at **0.40 m**). Both steps are measured on the straightened film frame (M). Image 256 px, so 220 px per metre.
+- **One tile that wraps both ways,** 1.16 m across the slope (four rows of barrels at **0.29 m**) by 1.20 m down it (three courses at **0.40 m**). Both steps are measured on the straightened film frame (M). Image 256 px across the slope and 64 up it (run 3; 256 before, which blurred the barrels away from the ramp).
 - The barrels run **down the slope** on every plane: texture u along the eave, v up the slope.
 - **Relief** in the normal map, round barrels 0.05 m high at strength 0.6. No geometry, not even at the eaves.
-- **Colour within the tile:** 5 L\* between crown and channel at most, 3 L\* between single tiles. The deep black-and-white of the film is low sun; the app's sun draws it from the relief.
+- **Colour within the tile:** crown 1.05, channel 0.60 (review: the 5 L\* asked for before left the north slopes flat, since the sun runs along their barrels; its 0.70 gave them a swing of 5.5 where it asks for 7), 3 L\* between single tiles, and a shade of 0.92 at each course's lower end (run 3, S). The deep black-and-white of the film is low sun; the app's sun draws it from the relief.
 - **Why it holds at a distance:** at 60 degrees from 173 m one barrel is 2.8 pixels, the size at which stripes crawl. The tile's mean is the paint itself, so the smaller images fade to one plain clay tone. If still D9 crawls, halve the relief first, then the colour; never coarsen the step.
 - Patches of three to five tiles differ by up to 2 L\* in vertex colour, over 4 m or more, so that no plane is one flat orange.
 
@@ -251,22 +253,23 @@ All L; half the returns within 0.01 to 0.02 m. Eaves are the lower edges.
 
 | Part | Place | Drawn as | Basis |
 |---|---|---|---|
-| **Four roof lights, front slope** | middles u **0.2, 3.55, 6.9, 10.15**; v 3.9 to 5.2; 1.3 m wide | closed boxes 0.15 m over the tiles, parallel to the slope: pale grey rim 0.08 m, glass top | M, N, 0.2 m |
-| Four behind the ridge | the same u; v 0.0 to 1.3 | the same | N, 0.4 m |
-| Two small ones | u 0.1 and 3.5, v -3.2 to -2.3, 0.9 m wide | the same, grey instead of glass | N, 0.4 m |
-| **Two wells with plant** | u -5.8 to -2.4 and 8.2 to 11.0; v -3.6 to -1.6 | flush dark cells, with a flush pale grey cell 0.4 m inside. In reality 1.5 m deep (L), seen from straight above only | N, L |
-| **Chimney** | u 12.25, v 3.7; 0.55 by 0.65 m; top h **8.9** | brick block from the tiles up, dark cap 0.10 m high, 0.05 m out | M in two frames, N |
+| **Four roof lights, front slope** | middles u **0.2, 3.55, 6.9, 10.15**; v 4.65 to 5.95 (run 2; 3.9 to 5.2 before); 1.3 m wide | closed boxes 0.15 m over the tiles, parallel to the slope: pale grey rim 0.08 m, glass top | M, N, 0.2 m |
+| Four behind the ridge | the same u; v 0.75 to 2.05 (run 2) | the same | N, 0.4 m |
+| Two small ones | u 0.1 and 3.5, v -2.5 to -1.6 (run 2), 0.9 m wide | the same, grey instead of glass | N, 0.4 m |
+| **Two wells with plant** | u -5.0 to -2.5 and 8.2 to 10.6; v -3.4 to -1.6 | sunk to a level pale floor at h 4.83, sides dark | L, N |
+| **Chimney** | u 12.3, v 3.7; 0.42 (run 2) by 0.65 m; top h **8.9** | brick block from the tiles up, dark cap 0.10 m high, 0.05 m out | M in two frames, N |
 
 ## Walls
 
 | Wall | Place | Basis |
 |---|---|---|
 | East wing, front | v **14.4**, u 11.8 to 17.25 | M |
-| East wing, west; east side | u 11.8; u 17.25 north of v 7.6, then u 19.6 | M |
+| East wing, west; east side | u 11.8; u 17.25 north of v 7.6, then u 19.75 (run 2) | M |
 | West wing, front | v **14.4**, u -8.35 to -1.7 | M |
-| West wing, sides; south | u -8.35 and -1.7; v -0.45 | M; S |
-| Middle, arches and gallery | v 9.3 | M |
-| Single storey | west u -8.35, south v -7.3, to u 19.6 | S, 0.8 m inside the eaves |
+| West wing, sides; south | u -8.35 and -1.7; v -0.8 | M; M, run 2 |
+| **Room under the low roof** | u -9.5, v -0.95 to 9.5 | M, run 2 |
+| Middle, arches; wall behind them and the gallery | v 8.35; v 7.30 | M, three frames, 0.2 m; the 1.07 m between them 0.05 m |
+| Single storey | west u -8.35, south v -7.6, to u 19.75 | M, run 2, at its west corner |
 | Under the entrance gable | closed gable wall at v -8.7, u -3.2 to 3.3 | S |
 
 **Wing fronts,** M, 0.1 m; east wing first:
@@ -275,38 +278,41 @@ All L; half the returns within 0.01 to 0.02 m. Eaves are the lower edges.
 |---|---|---|---|
 | Upper windows, two panes wide, three high | 16.45 to 15.6; 13.5 to 12.65 | -3.1 to -4.0; -6.1 to -7.0 | 4.70 to 6.12 |
 | Glass doors, two leaves | 15.4 to 13.65 | -4.2 to -6.0 | 3.67 to 6.12 |
-| **Balcony**, v 14.4 to 15.5 | 16.75 to 12.3 | -2.5 to -7.5 | floor slab 3.26 to 3.67, rail top 4.72 |
-| Lower window, six panes by three | 16.45 to 12.6 | -3.1 to -7.0 | 1.45 to 3.0 |
-| Wall lanterns, 0.25 by 0.45 m, 0.2 m out | 16.95 and 12.2 | -2.2 and -7.5 | 2.55 to 3.0 |
+| **Balcony**, v 14.4 to 15.5 | 16.75 to 12.3 | -2.7 to -7.45 (run 2) | floor slab 3.26 to 3.67, rail top 4.72 |
+| Lower window, four leaves of two panes, three high (run 3) | 16.45 to 12.6 | -3.1 to -7.0 | 1.45 to 3.0 |
+| Wall lanterns, 0.30 by 0.53 m, 0.22 m out (run 2) | 16.95 and 12.2 | -2.6 (run 2) and -7.5 | 2.45 to 2.98 |
 
-- **Balcony rails** are three closed panels 0.06 m thick, upright bars drawn in the image, corner posts 0.12 m. The lidar has returns on them at v 15.5, h 4.7.
-- **West wing's inner side,** u -1.7: a window at v 11.2 to 12.9, h 4.6 to 6.2, and one below, h 1.55 to 3.05 (M). The east wing's outer side, u 17.25: a window at v 11.6 to 13.6, h 4.6 to 6.2 (M, 0.4 m).
+- **Ten more wall lanterns** of the same size and height (run 2; the inner sides M, three frames): u 11.8 at v 10.4 and 13.55, u -1.7 at v 9.5 and 13.0; u 17.25, v 9.3; u 19.4, v 7.6; and on the west side u -8.35, v 10.85 and -6.95, and u -9.5, v 3.45 and -0.76.
 
-**Middle,** v 9.3, M, 0.1 m:
+- **Balcony rails** are three closed panels 0.06 m thick, upright bars 0.104 m apart drawn in the image (run 3), corner posts 0.15 m (run 2), and a second post at the wall. The middle, before the door, is the same picture at a tint of 0.45, 0.55, 0.70. The lidar has returns on them at v 15.5, h 4.7.
+- **West wing's inner side,** u -1.7: a window at v 10.6 to 12.6 (run 2), h 4.6 to 6.2, and one below, h 1.55 to 3.05 (M). The east wing's outer side, u 17.25: a window at v 11.2 to 12.85, h 4.6 to 6.2, and one below at v 11.85 to 13.2, h 1.45 to 3.05 (M, run 2).
+- **East wing's inner side,** u 11.8: windows at v 11.4 to 13.3, h 4.6 to 6.2 and 1.5 to 3.05. A dark door 2.70 m high beside the arches on both inner sides, v 8.45 to 9.35 in the east and to 9.2 in the west (M, frames 057 to 064; the west one 0.7 m).
+
+**Middle,** M, 0.1 m along u and h. The depths: posts and rail at v 8.85, beam at 8.80, arches at 8.35, everything behind them at 7.30 (M, three frames).
 
 | Part | u | h |
 |---|---|---|
 | **Arches**, 2.5 m wide, half round | middles 10.24, 7.03, 3.75, 0.47 | top **3.22**, springing 1.97 |
 | In arches 1 and 4: windows | | sill 0.95 |
-| In arches 2 and 3: double doors under a fan of panes | | to the ground |
-| Pale beam over them | -1.7 to 11.8 | 3.37 to 3.75 |
-| **Dark timber gallery** | -1.7 to 11.8 | 3.75 to 5.64 |
-| Its four window bands, six panes wide | 11.55 to 9.0; 8.35 to 5.8; 5.1 to 2.5; 1.85 to -0.75 | 4.20 to 5.40 |
-| Its posts, 0.25 m, 0.12 m proud | 8.6, 5.28, 1.96, -1.3 | 3.37 to 5.64 |
-| Hanging lanterns, 0.2 by 0.45 m | 8.6, 5.28, 1.96 | 2.6 to 3.05 |
-| **Low walls**, v 14.0 to 14.4 | 11.8 to 7.2, and 3.1 to -1.7 | 1.25; a pier 0.45 m wide at each inner end, 1.42 |
+| In arches 2 and 3: double doors under a level bar, with glass beside and over them (run 3) | bars at 0, 0.46 and 0.92 m from the arch's middle | panes from 0.95, bars at 1.36, 1.77, 2.18 and 2.68; timber below |
+| Pale beam over them, the wall under it at tone 0.80 | -1.7 to 11.8 | 3.37 to 3.75 |
+| **Gallery**, open: a floor, a tan wall 1.5 m behind the posts, darker boards under the windows, a rail at h 4.68 to 4.76 (run 2) | -1.4 to 11.8 | 3.75 to 5.64 |
+| Its four window bands, six panes wide | 11.55 to 8.9; 8.35 to 5.7; 5.1 to 2.4; 1.85 to -0.85 | 4.20 to 5.40 |
+| Its posts, 0.18 m (run 2) | 8.6, 5.28, 1.96, -1.3 and 11.74 | 3.30 to the eave |
+| Lanterns on the piers, 0.2 by 0.6 m (run 2) | 8.6, 5.28, 1.96 | 2.45 to 3.05 |
+| **Low walls**, v 14.0 to 14.4 | 11.8 to 6.95, and 3.25 to -1.7 (run 2) | 1.25; a pier 0.45 m wide at each end, 1.42 |
 
 - Garlands, wreaths, tables and the small sign in the film are left out. Between the low walls and the arches the satellite picture is the ground.
 
-**South and west, seen in no photo from the ground (S):**
+**South,** seen in no photo from the ground (S), **and west** (M, run 2, 0.15 m, in the take-off film from 2:59 to 3:02):
 
 | Wall | Build |
 |---|---|
 | Under the entrance gable | A double glass door, u -1.0 to 1.0, head 2.3 |
 | South wall, v -7.3 | Windows 1.2 m wide, h 1.0 to 2.3, middles u -7.0, -5.0, 6.0, 8.0; plain east of u 10 |
-| West wall, u -8.35, under the low roof | Windows of the same size at v 1.5, 4.5, 7.5, 10.5 |
-| Upper west wall | Two windows, h 4.7 to 6.1, v 4 and 9, 0.9 m wide |
-| Upper south walls of both wings | One such window each, u -5.0 and 15.5 |
+| West wall, u -8.35, under the low roof | h 1.40 to 2.95. In the wing's wall v 11.2 to 13.15 and a door at v 9.8 to 10.5; in the room's v 5.5 to 8.25 and -0.55 to 2.2; in the single storey's v -6.1 to -3.4. The room's north end has a dark door, u -9.4 to -8.55. Doors to h 2.93 |
+| Upper west wall | Four windows, h 4.60 to 6.12: v 11.3 to 13.2, 6.85 to 8.7, 3.0 to 4.85 and -0.3 to 1.5 |
+| Upper south walls of both wings | One window in the east wing, u 15.05 to 15.95, h 4.7 to 6.1. The west wing has room for none: the roof before it reaches h 5.99 (run 2) |
 
 - NAIP shows cars nosed up to the south side and planting at both corners, so doors stand only under the gable. The cab sees the first two windows of the south wall.
 
@@ -438,10 +444,13 @@ Working back through the app's tone curve with the factors measured on this airp
 | `door_grey`, ribbed, reflection 0 | `#ACA5A0` | 0.60 | `#A9A29D` to `#8E8984` | 52 to 60; 17 to 25 |
 | `roof_white` | `#DDDBD7` | 0.92 | white in four NAIP years | 64 to 72, never over 80 |
 | `tile_clay` | `#D9AD8A` | 0.88 | NAIP: 14 to 16 L\* under the white roof, C\* 12 to 31 | 50 to 64, C\* 20 to 30 |
-| `timber_dark`: eaves, gallery, rails, frames | `#4A4744` | 0.80 | `#2F363C`, shade | 9 to 18; under 8 |
+| `timber_dark`: eaves, gallery, rails, frames and bars | `#504C48`, reflection 0.3 (run 3; `#4A4744` at 1 measured 21 in sun) | 0.90 | `#2F363C`, shade | 9 to 18; under 8 |
 | `trim_dark`: roof edge, downpipes, chimney at its own tint | `#7A7068` | 0.75 | dark line in both films | 30 to 38 |
-| `glass` | image, `#14191C` to `#2A3338` | 0.15, specular 2 | | look guide |
-| `lamp_lens`; `lamp_lens_low`, the box lamps | `#C9CBC9`; `#7A7068`, never lighter than the wall by day | 0.50 | | 55 to 65 |
+| `tan_matt`, `front_tan` without reflection (run 3): sides toward the arches and the hangar, inside the arches, and as timber on the gallery's and the arches' floors. Tints: toward the arches 0.76, 0.80, 0.90; toward the hangar 0.855, 0.90, 1.0; inside the arches 0.57, 0.60, 0.67; the sides of ridge caps 0.62, 0.65, 0.78 | `#CFB294` | 0.95, reflection 0 | | as `front_tan` in shade |
+| `rail`: the balconies' panels (run 3) | image, `front_tan` and `timber_dark` | 0.80 | | |
+| `glass` | image, `#14191C` to `#2A3338` | 0.15, specular 0.3 with a tint of 5 over 0.3 (run 3; 2 before) | panes L\* 37 beside a wall of 35, frame 063 | look guide |
+| `glass_side`, windows facing east and west | as `glass` | 0.15, specular 0.3 with a tint of 2 over 0.3, no light | L\* 5 to 16 in walls of 22 to 42 | 12 to 20 |
+| `lamp_lens`; `lamp_lens_low`, the hangar's box lamps | `#C9CBC9`, the terminal's `#AEB0AE` (run 3; the first measured 71 in sun); `#7A7068`, never lighter than the wall by day | 0.50 | | 55 to 65 |
 | `obstruction_light` | `#C4756F` | 0.50 | | 30 to 45 |
 
 - **The dossier's `#C9805E` for the tiles is too red and too strong.** It came from one shaded film frame. In all four NAIP years the tiles are a pale clay, close in colour to the walls.
@@ -475,7 +484,7 @@ Working back through the app's tone curve with the factors measured on this airp
 | GLB | Images | What is on them |
 |---|---|---|
 | Hangar | 3, 512 px | Rib tile, colour and relief; pylon sheet, relief only |
-| Terminal | 5, 512 px; tiles 256 | Tiles, colour and relief; panes and doors with their bars, colour and light; balcony rail |
+| Terminal | 5, 512 px; tiles 256 | Tiles, colour and relief, 256 by 64 (run 3); panes, colour and light, their bars being cells of the wall (run 3); balcony rail |
 | A | 3, 512 px | Rib tile, colour and relief; office panes |
 | B, C | 2 each | Rib tile, colour and relief |
 | D | 3 | Rib tile, colour and relief; porch windows |
@@ -489,15 +498,15 @@ No night photo of any of the six was found. **Lamps are built where a film shows
 | Red lamp on the hangar's crown | `obstruction_light`, (1.0, 0.05, 0.02), steady | full |
 | Hangar: flood lamp and street lamp; four box lamps | `lamp_lens` and `lamp_lens_low`, cool | 0.60; 0.35 |
 | Hangar: row of twelve over the sign that is left out | none | 0 |
-| **Terminal, ground floor:** arches and both wing windows | warm | 0.35, one pane in three at half |
-| Terminal: gallery and upper windows | warm, two of the four gallery bands, one wing door | 0.20 |
+| **Terminal, ground floor:** arches and both wing windows | warm | 0.35, the fourth arch and one leaf in four of the windows at half (run 3; one pane in three before) |
+| Terminal: gallery and upper windows | warm, the two middle gallery bands, the east wing's door | 0.20 |
 | Terminal: wall and hanging lanterns | `lamp_lens`, warm | 0.50 |
 | Terminal: south and west windows | warm, the first of the south wall alone | 0.20 |
 | B: four flood lamps | `lamp_lens`, cool | 0.60 |
 | A: office bands | cool, one pane in four | 0.30 |
 | C, D, every opening | none | 0 |
 
-- No pool of light on any wall or on the ground. At night unlit walls measure L\* 8 to 17, dark openings 0 to 5.
+- No pool of light on any wall or on the ground. At night, with darkening on, unlit walls measure L\* 8 to 17, dark openings 0 to 5.
 
 # OpenStreetMap
 
@@ -528,7 +537,7 @@ Cameras in u, v, h of the building named. **Solved** ones go into `views.photo`:
 | D6. Close, terminal | Terminal: eye 20, 45, 3, aimed at 4, 10, 3.5, 60 wide | Arches, balconies, tiles |
 | **D7. Runway** | Hangar: eye -20, 300 at h 5 and 40, 25 wide; -20, 1000, 15 and -20, 3000, 60, 15 wide; aimed at -20, 17, 5; each again 0.5 m aside | No crawl, no dash behind the crown |
 | D8. From the air, street side | Hangar: eye -75, -80, 45, aimed at -25, 0, 3, 60 wide; straight down, 110 m wide | NAIP: roof lights, wells, hips, gable |
-| **D9. Tiles from afar** | Terminal: eye -45, -50, 8, aimed at 0, 0, 3, 60 wide; and from 173 m on bearing 137, h 21, 60 and 15 wide, twice, 0.5 m apart | One calm clay tone, no stripes crawling |
+| **D9. Tiles from afar** | Terminal: eye -45, -50, 8, aimed at 0, 0, 3, 60 wide; and from 173 m on bearing 137, h 21, 60 and 15 wide, twice, 0.5 m apart | One calm clay tone, no stripes crawling. From bearing 137 the hangar hides the building; run 3 took the far pair from u -62, v -162, h 21, also 173 m |
 | **North hangars** | | |
 | **N1. From the cab, day, low sun, night** | A: eye -231.8, -467.9, 19.39; bearing 20, 1.5 down, 60 and 25 wide; bearing 17, 25 wide. Once with flattening off: h 35.17, 3 down | "What a controller and a pilot notice" |
 | **N2. A and B** | A: eye 16.19, -528.90, 11.60; yaw 91.96. B: eye -58.54, -524.31, 11.60; yaw 91.56. Both: pitch -1.69, roll -0.04; focal 4635; 1920 by 1080 | [Film of 22 December 2026](https://www.youtube.com/watch?v=Af8sle6zjBg) at 3:42. A's west corner 767, 427: 2; its office's east corner 1227, 416: 3; B's front 1395, 386 and 1736, 384: 8 and 1; B's low side 1866, 472: 2 |
@@ -541,6 +550,7 @@ Cameras in u, v, h of the building named. **Solved** ones go into `views.photo`:
 | **N9. Runway** | C: eye -40, -300 at h 5 and 40, 40 wide; -260, -250, 6, 40 wide; -40, -1000, 40, 15 wide; aimed at -40, -15, 5; each again 0.5 m aside | No crawl, no dash; four outlines |
 | N10. From the air; far | C: eye -40, 120, 60, aimed at -40, -5, 5, 75 wide; eye -2900, 300, 60, aimed at -40, -5, 5, 15 wide, as a silhouette | Backs, roofs; arch and box named by outline |
 
+- **For the terminal use run 2's cameras,** solved on both buildings at once; corners in the finished file miss by 3 to 16 pixels: D3 eye 29.13, 84.11, 2.66, yaw -85.89, pitch -1.86, roll -1.51; D4 eye 12.25, 84.41, 2.55, yaw -85.67, pitch -1.83, roll -1.59; the west side at 3:00, 3 to 11 pixels, eye -36.29, 83.91, 2.27, yaw -83.51, pitch -3.10, roll -1.43. Focal 3590.4, distortion 0.0783 in place of 0.0669.
 - **C's arc ends are no check points:** the beam hides them.
 - **Light:** the three Del Monte frames have low sun from bearing 190, about 25 up (F); D5 overcast. N2 and N7 have sun from bearing 225, 25 to 35 up (F). N3 to N6 high sun through haze. Otherwise 13:00.
 - **In a stills plan** `heightM` is h plus the origin's "On" figure in "The drawn ground". Begin each plan with a view that is thrown away. The free cameras were tried in the app for this brief, flattening on: none stands in a building or under the ground.
@@ -570,8 +580,8 @@ On each GLB read back from disk, beside `measure.standard`, `flicker` and `hidde
 
 - **GT1.** Rays down at (12.5, 0), (18, 0), (-7, 6), (-3, 6), (5, 7), (5, -5), (-7, -6), (15, -9), (-9.8, 5): 7.09, 7.44, 7.30, 7.37, 6.36, 4.61, 4.28, 3.32, 3.82.
 - **GT2.** Ridges: highest points of the wings 7.79 at v 8, 8.17 at v 0, 7.98 at u -4.89, each less than 0.14 below the cap's top.
-- **GT3.** Level rays along -v from v 30, h 2.0: at u 10.24, 7.03, 3.75, 0.47 `glass` at v 9.05; at u 8.6, 5.4, 2.1 `front_tan` at v 9.3. At h 1.0, u 9 the low wall at v 14.4; at h 1.0, u 5 nothing before v 9.3.
-- **GT4.** Counts: 4 arches, 4 gallery bands, 2 balconies, 10 roof lights, 1 chimney, 7 lanterns.
+- **GT3.** Level rays along -v from v 30, h 2.0: at u 10.24, 7.03, 3.75, 0.47, each 0.25 aside of the middle bar (run 3), `glass` at v 7.30; at u 8.6, 5.4, 2.1 `front_tan` at v 8.35. At h 1.0, u 9 the low wall at v 14.4; at h 1.0, u 5 nothing before v 8.35.
+- **GT4.** Counts: 4 arches, 4 gallery bands, 2 balconies, 10 roof lights, 1 chimney, 17 lanterns.
 - **GT5.** The tile's u runs along the eave on every sloped face, within 1 degree; one barrel is 0.29 m, one course 0.40 m, within 2 percent.
 
 **North hangars**
@@ -600,7 +610,7 @@ If a gate disagrees with the tables above, the tables win: report it and correct
 | GLB | Triangles, aim; limit | MB, aim; limit | Materials | Images |
 |---|---|---|---|---|
 | Hangar | 3,000; 30,000 | 0.5; 2 | 8 | 3 |
-| Terminal | 8,000; 40,000 | 0.8; 2 | 9 | 5 |
+| Terminal | 8,000; 40,000 | 0.8; 2 | 10 | 5 |
 | A | 1,200; 20,000 | 0.4; 1.5 | 8 | 3 |
 | B | 1,200; 20,000 | 0.3; 1.5 | 8 | 2 |
 | C | 2,000; 20,000 | 0.3; 1.5 | 4 | 2 |
@@ -645,8 +655,8 @@ These are gates, after each installing run:
 | **Hangar: back wall** | Plain ribbed metal like the east wall, downpipes every 8.6 m, three doors, no window |
 | Hangar: number and depth of the door leaves, rib step | Eight, 0.15 m, 0.30 m |
 | Hangar: roof's last 3 m, 3 cm lower in the lidar | Left out |
-| Terminal: south and west walls | Entrance door under the gable; windows as listed |
-| Terminal: roof wells flat, thickness of eaves, ridge caps | As given |
+| Terminal: south walls | Entrance door under the gable; windows as listed. The west walls are measured since run 2 |
+| Terminal: thickness of eaves, ridge caps | As given |
 | Wall along the ramp east of the hangar, tan, 2.4 m high; yard walls and floodlight poles | Left out: site works, not building |
 | B: dark room 2.0 m deep, empty | The scaffolds and boxes in it move |
 | C: leaves as in August 2026 | Two openings. November 2025 had three |
