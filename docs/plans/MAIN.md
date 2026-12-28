@@ -13,15 +13,14 @@
 - [ ] TC3D-461 Custom scenery for iconic airports · release vNext
   - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
   - [ ] TC3D-542 Model KOAK scenery: control tower and key buildings · release vNext
-    - [/] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
+    - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
+      - [ ] TC3D-742 Model KOAK: hangar B on its own, and the number 8 on hangar A · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
-  - [ ] TC3D-545 Model KRNO scenery: control tower and key buildings · release vNext
-    - [/] TC3D-693 Model KRNO: Grand Sierra hotel tower · release vNext
   - [ ] TC3D-546 Model KMRY scenery: control tower and key buildings · release vNext
     - [ ] TC3D-678 Model KMRY: four north-side hangars · release vNext
     - [ ] TC3D-739 Give KMRY's old terminal its red obstruction lamp, or note why not · release vNext+1
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
-    - [/] TC3D-697 Model KSFO: Harvey Milk Terminal 1 with Boarding Area B · release vNext
+    - [ ] TC3D-697 Model KSFO: Harvey Milk Terminal 1 with Boarding Area B · release vNext
     - [ ] TC3D-699 Model KSFO: Terminal 2 with Boarding Area D · release vNext
     - [ ] TC3D-700 Model KSFO: Boarding Areas G and A · release vNext
     - [ ] TC3D-701 Model KSFO: Grand Hyatt hotel · release vNext
@@ -44,6 +43,7 @@
 - [ ] TC3D-713 Keep a script that measures a lidar cut for a building dossier
 - [ ] TC3D-715 Bring in DN's tower cabs for KSFO, KSJC, KSMF, KLAX and KMRY · release vNext
 - [ ] TC3D-724 Archive the old KOAK tower mod repo with a pointer to the built-in cab · release vNext+1
+- [ ] TC3D-744 Reposition: keep the camera and the cab steady at save and cancel · release vNext+1
 
 ## Babylon to Cesium migration
 
@@ -298,6 +298,7 @@
 - [ ] TC3D-735 Let Biome check the tests folder · release vNext+1
 - [ ] TC3D-736 Clear a stale Vite lock before a stills run · release vNext+1
 - [ ] TC3D-737 Stop tests from pinning the exact wording of sentences people read
+- [ ] TC3D-743 Lint and format the tests folder with Biome
 
 ## Dependency updates
 
@@ -380,7 +381,7 @@
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, Cinematic camera
-- [custom-scenery.md](custom-scenery.md) — TC3D-461, TC3D-469, TC3D-470, TC3D-515, TC3D-542, TC3D-543, TC3D-545, TC3D-546, TC3D-549, TC3D-634, Custom scenery
+- [custom-scenery.md](custom-scenery.md) — TC3D-461, TC3D-469, TC3D-470, TC3D-515, TC3D-542, TC3D-543, TC3D-546, TC3D-549, TC3D-634, Custom scenery
 - [macos-release.md](macos-release.md) — TC3D-671
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
