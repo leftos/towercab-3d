@@ -366,13 +366,13 @@ Harvey Milk Terminal 1: the curved main building, Boarding Area B to the south, 
 | Main roof | see the outline below | 17.1 to 17.5 m, folded very slightly | L |
 | Parapet along the kerb front | a circle, **radius 155.7 m** to its inner edge, 1.2 m wide | 18.1 m | L, 0.1 m |
 | Front glass | radius about 154.5 m | to 18.0 m | L, M |
-| Glass canopy over the kerb | radius 150.4 to 155.3 m | 9.5 m, rising to 9.8 m at its outer edge | L |
+| Glass canopy over the kerb | radius 150.2 to 154.5 m | 9.6 m at the wall, 9.75 m at its outer edge | L |
 | North block, beside the tower | u -46.3 to -2, v 149.2 to 196.6 | 16.25 m, parapet 16.4 m | L |
 | Five sawtooth roof lights on it | u -32.8 to -25.4, v 151 to 190, one every 7.4 m | 16.5 m rising to **20.5 m**; the upright side faces the airfield | L |
 | Raised block | u -49 to -9, v 196.6 to 229.5 | roof 17.7 m, parapet 18.8 to 19.0 m | L |
 | Small block toward Boarding Area C | u -45 to -30, v 229.6 to 240 | 16.35 m | L |
 | Low strip along the airfield side | from v 208.5 inward to the main roof | 11.8 m | L |
-| **Upper box** over the start of Boarding Area B | corners 146.5, 206.6; 229, 289.5; 243.7, 267; 164.6, 187.4 | roof 21.8 m, parapet 22.2 m | L |
+| **Upper box** over the start of Boarding Area B | corners 146.5, 206.6; 229, 289.5; 243.7, 267; 164.6, 187.4 | roof 21.8 m, parapet **22.7 m** | L |
 | Its raised end | u 232 to 237, v 285 to 290 | 23.1 m | L |
 | Boarding Area B, low deck | to u **542.3**, v 241.8 to 295.9; on the west side only from u 440.8 | 12.0 m, parapet 12.6 m | L |
 | Boarding Area B, upper roof | u 240 to 528.5, v 255.5 to 288.3 | 17.2 m, parapet 17.8 m | L |
@@ -402,20 +402,20 @@ All positions L, surfaces N.
 
 ### Faces the tower sees
 
-From a cab 63 m up, everything here is seen from above. The near faces are those of the north block, the raised block and Boarding Area C. Read with the camera of the [September 2025 photo](https://commons.wikimedia.org/wiki/File:Aerial_view_of_SFO_from_departing_flight,_September_2025.JPG), 0.6 m misfit.
+From a cab 63 m up, everything here is seen from above. The nearest faces are those of the north block, the raised block and Boarding Area C, but **the tower's own crown hides all three from the cab** but for the last 20 m of Boarding Area C's roof: it covers everything nearer than 164 to 226 m, by bearing. Read with the camera of the [September 2025 photo](https://commons.wikimedia.org/wiki/File:Aerial_view_of_SFO_from_departing_flight,_September_2025.JPG), 0.6 m misfit.
 
 | Face | What it is | Basis |
 |---|---|---|
-| Raised block, north-east wall (u -49) | plain panel from 16.3 m to the parapet; **dark green glass from 11.8 to 16.3 m**, running on round the small block to v 239; pale posts at v 209, 219 and 230 | M |
+| Raised block, north-east wall (u -49) | plain panel from 16.3 m to the parapet; **dark green glass from 11.1 to 16.2 m**, running on round the small block to v 239; pale posts at v 208.5, 218.5 and 229. The metal is much darker than every other wall: 0.33 to 0.44 of their light | M |
 | North block | plain grey panel; on the kerb end one long slot from 13.2 to 14.0 m, u -32 to -5 | M |
 | Boarding Area C, north-east wall (u -45.2) | plain grey panel from 3.4 to 11 m; two dark window slots 5.4 to 6.7 m up, at v 246 to 277 and 309 to 326; open and dark below, with columns | M |
 | Boarding Area C, end wall | plain, pale, the full gable, no windows | window film |
-| Upper box, wall toward the airfield | plain grey panel from 14 to 22.2 m. **A row of windows** 6.8 m wide and 2.4 m high, one every 14 m, from 17.7 to 20.1 m. The first begins 3 m from the north corner. Below runs a dark glass strip | M |
-| Low strip under it | plain panel, top 12.6 m; small windows 7.6 to 9.7 m up, 5 to 7 m wide; one opening 10 m wide from 5.5 m | M |
-| Boarding Area B, airfield side | one long dark window band under a deep pale top band, broken where the bridges join; open below | window film, F |
+| Upper box, wall toward the airfield | grey panel from 15.2 to 22.7 m. **Eight louvres, not windows,** 7.4 to 7.8 m wide, one every 13.7 m, from 17.8 to 20.1 m, the first 1.1 m from the north corner: dark in the night film while the glass strip under them, 12.2 to 15.2 m, is the brightest on this side | L, M |
+| Low strip under it | panel, top 12.6 m, with one storey of glass from 5.65 to 10.35 m, closed over long stretches; open and dark below 5.2 m | L, M |
+| Boarding Area B, airfield side | **two storeys of glass bands**, 5.65 to 10.35 m and 12.15 to 15.05 m, each broken by closed stretches; open below 5.2 m. The scan shows which stretches are closed: a wall sends returns, a pane none | L, night film |
 | Kerb front, south half | glass, seen at a slant above the train track | September 2025 photo |
 
-- The tower stands behind the north end of the curve, so about 80 degrees of the front, from its middle southward, face it. The first 10 to 15 degrees by the north block do not.
+- The tower stands behind the north end of the curve, so about 80 degrees of the front, from its middle southward, face it. The first 10 to 15 degrees by the north block do not. Of those 80 degrees the crown leaves the southern half in view.
 
 ### Faces it does not see
 
@@ -427,7 +427,7 @@ From a cab 63 m up, everything here is seen from above. The near faces are those
 - A box 11 m wide breaks the curve, with its outer corner at u 95.6, v 104.4. The bridge from the train station enters there; its roof is at 17 m.
 - The front carries the terminal's name in dark letters. By the rules for this model they are left off.
 
-**Boarding Area B, west side and end**: seen only from high up. Build them like the airfield side. The pattern of openings is UNCONFIRMED.
+**Boarding Area B, west side and end**: no photo shows them close up. The scan gives the same two bands with other closed stretches (L); they are listed in [the brief](../briefs/ksfo-terminal-1.md). The tower does see the west side and the wings' north faces.
 
 ### Position
 
@@ -458,7 +458,7 @@ From a cab 63 m up, everything here is seen from above. The near faces are those
 1. **Hiding the relation removes Boarding Area C too**, so the model must include it.
 2. Hiding takes nothing from the International Terminal: Block A and the connectors have ids of their own.
 3. The outline lies within about 2 m of the lidar on the straight sides.
-4. **What the app draws today must be looked at first.** The app leaves out some outlines that also have building parts, as it does with Terminal 2, and this relation has two.
+4. **The app draws the relation today,** with terrain flattening on and off: one glazed block 20 m high, both boarding areas included. It does not draw the two building parts way/941702166 and way/1071760352.
 
 ### Materials and colours
 
@@ -481,13 +481,14 @@ Read from photos, not measured colour. "Build with" is F.
 
 - **The whole front glows warm**, both rows of panes, evenly from behind; the striped pattern stays visible and the joints stay dark. Read at dusk in [RDH's photo](https://www.rdh.com/our-case-studies/san-francisco-international-airport-harvey-milk-terminal-1-boarding-area-b/), undated: the panes read `#BBAB76` to `#CDAF72`. Use the look guide's warm tint.
 - A white light bar sits under each canopy arm.
-- The airfield side at night: no photo found. The obstacle file has no light on this building.
+- **The airfield side at night** is in a [taxi and take-off film](https://www.youtube.com/watch?v=7EQkIXEqOmU) published on 17 August 2026, from 19:40 to 21:25: both window bands lit nearly white, the upper one unbroken, a few openings warm; the pale walls lit by the apron masts, 0.4 to 0.5 as light as the panes; the raised block a third of that; the glass at u -4 to 54 dark.
+- The obstacle file has no light on this building.
 
 ### What a controller would notice
 
 1. The great curve of dark solar panels on white, opening away from the tower.
-2. The upper box, the one tall straight block in the middle, with its row of windows.
-3. The five white sawtooth roof lights right below the cab.
+2. The upper box, the one tall straight block in the middle, with its row of dark louvres.
+3. The five white sawtooth roof lights beside the tower, from the airfield: the tower's own crown hides them from the cab.
 4. Boarding Area C's brown gable with one white patch, running out to the left.
 5. At night, the gold band of the kerb front.
 
