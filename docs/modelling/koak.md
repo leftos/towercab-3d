@@ -374,11 +374,13 @@ Medians of patches at 12:00 and 22:00 in late December, the sun 29 degrees high 
 | Desk tops | 40 to 41 in the sun, 34 to 38 in shadow; 55 by the south window | 34 to 50 | 5.0 to 7.1 | 5 to 14 |
 | Console fronts, lining | 39 in the sun, 24 to 28 on the south side | 24 to 40 | 3.6 to 4.2 | 4 to 12 |
 | Carpet | 17 to 18 in the sun, 17 in shadow | 12 to 26 | 3.3 | 2 to 8 |
-| Stair walls | 85 in the sun, 81 in shadow, 68 on bearing 270 | 55 to 75 | 24 to 26 | 8 to 20 |
-| Ceiling | 13.5 | 8 to 22 | 1.7 | 2 to 8 |
-| Lightest part of a screen | 66 to 67 | 60 to 70 | 66, and 58 on bearing 270 | 60 to 70 |
+| Stair walls | 71 in the sun, 66 in shadow, 56 on bearing 270 | 55 to 75 | 15 to 17 | 8 to 20 |
+| Ceiling | 17 | 8 to 22 | 2.0 | 2 to 8 |
+| Lightest part of a screen | 67, and 62 on bearing 270 | 60 to 70 | 66, and 58 on bearing 270 | 60 to 70 |
 
-- **The stair walls are too light by day and by night, the ceiling too dark at night.** No light mends that, since the desks need all they get: the stair walls want a paint about 0.64 times as light, the ceiling one about 1.18 times.
+- **The stair's walls and its parapet beside the kitchen have a paint of their own,** `STAIR_PAINT`, the room's white times 0.64 in linear light. In plain white they had 85 in the sun and 26 at night, and no light mends that, since the desks need all they get. `build_room` gives it to all of the room's white beyond `STAIR_FROM`; the front of the centre desk, paper and small parts stay white.
+- **The ceiling, its lines and the closing strip are 1.31 times as light as the look guide's dark grey** in linear light. The 1.18 worked out from the first measure gave 1.8 at night, not 2.0. So dark, one step of the picture's 255 is 0.2 L\*, so aim past the limit and measure again.
+- **The screens are matt, roughness 0.80.** At 0.40 a sun 7 degrees high laid a grey veil over those that throw it back to the eye: the dark ground of the wind display on bearing 168 had 41, now 15, and that of the information monitor on bearing 150 had 36, now 12. At noon it takes 4 L\* from the monitor seen edge-on on bearing 270.
 - **Fronts and lining lie at the dark edge at night.** A lighter paint would take the front in the sun over its limit by day.
 - **The ground outside is not everywhere 15 L\* lighter than the fronts.** The marsh has 44, so 16 or more above the south fronts, but only 5 above the front in the sun.
 
@@ -392,7 +394,6 @@ The panes stand in `tower.glb` twice, each time as a node of its own: `cab_glass
 
 ### Still open
 
-- The paint of the stair walls and of the ceiling, by the table above.
 - `terminal_1.py --install` stops with an error once it has written the right manifest: its check expects version 1.2.0.
 - `run_up_enclosure.py` gives its pictures a colour too, so a rebuild comes out too dark, fails its colour measures and is not installed. The file in the folder is sound.
 - Seven of the eleven monitors that look at the eye are partly hidden from it, mostly by chairs; the note under gate 11 in `cab_measures.json` counts the rays. `monitor_016_info` is free.

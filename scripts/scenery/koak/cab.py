@@ -183,12 +183,14 @@ MATERIALS = {  # base colour and roughness (brief)
     "wood": ("#FFFFFF", 0.60),
     "ceiling": ("#FFFFFF", 0.95),
     "pictures": ("#FFFFFF", 0.60),
-    "screens": ("#14191C", 0.40),
+    "screens": ("#14191C", 0.80),
 }
-MONITOR_MATERIAL = ("#14191C", 0.40)
+MONITOR_MATERIAL = ("#14191C", 0.80)
 WHITE, DARK, METAL, SCREEN, SINK, POT = "#E4E5E3", "#2A2C2E", "#9A9C9E", "#14191C", "#B4B6B7", "#2A3338"
 FOOT_RING = ("#E1E1E1", "#F6FCFC")  # DN's two paints of a chair's foot ring
-SILL_PAINT, CONSOLE, CEILING_PAINT = "#5A5D60", "#6A6C6E", "#3A3C3E"
+SILL_PAINT, CONSOLE, CEILING_PAINT = "#5A5D60", "#6A6C6E", "#434547"
+# The stair's walls and its parapet beside the kitchen, white in DN's room too but too light in the app: all of the room's white beyond this Y (D).
+STAIR_PAINT, STAIR_FROM = "#BBBCBA", 1.55
 BLACK, ORANGE, BROWN = "#232426", "#C8622A", "#5C4636"
 PLAIN = {  # DN's own plain paints by the hex his file stores (brief)
     "#686868": CONSOLE,
@@ -646,7 +648,7 @@ CARPET_PAINTS, CARPET_LOOPS = (
 )  # darkest, middle, lightest; loops and their threads, waves in pixels of 2 mm
 LAMINATE_PAINT, LAMINATE_FLECKS, FLECK = "#73777B", (2.0, 4.0), 5.0  # L* up and down
 WOOD_PAINT, WOOD_GRAIN, WOOD_DEPTH = "#7E5138", (3.0, 40.0, 160.0), 4.0  # waves across the grain, shortest and longest, and shortest along it, pixels
-CEILING_LINE, CEILING_LINE_PAINT = 0.02, "#55585A"
+CEILING_LINE, CEILING_LINE_PAINT = 0.02, "#616466"
 SEEDS = {"carpet": 11, "laminate": 12, "wood": 13}
 
 # Capitals as strokes on a grid 4 wide and 6 high: each word is one line through points, two figures a point, right and up.
@@ -1901,6 +1903,7 @@ def build_room(cut):
     corners = np.where(boxed(corners, *OUTLET)[:, None, None], corners + [0.0, 0.0, OUTLET_UP], corners)
     carpet = np.char.startswith(looks, "carpet")
     rest = finish(*halved(corners[~carpet], looks[~carpet]))
+    rest.paint[(rest.looks() == plain(WHITE)) & (rest.corners[..., 1].min(1) > STAIR_FROM)] = STAIR_PAINT
     floor = [build_carpet(corners[carpet])] if carpet.any() else []  # none is seen when the winding is left as it is
     return join([rest, *floor, *close_holes()])
 
@@ -1955,7 +1958,7 @@ def close_holes():
     left = np.cross([0, 0, 1], way)
     spot = lambda along, side, z: along * way + PARAPET_SIDES[side] * left + [0, 0, z]
     cut, end = PARAPET_CUT, PARAPET_END
-    yield flat([spot(cut, 0, low), spot(cut, 1, low), spot(cut, 1, high), spot(cut, 0, high)], "cab_plain", WHITE, way)
+    yield flat([spot(cut, 0, low), spot(cut, 1, low), spot(cut, 1, high), spot(cut, 0, high)], "cab_plain", STAIR_PAINT, way)
     yield flat([spot(cut, 0, low), spot(end, 0, low), spot(end, 1, low), spot(cut, 1, low)], "wood", WHITE, (0, 0, 1))
     hole = [np.array([x, y, SINK_Z]) for x, y in SINK_HOLE]
     for i, under in enumerate(SINK_UNDER):

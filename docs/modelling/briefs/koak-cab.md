@@ -268,7 +268,7 @@ Texture values are what the screen shows: `emissiveFactor` is 1 and the brightne
 | `pictures` 1024 by 1024 | The kept photos 90, 385, 406, 417, 600 and the drawn landing-system panel, 6 px of their own edge colour round each |
 | `carpet` 512, 1.0 m | Loops of 4 to 8 mm in `#23282D` to `#4A5159`, middle `#363C43`. No mark that repeats at 3 m |
 | `laminate` 256, 0.5 m | `#73777B` with flecks of 1 to 2 mm, 5 L\* up and down |
-| `ceiling` 256, 0.61 m | `#3A3C3E`, one line 0.02 m wide in `#55585A` on two sides |
+| `ceiling` 256, 0.61 m | `#434547`, one line 0.02 m wide in `#616466` on two sides |
 | `wood` 256 by 512, 0.15 by 0.6 m | Long grain in `#7E5138`, 4 L\* up and down |
 
 Runway ends from the tower, bearing and metres (W): 12 at 268.6, 1,682 and 30 at 160.8, 2,113; 10L at 359.6, 1,224 and 28R at 68.3, 1,601; 10R at 340.6, 1,086 and 28L at 77.4, 1,435; 15 at 357.6, 2,313 and 33 at 7.2, 1,334.
@@ -288,8 +288,8 @@ Twenty-two materials, all opaque, single-sided, metallic 0, reflection 1.
 | `laminate` | Desk tops, tables, counter | `laminate` | 0.70 |
 | `wood` | Parapet caps | `wood` | 0.60 |
 | `ceiling` | Ceiling | `ceiling` | 0.95 |
-| `screens` | The small screens | `#14191C`; light from `screens` | 0.40 |
-| 14 `monitor_*` | One each | `#14191C`; light from its image | 0.40 |
+| `screens` | The small screens | `#14191C`; light from `screens` | 0.80 |
+| 14 `monitor_*` | One each | `#14191C`; light from its image | 0.80 |
 
 **The rule for DN's plain paints** (C), by the hex his file stores:
 
@@ -297,7 +297,7 @@ Twenty-two materials, all opaque, single-sided, metallic 0, reflection 1.
 |---|---|---|
 | `#686868` consoles, lining, housings, cabinets | 86 m² | `#6A6C6E` |
 | `#838383` chair shells, arms, small housings | 24 m² | `#838486` |
-| `#FBFBFB`, `#FFFFFF` stair walls, paper | 22 m² | `#E4E5E3`, the guide's white |
+| `#FBFBFB`, `#FFFFFF` stair walls, paper | 22 m² | `#E4E5E3`, the guide's white; the stair's walls and its parapet beside the kitchen `#BBBCBA` |
 | `#000000` chair backs, cables, knobs | 5 m² | `#232426`. Darker than the guide's dark gap: a black plastic at arm's length |
 | `#0000FF` three bins | 1.7 m² | `#2F4F86` |
 | `#FBF0DA` one bin | 0.7 m² | `#CFC6B2` |
