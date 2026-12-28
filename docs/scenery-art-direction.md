@@ -8,10 +8,10 @@ The buildings around a model are drawn by the OSM facade shader (OSM: OpenStreet
 
 ## 1. Fixed rules
 
-- Exteriors only. No rooms, furniture or people.
+- Exteriors only. No rooms, furniture or people. The exception is a tower cab, whose room is drawn: see [another author's tower cab](modelling/README.md#bringing-in-another-authors-tower-cab).
 - The building as it stands today. Where sources disagree, recent dated footage wins.
 - **A part or light with no recent proof is built in its last proven state** (proposed), and the brief gives the date of that proof. Work that is only planned or under contract is not built, however likely it is. The owner may rule otherwise for one building, and its brief then says so: the KLAX Theme Building is lit violet, as in 2016.
-- No airline logos, no company logos, and no photographs used as textures. The airport's own logo is allowed where the real building carries one, and so is plain lettering that is part of the building (a terminal's name). Both are drawn as shapes.
+- No airline logos, no company logos, and no photographs used as textures. The airport's own logo is allowed where the real building carries one, and so is plain lettering that is part of the building (a terminal's name). Both are drawn as shapes. The exception is [another author's tower cab](modelling/README.md#bringing-in-another-authors-tower-cab), which keeps a few of its small photographs after the checks there.
 - The glTF **emissive** channel (light a surface gives off by itself) means "lit at night". The app keeps it off by day and fades it in after dusk. Never use it to brighten a surface by day. A `"cab"` model (the room inside the control tower) is the exception: its emissive shows by day and night, unless it has a flashing light.
 - Every material is **single-sided**: a face is drawn only from its front. A tower must be, so the controller sees out through the back of its walls.
 - Budgets: 60,000 triangles for a tower, 150,000 for a building, textures 2048 px or smaller on a side, 5 MB per GLB.
@@ -140,7 +140,7 @@ At the default 60° view on a 1920 px wide window, one metre at distance `d` met
 | Antennas, masts, rooftop plant over 1 m | Simple closed shapes | Silhouette | Tall masts only |
 | Lettering | Raised geometry if over 1 m tall, else base colour | Readable only if it is in reality | Gone |
 
-**Left out at every distance:** interiors, bolts, handles, cables under 0.05 m, hoses, small signs, bird spikes, people, vehicles, jet bridges that move, plants, pavement and kerbs beyond the building's own steps and ramps.
+**Left out at every distance:** interiors, bolts, handles, cables under 0.05 m, hoses, small signs, bird spikes, people, vehicles, jet bridges that move, plants, pavement and kerbs beyond the building's own steps and ramps. A tower cab is the exception for interiors: see [another author's tower cab](modelling/README.md#bringing-in-another-authors-tower-cab).
 
 ### Mesh rules
 
@@ -264,7 +264,7 @@ Measure L*, b* and C* as medians over a patch of one surface, never over a whole
 | 16 | Ground line, all the way round | No gap, no floating edge, no buried door |
 | 17 | Replaced OSM buildings | None shows through; no uncovered patch |
 | 18 | View from the cab, at the set eye height and 1 m above and below | Only frames, railings and deck cross the view (section 4); no line at the sill |
-| 19 | Logos and photographs | No photographs, no airline or company logos; the airport's own logo only where the building has it |
+| 19 | Logos and photographs | No photographs, no airline or company logos; the airport's own logo only where the building has it. [A tower cab](modelling/README.md#bringing-in-another-authors-tower-cab) keeps a few checked photographs |
 | 20 | Budgets, single-sided materials, opaque glass (section 4 has the one exception), no required unsupported extension | All met |
 
 A finding names the row it fails, the still and the part. A row that could not be checked is reported as unchecked, never as passed.

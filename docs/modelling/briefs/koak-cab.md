@@ -39,12 +39,14 @@ The rulings are in [the record of the cab's choices](../../plans/canvases/tc3d-7
 {
   "id": "cab",
   "role": "cab",
+  "author": "DN",
   "modelFile": "cab.glb",
   "scale": 1,
   "position": { "lat": 37.719474, "lon": -122.221899, "height": 66.74, "rotation": 19.2 }
 }
 ```
 
+- The entry's `author` is what the scenery card names: "Includes the tower cab, by DN".
 - The entry has no `replaces`. `cameraPosition.heightAboveGround` becomes **68.5** (ruled). `height` stays **69.0**: it only places the eye until the app knows the ground, and it keeps the eye in the glass with terrain flattening on (69.73 m) and off (67.61 m) (T).
 - The tower's script owns `cameraPosition`: change `heightAboveGround` in its `CAMERA` to 68.5 as a constant of its own, and add 68.5 to the eyes its checks go through.
 - **The tower's panes stand in `tower.glb` twice,** each time as a node of its own: `cab_glass`, dark as before, and `cab_glass_clear`, the same panes in a neutral dark grey that lets 60 percent through. Every other mesh, material and image of the file stays the same.
@@ -389,8 +391,8 @@ On the GLB read back from disk.
 13. Seven chairs, 36 lamps, four radar keyboards, three office monitors, two phones, five bins, each within 0.02 m of its place.
 14. Vertex shading between 0.60 and 1.0.
 15. **Pictures:** the script names each source picture it reads; the list is 90, 279, 385, 406, 417, 600, 794 and no other.
-16. The text of the GLB, both scripts and `manifest.json` hold neither a person's name nor a maker's; the generator line is Blender's.
-17. `manifest.json` after all KOAK scripts install, in any order: `cab` right after `tower`; the entry above; `author` "TowerCab 3D. Tower cab by DN"; version 1.3.0; `heightAboveGround` 68.5; the GLBs other than cab and tower byte for byte the same. `check_scenery.py --strict scenery/KOAK` passes.
+16. The text of the GLB, both scripts, the shared `common/cab_*.py` and `manifest.json` hold neither a person's name nor a maker's; the generator line is Blender's.
+17. `manifest.json` after all KOAK scripts install, in any order: `cab` right after `tower`; the entry above, with its `author` "DN"; `author` "TowerCab 3D. Tower cab by DN"; version 1.3.0; `heightAboveGround` 68.5; the GLBs other than cab and tower byte for byte the same. `check_scenery.py --strict scenery/KOAK` passes.
 18. **Four gates are proved by breaking them:** leave out the swap of the winding (5 must fail); take out one side of the sill ring (6 or 10); give one monitor the material of its neighbour (11); add picture 403 to the sheet (15).
 19. Each of the three information monitors has nine keys of its own, evenly spaced on its bar, and no other face there in the keys' paint.
 20. The microwave, but for handle and knob, has no triangle longer than 0.1 m and thinner than 2 mm.

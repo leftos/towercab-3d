@@ -44,3 +44,49 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 - **A box with its foot below ground and its top under 1.4 m opens up.** `extrude` in `common/mesh.py` adds the rows for the ground darkening at 0, 0.15, 0.30 and 1.40 m even over the top. Start a low block at 0, or cut its walls at the rows under its top only.
 - **The load of the app can change a model's colour.** It loads under one of two sky colours. Take the readings of one load together, and compare two builds on several loads.
 - **Wait a few seconds between the app's start and choosing the airport.** On a busy machine a script that chose it at once left the model unloaded for ten minutes; after a pause of 4 s it loaded every time.
+
+## Bringing in another author's tower cab
+
+A tower cab is the room inside the control tower, a model with `role: cab`. Where another author has built one, it is cut to a budget and fitted into our measured tower. Oakland is the example: its [brief](briefs/koak-cab.md), its [page](koak.md#tower-cab) and its two scripts in `scripts/scenery/koak/`. The app needs no change for a further cab.
+
+### The steps
+
+1. **Write the art brief,** `briefs/{icao}-cab.md`: cab coordinates, what goes and stays, a triangle budget for each group, monitors, pictures, light, stills and gates. Check from the eye whether our tower shows its window posts and header from inside.
+2. **Cut on this PC,** since the source may not leave it. It is an untrusted file that stays outside the repo: run `cab_cut.py` with `python -I`, never open it with Blender's importer, and commit neither it nor a picture cut from it. Only the finished sheets in the GLB are committed.
+
+   The gate call takes `--local` with its `--reason`, and `--desktop hidden`. The cut goes to `.tmp/routed/{icao}-cab/`, where `cab-names.txt` is laid by hand: the SHA-256 of each name of a person or maker that must not appear, in small letters, one a line.
+3. **Build on a builder.** `cab.py` runs through `scripts/scenery/blender-job.ps1`, reads the cut alone and writes the GLB, the measures and the stills.
+4. **Gates.** Each build measures the GLB read back from disk. Prove the gates by breaking what they guard, as under [Proving the gates](koak.md#proving-the-gates).
+5. **Give the tower its second glass.** The tower's script calls `set_panes_apart` on its finished GLB, for which the panes are a material named `cab_glass`, and measures with `measure_panes`. It also owns `cameraPosition`, so the eye's height is set there.
+6. **Install** the tower, then the cab with `cab.py --no-build --install`, and run `check_scenery.py --strict`. Add the model to `CREDITS.md`. An airport already published offers the cab only with a raised version.
+7. **App stills,** by day and by night. Look at every device from half a metre: the name check reads text, not letters made of triangles.
+8. **Art review,** then the **owner's look**.
+
+### The shared modules
+
+All lie in `scripts/scenery/common/`. A method's own numbers, such as weld distances and the rays of the shading, are constants there. Places, sizes, bearings, words and room paints are arguments.
+
+| Module | What it does | Used by |
+|---|---|---|
+| `cab_source.py` | Reads the source GLB, moves it into cab coordinates, cuts it, finds what can be seen and writes the kept pictures | `cab_cut.py` |
+| `cab_parts.py` | Places, makes, welds, cuts down and rounds parts, joins loose ones, paints and shades them | `cab.py` |
+| `cab_screens.py` | Draws the monitors' pictures, the sheets and the tiles, and builds the monitors | `cab.py` |
+| `cab_gates.py` | The gates, the stills, and the install with its manifest check | `cab.py` |
+| `cab_glass.py` | The tower's two glass nodes and their measures | `tower.py` |
+
+### What the airport's own two scripts hold
+
+- **`cab_cut.py`:** the source's SHA-256, where its axis and carpet lie, the bearing of +X, the rules for what goes, the boxes of the groups, where one looks from, and the pictures that are kept with what is painted over on them.
+- **`cab.py`:** the frame (eye, carpet, our tower's sides), our glass, the room's limits and openings, the budget, the manifest entry and authors, the paints, the monitors and the things to be counted, everything built anew or mended, the stills' views, and gates that only this cab needs.
+
+A function Oakland keeps for itself moves to `common/` when a second cab needs it unchanged.
+
+### What holds for every cab
+
+- **Credit:** "Tower cab by DN" wherever the author is credited, and `"author": "DN"` on the cab's manifest entry, which the scenery card names. The full name is written nowhere.
+- **Taken out, replaced or painted over:** names, makers' marks, stock-picture marks, internal papers, password and log screens, and recognisable people. Screens are redrawn neutrally, and no company is named.
+- **The room is drawn, and a few of the author's small photographs are kept** in its sheets, after the checks above.
+- **Our measured window posts and header show from inside.** The author's furniture and ceiling stay, and the sill is refitted to our posts.
+- **About 145,000 triangles and 8 MB.** Optimise freely; what counts is the controller's view.
+- **Each monitor is a mesh and a material of its own,** named `monitor_{bearing}_{kind}`, its texture corners at 0 and 1. Lamps are off.
+- **The Orbx file in the Monterey package is never opened or used.**

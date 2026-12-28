@@ -58,7 +58,7 @@ The buildings of the showcase airports are chosen by the owner from a survey, an
 - **Night lights:** the glTF emissive channel means "lit at night". A small custom shader scales it from the sun elevation, on the facade night curve, so modders need no naming rules. Lamps burn steadily unless a model's optional `flashingLight` names a material that gives light: at night it is lit for the first half of each period, in step by the clock with every lamp of its rate, in the main view and insets. The rate is above 0 and at most 60.
 - **View from inside the tower:** tower meshes are single-sided closed shells, so from the cab you see out through the glass and only the far window frames show. The checker rejects double-sided materials on a `tower` model.
 - **Eye height changes at the fields listed on TC3D-461.** Bundled heights look like structure tops (KSFO 74.7 m), which would put the camera in or above the modelled roof. Each manifest sets `cameraPosition` to the real cab eye height, checked against sources, and a new airport gives both `height` and `heightAboveGround`. Views users saved themselves are untouched.
-- **No airline logos or photo textures.** Photos are reference only.
+- **No airline logos or photo textures.** Photos are reference only. The exception is [another author's tower cab](../modelling/README.md#bringing-in-another-authors-tower-cab), which keeps a few of its small photographs after the checks there.
 
 ### Present-day accuracy (owner, 2026-12-23)
 

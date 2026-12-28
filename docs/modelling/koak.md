@@ -27,7 +27,7 @@ Built by `scripts/scenery/koak/tower.py`.
 - **A recess as deep as its wall needs the wall behind it to give way.** The entrance glass is sunk 0.30 m in a wall 0.30 m thick, and the block's own front, 0.20 m back, would have covered it. The front wall is therefore thicker over the block's width, up to its own top, and the block's front lies inside it.
 - **Slope the sill of a window below the controller.** He looks through the undrawn collar at the inside of its windows, and a level sill would float below him as a pale slip. Risen by 0.13 m over 0.10 m of depth, it turns its back to him from both eye heights.
 - **Cut the foot of a leaning bar on the slant.** The bar from the glass head to the ceiling showed its cut end as a pale line across the bar. Pushed into the first bar instead, its sides lay 5 mm from the other's and the flicker check failed. A foot that ends 5 cm lower on the controller's side hides the cut.
-- **The cab's glass is cut out of the finished file, not built apart.** `set_panes_apart` moves the panes' part of the mesh to a node named `cab_glass` and lays a second node, `cab_glass_clear`, over the same corners. Only the file's lists change, so its block of numbers and images is byte for byte the one from before. Every other measure is taken without the clear panes, or each pane would count twice.
+- **The cab's glass is cut out of the finished file, not built apart.** `set_panes_apart` in `common/cab_glass.py` moves the panes' part of the mesh to a node named `cab_glass` and lays a second node, `cab_glass_clear`, over the same corners. Only the file's lists change, so its block of numbers and images is byte for byte the one from before. Every other measure is taken without the clear panes, or each pane would count twice.
 - **A whip's foot at 71.7 m lies inside the rim on every bearing.** At 5.5 m from the axis the place is 5.32 to 5.50 m out as the sides count it, and the rim is a leaning wedge there: higher up a foot near a corner comes out of its inner face, lower down one near a side's middle comes out of the fascia.
 
 ### Seen in the app
@@ -280,18 +280,20 @@ Built by `scripts/scenery/koak/cab_cut.py` and `scripts/scenery/koak/cab.py` aft
 - **DN's, cut:** room, chairs, phones, sink, coffee machine, bins, extinguisher, binders, louvres, air grille, computer keyboards, and most of what stands on the desks along the windows.
 - **Built anew from his sizes:** sill, ceiling and lamps, the office monitors, the deep radar monitors, the radar and flight data keyboards, the panels of the centre desk, the knob panel on bearing 193, the orange radio, the strip printer, the chairs' posts, the microwave but for its handle and knob. `REBUILT` in `cab.py` names the groups of which nothing of his is used.
 - **Fourteen monitors,** each a mesh and a material of one name, from the table `MONITORS`. They share six images.
-- `cab_cut.py` is the only script that opens DN's file. It writes `cab-cut.npz` to `.tmp/routed/koak-cab`, one row a triangle: corners, texture place, paint, picture number, colour, transparency, group, which thing of the group, `back` (the lesser side of a sheet seen from both) and `whole` (never cut).
+- **The code any cab needs lies in `scripts/scenery/common/cab_*.py`;** KOAK's two scripts hold Oakland's tables, rules and own devices. [Bringing in another author's tower cab](README.md#bringing-in-another-authors-tower-cab) says which module does what.
+- `cab_cut.py` is the only script that opens DN's file, with the reader of `common/cab_source.py`. It writes `cab-cut.npz` to `.tmp/routed/koak-cab`, one row a triangle: corners, texture place, paint, picture number, colour, transparency, group, which thing of the group, `back` (the lesser side of a sheet seen from both) and `whole` (never cut).
 - It also writes `cab-photos.npz`: the seven kept pictures, cropped, painted over and at their final size, with the numbers of all the pictures it opened. No name or tag leaves this PC with them.
 - **`cab-names.txt` is laid beside them by hand:** the SHA-256 of each name of a person or maker that must not appear, in small letters, one a line. Gate 16 fails without it.
 - `cab.py` reads that folder alone and writes `cab.glb`, `cab_groups.json` (triangles by group), `cab_paints.json`, `cab_measures.json`, every image as `13_*` and the stills there. It runs on a builder.
-- `cab.py --no-build --install` puts the measured GLB into `scenery/KOAK/` and checks gate 17: the manifest's entry, version, author and camera, every other file unchanged, and the same manifest in all 120 orders of the five models.
+- `cab.py --no-build --install` puts the measured GLB into `scenery/KOAK/` and checks gate 17: the manifest's entry, version, author and camera, every other file unchanged, and the same manifest whichever model is installed first. Up to five models it tries every order, above that every two models once as the first and the last.
+- **The cab's entry has `"author": "DN"`** beside the manifest's own author. The publisher reads the entry's, and the scenery card then says "Includes the tower cab, by DN".
 - Both give the same bytes on every run. The GLB was also the same from this PC and from the Mac builder.
 
 ### What the cut taught
 
 - **DN painted both sides of nearly every face, so faces lie back to back in one place.** The app hides the one turned away. A ray in Blender does not: Cycles and `ray_cast` step past the first and miss the second, which tears chairs and consoles open in the stills though the file is sound.
 
-  `Probe` in `cab.py` therefore also asks for faces at the point it met, and the stills move every corner 0.1 mm along its normal. That opens hairlines at some joints, seen beside the fridge; fine rays show them closed in the file.
+  `Probe` in `common/cab_gates.py` therefore also asks for faces at the point it met, and the stills move every corner 0.1 mm along its normal. That opens hairlines at some joints, seen beside the fridge; fine rays show them closed in the file.
 - **Drop the back of the paint before cutting.** Of two such faces, the one that wins under a tenth of the other's pixels goes. Left in, it shares the points of its front, and the cut weaves black into grey.
 - **Our own walls belong in the drawing of what is seen.** Without them the views from below and outside looked into the cupboards and kept the sink's outer shell, which came through the bowl once cut.
 - **Cut the small mechanics of a chair, never its shells.** The seat holds 140 triangles in the source and the star base 3,500. Seat and back stay whole, and 7,500 a chair then looks better than 9,000 cut all over.
@@ -310,8 +312,8 @@ Built by `scripts/scenery/koak/cab_cut.py` and `scripts/scenery/koak/cab.py` aft
 
 - `cab_cut.py --leave-out-swap`, then `cab.py`: gates 4, 5, 6 and 14 fail.
 - `cab.py --leave-out-sill-side`: gate 6 fails.
-- `cab.py --share-a-monitor-material`: gate 11 fails. `cab.py --leave-out-a-lamp`: gate 13 finds one lamp too few.
-- Gate 16: put a listed name into a copy of the GLB, as a key where no string check looks, and run `cab.py --no-build --draft` on the copy. It counts one name found.
+- `cab.py --share-a-monitor-material`: gate 11 fails, and with it one row each of gates 12 and 16. `cab.py --leave-out-a-lamp`: gate 13 finds one lamp too few.
+- Gate 16 reads the GLB, KOAK's two cab scripts, `manifest.json` and the shared `common/cab_*.py`. Put a listed name into a copy of the GLB, as a key where no string check looks, and run `cab.py --no-build --draft` on the copy. It counts one name found.
 - Gates 19 (keys under the information monitors) and 20 (no long, thin faces on the microwave) fail on a GLB from before both were built anew, with `cab.py --no-build --draft`.
 - Use another `--out` for each, with a copy of the cut in it, and `--draft`, so that the run ends well.
 
@@ -334,7 +336,7 @@ Built by `scripts/scenery/koak/cab_cut.py` and `scripts/scenery/koak/cab.py` aft
 ### Pictures, paint and light
 
 - **`PLACES` says where each picture lies in its sheet,** in pixels from the top left: `pictures` 1024 by 1024 (JPEG, the photos and the drawn landing-system panel), `screens` 512 by 512. Every place shows its picture upright and not mirrored. Photo 406 goes in mirrored.
-- **All else is drawn by `Drawing`** from boxes, lines and capitals made of strokes. A letter that is missing in `STROKES` stops the build.
+- **All else is drawn by `Sheet` in `common/cab_screens.py`** from boxes, lines and capitals made of strokes. A letter that is missing in `STROKES` stops the build.
 - **What glows:** the fourteen monitors and `screens`, by day too. No channel of their images passes `#A8A8A4`, which also rules out a brighter red or blue; gate 12 found two such colours in the brief.
 - **The corner shading lies in the vertex colour,** times the paint. Where a picture gives the colour, the vertex colour is the shading alone.
 

@@ -25,6 +25,19 @@
       ]
     },
     {
+      "id": "cab",
+      "role": "cab",
+      "author": "DN",
+      "modelFile": "cab.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.719474,
+        "lon": -122.221899,
+        "height": 66.74,
+        "rotation": 19.2
+      }
+    },
+    {
       "id": "aviation-museum",
       "modelFile": "aviation-museum.glb",
       "scale": 1,
@@ -37,18 +50,6 @@
       "replaces": [
         "way/96757032"
       ]
-    },
-    {
-      "id": "cab",
-      "role": "cab",
-      "modelFile": "cab.glb",
-      "scale": 1,
-      "position": {
-        "lat": 37.719474,
-        "lon": -122.221899,
-        "height": 66.74,
-        "rotation": 19.2
-      }
     },
     {
       "id": "maintenance-hangar",
