@@ -790,3 +790,87 @@ Links only. The photos are under their own licences and are not committed.
 | [Museum history](https://www.oaklandaviationmuseum.org/oam-mission-and-history) | hangar built 1939 (search extract) | |
 | [Port agenda](https://www.portofoakland.com/wp-content/uploads/pdfs/2001_agenda.pdf) | museum hangar "circa 1941" (search extract) | 9 January 2001 |
 | [Aviastar](https://www.aviastar.org/air/england/short_solent.php) and [Wikipedia](https://en.wikipedia.org/wiki/Short_Solent) | Solent's published size (search extracts) | |
+
+## Tower cab
+
+The inside of the cab, as far as it is known. Issue TC3D-719 (Build the KOAK cab from DN's model); what is built is in the [brief](../briefs/koak-cab.md).
+
+**No photo of the real cab was measured.** Everything here describes DN's model of it. **D** is measured on his file, **W** is worked out from it and from the tower's measured sizes above.
+
+### Sources of this chapter
+
+| Source | What it is |
+|---|---|
+| DN's Oakland cab, `oak-atct-full.glb` | A plain glTF copy of his flight simulator package of May 2024 with its pictures at full size, 70,558,424 bytes, SHA-256 `e216c25080cb32593280e80a5ce331992ebe455b8292e29f0278705c2671dd83`. Kept outside the repo; used and changed with his permission. Public credit: "Tower cab by DN" |
+| The older tower mod, [leftos/tc3d-mod-koak-tower](https://github.com/leftos/tc3d-mod-koak-tower) | The same model without its pictures: 1,085,758 triangles |
+| `scripts/scenery/koak/tower.py` | Our tower's glass, posts and ceiling |
+| `src-tauri/resources/runways.csv` | Runway ends, for what the eye sees |
+
+### State of the file
+
+- **Every triangle is wound the wrong way round** (D). The side it shows is the back paint. With the winding turned, writing reads right and the room is not mirrored.
+- 1,085,862 triangles in 922 meshes with a material each; 796 pictures, all used. Without exact doubles 570,450 are left, and 232,934 can be seen from inside the room (D).
+- Its axis stands at x 4.33, z 2.345 of its own coordinates, its carpet at y 13.74.
+
+| Where the triangles are | Stored |
+|---|---|
+| 36 ceiling lamps | 317,540 |
+| 7 equal chairs | 287,546 |
+| Desks along the windows with all on them | 114,160 |
+| 3 equal office monitors | 97,977 |
+| One flight data keyboard | 97,112 |
+| All else | 171,527 |
+
+### Levels and shape
+
+Heights above the tower's ground with the carpet at 66.74 m, the published 66.7 m within 0.04.
+
+| Part | DN's | Our tower's |
+|---|---|---|
+| Lowest stair tread | 65.52 m | |
+| Carpet | 66.74 | 66.7, published |
+| Desk top | 67.12 | |
+| Window sill | 67.75, half width 4.26 to 4.35 | 67.55, half width 4.4 |
+| Window head | 69.64, half width 4.81 to 4.90 | 70.05, half width 5.3 |
+| Ceiling | 70.24 | 70.50 at the edge of the dark slab |
+| Lean of the glass | 16.0 to 16.6 degrees | 19.8 |
+
+- **His window band is 1.89 m high, ours 2.50** (D, L). His sill stands 0.20 m too high and his head 0.41 m too low for the measured tower.
+- Twelve sides, posts every 30 degrees within 0.7. Half widths differ by up to 0.09 m round the room, so it is slightly oval (D).
+- **Which way it faces is not known.** 19.2 degrees is the pick of the [record of choices](../../plans/canvases/tc3d-716-tower-cab/README.md); twelve turns fit the posts, and DN has not confirmed one.
+
+### What stands in it
+
+With the turn of 19.2. Bearings from the axis.
+
+| Bearing | What |
+|---|---|
+| 340 to 205, along the windows | Desks with six work places: 4 radar monitors of the deep kind, 1 flat one, 3 information monitors, 1 planning and 1 clearance screen, 6 voice panels, 2 wind displays, 5 clocks, speakers, a strip printer |
+| 198 to 262 | Kitchen: fridge, coffee machine, microwave, sink |
+| 262 to 320 | Stair down, with parapets and a rail |
+| Middle, within 1.5 m of the axis | Supervisor's desk: flat radar monitor, 2 office monitors, airfield lights screen, voice panel, phone, panels for runway lights, landing systems and a generator |
+| 5, 38, 64, 94, 126, 184 at the windows, 309 at the middle desk | 7 chairs |
+
+### What the controller sees
+
+From the eye at 68.5 m on the axis (W):
+
+- DN's sill hides the ground out to 385 m, one at our glass foot to 317 m, the one of the brief to 323 m.
+- Without DN's posts and sill nothing in the room rises above 4.8 degrees below the horizon. The coffee machine is the highest, then microwave and clearance screen at 7.0 and 7.1, then the radar monitors at 8.3 to 8.7.
+- Terminal 1 lies 3.1 to 4.0 degrees down, the enclosure 4.5, the thresholds of all runways 1.7 to 3.6: all clear.
+
+### Pictures
+
+- Two carry a stock agency: the screw head (97) shows 123RF's watermark, the mesh (98) has Colourbox in its name.
+- Internal or personal: the installation drawing of the radar equipment (401), the duty board with a name (403), typed papers and notes in the scraps 407 to 410, the information screen of August 2019 with working notes (383).
+- **From other airports:** the voice panel's lines are Los Angeles's (405), the planning screen too (278), the clearance screen shows Sacramento's broadcast (418), the lights screen (386), the runway 35L of the landing-system panels (411). Only 383 and the scrap 221 are Oakland's own.
+- Makers' names stand on the radar monitors, the information and office monitors, the lights screen, a voice panel, the wind displays, the landing-system panels and the emergency radio.
+
+### Open points of the cab
+
+| Point | Build meanwhile |
+|---|---|
+| Turn of the room | 19.2 |
+| Real furniture, colours and carpet | As DN's |
+| Which screen shows what at which work place | As DN's, redrawn for Oakland |
+| Real blinds | None |
