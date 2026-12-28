@@ -16,14 +16,13 @@
     - [/] TC3D-578 Model KOAK: Terminal 1 · release vNext
     - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
-    - [/] TC3D-685 Model KSJC: Terminal A · release vNext
     - [ ] TC3D-687 Model KSJC: rental-car garage · release vNext
   - [ ] TC3D-545 Model KRNO scenery: control tower and key buildings · release vNext
     - [ ] TC3D-691 Model KRNO: main terminal · release vNext
     - [ ] TC3D-692 Model KRNO: Concourses B and C · release vNext
     - [ ] TC3D-693 Model KRNO: Grand Sierra hotel tower · release vNext
   - [ ] TC3D-546 Model KMRY scenery: control tower and key buildings · release vNext
-    - [/] TC3D-675 Model KMRY: old terminal · release vNext
+    - [ ] TC3D-675 Model KMRY: old terminal · release vNext
     - [ ] TC3D-676 Model KMRY: new terminal as a closed shell · release vNext
     - [ ] TC3D-677 Model KMRY: Del Monte Aviation terminal and hangar · release vNext
     - [ ] TC3D-678 Model KMRY: four north-side hangars · release vNext
@@ -50,13 +49,12 @@
 - [ ] TC3D-668 Make KOAK's run-up enclosure rebuild with the colours it has now
 - [ ] TC3D-673 Add KMRY's newer north-east hangars and fire station
 - [ ] TC3D-709 Merge the OAK tower cab mod into the official KOAK scenery · release vNext
-  - [/] TC3D-716 Show the tower cab choices as pictures and settle them · release vNext
-  - [ ] TC3D-717 Accept a cab as a scenery model role in both manifest readers · release vNext
   - [ ] TC3D-718 Draw a scenery package's cab in the app · release vNext
   - [ ] TC3D-719 Build the KOAK cab from DN's model · release vNext
   - [ ] TC3D-720 Drop the tower mod type and name old tower mods under Errors · release vNext
   - [ ] TC3D-721 Move a scenery package's cab with the Reposition tool · release vNext
   - [ ] TC3D-722 Guide, examples and credit for scenery packages with a cab · release vNext
+  - [ ] TC3D-726 Merge feat/scenery-cab to main (#283)
 - [ ] TC3D-710 Correct the glass ribbon on KSJC Terminal B's link to separate windows · release vNext+1
 - [ ] TC3D-713 Keep a script that measures a lidar cut for a building dossier
 - [ ] TC3D-715 Bring in DN's tower cabs for KSFO, KSJC, KSMF, KLAX and KMRY · release vNext
@@ -191,7 +189,6 @@
 - [ ] TC3D-105 Fill or delete the interpolated state's flightPhase field
 
 ### No milestone
-- [ ] TC3D-340 Split runInterpolationFrame into per-stage functions · release vNext
 - [ ] TC3D-342 Learn resting height only from aircraft in contact, capped per callsign · release vNext
 - [ ] TC3D-362 Ease the drawn height correctly when display time goes back mid-transition · release vNext
 - [ ] TC3D-377 A scrub back keeps a vNAS aircraft in ground contact on short final
@@ -337,6 +334,8 @@
 - [ ] TC3D-185 Design night and dusk lighting that follows natural light across the whole scene · release vNext+2
 - [ ] TC3D-210 Replace the terrain flattening with the greenfield airfield surface · release vNext+1
 - [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext+1
+- [ ] TC3D-725 Show live CRC displays on the monitors of the tower cab, and zoom to the real window · release vNext+1
+  - [ ] TC3D-727 Try out live capture of a CRC window for the cab monitors · release vNext+1
 
 ## Cleanup singles
 
