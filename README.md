@@ -389,6 +389,7 @@ Settings are a drawer at the right edge of the window, with these categories: Ge
 | Runway Edge Blend Distance | Transition zone between flat and natural terrain | 25-100 m |
 | 3D Buildings | OpenStreetMap buildings and airport scenery; Tower cab only draws just the scenery's tower and tower cab | All/Tower cab only/Off |
 | Buildings in Insets | Draws the buildings in inset windows too; needs 3D Buildings set to All | On/Off |
+| Tower Cab From Outside | Shows the inside of the scenery's tower cab through its windows from outside; needs 3D Buildings set to All or Tower cab only | On/Off |
 | Building Quality | LOD for 3D buildings | Low/Medium/High |
 | Building Detail | With 3D Buildings at All: Reduced draws distant walls without windows in daylight; nights look the same | Full/Reduced |
 | Time of Day | Real-time or fixed local hour | Real/0-24h |

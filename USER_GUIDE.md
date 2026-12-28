@@ -1006,7 +1006,7 @@ The tab has the sections Picture quality, Buildings, Terrain, Lighting & atmosph
 
 It reads **Custom** as soon as a setting that a level sets is changed by hand. Picking a level over a Custom mix keeps that mix, and picking **Custom** brings it back; Custom is dimmed while there is none to bring back. A reset forgets it, and settings export leaves it out.
 
-A level sets **3D Buildings** (Off at Low, All at the others) and turns aircraft outlines and HDR off. It does not set the maximum frame rate, the replay length or **Buildings in Insets**. No level sets **Tower cab only**, so choosing it reads as Custom.
+A level sets **3D Buildings** (Off at Low, All at the others) and turns aircraft outlines and HDR off. It does not set the maximum frame rate, the replay length, **Buildings in Insets** or **Tower Cab From Outside**. No level sets **Tower cab only**, so choosing it reads as Custom.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
@@ -1016,8 +1016,9 @@ A level sets **3D Buildings** (Off at Low, All at the others) and turns aircraft
 | **Terrain Quality** | Level of terrain detail, picked from a list | High (iPad Medium, phone Low) |
 | **Flatten Airport Runways** | Flatten runways/taxiways for smooth ground movement | On |
 | **Runway Edge Blend Distance** | Transition zone at surface edges | 50m |
-| **3D Buildings** | **All**: OpenStreetMap building models and the models of [scenery mods](#scenery-mods). **Tower cab only**: just the airport scenery's tower, and its tower cab while you are in it, in the main view alone. **Off**: neither | All (phone Off) |
+| **3D Buildings** | **All**: OpenStreetMap building models and the models of [scenery mods](#scenery-mods). **Tower cab only**: just the airport scenery's tower and tower cab, in the main view alone. **Off**: neither | All (phone Off) |
 | **Buildings in Insets** | Draws the buildings in inset windows too; needs 3D Buildings set to All | Off |
+| **Tower Cab From Outside** | Shows the inside of the [scenery tower cab](#scenery-mods) through its windows when you look at the tower from outside; needs 3D Buildings set to All or Tower cab only | Off |
 | **Building Quality** | LOD for 3D buildings | Low |
 | **Building Detail** | With 3D Buildings at All: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
 | **Time of Day** | Real-time or fixed local hour | Real |
@@ -1267,7 +1268,9 @@ The OpenStreetMap buildings they replace or remove are hidden, and a replaced bu
 
 When official scenery is first installed for the airport on screen, the main 3D view also turns to the scenery's heading if you have not moved the camera since selecting the airport (during the flight there, this is decided on arrival); updates and removals turn nothing, and insets keep their heading.
 
-Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. A scenery tower cab is drawn only while the camera is inside it, and its glowing parts can show by day too. Inset windows draw no scenery cab, and show the scenery's own tower even where a tower mod replaces it in the main view.
+Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. A scenery tower cab is drawn while the camera is inside it, and its glowing parts can show by day too. Inset windows draw no scenery cab, and show the scenery's own tower even where a tower mod replaces it in the main view.
+
+With **Tower Cab From Outside** on, the cab is also drawn when you look from outside, while the scenery's tower can be drawn (a mod holding only a cab, drawn alone, needs no tower). A tower made with see-through window glass then shows the cab through its windows; any other tower keeps its opaque glass.
 
 If you make scenery, a checker for your mod folder comes with the app: see [Making a scenery mod, step by step](MODDING.md#making-a-scenery-mod-step-by-step).
 

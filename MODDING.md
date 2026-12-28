@@ -367,7 +367,7 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 
 - With **3D Buildings** at **All**, models are drawn in the main view, and in inset windows while **Buildings in Insets** is on. At **Tower cab only**, only the `"tower"` and `"cab"` models are drawn, in the main view alone, and no OpenStreetMap buildings; at **Off**, none. Inset windows draw no `"cab"`
 - Your models are loaded only while their airport is shown, and freed when you switch away. Installing scenery for many airports does not use more memory; each one adds only its `manifest.json` to the start. What counts is the size of one airport's models and textures
-- A `"cab"` is drawn only while the camera is inside it: within the sphere that bounds the loaded model, or at most 0.5 m outside it
+- A `"cab"` is drawn while the camera is inside it: within the sphere that bounds the loaded model, or at most 0.5 m outside it. With **Tower Cab From Outside** on, it is drawn from outside too, while the `"tower"` model can be drawn (a cab with no tower needs none), and the tower's [see-through glass](#5-build-the-tower-the-camera-stands-in) takes the place of its dark glass
 - An id in `removes` hides its building as soon as the scenery is drawn. An id in `replaces` hides its building once the model can draw, so a damaged model file leaves the OSM building standing. A loaded cab keeps its `replaces` hidden while it is not shown. A cab that is left out (in insets, under a tower mod, or for another cab) has its `replaces` hidden as if they were in `removes`
 - An id hides a building with all its parts, or the one building part that has that id
 - A model that fails to load is listed under **Errors** on the Mods and Scenery screen as `Model "<id>" failed to load: <reason>`
@@ -435,7 +435,35 @@ Set `height` to put the eye near the same place. At KSFO the ground lies about 1
 
 The camera sits inside your `"tower"` model. Make it a closed body with single-sided faces and opaque glass. The camera then sees out through the back of the faces, while people outside see the glass.
 
-In Blender, turn on **Backface Culling** in each material's settings, or it is exported double-sided. A face turned inside out hangs in front of the controller's eye. The checker does not look for those, so check the view from the cab in the app. A double-sided or see-through material on the tower it does report, as an **ERROR**.
+To let **Tower Cab From Outside** show your `"cab"` through the windows, give the tower's window panes twice, on two glTF nodes (two objects in Blender):
+
+- `cab_glass`: the panes in a dark, opaque material
+- `cab_glass_clear`: the same panes in a see-through material (alpha mode `BLEND`), also named `cab_glass_clear`
+
+For example, in the `.gltf` JSON, leaving out what else the file holds:
+
+```json
+{
+  "nodes": [
+    { "name": "cab_glass", "mesh": 0 },
+    { "name": "cab_glass_clear", "mesh": 1 }
+  ],
+  "meshes": [
+    { "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] },
+    { "primitives": [{ "attributes": { "POSITION": 0 }, "material": 1 }] }
+  ],
+  "materials": [
+    { "name": "cab_glass" },
+    { "name": "cab_glass_clear", "alphaMode": "BLEND", "pbrMetallicRoughness": { "baseColorFactor": [0.1, 0.12, 0.13, 0.25] } }
+  ]
+}
+```
+
+The app shows the clear node only while it draws the cab seen from outside, and the dark node otherwise, inset windows included. A tower without these nodes keeps its opaque glass.
+
+In Blender, turn on **Backface Culling** in each material's settings, or it is exported double-sided. A face turned inside out hangs in front of the controller's eye. The checker does not look for those, so check the view from the cab in the app. A double-sided or see-through material on the tower it does report, as an **ERROR**. The one see-through material it accepts is `cab_glass_clear`, with alpha mode `BLEND`, still single-sided.
+
+It also reports as an **ERROR** that material on a node of another name, a `cab_glass_clear` node without a `cab_glass` node, either of the two inside the other, and, where there is a clear node, more than one node of either name.
 
 #### 6. Export tangents and keep within the budgets
 

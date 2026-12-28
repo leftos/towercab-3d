@@ -499,7 +499,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 49,
+      version: 50,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -818,6 +818,7 @@ export function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       terrainQuality: oldSettings.terrainQuality ?? DEFAULT_SETTINGS.cesium.terrainQuality,
       enableLighting: oldSettings.enableLighting ?? DEFAULT_SETTINGS.cesium.enableLighting,
       buildings3D: flatBuildings3D(oldSettings.show3DBuildings),
+      showCabFromOutside: DEFAULT_SETTINGS.cesium.showCabFromOutside,
       buildingQuality: oldSettings.buildingQuality ?? DEFAULT_SETTINGS.cesium.buildingQuality,
       buildingEffects: defaultBuildingEffects(),
       timeMode: oldSettings.timeMode ?? DEFAULT_SETTINGS.cesium.timeMode,

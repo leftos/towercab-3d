@@ -11,8 +11,9 @@
  * The models are lit like the OSM buildings, and their emissive light comes on with the buildings'
  * windows. A change of sun, light or shadow settings updates the loaded models in place.
  *
- * A tower cab among them is drawn only while the camera is inside it, keeps its own emissive light,
- * is lit as `applyCabLight` says and always casts and receives shadows.
+ * A tower cab among them is drawn while the camera is inside it, and from outside too with that setting
+ * on while its tower is drawn or the scenery has none, when the tower's see-through glass takes the place of
+ * its dark glass. It keeps its own emissive light, is lit as `applyCabLight` says and always casts and receives shadows.
  */
 
 import * as Cesium from 'cesium'
@@ -23,7 +24,7 @@ import type { SceneryHandle } from '@/types/harness'
 import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
 import type { Buildings3D } from '@/types/settings'
 import { setHiddenBuildings } from '@/utils/buildingStyle'
-import { isInsideCab } from '@/utils/cabView'
+import { type CabParts, cabParts, isInsideCab } from '@/utils/cabView'
 import { addGroundedModel, type GroundedModel } from '@/utils/groundedModel'
 import { markFlashingMaterial } from '@/utils/lampFlash'
 import { towerModelMatrix } from '@/utils/modelOrientation'
@@ -50,6 +51,8 @@ export interface UseSceneryModelsOptions {
   nightDarkeningIntensity: number
   /** Whether the models cast and receive shadows, as the OSM buildings do */
   castShadows: boolean
+  /** Whether the tower cab is drawn when seen from outside, through the tower's windows */
+  cabFromOutside: boolean
 }
 
 /**
@@ -60,6 +63,7 @@ interface SceneryEntry {
   id: string
   modId: string
   key: string
+  isTower: boolean
   isCab: boolean
   model: Cesium.Model | null
   ready: boolean
@@ -196,22 +200,61 @@ function watchHarmonics(context: ModelLoadContext, landed: LandedModel): void {
   context.removeListeners.push(remove)
 }
 
+/** The nodes of a tower's window panes: the dark opaque ones and the see-through ones. */
+const DARK_GLASS_NODE = 'cab_glass'
+const CLEAR_GLASS_NODE = 'cab_glass_clear'
+
+/** Writes a model's or a node's visibility where it changes; a tower may hold no such node. */
+function setShown(part: Cesium.Model | Cesium.ModelNode | undefined, show: boolean): void {
+  if (part && part.show !== show) part.show = show
+}
+
 /**
- * Shows each ready cab in the frames with the camera inside it. It runs before a frame renders, after
- * the camera listeners added before it, so the frame in which the camera enters already draws the cab.
- * A camera listener added again later runs after this one, and then the cab follows one frame late.
+ * Shows or hides each ready cab for the camera.
+ *
+ * @returns The parts that hold for the towers' glass: those of the ready cab, and without one those of a
+ *   camera outside a cab that is not drawn from there
+ */
+function applyCabs(cabs: readonly SceneryEntry[], camera: Cesium.Cartesian3, fromOutside: boolean): CabParts {
+  let glass = cabParts({ isInside: false, fromOutside: false })
+  for (const { model, ready } of cabs) {
+    // Cesium throws on the bounding sphere of a model that is not ready.
+    if (!model || !ready) continue
+    glass = cabParts({ isInside: isInsideCab(camera, model.boundingSphere), fromOutside })
+    setShown(model, glass.cab)
+  }
+  return glass
+}
+
+/** Shows one of the two panes of each ready tower's glass. */
+function applyGlass(towers: readonly SceneryEntry[], { darkGlass, clearGlass }: CabParts): void {
+  for (const { model, ready } of towers) {
+    // Cesium throws on the nodes of a model that is not ready.
+    if (!model || !ready) continue
+    setShown(model.getNode(DARK_GLASS_NODE), darkGlass)
+    setShown(model.getNode(CLEAR_GLASS_NODE), clearGlass)
+  }
+}
+
+/** Whether the cab can be drawn from outside: its tower is drawn, or the scenery has none. */
+function canSeeInto(towers: readonly SceneryEntry[]): boolean {
+  return towers.length === 0 || towers.some(({ ready }) => ready)
+}
+
+/**
+ * Applies `cabParts` to the group's ready cab and tower glass in every frame, with the setting that holds
+ * by then. It runs before a frame renders, after the camera listeners added before it, so the frame in
+ * which the camera enters a cab already draws it. A camera listener added again later runs after this one,
+ * and then the cab follows one frame late.
  */
 function watchCabView(context: ModelLoadContext, entries: readonly SceneryEntry[]): void {
   const cabs = entries.filter(({ isCab }) => isCab)
-  if (cabs.length === 0) return
+  const towers = entries.filter(({ isTower }) => isTower)
+  if (cabs.length === 0 && towers.length === 0) return
   const { scene, camera } = context.viewer
   const remove = scene.preRender.addEventListener(() => {
-    for (const { model, ready } of cabs) {
-      // Cesium throws on the bounding sphere of a model that is not ready.
-      if (!model || !ready) continue
-      const show = isInsideCab(camera.positionWC, model.boundingSphere)
-      if (model.show !== show) model.show = show
-    }
+    const { cabFromOutside } = context.latestRef.current
+    applyGlass(towers, applyCabs(cabs, camera.positionWC, cabFromOutside && canSeeInto(towers)))
   })
   context.removeListeners.push(remove)
 }
@@ -250,8 +293,8 @@ function onModelGltf(context: ModelLoadContext, model: LoadedSceneryModel, entry
  * A cab without a flashing light takes no shader, so its emissive light shows by day and by night.
  */
 function modelLoadOptions(context: ModelLoadContext, model: LoadedSceneryModel): SceneryModelOptions {
-  const { id, modId, key, isCab } = model
-  const entry: SceneryEntry = { id, modId, key, isCab, model: null, ready: false, failed: false }
+  const { id, modId, key, isTower, isCab } = model
+  const entry: SceneryEntry = { id, modId, key, isTower, isCab, model: null, ready: false, failed: false }
   context.current.entries.push(entry)
   const flashingLight = model.flashingLight
   return {

@@ -6,13 +6,17 @@ import { isPanel, SETTINGS } from '@/components/UI/settings/registry'
 import { SCENE_SECTIONS } from '@/components/UI/settings/registry/scene'
 import type { AllSettings, DeviceSetting } from '@/components/UI/settings/registry/types'
 import { formatSettingValue } from '@/components/UI/settings/settingFormat'
+import { QUALITY_LEVELS } from '@/constants'
 import { useSettingsStore } from '@/stores/settingsStore'
 import type { Buildings3D, CesiumSettings, GraphicsSettings } from '@/types/settings'
 import { DEFAULT_GLOBAL_SETTINGS, DEFAULT_SETTINGS } from '@/types/settings'
+import { matchQualityLevel, withQualityValues } from '@/utils/qualityLevel'
 
 const ITEMS = SCENE_SECTIONS.flatMap((section) => section.items)
 
 const BUILDING_ROWS = ['scene.buildings.insets', 'scene.buildings.quality', 'scene.buildings.detail']
+const CAB_OUTSIDE = 'scene.buildings.cabOutside'
+const BUILDING_SECTION = ['scene.buildings.show', BUILDING_ROWS[0], CAB_OUTSIDE, ...BUILDING_ROWS.slice(1)]
 const NIGHT_ROWS = ['scene.light.darkeningIntensity', 'scene.light.aircraftNightVisibility']
 const SHADOW_ROWS = [
   'scene.shadows.darkness',
@@ -87,7 +91,7 @@ describe('the Scene page', () => {
           'scene.quality.logDepth',
         ],
       ],
-      ['Buildings', ['scene.buildings.show', ...BUILDING_ROWS]],
+      ['Buildings', BUILDING_SECTION],
       [
         'Terrain',
         ['scene.terrain.quality', 'scene.terrain.flatten', 'scene.terrain.preloadTiles', 'scene.terrain.blendDistance'],
@@ -144,7 +148,7 @@ describe('the rows of the Scene page that depend on another', () => {
   it('are these and no others', () => {
     const dependent = ITEMS.filter((item) => 'dependsOn' in item).map((item) => item.id)
     expect(dependent).toEqual([
-      ...BUILDING_ROWS,
+      ...BUILDING_SECTION.slice(1),
       'scene.terrain.blendDistance',
       'scene.light.localTime',
       'scene.light.nightDarkening',
@@ -257,6 +261,34 @@ describe('the values of the Scene page', () => {
       insetGraphics: { ...before.graphics.insetGraphics, buildings: value },
     })
     expect([def.label, def.get(now)]).toEqual(['Buildings in Insets', value])
+  })
+
+  it.each([true, false])('sets the tower cab from outside to %s and nothing else', (value) => {
+    const def = deviceSettingById(CAB_OUTSIDE)
+    useSettingsStore.getState().updateCesiumSettings({ showCabFromOutside: !value })
+    const before = useSettingsStore.getState()
+    def.set(before, value)
+    const now = useSettingsStore.getState()
+    expect(now.cesium).toEqual({ ...before.cesium, showCabFromOutside: value })
+    expect(now.graphics).toEqual(before.graphics)
+    expect([def.label, def.get(now)]).toEqual(['Tower Cab From Outside', value])
+  })
+
+  it.each<[Buildings3D, string | null]>([
+    ['all', null],
+    ['cab', null],
+    ['off', 'Needs 3D Buildings set to All or Tower cab only'],
+  ])('blocks the tower cab from outside at %s buildings only when they are off', (buildings3D, reason) => {
+    expect(reasonOf(CAB_OUTSIDE, withScene({ cesium: { buildings3D } }))).toBe(reason)
+  })
+
+  it('leaves every quality level matching with the tower cab from outside on', () => {
+    expect(DEFAULT_SETTINGS.cesium.showCabFromOutside).toBe(false)
+    for (const level of ['low', 'medium', 'high', 'ultra'] as const) {
+      const groups = withQualityValues(DEFAULT_SETTINGS, QUALITY_LEVELS[level])
+      const on = { ...groups, cesium: { ...groups.cesium, showCabFromOutside: true } }
+      expect(matchQualityLevel(on)).toBe(level)
+    }
   })
 
   it('reads shadows as off while the main view has none, even if insets do', () => {

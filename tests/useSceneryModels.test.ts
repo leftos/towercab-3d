@@ -129,7 +129,12 @@ function daySide(own: Cesium.Cartesian3): Cesium.Cartesian3 {
   return new Cesium.Cartesian3(side(own.x), side(own.y), side(own.z))
 }
 
+/** The glass nodes the tower's glTF holds. */
+let towerNodes: string[]
+
 function fakeModel(options: LoadOptions) {
+  const held = options.url === 'asset:tower.glb' ? towerNodes : []
+  const nodes: Record<string, { show: boolean } | undefined> = Object.fromEntries(held.map((name) => [name, { show: true }]))
   return {
     ...options,
     lightColor: undefined as Cesium.Cartesian3 | undefined,
@@ -140,6 +145,12 @@ function fakeModel(options: LoadOptions) {
     environmentMapManager: { sphericalHarmonicCoefficients: daySky() },
     show: true,
     ready: false,
+    nodes,
+    /** Cesium throws when a node is asked for before the model is ready. */
+    getNode(name: string) {
+      if (!this.ready) throw new Error('The model is not loaded')
+      return nodes[name]
+    },
     /** Cesium throws when this is read before the model is ready. */
     get boundingSphere(): Cesium.BoundingSphere {
       if (!this.ready) throw new Error('The model is not loaded')
@@ -291,6 +302,7 @@ function errorsOf(scenery: LoadedScenery): string[] {
 beforeEach(() => {
   hookState.reset()
   readyAtOnce = true
+  towerNodes = []
   viewer = fakeViewer()
   tileset = fakeTileset()
   options = {
@@ -303,6 +315,7 @@ beforeEach(() => {
     nightDarkeningEnabled: false,
     nightDarkeningIntensity: 0.7,
     castShadows: true,
+    cabFromOutside: false,
   }
   loadSpy.mockReset().mockImplementation(async (load: LoadOptions) => fakeModel(load))
   cesiumFakes.sampleTerrainMostDetailed.mockReset().mockResolvedValue([{ height: TERRAIN }])
@@ -1103,5 +1116,147 @@ describe('useSceneryModels by what 3D Buildings is set to', () => {
     render({ scenery: sceneryAt('KFLT', models), buildings: 'cab', sunElevation: -30 })
     await flush()
     expect(viewer.scene.postUpdate.numberOfListeners).toBe(count)
+  })
+})
+
+describe('useSceneryModels and the glass of the tower', () => {
+  const tower = { ...sceneryModel('tower', ['w1']), isTower: true }
+  const cab = { ...sceneryModel('cab', ['w3']), isCab: true }
+  const GLASS = sceneryAt('KGLS', [tower, cab])
+  const TOWER_ALONE = sceneryAt('KTWR', [tower])
+
+  const OUTSIDE_OFF = { cab: false, dark: true, clear: false }
+  const OUTSIDE_ON = { cab: true, dark: false, clear: true }
+  const FROM_INSIDE = { cab: true, dark: true, clear: false }
+
+  beforeEach(() => {
+    towerNodes = ['cab_glass', 'cab_glass_clear']
+  })
+
+  /** Draws one frame with the camera at a place. */
+  function frameFrom(position: Cesium.Cartesian3) {
+    viewer.camera.positionWC = position
+    viewer.scene.preRender.raiseEvent()
+  }
+
+  /** Whether each of the two glass nodes of the scenery's tower is shown. */
+  function glass(scenery: LoadedScenery) {
+    const { nodes } = landed({ ...scenery, models: scenery.models.slice(0, 1) })[0]
+    return { dark: nodes.cab_glass?.show, clear: nodes.cab_glass_clear?.show }
+  }
+
+  /** The cab and the glass of the scenery with both, after a frame from a place. */
+  function partsFrom(position: Cesium.Cartesian3) {
+    frameFrom(position)
+    return { cab: landed(GLASS)[1].show, ...glass(GLASS) }
+  }
+
+  it('shows the cab and the glass by where the camera is and by the setting, from the next frame', async () => {
+    render({ scenery: GLASS })
+    await flush()
+    expect(partsFrom(OUTSIDE)).toEqual(OUTSIDE_OFF)
+    expect(partsFrom(INSIDE)).toEqual(FROM_INSIDE)
+    render({ cabFromOutside: true })
+    expect(partsFrom(OUTSIDE)).toEqual(OUTSIDE_ON)
+    expect(partsFrom(INSIDE)).toEqual(FROM_INSIDE)
+    expect(partsFrom(OUTSIDE)).toEqual(OUTSIDE_ON)
+    render({ cabFromOutside: false })
+    expect(partsFrom(OUTSIDE)).toEqual(OUTSIDE_OFF)
+    render({ cabFromOutside: true })
+    expect(partsFrom(OUTSIDE)).toEqual(OUTSIDE_ON)
+    expect(loadSpy).toHaveBeenCalledTimes(2)
+    expect(landed(GLASS).map((model) => model.destroy.mock.calls.length)).toEqual([0, 0])
+  })
+
+  it.each(['loading', 'failed'])('keeps the dark glass while the cab is %s', async (state) => {
+    const load = holdLoad('cab')
+    render({ scenery: GLASS, cabFromOutside: true })
+    await flush()
+    if (state === 'failed') load.fail(new Error('no cab'))
+    await flush()
+    for (const position of [OUTSIDE, INSIDE]) {
+      frameFrom(position)
+      expect(glass(GLASS)).toEqual({ dark: true, clear: false })
+    }
+  })
+
+  it.each([true, false])('keeps the dark glass of a tower without a cab, with the setting at %s', async (cabFromOutside) => {
+    render({ scenery: TOWER_ALONE, cabFromOutside })
+    await flush()
+    frameFrom(OUTSIDE)
+    expect(glass(TOWER_ALONE)).toEqual({ dark: true, clear: false })
+  })
+
+  it.each([
+    { towers: 'one, ready', cabOutside: true, glassShown: { dark: false, clear: true } },
+    { towers: 'one, still loading', cabOutside: false, glassShown: { dark: true, clear: true } },
+    { towers: 'one, failed', cabOutside: false, glassShown: null },
+    { towers: 'none', cabOutside: true, glassShown: null },
+  ])('draws the cab from outside only while its tower can be seen: $towers', async ({ towers, cabOutside, glassShown }) => {
+    const scenery = towers === 'none' ? sceneryAt('KCBO', [cab]) : GLASS
+    const load = holdLoad(towers === 'one, ready' || towers === 'none' ? 'no such model' : 'tower')
+    render({ scenery, cabFromOutside: true })
+    await flush()
+    if (towers === 'one, failed') load.fail(new Error('no tower'))
+    await flush()
+    const cabView = added().find(({ url }) => url === 'asset:cab.glb')
+    frameFrom(OUTSIDE)
+    expect(cabView?.show).toBe(cabOutside)
+    // A tower that has not landed holds its nodes as its glTF has them, both shown.
+    const nodes = towers === 'one, still loading' ? load.held.model?.nodes : added().find(({ url }) => url === 'asset:tower.glb')?.nodes
+    expect(nodes ? { dark: nodes.cab_glass?.show, clear: nodes.cab_glass_clear?.show } : null).toEqual(glassShown)
+    frameFrom(INSIDE)
+    expect(cabView?.show).toBe(true)
+  })
+
+  it('brings the cab and the clear glass together on the first frame after the tower is ready', async () => {
+    readyAtOnce = false
+    render({ scenery: GLASS, cabFromOutside: true })
+    await flush()
+    const [towerModel, cabView] = landed(GLASS)
+    becomeReady(cabView)
+    expect(partsFrom(OUTSIDE)).toEqual({ cab: false, dark: true, clear: true })
+    becomeReady(towerModel)
+    expect(partsFrom(OUTSIDE)).toEqual(OUTSIDE_ON)
+  })
+
+  it('shows the cab of a tower without the glass nodes from outside', async () => {
+    towerNodes = []
+    render({ scenery: GLASS, cabFromOutside: true })
+    await flush()
+    expect(() => frameFrom(OUTSIDE)).not.toThrow()
+    expect(landed(GLASS)[1].show).toBe(true)
+  })
+
+  it('asks a tower for its nodes only once it is ready, and sets the glass on the first frame after', async () => {
+    readyAtOnce = false
+    render({ scenery: GLASS, cabFromOutside: true })
+    await flush()
+    const [towerModel, cabView] = landed(GLASS)
+    const getNode = vi.spyOn(towerModel, 'getNode')
+    becomeReady(cabView)
+    frameFrom(OUTSIDE)
+    expect(getNode).not.toHaveBeenCalled()
+    becomeReady(towerModel)
+    expect(partsFrom(OUTSIDE)).toEqual(OUTSIDE_ON)
+  })
+
+  it('keeps the cab and the glass as they are from All to Tower cab only and back', async () => {
+    const scenery = sceneryAt('KGLT', [tower, cab, sceneryModel('terminal', ['w2'])])
+    render({ scenery, cabFromOutside: true })
+    await flush()
+    const parts = () => {
+      frameFrom(OUTSIDE)
+      return { cab: landed(scenery)[1].show, ...glass(scenery) }
+    }
+    expect(parts()).toEqual(OUTSIDE_ON)
+    render({ buildings: 'cab' })
+    await flush()
+    expect(parts()).toEqual(OUTSIDE_ON)
+    render({ buildings: 'all' })
+    await flush()
+    expect(viewer.scene.preRender.numberOfListeners).toBe(1)
+    frameFrom(OUTSIDE)
+    expect(glass(scenery)).toEqual({ dark: false, clear: true })
   })
 })

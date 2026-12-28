@@ -453,6 +453,9 @@ MAX_SIZE_METRES = 3000.0
 MIN_TOWER_HEIGHT = 10.0
 MAX_TOWER_HEIGHT = 200.0
 TRIANGLE_MODES = (4, 5, 6)
+# A tower's window panes: the dark opaque ones and the see-through ones, one of which the app hides
+DARK_GLASS = "cab_glass"
+CLEAR_GLASS = "cab_glass_clear"
 # The extensions CesiumJS 1.146 draws a model with when the model requires them
 DRAWN_EXTENSIONS = (
     "AGI_articulations",
@@ -1084,13 +1087,12 @@ def _gpu_instancing(node):
     return instanced, scaled
 
 
-def scene_instances(tree):
-    """Returns (world matrix, mesh index, skinned, gpu-instanced, scaled copies) for every mesh node in the default scene."""
+def _scene_nodes(tree):
+    """Yields (node, world matrix) for every node of the default scene, a parent before its children."""
     nodes = _entries(tree, "nodes")
     roots = _scene_roots(tree, nodes)
     waiting = [(index, _identity()) for index in reversed(roots)]
     reached = set()
-    instances = []
     while waiting:
         index, parent = waiting.pop()
         node = _item(nodes, index, "the scene", "node")
@@ -1098,12 +1100,19 @@ def scene_instances(tree):
             raise ValueError(NOT_A_TREE)
         reached.add(index)
         world = _matmul(parent, _node_matrix(node))
+        yield node, world
+        waiting += [(child, world) for child in reversed(node.get("children") or [])]
+
+
+def scene_instances(tree):
+    """Returns (world matrix, mesh index, skinned, gpu-instanced, scaled copies) for every mesh node in the default scene."""
+    instances = []
+    for node, world in _scene_nodes(tree):
         instanced, scaled = _gpu_instancing(node)
         if node.get("mesh") is not None:
             skinned = node.get("skin") is not None
             # The joints place a skinned mesh, and the transform of its node counts for nothing
             instances.append((_identity() if skinned else world, node["mesh"], skinned, instanced, scaled))
-        waiting += [(child, world) for child in reversed(node.get("children") or [])]
     return instances
 
 
@@ -1412,9 +1421,68 @@ def tower_material_errors(model_id, tree, drawn):
         if material.get("doubleSided") is True:
             errors.append(f'Model "{model_id}": material "{name}" is double-sided')
         mode = material.get("alphaMode", "OPAQUE")
-        if mode != "OPAQUE":
+        if mode != "OPAQUE" and not (mode == "BLEND" and name == CLEAR_GLASS):
             errors.append(f'Model "{model_id}": material "{name}" has alphaMode {mode}, not OPAQUE')
     return errors
+
+
+def _draws_material(tree, node, wanted):
+    """Whether the node's mesh has a drawn face of a material of that name."""
+    if node.get("mesh") is None:
+        return False
+    materials = _entries(tree, "materials")
+    mesh = _item(_entries(tree, "meshes"), node["mesh"], "the scene", "mesh")
+    drawn = [primitive for primitive in mesh.get("primitives", []) if primitive.get("mode", 4) in TRIANGLE_MODES]
+    for index in _used_materials(drawn):
+        if 0 <= index < len(materials) and isinstance(materials[index], dict) and materials[index].get("name") == wanted:
+            return True
+    return False
+
+
+def _holds_node(tree, node, wanted):
+    """Whether a node of that name is below the node."""
+    nodes = _entries(tree, "nodes")
+    waiting = list(node.get("children") or [])
+    while waiting:
+        child = _item(nodes, waiting.pop(), "the scene", "node")
+        if child.get("name") == wanted:
+            return True
+        waiting += child.get("children") or []
+    return False
+
+
+def _glass_nesting_errors(model_id, tree, nodes):
+    """Hiding a node hides all below it, so neither pane may be inside the other."""
+    panes = {DARK_GLASS: CLEAR_GLASS, CLEAR_GLASS: DARK_GLASS}
+    if not any(node.get("name") in (DARK_GLASS, CLEAR_GLASS) and _holds_node(tree, node, panes[node["name"]]) for node in nodes):
+        return []
+    return [f'Model "{model_id}": nodes "{DARK_GLASS}" and "{CLEAR_GLASS}" must stand side by side, not one inside the other']
+
+
+def _glass_count_errors(model_id, nodes):
+    """The app finds one node of a name; a tower without see-through glass never hides its dark glass."""
+    names = [node.get("name") for node in nodes]
+    if CLEAR_GLASS not in names:
+        return []
+    return [
+        f'Model "{model_id}": {names.count(name)} nodes are named "{name}", and the app can hide only one'
+        for name in (DARK_GLASS, CLEAR_GLASS)
+        if names.count(name) > 1
+    ]
+
+
+def tower_glass_errors(model_id, tree):
+    """The app hides a tower's see-through glass by its node, and then needs the dark glass in another."""
+    nodes = [node for node, _ in _scene_nodes(tree)]
+    names = {node["name"] for node in nodes if isinstance(node.get("name"), str)}
+    errors = []
+    if any(node.get("name") != CLEAR_GLASS and _draws_material(tree, node, CLEAR_GLASS) for node in nodes):
+        errors.append(
+            f'Model "{model_id}": material "{CLEAR_GLASS}" is on a node that is not named "{CLEAR_GLASS}", so the app cannot hide it'
+        )
+    if CLEAR_GLASS in names and DARK_GLASS not in names:
+        errors.append(f'Model "{model_id}": node "{CLEAR_GLASS}" needs a node "{DARK_GLASS}" beside it')
+    return errors + _glass_nesting_errors(model_id, tree, nodes) + _glass_count_errors(model_id, nodes)
 
 
 def _glows(material):
@@ -1552,6 +1620,7 @@ def _measure_model(model, loaded, findings):
     _check_size(geometry, dimensions, tower, findings)
     if tower:
         findings.errors += tower_material_errors(model_id, tree, geometry.drawn)
+        findings.errors += tower_glass_errors(model_id, tree)
     limit = MAX_TRIANGLES_TOWER if tower else MAX_TRIANGLES_OTHER
     if geometry.triangles > limit:
         findings.warning(f"{geometry.triangles} triangles, over the {limit} budget")

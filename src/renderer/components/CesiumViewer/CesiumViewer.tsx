@@ -143,6 +143,7 @@ function CesiumViewer({
   const datablockMode = useGlobalSettingsStore((state) => state.display.datablockMode)
   const terrainQuality = useSettingsStore((state) => state.cesium.terrainQuality)
   const buildings3D = useSettingsStore((state) => state.cesium.buildings3D)
+  const showCabFromOutside = useSettingsStore((state) => state.cesium.showCabFromOutside)
   const buildingQuality = useSettingsStore((state) => state.cesium.buildingQuality)
   const buildingEffects = useSettingsStore((state) => state.cesium.buildingEffects)
   const timeMode = useSettingsStore((state) => state.cesium.timeMode)
@@ -545,6 +546,8 @@ function CesiumViewer({
     nightDarkeningEnabled: enableNightDarkening,
     nightDarkeningIntensity,
     castShadows: !aircraftShadowsOnly,
+    // An inset's scenery has no cab, so its tower keeps the dark glass.
+    cabFromOutside: !isInset && showCabFromOutside,
   })
 
   // Dev-only agent test harness (window.__tc3d) for MCP-driven tests

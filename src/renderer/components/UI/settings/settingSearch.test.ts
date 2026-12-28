@@ -44,6 +44,10 @@ describe('searching the settings', () => {
     expect(find(query)).toContain('scene.buildings.show')
   })
 
+  it('finds Tower Cab From Outside by glass', () => {
+    expect(find('glass')).toContain('scene.buildings.cabOutside')
+  })
+
   it('finds a panel by its label and its keywords, not by its section', () => {
     expect(find('metar')).toContain('weather.currentReport.metar')
     expect(find('livery folder')).toContain('models.msfs.modelSources')

@@ -296,6 +296,12 @@ export interface CesiumSettings {
   buildings3D: Buildings3D
 
   /**
+   * Draw the tower cab of the airport's scenery from outside too, seen through the tower's windows
+   * (default: false, the cab is drawn only while the camera is inside it).
+   */
+  showCabFromOutside: boolean
+
+  /**
    * 3D building quality/LOD setting (default: 'low')
    *
    * Controls how long buildings stay visible when zooming out:
@@ -1992,6 +1998,7 @@ export const DEFAULT_SETTINGS: Omit<
     terrainQuality: 3,
     enableLighting: true,
     buildings3D: 'off',
+    showCabFromOutside: false,
     buildingQuality: 'low',
     buildingEffects: 'full',
     timeMode: 'real',

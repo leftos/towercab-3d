@@ -219,6 +219,25 @@ def simple_glb(**kwargs):
     return simple_builder(**kwargs).to_glb()
 
 
+def glass_glb(parts, children=None):
+    """A GLB of one triangle on a node of its own for each (node name, material name, material fields).
+
+    children maps the number of a part to that of the part its node holds; the others are scene roots.
+    """
+    builder = GlbBuilder()
+    position = builder.add_position()
+    indices = builder.add_rows([(0,)] * 3, "SCALAR", component=5125)
+    for node_name, material_name, fields in parts:
+        material = builder.add_material(material_name, **fields)
+        mesh = builder.add_mesh([{"attributes": {"POSITION": position}, "indices": indices, "material": material}])
+        builder.add_node(mesh=mesh, name=node_name)
+    held = children or {}
+    for parent, child in held.items():
+        builder.tree["nodes"][parent]["children"] = [child]
+    builder.tree["scenes"][0]["nodes"] = [index for index in range(len(parts)) if index not in held.values()]
+    return builder.to_glb()
+
+
 def gltf_tree(**extra):
     tree = {
         "asset": {"version": "2.0"},
@@ -1385,6 +1404,72 @@ class ModelMaterials(CheckerCase):
             self.assertLines(result, folder, lines, 1)
         folder, result = self.check(glb, sub="other")
         self.assertLines(result, folder, [model_line("tower", 10, 30, 20, 1, size_bytes=len(glb)), "  OK"], 0)
+
+    def test_tower_allows_clear_glass_to_blend_on_its_own_node_beside_the_dark(self):
+        data = glass_glb([("cab_glass", "cab_glass", {}), ("cab_glass_clear", "cab_glass_clear", {"alphaMode": "BLEND"})])
+        folder, result = self.check(data, model_updates={"role": "tower"})
+        self.assertLines(result, folder, [model_line("tower", 10, 30, 20, 2, size_bytes=len(data)), "  OK"], 0)
+
+    def test_tower_glass_errors(self):
+        dark = ("cab_glass", "cab_glass", {})
+        blend = {"alphaMode": "BLEND"}
+        cases = [
+            (
+                "blend elsewhere",
+                [dark, ("cab_glass_clear", "cab_glass_clear", blend), ("walls", "glass", blend)],
+                'material "glass" has alphaMode BLEND, not OPAQUE',
+            ),
+            (
+                "mask",
+                [dark, ("cab_glass_clear", "cab_glass_clear", {"alphaMode": "MASK"})],
+                'material "cab_glass_clear" has alphaMode MASK, not OPAQUE',
+            ),
+            (
+                "double",
+                [dark, ("cab_glass_clear", "cab_glass_clear", {**blend, "doubleSided": True})],
+                'material "cab_glass_clear" is double-sided',
+            ),
+            (
+                "other node",
+                [dark, ("walls", "cab_glass_clear", blend)],
+                'material "cab_glass_clear" is on a node that is not named "cab_glass_clear", so the app cannot hide it',
+            ),
+            (
+                "clear alone",
+                [("cab_glass_clear", "cab_glass_clear", blend)],
+                'node "cab_glass_clear" needs a node "cab_glass" beside it',
+            ),
+        ]
+        for name, parts, error in cases:
+            with self.subTest(name):
+                data = glass_glb(parts)
+                folder, result = self.check(data, model_updates={"role": "tower"}, sub=name)
+                lines = [model_line("tower", 10, 30, 20, len(parts), size_bytes=len(data)), f'  ERROR Model "tower": {error}']
+                self.assertLines(result, folder, lines, 1)
+
+    def test_tower_glass_node_errors(self):
+        dark = ("cab_glass", "cab_glass", {})
+        clear = ("cab_glass_clear", "cab_glass_clear", {"alphaMode": "BLEND"})
+        nested = 'nodes "cab_glass" and "cab_glass_clear" must stand side by side, not one inside the other'
+        twice = '2 nodes are named "{}", and the app can hide only one'
+        cases = [
+            ("clear inside dark", [dark, clear], {0: 1}, nested),
+            ("dark inside clear", [clear, dark], {0: 1}, nested),
+            ("clear deeper inside dark", [dark, ("frame", "frame", {}), clear], {0: 1, 1: 2}, nested),
+            ("two clear", [dark, clear, clear], {}, twice.format("cab_glass_clear")),
+            ("two dark beside a clear", [dark, dark, clear], {}, twice.format("cab_glass")),
+        ]
+        for name, parts, children, error in cases:
+            with self.subTest(name):
+                data = glass_glb(parts, children)
+                folder, result = self.check(data, model_updates={"role": "tower"}, sub=name)
+                lines = [model_line("tower", 10, 30, 20, len(parts), size_bytes=len(data)), f'  ERROR Model "tower": {error}']
+                self.assertLines(result, folder, lines, 1)
+
+    def test_tower_may_have_two_dark_glass_nodes_without_a_clear_one(self):
+        data = glass_glb([("cab_glass", "cab_glass", {}), ("cab_glass", "cab_glass", {})])
+        folder, result = self.check(data, model_updates={"role": "tower"})
+        self.assertLines(result, folder, [model_line("tower", 10, 30, 20, 2, size_bytes=len(data)), "  OK"], 0)
 
     def test_cab_may_be_double_sided_and_see_through(self):
         cases = [("double", {"doubleSided": True}), ("blend", {"alphaMode": "BLEND"})]

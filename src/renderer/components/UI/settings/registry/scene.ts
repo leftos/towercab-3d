@@ -69,6 +69,11 @@ const needsBuildings: SettingDependency = {
   reason: 'Needs 3D Buildings set to All',
 }
 
+const needsDrawnCab: SettingDependency = {
+  met: ({ device }) => device.cesium.buildings3D !== 'off',
+  reason: 'Needs 3D Buildings set to All or Tower cab only',
+}
+
 const needsLighting: SettingDependency = {
   met: ({ device }) => device.cesium.enableLighting,
   reason: NEEDS_LIGHTING,
@@ -232,6 +237,17 @@ const BUILDINGS: SettingSection = {
       dependsOn: needsBuildings,
       get: (settings) => settings.graphics.insetGraphics.buildings,
       set: (store, buildings) => updateInsets(store, { buildings }),
+      control: { kind: 'toggle' },
+    }),
+    deviceSetting({
+      id: 'scene.buildings.cabOutside',
+      fileKeys: ['cesium.showCabFromOutside'],
+      label: 'Tower Cab From Outside',
+      hint: 'Shows the inside of the tower cab through its windows when you look at the tower from outside.',
+      keywords: ['glass', 'window', 'interior'],
+      dependsOn: needsDrawnCab,
+      get: (settings) => settings.cesium.showCabFromOutside,
+      set: (store, showCabFromOutside) => store.updateCesiumSettings({ showCabFromOutside }),
       control: { kind: 'toggle' },
     }),
     deviceSetting({
