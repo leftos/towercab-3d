@@ -95,7 +95,7 @@ The look guide's rule: a hidden face shows through the wall before it while its 
 5. **The tops of C's beam and D's door rail slope outward,** 0.10 m from back to front. A level top 0.8 m deep would be a sliver of 1 to 2 centimetres on the screen.
 6. **No roof runs on under or behind another mass.** Where a lower roof meets a higher wall it ends 0.3 m inside on a slope, at least 0.15 m down. A's roof is cut out under its two boxes.
 7. **Ceilings of openings** are level with the head at the front and rise 0.10 m inward.
-8. **The hangar's crown and blocks** are free slabs with two faces, seen from behind by the controller. From 300 m over the runway and 40 m up the roof strip behind the crown may draw a dash: look at still D7 and report it, do not add a wedge.
+8. **The hangar's crown and blocks** are free slabs with two faces, seen from behind by the controller. From 300 m over the runway and 40 m up the roof strip behind the crown may draw a dash: look at still D7 and report it. From about 1 km over the ramp side the roof draws short dashes through the crown. Accepted in the review: no wedge under the measured heights ends them.
 
 ## Openings: which are deep, which are flat
 
@@ -111,11 +111,14 @@ The look guide's rule: a hidden face shows through the wall before it while its 
 
 ## Rules for walls
 
-- **Ribbed metal:** a tile that wraps both ways, one rib every 0.30 m, relief 0.02 m at most, base colour within 2 L\* (S; ribs show in the films, their step does not). Downpipes and strips are flush cells in the same direction.
+- **Ribbed metal walls:** a tile that wraps, one rib every 0.30 m, relief 0.005 m at Del Monte and 0.02 m at most elsewhere, base colour within 2 L\* (S; ribs show in the films, their step does not). Downpipes and strips are flush cells in the same direction.
+- **The Del Monte door's ribs are far stronger:** grooves 0.10 m wide at tone 0.65 (M, October 2025).
 - A blank wall longer than 15 m gets vertex tones of 1.5 L\* at most from bay to bay, never a stain.
 - Roof edge trims are flush bands on the wall unless a depth is given.
 
 # Del Monte hangar
+
+**Built** by `del_monte_hangar.py` and installed. What was measured on it, and what its terminal can take from it, is in [the KMRY lessons](../kmry.md#del-monte-hangar). Figures below marked "run 1" were corrected by that build.
 
 ## Ten things that must be right
 
@@ -127,7 +130,7 @@ The look guide's rule: a hidden face shows through the wall before it while its 
 6. The crown's shoulders are hollow quarter rounds.
 7. Seen from the cab, the crown and the blocks stand over the far edge of the roof as three thin tan pieces.
 8. Eight ribbed grey door leaves, shut.
-9. Two crosses, one above the other, in relief on each corner.
+9. Two crosses, one above the other with a diamond between them, in relief on each corner.
 10. **A red lamp on a rod** in the middle of the crown. No letters.
 
 ## Roof and walls
@@ -170,19 +173,21 @@ All M, 0.1 m, on the plane v 17.22, unless marked. Measured on the west pylon; t
 | Corner blocks | -30.95 to -26.65 and 26.85 to 31.1 | 11.17 west, 11.35 east |
 | **Door opening** | -25.4 to 25.6 | head **8.72** at the west jamb, rising in a straight line to **8.87** at u 0, level from there |
 | Lamp row over the crown's foot | twelve bars from 9.5 to -8.7, each 1.3 m long with gaps of 0.2, 0.10 m deep | 10.90 |
-| Box lamps, brown | -28.65, -13.1, 13.6 and 28.65, each 0.55 by 0.25 m, 0.25 m out | 9.65 |
-| Flood lamps at the outer top corners | -31.15 and 31.15, heads 0.6 by 0.45 m, 0.4 m out | 9.95 |
+| Box lamps, brown, the lens dark by day | -28.65, -13.1, 13.6 and 29.25 (run 1; 28.65 before), each 0.55 by 0.25 m, 0.25 m out | 9.65 |
+| Flood lamp at the west corner | -31.15, head 0.6 by 0.45 m, 0.4 m out | 9.95 |
+| Street lamp's head on the east corner's top (run 1; a second flood lamp before) | from 32.0 to 33.0, on a stem 0.2 m high | 10.9 to 11.5 |
 
-**Relief on each pylon,** in the wall's paint, drawn by geometry only where it says so. West side; mirror it for the east.
+**Relief on each pylon,** in the wall's paint, drawn by geometry only where it says so. West side; the east one is its mirror image, 0.17 m farther east and 0.15 m higher (run 1).
 
 | Piece | Outline, u; h | Depth |
 |---|---|---|
-| Upper stepped frame | from -25.4; 9.12 to -27.6; 9.12, up to -27.6; 10.65, across to -29.95; 10.65, down to -29.95; 9.12, out to -32.0; 9.12 | the field above it stands 0.10 m proud |
-| Lower line, parallel | the same path at 8.72, -27.95, 10.25, -29.6 | groove in the image |
-| Upper cross | box u -26.9 to -30.6, h 7.95 to 5.0; arms 0.9 m wide, crossing at -28.7; 6.45 | four sunk triangles 0.05 m deep: normal map and a tone of 0.85 along their upper edges |
-| Lower cross | the same box, h 4.1 to 0.9; crossing at -28.7; 2.3 | the same |
+| Upper stepped frame | from -25.4; 9.12 to -27.6; 9.12, up to -27.6; 10.65, across to -29.95; 10.65, down to -29.95; 9.12, out to -32.0; 9.12 | the field above it stands 0.10 m proud, and so does the pylon under the lower line; the band between them is the plane of the front (run 1). The band is at tone 0.80; it has 0.78 to 0.83 of the field's light in the films (M) |
+| Lower line, parallel | the same path at 8.72, -27.95, 10.25, -29.6 | a real edge, 0.10 m (run 1; a groove in the image before) |
+| Lattice of two crosses (run 1) | box u -26.93 to -30.60, h 7.95 to 1.27; all lines at 45 degrees, arms 0.55 m wide, middle at -28.765 | seven sunk fields 0.05 m deep: normal map, a line 0.10 m wide at tone 0.60 under their upper edges, 0.07 m at 0.85 beside the upright ones |
+| Its fields: top; upper sides; diamond | top edge 2.21 m wide at 7.95; sides 7.95 to 5.01; peak 6.08, 3.03 m wide and high | |
+| Lower sides; foot | 4.09 to 1.29; peak 2.30, 2.06 m wide at its foot | there is no edge between the diamond and the lower cross |
 
-- **Doors:** eight leaves of 6.37 m across the opening, faces in turn at v 16.80 and 16.65, ribs every 0.30 m, each leaf's edge a dark line 0.08 m wide (F for count and depth). They run up into the head and down into the skirt.
+- **Doors:** eight leaves of 6.37 m across the opening, faces in turn at v 16.80 and 16.65, ribs every 0.30 m (F for count and depth), dark joints 0.20 m wide (M: 0.23 to 0.25 in October 2025), **a dark line 0.25 m high under the head** (M in both films), and no sill: the floor's front is painted as the leaves.
 - **Red lamp:** rod 0.06 m, u 0.0, v 17.05, h 12.5 to 12.8; lens 0.5 m, middle h **12.9**. The FAA obstacle file has it: record 06-025870, a building lit red, 210 ft above sea level or h 12.9, at u -1, v 16 (P). Both frames of the take-off film show its head at the same place (M).
 
 # Del Monte terminal
@@ -429,14 +434,14 @@ Working back through the app's tone curve with the factors measured on this airp
 | Material | Base | Rough | Photo | L\* aimed at, sun; shade |
 |---|---|---|---|---|
 | `front_tan`: hangar front, terminal walls | `#CFB294` | 0.80 | `#C8A98C`, overcast, October 2025 | 58 to 65; 24 to 31, C\* under 25 |
-| `side_metal`, ribbed: back and sides, shed | `#C8B3A2` | 0.60 | `#C4AF9E`, the same film | 58 to 65; 23 to 31 |
-| `door_grey`, ribbed | `#ACA5A0` | 0.60 | `#A9A29D` to `#8E8984` | 52 to 60; 17 to 25 |
+| `side_metal`, ribbed: back and sides, shed | `#C2B5A9` (run 1; `#C8B3A2` gave C\* 9.6 at night from the cab) | 0.60 | `#C4AF9E`, the same film | 58 to 65; 23 to 31 |
+| `door_grey`, ribbed, reflection 0 | `#ACA5A0` | 0.60 | `#A9A29D` to `#8E8984` | 52 to 60; 17 to 25 |
 | `roof_white` | `#DDDBD7` | 0.92 | white in four NAIP years | 64 to 72, never over 80 |
 | `tile_clay` | `#D9AD8A` | 0.88 | NAIP: 14 to 16 L\* under the white roof, C\* 12 to 31 | 50 to 64, C\* 20 to 30 |
 | `timber_dark`: eaves, gallery, rails, frames | `#4A4744` | 0.80 | `#2F363C`, shade | 9 to 18; under 8 |
 | `trim_dark`: roof edge, downpipes, chimney at its own tint | `#7A7068` | 0.75 | dark line in both films | 30 to 38 |
 | `glass` | image, `#14191C` to `#2A3338` | 0.15, specular 2 | | look guide |
-| `lamp_lens` | `#C9CBC9` | 0.50 | | 55 to 65 |
+| `lamp_lens`; `lamp_lens_low`, the box lamps | `#C9CBC9`; `#7A7068`, never lighter than the wall by day | 0.50 | | 55 to 65 |
 | `obstruction_light` | `#C4756F` | 0.50 | | 30 to 45 |
 
 - **The dossier's `#C9805E` for the tiles is too red and too strong.** It came from one shaded film frame. In all four NAIP years the tiles are a pale clay, close in colour to the walls.
@@ -482,7 +487,7 @@ No night photo of any of the six was found. **Lamps are built where a film shows
 | Part | Light | Level |
 |---|---|---|
 | Red lamp on the hangar's crown | `obstruction_light`, (1.0, 0.05, 0.02), steady | full |
-| Hangar: two flood lamps, four box lamps | `lamp_lens`, cool | 0.60; 0.35 |
+| Hangar: flood lamp and street lamp; four box lamps | `lamp_lens` and `lamp_lens_low`, cool | 0.60; 0.35 |
 | Hangar: row of twelve over the sign that is left out | none | 0 |
 | **Terminal, ground floor:** arches and both wing windows | warm | 0.35, one pane in three at half |
 | Terminal: gallery and upper windows | warm, two of the four gallery bands, one wing door | 0.20 |
@@ -559,7 +564,7 @@ On each GLB read back from disk, beside `measure.standard`, `flicker` and `hidde
 - **GH2.** Rays down at (-20, 0), (0.1, 0), (20, 0), (35, 14): 11.05, 12.03, 11.16, 3.39.
 - **GH3.** Level rays along -v from v 40: at u 0, h 12.3 meets `front_tan` at v 17.22; at u 10, h 12.3 passes; at u -29, h 11.0 meets; at u -32, h 11.0 passes.
 - **GH4.** At h 4 and the eight leaves' middles the same ray meets `door_grey` at v 16.80 and 16.65 in turn.
-- **GH5.** Counts: 48 roof lights, 4 vents, 8 leaves, 12 bars, 4 box lamps, 2 flood lamps, 1 `obstruction_light` at h 12.9.
+- **GH5.** Counts: 48 roof lights, 4 vents, 8 leaves, 12 bars, 4 box lamps, 2 lamps with `lamp_lens` (the flood lamp and the street lamp), 1 `obstruction_light` at h 12.9.
 
 **Terminal**
 
@@ -575,7 +580,7 @@ On each GLB read back from disk, beside `measure.standard`, `flicker` and `hidde
 - **GB1.** Rays down at (-5, 0), (17, 0), (24, 0), (-5, 10): 13.55, 7.48, 4.44, 4.54. **GB2.** Level rays along +v at h 4: at u -20, 0, 12 `dark_gap` at v -7.5; at u -24.5 and 13 `salmon` at v -9.5; at u 0, h 8.0 `salmon` at v -9.5.
 - **GC1.** Rays down at u 0.39, 10.39, -14.61, v -5: 14.96, 13.71, 12.08; at (0.3, 12) 11.95; (10.5, 12) 11.99; (-22, 0) 4.47; (23, -6) 3.16; (23, 3) 4.42. **GC2.** Level rays along +v at h 5: `panel_pale` at the seven middles of the table, at its depths; `dark_gap` at v -13.2 at u -12 and 0. **GC3.** At h 9.5 the beam at every u from -25 to 25.6.
 - **GD1.** Rays down at (1.3, 0), (-6, 0), (8, 0), (-14, 0), (-19, 11), (18, -2), (18, 8), (5, 17): 9.80, 8.69, 8.78, 3.63, 4.05, 5.01, 3.04, 4.66. **GD2.** Level rays along +v at h 4: `wall_cream` at u -12, 4 and 14.5, `dark_gap` at v -15.1 at u -5 and 9.
-- **G5.** Glow only on `lamp_lens`, `obstruction_light` and the images of `glass`; none on C and D.
+- **G5.** Glow only on `lamp_lens`, the hangar's `lamp_lens_low`, `obstruction_light` and the images of `glass`; none on C and D.
 
 **Proved by breaking, three for each group:**
 
@@ -617,7 +622,7 @@ These are gates, after each installing run:
 
 1. **Ground at the origins** within 0.12 m of the bold figures under "The drawn ground", flattening on and off. A larger miss is reported before any height is changed.
 2. **Order:** the cab at 60, 25 and 15 degrees at 13:00, with the sun under 10 degrees, at dusk, at night with darkening on and off; then D5 to D9 or N8 to N10; straight down with the model off and on; then flattening off, cab and one close view.
-3. **No line, dash or crawl** on roofs, screens, beam, piers, crown and tiles from the cab at 60 and 15 degrees and from D7, D9 and N9, two stills 0.5 m apart, flattening on and off.
+3. **No line, dash or crawl** on roofs, screens, beam, piers, crown and tiles from the cab at 60 and 15 degrees and from D7, D9 and N9, two stills 0.5 m apart, flattening on and off. Except the Del Monte hangar's crown and front top in D7 from 1 km, accepted.
 4. No gap, no floating edge, no pale picture inside an opening, all the way round, flattening on and off.
 5. No level surface over L\* 80, low sun included. **The hangar's white roof is the first to check.** By day nothing glows. At night no pane is brighter than the brightest lit OSM window.
 6. None of the six OSM outlines shows, flattening on and off; every neighbour named above stands as it does without the models.

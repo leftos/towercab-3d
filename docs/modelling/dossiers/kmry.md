@@ -342,8 +342,8 @@ Photos of 2 November 2026 unless named.
 | Shed at the east wall | u 32.4 to 37.3, v 11.7 to 15.8 | 3.4 m | L, N |
 | Red obstruction lamp on a rod | u 0, v 17 | 12.9 m | P, M |
 
-- **Doors**: about eight ribbed grey metal leaves, shut in the October film and open in July (F).
-- **Corner towers**: shallow relief lines, a stepped frame at the top and two tall crosses below, on both sides of the door (F).
+- **Doors**: eight ribbed grey metal leaves, shut in the October film and open in July. Grooves have about two thirds of the ribs' light, the joints are 0.23 to 0.25 m wide and dark, a dark line 0.2 to 0.25 m high runs under the head, and the leaves reach the apron without a sill (M).
+- **Corner towers**: on both sides of the door a stepped band at the top, sunk between the field over it and the pylon under it, and below it a lattice of two crosses with a diamond between them, all at 45 degrees (M, both film frames). The sunk band is a fifth darker than the fields beside it (M).
 - Sign: red letters and a square logo. **Leave them out.** A row of small lamps runs above them at 10.9 m.
 - Four rows of roof lights run along v (N).
 
@@ -387,7 +387,7 @@ Photos of 2 November 2026 unless named.
 ### At night
 
 - **The hangar carries a red obstruction lamp** in the middle of its front: obstacle file, record 06-025870, lit red, 210 ft above sea level (64.0 m). The take-off film shows its head there.
-- Flood lamps stand at both front corners of the hangar, on in the film. Wall lanterns on the terminal (F). No night photo was found.
+- A flood lamp hangs at the hangar's west front corner, on in the film. At the east one a street lamp's head stands on the wall's top instead (M, the take-off film at 2:52; also in the film of October 2025). Wall lanterns on the terminal (F). No night photo was found.
 
 ### What a controller would notice
 
