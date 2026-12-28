@@ -34,6 +34,7 @@ vi.mock('@/utils/viewportGraphics', () => ({
     outlines: false,
   }),
 }))
+vi.mock('@/utils/cesiumToneMapping', () => ({}))
 vi.mock('@/utils/cesiumDebugPatch', () => ({ applyCesiumDebugPatch: () => {} }))
 vi.mock('@/utils/environmentMap', () => ({ neutralEnvironmentMapOptions: () => ({}) }))
 vi.mock('../constants/rendering', () => ({

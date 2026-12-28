@@ -1266,6 +1266,10 @@ The copy blends into a grey night sky as the lamps come on. `watchHarmonics` in 
 
 The colour is `ENVIRONMENT_MAP_GROUND_COLOR` in `constants/lighting.ts`, wrapped by `neutralEnvironmentMapOptions()` in `utils/environmentMap.ts`. Creation sites: `createOsmBuildingsAsync` in `CesiumViewer.tsx`, `Model.fromGltfAsync` in `useCesiumViewer.ts`, `useAircraftModels.ts` and `utils/groundedModel.ts` (tower cab and scenery), and `ModelPreviewModal.tsx`. A new tileset or model creation site must pass the same options.
 
+**Tone mapping is patched at start.** `utils/cesiumToneMapping.ts`, which `useCesiumViewer.ts` imports for its effect, changes one line of CesiumJS's built-in `czm_pbrNeutralTonemapping` before the first viewer is made. Without it, rounding takes nearly black fog colours below zero around sunset and sunrise, the gamma step turns them into NaN, and distant ground is drawn yellow.
+
+It logs an error when a CesiumJS update has moved that line. The patch goes once CesiumJS clamps the value itself (its pull request 14125).
+
 ### Imagery Provider
 
 `useImageryProvider` hands the Bing or Google choice to `utils/imagerySwitch.ts`. The old base layer stays until the new one is ready, a chosen provider and credential get one attempt, and a missing key or token swaps no layer. A failed Google load falls back to Bing where there is an ion token, with a main-view message once per key until that key loads. A failed load logs the provider and status code, never the error or the key.
