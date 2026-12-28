@@ -2,7 +2,7 @@
 
 Lessons met while building this airport's models. The facts are in the [dossier](dossiers/krno.md), the sizes in the [brief](briefs/krno-tower.md) of the tower; what holds for every model is in [the guide](README.md).
 
-The tower is complete and installed, and has been seen in the app by day, in low sun, at dusk and at night, with terrain flattening on and off. The [main terminal](#main-terminal) is complete and installed too, and has been seen in the app in the same lights. [Concourses B and C](#concourses-b-and-c) are complete and installed, and have been seen in the app in the same lights. The hotel is still the app's own OSM building.
+The tower is complete and installed, and has been seen in the app by day, in low sun, at dusk and at night, with terrain flattening on and off. The [main terminal](#main-terminal) is complete and installed too, and has been seen in the app in the same lights. [Concourses B and C](#concourses-b-and-c) and the [Grand Sierra hotel tower](#grand-sierra-hotel-tower) are complete and installed, and have been seen in the app in the same lights.
 
 ## Control tower
 
@@ -293,3 +293,87 @@ Built by `scripts/scenery/krno/concourses.py` from their [brief](briefs/krno-con
 - **A bright line at the foot of the north walls** is the satellite picture's own roof edge on the ground under the ledge.
 - **Behind the low boxes on the roofs** the deck could show through the box. No still shows it.
 - **White lines along both north rims** in the live frames of 26 December are 0.25 m high in one and 0.6 in another, so they are taken for snow or wet, not for a coping.
+
+## Grand Sierra hotel tower
+
+Built by `scripts/scenery/krno/grand_sierra.py` from its [brief](briefs/krno-grand-sierra.md): 15,336 triangles, 0.88 MB, 6 materials, 3 images. A build with its measures takes about 15 s on a builder.
+
+### What stands
+
+- **Finished:** the cross with its four roof levels, the wall in which the slab ends, four end walls with their bronze corners, the core with its overhang and the body under it, 89 strips of the main row and 52 of the upper one, boxes, room, spine and one mast. Panes, bars and wall joints are on pictures, 92 rooms are lit at night, and three red lamps burn steadily.
+
+### How it is put together
+
+- **The whole building is one closed shape.** `facade` cuts each wall into triangles from its outline and the holes of its strips; `sink` closes each hole with reveals, glass and triangles. A strip may touch the end of its wall: the reveal then goes on in the plane of the end wall.
+- **`roof` gives back the line in which it meets a higher wall,** and the wall begins on that line. No roof runs on into a wall, and the first build had no open edge.
+- **The glass is parted at every floor,** and each face lies on one floor of the picture. The sheet is four strips wide and two floors high. Three columns are dark and the third from the left is lit, warm below and neutral above. A dark face takes one of four looks (either floor, mirrored or not), chosen from its place, so no pattern shows.
+- **A lit column needs a whole dark column on either side.** The renderer shrinks the sheet for far views and mixes neighbours: with the lit cell at the edge of a dark one, dark strips would glow.
+- **A lit room is three faces:** the dark short pane, and each tall pane by itself. The left half of the lit column has the whole light and the right half 0.6 of it, so every third pane can be the dim one without a second picture.
+- **`glass_rows` names every row of strips once,** for the builder and for the gate. `LIT` is the brief's table; gate 11 reads the light back from the file, room by room.
+- **The bars take only a tenth of the glass's reflection.** The glass picture's alpha channel says so (`specularTexture`). Wider and darker paint alone left them 3 L\* under the pane, since the reflection lies over paint and all; with the channel they are 12 or more under it.
+- **Whoever changes a picture's bytes** between `glb._take_apart` and `glb._put_together` also sets that block's `byteLength`, which the second keeps as it was.
+- **A frame line in the plane of a closing triangle begins as a taper.** The edge it shares with the glass then stays whole, and no edge opens.
+- **The white wall has its place too:** one floor high, and one strip and pier wide, with the upright joint in the middle of each pier. The pitch differs from face to face, so `joints` sets it for each.
+- `--break` knows `levels`, `underside`, `strips`, `band`, `dashes` and `rooms`. They make gates 3 to 9, gate 11 and the search for dashes fail. `rooms` lights every fifth room at random: 393 instead of 92, 71 of them under another lit one.
+
+### Measured against the sources
+
+- **Draw the edges of the GLB over the straightened photos after the first build.** It showed at once what the brief had wrong though every corner fitted: the end walls' thickness, two strips cut short, the west head 1.8 m too high and the wall in which the slab ends.
+- **A lidar outline of a wall 2 m thick reads 2.8 m.** The spot of the laser widens it on both sides. The deck beside it shows where the wall really begins: its returns run on to u 99.1 and -68.7.
+- **Count panes to judge a strip at the end of a wall.** Both photos show two whole panes there, so it is as wide as the others, and the end wall begins where it ends.
+- **The strips are 2.40 to 2.68 m wide in the photos** at half height, the mean of each of four rows measured with the camera of its photo, against 2.55 built; their edges lie within 0.45 m of their places.
+- **Corners in the four solved cameras** lie 0.3 to 2.0 pixels from the brief's places, near and far end. The strips and the head beside the south wing's end wall lie 5 to 13 pixels off in both ground photos, up to 0.6 m.
+- **The photos of 2010 show a second white post** like the mast, 0.3 m from the core's south-east corner. Neither post is in the scan of 2023. One is built, as the brief has it.
+- **Body under the overhang:** the photo of January 2010 shows three upright fins and a brown window beside the point. The plain body fits their outer ends.
+
+### Dashes: three causes the brief's rule did not cover
+
+- **The foot of a box, inside the building.** The cab stands lower than the roofs and sees undersides. A level foot 5 to 8 m behind a wall drew a dash 9 pixels long through it. Each foot now slants by 0.2 a metre or more.
+- **A deck that falls across the view.** The cab looks 21 degrees off square, so a deck falling 0.065 to the east rises 0.0234 a metre along the line of sight, which itself rises 0.0185. Behind the wings' west rims the fall is 0.03.
+- **A level deck behind an end wall, seen by a pilot.** From 900 m, 0.3 to 0.8 degrees over the roofs, decks drew pale lines on the shaded east side. Each deck now falls away from the wall before it by 0.01 to 0.03 a metre.
+- **`hidden_levels` sees none of them,** since it looks 0.6 m deep. The gate `dashes` casts the lines of sight from the cab and two places on the approach; with the old decks it names the same places as the stills.
+
+### Seen in the app
+
+- **The ground is where the brief has it** at all twelve places, to 0.01 m, with flattening on and off. The origin lies at 1325.80 m.
+- **The cab shows no dash** at 60, 15 and 5 degrees from the set eye, at 15 from 2 m to the right, and at 15 with flattening off. At 60 only the end walls are high enough to count. Counted were pixels more than 2 L\* off the middle of each plain wall.
+- **From the film's place on the approach** 9 pixels are left on the east end wall. Most belong to the spine, whose upright side is seen edge-on there. The level lines are gone.
+- **Do the stripes crawl?** All 22 in view can be counted in every still. With the camera moved by 0.5 m:
+
+  | View | A strip changes by, mean and most | A pier changes by |
+  |---|---|---|
+  | Cab, 60 degrees | 4 and 10 L\* | 6 and 15 L\* |
+  | Cab, 60 degrees, at night | 2 and 7 L\* | 3 and 8 L\* |
+  | Cab, 15 degrees | 2 and 5 L\* | 0.3 and 6 L\* |
+
+  At 60 degrees a strip with its pier is 2.4 pixels wide, so its tone depends on where the pixels fall. Laying the strips flush would not help: the reveal is 0.05 pixels wide there.
+- **Lighter paint does not make dark glass lighter.** 5 L\* more on the picture gave 1 L\* on the screen, and the change at 60 degrees stayed at 9 to 10. What one sees of such glass is its reflection, and the tone curve eats the rest. To halve the change the glass would have to stand at about L\* 47 beside its wall of 75, which no photo shows.
+- **Brown glass turned blue in the shade.** With the reflection at strength 0.7 and colour (7.1, 5.3, 4.1) the wings' glass measured b\* -5 from the south-east and -10 at a slant.
+
+  The strength also scales the untinted reflection at a slant, which is the sky's. Strength 0.25 with colour (25, 13.8, 9.5) reflects as much seen square on and a third at a slant: b\* is now 2, and -4 at the slant, where the glass is nearly grey, C\* under 5. 25 is the most that counts, since the reflection is 0.04 times the colour and stops at 1. With more green, (25, 14.8, 9.2), the hue was 70 and the glass looked orange from the air; the photos of 2010 have a red brown.
+- **Colours at 13:00:**
+
+  | Part | Sun | Shade |
+  |---|---|---|
+  | White wall | L\* 76, C\* 1 to 2; 71 to 72 in low sun | L\* 38, C\* 5, bluish |
+  | Glass | L\* 27, C\* 13, hue 61 | L\* 21 to 25, C\* 14 to 17, hue 58 to 60; seen from below L\* 17 to 20, C\* under 5 |
+  | Decks, straight from above | L\* 61 | |
+
+  The nearest map wall that faces the same way stands at L\* 72 from the cab and 74 beside the tower, so the wall is 3 to 4 over it and keeps its paint.
+- **Compare a face with a photo at an hour when the sun is on it.** At 13:00 the east side is in shade and its glass looked too brown beside the film; at 10:00 the two agree.
+- **At night** the walls stand at L\* 34 with night darkening off and 15 with it on, the unlit glass at 4 to 7. The brightest room measures 51 from the cab at 15 degrees and 58 close by, the map's brightest windows 58 to 87. The rooms read as short dashes at 15 degrees and as faint points at 60. All three lamps show at 15 degrees, about one pixel each: the two on the east wall from the set eye, the one on the south wing from 2 m to the right.
+- **The sun makes a round bright spot on the glass** seen from the ground at noon, white in its middle. The real glass mirrors the sun too; its photos show the sky's clouds instead.
+- **The low building in the east stands clear** of the end wall, by about 1 m. No gap at the foot on the sides seen.
+- **The solved place of the second ground photo lies under the drawn ground.** Its still is taken 5.9 m higher, so it does not lie on the photo; the edges were compared with the solved camera itself.
+
+### Pictures and measures
+
+- **Straighten a photo onto the wall's own plane and read the bars off as heights.** Seven strips in two photos gave the storey behind the white band 0.77 m more than the others, which nobody had seen by eye, and the tall pane 0.07 m more than the brief had.
+- **New cuts in a wall change how the roof beside it is cut into triangles.** The joints on the end walls brought the search for dashes to a spot it had not tried: the cab saw the east wall's top edge-on, 24 m behind its near end. The tops now slope 0.08 m, not 0.10.
+- **Hiding a model from a stills plan lasts for all later views of the run.** Take the still with the model off last.
+
+### Still open
+
+- **The south wing's head and strips stay where they are.** One photo has the head's inner edge 0.4 to 0.6 m farther out and the strips in place; the other has the head 0.2 m out and the strips 0.2 to 0.7 m. They do not ask for the same shift.
+- **The two rows of small marks on the end walls** are in all photos of 2010 and not built.
+- **The way the tower is lit today is not known.** The lit rooms are chosen and the lamps are those of 2008.

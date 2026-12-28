@@ -460,11 +460,13 @@ All L. Heights are roof, then parapet.
 | End | Plan | Top | Narrow lower part |
 |---|---|---|---|
 | East | u 98.5 to 100.7, v -11.4 to 13.4 | 95.2 m | v -9.2 to 12.15, as wide as the slab, below 79 m; cut from 81 (M) |
-| West | u -71.1 to -68.0, v -13.3 to 14.0 | 92.9 m | head down to 79.2 m, cut to 77.4 (M) |
+| West | u -71.1 to -68.0, v -13.3 to 14.0 | 92.9 m | head down to 77.4 m, cut to 75.6 (M, read again) |
 | North | v 44.5 to 47, u -22.4 to 2.1 | 103.75 m | as the south one (I) |
 | South | v -46.7 to -44.3, u -22.6 to 1.8 | 103.75 m | u -20.8 to 0.5, as wide as the wing, below 86.8 m, cut at 45 degrees up to 88.5 m (M) |
 
-- **No bay window:** the cut under each head and the lowest 1.3 m of the head's side are faced in dark red bronze (M, January 2010). From afar that reads as a small bay.
+- **No bay window:** the cut under each head and the lowest 1.75 m of the head's side are faced in dark red bronze (M, January 2010). From afar that reads as a small bay.
+- **The end walls are 2 m thick** in both photos of 2010 (M), 1.8 to 2.1 m. The lidar's tops above read 2.2 to 3.1 m wide, but its decks run on to u 99.1 and -68.7.
+- **The east slab ends in a wall** 1.7 m thick, u 57.7 to 59.35, as high as its rims in both scans (L) and about 0.3 m proud of the south face (M).
 - The core rises as a plain white box over the west slab, on an overhang (F).
 - Masts on the core reach 111 m in the scan of 2023.
 - **Published**: 376 ft above ground, 4805 ft above sea level, 114.6 and 1464.6 m, lit red ([obstacle file](https://aeronav.faa.gov/Obst_Data/DAILY_DOF_CSV.ZIP), 32-000061, dated 2011). That is 5.9 m over the core's parapet: a mast, not seen in the scan of 2023.
@@ -472,7 +474,7 @@ All L. Heights are roof, then parapet.
 
 ### Facades
 
-White piers and narrow strips of bronze glass, all the way up. Strips are 2.55 m wide, with a pane of 1.88 and one of 1.55 m to a floor (M, read again for the [brief](../briefs/krno-grand-sierra.md)).
+White piers and narrow strips of bronze glass, all the way up. Strips are 2.55 m wide, with a pane of 1.95 and one of 1.48 m to a floor; the storey behind the white band is 0.77 m higher (M, read again on both photos of 2010 for the [brief](../briefs/krno-grand-sierra.md)).
 
 | Face | Strips | Main glass | Upper row |
 |---|---|---|---|
@@ -482,7 +484,7 @@ White piers and narrow strips of bronze glass, all the way up. Strips are 2.55 m
 | South wing, east side | 7: v **-44.6 to -41.0** (wide), then starting at -38.3, -33.7, -29.0, -24.3, -19.8 and -15.0 | 12.6 to 86.5 m | 89.5 to 97.7 m |
 | North wing, east side | the same, mirrored: 17.5, 22.2, 27.1, 31.8, 36.5 and 41.0 to 45.3 (wide), and one hidden near 13 | 11.5 to 86.3 m | the same |
 
-- All M, within 0.5 m. Each strip has a low pointed head.
+- All M, within 0.5 m. Each strip has a low pointed head. The bars between the panes are about 0.12 m wide and nearly black, and a dark line of about 0.10 m follows both slopes of each strip's point (M, photos of 2010 and the approach photo).
 - **Between the main glass and the upper row** a white band 2.5 to 3 m high runs round the wings and the east slab.
 - **The north side** of the slab and the west sides of the wings were seen in no photo as a whole: build them like their opposite sides (I, UNCONFIRMED). The south wing's west side has the same rhythm in the photo of 2010.
 - Below the glass the walls are plain white down to the casino's roofs.

@@ -58,7 +58,7 @@ It reads as **a wide, white, finely striped block with stepped shoulders and a p
 4. The stripes are brown glass, never blue and never black.
 5. On wings and east slab a **white band cuts the stripes** at 87.7 to 89.3 m. The west slab and the east end have none.
 6. **Four blank white end walls,** higher and wider than what stands behind them, each with a head that steps in at 45 degrees.
-7. Beside each end wall of the wings the strip is wider than the rest, 3.9 m.
+7. Beside each end wall of the wings the strip is wider than the rest, 4.3 m.
 8. The core's west side is a point that hangs over the lower west roof.
 9. Under the stripes the white wall runs down plain.
 10. No letters. The end walls are empty.
@@ -70,17 +70,17 @@ L, 0.1 m, unless marked. Outlines are walls; a **rim** is 0.3 m wide.
 | Part | Outline, u; v | Rim | Deck |
 |---|---|---|---|
 | **Core** | (3.65, -11.55), (3.65, 12.15), (-24.9, 12.15), **(-29.1, 0.3)**, (-24.9, -11.55) | **108.15** | 107.10 |
-| **East slab** | 0.5 to 59.35; -11.55 to 12.15 | **101.20** | 99.95 |
+| **East slab** | 0.5 to 59.35; -11.55 to 12.15; from 57.69 on a wall, 0.3 m proud on both sides and as high as the rims (L, M, read again) | **101.20** | 99.95 |
 | **East end** | 59.35 to 98.10; **-9.20** to 12.15 | **94.30** | 93.10 |
 | **West slab** | -68.00 to -20.80; -11.55 to 12.15 | **90.20** | 89.10 |
 | **North wing** | -20.80 to 0.50; 12.15 to 44.50 | **101.10** | 100.05 |
 | **South wing** | -20.80 to 0.50; -44.10 to -11.55 | **101.10** | 100.05 |
 
 - **The core hangs over the west slab:** its underside lies at **97.5** west of u -20.8 (M, 0.7 m). Below it, down to the deck, a smaller body: (-20.8, -8.5), (-23.0, -8.5), (-25.5, 0.3), (-23.0, 9.1), (-20.8, 9.1) (S). One dark cell 2.0 by 4.0 m in it, north of the point (F).
-- Core's east face, over the slab's roof: a dark flush cell v -0.7 to 1.2, h 102.3 to 105.5 (M, 0.5 m).
+- Core's east face, over the slab's roof: a dark flush cell v -0.7 to 1.2, h 102.3 to 105.5 (M, 0.5 m). Its south face, over the wing's roof: another, u -5.0 to -2.3, h 101.3 to 106.4 (M, two photos, 0.5 m).
 - **On the roofs** (L): box 4.5 to 6.4, -5.0 to -0.3, top 103.55; box -9.4 to -3.0, 38.7 to 42.4, top 103.20; box -17.1 to -10.7, -41.6 to -38.1, top 103.15; box -64.3 to -59.7, -7.0 to 1.0, top 92.25.
 - **Room on the east end** (L): 59.35 to 66.5, -3.2 to 6.1, then to a point at (69.0, 1.4), top 100.0. **Spine** from there to 98.1, -1.8 to 1.9, top 95.70; small box on it 92.6 to 95.3, -2.5 to -0.1, top 96.60.
-- **One mast** (M, L): 0.35 m square, u -22.9, v -11.2, from the core's rim to 110.2. Thinner ones are left out; the 114.6 m of the obstacle file is a mast no source shows.
+- **One mast** (M, L): 0.35 m square, u -22.9, v -11.06, just inside the rim, from the core's rim to 110.2. Thinner ones are left out; the 114.6 m of the obstacle file is a mast no source shows.
 
 ## End walls
 
@@ -88,21 +88,23 @@ Closed boxes, each a **head** over a **lower part that is as wide as the buildin
 
 | Wall | Thickness | Head | Head ends at; cut ends at | Lower part | Top |
 |---|---|---|---|---|---|
-| **South** | v -46.50 to -44.10 | u -22.60 to 2.25 | 88.5; 86.8 | u -20.80 to 0.50 | **103.80** |
-| **North** | v 44.50 to 47.00 | u -22.60 to 2.30 | 88.5; 86.8 | the same | **103.80** |
-| **East** | u 98.10 to 100.85 | v -11.20 to 13.90 | 81.0; 79.0 | v -9.20 to 12.15 | **95.20** |
-| **West** | u -71.10 to -68.00 | v -13.30 to 14.00 | 79.2; 77.4 | v -11.55 to 12.15 | **92.90** |
+| **South** | v -46.50 to -44.50 | u -22.60 to 2.25 | 88.5; 86.8 | u -20.80 to 0.50 | **103.80** |
+| **North** | v 45.00 to 47.00 | u -22.60 to 2.30 | 88.5; 86.8 | the same | **103.80** |
+| **East** | u 98.82 to 100.85 | v -11.20 to 13.90 | 81.0; 79.0 | v -9.20 to 12.15 | **95.20** |
+| **West** | u -71.10 to -68.95 | v -13.30 to 14.00 | 77.4; 75.6 | v -11.55 to 12.15 | **92.90** |
 
-- Plan and tops L; the cuts M in three photos for south and east, 0.7 m; the west one from one photo; the north one mirrored (I).
-- **At each lower corner of a head the upright side over the cut, 1.3 m high, and the cut itself are red-bronze** (`bay_bronze`). In every photo a small dark red wedge stands there. The dossier's "bay windows" are this.
+- Plan and tops L; the cuts M in three photos for south and east, 0.7 m; the west one from one photo; the north one mirrored (I). **All four are 2 m thick** (M, read again while building: 1.8 to 2.1 m in the two photos of 2010; the lidar's top reads 0.8 m too wide).
+- **At each lower corner of a head the upright side over the cut, 1.75 m high (M, read again on three heads: 1.7 to 1.9), and the cut itself are red-bronze** (`bay_bronze`). In every photo a small dark red wedge stands there. The dossier's "bay windows" are this.
 - Each wall has one upright joint down its middle and, from the foot of each cut, a slanting joint 4.3 m long going on inward at 45 degrees (M). The two rows of little marks below them and the pattern of lamps are left out.
 
 # Facades
 
-**One pane grid for all faces** (M, 0.3 m): a floor is **3.43 m**, a tall pane of 1.88 m over a short one of 1.55 m. The tall panes' heads lie at **85.8 + 3.43 n**. The upper and the lower rows share it. Two panes stand side by side in a strip, four in a wide one.
+**One pane grid for all faces** (M, 0.1 m, read again on both ground photos): a floor is **3.43 m**, a tall pane of 1.95 m over a short one of 1.48 m. The tall panes' heads lie at **85.8 + 3.43 n**. Two panes stand side by side in a strip, four in a wide one.
+
+**The storey of the white band is 0.77 m higher than the others** (M, seven strips in two photos: 0.6 to 0.8). The upper row therefore has its floors at **86.57 + 3.43 n** and begins and ends with a whole short pane. On the east end, which has no band, that storey holds a short pane and two panes of 1.32 m, and a short one closes the strip.
 
 - **Strips** are 2.55 m wide, sunk **0.25 m** (S; the photo shows a clear reveal). Piers and strips are geometry; the panes are in the image.
-- **Heads:** the glass ends level; over it a sunk white triangle, 0.7 m high, closes the strip (M). In the upper row the foot has the same triangle pointing down.
+- **Heads:** the glass ends level; over it a sunk white triangle, 0.7 m high, closes the strip (M). In the upper row the foot has the same triangle pointing down. Along both slopes of every triangle runs a dark frame line, 0.10 m wide (M, in three photos; `dark_gap`), geometry in the triangle's own plane.
 - **The first or last strip at an end wall, in the inner corner and at the step is flat,** without a triangle.
 
 | Row | Glass from | to | Where |
@@ -115,10 +117,10 @@ Closed boxes, each a **head** over a **lower part that is as wide as the buildin
 | Face | Strips | Basis |
 |---|---|---|
 | **South, east slab** | **12**, from u **5.2 + 4.54 k**, k 0 to 11; the last ends at 57.7 | M, two photos 0.85 m apart, middle taken |
-| **South, east end** | one in the inner corner, 59.8 to 62.3; seven from u **64.35 + 4.56 k**, k 0 to 6; one from 96.2 to the end wall | M, 0.3 m in two photos |
-| **South, west slab** | one at the end wall, -68.0 to -66.6; nine from u **-64.2 + 4.65 k**, k 0 to 8 | M, one photo, 0.3 m |
-| **South wing, east side** | one of 3.9 m at the end wall, v -44.1 to -40.2; six from v **-38.0 + 4.66 k**, k 0 to 5 | M, 0.3 m in three photos |
-| **North wing, east side** | the same, mirrored about v 0.3: six from v 12.7 + 4.66 k; one 40.8 to 44.5 | M, 0.4 m; the first hidden |
+| **South, east end** | one in the inner corner, 59.8 to 62.3; seven from u **64.35 + 4.56 k**, k 0 to 6; one from 96.2 to the end wall at 98.82, two whole panes | M, 0.3 m in two photos |
+| **South, west slab** | one at the end wall, -68.95 to -66.4, two whole panes; nine from u **-64.2 + 4.65 k**, k 0 to 8 | M, one photo, 0.3 m |
+| **South wing, east side** | one of 4.3 m at the end wall, v -44.5 to -40.2; six from v **-38.0 + 4.66 k**, k 0 to 5 | M, 0.3 m in three photos |
+| **North wing, east side** | the same, mirrored about v 0.3: six from v 12.7 + 4.66 k; one 40.8 to 45.0 | M, 0.4 m; the first hidden |
 | South wing, west side | as its east side | M, upper part, 1 m |
 | North wing, west side | as its east side | I |
 | North, all three parts | as the south side; on the east end no strip in a corner, since the wall runs on straight | I |
@@ -135,8 +137,10 @@ The rule is the look guide's, section 5: a face hidden behind a wall shows throu
 - **Undersides are the danger here.** The cab looks up at the core's overhang by 0.017, rise over run, across the south wing, whose wall stands 24 to 35 m before it. The limit at 60 degrees is 0.026 to 0.037: a level underside would draw dashes through the wing's top floors. **It falls 0.06 a metre from its edges inward**, 97.5 at the edge, and so turns away from every eye below 6 degrees.
 - **The cuts of the heads** lean 45 degrees and are seen openly.
 - **From the air** a camera sees the decks. Behind each rim the inner face leans to 1.5 m behind the outer wall; there the deck begins 0.35 over the height given, falls **0.065 a metre** for 7 m and is level from there. That is clean from every eye that looks down by less than 3.7 degrees and hides nothing else.
-- Tops of boxes, room, spine and end walls slope 0.10 m outward, or away from the nearest rim.
-- The spine and the room end 0.3 m inside the walls they meet, never flush.
+- **Behind the wings' west rims** the deck begins only 0.105 over and falls 0.03: at 0.065 it rises along the cab's line of sight almost as that does, and drew dashes through the south end wall.
+- **Behind an end wall** a level deck shows to a pilot, so each deck also falls away from the wall before it: the slab 0.015 a metre to the west, the east end 0.03 to the west, the west slab 0.02 to the east, the south wing 0.02 to the north. The heights of the table hold at the places of gate 4.
+- Tops of boxes, room, spine and end walls slope 0.08 m outward (at 0.10 the cab sees the east wall's top edge-on), or away from the nearest rim.
+- The spine and the room end 0.05 m inside the walls they meet, never flush. **The foot of whatever stands on a deck slants,** 0.2 a metre or more: a level one, 5 to 8 m behind a wall, is seen from below and drew a dash.
 
 # OpenStreetMap
 
@@ -163,19 +167,19 @@ All opaque, single-sided, metallic 0. Targets are the app's, in late December at
 | Material | Used on | Base | Rough, reflection | L\* in sun; shade |
 |---|---|---|---|---|
 | `white_wall` | All walls, end walls, core, reveals, triangles | `#E4E5E3` | 0.75, 1 | **68 to 76**; 38 to 48, C\* under 5 |
-| `bronze_glass` | All strips | image, `#3A2E24` | 0.15; reflection tinted: `specularFactor` 0.7, colour (7.1, 5.3, 4.1) | **20 to 42**, C\* 5 to 18, hue 30 to 85 |
+| `bronze_glass` | All strips | image, `#3A2E24` | 0.15; reflection tinted: `specularFactor` 0.25, colour (25, 13.8, 9.5), corrected in the app: at 0.7 and (7.1, 5.3, 4.1) the wings' glass in shade was blue | **20 to 42**, C\* 5 to 18, hue 30 to 85 |
 | `roof_matt` | Decks, tops of rims, boxes, room, spine | `#D2D3D1` | 0.90, 1 | under 80 |
 | `bay_bronze` | Corners of the heads | `#7A5A50` | 0.60, 1 | 26 to 38, C\* under 22 |
-| `dark_gap` | The two dark cells | `#3A3C3E` | 0.90, 0.3 | under 20 |
+| `dark_gap` | The two dark cells, the frame lines of the points | `#3A3C3E` | 0.90, 0.3 | under 20 |
 | `obstruction_light` | Three lamps | `#C4756F` | 0.50, 1 | 30 to 45 |
 
 - **Where the colours come from:** in the film of September 2026 the walls are `#FBF5EC` in sun and near the picture's limit, so white paint; the glass `#696055` in sun, L\* 41, C\* 8, and `#312E33` in shade beside a pier of `#58545A`. In 2010 the same glass mirrors the evening sky in bright copper. The corners are `#583F39` beside a wall of `#A6A6A3`: a sixth of its light.
 - **No wall is more than 8 L\* over the lightest sunlit OSM wall facing the same way.** If it is, darken the base in steps of `#E4E5E3`, `#DCDDDB`, `#D4D5D3`.
 - The glass must read **brown beside the blue-grey glass of the terminal**. If the app's sky turns it blue (b\* under 0), raise the red of the reflection, not the base.
-- Panes vary by up to 3 L\*. Bars between them `#2A2422`, 0.06 m, level ones twice as strong as upright ones: in the photo they are fine dark lines.
-- **Wall joints,** in the image: a level one at every floor and an upright one in the middle of each pier, 0.03 m, 0.92 of the wall. End walls and core: level ones only.
+- Panes vary by up to 3 L\*, and all are 5 L\* lighter than the base ("In the app", 4). Bars between them `#14191C`, 0.12 m (M, both ground photos), level ones at full strength, upright ones at 1.0 at the sides, 0.8 in the short and 0.6 in the tall pane. A bar keeps a tenth of the glass's reflection: painted alone it vanishes by day.
+- **Wall joints,** in the image: a level one at every floor and an upright one in the middle of each pier, 0.03 m, 0.92 of the wall. End walls and core: level ones only. They lie 1.0 m under the heads of the tall panes, and one, at h 89.0, in the white band (M). The upright and slanting joints of the end walls are flush parts of the wall, 0.04 m wide, 0.88 of its tone.
 
-**Images, three:** wall tile, 3.43 m high by 4.54 m, 512 px, wrapping both ways, colour only; glass sheet, colour, 512 px, one floor of a strip dark and the same lit; glass sheet, light. The panes sit on the grid by height, never by strip.
+**Images, three:** wall tile, 3.43 m high by 4.54 m, 512 px, wrapping both ways, colour only; glass sheet, colour, 512 px, four strips wide and two floors high, with one column lit, warm below and neutral above; glass sheet, light. The panes sit on the grid by height, never by strip. The glass sheet's alpha channel holds the reflection: 1 on panes, 0.1 on bars (`specularTexture`).
 
 # Night
 
@@ -184,7 +188,7 @@ All opaque, single-sided, metallic 0. Targets are the app's, in late December at
 - **A few rooms are lit.** A room is one tall pane of a strip, both halves, in the lit cell of the sheet; its short pane stays dark. In the photo of 2008 lit rooms look exactly so.
 - **They come in short runs along one floor,** two or three neighbouring strips, far apart. Never one here and one there, never a column, never a pattern. About one room in twenty.
 
-Floor n is the tall pane whose head lies at 85.8 + 3.43 n; floor +1 falls into the white band, so none is lit there. Strips are counted from the west on south and north sides and from the core outward on the wings.
+Floor n is the tall pane whose head lies at 85.8 + 3.43 n, in the upper row at 86.57 + 3.43 n; floor +1 falls into the white band, so none is lit there. Strips are counted from the west on south and north sides and from the core outward on the wings.
 
 | Face | Lit: floor, strips |
 |---|---|
@@ -197,15 +201,15 @@ Floor n is the tall pane whose head lies at 85.8 + 3.43 n; floor +1 falls into t
 - A run whose floor lies under the glass's foot is left out.
 - **Light:** runs in turn warm at **0.45** and neutral at **0.40** of the look guide's colours; every third pane at 0.6 of that, for a half-drawn curtain. Beside it the terminal's ten windows burn at 0.25 and its bridge at 0.55.
 - At 2,950 m a lit room is 1.4 by 1 pixels at 60 degrees: a point of light. **If the look at 60 degrees twinkles as the camera moves, lower the level first, never the number of runs.**
-- **Red lamps** (M): closed lenses 0.5 m across, 0.25 m over the wall's top, at u 99.5, v **-8.2** and **11.7**, h 95.45; and at u 0.35, v **-19.9**, h 101.35. Emissive (1.0, 0.05, 0.02), steady. No source tells whether they flash.
+- **Red lamps** (M): closed lenses 0.5 m across, 0.25 m over the wall's top, at u 99.5, v **-8.2** and **11.7**, h 95.43; and at u 0.35, v **-19.9**, h 101.33, so that each sits in its wall. Emissive (1.0, 0.05, 0.02), steady. No source tells whether they flash.
 - **The look at night is shown to the owner** before the model counts as done.
 
 # Geometry, image, or left out
 
 | How | What |
 |---|---|
-| **Geometry** | All masses, rims, decks, end walls with their cuts, strips with reveals and triangles, boxes, room, spine, one mast, lamps |
-| **Image** | Panes, bars, wall joints, lit rooms |
+| **Geometry** | All masses, rims, decks, end walls with their cuts, strips with reveals and triangles, frame lines of the points, boxes, room, spine, one mast, lamps |
+| **Image** | Panes, bars with their duller reflection, wall joints, lit rooms |
 | **Left out** | Signs, screen, lamp pattern, the rows of marks on the end walls, rails and thin masts, antennas, the live camera, flood lamps, the casino with all its roofs |
 
 # Stills
@@ -217,7 +221,7 @@ Cameras in u, v, h of this brief. **Solved** ones go into `views.photo`: yaw ant
 | Still | Camera | Compare with; error near and far |
 |---|---|---|
 | **1. From the cab,** day, low sun, dusk, night | The tower's own camera, at bearing 331.3, 0.2 up, 60, 15 and 5 wide; and the same 2 m to the right of it, 15 wide | "What a controller notices" |
-| **2. East side** | Solved: eye 906.7, -3.6, 104.5; yaw 168.66, pitch -9.13, roll 1.12; focal 1562; 1920 by 1080; k 0.084; crop 540, 260, 760, 480; sun | [Film](https://www.youtube.com/watch?v=KPo_3YFmkRw) at 596.0 s. South wall's corner 569, 283 and north wall's 739, 286: 0.4; end wall 632, 301 and 683, 302: 1.0, 0.6 m |
+| **2. East side** | Solved: eye 906.7, -3.6, 104.5; yaw 168.66, pitch -9.13, roll 1.12; focal 1562; 1920 by 1080; k 0.084; crop 540, 260, 760, 480; sun: take it at 10:00 for the comparison with the film, which has the sun on this side | [Film](https://www.youtube.com/watch?v=KPo_3YFmkRw) at 596.0 s. South wall's corner 569, 283 and north wall's 739, 286: 0.4; end wall 632, 301 and 683, 302: 1.0, 0.6 m |
 | **3. South side** | Solved: eye -76.3, -197.8, 3.5; yaw 67.09, pitch 15.27, roll -0.65; focal 3898; 3240 by 2592; k -0.114; low sun behind | [January 2010](https://commons.wikimedia.org/wiki/File:Grand_Sierra_Resort_exterior_1.jpg). South wall 1404, 124 and 1884, 229: 2 and 4; east end 2990, 900: 5, 0.35 m; west end 231, 468: 4 |
 | **4. From the south-east, looking up** | Solved: eye 155.2, -127.8, -4.4; yaw 133.41, pitch 18.50, roll 0.19; focal 3355; 3221 by 2577; k -0.063; overcast | [Second photo of the same set](https://commons.wikimedia.org/wiki/File:Grand_Sierra_Resort_exterior_2.jpg). East wall 2540, 22 and 2794, 275: 1; south wall 639, 393: 10, 0.5 m; step 7 |
 | 5. From the approach | Solved: eye 1015.9, -188.9, 76.8; yaw 170.32, pitch -2.84, roll -0.28; focal 5086; 1600 by 1200; k 0 | [Approach, an older photo without a date in the dossier](https://upload.wikimedia.org/wikipedia/commons/9/9b/Grand_Sierra_Resort_on_Approach_to_Reno%2C_Nevada_%281289571743%29.jpg). End walls and core 0 to 2; south wall's near corner 8, 1.6 m |
@@ -242,9 +246,10 @@ On the GLB read back from disk, beside `measure.standard` (limit 60,000), `flick
 7. **Stripes:** level rays along +v from the south, h 50, meet `bronze_glass` 0.25 m behind the wall at the middle of each of the 31 strips of the table, and `white_wall` at the middle of each pier. On the wings' east sides the same along -u at h 50 and h 95.
 8. **White band:** along the same lines at h 88.5 all is `white_wall` on wings and east slab; at the east end and at u 80 h 88.5 is `bronze_glass` in the strips.
 9. **Counts:** strips of the main row 89 (south 31, north 30, wings 28), upper row 52, heads' bronze corners 8, lamps 3.
-10. **Pane grid:** a floor is 3.43 m within 1 percent on every strip, and the edge between two floors lies at 85.8 + 3.43 n within 0.05 m on all faces.
+10. **Pane grid:** a floor is 3.43 m within 1 percent on every strip, and the edge between two floors lies at 85.8 + 3.43 n, in the upper row at 86.57 + 3.43 n, within 0.05 m on all faces. The storey of the band on the east end is left out. `bronze_glass` reads its reflection from the alpha channel of its colour picture: 0.10 within 0.02 on a level bar, 1.00 in every pane.
 11. **Night:** lit rooms as in the table and no other; none has a lit one above or below it; no glow on walls, roofs and corners; nothing over 0.45 in any channel but the lamps.
 12. No image holds a letter. `manifest.json` after all KRNO scripts install, in any order: the other entries, `removes`, `cameraPosition` and version 1.0.0 unchanged; `check_scenery.py --strict scenery/KRNO` passes.
+13. **Points:** 170 with `dark_gap` on both slopes, met by level rays 0.05 m under the middle of each, and white between the two lines.
 
 **Three are proved by breaking:** give the whole building one height of 101.2 (3, 4 and 6 fail); light every fifth room at random (11 fails); lay the overhang's underside level (6 fails).
 
@@ -278,6 +283,8 @@ Each run is meant for 100 calls at most. One that reaches 80 with work left repo
 2. **Contact darkening** follows that ground: G(u) runs in straight lines through (-71, -1.8), (0, -1.2), (60, -2.3), (85, -2.6) and (100, -4.0). Wall rows at G + 0, 0.15, 0.30 and 1.40.
 3. **Order:** the cab at 60, 15 and 5 degrees at 13:00, sun under 10 degrees, dusk, night with darkening off, then on; then stills 7 and 8; straight down with the model off and on; then flattening off, one view from the cab.
 4. **Movement:** from the cab at 60 and 15 degrees and in still 8, two stills 0.5 m and 1 m apart. The stripes are the finest regular pattern at this airport. If they crawl at 60 degrees, first bring the strips flush with the wall, then lighten the glass by 5 L\*; never leave out strips.
+
+   **Neither helps:** a flush strip changes nothing at this distance, and glass 5 L\* lighter on its picture is 1 L\* lighter on the screen. At 60 degrees a strip still changes by 10 L\* at most, 4 on average, and all 22 strips stay countable; at 15 degrees a strip changes by 5 L\* at most and 2 on average.
 5. No line or dash under the core's overhang, along the rims or the band.
 6. Sun: the targets under "Materials", each within 4 L\*. White walls at most 8 L\* over the lightest OSM wall facing the same way; no level surface over 80.
 7. **Its colour must not find the eye before its outline does.** From the cab it is a pale striped block against brown hills.
@@ -299,7 +306,7 @@ Each run is meant for 100 calls at most. One that reaches 80 with work left repo
 | Smaller body under the core's overhang; its dark cell | As given |
 | Reveals 0.25 m deep | As given |
 | Underside of the overhang falls inward 0.06 a metre | Against dashes |
-| Tint and strength of the glass's reflection | As given, corrected in the app |
+| Tint and strength of the glass's reflection | Corrected in the app, as under "Materials" |
 | **Which rooms are lit,** about one in twenty, and their levels | The table |
 | Rows of marks on the end walls, thin masts | Left out |
 | Three thin joints on each end wall | Drawn |

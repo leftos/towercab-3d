@@ -41,6 +41,20 @@
       ]
     },
     {
+      "id": "grand-sierra",
+      "modelFile": "grand-sierra.glb",
+      "scale": 1,
+      "position": {
+        "lat": 39.522728,
+        "lon": -119.7795,
+        "height": 0,
+        "rotation": 82.5
+      },
+      "replaces": [
+        "way/587088240"
+      ]
+    },
+    {
       "id": "main-terminal",
       "modelFile": "main-terminal.glb",
       "scale": 1,
