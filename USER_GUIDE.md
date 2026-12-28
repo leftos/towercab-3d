@@ -1230,7 +1230,7 @@ The **Mods and Scenery** button in the controls bar and the replay bar opens thi
 - If the list cannot be fetched, the page says so and offers **Try again**; installed scenery still works
 - The arrow keys move between cards, and **Enter** goes to the card's button
 
-**Your mods** lists what is installed: scenery, tower models (each with **Reposition**), aircraft models, VMR files, git repositories (desktop app only, when a mod comes from one) and tower positions.
+**Your mods** lists what is installed: scenery (your own packages with a tower cab have **Reposition**, desktop app only), tower models, aircraft models, VMR files, git repositories (desktop app only, when a mod comes from one) and tower positions.
 
 **Scenery** shows each scenery mod's airport, name, author, version, model count and tower cab, with the cab's author where given (a mod holding only a cab shows no count). The desktop app lists only your own here; a remote browser also lists official scenery, with an **Official** badge, no checkbox and no way to disable it. To disable any other mod, uncheck it, click **Save Changes** and restart the application.
 
@@ -1271,6 +1271,16 @@ When official scenery is first installed for the airport on screen, the main 3D 
 Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. A scenery tower cab is drawn while the camera is inside it, and its glowing parts can show by day too. Inset windows draw no scenery cab, and show the scenery's own tower even where a tower mod replaces it in the main view.
 
 With **Tower Cab From Outside** on, the cab is also drawn when you look from outside, while the scenery's tower can be drawn (a mod holding only a cab, drawn alone, needs no tower). A tower made with see-through window glass then shows the cab through its windows; any other tower keeps its opaque glass.
+
+In the desktop app, **Reposition** moves the tower cab of your own scenery package and sets the package's camera. It is on **Your mods**, under **Scenery**, for each of your own packages that holds a cab, never for official scenery. It is off while the package is switched off or its cab is not the one in use, and its tooltip says why.
+
+The tool moves the cab and the camera, never the tower or other models. While it is open, the cab shows from everywhere, also with **3D Buildings** at **Off**; your settings stay as they were.
+
+Step 1 moves the cab. When you press **Enter**, it settles on the ground at its new place. Its height counts from the ground under it, so a height you set by eye can shift by some metres at that moment.
+
+Step 2 sets the camera; pitch is not saved. **Enter** saves the cab's position and the camera into the package's `manifest.json`, and the change applies at once, without a restart. In a package without a tower, a save while the ground is still loading is refused with a message; press **Enter** again.
+
+If the package's folder cannot be written, the new manifest goes to `temp-manifests` in the app's data folder, a message names the path, and the package stays as it was. The keys are under [Tower Positioning Mode](#tower-positioning-mode-when-repositioning-a-tower-cab).
 
 If you make scenery, a checker for your mod folder comes with the app: see [Making a scenery mod, step by step](MODDING.md#making-a-scenery-mod-step-by-step).
 
@@ -1371,28 +1381,28 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 | Left Arrow | Step backward 15 seconds |
 | Right Arrow | Step forward 15 seconds |
 
-### Tower Positioning Mode (when repositioning tower mods)
+### Tower Positioning Mode (when repositioning a tower cab)
 
-**Step 1 - Model Positioning (Model mode):**
+**Step 1 - Cab Positioning (Cab mode):**
 
 | Key | Action |
 |-----|--------|
-| W/S | Move model forward/back, relative to the camera |
-| A/D | Move model left/right, relative to the camera |
-| Q/E | Move model down/up |
-| Z/X | Rotate model (CCW/CW) |
+| W/S or Up/Down Arrow | Move the cab forward/back, relative to the camera |
+| A/D or Left/Right Arrow | Move the cab left/right, relative to the camera |
+| Q/E | Move the cab down/up |
+| Z/X | Rotate the cab (CCW/CW) |
 | Tab | Switch to Camera mode |
 | Shift | Fast movement (10m, 45°) |
 | Ctrl | Fine movement (0.1m, 1°) |
-| R | Reset model to original position |
+| R | Reset the cab to its original position and rotation |
 | Enter | Proceed to Step 2 (Camera) |
 | Escape | Cancel and exit wizard |
 
-**Step 1 - Model Positioning (Camera mode):**
+**Step 1 - Cab Positioning (Camera mode):**
 
 | Key | Action |
 |-----|--------|
-| Tab | Switch back to Model mode |
+| Tab | Switch back to Cab mode |
 | WASD/QE | Normal camera controls |
 | Enter | Proceed to Step 2 (Camera) |
 | Escape | Cancel and exit wizard |
@@ -1402,7 +1412,7 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 | Key | Action |
 |-----|--------|
 | WASD/QE | Normal camera controls to position viewpoint |
-| Enter | Save model + camera positions and exit |
+| Enter | Save the cab and camera positions and exit |
 | Escape | Go back to Step 1 |
 
 ### Global

@@ -285,33 +285,6 @@ When these are set, they become the default camera position for that airport (us
 3. **Scale**: Model should be in meters
 4. **Detail**: Include cab windows and basic structure
 
-### Repositioning Tower Models (In-App)
-
-TowerCab 3D includes a built-in tool to reposition tower models without manually editing the manifest. This is useful for fine-tuning placement after installation.
-
-**To reposition a tower mod:**
-
-1. Click **Mods and Scenery** in the controls bar and open **Your mods**
-2. Find your tower mod and click **Reposition**
-3. The app enters a two-step positioning wizard:
-
-**Step 1 - Model Positioning:**
-- Use **WASD** to move the tower model north/south/east/west
-- Use **Q/E** to adjust height
-- Use **Z/X** to rotate the model
-- Hold **Shift** for faster movement (10m), **Ctrl** for fine movement (0.1m)
-- Press **Tab** to toggle between model controls and camera controls (so you can adjust your viewing angle)
-- Press **R** to reset to original position
-- Press **Enter** to proceed to Step 2, or **Escape** to cancel
-
-**Step 2 - Camera Positioning:**
-- Use normal camera controls to fly to where you want the default cab viewpoint
-- The overlay shows current lat/lon/height/heading/pitch
-- Press **Enter** to save both positions to the manifest
-- Press **Escape** to go back to Step 1
-
-The updated `modelPosition` and `cameraPosition` are saved directly to your manifest.json file.
-
 ## Scenery Mods
 
 A scenery mod describes many models for one airport. TowerCab 3D draws the models, hides the OSM (OpenStreetMap) buildings they replace or remove, and uses the camera position. The mod is listed on the **Mods and Scenery** screen, under **Your mods**.
@@ -394,6 +367,33 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 - An enabled tower mod for the airport stands in for the scenery's `"tower"` model and `"cab"`, and its camera comes before any scenery camera. The buildings in that model's `replaces` stay hidden. Inset windows show no tower mod, so they draw the scenery's own tower
 - Of two cab-only mods, or two other scenery mods, of your own for one airport, the one with the later mod id (its folder path, lowercased) wins, and the clash is listed under **Errors**
 - Where the scenery camera ranks among the other camera positions is in [Priority Order](#priority-order)
+
+### Repositioning a Tower Cab (In-App)
+
+The desktop app can move the `"cab"` of your own scenery mod and set the mod's camera, without editing the manifest by hand. It does not move the tower or any other model, and it is not offered for official scenery or in a remote browser.
+
+1. Click **Mods and Scenery** in the controls bar and open **Your mods**
+2. Find your mod under **Scenery** and click **Reposition**. The button is off while the mod is switched off or its cab is not the one in use
+3. The app goes to the mod's airport if needed and opens a two-step wizard. The cab is drawn from everywhere while the wizard is open, also with **3D Buildings** at **Off**
+
+**Step 1 - Cab Positioning:**
+- Use **WASD** or the arrow keys to move the cab, relative to the camera
+- Use **Q/E** to lower or raise it and **Z/X** to rotate it
+- Hold **Shift** for faster movement (10 m, 45°), **Ctrl** for fine movement (0.1 m, 1°)
+- Press **Tab** to switch between cab controls and camera controls
+- Press **R** to reset the cab to where it was
+- Press **Enter** to go to Step 2, or **Escape** to cancel
+
+On **Enter** the cab settles on the ground at its new place. Its `height` counts from the ground under it, so a height set by eye can shift by some metres when that ground is read.
+
+**Step 2 - Camera Positioning:**
+- Use the normal camera controls to fly to the default viewpoint
+- The overlay shows the camera's latitude, longitude, height, heading and pitch; pitch is not saved
+- Press **Enter** to save, or **Escape** to go back to Step 1
+
+Saving writes only the cab's `position` and the mod's `cameraPosition` into `manifest.json`. `heightAboveGround` is written when the ground it counts from is known, and removed otherwise. In a mod without a `"tower"`, a save while the ground under the cab is still loading is refused with a message; press **Enter** again.
+
+The app then reads the mod again at once, without a restart. If the mod's folder cannot be written, the new manifest goes to `temp-manifests` in the app's data folder, a message names the path, and the mod stays as it was.
 
 ### Making a scenery mod, step by step
 
