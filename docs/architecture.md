@@ -167,7 +167,9 @@ A skipped aircraft loses its last rendered position and reconciliation and, in l
 
 vNAS reports the height of a reference point, not of the wheels, so an aircraft standing still reads a steady height, its resting height R, which varies by type and by simulator.
 
-`utils/aircraft/restingHeight.ts` learns R per aircraft (by normalized callsign) and per normalized aircraft type, each as the median of the last 9 vNAS samples of a fixed-wing type (a hovering type, below, never learns one) under 5 kt and from -3 to 16 ft, or to 25 ft for a very tall type (`VERY_TALL_TYPES`: MD11, B742, B743, B744, B748, B74S, BLCF, A388, A124, A225, C5, C5M; `RESTING_HEIGHT_MAX_TALL_SAMPLE_METERS`), 3 samples to learn.
+`utils/aircraft/restingHeight.ts` learns R per aircraft (by normalized callsign) and per normalized aircraft type, each as the middle one of the last 9 vNAS samples of a fixed-wing type (a hovering type, below, never learns one) under 5 kt and from -3 to 16 ft, or to 25 ft for a very tall type (`VERY_TALL_TYPES`: MD11, B742, B743, B744, B748, B74S, BLCF, A388, A124, A225, C5, C5M; `RESTING_HEIGHT_MAX_TALL_SAMPLE_METERS`), 3 samples to learn.
+
+R is always a real sample, never a mean, since one type can rest at two heights, by simulator. An even count has two middle samples: the aircraft's own window takes the one on its newest sample's side, the type's window the one nearer the type's value in force, so two parked aircraft that report in turn do not flip it. One callsign holds at most `RESTING_HEIGHT_MAX_SAMPLES_PER_CALLSIGN` of its type's samples, so one parked aircraft cannot fill that window.
 
 An aircraft's R is its own, else its type's until it has learned its own (`restingHeightSourceFor` says which).
 

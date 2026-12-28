@@ -13,6 +13,7 @@ import { expect, it, vi } from 'vitest'
 import {
   DROP_CONTACT_SEEK_MS,
   RESTING_HEIGHT_EASE_MS,
+  RESTING_HEIGHT_MAX_SAMPLES_PER_CALLSIGN,
   RESTING_HEIGHT_MIN_SAMPLES,
   RESTING_HEIGHT_SAMPLE_WINDOW,
   VNAS_PREFERENCE_THRESHOLD_MS,
@@ -497,9 +498,15 @@ const MOVED_FT = [20, 18, ...CLIMB_OUT_FT]
 // 140 kt east along the 37.72 degree parallel, in degrees of longitude a second
 const MOVED_LONGITUDE_DEG_PER_S = (140 * 1852) / 3600 / (111_320 * Math.cos((37.72 * Math.PI) / 180))
 
-/** Move a type's resting height (m), as a full window of others of the type parked there would. */
+/**
+ * Move a type's resting height (m), as a full window of others of the type parked there would: each of them fills the
+ * share of the window one callsign may hold.
+ */
 function moveTypeRest(type: string, restM: number): void {
-  for (let i = 0; i < RESTING_HEIGHT_SAMPLE_WINDOW; i++) recordRestingSample(`${type}MOVED`, type, restM, 0, 'vnas')
+  for (let i = 0; i < RESTING_HEIGHT_SAMPLE_WINDOW; i++) {
+    const other = Math.floor(i / RESTING_HEIGHT_MAX_SAMPLES_PER_CALLSIGN) + 1
+    recordRestingSample(`${type}MOVED${other}`, type, restM, 0, 'vnas')
+  }
 }
 
 /** Draw `frames` more live frames onto `recs`. */

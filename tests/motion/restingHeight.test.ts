@@ -14,6 +14,8 @@ import {
   DROP_CONTACT_REST_DROP_HEIGHT_METERS,
   DROP_CONTACT_SEEK_MS,
   RESTING_HEIGHT_EASE_MS,
+  RESTING_HEIGHT_MAX_SAMPLES_PER_CALLSIGN,
+  RESTING_HEIGHT_SAMPLE_WINDOW,
 } from '@/constants'
 import type { AircraftDataSource, AircraftMetadata, AircraftObservation } from '@/types/aircraft-timeline'
 import type { PilotData } from '@/types/vatsim'
@@ -395,7 +397,7 @@ it("an aircraft decides contact by its own resting height, not its type's", asyn
   for (let t = 0; t < 9; t++) store.addObservation('REST9', stoppedVnasSample(t, 9), metadata)
   for (let t = 0; t < 3; t++) store.addObservation('REST0', stoppedVnasSample(t, 0), metadata)
   const updateContact = (await import('@/hooks/useAircraftInterpolation')).updateContact
-  // 6 ft over its own 0 ft is out of contact; over the type's 9 ft (median of six 9s and three 0s) it is -3 ft, in it
+  // 6 ft over its own 0 ft is out of contact; over the type's 9 ft (in force beside three 9s and three 0s) it is -3 ft, in it
   expect(updateContact('REST0', heightOnly(6 * FT, type, 0)), 'REST0 at a raw 6 ft').toBe(false)
   expect(updateContact('REST9', heightOnly(6 * FT, type, 0)), 'REST9 at a raw 6 ft').toBe(true)
 })
@@ -426,7 +428,7 @@ const learnedRestOf = async (callsign: string, type: string | null) => (await re
 
 /**
  * Teach a type 9 ft through its own callsign, so an aircraft of that type that forgets its own 0 ft reads 9 ft: three
- * 0 ft samples of the aircraft leave the type's median of its last 9 samples at 9 ft.
+ * 0 ft samples of the aircraft beside the teacher's three leave the type at 9 ft, the one of the two middle in force.
  */
 async function teachType(type: string): Promise<void> {
   const store = await timelineStore()
@@ -446,10 +448,17 @@ const landingVnasSample = (t: number, heightFt: number): AircraftObservation => 
   groundspeed: 115,
 })
 
-/** Teach `type` a resting height of `ft` through nine parked samples of `teacher`, which fill its sample window. */
+/**
+ * Teach `type` a resting height of `ft` through parked samples that fill its sample window: enough aircraft named after
+ * `teacher`, each giving the share of the window one callsign may hold.
+ */
 async function teachTypeAt(teacher: string, type: string, ft: number): Promise<void> {
   const store = await timelineStore()
-  for (let t = 0; t < 9; t++) store.getState().addObservation(teacher, stoppedSample('vnas', t, ft), typed(type))
+  for (let i = 0; i < RESTING_HEIGHT_SAMPLE_WINDOW; i++) {
+    const callsign = `${teacher}${Math.floor(i / RESTING_HEIGHT_MAX_SAMPLES_PER_CALLSIGN) + 1}`
+    const t = i % RESTING_HEIGHT_MAX_SAMPLES_PER_CALLSIGN
+    store.getState().addObservation(callsign, stoppedSample('vnas', t, ft), typed(type))
+  }
 }
 
 /**
@@ -535,6 +544,7 @@ describe("a resting height learned only from the aircraft's type (TC3D-397)", ()
     const landed = await landOnSamples('MOVE397', 'A320', A320_LANDING_FT, 0)
     expect(landed[landed.length - 1].offset / FT, 'taken off as a confirmed A320 (ft)').toBeCloseTo(9, 9)
     await teachTypeAt('MOVETEACHB', 'A320', 11)
+    expect(await learnedRestOf('NONE397', 'A320'), "the A320's resting height after the move (m)").toBeCloseTo(11 * FT, 9)
     const rolling = await landOnSamples('MOVE397', 'A320', [9.1, 9.1], A320_LANDING_FT.length)
     // Its own 9.1 ft samples are 1.9 ft under the A320's 11 ft, so they confirm nothing
     for (const [i, s] of rolling.entries()) {

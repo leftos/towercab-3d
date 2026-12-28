@@ -137,8 +137,11 @@ export const VERY_TALL_TYPES: ReadonlySet<string> = new Set([
   'C5',
 ])
 
-/** Resting-height samples kept per aircraft and per aircraft type; the resting height is their median */
+/** Resting-height samples kept per aircraft and per aircraft type; the resting height is a middle one of them */
 export const RESTING_HEIGHT_SAMPLE_WINDOW = 9
+
+/** Samples one aircraft may hold in its type's window, so that one parked aircraft cannot fill it */
+export const RESTING_HEIGHT_MAX_SAMPLES_PER_CALLSIGN = 3
 
 /** Resting-height samples an aircraft or a type needs before its resting height is learned */
 export const RESTING_HEIGHT_MIN_SAMPLES = 3

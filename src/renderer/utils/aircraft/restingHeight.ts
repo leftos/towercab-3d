@@ -4,10 +4,11 @@
  * vNAS reports the height above ground of a reference point, not of the wheels, so an aircraft standing on the
  * ground reads a steady height near its resting height, which differs by type and by simulator. Each vNAS sample of a
  * slow fixed-wing aircraft low over the ground is a sample of that aircraft's resting height and of its type's; once
- * either has enough samples its resting height is their median. An aircraft's resting height is its own, else its
- * type's until it has learned its own; contact and the drawn height take the type's only once two of the aircraft's
- * own samples confirm it (`useAircraftInterpolation`). An aircraft's own value lives as long as its timeline
- * (`forgetCallsign`); the type table is kept for the session.
+ * either has enough samples its resting height is the middle one (`middleSample`): always a sample, never a mean. A
+ * type's window holds only a few from one callsign, so that one aircraft cannot fill it. An aircraft's resting height
+ * is its own, else its type's until it has learned its own; contact and the drawn height take the type's only once two
+ * of the aircraft's own samples confirm it (`useAircraftInterpolation`). An aircraft's own value lives as long as its
+ * timeline (`forgetCallsign`); the type table is kept for the session.
  *
  * An aircraft seen standing or taxiing far over that height has a raised rest beside it (`setRaisedRest`, decided by
  * the rules in `raisedRest`), which the parked tests and the flare take in its place (`restingHeightFor`).
@@ -17,6 +18,7 @@ import {
   isRotorcraftType,
   RESTING_HEIGHT_MAX_GROUNDSPEED_KTS,
   RESTING_HEIGHT_MAX_SAMPLE_METERS,
+  RESTING_HEIGHT_MAX_SAMPLES_PER_CALLSIGN,
   RESTING_HEIGHT_MAX_TALL_SAMPLE_METERS,
   RESTING_HEIGHT_MIN_SAMPLE_METERS,
   RESTING_HEIGHT_MIN_SAMPLES,
@@ -31,16 +33,25 @@ const PLACEHOLDER_TYPES = new Set(['', 'UNKN', 'ZZZZ'])
 /** Generic designators of craft that hover or float (balloon, airship, ultralight helicopter, gyrocopter) */
 const GENERIC_HOVERING_TYPES: ReadonlySet<string> = new Set(['BALL', 'SHIP', 'UHEL', 'GYRO'])
 
-/** The newest qualifying samples per normalized type code, oldest first (metres) */
-const samplesByType = new Map<string, number[]>()
+/** A sample in a type's window, with the callsign key it came from (null for a blank callsign) */
+interface TypeSample {
+  meters: number
+  callsign: string | null
+}
 
-/** The learned resting height per normalized type code (metres): the median of its samples, once it has enough */
+/**
+ * The newest qualifying samples per normalized type code, oldest first, at most
+ * RESTING_HEIGHT_MAX_SAMPLES_PER_CALLSIGN of them from one callsign
+ */
+const samplesByType = new Map<string, TypeSample[]>()
+
+/** The learned resting height per normalized type code (metres): a middle one of its samples, once it has enough */
 const restByType = new Map<string, number>()
 
 /** The newest qualifying samples per normalized callsign, oldest first (metres) */
 const samplesByCallsign = new Map<string, number[]>()
 
-/** The learned resting height per normalized callsign (metres): the median of its samples, once it has enough */
+/** The learned resting height per normalized callsign (metres): a middle one of its samples, once it has enough */
 const restByCallsign = new Map<string, number>()
 
 /** The height a slow aircraft was seen standing or taxiing at, far over its resting height */
@@ -92,10 +103,23 @@ function callsignKey(callsign: string): string | null {
   return key === '' ? null : key
 }
 
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b)
-  const middle = Math.floor(sorted.length / 2)
-  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+/**
+ * The sample in the middle of a window. An even count has two middle samples: the one nearer the value in force is
+ * taken, and with none in force, or both equally near, the one on the newest sample's side.
+ *
+ * @param samples - The window, oldest first, never empty (metres)
+ * @param inForce - The value the window has now (metres), undefined while it has none or takes no account of it
+ */
+function middleSample(samples: readonly number[], inForce: number | undefined): number {
+  const sorted = [...samples].sort((a, b) => a - b)
+  const upper = sorted[Math.floor(sorted.length / 2)]
+  if (sorted.length % 2 === 1) return upper
+  const lower = sorted[sorted.length / 2 - 1]
+  if (inForce !== undefined) {
+    const lean = Math.abs(lower - inForce) - Math.abs(upper - inForce)
+    if (lean !== 0) return lean < 0 ? lower : upper
+  }
+  return samples[samples.length - 1] <= lower ? lower : upper
 }
 
 /**
@@ -131,13 +155,31 @@ function qualifies(
   )
 }
 
-/** Add a sample to one key's window and learn the median once the window holds enough. */
-function addSample(samplesByKey: Map<string, number[]>, restByKey: Map<string, number>, key: string, heightM: number) {
-  const samples = samplesByKey.get(key) ?? []
+/** Add a sample to an aircraft's own window and learn its resting height once the window holds enough. */
+function addOwnSample(key: string, heightM: number) {
+  const samples = samplesByCallsign.get(key) ?? []
   samples.push(heightM)
   if (samples.length > RESTING_HEIGHT_SAMPLE_WINDOW) samples.shift()
-  samplesByKey.set(key, samples)
-  if (samples.length >= RESTING_HEIGHT_MIN_SAMPLES) restByKey.set(key, median(samples))
+  samplesByCallsign.set(key, samples)
+  if (samples.length >= RESTING_HEIGHT_MIN_SAMPLES) restByCallsign.set(key, middleSample(samples, undefined))
+}
+
+/**
+ * Add a sample to a type's window and learn the type's resting height once the window holds enough. A callsign over its
+ * share loses its own oldest sample there; a window over its size loses the oldest of all.
+ */
+function addTypeSample(key: string, sample: TypeSample) {
+  const samples = samplesByType.get(key) ?? []
+  samples.push(sample)
+  const fromCallsign = (held: TypeSample) => held.callsign === sample.callsign
+  if (samples.filter(fromCallsign).length > RESTING_HEIGHT_MAX_SAMPLES_PER_CALLSIGN) {
+    samples.splice(samples.findIndex(fromCallsign), 1)
+  }
+  if (samples.length > RESTING_HEIGHT_SAMPLE_WINDOW) samples.shift()
+  samplesByType.set(key, samples)
+  if (samples.length < RESTING_HEIGHT_MIN_SAMPLES) return
+  const heights = samples.map((held) => held.meters)
+  restByType.set(key, middleSample(heights, restByType.get(key)))
 }
 
 /**
@@ -161,18 +203,18 @@ export function recordRestingSample(
 ): void {
   if (!qualifies(type, heightM, groundspeedKt, source)) return
   const ownKey = callsignKey(callsign)
-  if (ownKey !== null) addSample(samplesByCallsign, restByCallsign, ownKey, heightM)
+  if (ownKey !== null) addOwnSample(ownKey, heightM)
   const key = typeKey(type)
-  if (key !== null) addSample(samplesByType, restByType, key, heightM)
+  if (key !== null) addTypeSample(key, { meters: heightM, callsign: ownKey })
 }
 
 /** Where an aircraft's resting height comes from: its own samples, or only other aircraft of its type */
 export type RestingHeightSource = 'own' | 'type'
 
 /**
- * An aircraft's resting height (metres): the median of its own last RESTING_HEIGHT_SAMPLE_WINDOW samples once it has
- * RESTING_HEIGHT_MIN_SAMPLES, else its type's likewise, with which of the two it is. A type that hovers has none, not
- * even one the aircraft learned before its type was named.
+ * An aircraft's resting height (metres): a middle one of its own last RESTING_HEIGHT_SAMPLE_WINDOW samples once it has
+ * RESTING_HEIGHT_MIN_SAMPLES, else the one learned for its type, with which of the two it is. A type that hovers has
+ * none, not even one the aircraft learned before its type was named.
  *
  * @returns The resting height and its source, or null while neither the aircraft nor its type has learned one
  */

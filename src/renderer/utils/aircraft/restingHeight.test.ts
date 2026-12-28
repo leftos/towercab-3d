@@ -1,7 +1,8 @@
 // @vitest-environment node
 /**
  * The resting height of each aircraft and of each aircraft type, learned from slow vNAS samples from -3 to 16 ft (25 ft
- * for a very tall type) of a type that is not a rotorcraft: the median of the last 9, known once 3 exist. An aircraft
+ * for a very tall type) of a type that is not a rotorcraft: a middle sample of the last 9, known once 3 exist; a type's
+ * 9 hold at most 3 from one callsign. An aircraft
  * reads its own, else its type's. Its own lives as long as its timeline (forgotten on removal, pruning, clear and a
  * change of type); the type's is kept for the session.
  */
@@ -68,12 +69,95 @@ describe('the estimator', () => {
   it('keeps only the last 9 samples', () => {
     record('C17', [15, 15, 15, 15, 15, 15, 15, 15, 15])
     record('C17', [5.9, 5.9, 5.9, 5.9, 5.9])
-    expect(restFt('C17')).toBeCloseTo(5.9, 9)
+    expect(restFt('C17', 'AAL1')).toBeCloseTo(5.9, 9)
   })
 
-  it('takes the mean of the two middle samples of an even count', () => {
+  it("takes its newest sample's side of the two middle samples of an even count", () => {
     record('B752', [10, 11, 10.5, 10.6])
-    expect(restFt('B752')).toBeCloseTo(10.55, 9)
+    expect(restFt('B752', 'AAL1')).toBeCloseTo(10.6, 9)
+  })
+
+  it('takes the lower middle sample when the newest one is under it', () => {
+    record('A320', [10, 10, 10, 4, 4, 4])
+    expect(restFt('A320', 'AAL1')).toBeCloseTo(4, 9)
+  })
+
+  it('takes the upper middle sample when the newest one is over it', () => {
+    record('A320', [4, 4, 4, 10, 10, 10])
+    expect(restFt('A320', 'AAL1')).toBeCloseTo(10, 9)
+  })
+
+  it('takes a middle sample when the newest one is past the upper of the two', () => {
+    record('A321', [15.14, 15.14, 15.49, 15.53])
+    expect(restFt('A321', 'AAL1')).toBeCloseTo(15.49, 9)
+  })
+})
+
+/** Record one sample from each callsign in turn, as `[callsign, height in feet]` pairs, oldest first */
+function recordEach(type: string, samples: [string, number][]) {
+  for (const [callsign, h] of samples) record(type, [h], 0, 'vnas', callsign)
+}
+
+/** Record `count` samples of one height from one callsign */
+function recordRun(type: string, callsign: string, heightFt: number, count: number) {
+  record(type, Array<number>(count).fill(heightFt), 0, 'vnas', callsign)
+}
+
+describe("the type's window", () => {
+  it('takes the middle sample nearer the value it has, of an even count', () => {
+    recordEach('B752', [
+      ['A', 10],
+      ['B', 11],
+      ['C', 10.5],
+      ['D', 10.6],
+    ])
+    expect(restFt('B752')).toBeCloseTo(10.5, 9)
+  })
+
+  it('keeps the upper of two heights it learned first', () => {
+    recordRun('B738', 'A', 8.1, 3)
+    recordRun('B738', 'B', 0.2, 3)
+    expect(restFt('B738')).toBeCloseTo(8.1, 9)
+  })
+
+  it('keeps the lower of two heights it learned first', () => {
+    recordRun('B738', 'B', 0.2, 3)
+    recordRun('B738', 'A', 8.1, 3)
+    expect(restFt('B738')).toBeCloseTo(0.2, 9)
+  })
+
+  it('does not flip while two aircraft report in turn', () => {
+    recordRun('B738', 'A', 8.1, 3)
+    recordRun('B738', 'B', 0.2, 3)
+    for (let i = 0; i < 10; i++) {
+      recordRun('B738', 'A', 8.1, 1)
+      expect(restFt('B738'), `after A's sample ${i}`).toBeCloseTo(8.1, 9)
+      recordRun('B738', 'B', 0.2, 1)
+      expect(restFt('B738'), `after B's sample ${i}`).toBeCloseTo(8.1, 9)
+    }
+  })
+
+  it('moves when a third aircraft makes the other height the majority', () => {
+    recordRun('B738', 'A', 8.1, 3)
+    recordRun('B738', 'B', 0.2, 3)
+    recordRun('B738', 'C', 0.2, 1)
+    expect(restFt('B738')).toBeCloseTo(0.2, 9)
+  })
+
+  it('drops the oldest samples of all once it is full', () => {
+    recordRun('A320', 'A', 9, 9)
+    recordRun('A320', 'B', 0, 3)
+    expect(restFt('A320')).toBeCloseTo(9, 9)
+    recordRun('A320', 'C', 0, 3)
+    recordRun('A320', 'D', 0, 3)
+    expect(restFt('A320')).toBeCloseTo(0, 9)
+  })
+
+  it("holds only 3 of one callsign's samples", () => {
+    recordRun('A320', 'A', 9, 9)
+    recordRun('A320', 'B', 5, 2)
+    recordRun('A320', 'C', 5, 2)
+    expect(restFt('A320')).toBeCloseTo(5, 9)
   })
 })
 
@@ -211,7 +295,7 @@ describe('the callsign', () => {
     record('A320', [0, 0, 0], 0, 'vnas', 'DAL2')
     expect(learnedRestFt('A320', 'DAL2')).toBeCloseTo(0, 9)
     expect(restFt('A320', 'AAL1')).toBeCloseTo(9, 9)
-    expect(restFt('A320')).toBeCloseTo(4.5, 9)
+    expect(restFt('A320')).toBeCloseTo(9, 9)
     expect((rest.heightOverRest('DAL2', 'A320', 10 * FT) ?? Number.NaN) / FT).toBeCloseTo(10, 9)
   })
 
@@ -228,9 +312,10 @@ describe('the callsign', () => {
     record('A320', [0, 0, 0], 0, 'vnas', 'DAL2')
     rest.forgetCallsign('DAL2')
     expect(restFt('A320', 'DAL2')).toBeCloseTo(9, 9)
-    // Two new samples are not enough to learn its own again: it reads the type's median of 0, 0, 0, 3, 3, 9, 9, 9, 9
+    // Two new samples are not enough to learn its own again (its earlier ones, had they been kept, would give 0): it
+    // reads the type's, whose window holds 9, 9, 9 and DAL2's 0, 3, 3, so of the middle 3 and 9 the 9 in force stays
     record('A320', [3, 3], 0, 'vnas', 'DAL2')
-    expect(restFt('A320', 'DAL2'), 'its earlier samples are gone too').toBeCloseTo(3, 9)
+    expect(restFt('A320', 'DAL2'), 'its earlier samples are gone too').toBeCloseTo(9, 9)
   })
 })
 
@@ -303,7 +388,7 @@ describe('the timeline store', () => {
     const OWN = 'ACA4LG'
     const TEACHER = 'DAL2'
 
-    /** DAL2 teaches the A320 type 9 ft; ACA4LG learns its own 0 ft, which the type's median of 8 samples outvotes. */
+    /** DAL2 teaches the A320 type 9 ft; ACA4LG learns its own 0 ft, which leaves the type at the 9 ft in force. */
     function learnOwnBesideType() {
       const store = tl.useAircraftTimelineStore.getState()
       for (let t = 0; t < 5; t++) store.addObservation(TEACHER, vnasSample(t, 9), METADATA)
