@@ -24,6 +24,21 @@
         "way/887026091",
         "way/887026092"
       ]
+    },
+    {
+      "id": "main-terminal",
+      "modelFile": "main-terminal.glb",
+      "scale": 1,
+      "position": {
+        "lat": 39.5058311,
+        "lon": -119.7743783,
+        "height": 0,
+        "rotation": 90
+      },
+      "replaces": [
+        "way/1034982727",
+        "way/1034982643"
+      ]
     }
   ],
   "removes": [

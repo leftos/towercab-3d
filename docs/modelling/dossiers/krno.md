@@ -230,7 +230,7 @@ All L.
 - **A cool-grey collar**, 8 to 9 m high and about 4 m wide, runs round the foot of the grey block.
 - **Two open courts** cut the flat roofs: u -3 to 14, v 23.5 to 32.5, with plant standing on the ground in it (5.1 m high), and u -3.5 to 3, v -48.5 to -26.5, planted with trees.
 - Ducts and boxes stand on the low south block, up to 8.8 m: the long ones lie east to west at v -83, -93 and -111. They are pale blue-grey in the photo of October 2026.
-- A small box, 10.9 m high, stands on the ticketing hall's roof at u -20, v -133.
+- A group of units, 9.2 to 10.9 m high, stood on the ticketing hall's roof at u -27 to -14, v -137 to -130 (first scan). It is in NAIP 2022 and **gone in NAIP 2024**, where only a white duct is left farther north, at v -123 to -115. Leave it out.
 
 ### East block
 
@@ -247,7 +247,7 @@ The grey building between the concourses, in front of everything else.
 
 - **The front has eleven piers and ten bays**, 9.2 to 9.7 m apart: columns at v **-41.9, -32.6, -23.4, -14.1, -5.0, 4.15, 13.3, 22.75, 32.45, 42.0 and 51.1** (M, within 0.3 m). The steps in plan fall on piers.
 - **Ten windows**, one to a bay, 7.5 m wide, from **4.2 to 10.25 m** (M). Dark glass, with fine bars that no photo resolves. An earlier solve without the lens's distortion gave 7.1 m and 3.9 to 10.4 m.
-- Below 2.9 m the building is open: a column under each pier, with a dark recess behind. Two bays have slanting braces, v -23.4 to -14.1 and 22.75 to 32.45, and the bay from 32.45 to 42.0 is closed with a pale wall.
+- Below 2.9 m the building is open: a column under each pier, with a dark recess behind. Two bays have slanting braces, v -23.4 to -14.1 and 22.75 to 32.45, and the bay from 32.45 to 42.0 has a pale wall, full height from 38.2 and 1.3 m high south of that. Each braced bay has a post in its middle and a low pale wall.
 - **Only the front part is grey.** The back part's walls are tan (live frame of 26 December 2026).
 - South of the first pier the wall is plain for 4.3 m. The north and south ends are plain grey panels down to about 7 m and lower.
 
@@ -256,27 +256,27 @@ The grey building between the concourses, in front of everything else.
 | Part | Value | Basis |
 |---|---|---|
 | Edge of the eaves | dark ribbed fascia from **4.8 to 5.8 m**, its foot about 0.5 m inward | L edge, M foot |
-| Pale concrete brackets on that edge | one every **9.14 m**; on the baggage hall at v 142.5, 133.4, 124.2 and so on down to 14.5; on the parapet of the ticketing hall at v -13.5 down to -141.5. The first solve of the photo had them up to 4 m too far north | L, checked in the photo within 0.5 m |
+| Pale concrete brackets on that edge | one every **9.14 m**; on the baggage hall at v 142.5, 133.4, 124.2 and so on down to 14.5, and at 151.7; on its north edge from u -38.6 to 5.9; none on the corners' tips; on the parapet of the ticketing hall at v -13.5 down to -141.5. The first solve of the photo had them up to 4 m too far north | L, checked in the photo within 0.5 m |
 | The same brackets, smaller, on the parapet above | in line with them | M |
 | Baggage hall wall | set back about 6 m, cream, stone up to 1 m, dark glass doors; one slanting beam under each bracket | F |
 | Teal strip under the fascia | between the brackets, with signs: leave the signs out | F |
-| Canopy of the ticketing hall | a thin dark roof on **stone columns**, about one every 9 m, with one-metre stone shafts to 4.5 m | F |
+| Canopy of the ticketing hall | a thin dark roof on **stone columns**, about one every 9 m, 5 m before the glass: two tapered stone slabs with steel between them, to 4.5 m, a lamp on the north and the south face | F |
 | Wall behind it | glass 4.3 m high (14 ft, P, [RS&H](https://www.rsandh.com/projects/reno-tahoe-international-airport-ticketing-hall/)), broken by stone blocks and four grey metal portals | F |
 
 - **Lift tower** at the bridge's south side: u -48.3 to -44.9, v -6.7 to -3.5 at the top. Its roof is one slope, 12.5 m at the south-west and 12.0 m at the north-east (L).
-- Its shaft is blue metal panels up to about 10.4 m, then a lit glass box under the roof. The west face widens downward toward the south and ends on a slanting concrete wall, 1.5 to 2.3 m high (M, within 0.5 m).
-- A low link, u -48 to -44.7, v -11 to -6.7, top 3.9 m, joins it to the ticketing hall (L).
+- Its shaft is blue metal panels up to about 10.4 m, then a lit glass box under the roof. The plan above is the edge of the roof, which stands right over the shaft's faces. The west face widens downward toward the south and ends on a slanting concrete wall, 1.5 to 2.3 m high (M, within 0.5 m).
+- A low link, u -48 to -44.7, top 3.9 m, joins it to the ticketing hall (L). It is a pane of frosted glass in a pale frame; south of v -9 the first stone block of the hall begins, 4.2 m high (F).
 
 ### Bridge to the garage
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
-| Bridge over the road | u -87 to -54, v 2.1 to 8.9 | roof 10.05, edge **10.35 m**, underside about 5 m | L, underside F |
+| Bridge over the road | u -87 to -54, v 2.1 to 8.9 | roof 10.05, edge **10.35 m**, underside 5.3 m, under the head 4.8 m | L, underside F, read in two solved photos |
 | Head, splayed at 45 degrees | from there to u -49.5, v -4.7 to 14.2, and on to u -39 | the same | L |
 | Lower part over the hall | u -39 to -31.5 | 9.4 m | L |
 | Boxes on it | u -42 to -39, v 3 to 7.5 | 11.5 m | L |
 
-- Cream walls with bands of glass, about 6.7 to 9.2 m (F). It stands on square cream columns with stone feet.
+- Cream walls with bands of glass, about 6.7 to 9.2 m (F). It stands on square cream columns, 0.6 m wide, with stone feet of 0.8 m.
 - **The bridge ends at the garage**, which stays an OSM building. Build it up to u -87, where the garage's lift tower begins.
 - It carries the words "HOWARD W. CANNON TERMINAL" on the south-west splay. The look guide allows a terminal's name as plain lettering.
 
@@ -304,7 +304,8 @@ The grey building between the concourses, in front of everything else.
 | Other airfield walls and links | `#F3E6C1` low sun; `#7D7A75` dull | tan `#B3A793` |
 | Plant boxes | `#EDE7D7` sun, `#969287` dull | cream `#CFC8B6` |
 | Eaves, north part | `#888286`, spring 2024 | grey-brown metal `#8F8A84` |
-| Eaves, south part | bluish grey and paler in NAIP 2024 | `#9CA1A5` |
+| Baggage hall's eaves south of v 105 | `#999084`, spring 2024 | taupe metal `#988F80` |
+| Ticketing hall's eaves | bluish grey and paler in NAIP 2024 | `#99999B` |
 | Brackets | `#C4C1B4` | precast concrete |
 | Glass pyramids | `#6D8693` | blue-green glass, dark frame |
 | Flat roofs | at the white limit in NAIP 2024, L\* 91 to 94 in 2022 | `#EBEBE8` |
@@ -312,6 +313,8 @@ The grey building between the concourses, in front of everything else.
 | Kerb canopy, top | `#C4C1BB` in NAIP 2022, ribbed | `#BDB8AE` |
 | Low south block | walls `#79766E` dull, roof pale grey | tan and `#C3C5C6` |
 | Lift tower | `#00397B` under its lamps at night | deep blue `#1F4E86`, an accent |
+| Ledge stone | `#A6A3AF` under white lamps, May 2024, as light as the tan wall | pale grey and tan `#A9A096`, columns darker |
+| Ducts on the low south block | L\* 98 in NAIP 2024, 88 to 91 in 2022 | white `#C9CACA`; the boxes at their ends blue-grey |
 
 - NAIP is not calibrated: compare tones inside one photo only.
 
@@ -320,7 +323,7 @@ The grey building between the concourses, in front of everything else.
 - **Lift tower**: the glass box at the top changes colour: violet in May 2024, white in the architect's photo, blue in the magazine's of 2024. White lamps light the blue panels from above.
 - **Kerb**: white downlights under the eaves between the brackets, warm lamps on the stone columns, bright halls behind the glass.
 - **Bridge**: warm white light through its glass bands.
-- **East block**: its front was not seen at night. UNCONFIRMED. Its north end is floodlit in the live frames of November 2026. The live camera of 14 November 2026 shows the sides of both concourses lit from the apron's masts and only a few windows glowing.
+- **East block**: its front was not seen at night. UNCONFIRMED; the model has a weak neutral glow, by choice. Its north end is floodlit in the live frames of November 2026. The live camera of 14 November 2026 shows the sides of both concourses lit from the apron's masts and only a few windows glowing.
 
 ### What a controller would notice
 

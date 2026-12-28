@@ -61,35 +61,39 @@ It reads as a long low line of tan and white with a **taller pale-grey block in 
 
 # Parts and sizes
 
-A **rim** is a flat edge 0.3 m wide at the given height. The **deck** begins 0.6 m behind the outer face, falls 0.09 m in its first 4 m and is then level. A wall is `tan` where nothing else is said.
+A **rim** is a flat edge 0.3 m wide at the given height. The **deck** begins 0.6 m behind the outer face. It starts 0.25 to 0.37 m over the height given (0.19 on the links) and ends 0.05 m under it, 7 m farther in (4 m on the links): 2.5 to 3.4 degrees, steeper than the cab looks down. With 0.09 m in 4 m the app drew pale dashes through every tan wall. A wall is `tan` where nothing else is said.
 
 ## Grey block, front part
 
 Outline (L): (41.7, -42.0), (44.5, -42.0), (44.5, -46.2), (51.6, -46.2), (51.6, -23.5), (53.1, -23.5), (53.1, -14.0), (54.6, -14.0), (54.6, 23.5), (53.1, 23.5), (53.1, 33.5), (51.6, 33.5), (51.6, 51.6), (41.7, 51.6).
 
-- Rim **12.10**, deck 11.45, falling 0.25 m instead of 0.09 (L). Inner face of the rim in `grey_panel`.
+- Rim **12.10**. The deck is one plane: 11.80 at u 54.0, falling 0.065 a metre to the west, down to 11.25 at u 45.5 and level from there. Between u 41.7 and 37.7 it runs over into the back part. Inner face of the rim in `grey_panel`.
 - `grey_panel` on the east front, both ends and the three short faces of the south-west notch; upright joints every 4.7 m in the image. The west face, over the lower roofs, is tan.
 - **Ten windows** (M, 0.3 m), **h 4.20 to 10.25, 7.5 m wide**, middles at v **-37.1, -28.0, -18.6, -9.5, -0.45, 8.7, 17.95, 27.55, 37.3, 46.7**. Glass 0.12 m behind the face, reveal cut as geometry. Bars, 0.08 m, in the image: five panes by three rows (S; the film shows only that they are fine).
 - **Band foot at 2.90** (M). The soffit is level with it and runs back 6.0 m (S). From v -46.2 to -42.6 the grey wall goes down to the ground.
 - **Columns** (M), square, 0.9 m, `tan` in its cream tint, middles 0.55 m behind the face at v -41.9, -32.6, -23.4, -14.1, -5.0, 4.15, 13.3, 22.75, 32.45, 42.0, 51.1. Those at -23.4, -14.1, 22.75 and 32.45 follow the face that stands farther back.
 - **Undercroft:** back wall 6.0 m behind the front, `dark_gap`; its north end, at v 51.6, is open. Floor at G + 0.30, out to 0.3 m behind the column line, falling outward at the front **and at the open end**, each front running down as the skirt.
 - **Braces** in the bays v -23.4 to -14.1 and 22.75 to 32.45 (M): two bars 0.35 m square, cream, from the columns' feet up to one point under the soffit in mid-bay, 0.4 m behind the columns.
-- **Closed bay** v 32.45 to 42.0 (M): a cream wall 0.6 m behind the front, ground to soffit.
+- **Closed bay** (M, read again in both frames of the film): from v 38.2 to 42.0 a cream wall 0.6 m behind the front, ground to soffit. From v 32.9 to 38.2 only a low cream wall, top 1.30, with dark above it. A flush dark line 0.3 m wide at v 39.7, over the bay's whole height (M).
+- **Middle post and low wall** in the two bays with braces (M, read again): a cream post 0.5 m square in mid-bay, and behind the braces a cream wall, top 1.30.
 
 ## Block, back part, and its collar
 
-- Block (L): u 23.6 to 41.7, v -18.9 to 32.8, without the notch u 33.2 to 41.7, v -18.9 to -13.4. Rim 12.10, deck 11.50. All its walls tan.
+- Block (L): u 23.6 to 41.7, v -18.9 to 32.8, without the notch u 33.2 to 41.7, v -18.9 to -13.4. Rim 12.10, deck from 11.55 down to 11.36. All its walls tan.
 - **Collar** (L), a low cool-grey roof round the foot of the block, outer face 0.3 m high or down to the roof beside it:
 
 | Side | Plan, u; v | Height at the outer edge, at the block |
 |---|---|---|
-| West | 19.8 to 23.6; -13.3 to 23.5 | 7.85, 8.00 |
-| North | 23.6 to 41.7; 32.8 to 37.5; north-west corner cut from (23.6, 37.5) to (20.2, 33.0) | 8.87, 9.05 |
+| West, ridged like the caps beside it (L, read again) | 19.8 to 23.6; -13.3 to 23.5 | 8.38 at v 14 and -4, falling 0.134 a metre to both sides; 0.045 higher at the block |
+| North | 23.6 to 41.7; 32.8 to 37.5; and round the corner u 19.8 to 23.6, v 23.5 to 32.8, cut from (24.2, 37.5) to (19.8, 32.7) (L, read again) | 8.87, 9.05 |
 | East strip, north | 38.0 to 41.7; 37.5 to 51.6 | 8.89, 9.01 |
-| South, with the notch | 23.6 to 41.7; -23.3 to -18.9, and the notch | 8.90, 9.10 |
-| East strip, south | 38.0 to 41.7; -42.0 to -23.3 | 8.89, 9.01 |
+| South, with the notch | 23.6 to 41.7; -23.3 to -18.9, and round the corner u 19.8 to 23.6, v -18.9 to -13.3; and the notch | 8.90, 9.00; in the notch up to 9.21 |
+| East strip, south | 38.0 to 41.7; -42.0 to -19.0 | 8.89, 9.01 |
 
-- **Two plant boxes** (L), `tan` in its cream tint, upright ribs left to the image: u 28.3 to 32.3 and 43.9 to 47.9, v -5.1 to 6.6, tops 15.10 and 15.40. Each has a wider cross piece, 0.7 m out on both long sides, v -3.0 to -1.0, 0.1 m lower. Platform under each, 1.1 m out on both long sides, v -5.1 to 7.4, h 12.3 to 12.5, on its own closed foot down to the deck, `dark_gap`.
+- The south side's corners are cut from (19.8, -18.9) to (23.5, -23.3) and from (33.2, -23.3) to (37.3, -19.0) (L, read again).
+
+- **Two plant boxes** (L), `tan` in its cream tint, upright ribs left to the image: u 28.3 to 32.3 and 43.9 to 47.9, v -5.1 to 6.6, tops 15.10 and 15.40. Each has a wider cross piece, 0.7 m out on both long sides, v -3.0 to -1.0, 0.1 m lower. Platform under each, 1.1 m out on both long sides, v -5.1 to 7.4, h 12.3 to 12.5, `dark_gap`, on its own closed foot down to the deck, in the block's roof tone (live frame of 26 December 2026).
+- **Ridge** (L): on the back part only, west of u 41.7, the deck climbs to 11.68 at v 4.4, 0.045 a metre from both sides. In front of that it would show through the wall as dashes.
 - Small units (L), in duct grey: u 26.5 to 29.8, v 26 to 28, top 12.55; u 45 to 47, v 28 to 31, 12.55; u 46.7 to 48.3, v -18 to -10.5, 12.45.
 
 ## Middle hall: the caps
@@ -118,10 +122,10 @@ Outline (L): (41.7, -42.0), (44.5, -42.0), (44.5, -46.2), (51.6, -46.2), (51.6, 
 
 - Corners are mitred. **Fascia** under the three high edges: ribbed, dark, from the edge down to **4.80**, its foot 0.5 m inward (M, 0.2 m). Under the low east edge it is 0.6 m high and upright (S).
 - **The soffit is level at the fascia's foot**, 4.80, back to the wall, rising 0.1 m to its middle.
-- **Brackets** on the west edge at v **142.5 - 9.14 k**, k 0 to 14, and one on each of the two north corners (L, checked in the photo of spring 2024 within 0.5 m). Pale, 0.8 m wide at the top and 0.5 at the foot, from 6.15 down to 4.55, front at u -46.0 at the top and -45.5 at the foot.
-- The same on the north edge at u -30.7, -21.5, -12.5, -3.3 (L). None on the low east edge.
-- **Parapet brackets** in line with all of them: 0.7 m wide, 0.6 deep, astride the rim, top 9.05 (L).
-- **Kerb wall** at u -39.4 (F, photo of May 2024), `kerb_lit`, stone to 1.0 m. Its 14 bays between brackets, from the south: blank, blank, window, door, window, window, door, window, window, door, window, window, door, blank (first four F, rest S). Windows and doors are flush cells of `dark_glass`, 5.5 m wide, from 1.0 or the ground to 3.4. At every bracket a stone pier 0.7 m wide, 0.3 proud, to 3.0, and a slanting beam 0.4 m wide from it up to the soffit 3 m out.
+- **Brackets** on the west edge at v **142.5 - 9.14 k**, k 0 to 14, and at v 151.5 (L, checked in the photo of spring 2024 within 0.5 m). **None on the tips of the two north corners** (L, read again; live frame of 26 December 2026): the last ones of each row stand beside them. Pale, 0.8 m wide at the top and 0.5 at the foot, from 6.15 down to 4.55, front at u -46.0 at the top and -45.5 at the foot.
+- The same on the north edge at u **-38.7**, -30.7, -21.5, -12.5, -3.3, **5.9**, and on the high east edge at v **142.6 and 151.5** (L, read again). None on the low east edge.
+- **Parapet brackets** in line with all of them, with one across each north corner in place of the last ones of the rows: 0.7 m wide, 0.6 deep, astride the rim, top 9.05 (L).
+- **Kerb wall** at u -39.4 (F, photo of May 2024; built on the hall's own wall, -39.2), `kerb_lit`, stone to 1.0 m. Its 14 bays between brackets, from the south: blank, blank, window, door, window, window, door, window, window, door, window, window, door, blank (first four F, rest S). Windows and doors are flush cells of `dark_glass`, 5.5 m wide, from 1.0 or the ground to 3.4. At every bracket a stone pier 0.7 m wide, 0.3 proud, to 3.0, and over it a **fin** 0.4 m wide up to the soffit, its lower edge rising from 2.7 at the wall to 3.95 in a blunt end 0.5 m behind the fascia's foot (read again). Pier and fin also stand on the north wall under each bracket (live frame); windows and doors only in the west.
 - **Teal strip** (F): a dark box 0.4 m deep and 0.7 high under the soffit, 1.2 m behind the fascia, between the brackets, in `dark_gap`. It is teal only where lamps light it.
 - North wall at v 151.7 and east wall at u 6.3: tan. East wall with ten dark doors 4 m wide and 3.4 high, every 8.8 m from v 58 (S).
 - **Pavement** at G + 0.15 under the west and north eaves, out to 0.3 m inside the fascia's foot, falling outward and at its open ends, `roof_matt` in a mid grey. It hides the old roof edge in the satellite picture.
@@ -129,30 +133,31 @@ Outline (L): (41.7, -42.0), (44.5, -42.0), (44.5, -46.2), (51.6, -46.2), (51.6, 
 ## Ticketing hall, south
 
 - Flat roof (L): u -39.2 to -11.7, v -142.2 to -68.5, and u -39.2 to -31.3, v -68.5 to -4.3. Rim 8.80, deck 8.27.
-- **Eaves:** west, v -148.6 to -3.6: edge u -45.1, h 6.15, top u -39.2, h 8.35. South: edge v -148.6, h 5.87, top v -142.2, h 8.10, east end at u -15.5, closed upright. Fascia and soffit on the south side as on the baggage hall; two brackets at u -31 and -22 (S). East of the eave the tan hall wall shows full height, u -15.5 to -11.7 (F, October 2026).
+- **Eaves:** west, v -148.6 to -3.6: edge u -45.1, h 6.15, top u -39.2, h 8.35. South: edge v -148.6, h 5.87, top v -142.2, h 8.10, east end at u -15.5, closed upright. Fascia and soffit on the south side as on the baggage hall; two brackets at u **-32.1 and -22.3** (L, read again), with their parapet brackets. East of the eave the tan hall wall shows full height, u -15.5 to -11.7 (F, October 2026).
 - Parapet brackets on the west rim at v **-13.5 - 9.14 k**, k 0 to 14 (L).
-- **Duct on the roof** (L), white: u -17.0 to -8.5, v -120.3 to -115.2, top 10.45; a slanting end, u -22.0 to -13.0, v -123.3 to -119.3, top 10.6.
+- **Duct on the roof** (L), white: u -17.0 to -8.5, v -120.3 to -115.2, top 10.45; a slanting end, u -22.0 to -13.0, v -123.3 to -119.3, top 10.6. Within these sides it is two arms with a gap at v -118.3 to -117.3, joined in the west (L, read again), and it comes down on the low block's ducts.
 - **Shelter** (L, F): roof u -34.8 to -23.0, v -153.3 to -148.6, top 2.85, 0.2 m thick, open, four posts 0.15 m, no floor.
 
 **Kerb canopy** (L): u **-55.0 to -45.1**, v -144.7 to -10.5, one slope, top **5.30 at the road, 7.05 at the hall**, a closed slab 0.5 m thick. Its rear edge stands 0.4 m clear over the eave; one strut 0.2 m square at every column line joins the two.
 
 - Its underside is `kerb_lit`.
-- **Columns** (F, photos of 2024 and 2025), one at each v -13.5 - 9.14 k, middle u -50.4: stone, 1.0 by 0.8 m, to 4.5, on a plain foot 1.2 m wide and 0.5 high; above it two steel arms 0.25 m thick, one to each edge of the canopy.
-- One lamp box on the road side of each column, 0.3 by 0.2 by 0.5 m, foot at 2.9.
+- **Columns** (F, read again in the architect's photos), one at each v -13.5 - 9.14 k, middle **u -49.3**: two stone slabs with a gap of 0.18 m and dark steel in it, together 1.1 by 0.84 m at the foot and 0.9 by 0.72 at the head, to 4.5, on a plain foot 1.2 by 1.0 m and 0.5 high; above it two steel arms 0.25 m thick in one plate, one to each edge of the canopy.
+- **Two lamp boxes on each column, on its north and its south face** (read again; none on the road side), 0.3 wide, 0.2 out and 0.2 high, foot at 3.5.
 - **Glass wall** at u -44.3 up to 4.50 (P 4.3 m clear), over it a metal panel leaning out to the eave's edge, 6.10 at u -45.0. Closed at both ends by a tan wall.
-- Its 14 bays between the columns, from the north: **0** stone, then frosted glass; **1** portal; 2, 3 glass; **4** portal; **5** stone; **6** frosted; 7 glass; **8** portal; 9, 10, 11 glass; **12** portal; **13** frosted, then stone. Bays 1, 8 and 12 from the photos, 5 and 6 from one of them, 4 by even spacing (S).
-- **Portal:** a pale metal frame 5.8 m wide, 3.3 high, standing 1.5 m out, legs 0.7 m, lintel 0.8, doors in `dark_glass`. **Stone block:** 4 m wide, 4.0 high, 1.0 m out. Frosted glass is the lit sheet's plain strip.
+- Its 14 bays between the columns, from the north: **0** stone, then frosted glass; **1** portal; 2, 3 glass; **4** portal; **5** stone; **6** frosted; 7 frosted in its northern half, then glass (read again); **8** portal; 9, 10, 11 glass; **12** portal; **13** frosted, then stone. Bays 1, 8 and 12 from the photos, 5 and 6 from one of them, 4 by even spacing (S).
+- **Portal** (read again): a pale metal frame **8.0 m wide at the ground and 7.6 at the top**, 3.3 high, in the middle of its bay, standing 1.5 m out at the ground and 0.9 at the top, opening 6.6 by 2.5 m, doors in `dark_glass`.
+- **Stone blocks** (read again): 4.20 high, front at **u -47.9**, 3.6 m out; v -8.95 to -15.6, -60.6 to -67.2, -136.6 to -142.1. **Frosted blocks:** 3.95 high, front at **u -46.8**, 2.5 m out; v -15.6 to -20.9, -67.2 to -81.5, -132.5 to -136.6. Frosted glass is the lit sheet's plain strip, in panes about 1.5 m wide with a bar at 2.55 and a pale frame between them as flush cells (F, the architect's front view).
 - Pavement at G + 0.15 from the glass wall out to u -54.6, falling outward and at both ends: it hides the canopy's own picture on the ground.
 
 ## Bridge and lift tower
 
-- **Bridge** (L): u **-86.6** to -53.9, v 2.3 to 9.0. Rim 10.35, deck 10.08, **underside 4.80** (F, 0.3 m). It ends 0.4 m inside the garage as the map draws it, in a closed face.
-- **Head** (L): (-53.9, 2.3), (-48.2, -3.6), (-39.2, -3.6), (-39.2, 14.3), (-48.6, 14.3), (-53.9, 9.0), same heights. Lower part u -39.2 to -31.3, v -4.3 to 13.5, rim 9.50, deck 9.38. Box on it u -41.6 to -38.8, v 3.0 to 7.3, top 11.6.
-- Walls `kerb_lit` in its tan tint, two level lines at 5.7 and 9.4 in vertex colour. **Glass bands 6.70 to 9.20** (F): on both long sides from u -84 to -56, one pane on each splay leaving 0.8 m at its ends; bars every 1.9 m and two level ones in the image.
-- **Posts** (F; places S): 1.2 m square, tan, on stone feet 1.5 m wide and 1.1 high, in pairs under both edges at u -54.5 and -71.
-- **Lobby** under the head: u -46.0 to -39.4, v -3.4 to 14.0, ground to 4.80, stone to 1.0, four glass bays 2.4 m wide to 4.3 on the west (F).
-- **Lift tower** (L plan, M heights): u -48.3 to -44.9, v -6.7 to -3.5. Blue panels to 10.40; a dark louvred cornice 0.3 m high, 0.35 out; above it glass set 0.15 m in, up to the roof. **Roof one slope**, 0.35 m thick, 0.3 out, top 12.5 at the south-west and 12.0 at the north-east.
-- Its south link: u -48.0 to -44.7, v -11.0 to -6.7, top 3.90, blue. A concrete wall 0.25 m thick on the west side, v -8.6 to -3.5, top 2.3 at the north falling to 1.5 (M, 0.5 m).
+- **Bridge** (L): u **-86.6** to -53.9, v 2.3 to 9.0. Rim 10.35, deck 10.08, **underside 5.30** (F, read again in two solved photos; 4.80 before). It ends 0.4 m inside the garage as the map draws it, in a closed face.
+- **Head** (L): (-53.9, 2.3), (-48.2, -3.6), (-39.2, -3.6), (-39.2, 14.3), (-48.6, 14.3), (-53.9, 9.0), same roof, but **underside 4.80**: it hangs 0.5 m lower than the bridge. Lower part u -39.2 to -31.3, v -4.3 to **14.3** (L, read again), rim 9.50, deck 9.38. Box on it u -41.6 to -38.8, v 3.0 to 7.3, top 11.6.
+- Walls `kerb_lit` in its tan tint, two level lines at 5.7 and **9.95** (read again) in vertex colour. **Glass bands 6.70 to 9.20** (F), 0.15 m deep: on both long sides from u -84, one pane on each splay; bars every 1.9 m and two level ones in the image. **Read again: the long glass ends at u -54.3, and each splay leaves only 0.3 to 0.55 m**, built 0.4.
+- **Posts** (F, read again; the western pair's place S): **0.6 m** square, tan, on stone feet **0.8 m** wide and 1.1 high, in pairs under both edges at u -54.2, where the head begins, and -71.
+- **Lobby** under the head (F, read again): west wall at **u -48.0**, as long as the head, ground to 4.80, stone to 1.0. From the south a door v -2.2 to 1.1 up to 4.70, a window 4.0 to 7.4 from 1.0 to 4.40, a door 10.4 to 12.6 up to 4.55. Before the window hangs a lower ceiling, underside 4.35, out to u -51.0 between v 1.4 and 9.6, its corners cut.
+- **Lift tower** (L plan, M heights): u -48.3 to -44.9, v -6.7 to -3.5. Blue panels to 10.40, the south face leaning out 0.9 m down to the ground (M); a dark louvred cornice 0.3 m high, **0.15 out**; above it glass set 0.15 m in, up to the roof. **Roof one slope**, 0.35 m thick, top 12.5 at the south-west and 12.0 at the north-east. **The plan is the roof's own edge** (L, read again), so the roof stands right over the shaft's faces.
+- Its south link: u -48.0 to the glass wall, v -8.95 to the tower, top 3.90: **a pane of frosted glass in a pale metal frame, not blue** (F, both photos). What the lidar shows south of v -8.95 is the first stone block. A concrete wall 0.25 m thick on the west side, v -8.4 to -3.5, top 2.3 at the north falling to 1.5 (M, 0.5 m), turns in to the link at its south end.
 
 ## Flat roofs, courts and links
 
@@ -160,7 +165,7 @@ Outline (L): (41.7, -42.0), (44.5, -42.0), (44.5, -46.2), (51.6, -46.2), (51.6, 
 |---|---|---|
 | North flat roof | -3.7 to 38.0; 23.5 to 51.6, less court and collar | 8.55, 8.17 |
 | **North court** | -3.4 to 15.3; 23.7 to 33.0 | open to the ground; its floor G + 0.30, `dark_gap`; two units, u -0.8 to 3.0, v 25 to 31.5, and u 6.8 to 13.4, v 26.5 to 30, tops 5.1 |
-| South flat roof | -12.7 to 38.0; -50.9 to -13.3, less collar; and -12.7 to 5.4; -68.8 to -50.9 | 8.95, 8.65 west of u 15, falling evenly to 8.08 at u 23 |
+| South flat roof | -12.7 to 38.0; -50.9 to -13.3, less collar; and -12.7 to 5.4; -68.8 to -50.9 | 8.95, 8.65 west of u 15, falling evenly to **8.25** at u 23 (L, read again) |
 | **South court** | -3.5 to 3.5; -48.6 to -26.5 | floor 4.55, planted: left bare, `dark_gap` |
 | **Northern link** | 32.8 to **42.6**; 51.6 to **129.9** | 8.80, 8.28 |
 | Its stair box, west | 29.6 to 32.8; 108.5 to 115.7 | 8.80, 8.28 |
@@ -168,14 +173,14 @@ Outline (L): (41.7, -42.0), (44.5, -42.0), (44.5, -46.2), (51.6, -46.2), (51.6, 
 | Its stair box, west | 29.0 to 32.55; -97.0 to -89.9 | 8.80, 8.30 |
 | **Low south block** | (-11.7, -68.8), (5.4, -68.8), (5.4, -50.9), (21.2, -50.9), (21.2, -109.7), (24.0, -109.7), (24.0, -176.0), (-10.3, -176.0), (-10.3, -143.0), (-11.7, -143.0) | **5.50, 4.95** |
 
-- **Links, lower storey** (M): below the ledge at **3.30** the wall stands 0.30 m back on the east and west sides, with a level soffit at 3.30 and **no floor in front**: the ground is open there. **Not where a neck meets the link:** there the east wall runs down at u 42.60, from 0.3 m beside the neck.
-- Northern link, west side, v 52 to 108: seven dark cells 1.0 m wide to 3.3 between tan piers, at v 54, 62, 70, 78, 86, 94, 102 (M for three of them, rest S). North face, upper floor, two slots 0.75 m wide, h 4.55 to 6.35, middles u **41.8 and 40.4**, one at u **33.9**, and a shut tan panel u 35.7 to 38.0, h 4.1 to 6.2, in vertex colour 0.92 (M). Ground: a dark cell u 33.5 to 40.7 to 3.1 (M). These places are corrected on the link's own corner, see still 2.
+- **Links, lower storey** (M): below the ledge at **3.30** the wall stands 0.30 m back on the east and west sides, with a level soffit at 3.30 and **no floor in front**: the ground is open there. The wall darkens to 0.75 over the last 1.2 m under the ledge, in vertex colour, since the app casts no shadow there and the ledge would not be seen. **Not where a neck meets the link:** there the east wall runs down at u 42.60, from 0.3 m beside the neck.
+- Northern link, west side, v 52 to 108: seven dark cells 1.0 m wide to 3.3 between tan piers, at v 54, 62, 70, 81.3, 86, 94, 102 (M for 70 to 94, read again; rest S). North face, upper floor, two slots 0.75 m wide, h 4.55 to 6.35, middles u **41.8 and 40.4**, one at u **33.9**, and a shut tan panel u 35.7 to 38.0, h 4.1 to 6.2, in vertex colour 0.92 (M). Ground: a dark cell u 33.5 to 40.7 to 3.1 (M). These places are corrected on the link's own corner, see still 2.
 - East side of both links: plain. No bridge door is built, since no frame shows one clear of an aircraft.
 - North face of the flat roof's wall at v 51.6: **an open dark dock**, u 12.0 to 32.6, to 3.55, 3 m deep, floor G + 0.30 with its front falling away (M; west end and depth S).
 - Units on the links (L): southern u 36.7 to 38.8, v -73.1 to -64.5; northern u 37.0 to 39.0, v 66.4 to 75.1; both duct grey, h 9.0 to 12.1, on a closed dark red foot 0.4 m narrower.
 - South wall of the low block: one dark door u 18.4 to 22.4, to 3.0 (M, October 2026, 0.4 m). Everything else on it plain.
 
-**Units on the low south block** (L), from the deck up:
+**Units on the low south block** (L), from the deck up. Ducts are white (N, 2022 and 2024: as light as the hall's roof), and so is the box at v -137.6 to -128.0. The other boxes and the round fans are duct grey.
 
 | Unit | u; v | Top |
 |---|---|---|
@@ -191,7 +196,9 @@ Outline (L): (41.7, -42.0), (44.5, -42.0), (44.5, -46.2), (51.6, -46.2), (51.6, 
 | Box | 2.6 to 7.5; -147.4 to -145.0. 7.5 to 11.1; -148.7 to -144.6 | 7.40; 7.90 |
 | Round, 1.9 m across | (17.9, -138.1), (16.0, -108.5), (18.8, -108.5); (21.5, -162.3) is 2.4 across | 7.40 |
 
-Other roofs (L): duct u -3.4 to -1.5, v 42.0 to 51.5, 9.55, dark red; two units u 0.6 to 3.2, v 40.0 to 43.4 and 43.8 to 47.3, 9.45; u -8.6 to -4.9, v -62.4 to -59.1, 9.75; duct u -10.9 to -9.5, v -71.4 to -47.0, 9.45. Boxes that join end 0.02 m inside each other.
+Other roofs (L): duct u -3.4 to -1.5, v 42.0 to 51.5, 9.55, dark red; two units u 0.6 to 3.2, v 40.0 to 43.4 and 43.8 to 47.3, 9.45; u -8.6 to -4.9, v -62.4 to -59.1, 9.75; duct u -10.9 to -9.5, v -71.4 to -47.0, 9.45, but only 8.60 past the roof's edge at v -68.8 (L, read again). Boxes that join end 0.02 m inside each other.
+
+**Edges without a rim** (L, read again): both courts; the northern court has an edge of 7.40 toward the caps, in the west and the south. The flat roofs run on into the links and into the baggage hall without a rim between them.
 
 # The joint with Concourses B and C (TC3D-692)
 
@@ -200,7 +207,8 @@ Other roofs (L): duct u -3.4 to -1.5, v 42.0 to 51.5, 9.55, dark red; two units 
 - **No two faces share a plane:** C's north wall stands at v 130.00 against 129.90 here, B's south wall at -111.50 against -111.40.
 - **The passage under C's neck**, real u 41.5 to 49.3 (M), crosses the joint. TC3D-692 draws it from u 42.6 on. Here the wall stays closed; the 1.1 m that lie in the link are not built.
 - **One origin for both.** TC3D-692 uses this brief's origin, `place` rule and `height` 0, so the two can never step against each other, whatever the terrain setting.
-- **One paint:** `apron_wall`, colour, roughness and glow, is copied as it stands.
+- **One paint:** `apron_wall`, colour, roughness and glow, is copied as it stands in the script: `#BAB09C`, 0.88, emissive (0.050, 0.0472, 0.0425). So is the darkening under the ledge, `UNDER_LEDGE`, or the ledge changes tone at the joint.
+- **Decks fall away behind their parapets** by 3 degrees or more, up to 7 m in, or the app draws them through the wall as dashes.
 - Until TC3D-692 lands, the map's two concourses stand there. Their west ends lie at u 42.7 and 42.8, 0.1 to 0.2 m off this wall: that slit is accepted, and a still at the joint is taken with them.
 
 # Footprint, neighbours and OSM ids
@@ -227,7 +235,7 @@ Entry in `scenery/KRNO/manifest.json`, written by `common/manifest.py`. The towe
 |---|---|
 | **Geometry** | All masses, rims, collars, caps, eaves, fascias, brackets, canopy, columns, portals, bridge, lift tower, undercroft, braces, window reveals, pyramids with bars, plant, ducts; doors and small windows as flush cells |
 | **Image** | Window bars, joints of the grey panel, ribs of eaves and fascia, stone, lamp glow |
-| **Left out** | Masts, aerials, dishes, rails, stairs, ladders, wall lamps, signs, lettering, bollards, generators and fence, trees, vehicles, everything inside |
+| **Left out** | Masts, aerials, dishes, rails, stairs, ladders, wall lamps, signs, lettering, bollards, generators and fence, trees, vehicles, everything inside; the small fans on the low block near v -147 and -72, the vent high on the north flat roof's wall near u 30, the rail and the purlins of the kerb canopy; the group on the ticketing hall's roof, u -27 to -14, v -137 to -130, which stands in NAIP 2022 and is gone in NAIP 2024 |
 
 # Materials
 
@@ -235,16 +243,16 @@ Twelve, the guide's limit. All opaque, single-sided, metallic 0. "Also" gives th
 
 | Material | Used on | Base colour | Roughness, reflection | Sun target, L* |
 |---|---|---|---|---|
-| `roof_matt` | All roofs, the kerb canopy's top, ducts, units, pavements | `#DDDBD7`; others below | 0.90, 1 | 71 |
-| `tan` | Unlit walls: halls, block's back, low block | `#CFC8B6`, the cream; also tan `#BAB09C` | 0.88, 1 | cream 65, tan 57 |
-| `apron_wall` | Both links, all sides | `#BAB09C` | 0.88, 1 | 57, C* 8 to 14 |
+| `roof_matt` | All roofs, the kerb canopy's top, ducts, units, pavements | `#DDDBD7`; others below | 0.90, 1 | 71 in summer, 60 to 66 with the sun at 27 degrees |
+| `tan` | Unlit walls: halls, block's back | `#CFC8B6`, the cream; also tan `#BAB09C` | 0.88, 1 | cream 65, tan 57 |
+| `apron_wall` | Both links and the low south block, all sides | `#BAB09C` | 0.88, 1 | 57, C* 8 to 14 |
 | `grey_panel` | Block's front part | `#B9BDBF`, joints 0.88 of it | 0.55, 1 | 61, C* at most 5 |
-| `dark_glass` | All glass but pyramids and lantern | `#14191C` foot to `#2A3338` head, bars `#7F858A` | 0.15, 2.3 | 14 to 45 |
+| `dark_glass` | All glass but pyramids and lantern | `#1B2226` foot to `#2A3338` head, bars `#7F858A` on the ten windows, `#565E66` on bridge, lobby and baggage hall; ticketing hall and portals bars `#B9BDBF`; frosted `#7F8C87` | 0.15, 2.3 | 14 to 45 |
 | `pyramid_glass` | Nine pyramids | `#3A5556` | 0.15, 2.3 | 25 to 50, C* at most 17 |
-| `eave_metal` | Eaves, fascias, canopy edge, metal panel | `#918F8B`; also fascia `#5F5C58` | 0.85, 1 | 45 |
+| `eave_metal` | Eaves, fascias, canopy edge, metal panel | `#9A9A9D`; metal `#918F8B`, baggage hall's eaves `#988F80` and north of v 105 `#8A8889`, ticketing hall's `#99999B`, canopy edge `#6E6C69`, fascia `#5F5C58` | 0.85, 1 | 45 |
 | `kerb_lit` | Kerb wall, soffits, bridge, portals, lamps | `#CFC8B6`; also bridge tan `#BAB09C` | 0.88, 1 | 65 |
-| `stone` | Columns, blocks, feet, piers | tile round `#9A8778`, stones within 8 L* | 0.90, 1 | 40 to 48 |
-| `lift_blue` | Lift tower and its link | `#2A5488`, the one accent | 0.45, 1 | 20 to 28, C* at most 50 |
+| `stone` | Columns, blocks, feet, piers | tile round `#A9A096`, stones within 9 L* | 0.90, 1 | blocks 42 to 50, columns 38 to 46 |
+| `lift_blue` | Lift tower | `#2A5488`, the one accent | 0.45, 1 | 20 to 28, C* at most 50 |
 | `lantern` | Glass on the lift tower | `#B9BDBF` | 0.40, 1 | 55 to 65 |
 | `dark_gap` | Undercroft, dock, courts, bars, cornice, doors | `#3A3C3E` | 0.90, 1 | under 30 |
 
@@ -256,15 +264,16 @@ Twelve, the guide's limit. All opaque, single-sided, metallic 0. "Also" gives th
 | Rest of both halls | `#D2CFC5` | | Block | `#B1B8BA` |
 | Caps and valleys | `#C3C3C3` | | Collar | `#B4BEC1` |
 | Links, north flat roof | `#BFBFBE` | | Kerb canopy | `#B5B2AD` |
-| Sunk square, pavements | `#A4A9AA` | | Ducts and units; white ducts; dark red ones | `#7F8D98`; `#C9CACA`; `#7D6A68` |
+| Sunk square; pavements | `#A4A9AA`; `#A9A7A1` | | Boxes and fans; ducts; dark red ones | `#8A9094`; `#C9CACA`; `#7D6A68` |
 
 - **Where the wall colours come from:** in the film of September 2026, in sun, grey and tan are equally light; in the live frame of 26 December 2026, dull, grey is 1.13 times the tan beside it; in the photo of October 2026, in shade, 1.0 times. Built 1.15 to 1. The tan is a little darker than the tower's, which came out 3 to 5 L* over its neighbours.
-- The eaves are 0.53 of the caps' lightness on the west side (N). North of v 105 they are cooler, `#8A8889`, south of it `#918F8B`: the seam is in the photo of 2024.
+- Column feet `#7F7B76`; low wall by the lift tower `#A29E97`.
+- The eaves are 0.53 of the caps' lightness on the west side (N). North of v 105 they are cooler, `#8A8889`: the seam is in the photo of 2024. In the daylight photo of 2024 the baggage hall's eaves are taupe, C* 8. The ticketing hall's were renewed and are paler and bluish (N, 2024).
 - **The blue has no daylight photo.** Night photos give C* 44 to 48. The screen tone is worked out with the guide's curve; judge it in the app and change only the base.
 - Reflection 2.3 is a `specularFactor` of 0.3 times a colour of 7.667, as at KSJC.
 - White panels and roofs vary by 1.5 L* at most, by whole bays.
 
-**Images:** six at most, drawn by the script, none over 1024 px: glass sheet, colour and glow; grey joint tile, 4.7 m wide; rib relief, one rib each 0.4 m; stone tile, 2 m, wrapping both ways; glow of `kerb_lit`. Tangents wherever there is relief.
+**Images:** six at most, drawn by the script, none over 1024 px: glass sheet, colour and glow; a sheet of greys with the joints of the block (4.65 m, so that every second one falls in a pier), the ribs of the plant boxes and the panels of the lift tower (1.7 by 1.15 m, F); rib relief, one rib each 0.4 m; stone tile, 2 m, wrapping both ways: courses 7 to 15 cm, stones 0.25 to 0.75 m long, joints 0.72 of the stone; glow of `kerb_lit`. Tangents wherever there is relief.
 
 # Night
 
@@ -274,8 +283,8 @@ Emissive means lit after dusk; values are linear. Sources: live camera of 13 and
 
 | Part | Level and tone | Basis |
 |---|---|---|
-| `apron_wall` | Floodlit by the apron masts, nearly neutral: (0.071, 0.067, 0.060), even | F; the wall measures 0.14 to 0.2 of a lit window beside it, and this is 0.16 |
-| `grey_panel` | The same light: (0.071, 0.069, 0.065) | Its north end F, its front I |
+| `apron_wall` | Floodlit by the apron masts, nearly neutral: (0.050, 0.0472, 0.0425), even; also on the low south block, which faces the same apron (I). At 0.071 the walls were brighter than the ten windows at their foot | F; the wall measures 0.14 to 0.2 of a lit window beside it, and this is 0.16 |
+| `grey_panel` | The same light: (0.048, 0.0467, 0.044) | Its north end F, its front I |
 | **Ten windows** | 0.25 neutral at the head falling to 0.65 of that at the foot; panes vary by a tenth; bars 0 | **S: no source shows the front at night** |
 | Two slots of the northern link | 0.40 warm | F |
 | Bridge glass | 0.55 warm | F |
@@ -310,7 +319,7 @@ Three runs of about 100 calls each:
 
 - **Run 1, shape of the field side.** All masses in one grey with the manifest entry; then block, collar, caps, flat roofs, links, low block with units, pyramids. Stills 1, 2, 3, 5, 6, 9, 11; gates 1 to 11.
 - **Run 2, shape of the kerb side.** Eaves, fascias, brackets, kerb wall, canopy, portals, bridge, lift tower, pavements. Stills 4, 7, 8, 10; gates 12 to 15, and 1 to 11 again.
-- **Run 3, look and app.** Images, colours, glow, install, all stills and gates, "In the app".
+- **Run 3, look and app** (done). Images, colours, glow, install, all stills and gates, "In the app".
 
 ## Stills
 
@@ -347,17 +356,17 @@ On the GLB read back from disk, beside `measure.standard` (limit 150,000) and `h
 4. Rays down on the rims at (54.45, 0), (52.95, 28), (51.45, 45), (51.45, -40): 12.10 each; at (55.5, 0), (54.0, 28), (52.5, 45) nothing above the ground.
 5. Rays down at (35, 15), (36, -10), (30.3, 3), (45.9, 3): 11.4 and 11.4 within 0.15, 15.10, 15.40.
 6. **Caps:** at (-19, 14), (-16, 14), (-19, 17), (-16, 20), (-22, 14): 8.78, 7.77, 8.10, 7.08, 9.88, within 0.05. The same five round (-22, -23).
-7. Flat roofs at (20, 45), (8, -20), (28, -30), (37.5, 100), (37.5, -100): 8.17, 8.65, 8.08, 8.28, 8.30. Low block at (5, -165), (13, -92): 4.95, 8.85. Courts at (4, 31.8), (1.5, -45): 0.50 and 4.55.
+7. Flat roofs at (20, 45), (8, -20), (28, -30), (37.5, 100), (37.5, -100): 8.17, 8.65, 8.25, 8.28, 8.30. Low block at (5, -165), (13, -92): 4.95, 8.85. Courts at (4, 31.8), (1.5, -45): 0.50 and 4.55.
 8. **Windows:** level rays along -u at h 7 meet `dark_glass` at the ten middles and `grey_panel` at v -32.6, -23.0, -14.3, -5.0, 4.1, 13.3, 22.8, 32.4, 42.0. At v -0.45 the glass begins at 4.20 and ends at 10.25.
-9. **Foot:** level rays along -u at h 1.5 meet `dark_gap` 6 m behind the front at v -37, -9.5, 0, 9, cream at v 37, `grey_panel` at v -45.10. **Joint:** the wall at u 42.60, v 114.4 to 129.8 and -111.3 to -103.2, h 0.5 to 8.7, is closed, `apron_wall`, with no recess under 3.30. Nothing of the model lies beyond u 42.65 there.
+9. **Foot:** level rays along -u at h 1.5 meet `dark_gap` 6 m behind the front at v -37, -9.5, 0, 9, `grey_panel` at v -45.10, cream at v 40, and at v 35.5 cream at h 0.9 and `dark_gap` at h 2.2. **Joint:** the wall at u 42.60, v 114.4 to 129.8 and -111.3 to -103.2, h 0.5 to 8.7, is closed, `apron_wall`, with no recess under 3.30. Nothing of the model lies beyond u 42.65 there.
 11. Counts: 10 windows, 11 columns, 4 brace bars, 10 full caps and 1 half, 9 pyramids, 2 link units.
 12. Eaves: rays down at (-42, 80), (-42, -80), (0, 155), (9, 80), (9, 150): 6.95, 7.30, 6.99, 5.52, 7.10, within 0.12. Fascia foot 4.80 on west and north.
-13. Counts: 15 brackets on the west edge, 15 and 15 on the west rims, 4 on the north edge and 2 at its corners, 15 stone columns, 4 portals. Places within 0.10 m.
+13. Counts: 16 brackets on the west edge, 6 on the north, 2 on the east, 2 on the south; 15 and 15 on the west rims, 4 on the north rim; 15 stone columns, 4 portals. Places within 0.10 m.
 14. Canopy at u -54.8 and -45.3, v -50: 5.34 and 7.01; every strut, column and arm touches what it carries. **Pieces that float free: none.**
-15. Bridge at (-70, 5.5) 10.05 within 0.10, underside 4.80; lift tower 12.5 and 12.0 at its corners; clear under the bridge at u -63, h 0.5 to 4.7.
+15. Bridge at (-70, 5.5) 10.05 within 0.10, underside 5.30, its head's 4.80; lift tower 12.5 and 12.0 at its corners; clear under the bridge at u -63, h 0.5 to 5.2.
 16. Glow: none on `tan`, `lift_blue`, `stone`, `pyramid_glass`, `roof_matt`, `eave_metal`, `dark_gap`; `apron_wall` and `grey_panel` at most 0.075 in any channel. All three glass strips reflect 2.3.
 17. `manifest.json` after both KRNO scripts install, in any order: tower, `removes` and `cameraPosition` unchanged, `main-terminal` added, version 1.0.0; the tower's GLB byte for byte the same; `check_scenery.py --strict scenery/KRNO` passes.
-18. **Three gates are proved by breaking them:** make the caps plain pyramids (6 fails), move the northern link's wall to u 42.0 (10 fails), narrow the windows to 6.5 m (8 fails).
+18. **Three gates are proved by breaking them:** make the caps plain pyramids (6 fails), move the northern link's wall to u 42.0 (10 fails), narrow the windows to 6.5 m (8 fails). Four more for the kerb side: `eaves` (12), `families` (13), `struts` (14), `bridge` (15).
 
 If a count or a height here disagrees with the tables above, the tables win: report it and correct the gate.
 
@@ -382,7 +391,7 @@ If a count or a height here disagrees with the tables above, the tables win: rep
 
    `height` stays 0. A miss over 0.10 m is reported before any height is changed. With flattening off the kerb lies up to 0.8 m too high on the model and hides the pavements: that is right.
 2. A plan for `shoot.ts` gives a camera's `heightM` as 1320.69 + h.
-3. Order: cab at noon, sun under 10 degrees, dusk, **night with darkening off, then on**; 40 m, 300 m, 1 km and 3 km on bearing 126; straight down with the model off and on.
+3. Order: cab at noon, sun under 10 degrees, dusk, **night with darkening off, then on**; 40 m, 300 m and 1 km on bearing 126, 3 km on bearing 110, since on 126 the control tower hides the terminal; straight down with the model off and on.
 4. Sun: the targets under "Materials", each within 4 L*. `roof_matt` never over 80, walls at most 8 L* over the lightest OSM wall facing the same way.
 5. **The grey and the tan in one still:** grey 2 to 6 L* lighter, in sun and in shade.
 6. Glass from the cab at noon L* 14 to 45. At night no pane is brighter than a lit OSM window, floodlit walls stand at L* 22 to 38 and under every lit pane.
