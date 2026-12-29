@@ -16,7 +16,7 @@ import bpy
 import numpy as np
 
 from common import manifest, measure, textures, views
-from common.cab_parts import SHADE_LEAST, Frame, ray
+from common.cab_parts import SHADE_LEAST, Frame, half_widths, ray
 from common.cab_screens import BEFORE, LIGHTEST, monitor_place
 from common.mesh import normalised
 
@@ -200,10 +200,13 @@ def gate_closed(report, probe, frame, openings):
 
 
 def gate_place(report, model, frame, glass, room):
-    """Every corner inside our tower."""
+    """Every corner inside our tower. Each half width is that of the outline a corner lies on.
+
+    The sill's outer edge is held on every side, less how much farther that side stands, and the worst is reported.
+    """
     p = model.corners.reshape(-1, 3)
-    off = (frame.axis - np.degrees(np.arctan2(p[:, 1], p[:, 0])) - frame.side_bearing + 180 / frame.sides) % (360 / frame.sides) - 180 / frame.sides
-    a, z = np.hypot(p[:, 0], p[:, 1]) * np.cos(np.radians(off)), p[:, 2]
+    across, z = half_widths(frame, p), p[:, 2]
+    a = across.max(1)
     foot, wide = glass.foot
     report.at_most(f"9 half width up to Z {foot:g}", a[z <= foot + 1e-4].max(), room.wall + 1e-4)
     behind = (z > foot + 1e-4) & (z <= glass.head + 1e-4)
@@ -212,7 +215,8 @@ def gate_place(report, model, frame, glass, room):
     if gap.min() < GLASS_CLEAR:
         report.note("9 where", np.round(p[behind][np.argsort(gap)[:12]], 3).tolist())
     ring = (np.abs(z - room.sill[0]) < 1e-4) & (a > 0.95 * room.sill[1])
-    report.near("9 the sill's outer edge, half width", a[ring].max() if ring.any() else 0, room.sill[1], 0.005)
+    edges = across[ring].max(0) if ring.any() else np.zeros(1)  # a corner lies on two sides, so each side has its own farthest
+    report.near("9 the sill's outer edge, half width", edges[np.abs(edges - room.sill[1]).argmax()], room.sill[1], 0.005)
     lid = model.corners[model.material == model.material_named("ceiling")][..., 2]
     report.near("9 ceiling, lowest", lid.min(), room.ceiling, 0.005)
     report.near("9 ceiling, highest", lid.max(), room.ceiling, 0.005)
@@ -221,9 +225,12 @@ def gate_place(report, model, frame, glass, room):
 
 
 def gate_sight(report, probe, frame, sides, lowest):
-    """How far down the controller sees over the sill in the middle of sides without furniture. lowest is how far it should be, in degrees."""
+    """How far down the controller sees over the sill in the middle of sides without furniture. lowest is how far it should be, in degrees.
+
+    sides are their numbers in the frame, all of the same distance from the axis.
+    """
     for k in sides:
-        b, down = frame.side_bearing + 360 / frame.sides * k, 5.0
+        b, down = frame.sides[k], 5.0
         while down < 20 and probe.hit((0, 0, frame.eye), ray(frame, b, -down)) is None:
             down += 0.01
         report.near(f"10 lowest free ray on bearing {b:.0f}, degrees down", down - 0.01, lowest, 0.15)

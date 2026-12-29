@@ -22,6 +22,7 @@ WELD = 0.0005  # metres: corners closer than this belong together
 BACK_SHARE = 0.10  # of two faces back to back, one that wins fewer pixels than this part of the other's is only the back of its paint (chosen)
 VIEW = 2048  # pixels a side
 ROUND_TURNS, ROUND_LEVELS, ROUND_FAR = range(0, 360, 15), (6, 15, 30, 50, 75), 3.0  # round a thing alone: degrees, metres
+WHOLE_LONG, WHOLE_FROM = 0.4, 0.55  # metres: a chair's seat and back, pieces of one paint this long and over this height, are not cut (chosen)
 ROUND_ABOUT, ROUND_ROWS = "round about", (3, 8)  # over a tag: the colour above and below it, read in rows from 3 to 8 pixels off its edge (chosen)
 
 AXES = np.eye(3)
@@ -192,6 +193,17 @@ def _small_and_flat(corners, piece, wanted, most, thick):
     return found
 
 
+def seat_and_back(all_, group, member):
+    """The large smooth shells of one chair, given by its group and its number there. They hold few triangles and make its outline."""
+    found = np.zeros(len(all_), bool)
+    chair = (all_.group == group) & (all_.member == member)
+    for paint in np.unique(all_.paint[chair]):
+        mine = np.flatnonzero(chair & (all_.paint == paint))
+        piece, low, high = pieces(all_.corners[mine])
+        found[mine] = (((high - low).max(1) > WHOLE_LONG) & (low[:, 2] > WHOLE_FROM))[piece]
+    return found
+
+
 # ================================================================ cutting
 def cut_plane(all_, wanted, way, limit):
     """Cuts the wanted triangles along a plane: what lies farther along way than limit goes. The rest is left alone."""
@@ -266,18 +278,22 @@ class Drawing:
         self.pixels += np.bincount(np.frombuffer(self.frame.read(components=1, dtype="u4"), "u4"), minlength=len(self.pixels))
 
 
-def our_tower(walls, axis, sides, side_bearing):
+def our_tower(walls, axis, sides, farther):
     """The opaque walls and the roof of our tower, facing outward: from outside they hide what stands behind them, from inside nothing.
 
-    walls holds height and half width of the walls' feet and heads, under the glass and over it; axis is the bearing of +X, side_bearing
-    that of the middle of a side.
+    walls holds height and half width of the walls' feet and heads, under the glass and over it; axis is the bearing of +X. sides are the
+    bearings of the middles of the sides, rising, and farther how many metres each stands farther from the axis than the first, whose
+    distance is the half width.
     """
-    turns = np.radians(axis - side_bearing + 180 / sides + np.arange(0, 360, 360 / sides))
-    way = np.column_stack([np.cos(turns), np.sin(turns)]) / np.cos(np.radians(180 / sides))
-    rings = [np.column_stack([a * way, np.full(sides, z)]) for z, a in walls]
+    order = [0, *range(len(sides) - 1, 0, -1)]  # anticlockwise in the plan
+    turns, more = np.radians(axis - np.array(sides)[order]), np.array(farther)[order]
+    way = np.column_stack([np.cos(turns), np.sin(turns)])
+    both = np.stack([way, np.roll(way, -1, 0)], 1)  # the two sides that meet in a corner
+    corners = lambda a: np.linalg.solve(both, np.stack([a + more, a + np.roll(more, -1)], 1)[..., None])[..., 0]
+    rings = [np.column_stack([corners(a), np.full(len(sides), z)]) for z, a in walls]
     faces = []
-    for i in range(sides):
-        j = (i + 1) % sides
+    for i in range(len(sides)):
+        j = (i + 1) % len(sides)
         for band in (0, 2):
             low, high = rings[band], rings[band + 1]
             faces += [(low[i], low[j], high[j]), (low[i], high[j], high[i])]

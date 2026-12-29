@@ -64,20 +64,23 @@ A tower cab is the room inside the control tower, a model with `role: cab`. Wher
 
 ### The shared modules
 
-All lie in `scripts/scenery/common/`. A method's own numbers, such as weld distances and the rays of the shading, are constants there. Places, sizes, bearings, words and room paints are arguments.
+All lie in `scripts/scenery/common/`. A method's own numbers, such as weld distances and the rays of the shading, are constants there. Places, sizes, bearings, words and room paints are arguments. A device's shape is constants too, and so is a paint that only the device has.
 
 | Module | What it does | Used by |
 |---|---|---|
-| `cab_source.py` | Reads the source GLB, moves it into cab coordinates, cuts it, finds what can be seen and writes the kept pictures | `cab_cut.py` |
-| `cab_parts.py` | Places, makes, welds, cuts down and rounds parts, joins loose ones, paints and shades them | `cab.py` |
-| `cab_screens.py` | Draws the monitors' pictures, the sheets and the tiles, and builds the monitors | `cab.py` |
+| `cab_source.py` | Reads the source GLB, moves it into cab coordinates, finds a chair's seat and back, cuts it, finds what can be seen and writes the kept pictures | `cab_cut.py` |
+| `cab_parts.py` | Holds the cab's frame and the outline of its sides. Places, makes, welds, cuts down and rounds parts, joins loose ones, moves handles against their panels, builds the carpet, halves long edges, paints and shades | `cab.py` |
+| `cab_screens.py` | Draws the monitors' pictures, the sheets and the tiles, lays the kept photos in their sheet, and builds the monitors | `cab.py` |
+| `cab_devices.py` | Builds what any cab has: chairs, screens, keyboards, panels, radio, printer, lamps, microwave, and the feet and blocks they stand on | `cab.py` |
 | `cab_gates.py` | The gates, the stills, and the install with its manifest check | `cab.py` |
 | `cab_glass.py` | The tower's two glass nodes and their measures | `tower.py` |
 
 ### What the airport's own two scripts hold
 
-- **`cab_cut.py`:** the source's SHA-256, where its axis and carpet lie, the bearing of +X, the rules for what goes, the boxes of the groups, where one looks from, and the pictures that are kept with what is painted over on them.
-- **`cab.py`:** the frame (eye, carpet, our tower's sides), our glass, the room's limits and openings, the budget, the manifest entry and authors, the paints, the monitors and the things to be counted, everything built anew or mended, the stills' views, and gates that only this cab needs.
+- **`cab_cut.py`:** the source's SHA-256, where its axis and carpet lie, the bearing of +X, the rules for what goes, the boxes of the groups, our tower's sides, where one looks from, and the pictures that are kept with what is painted over on them.
+- **`cab.py`:** the frame (eye, carpet, our tower's sides), our glass, the room's limits and openings, the budget, the manifest entry and authors, the paints, the devices' among them, the places of the devices, the monitors and the things to be counted, the tables and pictures the shared modules take, everything built anew or mended, the stills' views, and gates that only this cab needs.
+
+Our tower's sides are the bearings of their middles and how much farther from the axis than the first each stands. Each of the two scripts writes them itself, since `cab_source.py` runs without Blender and cannot take the frame of `cab_parts.py`.
 
 A function Oakland keeps for itself moves to `common/` when a second cab needs it unchanged.
 

@@ -280,7 +280,7 @@ Built by `scripts/scenery/koak/cab_cut.py` and `scripts/scenery/koak/cab.py` aft
 - **DN's, cut:** room, chairs, phones, sink, coffee machine, bins, extinguisher, binders, louvres, air grille, computer keyboards, and most of what stands on the desks along the windows.
 - **Built anew from his sizes:** sill, ceiling and lamps, the office monitors, the deep radar monitors, the radar and flight data keyboards, the panels of the centre desk, the knob panel on bearing 193, the orange radio, the strip printer, the chairs' posts, the microwave but for its handle and knob. `REBUILT` in `cab.py` names the groups of which nothing of his is used.
 - **Fourteen monitors,** each a mesh and a material of one name, from the table `MONITORS`. They share six images.
-- **The code any cab needs lies in `scripts/scenery/common/cab_*.py`;** KOAK's two scripts hold Oakland's tables, rules and own devices. [Bringing in another author's tower cab](README.md#bringing-in-another-authors-tower-cab) says which module does what.
+- **The code any cab needs, its devices among it, lies in `scripts/scenery/common/cab_*.py`;** KOAK's two scripts hold Oakland's tables and rules, and what is built for Oakland alone. [Bringing in another author's tower cab](README.md#bringing-in-another-authors-tower-cab) says which module does what.
 - `cab_cut.py` is the only script that opens DN's file, with the reader of `common/cab_source.py`. It writes `cab-cut.npz` to `.tmp/routed/koak-cab`, one row a triangle: corners, texture place, paint, picture number, colour, transparency, group, which thing of the group, `back` (the lesser side of a sheet seen from both) and `whole` (never cut).
 - It also writes `cab-photos.npz`: the seven kept pictures, cropped, painted over and at their final size, with the numbers of all the pictures it opened. No name or tag leaves this PC with them.
 - **`cab-names.txt` is laid beside them by hand:** the SHA-256 of each name of a person or maker that must not appear, in small letters, one a line. Gate 16 fails without it.
@@ -323,13 +323,13 @@ Built by `scripts/scenery/koak/cab_cut.py` and `scripts/scenery/koak/cab.py` aft
 - **Round a coarse shape by its own normals, not by a subdivision that shrinks it.** `rounded` splits only the edges that lie farther than a tolerance inside the curve through both ends, and leaves every old corner where it is. The seat, the cushion and the foot ring lost their straight pieces that way.
 
   It needs a clean mesh: on the finely divided shell of the chair's back it made a dent, and on the post it made a twisted one. The shell stays as it is, the post is new.
-- **Dropping back paint opened a slit in the chair's back.** Behind the cushion's edge one saw the wall through the shell, whose inner side had won too few pixels. `inside_of` puts back only the faces that show past the cushion.
+- **Dropping back paint opened a slit in the chair's back.** Behind the cushion's edge one saw the wall through the shell, whose inner side had won too few pixels. `inside_of` in `common/cab_devices.py` puts back only the faces that show past the cushion.
 - **Ask what touches what on the finished model.** Many of DN's devices, tables, arms and monitors end some millimetres or decimetres from anything. `LOWERED`, `POLES` and the blocks under monitors hold the large ones; `pegs` joins every part that is still loose to its nearest neighbour by a short bar.
 
   What is left is one part for the room and one for the ceiling with its lamps, which hangs in our tower.
 - **A gap measured from corners alone is too large.** Middles of edges and faces count too, and the drop straight down differs from the nearest distance when a device leans.
 - **An edge rounded by less than 2 mm is thinner than a pixel from the eye** and breaks into dashes. Build it sharp.
-- **When a rounding goes, look at what stood on it.** The feet of the microwave's handle are open shells that ended 1 mm before the new flat front, on a thin skirt that went with the old one. `MICROWAVE_FEET` lets them run into the body.
+- **When a rounding goes, look at what stood on it.** The feet of the microwave's handle are open shells that ended 1 mm before the new flat front, on a thin skirt that went with the old one. `MICROWAVE.feet` in `cab.py` lets them run into the body.
 - **A row of keys that DN laid on one face as a picture needs keys of its own.** One paint for the picture makes a blank bar of it. His bars under the information monitors also lie up to 3 degrees askew, so `info_keys` turns each row with its bar; level, the outer keys would hang over its edge.
 - **The brief's middles are rounded to a centimetre.** A picture placed by them stands beside its frame. `MONITORS` has them to a tenth of a millimetre.
 
@@ -343,13 +343,13 @@ Built by `scripts/scenery/koak/cab_cut.py` and `scripts/scenery/koak/cab.py` aft
 ### What painting taught
 
 - **Spread the shading over its range, never cut it off at the darkest.** A wall's foot already sees the floor with half of its rays, so a limit of 0.60 left more than half of all corners alike: bins looked capped and shelves closed. From 0.60, where nothing is open, to 1, where all is, they are hollow again.
-- **A large face has only its corners to be shaded by.** The rays therefore start up to 0.15 m inside each face, or a wall that ends in creases is dark all over. And `halved` splits the long edges of desks and shelves at 0.5 m, for 1,027 triangles.
+- **A large face has only its corners to be shaded by.** The rays therefore start up to 0.15 m inside each face, or a wall that ends in creases is dark all over. And `halved` in `common/cab_parts.py` splits the long edges of desks and shelves at 0.5 m, for 1,027 triangles.
 - **Stills must light the cab as the app does.** Cycles darkens a room by its real openings, and at the light that suited the desks everything outside burnt out. `light_as_the_app_does` gives each surface its colour times one factor, adds the sun with its shadows, and lets nothing else light anything. Only so do the stills show whether the baked shading is enough.
 - **In those stills the sun shines through the back of single-sided faces.** The small bright dots before the amplifier on bearing 165 come from there. The app's own shadows are not checked yet.
 - **Noise with one wavelength looks like worms.** The carpet needs its loops and a finer band of threads laid over them.
 - **Blender's exporter puts a packed JPEG into the GLB as it is,** so the quality is the one the file was saved with.
 - **The clock on bearing 16 lies on the amplifier on bearing 9 now** and looks its way. No ray from the eye to `monitor_016_info` meets it.
-- **A handle can hide in another group.** One louvre handle was counted among the bins and kept its peg until the bins went through `build_with_handles` too.
+- **A handle can hide in another group.** One louvre handle was counted among the bins and kept its peg until the bins went through `build_with_handles` of `common/cab_parts.py` too.
 
 ### Proving the pictures
 

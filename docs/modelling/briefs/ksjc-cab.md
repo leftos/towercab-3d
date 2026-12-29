@@ -234,11 +234,11 @@ Five sloped cases stand on the trough, and one on the supervisor's desk. Each fr
 
 ## Used again from Oakland
 
-Each thing was laid over Oakland's by 4,000 points on its surface, and the share within 2 mm counted, both ways (D).
+Each thing was laid over Oakland's by 4,000 points on its surface, and the share within 2 mm counted, both ways (D). The functions named here are in `common/cab_devices.py`, and `seat_and_back` in `common/cab_source.py`.
 
 | Thing | Same surface | Triangles here, there | So |
 |---|---|---|---|
-| **Chair** | 100 and 100 percent | 41,026, 41,078 | The same mesh in other paints: `build_chairs` with `chair_post`, `inside_of`, and `seat_and_back` of `cab_cut.py` |
+| **Chair** | 100 and 100 percent | 41,026, 41,078 | The same mesh in other paints: `build_chairs` with `chair_post`, `inside_of`, and `seat_and_back` |
 | **Voice panel** | 100 and 100 | 1,730, 1,444 | The same: `voice_core`, `framed`, `small_screen` |
 | **Strip printer** | 100 and 100 | 622, 624 | The same: `build_printer` |
 | **Computer keyboard** | 100 and 100 | 2,416, 2,582 | The same: `build_keyboards_and_mice` |
@@ -421,7 +421,7 @@ Ten images. No `wood`: this room has none.
 - The approach course: from 0.41, 0.45 to 0.92, 0.94, dashed from 0.55, 0.59 on, with a cross stroke 0.05 long every 0.04.
 - Runways at 0.44, 0.47: two parallel strokes 0.04 long on the course's line.
 
-**Keys of the radar keyboard** (D). The rows and the four wide keys are Oakland's `KEY_ROWS` and `WIDE_KEYS`. G is green `#3A7348`, W cream `#D8D5C8`, B blue `#5B8FBF`, Y yellow `#CDB93A`, R red `#A5292B`. One grey bar for the word on each, from the far row to the near one:
+**Keys of the radar keyboard** (D). The rows and the four wide keys are the device's `KEY_ROWS` and `WIDE_KEYS` in `common/cab_devices.py`, the rows as far and near edge; where they lie in San Jose's picture is `cab.py`'s own `KeyPicture`. G is green `#3A7348`, W cream `#D8D5C8`, B blue `#5B8FBF`, Y yellow `#CDB93A`, R red `#A5292B`. One grey bar for the word on each, from the far row to the near one:
 
 | Row | Colours, left to right |
 |---|---|
@@ -545,25 +545,24 @@ Each run ends with a build that passes its gates and a note of what is open. Abo
 
 | Run | Build | Judged on |
 |---|---|---|
-| **1. Shared code** | What "Moves to common" names, called by Oakland's scripts. Nothing of San Jose yet | Oakland's `cab.glb` and `tower.glb` byte for byte the same; its gates pass; Oakland's cut on this PC gives the same `.npz` |
+| **1. Shared code,** done | The devices and what else two cabs share, in `common/`, called by Oakland's scripts. Nothing of San Jose yet | Oakland's `cab.glb` and `tower.glb` byte for byte the same; its gates pass; Oakland's cut on this PC gives the same `.npz` |
 | **2. Cut and place** | `tower.py` with its second glass; `cab_cut.py`; `cab.py` with room, sill, ceiling, plain paints, chairs, all that is kept | Stills 1 to 6, 9, 12; gates 2, 4 to 10 |
 | **3. Rebuild** | Monitors, keyboards, voice, knob and other panels, lamps, radio, printer, microwave, feet and blocks, backs, budgets | Stills 3, 4, 7, 8, 10, 11; gates 1, 3, 11, 13, 20 |
 | **4. Pictures and paint** | The kept photos, all drawn images, materials, shading, light | Stills 1, 2, 7, 8, 13; gates 12, 14 to 16 |
 | **5. Install and look** | Manifest, `CREDITS.md`, proofs by breaking, stills in the app, lessons in `docs/modelling/ksjc.md` | Stills in the app; gates 17, 18; the table of L\* |
 
-### Moves to common
+### What stage 2 takes from common
 
-A new module `common/cab_devices.py` takes the devices, with their places, paints and budgets as arguments and their shapes as constants. From `scripts/scenery/koak/cab.py`:
+Stage 1 is done. The devices are in `common/cab_devices.py`; `cab_parts.py`, `cab_screens.py` and `cab_source.py` took what else two cabs share, as [the shared modules](../README.md#the-shared-modules) list.
 
-- **Chair:** `build_chairs`, `chair_post`, `inside_of`, with `POST` and the roundings; from `cab_cut.py` `seat_and_back`, which goes to `cab_source.py`.
-- **Screens:** `framed`, `radar_monitor`, `build_office_monitors` with `office_foot` and `office_arm` (the length of the neck as an argument), `voice_core`, `small_screen`.
-- **Keyboards:** `key`, `radar_keys`, `build_radar_keyboards`, `ball_and_dial`, `build_flight_keyboard`, `build_keyboards_and_mice`.
-- **Others:** `panel`, `build_radar_panel`, `build_radio`, `build_printer`, `build_lamps`, `build_microwave` (box and faces as arguments).
-- **Feet:** `foot_of`, `block_under`, `lowered` with its table as an argument.
-
-To `cab_parts.py` go `halved`, `build_carpet`, `build_with_handles` and `shared_parts`. To `cab_screens.py` go `picture_place`, `picture_over` and `draw_pictures`. `draw_landing` gets its paints as arguments, and `draw_screens` draws only the places it is given.
-
-**The shared code knows only regular outlines, and San Jose's has two kinds of side.** `Frame` holds a number of sides and one bearing; `our_tower`, `on_ring`, `gate_place`, `gate_sight` and `build_with_handles` build on it. Give `Frame` the bearings of its sides and how much farther than the first each stands: for Oakland twelve and zeros, here eight and 0, 0.43 in turn. `on_ring` moves to `cab_parts.py` with it.
+- **The sides.** `Frame` and `our_tower` take the bearings of the sides' middles, rising, and how much farther than the first each stands: eight here, and 0, 0.43 in turn. Both of San Jose's scripts write them.
+- **Sill and ceiling take corner bearings of their own.** Our corners lie 29.7 degrees from a long side's middle, not halfway between two sides. Oakland's `build_sill` calls `on_ring` at a = 1 for a direction alone, where the short sides vanish with 0.43: do not copy that line.
+- **`gate_sight` runs twice,** once for the long sides and once for the short, since the sides of one call stand equally far out.
+- **Office monitors:** `neck` is how far the foot's underside lies under the middle of the screen, here 0.233 m.
+- **Lamps:** `build_lamps` takes one neck a call, and the rails lie 0.211 to 0.229 m over the lenses: call it once for each length.
+- **Visual range:** `draw_screens` draws none. Draw it on the `Sheet` that comes back.
+- **A front's slider** is drawn by `build_radar_panel`, not by `panel`.
+- **Still in `scripts/scenery/koak/`,** and perhaps wanted here: `RADAR_ROOM`, `RADIO_ROOM`, `PRINTER_ROOM` and `RADAR_PANEL_ROOM` (what of the author's goes for a new device), `RADAR_FOOT`, `RADAR_FOOT_HEAD`, `VOICE_FOOT`, `FOOT_RING_BOX` (gate 13), and the `"radar panel"` entries of `BUTTONS` and `KNOBS`.
 
 **`CREDITS.md`,** beside Oakland's section: `scenery/KSJC/cab.glb`; "Tower cab by DN, used and changed with the author's permission"; changed by TowerCab 3D: cut from 686,149 triangles, fitted into the measured tower, screens and signs redrawn; recreated by `scripts/scenery/ksjc/cab.py` from the author's file, which is not published.
 

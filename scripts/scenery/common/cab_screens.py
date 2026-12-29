@@ -17,6 +17,7 @@ from common.cab_parts import facing, upright_face
 
 BEFORE = 0.001  # metres every screen stands before what is behind it
 PHOTO_QUALITY = 90  # how well a sheet of photos is kept as JPEG
+PHOTO_EDGE = 6  # pixels of its own edge colour round each photo in the sheet
 
 LIGHTEST = "#A8A8A4"  # nothing on a screen is lighter, or it blinds the cab at night
 GREY_BAR, DARK_BAR = "#6A6C6A", "#3A3B3A"  # bars that stand for lines of writing
@@ -25,9 +26,7 @@ RADAR_GROUND, RADAR_INK, RADAR_TARGET = "#050606", "#7E8A80", "#A0A09C"
 FLOW_SCALES, FLOW_WIDE = (0.38, 0.55, 0.70, 0.78, 0.86, 0.94), 0.015
 VOICE_KEYS, VOICE_GREEN = (9, 7), (3, 4)  # columns and rows of keys; the columns with a green bar
 DIGIT_RED, DIGIT_GROUND = "#A82A22", "#120606"
-LANDING_GROUND, LANDING_INK, LANDING_SCREW = "#2B1F12", "#B59B72", "#8A6C40"  # brown, buff and brass, as on DN's panel (D)
 LANDING_CORNER = 6  # units cut off each corner of a frame
-LANDING_LAMP_PAINTS = (("#46351F", 5.0), ("#B2DC22", 9.0), ("#CDB995", 7.0))  # off, on, and a push button: colour and pixels across (D)
 
 CARPET_LOOPS = (3.5, 9.0), (2.0, 3.5)  # loops and their threads, waves in pixels of 2 mm
 LAMINATE_FLECKS, FLECK = (2.0, 4.0), 5.0  # L* up and down
@@ -87,8 +86,18 @@ class LandingPanel:
     size: tuple  # wide and high
     frames: tuple  # left, top, right, bottom
     words: tuple  # left, top, height, words
-    lamps: tuple  # right, down, and which of LANDING_LAMP_PAINTS
+    lamps: tuple  # right, down, and which of the lamps of its LandingPaints
     digits: tuple  # the window of the red digits, in the 840 by 560 pixels of the panel's photo
+
+
+@dataclass(frozen=True)
+class LandingPaints:
+    """The paints (hex) of a landing-system panel."""
+
+    ground: str
+    ink: str  # lines and words
+    screw: str
+    lamps: tuple  # of each kind the colour and how many pixels it is across
 
 
 @dataclass(frozen=True)
@@ -100,6 +109,16 @@ class TilePaints:
     wood: str
     ceiling: str
     ceiling_line: str
+
+
+@dataclass(frozen=True)
+class Sheets:
+    """Where each picture lies in the two sheets that hold several, the one named screens and the one named pictures."""
+
+    places: dict  # by name: left, top, width and height in pixels
+    on_screens: tuple  # names of those that lie on the sheet of the screens
+    pictures: int  # pixels a side of each sheet
+    screens: int
 
 
 class Sheet:
@@ -170,6 +189,16 @@ class Sheet:
     def paste(self, left, top, pixels):
         high, wide = pixels.shape[:2]
         self.pixels[top : top + high, left : left + wide] = pixels
+
+
+def fitted(place, high, words, narrow):
+    """The height and the width factor of a word in the middle of a place, given wide and high in pixels.
+
+    They are those asked for, or as much less as leaves the word's lines, a seventh of its height thick, two pixels free on every side.
+    """
+    room, up = place[0] - 4, place[1] - 4
+    high = min(high, up * 7 / 8)
+    return high, min(narrow, (room - high / 7) / ((LETTER_STEP * (len(words) - 1) + 4) * high / 6))
 
 
 def scaled(corners, size):
@@ -302,12 +331,32 @@ def draw_desk(size):
 
 # ================================================================ the sheets and the tiling pictures
 def draw_screens(wind, size, places, digits):
-    """The sheet of the small screens: voice panel, the author's wind display, clock, digits and the printer's window.
+    """The sheet of the small screens: voice panel, the author's wind display, clock, digits and the printer's window, those that have a place.
 
     places holds for each its left, top, width and height in pixels, digits what the red digits of the landing-system panel say.
     """
     made = Sheet(size, size, "#050606")
-    left, top, wide, high = places["voice"]
+    if "voice" in places:
+        draw_voice(made, places["voice"])
+    if "wind" in places:
+        left, top, wide, high = places["wind"]
+        made.paste(left, top, wind / 255 * textures.rgb(LIGHTEST))
+    for name, words, *most in (("clock", "12:00:00", 27, 0.72), ("digits", digits, 54, 1.1)):
+        if name in places:
+            left, top, wide, high = places[name]
+            made.box((left - 3, top - 3, left + wide + 3, top + high + 3), DIGIT_GROUND)
+            tall, narrow = fitted((wide, high), most[0], words, most[1])
+            made.middle((left, top, left + wide, top + high), tall, words, DIGIT_RED, narrow)
+    if "printer" in places:
+        left, top, wide, high = places["printer"]
+        made.box((left - 3, top - 3, left + wide + 3, top + high + 3), "#3C7A34")
+        made.writing((left + 10, top + 12, left + wide - 10, top + high - 8), 2, "#1C3A18", 0.5)
+    return made
+
+
+def draw_voice(made, place):
+    """The keys of a voice panel in its place on a sheet: left, top, width and height in pixels."""
+    left, top, wide, high = place
     columns, rows = VOICE_KEYS
     for row in range(rows):
         for column in range(columns):
@@ -316,27 +365,18 @@ def draw_screens(wind, size, places, digits):
             made.box(box, "#7E84A4")
             made.box((box[0] + 1, box[1] + 1, box[2] - 1, box[3] - 1), "#1C2A7A")
             if row == rows - 1:
-                made.middle(box, 13, str(column + 1), AMBER)
+                tall, narrow = fitted((box[2] - x, box[3] - y), 13, str(column + 1), 1.0)
+                made.middle(box, tall, str(column + 1), AMBER, narrow)
                 continue
             made.box((x + 7, y + 7, x + 24 - 4 * ((row + column) % 3), y + 10), AMBER)
             made.box((x + 7, y + 14, x + 18 + 3 * ((row * 2 + column) % 3), y + 17), AMBER)
             if column in VOICE_GREEN:
                 made.box((x + 5, y + 22, x + 27, y + 27), "#3C9A44")
-    left, top, wide, high = places["wind"]
-    made.paste(left, top, wind / 255 * textures.rgb(LIGHTEST))
-    for name, words, tall in (("clock", "12:00:00", 27), ("digits", digits, 54)):
-        left, top, wide, high = places[name]
-        made.box((left - 3, top - 3, left + wide + 3, top + high + 3), DIGIT_GROUND)
-        made.middle((left, top, left + wide, top + high), tall, words, DIGIT_RED, 0.72 if name == "clock" else 1.1)
-    left, top, wide, high = places["printer"]
-    made.box((left - 3, top - 3, left + wide + 3, top + high + 3), "#3C7A34")
-    made.writing((left + 10, top + 12, left + wide - 10, top + high - 8), 2, "#1C3A18", 0.5)
-    return made
 
 
-def draw_landing(wide, high, panel):
+def draw_landing(wide, high, panel, paints):
     """The front of a landing-system panel. Its red digits are a small screen that stands before it."""
-    made = Sheet(wide, high, LANDING_GROUND)
+    made = Sheet(wide, high, paints.ground)
     place = made.part(0, 0, wide, high, panel.size)
     x0, y0, x1, y1 = panel.digits
     made.box((x0 / 840 * wide - 4, y0 / 560 * high - 4, x1 / 840 * wide + 4, y1 / 560 * high + 4), "#0E0C0B")
@@ -344,16 +384,16 @@ def draw_landing(wide, high, panel):
         cut = LANDING_CORNER
         ends = ((left + cut, top), (right - cut, top), (right, top + cut), (right, bottom - cut))
         ends += ((right - cut, bottom), (left + cut, bottom), (left, bottom - cut), (left, top + cut), (left + cut, top))
-        made.line([place(*end) for end in ends], 1.4, LANDING_INK)
+        made.line([place(*end) for end in ends], 1.4, paints.ink)
     for left, top, tall, words in panel.words:
-        made.text(place(left, top), max(tall * high / panel.size[1], LEAST_LETTER), words, LANDING_INK, 0.72)
+        made.text(place(left, top), max(tall * high / panel.size[1], LEAST_LETTER), words, paints.ink, 0.72)
     for x, y, kind in panel.lamps:
         spot = np.array(place(x, y))
-        colour, across = LANDING_LAMP_PAINTS[kind]
+        colour, across = paints.lamps[kind]
         made.line([spot, spot + (0.01, 0)], across, colour)
     for x, y in ((8, 14), (504, 14), (8, 242), (504, 242)):
         spot = np.array(place(x, y))
-        made.line([spot, spot + (0.01, 0)], 8.0, LANDING_SCREW)
+        made.line([spot, spot + (0.01, 0)], 8.0, paints.screw)
         made.line([spot - (2.5, 1), spot + (2.5, 1)], 1.2, "#1C1A18")
     return made
 
@@ -393,6 +433,17 @@ def draw_tiles(paints, tiles):
     }
 
 
+def draw_pictures(found, sheets):
+    """The sheet of the kept photos and the drawn panels, each with some of its own edge round it. found holds their pixels by name, 0 to 1."""
+    made = Sheet(sheets.pictures, sheets.pictures, "#2A2C2E")
+    for name, pixels in found.items():
+        left, top, wide, high = sheets.places[name]
+        if pixels.shape[:2] != (high, wide):
+            raise ValueError(f"the picture {name} is {pixels.shape[1]} by {pixels.shape[0]} pixels, and its place {wide} by {high}")
+        made.paste(left - PHOTO_EDGE, top - PHOTO_EDGE, np.pad(pixels, ((PHOTO_EDGE,) * 2, (PHOTO_EDGE,) * 2, (0, 0)), "edge"))
+    return made
+
+
 def photo_sheet(name, pixels):
     """An image that is kept as JPEG. Blender's exporter puts the bytes of a packed file into the GLB as they are."""
     drawn = textures.image(name + " drawn", pixels)
@@ -411,6 +462,20 @@ def draw_all(drawn, photos):
     """Every image of a cab by its name, from rows of pixels from the top: those that are drawn, and the sheets of photos, kept as JPEG."""
     made = {name: textures.image(name, pixels[::-1]) for name, pixels in drawn.items()}  # Blender counts the rows of an image from the bottom
     return made | {name: photo_sheet(name, pixels[::-1]) for name, pixels in photos.items()}
+
+
+# ================================================================ places in the sheets
+def picture_place(sheets, name):
+    """A function of how far right and up a point lies in a picture, 0 to 1, that gives its place in the sheet."""
+    left, top, wide, high = sheets.places[name]
+    size = sheets.screens if name in sheets.on_screens else sheets.pictures
+    return lambda s, t: ((left + s * wide) / size, 1 - (top + (1 - t) * high) / size)
+
+
+def picture_over(sheets, name, size):
+    """The same for the points of a thing whose middle is the picture's: right and up of it, in metres."""
+    place = picture_place(sheets, name)
+    return lambda p: place(p[0] / size[0] + 0.5, p[2] / size[1] + 0.5)
 
 
 # ================================================================ the monitors

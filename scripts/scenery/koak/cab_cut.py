@@ -32,6 +32,7 @@ from common.cab_source import (
     our_tower,
     pieces,
     place,
+    seat_and_back,
     seen_alone,
     seen_from_anywhere,
     step_down,
@@ -53,8 +54,8 @@ CEILING = "PBR0216_10_DOWNLOAD600"  # rebuilt by cab.py
 SHELL_R, SHELL_TOP, ROOF_Z, OUTSIDE_R = 4.30, 3.16, 3.57, 5.2
 STRIP_Z, STRIP_R, STRIP_BEARING = (0.93, 0.99), (4.18, 4.26), (40, 86)  # lies on the lining on bearing 63
 LINING_R, LINING_TOP = 3.9, 0.81
-# Half width the room is cut to, under the new sill (chosen), how many sides the cab has, and the bearing of the middle of one.
-ROOM_A, SIDES, SIDE_BEARING = 4.25, 12, 4.0
+# Half width the room is cut to, under the new sill (chosen), the bearings of our tower's sides, and how much farther out than the first each stands.
+ROOM_A, SIDES, FARTHER = 4.25, tuple(range(4, 360, 30)), (0.0,) * 12
 # The stair's parapet beside the kitchen runs on to the lining and would stand in the view on bearing 274. From here on
 # it is cut off level like the lining: the way it runs, where the cut begins, and how far its sides lie to the left (D).
 PARAPET_WAY, PARAPET_FROM, PARAPET_SIDES = np.array([0.2683, 0.9633, 0.0]), 3.29, (2.00, 2.19)
@@ -139,9 +140,6 @@ GROUPS = {
 }
 ROOM, TRACKS = "room", "tracks"
 MASTERS = {"chairs": 1}  # which of the equal things is cut; cab.py places it wherever one stands
-
-# Metres. The master chair's seat and back, pieces of one paint this long and over this height, are not cut (chosen).
-WHOLE_LONG, WHOLE_FROM = 0.4, 0.55
 
 # ================================================================ where somebody looks from (brief, "Cutting")
 LOOKOUT = Lookout(
@@ -246,20 +244,9 @@ def trim_room(all_):
     all_ = cut_plane(all_, lining(all_) & ~within(bearing(all_.corners.mean(1), AXIS_BEARING), KITCHEN), np.array([0.0, 0.0, 1.0]), LINING_TOP)
     all_ = step_down(all_, lining(all_) & (all_.corners[..., 2].max(1) > LINING_TOP), -left, -KITCHEN_SIDE, LINING_TOP)
     all_ = step_down(all_, (all_.group == len(GROUPS)) & within(all_.corners @ left, PARAPET_SIDES).all(1), PARAPET_WAY, PARAPET_FROM, LINING_TOP)
-    for turn in np.radians(AXIS_BEARING - SIDE_BEARING - np.arange(0, 360, 30)):
+    for turn in np.radians(AXIS_BEARING - np.array(SIDES)):
         all_ = cut_plane(all_, all_.group == len(GROUPS), np.array([np.cos(turn), np.sin(turn), 0.0]), ROOM_A)
     return all_
-
-
-def seat_and_back(all_):
-    """The master chair's large smooth shells, which hold few triangles and make its outline."""
-    found = np.zeros(len(all_), bool)
-    chair = (all_.group == list(GROUPS).index("chairs")) & (all_.member == MASTERS["chairs"])
-    for paint in np.unique(all_.paint[chair]):
-        mine = np.flatnonzero(chair & (all_.paint == paint))
-        piece, low, high = pieces(all_.corners[mine])
-        found[mine] = (((high - low).max(1) > WHOLE_LONG) & (low[:, 2] > WHOLE_FROM))[piece]
-    return found
 
 
 # ================================================================ the cut
@@ -275,12 +262,12 @@ def cut(source, swap):
     kept = kept.only(~lettering(kept, piece, source.names) & ~clear_glass(kept, source.names) & ~outer_bowl(kept))
     kept = trim_room(take_name_off(kept))
     context = moderngl.create_standalone_context()
-    pixels = seen_from_anywhere(context, kept.corners, our_tower(WALLS, AXIS_BEARING, SIDES, SIDE_BEARING), LOOKOUT)
+    pixels = seen_from_anywhere(context, kept.corners, our_tower(WALLS, AXIS_BEARING, SIDES, FARTHER), LOOKOUT)
     for name, m in MASTERS.items():
         mine = np.flatnonzero((kept.group == list(GROUPS).index(name)) & (kept.member == m))
         pixels[mine] = seen_alone(context, kept.corners[mine])
     behind, kept.back = two_sided(kept.corners, pixels)
-    kept.whole = seat_and_back(kept)
+    kept.whole = seat_and_back(kept, list(GROUPS).index("chairs"), MASTERS["chairs"])
     return kept, (pixels > 0) & ~behind
 
 

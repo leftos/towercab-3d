@@ -7,6 +7,7 @@ import math
 from dataclasses import dataclass
 from itertools import pairwise
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils.bvhtree import BVHTree
@@ -20,6 +21,10 @@ GRAIN = 1e-4  # metres: corners of one paint closer than this are one
 SLIVER = 1.5e-9  # square metres
 BOX_GRAIN = 0.0015  # metres by which the boxes that hold a thing are rounded
 JOINT, PEG, CRUMB = 0.002, 0.012, 7  # metres: parts closer than this touch; how thick a peg between two that do not is; triangles of a lost scrap
+LONG_EDGE, CARPET_GRID = 0.50, 0.25  # metres, for the shading: no edge that is halved stays longer; the squares the carpet is cut into (C)
+# The author's handles hang 8 mm before their panels: metres one is long, that one is moved at most, and that it goes in.
+HANDLE_LONG, HANDLE_REACH, HANDLE_IN = 0.06, 0.05, 0.0005
+HANDLE_SQUARE = 30.0  # degrees its panel may be turned from the side it is taken to stand on
 
 # Metres; the darkest, where nothing is open; rays from each corner (C). The range is spread over all of it: cut off at 0.60 it would leave half
 # of the corners alike, since a wall's foot already sees the floor with half of its rays, and bins and shelves would look closed.
@@ -31,13 +36,13 @@ SHADE_LIFT, SHADE_INWARD = 0.002, (0.25, 0.15)
 
 @dataclass(frozen=True)
 class Frame:
-    """How a cab stands in its tower. The middle of side 0 is on side_bearing, the others evenly round from there."""
+    """How a cab stands in its tower. An outline with the half width a is one whose first side stands a from the axis."""
 
     axis: float  # compass bearing of +X
     eye: float  # metres of the controller's eye over the carpet
     carpet: float  # metres of the carpet over the tower's ground
-    sides: int
-    side_bearing: float
+    sides: tuple  # bearings of the middles of our tower's sides, rising
+    farther: tuple  # metres each of them stands farther from the axis than the first
 
 
 @dataclass(frozen=True)
@@ -60,6 +65,25 @@ def ray(frame, bearing, up):
     """The direction of a bearing and an angle over the horizon."""
     t, e = turn(frame, bearing), math.radians(up)
     return np.array([math.cos(e) * math.cos(t), math.cos(e) * math.sin(t), math.sin(e)])
+
+
+def half_widths(frame, points):
+    """For each point, a row with the half width of the outline that has the point on the line of a side, one for each side.
+
+    The largest is that of the outline the point lies on. Near the axis its side is not always the one the point looks to.
+    """
+    turns = np.degrees(np.arctan2(points[:, 1], points[:, 0]))
+    off = np.radians(frame.axis - turns[:, None] - np.array(frame.sides))
+    return np.hypot(points[:, 0], points[:, 1])[:, None] * np.cos(off) - np.array(frame.farther)
+
+
+def on_ring(frame, bearing, a, z):
+    """A point of the outline with the half width a."""
+    off = (bearing - np.array(frame.sides) + 180) % 360 - 180
+    before = np.abs(off) < 90
+    r = ((a + np.array(frame.farther))[before] / np.cos(np.radians(off[before]))).min()
+    t = turn(frame, bearing)
+    return np.array([r * math.cos(t), r * math.sin(t), z])
 
 
 class Place:
@@ -380,6 +404,47 @@ def inside(corners, place, room):
     return ((own > room[0]) & (own < room[1])).all((1, 2))
 
 
+def halved(corners, looks, top, far):
+    """Splits the long edges of desks, shelves and consoles, so that the shading has corners to lie on. Both faces at an edge split it alike.
+
+    Only what lies under the height top, and nearer the axis than far, is split.
+    """
+    low = (corners[..., 2].max(1) < top) & (np.hypot(*corners.mean(1)[:, :2].T) < far) & np.char.startswith(looks, "cab_plain")
+    mine, names = corners[low], looks[low]
+    while True:
+        ends = np.roll(mine, -1, 1)
+        long = np.linalg.norm(ends - mine, axis=2) > LONG_EDGE
+        if not long.any():
+            return np.concatenate([corners[~low], mine]), np.concatenate([looks[~low], names])
+        parts = [split_triangle(c, m, w) for c, m, w in zip(mine, (mine + ends) / 2, long, strict=True)]
+        mine, names = np.array([t for p in parts for t in p]), np.repeat(names, [len(p) for p in parts])
+
+
+def build_carpet(corners, paint):
+    """The carpet as one level sheet, cut along a square grid. paint is that of its triangles, whose colour is their picture's."""
+    points, faces, _ = weld(corners, np.zeros(len(corners), int))
+    sheet = bmesh.new()
+    made = [sheet.verts.new(p) for p in points.tolist()]
+    for f in faces.tolist():
+        sheet.faces.new([made[i] for i in f])
+    bmesh.ops.dissolve_limit(sheet, angle_limit=0.01, verts=sheet.verts, edges=sheet.edges)
+    for axis in (0, 1):
+        normal = [float(axis == 0), float(axis == 1), 0.0]
+        for step in range(-20, 21):
+            every = [*sheet.verts, *sheet.edges, *sheet.faces]
+            bmesh.ops.bisect_plane(sheet, geom=every, dist=GRAIN, plane_co=[step * CARPET_GRID * n for n in normal], plane_no=normal)
+    on_grid = lambda e, axis: abs(e.verts[0].co[axis] - e.verts[1].co[axis]) < GRAIN and abs(e.verts[0].co[axis] / CARPET_GRID % 1 - 0.5) > 0.499
+    loose = [e for e in sheet.edges if len(e.link_faces) == 2 and not on_grid(e, 0) and not on_grid(e, 1)]
+    bmesh.ops.dissolve_edges(sheet, edges=loose, use_verts=False)
+    straight = [v for v in sheet.verts if len(v.link_edges) == 2 and v.calc_edge_angle(math.pi) < 0.001]
+    bmesh.ops.dissolve_verts(sheet, verts=straight)
+    bmesh.ops.triangulate(sheet, faces=sheet.faces)
+    found = np.array([[tuple(v.co) for v in f.verts] for f in sheet.faces]).reshape(-1, 3, 3)
+    sheet.free()
+    found = found[area(found) >= SLIVER]
+    return Soup(found, np.tile([0.0, 0.0, 1.0], (len(found), 3, 1)), ["carpet"] * len(found), [paint] * len(found))
+
+
 # ================================================================ nothing floats
 def joined_parts(corners):
     """The number of the part each triangle belongs to: pieces with common points, and pieces that touch or cross."""
@@ -440,6 +505,59 @@ def peg(one, two, paint):
     made = Parts()
     made.box((-half, -half, -half), (half, gap + half, half), plain(paint))
     return made.soup().placed(along(one, two - one))
+
+
+def build_with_handles(frame, cut, name, others, most):
+    """A group of the cut with its handles, which hang before their panels, moved against them.
+
+    others are the groups that may hold a panel besides, most is how many triangles the group is cut to.
+    """
+    corners, looks = cut.part(name)
+    handle = np.char.startswith(looks, "cab_metal")
+    panels = [corners[~handle], *(cut.part(other)[0] for other in others if other != name)]
+    tree, moved = tree_of(np.concatenate(panels)), corners[handle]
+    _, ids = np.unique(np.round(moved.reshape(-1, 3) / GRAIN).astype(np.int64), axis=0, return_inverse=True)
+    part = shared_parts(ids.reshape(-1, 3))
+    for p in np.unique(part):
+        mine = part == p
+        points = moved[mine].reshape(-1, 3)
+        if np.ptp(points, axis=0).max() > HANDLE_LONG:
+            continue
+        side, gap = panel_behind(frame, tree, points)
+        print("HANDLE on bearing", round(side), "stood off by", round(gap or 0.0, 4))
+        moved[mine] += (0.0 if gap is None else gap + HANDLE_IN) * ray(frame, side, 0)
+    corners[handle] = moved
+    return finish(corners, looks, most)
+
+
+def panel_behind(frame, tree, points):
+    """The side on which the panel behind a handle stands, and how far off it is, or None where there is none within reach.
+
+    The place alone does not tell the side: the corners of unequal sides do not lie halfway between them. So the side nearest by bearing is
+    taken only where a face there looks back at the handle, else the second nearest.
+    """
+    x, y, _ = points.mean(0)
+    bearing = frame.axis - math.degrees(math.atan2(y, x))
+    near = sorted(frame.sides, key=lambda b: abs((bearing - b + 180) % 360 - 180))[:2]
+    for side in near:
+        way = ray(frame, side, 0)
+        hits = [tree.ray_cast(spot, way, HANDLE_REACH) for spot in points]
+        gaps = [gap for met, normal, _, gap in hits if met is not None and np.dot(normal, way) < -math.cos(math.radians(HANDLE_SQUARE))]
+        if gaps:
+            return side, min(gaps)
+    return near[0], None
+
+
+def shared_parts(ids):
+    """The number of the part each triangle belongs to, by the numbers of its points."""
+    part = np.arange(ids.max() + 1)
+    while True:
+        low = part[ids].min(1)
+        before = part.copy()
+        np.minimum.at(part, ids.ravel(), np.repeat(low, 3))
+        part = part[part]
+        if (part == before).all():
+            return part[ids[:, 0]]
 
 
 # ================================================================ paint, shading and the object
