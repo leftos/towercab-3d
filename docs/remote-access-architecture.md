@@ -65,7 +65,7 @@ The Tauri desktop app runs an **HTTP server** (axum, port 8765) that serves the 
 
 | File | Purpose |
 |------|---------|
-| `src-tauri/src/server.rs` | HTTP server implementation (axum) |
+| `src-tauri/src/server/` | HTTP server (axum), one module per group of endpoints (see "HTTP Server (Rust)") |
 | `src-tauri/src/lib.rs` | Tauri commands for observation broadcasting |
 | `src-tauri/src/settings.rs` | GlobalSettings struct and file I/O |
 | `src-tauri/src/msfs.rs` | MSFS model detection, indexing, cache scan |
@@ -165,7 +165,9 @@ if (isInsetContext()) {
 
 ## HTTP Server (Rust)
 
-The server is implemented in `src-tauri/src/server.rs` using **axum**.
+The server is implemented in `src-tauri/src/server/` using **axum**. `mod.rs` holds `ServerState`, `start_server`, the router (`create_router`) and the shared error texts.
+
+`access.rs` decides which clients and origins may connect, and `paths.rs` contains request paths. Each other module serves one group of endpoints. A log line's target carries the module's name.
 
 ### Server State
 
@@ -177,6 +179,8 @@ pub struct ServerState {
     pub connected_clients: AtomicUsize,
     pub synced_airport: RwLock<Option<String>>,
     pub realtraffic_active: RwLock<bool>,
+    pub scenery_changes: broadcast::Sender<String>,
+    pub shutdown_tx: broadcast::Sender<()>,
 }
 ```
 
@@ -200,6 +204,7 @@ pub struct ServerState {
 | `/api/tower-positions/:icao` | PUT | Update tower position |
 | `/api/tower-position-overrides` | GET | List the ICAO codes with a user tower position (`mods/tower-positions/`), as a JSON array |
 | `/api/vmr-rules` | GET | Parse and serve VMR rules |
+| `/api/airport-surfaces` | GET | The bundled airport taxiway and apron polygons, decompressed from `airport-surfaces.json.gz`; a missing file answers 404, a read failure `Could not load airport surfaces` |
 | `/api/aerodromes` | GET | The bundled OSM aerodrome boundaries of towered airports, decompressed from `aerodromes.json.gz`; a missing file answers 404, a read failure `Could not load aerodromes` |
 | `/api/observations/ws` | WS | Observations WebSocket |
 | `/api/presence` | WS | Remote client presence tracking and official scenery change notices |
@@ -220,7 +225,7 @@ The desktop server is unchanged.
 
 ### Request path containment
 
-Every route that builds a file path from a request resolves it with `resolve_within` in `server.rs` and refuses a path that leaves its root: through `..`, a drive prefix, a UNC path, an NTFS stream (`:`), a symlink or junction (a dangling one included), or a name Windows cannot hold (`< > " | ? *`, control characters). `\` separates components like `/`. The static root (`dist`) is canonicalised once when the server starts; a missing `dist` fails the start.
+Every route that builds a file path from a request resolves it with `resolve_within` in `server/paths.rs` and refuses a path that leaves its root: through `..`, a drive prefix, a UNC path, an NTFS stream (`:`), a symlink or junction (a dangling one included), or a name Windows cannot hold (`< > " | ? *`, control characters). `\` separates components like `/`. The static root (`dist`) is canonicalised once when the server starts; a missing `dist` fails the start.
 
 - **Static files** (`/`, `/assets/*`, other paths): a refused path answers 404, never the SPA page. A missing file without a known asset extension still falls back to `index.html`.
 - **Mod files** (`/api/mods/file/*`, `/api/mods/aircraft/*`) and **MSFS models** (`/api/msfs/*path`): 403 for a refused path, 404 for a missing file.
@@ -232,7 +237,7 @@ Every route that builds a file path from a request resolves it with `resolve_wit
 
 **Local Network Restriction:**
 
-`auth_middleware` in `server.rs` runs before every handler and CORS answer. With `server.allowNonLocalClients` off (the default, `allow_non_local_clients` in Rust, read on every request so a change applies without a restart) it refuses with 403:
+`auth_middleware` in `server/access.rs` runs before every handler and CORS answer. With `server.allowNonLocalClients` off (the default, `allow_non_local_clients` in Rust, read on every request so a change applies without a restart) it refuses with 403:
 - a source IP that is not local (`is_local_network_ip`, below);
 - a `Host` that is not a local name (`is_allowed_host`): a local-network IP literal, `localhost`, `*.local`, or a bare single-label name such as a Windows PC name (`DESKTOP-ABC`), with an optional port. A DNS-rebound page arrives under its own domain and is refused, as is a request without `Host`.
 
@@ -750,7 +755,7 @@ The proxy validates that URLs are on an allowed list before forwarding.
 │  ┌─────────────────────────────────────────────▼────────────────────────┐  │
 │  │ Rust Backend (src-tauri/)                                            │  │
 │  │                                                                       │  │
-│  │  lib.rs                          server.rs                           │  │
+│  │  lib.rs                          server/                             │  │
 │  │  ├─ broadcast_observations()     ├─ OBSERVATIONS_TX channel          │  │
 │  │  ├─ broadcast_aircraft_removals()├─ REST API handlers                │  │
 │  │  ├─ broadcast_subscriptions()    ├─ WebSocket handlers               │  │

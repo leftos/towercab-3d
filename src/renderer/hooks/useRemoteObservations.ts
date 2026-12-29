@@ -74,7 +74,7 @@ export function toTimelineObservation(
   return { callsign: obs.callsign, observation, metadata }
 }
 
-// Types for WebSocket messages (match Rust types in server.rs)
+// Types for WebSocket messages (match Rust types in server/observations.rs)
 
 interface InitMessage {
   type: 'init'

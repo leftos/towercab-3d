@@ -1071,7 +1071,7 @@ mod real_impl {
     use tokio::task::{AbortHandle, Id as TaskId, JoinHandle};
 
     // =========================================================================
-    // MODULE-LEVEL CACHES (for sync access from server.rs WebSocket handler)
+    // MODULE-LEVEL CACHES (for sync access from server/observations.rs WebSocket handler)
     // =========================================================================
     // These mirror the Tauri-managed VnasState so that the sync helper functions
     // (get_state_sync, get_session_facilities_sync, get_subscribed_facilities_sync)
@@ -1081,7 +1081,7 @@ mod real_impl {
     static CACHED_SESSION_FACILITIES: StdMutex<Vec<String>> = StdMutex::new(Vec::new());
     static CACHED_SUBSCRIBED_FACILITIES: StdMutex<Vec<String>> = StdMutex::new(Vec::new());
 
-    /// Update the cached vNAS state string (for sync access from server.rs)
+    /// Update the cached vNAS state string (for sync access from server/observations.rs)
     fn cache_state(state: SessionState) {
         let state_str = serde_json::to_string(&state)
             .unwrap_or_default()
@@ -1092,14 +1092,14 @@ mod real_impl {
         }
     }
 
-    /// Update the cached session facilities (for sync access from server.rs)
+    /// Update the cached session facilities (for sync access from server/observations.rs)
     fn cache_session_facilities(facilities: &[String]) {
         if let Ok(mut guard) = CACHED_SESSION_FACILITIES.lock() {
             *guard = facilities.to_vec();
         }
     }
 
-    /// Update the cached subscribed facilities (for sync access from server.rs)
+    /// Update the cached subscribed facilities (for sync access from server/observations.rs)
     fn cache_subscribed_facilities(facilities: &[String]) {
         if let Ok(mut guard) = CACHED_SUBSCRIBED_FACILITIES.lock() {
             *guard = facilities.to_vec();
@@ -2374,7 +2374,7 @@ mod real_impl {
     }
 
     // =========================================================================
-    // HELPER FUNCTIONS (for server.rs WebSocket handler)
+    // HELPER FUNCTIONS (for server/observations.rs WebSocket handler)
     // =========================================================================
 
     /// Get the current vNAS state string synchronously (for WebSocket init message).
@@ -2707,7 +2707,7 @@ mod stub_impl {
     }
 
     // =========================================================================
-    // HELPER FUNCTIONS (stubs for server.rs WebSocket handler)
+    // HELPER FUNCTIONS (stubs for server/observations.rs WebSocket handler)
     // =========================================================================
 
     /// Get the current vNAS state string synchronously (stub).

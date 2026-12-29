@@ -1,6 +1,6 @@
 /**
  * Types for the host's observations WebSocket as remote browsers receive it (match `ObservationData` in
- * `src-tauri/src/server.rs`).
+ * `src-tauri/src/server/observations.rs`).
  */
 
 /** One aircraft observation as the host broadcasts it */
