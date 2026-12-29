@@ -35,6 +35,7 @@ import type { ReplayExportDataV2 } from '../src/renderer/types/replay'
 import type { PilotData } from '../src/renderer/types/vatsim'
 import { STOPPED_SPEED_KTS } from '../src/renderer/constants/flightPhase'
 import { exportDiagnostic } from '../src/renderer/services/DiagnosticService'
+import { addAircraftRemovalListener } from '../src/renderer/stores/aircraftRemovalListeners'
 import { registerBroadcastCallbacks, useAircraftTimelineStore } from '../src/renderer/stores/aircraftTimelineStore'
 import { clearDropped } from '../src/renderer/stores/droppedSamples'
 import { useReplayStore } from '../src/renderer/stores/replayStore'
@@ -1392,6 +1393,246 @@ describe('live updates that arrive during buffer replay', () => {
     }
     expect(removed).not.toHaveBeenCalled()
     expect(useAircraftTimelineStore.getState().timelines).toBe(timelines)
+  })
+})
+
+/** Puts VATSIM's records in its pilot list, as a poll received at the newest record's receive time does. */
+function listPilots(records: { callsign: string; report: AircraftObservation }[]): void {
+  const newest = records.map(({ report }) => report).sort((a, b) => b.receivedAt - a.receivedAt)[0]
+  useVatsimStore.setState({
+    allPilots: records.map(({ callsign, report }) => pilotOf(callsign, report)),
+    lastVatsimTimestamp: newest.observedAt,
+    isPolling: true,
+    lastUpdate: new Date(newest.receivedAt),
+  })
+}
+
+/** Drops the vNAS of the callsigns, or of all aircraft, with the host clock at scenario ms `ms`. */
+function dropVnasAt(ms: number, callsigns?: string[]): Promise<void> {
+  return atHostTime(ms, () => useAircraftTimelineStore.getState().dropSourceObservations('vnas', callsigns))
+}
+
+/** The aircraft's stored samples, by source and scenario second. */
+function storedOutline(callsign: string): string[] {
+  return (useAircraftTimelineStore.getState().timelines.get(callsign)?.observations ?? []).map(outlineOf)
+}
+
+/** What insets, remote browsers and the stores in this window are told from now on, until `stop`. */
+function listenIn() {
+  const sent: string[] = []
+  const removals: string[][] = []
+  const notified: string[][] = []
+  registerBroadcastCallbacks(
+    (batch) => sent.push(...batch.map((b) => outlineOf(b.observation))),
+    (callsigns) => removals.push(callsigns),
+  )
+  const stopListening = addAircraftRemovalListener((callsigns) => notified.push(callsigns))
+  const stop = () => {
+    stopListening()
+    registerBroadcastCallbacks(
+      () => {},
+      () => {},
+    )
+  }
+  return { sent, removals, notified, stop }
+}
+
+// VATSIM's track of `flown`'s aircraft lies this far ahead of vNAS's, so a frame shows which of the two it draws
+const REPORTS_AHEAD_M = 200
+const REPLAY_DROP_MS = 30_300
+
+/** `flown`'s VATSIM report at scenario ms `atMs`, received 11.5 s later, REPORTS_AHEAD_M ahead of the vNAS track. */
+function reportAhead(atMs: number): AircraftObservation {
+  const report = flown('vatsim', atMs, LATE_VATSIM_MS)
+  return { ...report, longitude: report.longitude + REPORTS_AHEAD_M / M_PER_DEG_LON }
+}
+
+/**
+ * A vNAS aircraft watched in a buffer replay from 20 s on, whose vNAS goes on to 30 s and is dropped at REPLAY_DROP_MS
+ * with a pilot record of 14.5 s, and whose `later` reports then come: what a replay frame draws and the timelines map,
+ * before the vNAS samples and after the reports.
+ */
+async function droppedDuringReplay(later: AircraftObservation[]) {
+  admit(vnasSeconds(0, 20))
+  const seen = () => ({
+    frame: replayFrameAt(T0 + 10_000),
+    timelines: useAircraftTimelineStore.getState().timelines,
+  })
+  const before = seen()
+  admit(vnasSeconds(21, 30))
+  listPilots([{ callsign: CS, report: reportAhead(14_500) }])
+  await dropVnasAt(REPLAY_DROP_MS, [CS])
+  admit(later)
+  return { before, after: seen() }
+}
+
+/** Both runs of an equality test: what is stored, recorded and held at the end. */
+interface EndState {
+  stored: [string, AircraftObservation[]][]
+  recorded: [string, AircraftObservation[]][]
+  holds: [string, DropHold | undefined][]
+}
+
+/**
+ * One stream of two vNAS aircraft, of which the first is dropped at 30.3 s with a pilot record and returns at 40 s, each
+ * event at its own host time, with a buffer replay open from 20.5 s to 46 s or without one.
+ */
+async function endOfStream(hasReplay: boolean): Promise<EndState> {
+  resetStores()
+  const store = useAircraftTimelineStore.getState()
+  const both = (s: number) => (s <= 30 || s >= 40 ? [CS, 'OTHER'] : ['OTHER'])
+  for (let s = 0; s <= 45; s++) {
+    await atHostTime(s * 1000 + VNAS_LAG_MS, () => {
+      for (const callsign of both(s)) store.addObservation(callsign, flown('vnas', s * 1000, VNAS_LAG_MS), METADATA)
+      if (s === 26 || s === 41) store.addObservation(CS, flown('vatsim', s * 1000 - LATE_VATSIM_MS, LATE_VATSIM_MS), METADATA)
+    })
+    if (s === 20 && hasReplay) useReplayStore.setState({ playbackMode: 'replay' })
+    if (s === 30) {
+      listPilots([{ callsign: CS, report: flown('vatsim', 14_500, LATE_VATSIM_MS) }])
+      await dropVnasAt(REPLAY_DROP_MS, [CS])
+    }
+  }
+  return atHostTime(46_000, () => {
+    if (hasReplay) useReplayStore.getState().goLive()
+    else store.pruneStaleAircraft()
+    const { timelines, dynamicDelays } = useAircraftTimelineStore.getState()
+    const samplesOf = (from: typeof timelines): [string, AircraftObservation[]][] =>
+      [...from].map(([callsign, timeline]) => [callsign, timeline.observations])
+    return {
+      stored: samplesOf(timelines),
+      recorded: samplesOf(store.getRecordedTimelines()),
+      holds: [...dynamicDelays].map(([callsign, delay]) => [callsign, delay.dropHold]),
+    }
+  })
+}
+
+describe('a vNAS drop that comes during a buffer replay', () => {
+  beforeEach(resetStores)
+
+  it('leaves the replay as it is, and back in live within 30 s holds the aircraft until 30 s after the drop', async () => {
+    const { before, after } = await droppedDuringReplay([reportAhead(29_500)])
+    expect(before.frame, 'a replay frame').not.toBeNull()
+    expect(after.frame, 'the replay frame after the drop').toEqual(before.frame)
+    expect(after.timelines, 'the timelines during the replay').toBe(before.timelines)
+
+    goLiveAt(T0 + 45_000)
+    expect(storedOutline(CS)).toEqual(['vatsim 14.5', 'vatsim 29.5'])
+    const lastVnasEastM = CLIMB_KTS * KT_TO_MPS * 30
+    for (const ms of [45_000, 50_000, REPLAY_DROP_MS + VNAS_PREFERENCE_THRESHOLD_MS - 100]) {
+      const live = liveFrameAt(T0 + ms) as TimelineInterpolationResult
+      expect(live.heldAtDrop, `held at ${ms} ms`).toBe(true)
+      expect(Math.abs(eastOf(live) - lastVnasEastM), `off the last vNAS sample at ${ms} ms (m)`).toBeLessThan(1)
+    }
+    const released = liveFrameAt(T0 + REPLAY_DROP_MS + VNAS_PREFERENCE_THRESHOLD_MS + 100)
+    expect(released?.heldAtDrop, 'held 30.1 s after the drop').toBe(false)
+  })
+
+  it('back in live more than 30 s after it, the aircraft is on the reports at once and does not slide', async () => {
+    await droppedDuringReplay([29_500, 44_500].map(reportAhead))
+    goLiveAt(T0 + 61_000)
+    expect(storedOutline(CS)).toEqual(['vatsim 14.5', 'vatsim 29.5', 'vatsim 44.5'])
+    for (const ms of [61_000, 61_100, 61_200, 61_300, 61_400]) {
+      const live = liveFrameAt(T0 + ms) as TimelineInterpolationResult
+      const onReports = REPORTS_AHEAD_M + (CLIMB_KTS * KT_TO_MPS * (live.displayTime - T0)) / 1000
+      expect(live.heldAtDrop, `held at ${ms} ms`).toBe(false)
+      expect(Math.abs(eastOf(live) - onReports), `off the reports at ${ms} ms (m)`).toBeLessThan(1)
+    }
+  })
+
+  it('an aircraft VATSIM does not list stays in the replay and is gone back in live, its removal announced once', async () => {
+    admit(vnasSeconds(0, 20))
+    const heard = listenIn()
+    try {
+      const before = replayFrameAt(T0 + 10_000)
+      admit(vnasSeconds(21, 30))
+      await dropVnasAt(REPLAY_DROP_MS, [CS])
+      expect(before, 'a replay frame').not.toBeNull()
+      expect(replayFrameAt(T0 + 10_000), 'the replay frame after the drop').toEqual(before)
+      expect([heard.removals, heard.notified], 'announced during the replay').toEqual([[], []])
+      goLiveAt(T0 + 35_000)
+      expect(storedOutline(CS)).toEqual([])
+      expect([heard.removals, heard.notified], 'announced on the return').toEqual([[[CS]], [[CS]]])
+    } finally {
+      heard.stop()
+    }
+  })
+
+  it('an aircraft back on vNAS during the same replay has only its new samples in live, and no removal is announced', async () => {
+    admit(vnasSeconds(0, 20))
+    const heard = listenIn()
+    try {
+      useReplayStore.setState({ playbackMode: 'replay' })
+      const [first, second] = [vnasSeconds(21, 30), vnasSeconds(40, 45)]
+      admit(first)
+      await dropVnasAt(REPLAY_DROP_MS, [CS])
+      admit(second)
+      goLiveAt(T0 + 45_100)
+      expect(storedOutline(CS)).toEqual(second.map(outlineOf))
+      expect([heard.removals, heard.notified], 'announced').toEqual([[], []])
+      expect(heard.sent, 'broadcast').toEqual([...first, ...second].map(outlineOf))
+    } finally {
+      heard.stop()
+    }
+  })
+
+  it('a session that ends after bringing new aircraft leaves those VATSIM lists on its record, and no other', async () => {
+    useReplayStore.setState({ playbackMode: 'replay' })
+    for (const sample of vnasSeconds(21, 30)) {
+      for (const callsign of ['LISTED', 'UNLISTED']) {
+        useAircraftTimelineStore.getState().addObservation(callsign, sample, METADATA)
+      }
+    }
+    listPilots([{ callsign: 'LISTED', report: flown('vatsim', 14_500, LATE_VATSIM_MS) }])
+    await atHostTime(REPLAY_DROP_MS, () => useVnasStore.getState().handleSessionEnded())
+    const drawn = useAircraftTimelineStore.getState().getInterpolatedStates(T0 + 28_000, null)
+    expect([...drawn.keys()], 'drawn in the replay').toEqual([])
+    goLiveAt(T0 + 35_000)
+    expect([...useAircraftTimelineStore.getState().timelines.keys()]).toEqual(['LISTED'])
+    expect(storedOutline('LISTED')).toEqual(['vatsim 14.5'])
+  })
+
+  it('an aircraft dropped, back and dropped again has both runs recorded, each ended at its own drop', async () => {
+    const parkedSeconds = (fromS: number, toS: number) => eachSecond(fromS, toS, (s) => parked('vnas', s * 1000, VNAS_LAG_MS))
+    admit(parkedSeconds(0, 20))
+    useReplayStore.setState({ playbackMode: 'replay' })
+    admit(parkedSeconds(21, 30))
+    await dropVnasAt(32_000, [CS])
+    admit(parkedSeconds(40, 50))
+    await dropVnasAt(52_000, [CS])
+    goLiveAt(T0 + 55_000)
+    expect(storedOutline(CS)).toEqual([])
+    const recorded = await atHostTime(55_000, () => [
+      ...useAircraftTimelineStore.getState().getRecordedTimelines().values(),
+    ])
+    // On the clock of the samples, which are received VNAS_LAG_MS after they are observed
+    const endOf = (dropMs: number) => `end ${(dropMs - VNAS_LAG_MS) / 1000} gone`
+    expect(outline(recorded)).toEqual([
+      ...parkedSeconds(0, 30).map(outlineOf),
+      endOf(32_000),
+      ...parkedSeconds(40, 50).map(outlineOf),
+      endOf(52_000),
+    ])
+    expect(drawnAt(recorded, [31, 33, 39, 40, 51, 53])).toEqual([true, false, false, true, true, false])
+  })
+
+  it('ends as the same stream does without a replay', async () => {
+    const never = await endOfStream(false)
+    const watched = await endOfStream(true)
+    expect(never.holds.filter(([, hold]) => hold).map(([callsign]) => callsign), 'held').toEqual([CS])
+    expect(never.recorded.find(([callsign]) => callsign === CS)?.[1].filter((o) => o.sourceEnd)).toHaveLength(1)
+    expect(watched).toEqual(never)
+  })
+
+  it('is ignored while an imported file is open, and nothing is held for later', async () => {
+    admit(vnasSeconds(0, 20))
+    const { timelines } = useAircraftTimelineStore.getState()
+    useReplayStore.setState({ playbackMode: 'imported' })
+    await dropVnasAt(20_300)
+    expect(useAircraftTimelineStore.getState().timelines).toBe(timelines)
+    // Leaving a buffer replay applies whatever is held
+    useReplayStore.setState({ playbackMode: 'replay' })
+    goLiveAt(T0 + 21_000)
+    expect(storedOutline(CS)).toEqual(vnasSeconds(0, 20).map(outlineOf))
   })
 })
 

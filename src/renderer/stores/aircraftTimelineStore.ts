@@ -135,7 +135,16 @@ import {
   keepDropped,
   trimDropped,
 } from './droppedSamples'
-import { clearHeldUpdates, forgetHeldUpdates, type HeldUpdate, holdUpdates, takeHeldUpdates } from './heldUpdates'
+import {
+  clearHeldUpdates,
+  forgetHeldUpdates,
+  type HeldUpdate,
+  heldCallsigns,
+  holdDrops,
+  holdUpdates,
+  type SourceDrop,
+  takeHeldRounds,
+} from './heldUpdates'
 import { useReplayStore } from './replayStore'
 import { useSettingsStore } from './settingsStore'
 import { pilotToTimelineEntry, useVatsimStore, type VatsimTimelineEntry } from './vatsimStore'
@@ -236,9 +245,9 @@ interface AircraftTimelineStore {
   ) => void
 
   /**
-   * Admit the live updates held during a buffer replay, without broadcasting them again, then prune the aircraft that
-   * are stale by now, so no frame draws one that left during the replay (their removals are broadcast). For live
-   * playback.
+   * Apply the live updates and source drops held during a buffer replay in the order they came, without broadcasting
+   * the updates again, then prune the aircraft that are stale by now, so no frame draws one that left during the replay.
+   * Removals are announced here, except of an aircraft that came back. For live playback.
    */
   releaseHeldUpdates: () => void
 
@@ -246,7 +255,9 @@ interface AircraftTimelineStore {
 
   /**
    * Drop every observation contributed by one data source, for the listed
-   * callsigns or for all timelines when none are listed, in live playback only.
+   * callsigns or for all aircraft when none are listed. During a buffer replay the
+   * drop is held, and takes effect on the return to live as if applied when it
+   * came; with an imported file open it is ignored.
    * An aircraft the latest VATSIM pilot list reports keeps its timeline, seeded
    * with a fresh VATSIM observation. Otherwise a timeline left with no
    * observations is removed as removeAircraft removes it, and one that still
@@ -1868,7 +1879,7 @@ function updateDynamicDelayState(
 function withoutSource(
   timeline: AircraftTimeline,
   source: AircraftDataSource,
-  vatsimEntry: VatsimTimelineEntry | undefined,
+  vatsimEntry: HeldUpdate | null,
 ): AircraftTimeline | null {
   let observations = timeline.observations.filter((observation) => observation.source !== source)
   let metadata = timeline.metadata
@@ -2034,7 +2045,7 @@ interface LastDrawnFrame {
 function dropHoldPoint(
   timeline: AircraftTimeline,
   source: AircraftDataSource,
-  vatsimEntry: VatsimTimelineEntry | undefined,
+  vatsimEntry: HeldUpdate | null,
   lastFrame: LastDrawnFrame,
 ): AircraftObservation | null {
   if (!vatsimEntry) return null
@@ -2077,6 +2088,100 @@ function vatsimEntryLookup(droppedSource: AircraftDataSource): (callsign: string
     const pilot = pilots.get(callsign)
     return pilot ? pilotToTimelineEntry(pilot, lastVatsimTimestamp || batchReceivedAt, batchReceivedAt) : undefined
   }
+}
+
+/**
+ * The drops of a source that come now: of each listed aircraft, or of all when none are listed, that has samples of the
+ * source in its timeline or held for it, with its entry in the latest VATSIM pilot list as the seed.
+ */
+function findDrops(source: AircraftDataSource, callsigns: string[] | undefined): SourceDrop[] {
+  const { timelines } = useAircraftTimelineStore.getState()
+  const findVatsimEntry = vatsimEntryLookup(source)
+  const at = Date.now()
+  const held = new Set(heldCallsigns(source))
+  const hasSource = (callsign: string) =>
+    held.has(callsign) || timelines.get(callsign)?.observations.some((observation) => observation.source === source)
+  return [...new Set(callsigns ?? [...timelines.keys(), ...held])]
+    .filter(hasSource)
+    .map((callsign) => ({ callsign, source, seed: findVatsimEntry(callsign) ?? null, at }))
+}
+
+/** The delay state of an aircraft a drop stripped to `stripped`, with the drop's hold if it makes one. */
+function delayAfterDrop(
+  timeline: AircraftTimeline,
+  stripped: AircraftTimeline,
+  drop: SourceDrop,
+  lastDelay: DynamicDelayState | undefined,
+): DynamicDelayState {
+  const newest = stripped.observations[stripped.observations.length - 1]
+  const delay = updateDynamicDelayState(lastDelay, stripped.observations, newest.receivedAt, {
+    callsign: drop.callsign,
+    aircraftType: stripped.metadata.aircraftType,
+  })
+  const holdPoint = dropHoldPoint(timeline, drop.source, drop.seed, {
+    displayTime: lastDelay?.lastDisplayTime,
+    position: lastDelay?.lastDrawnPosition,
+    heightAboveGround: lastDelay?.lastDrawnHeightM,
+  })
+  return { ...delay, dropHold: holdPoint ? { point: holdPoint, since: drop.at } : undefined }
+}
+
+/**
+ * Strips the dropped sources from the timelines as of each drop's own time, for live playback: an aircraft with a seed
+ * or another source left keeps its timeline, and any other is removed. Everything it needs is in the drops.
+ *
+ * @returns The callsigns removed, which the caller announces
+ */
+function applyDrops(drops: SourceDrop[]): string[] {
+  const state = useAircraftTimelineStore.getState()
+  const { dynamicDelays } = state
+  const timelines = new Map(state.timelines)
+  const recentlyRemoved = new Map(state.recentlyRemoved)
+  const lastKnownHeadings = new Map(state.lastKnownHeadings)
+  const lastRenderedPositions = new Map(state.lastRenderedPositions)
+  const updatedDelays = new Map(dynamicDelays)
+  const reconciliationStates = new Map(state.reconciliationStates)
+  const removedCallsigns: string[] = []
+  let changed = false
+
+  for (const drop of drops) {
+    const { callsign, source, seed, at } = drop
+    const timeline = timelines.get(callsign)
+    if (!timeline?.observations.some((observation) => observation.source === source)) continue
+    changed = true
+
+    const stripped = withoutSource(timeline, source, seed)
+    if (stripped) {
+      keepDroppedRun(timeline, source, at)
+      timelines.set(callsign, stripped)
+      updatedDelays.set(callsign, delayAfterDrop(timeline, stripped, drop, dynamicDelays.get(callsign)))
+      continue
+    }
+
+    const recorded = keepRemoved(timeline, at, true)
+    forgetAircraftRest(callsign)
+    timelines.delete(callsign)
+    recentlyRemoved.set(callsign, { timeline: recorded, dynamicDelay: dynamicDelays.get(callsign), removedAt: at })
+    lastKnownHeadings.delete(callsign)
+    lastRenderedPositions.delete(callsign)
+    updatedDelays.delete(callsign)
+    reconciliationStates.delete(callsign)
+    removedCallsigns.push(callsign)
+  }
+
+  // A hub disconnect for an aircraft with no vNAS observations changes nothing;
+  // skip the store update so subscribers do not see fresh map identities.
+  if (changed) {
+    useAircraftTimelineStore.setState({
+      timelines,
+      recentlyRemoved,
+      lastKnownHeadings,
+      lastRenderedPositions,
+      dynamicDelays: updatedDelays,
+      reconciliationStates,
+    })
+  }
+  return removedCallsigns
 }
 
 /** Announce removed aircraft to insets and in-process listeners in one batch. */
@@ -4197,17 +4302,21 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
 
   releaseHeldUpdates: () => {
     keptRecording = null
-    const batch = takeHeldUpdates()
-    if (batch.length > 0) {
-      // They were broadcast when they arrived
-      const broadcast = observationBroadcastCallback
-      observationBroadcastCallback = null
-      try {
-        get().addObservationBatch(batch)
-      } finally {
-        observationBroadcastCallback = broadcast
+    const removed = new Set<string>()
+    // The updates were broadcast when they arrived
+    const broadcast = observationBroadcastCallback
+    observationBroadcastCallback = null
+    try {
+      for (const { updates, drops } of takeHeldRounds()) {
+        if (updates.length > 0) get().addObservationBatch(updates)
+        for (const callsign of applyDrops(drops)) removed.add(callsign)
       }
+    } finally {
+      observationBroadcastCallback = broadcast
     }
+    // One that came back is not announced: other screens would remove it, and vnasStore would forget its speeds
+    const { timelines } = get()
+    announceRemovals([...removed].filter((callsign) => !timelines.has(callsign)))
     get().pruneStaleAircraft()
   },
 
@@ -4280,85 +4389,16 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
    * removeAircraft removes it, and one that still holds other sources keeps them,
    * with lastSource/lastReceivedAt and its dynamicDelays entry re-derived from the newest survivor.
    * What is stripped is kept apart for the files saved later and for an instant replay (`getRecordedTimelines`).
-   * Removals are announced to insets and listeners in one batch. Only live playback
-   * is touched: replay and imported timelines keep their recorded sources.
+   * Removals are announced to insets and listeners in one batch. During a buffer replay the timelines stay as they are:
+   * the drop, with who it takes and their VATSIM entries found now, is held for `releaseHeldUpdates`. An imported
+   * file's timelines keep their recorded sources, and the drop is ignored.
    */
   dropSourceObservations: (source, callsigns) => {
-    if (useReplayStore.getState().playbackMode !== 'live') return
-
-    const {
-      timelines,
-      recentlyRemoved,
-      lastKnownHeadings,
-      lastRenderedPositions,
-      dynamicDelays,
-      reconciliationStates,
-    } = get()
-    const findVatsimEntry = vatsimEntryLookup(source)
-
-    const updatedTimelines = new Map(timelines)
-    const updatedGraveyard = new Map(recentlyRemoved)
-    const updatedHeadings = new Map(lastKnownHeadings)
-    const updatedPositions = new Map(lastRenderedPositions)
-    const updatedDelays = new Map(dynamicDelays)
-    const updatedReconciliations = new Map(reconciliationStates)
-    const removedCallsigns: string[] = []
-    let changed = false
-
-    for (const callsign of callsigns ?? timelines.keys()) {
-      const timeline = updatedTimelines.get(callsign)
-      if (!timeline?.observations.some((observation) => observation.source === source)) continue
-      changed = true
-
-      const vatsimEntry = findVatsimEntry(callsign)
-      const stripped = withoutSource(timeline, source, vatsimEntry)
-      if (stripped) {
-        keepDroppedRun(timeline, source, Date.now())
-        const newest = stripped.observations[stripped.observations.length - 1]
-        updatedTimelines.set(callsign, stripped)
-        const lastDelay = dynamicDelays.get(callsign)
-        const delay = updateDynamicDelayState(lastDelay, stripped.observations, newest.receivedAt, {
-          callsign,
-          aircraftType: stripped.metadata.aircraftType,
-        })
-        const holdPoint = dropHoldPoint(timeline, source, vatsimEntry, {
-          displayTime: lastDelay?.lastDisplayTime,
-          position: lastDelay?.lastDrawnPosition,
-          heightAboveGround: lastDelay?.lastDrawnHeightM,
-        })
-        updatedDelays.set(callsign, {
-          ...delay,
-          dropHold: holdPoint ? { point: holdPoint, since: Date.now() } : undefined,
-        })
-        continue
-      }
-
-      const removedAt = Date.now()
-      const recorded = keepRemoved(timeline, removedAt, true)
-      forgetAircraftRest(callsign)
-      updatedTimelines.delete(callsign)
-      updatedGraveyard.set(callsign, { timeline: recorded, dynamicDelay: dynamicDelays.get(callsign), removedAt })
-      updatedHeadings.delete(callsign)
-      updatedPositions.delete(callsign)
-      updatedDelays.delete(callsign)
-      updatedReconciliations.delete(callsign)
-      removedCallsigns.push(callsign)
-    }
-
-    // A hub disconnect for an aircraft with no vNAS observations changes nothing;
-    // skip the store update so subscribers do not see fresh map identities.
-    if (!changed) return
-
-    set({
-      timelines: updatedTimelines,
-      recentlyRemoved: updatedGraveyard,
-      lastKnownHeadings: updatedHeadings,
-      lastRenderedPositions: updatedPositions,
-      dynamicDelays: updatedDelays,
-      reconciliationStates: updatedReconciliations,
-    })
-
-    announceRemovals(removedCallsigns)
+    const { playbackMode } = useReplayStore.getState()
+    if (playbackMode === 'imported') return
+    const drops = findDrops(source, callsigns)
+    if (playbackMode === 'replay') holdDrops(drops)
+    else announceRemovals(applyDrops(drops))
   },
 
   /**

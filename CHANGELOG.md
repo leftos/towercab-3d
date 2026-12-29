@@ -118,6 +118,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - vNAS aircraft that go around after skimming the runway are no longer drawn a few metres too low for the rest of the climb.
 - Stepping a replay back during a takeoff or landing no longer leaves the aircraft hanging at the height it had.
 - Traffic updates that arrive while you watch an instant replay are no longer lost, and insets and other devices keep moving meanwhile.
+- Aircraft that vNAS drops while you watch an instant replay no longer stand still for up to 30 seconds when you return to live.
 - Instant and saved replays keep the vNAS track of aircraft that vNAS dropped, as when a training room ends, and take them away where they left.
 - Arriving vNAS aircraft no longer flare about 4 feet too high or low when parked aircraft of their type report two different heights.
 - An aircraft first seen by vNAS low over the ground no longer teaches others of its type a wrong height for landing.
