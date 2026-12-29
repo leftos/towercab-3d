@@ -1,6 +1,6 @@
 # KSFO: what the models taught
 
-Standing in `scenery/KSFO/`: the control tower, the International Terminal, the superbay hangar and Terminal 1 with Boarding Areas B and C.
+Standing in `scenery/KSFO/`: the control tower, the International Terminal, the superbay hangar, Terminal 1 with Boarding Areas B and C, and the two United hangars, the large one and the arched pair.
 
 Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksfo.md); what holds for every model is in [the guide](README.md).
 
@@ -345,3 +345,197 @@ L\* and C\* at 22:00, night darkening off, then on. "Hall" is the International 
 - **Bays, counters and pavement are lit at night,** the pavement far under the photo's L\* 60 on purpose: the front stays the brightest thing there.
 - **Shop glass is at 0.40.**
 
+## United hangar
+
+The large maintenance hangar, built by `scripts/scenery/ksfo/united_hangar.py`: 3,208 triangles, 0.27 MB, 9 materials, 3 images. It is finished and installed: shape, images, tones and night, looked at in the app from the cab, the runways and the air. `--prove` builds known faults and shows that the gate named beside each one fails. The [brief](briefs/ksfo-united-hangars.md) has the numbers; the arched pair beside it is a model of its own.
+
+### Measuring the real hangar
+
+- **Read a joint in film and still with one script.** The brief had the front's joints up to 2.4 m too near the tower, which the author's own overlay did not show plainly. The same profile, run over the frame of 2:07, the one of 2:11 and a still from each camera, puts the still's joints within 0.1 m of where they were built and the film's within 0.3 m of each other.
+- **Two frames from different sides also check the depth.** A wrong plane would move the joints by 1.2 m a metre in the one frame and 0.5 in the other. They agree, so the leaves' planes from the lidar hold.
+- **Look along the lidar before you build a parapet across.** The brief gave the tips of the beam decks of their own. The returns run from the roof out over both tips without a step.
+- **How far the model lies from the lidar.** Half the returns lie within:
+
+| Part | Metres | Part | Metres |
+|---|---|---|---|
+| Roof outside the wedge | 0.04 | Beam's front | 0.07 |
+| Roof beside the beam, and tips | 0.04 | North-east wall | 0.05 |
+| Plant | 0.05 | Piers | 0.08 |
+| House's roof, which falls on purpose | 0.18 | Its side piece, the same | 0.41 |
+| Roof under the wedge | 0.68 | | |
+
+- **The films' beam is 0.2 to 0.5 m deeper than the model's,** at its foot, in all three frames. The lidar's 640 returns there win.
+- **Compare lines without a sun.** Blender's sun throws shadows that the app does not draw, and they double a line. The stills `P1_flat` to `P4_flat` are for that.
+
+### Building it
+
+- **Describe a stepped front as columns, and let the steps follow.** `FRONT`, `TOWER_END` and `FAR_END` list what stands under beam and fascia: from, to, plane, and how far the head comes down. `gaps` gives the open space before each column, and `exposed` compares two neighbours. Steps, jambs, heads and the bays' sides come out of that, for any order of the leaves.
+- **To close the doors toward the tower,** give `TOWER_END` the three leaves its comment names and `LEAF_LINES` a line for each; gates L5, L9 and L10 count the open state. `LAMP_LEVEL` is the light of all lamps.
+- **A dark sheet for an open door reads as painted from 300 m.** Set 7 m behind the fascia, it had no floor and no corner. The front's bay, 25 m deep, shows a strip of floor and a side wall in another light. `bay` builds it on any side from the same rules.
+- **Part all faces at a slanting edge at the same depths.** The opening's side turns, and where the wall beside it had a point in the middle of the floor's edge, the fill added a sliver: ten open edges. Edges along an axis do not do that.
+- **Put heads of neighbours into one slant where they nearly are.** At the brief's 25.4 m the middle leaf's head left a sliver 2 cm high; at 25.38 it lies in the first leaf's plane.
+- **Leave the roof out under every box on it.** As closed boxes standing in the roof, vents and plant left 20 level faces hidden close behind their walls. `cover` cuts the roof round them, and they belong to the hangar's one shape.
+- **Cut a sloping edge where its neighbour has a point,** also where the point lies on the line. The fill lost points on a slanting edge and left nine open edges.
+- **A look's name may carry a side:** `"wall_white|front"` is lit by the front's normal. `lit_as_told` takes the mark off again.
+
+### Dashes
+
+- **Upright faces draw them too.** The bay beside the pier ends 1.5 m behind the first door toward the tower. Its back wall and its floor are seen almost edge-on from the cab, and both would show through that door: an upright dark line of 78 pixels at 15 degrees and 18 at 60, and a level one near the ground. The brief's table of faces that could draw dashes had neither.
+- **Turn such a wall by more than the angle it is seen at.** The bays' back walls turn by 0.05 a metre where the cab sees them at 0.025. The floor rises by 0.035 a metre over its last 6 m, where the cab looks down by 0.028.
+- **A door hides the floor behind it.** The cab looks past the door's edge at 0.033 a metre, so beside it a strip of the opening's floor lay hidden, up to 0.8 m wide, and failed gate 3. The opening's side turns away from the door by 0.05 a metre, and nothing is hidden.
+- **Gate 3 has two halves.** The first is KOAK's measure of upward faces. The second copies the app's four samples to a pixel, for all faces. What the first names and the second clears stands in `DASHES_LEFT`.
+- **Sample a level edge at several heights in its pixel.** With three views the hangar without its wedge passed. With eight, an eighth of a pixel apart, it fails at 60 and 15 degrees, flattening on and off.
+- **What is left:** 6 pixels at 15 degrees at the edge of one vent and of one plant box, and 3 at 60 degrees at the foot of the first door, right of what the near arch hides. In the app no line or dash of theirs is to be seen in two stills 0.5 m apart, at 15 and 60 degrees, with terrain flattening on and off and the tower hidden.
+
+  Specks of a single pixel stand at 15 degrees over the left end of the dark line under the fascia and down the edge of the south pier. They keep their places when the camera moves.
+
+  The foot of the first door is seen since the arches stand before it. At 60 degrees two runs of 4 and 3 pixels there are 2 to 4 L\* darker, in the last row over the ground, alike in two stills 0.5 m apart; with flattening off there is none. It reads as the shade at the foot of the wall.
+
+### Seen in the app
+
+- **A stills plan's `hour` is standard time.** 10:00 on a day in September is hour 9. With hour 18.15 for a low sun the still came out at night. Let the page log the sun's bearing and height from `uniformState.sunDirectionWC` in every view.
+- **Two builds can be compared in one load of the app.** The `prepare` text of a view loads another GLB from `.tmp/routed/` through Vite's `/@fs/` address, with the installed model's matrix, shader and light, and hides the installed one. Four trial builds were looked at so, none of them installed. The installed file loaded that way looks the same but for its hue: compare tones and lines so, never colours.
+- **A trial in the page shows a pale paint too yellow, in sun as well.** The beam, whose paint did not change, read C\* 2.7 in the trial and 1.7 installed, L\* 71.3 in both. Roof and plant grey missed their ranges by 0.3 in the trial and were made a step less yellow. Installed, the roof reads C\* 1.1 where 3.4 stood in the trial: the first paint, `#D1CDC2`, would have done, at about 2 (worked out). Take 1 to 2 off a trial's C\*, or judge hue on the installed file only.
+- **Judge the dark lines in the app, not in Blender.** Blender darkens the doors under the fascia by itself, as the sky does not reach there; the app does not. The lines over the tower end's doors measured 1.44, 1.21 and 1.02 m in Blender and 1.19, 0.95 and 0.84 in the app, from the same build. The film has 1.30, 0.80 and 0.75. With the shade under the fascia at 0.90 over 0.8 m they are 1.14, 0.90 and 0.76.
+- **The steps between the front's doors were too dark in Blender only.** In the app the brief's tone of 0.55 takes 0.20 to 0.26 of the light in the view of 2:07 and 0.16 to 0.20 in that of 2:11, where the films have 0.22 to 0.34 and 0.05 to 0.13. The tone is now 0.65, between the two: 0.16 to 0.21 and 0.13 to 0.17. The joint in one plane is at 0.50: 0.07 to 0.11, in the films 0.07 to 0.13.
+- **Sheets 1 L\* apart show as stripes** on a wall this size, from 300 m and from the air. The real walls are plain. They are 0.4 L\* apart now.
+- **The sky takes yellow out of a pale paint.** From the cab the doors measured C\* 3.9 with 7.5 in the file and 5 with 9.1; the roof 1.9 with 5.4 and 3.4 with 7.6. More yellow alone made the roof olive. A base that leans to red a little cured the olive but read as beige from the air. The real roof is nearly neutral: at C\* 5 in the file it measures 1 at the films' hour and 2 at noon.
+- **White tops of parapets and vents reach L\* 80 on a June noon.** They have a tone of 0.94.
+- **The thin broken line between fascia and roof house is no dash:** it is the crest of the first ridge, one pixel high at 15 degrees, with vents before it.
+- **The ground meets the model.** The origin reads -30.33 m with flattening on and -29.52 with it off, as in the brief.
+- **What stays from the satellite picture:** the real shadow along the north-east side, and a thin white line along the foot of the front, the tower end and the far end, the edge of the real roof. No plate covers them.
+- **The paints, L\* and C\*,** all read from the installed file. Morning is 10:00 on 26 September, noon 14:00, film 15:39, low a sun 7 degrees high. The tower end is read from the cab at 15 degrees, the front from 160 m, the roof from the air:
+
+| Paint | Sun | Low sun | Shade | Night, darkening on; off |
+|---|---|---|---|---|
+| `wall_white`, tower end | 64, 2 in the morning; 56, 2 at noon | 34, 4, in shade | 44, 2 at the film's hour | 13, 2; 30, 1 |
+| `wall_white`, front | 63, 1 at noon; 73, 2 at the film's hour, from the air 71, 2 | 78, 2 | 39, 2 | 14, 3; 31, 3 |
+| `leaf_cream` | 61, 6 in the morning; 65, 6 from 300 m | 31, 3, in shade | 42, 3 | 13, 6; 27, 5 |
+| `roof_grey` | 62 to 63, 1 at the film's hour; 67, 2 at noon; 73, 2 on a June noon | 47 to 49, 1 | | |
+| `plant_grey` | 57, 1 at the film's hour; 49, 0 at noon; 51, 1 from the cab in the morning | | | |
+| First plant and its box, `wall_white` | 71, 2 at the film's hour; 62, 1 at noon; 64 from the cab in the morning | | | |
+| `foot_blue` | 36, 5 at noon; 44, 5 at the film's hour | 48, 4 | 18, 7 | 4, 3; 11, 4 |
+| Opening toward the tower, back wall | 12, 4 in the morning; its floor from 300 m 38, 2 | 5, 6 | | 2, 2; 3, 2 |
+| Bays, back wall | 11 to 15, 3 | 16, 3 | 6, 5 | 1, 1; 2, 1 |
+| Bays, floor | 38, 1 at the film's hour, from the air 33, 3; 40, 2 at noon | 29, 3 | 36 to 42, 1 | 5, 3; 11, 6 |
+
+- **The lamps at night** read L\* 35 to 42 from the cab at 15 degrees with darkening off, 28 to 34 with it on, and 63 from 160 m. The lit OSM windows around stand at 80 and more. Moved by 0.5 m, no lamp goes out.
+
+### Still open
+
+- **With night darkening off the doors toward the tower read L\* 27,** one under the brief's range.
+- **Not built:** both September frames after 2:07 show a faint upright line at u 12 to 13, likely where the last leaf ends before the pier.
+- **Look at the south pier in a newer film.** In the frame of 7 March 2026 the place where its side should show, x 976 to 988 and y 326 to 350, holds a dark pattern that runs on to its left like the houses behind. The lidar and both September frames have a solid white pier, and so has the model.
+
+### Ruled by the owner
+
+- **The doors toward the tower stand half open,** as in three of four dated views, and at night weak lamps burn before dark walls.
+
+### Ruled by the art review
+
+- **The roof is a nearly neutral pale grey,** C\* 1 to 3: beige from the air was wrong. It has 0.72 to 0.74 of the beam's light at the films' hour.
+- **The front may reach L\* 79 with the sun under 20 degrees.** The limit of 8 L\* over the map's walls stays.
+- **Compare with the lightest map wall that faces the same way,** not with the nearest. For the fronts it is the south-west side of the long cargo building, L\* 66 at the films' hour: the beam is 6 over it, the arches 4.
+- **The first plant and its box are white, the other plant neutral grey,** as in three film frames. In one blue-grey they stood as a lump on the white beam.
+
+### Beside the arches
+
+- **The pair keeps the brief's order from the cab:** the fascia is the lightest, L\* 64 at 10:00, then the near arch at 63 and the doors at 61. The near arch hides the lowest 12 m of the doors' left end.
+- **Pale tops need a tone under 0.95 at `#D9D8D1`,** and every repeated tone step on a long wall under half an L\*.
+
+## United arches
+
+Built by `scripts/scenery/ksfo/united_arches.py`: 8 materials and four images of 512 pixels. It is finished and installed, and was looked at in the app from the cab, the runways and the air. `--prove` builds known faults and shows that the gate named beside each one fails.
+
+### Measuring the real arches
+
+- **The model fits the lidar.** Half the returns lie within:
+
+| Part | Metres | Part | Metres |
+|---|---|---|---|
+| Both arches | 0.03 | Hoods, front and back | 0.04, 0.08 |
+| Gabled middle | 0.04 | Tail doors | 0.09 |
+| Strips, far and near | 0.04, 0.02 | Annex, shed | 0.01, 0.04 |
+| Boxes on the far strip | 0.10 | Hatch, plant | 0.10, 0.06 |
+
+- **The solved cameras hold at both ends of the pair.** With the visible edges drawn over the three frames, roof edges, hoods, gaps and the hoods behind lie on the picture. The same edges measured in film and still by one script differ by 0.6 m at most on P1, 0.9 on P2 and 1.3 on P3, near end and far. Two readings on P1 are no measure: at u 22 and over the grey panel the script took another edge. The panel itself follows below.
+- **Look along a pattern to its end.** The brief had the dark stripes run up to the crown. All three frames show them end 4 to 5 m before it, with a plain, darker band between. The contrast between stripe and gap, taken metre by metre along the arc, shows the place.
+- **The grey panel reads smaller in height and wider in the film:** its foot 0.3 to 0.4 m higher, its top 0.3 to 0.9 m lower, its width 13.4 m against 12.7 in the still. The lidar has its top at 14.35, so it stays as the brief has it.
+- **A thirteenth lamp stands on the hood of arch 2 behind,** at u 68.35, v 30.2, top 9.9: four returns, beside the eight of the lamp at v 31.7. The brief counts twelve, and twelve are built.
+- **Compare two paints on slopes that face the same way.** The middle's roof beside arch 2 at 11 m from its crown has the same light, so the ratio in the film is the ratio of the paints: 1.01 and 1.05, in the model 1.08.
+- **The near strip is about as light as the gables** in all three frames, 0.9 to 1.1 of them and 1.0 to 1.3 times the middle's roof. The model has both in one paint, as the brief asks: no paint here is both that light and matt.
+
+### Building it
+
+- **Make a box on a curved roof a part of the roof.** The hatch as a block of its own left the crown lying hidden under it, which the gate on hidden levels finds. Now the roof has a hole there and the box's sides start from the arc's own points.
+- **A low roof with gaps is easiest on a grid.** `deck` takes the lines along u and v and the cells to leave out, and puts a wall wherever a cell has no neighbour. Plant and boxes then stand in gaps, down to their own feet.
+- **Neither ends flush nor ends 3 cm in is right everywhere.** Two walls that face the same way in one plane flicker even when one runs only 3 cm past the other: each needs 2 cm of its own. Where a strip only touches the end of a hood, ending exactly there is right.
+- **A tone paler than the paint goes into the picture, not into the tone.** The pale lines are 1.12 of the sheet. The picture holds the sheet at 1 / 1.12 and the tone makes up for it, so nothing passes 1. What a tone then lacks goes into a lighter paint.
+- **Check a line's width times its strength against the photo.** Lines 0.40 m wide at 1.05 of the sheet held a tenth of what the photos show: 0.3 to 0.5 L\* along v, where film and NAIP have 3 to 6. At 1.40 m and 1.12 it is 2.7 to 3.0 from the air and 2.6 to 3.1 from the cab.
+- **Two patterns in one picture need tall halves.** With rows 8 pixels high the renderer mixes them once it has shrunk the picture 16 times, from about 300 m, and arch 1 would take on the stripes' tone. At 256 rows each they stay apart past 3 km (worked out, not seen in the app).
+- **One paint has one roughness.** Tops that need 0.90 wear `middle_white` in a tint: exact for the plant's grey, a little darker than the gables for the cream. The paint is as light as the hoods need, and the low roofs between the arches wear it in a warm tint.
+- **An edge that shall not show slants.** The roof stands 0.15 m past the gable. One face slants back to it over 0.40 m and is lit as the gable, and no rim shows.
+
+### Dashes
+
+- **From the cab none shows** in a copy of the app's sampling: 60 and 15 degrees, terrain flattening on and off, five places of the eye each. It finds only single pixels on the edges of the lamp posts. Gate 3 finds 17 faces at too small an angle all the same; they are named in `DASHES_LEFT`.
+- **From the runways one showed.** From 1 km before the front the strips lie edge-on behind the hoods' ends, and drew a dash 10 pixels long at 15 degrees. Rising by 0.012 per metre over their last 12 m they leave 2 pixels there, and at 60 degrees 4 instead of 6.
+- **Single pixels of the roofs stay possible along the front** where the arc runs lower than the hood. The roof is level along v, so nothing turns it away from both sides.
+- **The app's stills confirm it from the cab.** Two stills 0.5 m apart, the tower hidden, at 15 and 60 degrees, with flattening on and off, by day and at night: no line, no dash. The one-pixel strip over arch 1's crown behind the hatch is the roof's own outline.
+- **A post before a leaning roof needs the roof's light, not only its paint.** Four posts, 0.12 of a pixel wide at 60 degrees, drew a line 3 L\* dark that came and went as the eye moved. An upright face and a roof that leans to the sky part by 6 to 11 L\*, by another amount at every hour. In the arch's paint, lit in the arc's own direction at h 6, a post is at most 1.2 L\* off the roof at any hour.
+- **What is left of the posts:** below h 2.6 they stand before the upright wall and are paler than it, by 6 L\* at 15 degrees and up to 3.2 at 60, at noon and the films' hour; in the morning and at night by 1 at most. Their grey heads are one pixel at 60 degrees, and the one at v 12 is there in one still and not in the next.
+- **From 1 km before the front no dash can be seen, because the workshops hide the lower 8 m.** With the map's buildings sunk into the ground one single dark pixel shows on the leaves of arch 2, and a level line 17 pixels long, 2 L\* paler, on the box beside the middle.
+
+### Seen in the app
+
+- **The ground is as in the brief:** -30.46 m at the origin with flattening on, -30.21 with it off.
+- **To take the map's buildings out of a still, sink them.** The setting for 3D buildings did not hide them in a stills plan, and a hidden tileset never reports that it has loaded, so the script waits and then refuses. Its `modelMatrix` moved down by 60 m keeps it loading.
+- **Compare film and still by the same places, each through its own camera.** One list of places on hoods, gables and roof halves, read as light, gave three ratios that one trial then met:
+
+| Pair, films' hour | Films | Before | Now |
+|---|---|---|---|
+| Hood to the gable over it | 0.97 to 1.04 | 0.92 to 0.93 | 0.99 to 1.01 |
+| Arch 1, north-west to south-east half, views P1 and P2 | 0.63, 0.58 | 0.83, 0.75 | 0.72, 0.65 |
+| Large hangar's roof to its beam | 0.61 to 0.76 | 0.58 to 0.59 | 0.72 to 0.74 |
+
+- **Allow for the tone curve when a ratio is set.** It takes about 0.04 off the light of a pale paint in sun, so a paint has to change by a little less than the ratio asks.
+- **A white strip lies along the foot of the front,** from the satellite picture. It stays, as at the large hangar, and so does the real shadow behind.
+- **The paints, L\* and C\*,** all read from the installed file, with the light of the large hangar's table. Fronts from 120 m, roofs from the air:
+
+| Paint | Film's hour | Noon | Low sun | Shade | Night, darkening on; off |
+|---|---|---|---|---|---|
+| `arch_cream` | 70, 6 | 61, 5 | 75 to 76, 6 | 37, 2 | 14, 6; 30, 5 |
+| `arch_tan`, south-east half | 58, 10 | 64, 11 | 38, 6 | | 14, 10; 27, 11 |
+| `arch_tan`, north-west half | 47 to 50, 7 to 8 | 50, 8 | 41, 6 | | |
+| `arch_pale` | 61, 6 | 67, 6 | 41, 2 | | 14, 6; 28, 6 |
+| Hoods' tops | 69 to 70, 5 | 71 to 72, 5 | 59 to 60, 4 | | 15, 6; 33, 6 |
+| `middle_white`, low roofs | 64, 3 | 70, 4 | 44 to 49, 1 to 2 | | 14, 5; 31, 5 |
+| `panel_grey` | 61, 1 | 53, 1 | 66, 1 | 31, 3 | 9, 2; 23, 2 |
+
+- **On a June noon** the hoods' tops and the low roofs reach L\* 74, the lightest level surfaces here.
+- **The lamps** read L\* 39 to 45 from the cab at 15 degrees, night darkening off, and none goes out when the eye moves by 0.5 m.
+
+### Still open
+
+- **Two things are one line each.** `LAMP_GLOW` is the lamps' level; the owner chose it weak. The gaps between the leaves are the last entry of `FAR` and `NEAR`; no door of the arches faces the tower.
+- The shade under the hoods is about twice as deep in Blender's stills as in the film. The still adds the real shadow to the painted one; the app does not.
+
+### Ruled by the art review
+
+- **Arch 1's roof may be brown at night,** C\* to 11: 1.3 m of a sourced accent in sight, darker than what is beside it. A paint quiet at night would cost the tan by day.
+- **The low roofs are a warm pale grey,** C\* 3 to 5. In a neutral paint the sky made them blue.
+- **The cream fronts stay,** 4 L\* over the lightest map wall that faces their way, and may reach L\* 79 with the sun under 20 degrees.
+
+### Measured
+
+| Part | Triangles |
+|---|---|
+| Fronts | 832 |
+| Strips and their boxes | 644 |
+| Arches with the hatch | 584 |
+| Lamps | 512 |
+| Annex and shed | 160 |
+| Middle; plant | 48; 44 |
+| **Whole model** | **2,824** |
+
+The GLB is 0.25 MB. Building and measuring take about 6 s on the builder.

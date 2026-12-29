@@ -83,6 +83,34 @@
         "way/941702166",
         "way/1071760352"
       ]
+    },
+    {
+      "id": "united-arches",
+      "modelFile": "united-arches.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.634144,
+        "lon": -122.39343,
+        "height": 0,
+        "rotation": 156.8
+      },
+      "replaces": [
+        "way/155793241"
+      ]
+    },
+    {
+      "id": "united-hangar",
+      "modelFile": "united-hangar.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.636153,
+        "lon": -122.393676,
+        "height": 0,
+        "rotation": 156.8
+      },
+      "replaces": [
+        "way/23718611"
+      ]
     }
   ],
   "removes": [

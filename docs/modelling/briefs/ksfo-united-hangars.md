@@ -110,7 +110,7 @@ The look guide's rule: the edge of a hidden face shows through what hides it whi
 
 # Large hangar
 
-One closed shape for body, beam, tips, piers and leaves, with the two open bays as notches. House, plant, vents and lamps stand in it.
+One closed shape for body, beam, tips, piers and leaves, with the two open bays as notches. House, plant and vents belong to it, with the roof left out under them (run 1); only the lamps stand in it as shapes of their own.
 
 ## Roof
 
@@ -122,7 +122,7 @@ One closed shape for body, beam, tips, piers and leaves, with the two open bays 
 
 - Two very flat gables across the building, slopes of 0.04 and 0.05. Straight between the points; no smoothing.
 - **Dip behind the front, far gable only** (L): between u -113.5 and -22 the roof lies 0.78 m lower from v -45 to the front, and climbs back between v -45 and -39. It fades out between u -22 and -11.
-- **Decks of the tips** (L): h 32.9, level across, falling 0.13 inward along the parapets' feet.
+- **Decks of the tips** (L, measured again in run 1): no parapet stands between them and the roof. Behind the beam, up to v -47.3, the roof runs out over both tips: h 33.15 at u 102.4, 32.78 at 111, 33.17 at 124.0; 32.84 at -113.45, 32.88 at -125.5.
 
 | Edge | Outer face | Top, h | Basis |
 |---|---|---|---|
@@ -132,7 +132,7 @@ One closed shape for body, beam, tips, piers and leaves, with the two open bays 
 | Tips, back | v -46.7 | 35.10 | L |
 | North-east wall | v **50.90** | **35.15, or the roof plus 0.40 where that is higher:** 36.05 at u -62 | L |
 
-- **Parapets are 0.6 m thick,** tips' 0.5. In the films no other line shows on them: no coping, no gutter, no pale rim. **Give them none.** The pale strip along the north-east edge is the parapet's sunlit inner face.
+- **Parapets are 0.6 m thick,** the tips' too: a roof begins at least 0.6 m behind a wall's face. In the films no other line shows on them: no coping, no gutter, no pale rim. **Give them none.** The pale strip along the north-east edge is the parapet's sunlit inner face.
 - **Foot of the beam and of both fascias: h 26.00** (L, 640 and 208 returns within 0.1 m).
 
 **On the roof**
@@ -142,6 +142,7 @@ One closed shape for body, beam, tips, piers and leaves, with the two open bays 
 | **Roof house** | -2.3 to 16.95 | -31.4 to 50.9 | **38.60** at the tower side, falling 0.018 per metre to 38.25 | L, but for the fall: the real roof is within 0.3 m |
 | Its side piece | -13.9 to -2.3 | 33.7 to 43.0 | 38.20 | L, lowered 0.3 with the house |
 | Its three windows, side toward the tower | 16.95 | **-30.5 to -27.2; -25.2 to -21.6; -19.0 to -17.1** | h 36.5 to 37.6 | M in March 2026, 1 m; September 2026 agrees within 2 m |
+| Its two windows, side toward the front | **0.9 to 2.9; 5.1 to 6.0** | -31.4 | h 36.0 to 37.2 | M in three frames, 0.7 m |
 | Plant 1, with a tail | -9.4 to -1.5; -9.4 to -6.7 | -44.7 to -38.6; -47.2 to -44.7 | 36.25 | L |
 | Box on it | -5.5 to -3.4 | -44.3 to -42.4 | **39.10** | L |
 | Plant 2 | -0.3 to 4.5 | -38.7 to -34.8 | 35.95 | L |
@@ -155,19 +156,21 @@ Tops of plant and vents fall 0.05 m away from the tower. Everything standing on 
 
 ## Tower end
 
-Closed, as decided. Everything under the fascia stands behind it, in three planes: that step is what draws the line.
+**Half open,** by the owner's choice: as on 26 September 2026, the last leaf has slid before the first and the doorway behind stands open. Everything under the fascia stands behind it: that step is what draws the line.
 
 | Part | v | Face at u | Basis |
 |---|---|---|---|
 | Pier of the beam, side view | -50.6 to -47.9 | runs out to 122.7 | L |
-| **Leaf A** | **-47.9 to -6.3** | **112.8** | plane L; joint M, 1 m |
-| **Leaf B** | **-6.3 to 21.3** | **113.6** | joint M, 1 m; plane between the other two, I |
-| **Leaf C** | **21.3 to 49.8** | **114.35** | plane L; joints M, 1 m |
+| **Leaf A** | **-47.9 to -34.5** in sight | **112.8** | plane L |
+| **Leaf C,** before it | **-34.5 to -6.3** | **114.35** | plane L; edges M, 1 m |
+| **Opening** | **-6.3 to 49.8** | notch, back wall at **89.4** | edges M, 1 m; depth S |
 | End of the north-east wall | 49.8 to 50.9 | 114.90 | M |
 
 - **No closed pier at the right end.** What looks like one in the film of March 2026 is the long north-east wall, seen on the slant. The dossier had this wrong.
-- **Head:** from the fascia's foot one slanting dark face runs back and down to each leaf: to h 25.0 on A, 25.4 on B, 25.7 on C. That is the dark line, 1.0, 0.6 and 0.3 m thick (M). No level underside.
-- **Joints** at -6.3 and 21.3, and the leaf's end at 49.8: flush line 0.35 m wide, the leaf's paint at tone 0.80. The steps between the planes are lit as the leaves are (their normals point along +u, with a twentieth of their own direction), tone 0.60.
+- **Head:** from the fascia's foot one slanting dark face runs back and down to each leaf: to h 25.0 on A, 25.7 on C. That is the dark line, 1.0 and 0.3 m thick (M). No level underside before a leaf.
+- **Joints** at the ends of A and C: flush line 0.35 m wide, the leaf's paint at tone 0.80. The step between the planes is lit as the leaves are (its normal points along +u, with a twentieth of its own direction), tone 0.60.
+- **The opening is a notch like the bays of the front,** 25 m deep, with their floor, ceiling and dark walls. As a flat dark sheet 7 m behind the fascia it read as painted from 300 m. Its floor begins flush with leaf C. Its side at v -6.3 turns away from the leaf by 0.05 a metre: straight in, a strip of the floor lay hidden behind the leaf and drew dashes from the cab.
+- **Closed,** as on 7 March 2026: A -47.9 to -6.3 at u 112.8, a leaf B -6.3 to 21.3 at 113.6, C 21.3 to 49.8 at 114.35, heads down to 25.0, 25.4 and 25.7.
 - Leaves reach the ground and run on as the skirt. No foot band here: no picture shows one on this side.
 
 ## Front
@@ -176,21 +179,21 @@ Closed, as decided. Everything under the fascia stands behind it, in three plane
 |---|---|---|---|
 | -124.3 to -112.0 | **Pier** | -50.60 | L |
 | **-112.0 to -49.4** | **Open bay 1** | notch, below | right edge M, 0.5 m, in three frames |
-| -49.4 to -36.0 | Leaf 1, flush with the piers | -50.55 | joints M, 0.5 m; planes L |
-| -36.0 to -26.2 | Leaf 2 | -49.80 | the same |
-| -26.2 to -15.9 | Leaf 3 | -49.10 | the same |
-| -15.9 to -5.6 | Leaf 4 | -48.40 | the same |
-| -5.6 to 15.7 | Leaves 5 and 6, joint at 4.9 | -47.45 | the same |
+| -49.4 to -36.2 | Leaf 1, flush with the piers | -50.55 | joints M, 0.3 m, read again in run 1 in P1 and P2; planes L |
+| -36.2 to -26.9 | Leaf 2 | -49.80 | the same |
+| -26.9 to -17.6 | Leaf 3 | -49.10 | the same |
+| -17.6 to -8.0 | Leaf 4 | -48.40 | the same |
+| -8.0 to 15.7 | Leaves 5 and 6, joint at 2.9 | -47.45 | the same |
 | 15.7 to 26.6 | **Pier** | -50.60 | L |
 | **26.6 to 111.3** | **Open bay 2** | notch | L |
 | 111.3 to 122.7 | **Pier** | -50.60 | L |
 
 - The state is that of 26 September 2026, the newest view. **Piers are 2.7 m deep** where they stand free, under the tips (L). The tips' undersides are level at h 26.00; no wall stands before them.
 - **Heads** as at the tower end: down by 0.3, 0.5, 0.7, 0.9 and 1.0 m from the first leaf to the last (S).
-- **Steps between leaves:** upright faces lit by the front's own normal, `wall_white` at tone 0.55. Joint lines 0.25 m wide at tone 0.80.
+- **Steps between leaves:** upright faces lit by the front's own normal, `wall_white` at tone 0.65 (run 2: between the two films). Joint lines 0.25 m wide at tone 0.80, the one at u 2.9, which has no step, at 0.50.
 - **Foot band:** grey-blue, h 0 to **2.25,** on the three piers, their sides, and the closed leaves. The lidar has a small ledge all along at h 2.27; two films show the colour from the ground to 2.0 to 2.4 (M). **Nowhere else:** not on the ends, not on the north-east wall.
 
-**The open bays** are notches **25 m deep,** to v -25.5, as wide as the opening, no wider.
+**The open bays** are notches **25 m deep,** to v -25.5, as wide as the opening, no wider. Their back walls turn away from the tower by 0.05 a metre, about u -80 and 70, and the floors rise by 0.21 over their last 6 m toward the tower: edge-on, both drew dashes through leaf A (run 1).
 
 | Part | Build | Basis |
 |---|---|---|
@@ -226,6 +229,7 @@ The two arches mirror each other about u 0; the doors do not. Each end is alike 
 | Shed before | u 3.8 to 11.4, v -37.2 to -30.8 | 4.60 at the wall, 3.00 outside | L |
 
 - **28 pieces for an arc:** the middle of a piece lies within 0.02 m of the circle. Smooth shaded, hard at the gables.
+- **The strips rise toward both ends,** 0.012 per metre from |v| 18.4 on, so 0.14 m over the lidar at the fronts: level, they drew dashes through the front from 1 km.
 - **No ribs in the shape.** The lidar has none over 0.1 m. What shows as ribs in pictures is colour: see "Images".
 - **No rim.** In four frames the gable's cream reaches the roof's edge with no line between. Give the edge none.
 
@@ -256,22 +260,22 @@ The two arches mirror each other about u 0; the doors do not. Each end is alike 
 
 # Materials
 
-All opaque and single-sided, metallic 0, reflection 1. No tone passes 1. Contact darkening as in the look guide's section 8, by `ground_shade`; under fascias, hoods and beam 0.80, fading out in 1.5 m.
+All opaque and single-sided, metallic 0, reflection 1. No tone passes 1. Contact darkening as in the look guide's section 8, by `ground_shade`; under fascias, hoods and beam 0.80, fading out in 1.5 m; on the leaves of the tower end 0.90 and 0.8 m, so that the dark lines keep the film's thickness (run 2).
 
 | Material | On | Base colour | L\*, C\* in the file | Roughness |
 |---|---|---|---|---|
-| `wall_white` | Large: beam, fascias, parapets, piers, front leaves, house, vents | `#D9D8D1` | 86, 3.7 | 0.60 |
-| `leaf_cream` | Large: leaves of the tower end, far end, north-east wall | `#D2CEC0` | 83, 7.5 | 0.65 |
-| `roof_grey` | Large: roof at tone 0.92; strip between the house and u 30 at 1.0 | `#BDBBB1` | 76, 5.4 | 0.90 |
-| `foot_blue` | Large: foot band | `#7F838A` | 55, 4.3 | 0.60 |
+| `wall_white` | Large: beam, fascias, parapets, piers, front leaves, house, vents, first plant and its box | `#D9D8D1` | 86, 3.7 | 0.60 |
+| `leaf_cream` | Large: leaves of the tower end, far end, north-east wall | `#D3CEBD` | 83, 9.1 | 0.65 |
+| `roof_grey` | Large: roof at tone 0.92; strip between the house and u 30 at 1.0 | `#D1CDC4` | 82, 5.0 | 0.90 |
+| `foot_blue` | Large: foot band | `#808389` | 55, 3.6 | 0.60 |
 | `hangar_floor` | Large: floors of the bays | `#77756A` | 49, 6.5 | 0.90 |
-| `plant_grey` | Large: plant. Arches: plant, hatch at tone 0.6, lamp arms and posts | `#A9ACAC` | 70, 1.1 | 0.60; tops 0.90 |
+| `plant_grey` | Large: plant but the first. Arches: plant, hatch at tone 0.6. Both: lamp heads and arms | `#ADACA8` | 70, 2.2 | 0.60; tops 0.90 |
 | `arch_cream` | Arches: gables, hoods, leaves, walls, annex, shed | `#D6D3C4` | 84, 8.0 | 0.65; tops 0.90 |
-| `arch_tan` | Roof of arch 1: south-east half tone 0.95, north-west half 0.81 | `#BFB69C` | 74, 14.4 | 0.90 |
-| `arch_pale` | Roof of arch 2, tone 0.95 | `#C4C1B0` | 78, 9.1 | 0.90 |
-| `middle_white` | Roofs of the gabled middle, strips, annex, shed | `#C7C6BF` | 80, 3.7 | 0.90 |
-| `panel_grey` | Tail door of arch 2, front | `#B4B6B4` | 74, 1.3 | 0.60 |
-| `dark_gap` | Heads, gaps, bays, house windows | `#3A3C3E` | 25, 1.6 | 0.90 |
+| `arch_tan` | Roof of arch 1: south-east half tone 0.87, north-west half 0.632; the posts beside it | `#C7BDA2` | 77, 15.0 | 0.90 |
+| `arch_pale` | Roof of arch 2, tone 0.87; the posts beside it | `#CCC9B7` | 81, 9.6 | 0.90 |
+| `middle_white` | Tops of the hoods; the low roofs (gabled middle, strips, annex, shed) in the tint (1.0, 0.963, 0.896) | `#CDCCC5` | 82, 3.7 | 0.90 |
+| `panel_grey` | Tail door of arch 2, front | `#B7B7B2` | 74, 2.7 | 0.60 |
+| `dark_gap` | Heads, gaps, bays, house windows | `#3A3C3E`; large hangar `#3B3C3D` | 25, 1.6; 0.8 | 0.90 |
 | `lamp_lens` | Lenses only | `#6F7376` | | 0.40 |
 
 Nine materials for the large hangar, eight for the arches.
@@ -284,7 +288,7 @@ Nine materials for the large hangar, eight for the arches.
 | Roof to beam, turned to one light | 0.73 | 0.74 |
 | Arch 1 to beam, south-east half | 0.75; C\* 11 to 12 | 0.69; tan by source, so it may pass C\* 8 |
 | Arch 2 to arch 1, south-east halves | 1.11 and 1.16 in NAIP, the second overexposed; 1.09 in the clipped film | 1.13 |
-| Arch 1, north-west to south-east half, turned to one light | 0.85 | 0.85 |
+| Arch 1, north-west to south-east half | 0.85 turned to one light; 0.58 to 0.66 in the films as they are lit | 0.73, which gives 0.64 to 0.71 in the app (run 4) |
 | Foot band to the white over it | 0.31 to 0.44, C\* 0 to 2, a trace of blue | 0.34 |
 | Bay floor to beam, turned to one light | 0.31 or less | 0.26 |
 
@@ -292,17 +296,17 @@ Nine materials for the large hangar, eight for the arches.
 
 | Surface | In sun, L\* | C\* | In shade, L\* | At night, darkening on; off, L\* |
 |---|---|---|---|---|
-| `wall_white` | 62 to 72 | under 5 | 36 to 47 | 11 to 17; 30 to 37 |
+| `wall_white` | 62 to 72; to 79 with the sun under 20 degrees | under 5 | 36 to 47 | 11 to 17; 30 to 37 |
 | `leaf_cream` | 3 to 6 under the fascia beside it | 5 to 9 | 33 to 45 | 10 to 16; 28 to 36 |
-| `roof_grey` | 54 to 67 | 3 to 7 | 30 to 44 | 9 to 16; 27 to 37 |
+| `roof_grey` | 54 to 70; on a June noon to 76 | 1 to 3; on a June noon to 4 | 30 to 44 | 9 to 16; 27 to 37 |
 | `foot_blue` | 36 to 47 | under 7 | 12 to 24 | 5 to 11 |
-| `arch_cream` | 62 to 71 | 5 to 10 | 35 to 46 | 11 to 17; 30 to 37 |
-| `arch_tan` | 52 to 66 | 10 to 17 | 28 to 42 | 9 to 16; C\* under 7 |
+| `arch_cream` | 62 to 71; to 79 with the sun under 20 degrees | 5 to 10 | 35 to 46 | 11 to 17; 30 to 37 |
+| `arch_tan` | 52 to 66; north-west half 45 to 52 | 10 to 17 | 28 to 42 | 9 to 16; C\* to 11 |
 | `arch_pale` | 55 to 68 | 6 to 11 | 31 to 44 | 10 to 17 |
 | Bays, back wall; floor | under 20 in shade, 30 in sun; 25 to 42 | under 5; under 8 | | under 6; under 12 |
 
-- **No level surface over L\* 80 at any hour.** No sunlit wall more than 8 L\* over the lightest sunlit OSM wall that faces the same way.
-- **A pale wall stays under C\* 7 at night from the cab.** `leaf_cream` and `arch_tan` are the ones to watch.
+- **No level surface over L\* 80 at any hour.** No sunlit wall more than 8 L\* over the lightest sunlit OSM wall that faces the same way: for the fronts, the south-west side of the long cargo building.
+- **A pale wall stays under C\* 7 at night from the cab.** `leaf_cream` is the one to watch. The exception is arch 1's roof, a small piece of a sourced accent: 1.3 m of it shows over arch 2, darker than what is beside it.
 - **The order counts more than the values:** fascia over leaves, arch 2 over arch 1, roof under fascia. Change only the base that misses, once.
 - **When each side is lit,** on 26 September: the tower end (it faces 156.8) from the morning until about 16:30, best at 10:00 to 14:00; the front (246.8) from noon until dusk. Judge the tower end at 10:00 and the front at the films' hour.
 
@@ -312,17 +316,17 @@ All drawn by the script; no photo is used, not even as a pattern.
 
 | Image | Size | For | Holds |
 |---|---|---|---|
-| Sheets, colour | 512 by 512 | `wall_white`, `leaf_cream`, `arch_cream` | 4.8 m, four upright sheets 1.2 m wide, at most 1 L\* apart; joint 0.04 m wide at 0.94 (S). Wraps both ways |
+| Sheets, colour | 512 by 512 | `wall_white`, `leaf_cream`, `arch_cream` | 4.8 m, four upright sheets 1.2 m wide, at most 0.4 L\* apart: at 1 they showed as stripes on both buildings; joint 0.04 m wide at 0.94 (S). Wraps both ways |
 | Sheets, relief | 512 by 512 | the same three | The same joints, strength 0.15 |
 | Roof, colour | 512 by 512 | `roof_grey`, `middle_white` | 9.6 m, soft clouds of 0.5 to 3 m, at most 2 L\* apart (N) |
-| Bands of the arches | 512 by 16 | `arch_tan`, `arch_pale` | One step of 5.40 m along v, below |
+| Bands of the arches | 512 by 512 | `arch_tan`, `arch_pale` | One step of 5.40 m along v, below |
 
 - **The relief is never alone.** Relief without the joint in the colour vanishes in shade.
-- **Bands of the arches:** each row of pixels is one kind; the texture place runs along v only and is held on the middle of its row, so nothing mixes and no tangent is needed. Use two files or one with rows 8 pixels high.
-  - **Plain with a thin pale line,** 0.40 m wide, 1.05 of the sheet: both halves of arch 1, the south-east half of arch 2 (N, both years). Lines at v -29.3 + 5.40 k, k 0 to 11.
-  - **Striped, the north-west half of arch 2:** dark bands 2.8 m wide, middles at v -26.6 + 5.40 k, k 0 to 10, tone **0.55,** edges soft over 0.3 m (M, two frames 7 s apart, 0.3 m). It is new since NAIP 2024.
+- **Bands of the arches:** each row of pixels is one kind; the texture place runs along v only and is held on the middle of its row, so nothing mixes and no tangent is needed. One file in two halves of 256 rows: rows 8 pixels high mix as soon as the renderer has shrunk the picture 16 times, which is from about 300 m at 60 degrees.
+  - **Plain with a pale line,** 1.40 m wide, 1.12 of the sheet: both halves of arch 1, the south-east half of arch 2 (N, both years). Lines at v -29.3 + 5.40 k, k 0 to 11.
+  - **Striped, the north-west half of arch 2:** dark bands 2.8 m wide, middles at v -26.6 + 5.40 k, k 0 to 10, tone **0.55,** edges soft over 0.3 m (M, two frames 7 s apart, 0.3 m). They end **4.3 m before the crown;** from there to it lies a plain band at tone 0.75 (M, three frames). It is new since NAIP 2024.
 - **How dark the stripes are is not settled:** the frame at 2:18 has them at 0.18 of the pale ones, the one at 2:11 at 0.85, in the same sun. 0.55 is chosen. The cab does not see them.
-- **Crown line,** 0.5 m wide on both arches, flush, tone 1.0 (L, N, M).
+- **Crown line,** 0.5 m wide on both arches, flush, tone 0.916 on the picture's pale line (L, N, M).
 - **Streaks on the large roof** (N): tone 0.96 over u -75 to -45, v 15 to 50, and in a band 1 m wide along the ridge at 68.5, soft over 3 m.
 
 # Night
@@ -333,12 +337,12 @@ All drawn by the script; no photo is used, not even as a pattern.
 |---|---|---|
 | **17 along the beam** | u -93.4, -80.3, -67.4, -53.9, -41.2, -28.1, -15.2, -2.1, 10.7, 24.0, 37.1, 50.3, 63.1, 76.3, 89.2, 102.2 and -114.9; v -51.4 to -51.9; tops h 35.75, the last 36.1 | L |
 | **5 along the tower end** | v -3.7, 8.0, 23.7, 37.3, 48.6; u 115.05 to 115.6; tops 35.8 | L |
-| 8 on the ends of the arches' hoods | front u -67.9, -9.3, 9.2, 68.0, v -32.4; back u -62.3, -15.0, v 32.6, and 68.3, v 31.6; one more at u 68.4, v -30.4; tops h 10.1 | L |
+| 8 on the ends of the arches' hoods | front u -67.9, -9.3, 9.2, 68.0, v -32.4; back u -62.3, -15.0, v 32.4, and 68.3, v 31.6; one more at u 68.4, v -30.4; tops h 10.1, but 9.45 at v 31.6 | L |
 | 4 beside the arches | u -69.0 and 69.2, v 12.0 and -12.0; tops h 9.4 | L |
 
-**Proposed to the owner, and built meanwhile:** these lamps burn weakly, all else is dark.
+**Decided by the owner:** these lamps burn weakly, all else is dark.
 
-- **Head:** a box 0.8 m wide, 0.5 deep, 0.3 high, `plant_grey`, on an arm 0.15 m thick that ends 0.3 m inside the parapet or hood. The four beside the arches stand on posts 0.15 m thick from the ground.
+- **Head:** a box 0.8 m wide, 0.5 deep, 0.3 high, `plant_grey`, on an arm 0.15 m thick that ends 0.3 m inside the parapet or hood. The four beside the arches stand on posts 0.15 m thick from the ground, in the arch's own paint and lit as its roof.
 - **Lens:** the outward face, 0.7 by 0.25 m, and the underside, `lamp_lens`, glow **(0.32, 0.34, 0.36),** steady. The tops fall outward by 0.05 m.
 - **No light painted on the walls or the ground,** no lit bay, no lit window, no red lamp, no material named `obstruction_light`.
 - **What the owner then sees:** beside the Superbay hangar, whose wall is lit, two dark shapes at L\* 10 to 17 with a dotted line of faint points under the roof. From the cab at 60 degrees a lens is a quarter of a pixel, so the five of the tower end hardly show.
@@ -426,7 +430,7 @@ Solved on lidar corners at the building's near and far end, five to fifteen each
 | Still | Camera | Judged on |
 |---|---|---|
 | **1. From the cab** | Eye 2413.1, -82.9, 64.0, aimed at 115, -20, 15; 60 and 15 degrees; both models | The order under "What a controller and a pilot see". **The main view** |
-| **2. Tower end over P4** | P4, crop 960 to 1380 by 280 to 375 | Fascia, dark line in three thicknesses, joints, house, windows, the north-east wall beyond the corner |
+| **2. Tower end over P4,** whose film has the doors closed | P4, crop 960 to 1380 by 280 to 375 | Fascia, dark line over the leaves, house, windows, the north-east wall beyond the corner |
 | **3. Both over P2** | P2, crop 500 to 1340 by 180 to 380 | Piers, bays, leaf joints, house and plant, both arches, hoods, tail doors |
 | **4. Large over P3** | P3, crop 1180 to 1920 by 220 to 420 | Far end, house and side piece, tips, stripes of arch 2 |
 | **5. Both over P1** | P1, crop 170 to 860 by 60 to 310 | Beam and pier at the south corner, arches, middle, foot band |
@@ -438,7 +442,7 @@ Solved on lidar corners at the building's near and far end, five to fifteen each
 | 11. Arches, back | Arches' frame: eye -20, 150, 14, aimed at 0, 30, 7; 60 degrees | Tail doors, annex |
 | 12. Plan | Straight down, 450 m wide, at u 80, v -20 | [NAIP](https://planetarycomputer.microsoft.com/dataset/naip) 2024 and 2022. The large hangar's roof lies about 11 m toward +v and 5 m toward +u there, the arches' about 3 m toward +v |
 
-**Light,** worked out for 26 September: 10:00, sun on bearing 122 at 33 degrees; 14:00, bearing 203 at 48; the films' hour, bearing 232 at 36.5, from the edge of the sun in the bays; low sun, bearing 259 at 11; night without a sun. Take 1 in all of them, 2 at 10:00, 3 to 5 at the films' hour, 7 and 10 at 14:00, 7 and 10 also at night, the rest at 10:00.
+**Light,** worked out for 26 September: 10:00, sun on bearing 122 at 33 degrees; 14:00, bearing 203 at 48; the films' hour, bearing 232 at 36.5, from the edge of the sun in the bays; low sun, bearing 259 at 11; night without a sun. **A stills plan's `hour` is standard time:** 10:00 is hour 9, 14:00 is 13, the films' hour 14.65. Take 1 in all of them, 2 at 10:00, 3 to 5 at the films' hour, 7 and 10 at 14:00, 7 and 10 also at night, the rest at 10:00.
 
 **For the owner, from the app:** 1 at 10:00, at dusk and at night, both widths; 3 beside its photo; 5; 7 by day and at night; 10.
 
@@ -461,12 +465,12 @@ On the GLB read back from disk, beside `measure.standard` and `hidden_levels`. "
 - **L2. Rays down at v 5:** u -100, -62, -40: 34.09, 35.65, 34.77. u 44, 68.5, 90: 33.62, 34.80, 33.75. **u 102.4 and 108: 33.15 and 33.49.** At u -62: v -48 gives 34.87, v -42 gives 35.26.
 - **L3.** Rays down on the house at u 16, 7, -1.5, v 0: 38.58, 38.42, 38.27. On plant 1, 3 and 5: 36.25, 37.10, 36.80, each within 0.06.
 - **L4.** Every parapet's top face falls inward by 10 degrees or more. At the north-east edge the top is 36.05 at u -62 and 35.15 at u 90.
-- **L5. Tower end,** rays along -u from u 135 at h 15: v -30, 10, 40: **112.8, 113.6, 114.35**, on `leaf_cream`. At h 30, v -40, 0, 45: 114.90, on `wall_white`. At h 25.5: `dark_gap` at v -30, `leaf_cream` at v 40.
+- **L5. Tower end,** rays along -u from u 135 at h 15: v -40, -30, -10: **112.8, 114.35, 114.35**, on `leaf_cream`; **v 0, 10, 40: 89.4**, on `dark_gap`. At h 30, v -40, 0, 45: 114.90, on `wall_white`. At h 25.5: `dark_gap` at v -40 and 10, `leaf_cream` at v -30.
 - **L6. Far end,** rays along +u from u -135: h 15, v 0: -113.10; h 30: -114.05. **North-east,** rays along -v from v 70 at h 10 and 30, u -90, 0, 90: 50.90.
 - **L7. Front,** rays along +v from v -60 at h 15: u -118, 21, 117: -50.60; -42: -50.55; -31: -49.80; -21: -49.10; -10: -48.40; 0 and 10: -47.45; **-80 and 70: -25.5**, on `dark_gap`. At h 30 all of them, and u -125 and 124: -51.00.
 - **L8. Foot band:** rays at h 1.2 meet `foot_blue` at u -118, -42, -10, 21, 117; at h 2.6 `wall_white`. From both ends and from the north-east at h 1.2 none meets `foot_blue`.
-- **L9.** Floors: rays down from h 10 at u -80 and 70, v -30: 0.30, `hangar_floor`. Rays up from h 10 at v -46 and -26: the ceiling at 26.1 and 28.1, within 0.1.
-- **L10.** Leaf steps, heads and jambs are lit as the front they stand in. Counts: 3 windows, 15 vents, 22 lamps, 2 bays, 9 leaves.
+- **L9.** Floors: rays down from h 10 at u -80 and 70, v -30: 0.30, `hangar_floor`. Rays up from h 10 at v -46 and -26: the ceiling at 26.1 and 28.1, within 0.1. Toward the tower, at v 20: floor 0.30 at u 100, ceiling 26.09 at u 110 and 27.99 at u 91.
+- **L10.** Leaf steps, heads and jambs are lit as the front they stand in. Counts: 3 windows toward the tower and 2 toward the front, 15 vents, 22 lamps, 2 bays, 1 opening toward the tower, 8 leaves.
 
 **Arches**
 
@@ -484,7 +488,8 @@ On the GLB read back from disk, beside `measure.standard` and `hidden_levels`. "
 | Break | Fails |
 |---|---|
 | **The wedge left out:** roof rises from u 68.5 straight down to the parapet's foot | 3 and L2 |
-| **All leaves of the tower end in one plane** | L5 |
+| **The opening toward the tower closed by a leaf** | L5 and L10 |
+| Both leaves of the tower end in one plane | L5 |
 | **Foot band carried round the ends** | L8 |
 | Bays closed by leaves | L7 |
 | Leaf steps lit from their own side | L10 |
@@ -513,7 +518,7 @@ Gates, after runs 2 and 4:
 1. **Ground at both origins** within 0.12 m of the bold figures, flattening on and off, from the cab at 15 degrees. A larger miss is reported before any height is changed.
 2. **Order:** the cab at 60 and 15 degrees at 10:00, 14:00, with the sun under 10 degrees, and at night with darkening off and on; then 300 m and 1 km on bearings 157 and 247, 3 km on 157 from 90 m up; then straight down with the models off and on; then flattening off, cab and one close view.
 3. **No line, dash or crawl** on the tower end's fascia, its doors, the beam or the arches' skin, from the cab at 60 and 15 degrees, two stills 0.5 m apart with the tower hidden, flattening on and off. **The fascia first:** it is where the roof behind it would show.
-4. The three-step dark line under the fascia reads from the cab at 15 degrees, and at 60 the block's outline comes first.
+4. The dark line over the two leaves and the open doorway read from the cab at 15 degrees, and at 60 the block's outline comes first.
 5. The ranges under "Targets in the app". The roof and the arches' crowns in low sun first.
 6. Neither OSM slab shows. The three neighbours stand.
 7. **Ground line all round:** no gap, nothing floating, no buried door. The satellite picture holds the real shadow along the north-east side and the real roof beside the front. They stay: report a pale strip with a still, add no plate.
@@ -531,7 +536,7 @@ Gates, after runs 2 and 4:
 | Zero height at each apron, not the dossier's zero | No height in the manifest, ground darkening where the ground is |
 | Wedge behind the tower end's parapet | 11.9 m long, up to 1.2 m over the real roof |
 | House's roof falls away from the tower | Up to 0.3 m off the lidar |
-| Plane of leaf B | Halfway between A and C |
+| Opening toward the tower | A notch 25 m deep, as the front's bays |
 | Front as on 26 September 2026: both bays open, five leaf planes closed between them | The newest view |
 | Bays 25 m deep, dark, empty, with a floor | |
 | Leaf ends at the bays' jambs | Left out |
@@ -547,11 +552,11 @@ Gates, after runs 2 and 4:
 
 # Questions for the owner
 
-Built as recommended until the owner says otherwise.
+Both are answered by the owner, on 28 December 2026.
 
-| Question | Recommended, and built | Otherwise |
+| Question | The owner's answer, and built | Not taken |
 |---|---|---|
-| **Doors toward the tower.** They stood open by half in three of the four dated views: autumn 2023, 22 May 2026 and 26 September 2026; closed on 7 March 2026 | **Closed,** as decided so far: calm, and nothing dark in the controller's main view | Half open: a black field from v -6.3 to 49.8, 41 by 19 pixels at 60 degrees. Leaf C slides before leaf A, u 114.35, v -34.5 to -6.3 |
+| **Doors toward the tower.** They stood open by half in three of the four dated views: autumn 2023, 22 May 2026 and 26 September 2026; closed on 7 March 2026 | **Half open:** a dark field from v -6.3 to 49.8, 41 by 19 pixels at 60 degrees | Closed |
 | **Night.** No picture exists; the lidar proves the lamps | **Weak lamps,** walls dark | All dark; or the fascia and beam washed by the lamps, as on the Superbay hangar's wall |
 
 # UNCONFIRMED, and what is built meanwhile
@@ -559,7 +564,7 @@ Built as recommended until the owner says otherwise.
 | Item | Build |
 |---|---|
 | Anything changed outside since 26 September 2026 | As described; look for a newer dated view before release |
-| Night, both hangars | Weak lamps |
+| Night, both hangars | Weak lamps, the owner's choice |
 | Joints and doors of the far end | None |
 | Backs of the arches: colours, door state | Closed, cream |
 | What the stripes on arch 2 are; a coat half laid would be gone in a year | Striped |

@@ -1024,13 +1024,13 @@ L.
 | Part | Plan, u and v | Height |
 |---|---|---|
 | **Body** | u -114.2 to 115.0, v -51.2 to 51.1: **229 by 102 m** | |
-| Front beam, longer than the body | u -126 to 124.5, v -51.0 to -46.7 | parapet **35.4 m**, underside 26.35 m; lamp heads on it reach 36.0 to 36.5 m |
+| Front beam, longer than the body; no parapet between its two ends and the roof | u -126 to 124.5, v -51.0 to -46.7 | parapet **35.4 m**, underside 26.35 m; lamp heads on it reach 36.0 to 36.5 m |
 | Parapet on both ends, 0.6 m thick | outer faces u 114.9 and -114.05 | 35.45 m; it stands 2.4 m over the roof toward the tower and 1.5 m at the far end |
 | North-east edge | v 50.9 | 35.5 m, or 0.4 m over the roof where that is higher: 36.4 m at u -62 |
 | **Roof, two very flat gables** | ridges across the building at u **-62** and **68.5** | 36.0 and 35.1 m; valleys 33.1 m at u 26 and -11, 33.0 and 34.0 m at the ends. Behind the front, between u -113 and -22, the roof dips by 0.8 m |
 | **Roof house** | u -3 to 17, v -31.8 to 51.2 | 38.9 m, highest 40.2 m |
 | Its side piece | u -14 to -3, v 34 to 44 | about 38.9 m |
-| Four plant boxes behind the front | u -9.5 to 34, v -47 to -35 | 36.4 to 37.6 m, one to 39.4 m |
+| Four plant boxes behind the front | u -9.5 to 34, v -47 to -35 | 36.4 to 37.6 m, one to 39.4 m; the first box white, the others grey (M) |
 
 The obstacle file agrees: 116 and 117 ft at the front's corners, 132 ft (40.2 m) on the house.
 
@@ -1061,6 +1061,7 @@ M from four film frames whose cameras were solved on lidar corners: 0.3 to 1.0 m
 - Below it tall flat door leaves in three planes, u 112.8 to 114.35 (L). In March 2026 all were closed, with joints at v -6.3 and 21.3 and the last leaf ending at 49.8 (M, 1 m). In September 2026 v -48 to -6 was closed and -6 to 50 stood open.
 - There is no closed pier beside the last leaf. What looks like one in the March film is the long north-east wall, seen on the slant.
 - Three small dark windows in the roof house look toward the tower, v -30.5 to -17, just over the parapet (M).
+- Two more small dark windows in its side toward the front, u 0.9 to 2.9 and 5.1 to 6.0, 36.4 to 37.6 m (M, 0.7 m, three frames).
 
 **Its front**, facing south-west (v -51): the deep beam on three solid piers.
 
@@ -1072,7 +1073,7 @@ M from four film frames whose cameras were solved on lidar corners: 0.3 to 1.0 m
 | 26.6 to 111.3 | door opening |
 | 111.3 to 122.7 | pier |
 
-- The leaves are white, 10 to 13 m wide, and run in planes 0.7 m apart, v -50.5 to -47.45 (L). In September 2026 they stood closed from u -49.4 to 15.7, joints at -36.0, -26.2, -15.9, -5.6 and 4.9, and the rest was open.
+- The leaves are white, 10 to 13 m wide, and run in planes 0.7 m apart, v -50.5 to -47.45 (L). In September 2026 they stood closed from u -49.4 to 15.7, joints at -36.2, -26.9, -17.6, -8.0 and 2.9 (M, 0.3 m, two frames), and the rest was open.
 - Piers and leaves have a grey-blue foot band about 2 m high (M).
 - **Far end:** the same fascia, over one closed plane at u -113.1 (L).
 - **North-east side:** one closed plain wall at v 50.9 (L). The March film shows all of it on the slant, cream and without openings (M). No close photo.
@@ -1084,7 +1085,7 @@ M from four film frames whose cameras were solved on lidar corners: 0.3 to 1.0 m
 | Doors | Open in | Build |
 |---|---|---|
 | Large hangar, front | 2 of 2: autumn 2023 by a gap of 6 m, September 2026 about 145 of 210 m | part open is its usual state; the owner's call |
-| Large hangar, end toward the tower | 3 of 4: open by half in autumn 2023 (lidar), on 22 May 2026 and in September 2026; closed in March 2026 | closed for now; the owner's call |
+| Large hangar, end toward the tower | 3 of 4: open by half in autumn 2023 (lidar), on 22 May 2026 and in September 2026; closed in March 2026 | half open, as in September 2026: the owner's choice |
 | Arched pair, fronts | 1 of 2: in the lidar of autumn 2023 the leaves of arch 2 give almost no return, so they stood open; closed but for the gaps in September 2026 | closed |
 
 ### What the cab sees
@@ -1115,9 +1116,10 @@ M from four film frames whose cameras were solved on lidar corners: 0.3 to 1.0 m
 |---|---|---|
 | Large hangar, walls and beam | `#EFF0E9`, sun, September 2026; `#FFF2D0` in low sun, March 2026 | warm white `#DEDBCF` |
 | Its doors, end toward the tower | `#C4C4BD` in glancing light | `#D2CFC3` |
-| Its roof | `#C9C9C0` | `#BDBBB1` |
+| Its roof | `#C9C9C0`, pale grey, nearly neutral, in NAIP cooler than the apron | `#BDBBB1` |
+| Both arches, roofs | pale ribs 1.5 to 2 m wide every 5.4 m, 3 to 4 L\* up (NAIP 2024, film 2:07) | the same, flush |
 | Arch 1, roof | `#D2CCB5`, tan with streaks | `#BFB69C` |
-| Arch 2, roof | `#DEDECE`, paler. Its north-west half has eleven dark bands, one every 5.4 m, in September 2026 and none in NAIP 2024. They are colour: the lidar has no rib over 0.1 m | `#C4C1B0` |
+| Arch 2, roof | `#DEDECE`, paler. Its north-west half has eleven dark bands, one every 5.4 m, in September 2026 and none in NAIP 2024. They end 4 to 5 m before the crown, where a plain darker band begins (M, three frames). They are colour: the lidar has no rib over 0.1 m | `#C4C1B0` |
 | Arches' end walls | `#F2F2E3` | cream `#DCD8C6` |
 | Inside of open doors | near black | `#3A3C3E` |
 
@@ -1207,7 +1209,7 @@ Build meanwhile:
 | Superbay doors | all closed, four leaves a side |
 | Terminal 2, south side | as [its brief](../briefs/ksfo-terminal-2.md) reads the landing film; the terrace mirrored |
 | Boarding Areas, glass bays not seen | as listed, between the bridge boxes |
-| United doors | closed toward the tower |
+| United doors | half open toward the tower, the owner's choice |
 | Terminal 2, kerb front | panel above, slate band without lettering, four rows of panes |
 | Night, all but Terminal 1's front | the look guide's average for terminals; the hangar dark
 
