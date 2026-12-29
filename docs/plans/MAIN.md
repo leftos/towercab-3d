@@ -24,9 +24,6 @@
 - [ ] TC3D-673 Add KMRY's newer north-east hangars and fire station
 - [ ] TC3D-710 Correct the glass ribbon on KSJC Terminal B's link to separate windows · release vNext+1
 - [ ] TC3D-713 Keep a script that measures a lidar cut for a building dossier
-- [ ] TC3D-715 Bring in DN's tower cabs for KSFO, KSJC, KSMF, KLAX and KMRY · release vNext
-  - [ ] TC3D-749 Bring in DN's tower cab for KLAX · release vNext
-  - [ ] TC3D-750 Bring in DN's tower cab for KSFO · release vNext
 - [ ] TC3D-724 Archive the old KOAK tower mod repo with a pointer to the built-in cab · release vNext+1
 - [ ] TC3D-744 Reposition: keep the camera and the cab steady at save and cancel · release vNext+1
 - [ ] TC3D-751 Keep a scenery model's wall tone steady while its own sky light is still missing · release vNext+1
@@ -35,6 +32,8 @@
 - [ ] TC3D-762 Polish KSFO's international piers: the walkway joint's underside and night tone · release vNext+1
 - [ ] TC3D-764 Move the cab scripts' shared helpers to common and close the slits in Oakland's chairs · release vNext+1
 - [ ] TC3D-771 Polish KSFO's Terminal 2: canopy light, wing window bars, a dashed rim · release vNext+1
+- [ ] TC3D-777 Remove the short black dash on the desks' backs in Los Angeles' tower cab · release vNext+1
+- [ ] TC3D-779 Stand a scenery package's cab on the ground under its tower · release vNext+1
 
 ## Babylon to Cesium migration
 
@@ -273,7 +272,6 @@
   - [ ] TC3D-120 Queue file-dialog answers for agent-driven runs
   - [ ] TC3D-121 Read back every __tc3d write and fail on a changed value
   - [ ] TC3D-443 Refuse a second agent driving the same running app
-- [ ] TC3D-312 Run independent prek hooks in parallel with priority groups (both repos)
 - [ ] TC3D-400 Keep the vNAS repo token out of the runner's global git config in CI
 - [ ] TC3D-402 Make the dev API proxy test prove its 403 came from the dev server
 - [ ] TC3D-462 Route vNAS builds and checks: paired worktrees, a loud vNAS skip, no --local
@@ -385,6 +383,7 @@
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
 - [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58, TC3D-59
+- [showcase-video-terms.md](showcase-video-terms.md) — TC3D-495
 - [showcase-video.md](showcase-video.md) — TC3D-495
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
 - [terrain-flattening-review.md](terrain-flattening-review.md) — TC3D-593, TC3D-635
