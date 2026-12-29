@@ -17,6 +17,7 @@ import {
 import { CAB_SHADOW_MARKER } from '@/utils/cabShadow'
 import { lampLit } from '@/utils/lampFlash'
 import { cabNightFactor, facadeNightAt, smoothstep, surfaceLight } from '@/utils/nightBrightness'
+import { followRoofSnow, ROOF_SNOW_LINES, roofSnowUniforms } from '@/utils/roofSnow'
 import { applySurfaceLight } from '@/utils/surfaceLight'
 
 /** Shader uniform holding the share of the emissive light that shows, 0 to 1. */
@@ -65,8 +66,9 @@ export function createSceneryShader(nightGlow: number): Cesium.CustomShader {
 
 /** The shader of `createSceneryShader`, with lines before its main function. */
 function emissiveShader(nightGlow: number, header: string): Cesium.CustomShader {
-  return new Cesium.CustomShader({
+  const shader = new Cesium.CustomShader({
     uniforms: {
+      ...roofSnowUniforms(),
       [NIGHT_GLOW_UNIFORM]: { type: Cesium.UniformType.FLOAT, value: nightGlow },
       [LAMP_ON_UNIFORM]: { type: Cesium.UniformType.FLOAT, value: 1 },
     },
@@ -75,9 +77,10 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   if (any(lessThan(material.emissive, vec3(0.0)))) {
     material.emissive = abs(material.emissive) * ${LAMP_ON_UNIFORM};
   }
-  material.emissive *= ${NIGHT_GLOW_UNIFORM};
+  material.emissive *= ${NIGHT_GLOW_UNIFORM};${header === '' ? ROOF_SNOW_LINES : ''}
 }`,
   })
+  return followRoofSnow(shader)
 }
 
 /** The line that marks a shader as a cab's for `cabShadow`. */

@@ -11,6 +11,7 @@ import {
   CLOUD_SUN_FADE_SINE,
   WET_GROUND_SPLASHES,
 } from '@/constants/weather'
+import { SNOW_COVER } from '@/hooks/weather/snowCover.glsl'
 import { CLOUD_CELL_MAP_CELLS, STORM_MAP_REACH } from '@/utils/cloudNoise'
 
 /**
@@ -1158,6 +1159,8 @@ bool insideCab(vec3 p) {
   return u_cab.w > 0.5 && length(c.xy) < u_cab.x && c.z > -u_cab.y && c.z < u_cab.z;
 }
 
+${SNOW_COVER}
+
 void main() {
   vec2 uv = v_textureCoordinates;
   vec4 scene = texture(colorTexture, uv);
@@ -1181,6 +1184,9 @@ void main() {
         scene.rgb += max(1.0 - scene.rgb, 0.0) * splash * splashLight(rd, dist, wet);
       }
     }
+  }
+  if (u_snow.x > 0.0 && dist > 6.0 && dist < SKY_DISTANCE) {
+    scene.rgb = snowOnScene(scene.rgb, uv, dist, rd);
   }
   if (u_flash > 0.0 && dist > 6.0 && dist < SKY_DISTANCE) {
     float lit = surfaceFlash(p, n, dist);

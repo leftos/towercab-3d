@@ -40,6 +40,7 @@ import { useCesiumWeatherStages, useWeatherStageDriveAids } from '../../hooks/us
 import { useDatablockLayer } from '../../hooks/useDatablockLayer'
 import { useDatablockWeather } from '../../hooks/useDatablockWeather'
 import { useGroundAircraftTerrain } from '../../hooks/useGroundAircraftTerrain'
+import { useGroundPlumes } from '../../hooks/useGroundPlumes'
 import { useImageryProvider } from '../../hooks/useImageryProvider'
 import { useLabelFollowClick } from '../../hooks/useLabelFollowClick'
 import { useMapCreditBand } from '../../hooks/useMapCreditBand'
@@ -414,6 +415,7 @@ function CesiumViewer({
     insetAreaShare,
   })
   useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
+  useGroundPlumes(viewer, isInset || viewMode === 'topdown')
   useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView: viewMode === 'topdown' })
 
   // Scenery models, drawn as far as this viewport draws 3D buildings. An inset window loads no mods, so

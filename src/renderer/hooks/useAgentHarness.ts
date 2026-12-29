@@ -4,8 +4,10 @@ import { useEffect } from 'react'
 import { SETTINGS } from '@/components/UI/settings/registry'
 import { createSettingsHandle } from '@/components/UI/settings/settingsHandle'
 import { WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
+import { groundPlumesHandle } from '@/hooks/useGroundPlumes'
 import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
+import { snowCoverHandle } from '@/hooks/useSnowCover'
 import { cabGlassHandle } from '@/hooks/weather/cabGlass'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
 import type { AgentHarness, InterpolatedAircraftState } from '@/types'
@@ -142,6 +144,12 @@ export function useAgentHarness(
         },
         get wetGround() {
           return wetGroundHandle(viewer)
+        },
+        get snowCover() {
+          return snowCoverHandle(viewer)
+        },
+        get groundPlumes() {
+          return groundPlumesHandle(viewer)
         },
         get cabGlass() {
           return cabGlassHandle(viewer)

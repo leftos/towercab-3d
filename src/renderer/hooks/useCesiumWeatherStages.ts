@@ -11,6 +11,7 @@ import { CLOUD_NOISE, CLOUD_NOISE_RETRY_MS, CLOUD_STORM, WET_GROUND_SPLASHES } f
 import { DropAxes, placeCab } from '@/hooks/useCesiumPrecipitation'
 import { drawnSplashRate, drawnWetness, useGroundWetness, type WetGround } from '@/hooks/useGroundWetness'
 import { type Lightning, lightningNow, useLightning } from '@/hooks/useLightning'
+import { type SnowCover, snowUniforms, useSnowCover } from '@/hooks/useSnowCover'
 import {
   CLOUD_STAGE_FS,
   CLOUD_STAGE_MAX_STEPS,
@@ -223,6 +224,8 @@ interface StageRefs {
   lightning: Lightning
   /** Stepped by `useGroundWetness`; only read here */
   wetGround: WetGround
+  /** Held by `useSnowCover`; only read here */
+  snow: SnowCover
   /** The noise the clouds are shaped from, on this viewer's context; null while there is none to draw clouds with */
   noise: { current: CloudNoiseTextures | null }
   /** The storm map's bytes, for finding a storm on the CPU; null while there is none */
@@ -302,7 +305,7 @@ function syncStageEnabled(refs: StageRefs): void {
     layerCount,
     fogDensity: Math.max(fogDensity, refs.fog.current.density),
     lightning: refs.lightning.enabled,
-    wetGround: refs.wetGround.enabled,
+    wetGround: refs.wetGround.enabled || refs.snow.depthMm > 0,
     hasFrame: refs.frame.current !== null,
   })
 }
@@ -598,6 +601,7 @@ function createStage(
     uniforms: {
       ...shared,
       ...compositeUniforms(viewer, refs),
+      ...snowUniforms(viewer, refs.snow, frame),
       u_noiseOffset: () => frame().noiseOffset,
       u_splashOffset: () => {
         const current = frame()
@@ -912,6 +916,7 @@ export function useDrawnFogSource(viewer: Cesium.Viewer | null, fogDrawn: boolea
 function initialStageRefs(
   lightning: Lightning,
   wetGround: WetGround,
+  snow: SnowCover,
   wind: StageRefs['wind']['current'],
   quality: WeatherStageQuality,
 ): StageRefs {
@@ -935,6 +940,7 @@ function initialStageRefs(
     wind: { current: wind },
     lightning,
     wetGround,
+    snow,
     noise: { current: null },
     stormMap: { current: null },
     quality: { current: quality },
@@ -1015,6 +1021,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const { viewMode, isInset, insetAreaShare, airportIcao } = options
   const { lightning, stormActive } = useLightning(viewer, options.airportIcao, isInset)
   const { wetGround, groundWet } = useGroundWetness(viewer, options.airportIcao)
+  const { snow, snowLies } = useSnowCover(viewer, options.airportIcao)
   const preset = useStagePreset(isInset, insetAreaShare)
   const gates = weatherStageGates({
     showWeatherEffects,
@@ -1031,7 +1038,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   })
 
   const quality = weatherStageQuality(preset)
-  const refs = useRef<StageRefs>(initialStageRefs(lightning, wetGround, wind, quality)).current
+  const refs = useRef<StageRefs>(initialStageRefs(lightning, wetGround, snow, wind, quality)).current
   useLayoutEffect(() => {
     refs.quality.current = quality
   }, [quality, refs])
@@ -1135,8 +1142,9 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     )
   }, [gates.missingLogDepth])
 
-  useWeatherStageFrame(viewer, anchor, gates.stage, refs)
-  useWeatherStageComposite(viewer, gates.stage, refs, quality.resolutionScale, noise)
+  const hasStage = gates.stage || (snowLies && logDepth && viewMode !== 'topdown')
+  useWeatherStageFrame(viewer, anchor, hasStage, refs)
+  useWeatherStageComposite(viewer, hasStage, refs, quality.resolutionScale, noise)
   return useDrawnFogSource(viewer, stageDrawsFog(gates.fog, anchor !== null), refs)
 }
 

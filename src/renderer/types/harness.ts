@@ -14,6 +14,8 @@
 import type * as BABYLON from '@babylonjs/core'
 import type * as Cesium from 'cesium'
 import type { WetGroundLook } from '@/constants'
+import type { PlumeOptions } from '@/utils/groundPlumes/puffs'
+import type { RunKind, RunStep } from '@/utils/groundPlumes/run'
 import type { InsetTurnsState } from '@/utils/insetTurns'
 import type { useSettingsStore } from '../stores/settingsStore'
 import type { useViewportStore } from '../stores/viewportStore'
@@ -220,6 +222,12 @@ export interface AgentHarness {
   /** The main viewport's wet ground, read live on each access */
   readonly wetGround: WetGroundHandle
 
+  /** The snow lying on the ground of the main viewport, read live on each access */
+  readonly snowCover: SnowCoverHandle
+
+  /** SCRATCH: one staged aircraft and the clouds it throws up */
+  readonly groundPlumes: GroundPlumesHandle
+
   /** The rain droplets on the main viewport's tower cab glass, read live on each access */
   readonly cabGlass: CabGlassHandle
 
@@ -321,6 +329,29 @@ export interface LightningHandle {
   setClock: (ms: number | null) => void
 }
 
+/** A staged run along a runway, and what lies on it */
+export interface GroundPlumeRun extends PlumeOptions {
+  run: RunKind
+  /** The threshold the run starts from, and the other end of the runway */
+  from: { lat: number; lon: number }
+  to: { lat: number; lon: number }
+  /** Where the run starts, metres from the threshold */
+  startM: number
+  windFromDeg: number
+  windKt: number
+}
+
+/** SCRATCH: dev handle on the staged clouds behind an aircraft */
+export interface GroundPlumesHandle {
+  /** Stages a run with the test aircraft, whose ground has to be loaded, and gives its first and last second */
+  play: (options: GroundPlumeRun) => { from: number; to: number; puffs: number }
+  /** Holds the run at a second; null lets it run from where it was staged */
+  hold: (seconds: number | null) => void
+  show: (isShown: boolean) => void
+  aircraftAt: (seconds: number) => { x: number; y: number; z: number; step: RunStep }
+  state: () => { timeS: number; failed: boolean; hasModel: boolean }
+}
+
 /** Dev handle on the wet ground of the main viewport */
 export interface WetGroundHandle {
   /** Holds the wetness at a value from 0 to 1; null returns it to the weather's, which went on meanwhile */
@@ -339,6 +370,38 @@ export interface WetGroundHandle {
     held: number | null
     look: WetGroundLook
     splashes: boolean
+  }
+}
+
+/** How the snow cover looks */
+export interface SnowCoverLook {
+  /** White over cleared pavement while heavy snow falls, 0 to 1 */
+  dust: number
+  /** Strength of the traces on cleared pavement, 0 to 1 */
+  traces: number
+  /** Strength of the light and shade on the banks beside cleared pavement */
+  banks: number
+  /** Share of the imagery's light and dark that shows through deep snow */
+  keep: number
+  /** 1 leaves out what the imagery's colour shows as water */
+  water: number
+  /** Factor on the white */
+  white: number
+  /** Draws a working value: 1 models, 2 depth gap, 3 pavement mask; 9 skips the drawing, for timing; 0 for the picture */
+  debug: number
+}
+
+/** Dev handle on the snow lying on the ground of the main viewport */
+export interface SnowCoverHandle {
+  /** Holds the depth of snow, millimetres; null for none */
+  hold: (depthMm: number | null) => void
+  /** Sets parts of the look, the rest at their defaults; null for the defaults */
+  setLook: (look: Partial<SnowCoverLook> | null) => void
+  state: () => {
+    depthMm: number
+    look: SnowCoverLook
+    /** The pavement mask of the airport, or null before it is built */
+    mask: { cells: number; sizeM: number; buildMs: number } | null
   }
 }
 
