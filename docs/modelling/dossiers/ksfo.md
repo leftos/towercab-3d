@@ -79,7 +79,16 @@ The cab sits 5.6 m from the shell axis towards bearing 118. The main axis is the
 - Cab floor, second way: the glass sill is at 62.3 m (F). With a sill 0.9 m above the floor (I) the floor is at 61.4 m.
 - Eye: the FAA sets observer height at 5 ft (1.52 m) above the cab floor for siting, in [Order 6480.4C](https://www.faa.gov/documentLibrary/media/Order/Order_6480.4C.pdf). 61.4 + 1.5 = 62.9 m.
 - No published cab floor or eye height for this tower was found, so both stay derived.
-- Put the eye at the cab roof centre above, not on the shell axis. The view is 270 degrees by HNTB and ENR, 235 by the FAA.
+- **A third way agrees:** the inside of the cab as DN built it has its sill 0.87 m over the floor, which puts the floor at 61.43 m and the eye at 62.95 to 63.0 m.
+- **The eye does not stand at the cab's centre:** a column fills it (next section). It stands 2.2 m from the cab roof centre above, on bearing 70, by the owner's ruling. The view is 270 degrees by HNTB and ENR, 235 by the FAA.
+
+### Inside the cab
+
+- **A dark column stands in the middle of the room,** from the desks to the ceiling, with screens hung round it: third picture of [KQED, October 2016](https://www.kqed.org/news/11133894/sfo-cuts-ribbon-on-new-air-traffic-control-tower). Its size there is not measured.
+- **The panes butt together with a dark strip 0.02 to 0.033 m wide,** no posts and no mullions: fourth picture of the same page, with the camera solved on three joints. The horizon misses that camera by about 55 pixels, so no height is taken from it.
+- A grey pipe about 0.03 m thick runs beside one joint there, and beside one in the preview picture of SFO's film "Inside SFO New Control Tower". How many there are is UNCONFIRMED; the owner ruled them out of the model.
+- The ceiling has dark tiles in a pale grid, with downlights and a ring of small spotlights at the windows. Transparent blue shades hang before the panes.
+- The controllers' working area is 650 square feet (60 square metres), P [FAA](https://www.aviationpros.com/airport-business/airside-operations-area/press-release/12268072/federal-aviation-administration-faa-faa-sfo-dedicate-new-airport-traffic-control-tower). The glass foot encloses 89, so a wide ledge between desks and glass is likely (I).
 
 ### OpenStreetMap
 
