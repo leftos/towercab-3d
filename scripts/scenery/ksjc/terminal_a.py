@@ -57,6 +57,7 @@ ENTRY = {
     "replaces": ["way/157607670", "way/1065764165", "way/1065764146", "way/1091758232", "way/95002423", "way/758474944"],
 }
 VERSION = "1.2.0"
+MANIFEST_VERSION = "1.3.0"  # what the manifest holds since the tower cab came; a lower one does not take its place
 GROUND, CLIMB = 12.29, 0.0022  # the ground the app draws, by u
 SKIRT, SIDE_SKIRT = 5.8, 5.85  # the second for a shape whose foot runs into another's, so that no two undersides share a plane
 BURIED = 9.0  # foot of doors and shopfronts, under any ground the app draws
@@ -1863,7 +1864,7 @@ def measure_manifest(report, out, path):
     lost = [m["id"] for m in before["models"] if m["id"] != "terminal-a" and m not in after["models"]]
     report.near(f"gate 16, entries of the other models lost or changed {lost}", len(lost), 0, 0)
     report.near("gate 16, entries of this model", sum(m["id"] == "terminal-a" for m in after["models"]), 1, 0)
-    kept = after["version"] == before["version"] == "1.2.0" and after["cameraPosition"] == before["cameraPosition"]
+    kept = after["version"] == before["version"] == MANIFEST_VERSION and after["cameraPosition"] == before["cameraPosition"]
     report.near(f"gate 16, version {after['version']} and the camera's place kept", int(kept), 1, 0)
 
 

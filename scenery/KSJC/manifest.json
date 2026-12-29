@@ -1,8 +1,8 @@
 {
   "type": "scenery",
   "name": "KSJC",
-  "author": "TowerCab 3D",
-  "version": "1.2.0",
+  "author": "TowerCab 3D. Tower cab by DN",
+  "version": "1.3.0",
   "airport": "KSJC",
   "models": [
     {
@@ -24,6 +24,19 @@
         "way/758476473",
         "way/758476474"
       ]
+    },
+    {
+      "id": "cab",
+      "role": "cab",
+      "author": "DN",
+      "modelFile": "cab.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.35967,
+        "lon": -121.931657,
+        "height": 24.0,
+        "rotation": 4.0
+      }
     },
     {
       "id": "rental-garage",

@@ -49,6 +49,7 @@ ENTRY = {
     "replaces": ["way/189013556"],
 }
 VERSION = "1.2.0"  # the hangar row's: the row, Terminal A and this garage are published together
+MANIFEST_VERSION = "1.3.0"  # what the manifest holds since the tower cab came; a lower one does not take its place
 ORIGIN = np.array([200.0, 82.0, 14.30])  # at the kerb; model zero is elevation 14.30
 SKIRT = 8.3
 SEAM = 0.002  # shapes that stand side by side stay this far apart, so each is measured as its own
@@ -1652,7 +1653,7 @@ def measure_manifest(report, out, path):
     for entry in others:
         manifest.install(draft, "KSJC", draft / entry["modelFile"], entry)
     report.near("gate 16, the manifest is the same whoever installs last", int((draft / "manifest.json").read_text(encoding="utf-8") == text), 1, 0)
-    kept = after["version"] == before["version"] == VERSION and after["cameraPosition"] == before["cameraPosition"]
+    kept = after["version"] == before["version"] == MANIFEST_VERSION and after["cameraPosition"] == before["cameraPosition"]
     report.near(f"gate 16, version {after['version']} and the camera's place kept", int(kept), 1, 0)
     files = [p for p in here.iterdir() if p.name not in ("manifest.json", ENTRY["modelFile"])]
     changed = [p.name for p in files if p.read_bytes() != (draft / p.name).read_bytes()]

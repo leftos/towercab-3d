@@ -167,7 +167,7 @@ The camera opens on bearing 336.6. Bearings and distances come from `src-tauri/r
 | Orange emergency radio | 2.57 to 2.86; -0.40 to -0.14; 0.87 to 1.03 | 1,642 | 795 | 500 | Oakland's |
 | Strip printer, strip holder | 2.56 to 2.80; 1.33 to 1.51; 0.92 to 1.12, then 2.83 to 3.04; 1.34 to 1.42; 0.92 to 1.20 | 880 | 690 | 500 | Oakland's printer; keep the holder |
 | Time stamp | 1.88 to 2.07; -2.17 to -1.98; 0.91 to 1.05 | 1,034 | 538 | 540 | Keep |
-| Thermostat | -1.72 to -1.64; 0.78 to 0.80; 0.96 to 1.07, and its front at -1.44, 0.69, 0.77 | 7,342 | 1,686 | 60 | Rebuild as one box |
+| Thermostat, with the fire alarm on the stair's wall | The alarm -1.72 to -1.64; 0.78 to 0.80; 0.96 to 1.07, the thermostat under the supervisor's desk -1.48 to -1.44; 0.60 to 0.77; 0.71 to 0.83 | 7,342 | 1,686 | 60 | Rebuild both as boxes; the figures are the alarm's |
 | Extinguisher | -2.06 to -1.92; -0.51 to -0.41; 0.52 to 0.83 | 3,636 | 1,724 | 900 | Oakland's cut |
 | Binders and safe | 1.75 to 2.68; 1.71 to 2.81; 0.45 to 0.73 | 8,190 | 2,278 | 1,600 | Keep without letters |
 | Jack panels under the desk's edge, 8 | In "Consoles" | 1,384 | 612 | 1,600 | Cut one, place eight; four more lie in the room's row |
@@ -219,7 +219,7 @@ Five sloped cases stand on the trough, and one on the supervisor's desk. Each fr
 
 | Panel | Middle X, Y, Z | Wide by high |
 |---|---|---|
-| Knobs, 7 plates in pairs of a speaker and four knobs | 2.66, 0.53, 1.01 and 2.79, 0.52, 1.07; 2.90, -0.53, 1.14; 2.13, -2.61, 1.17; 1.21, -2.97, 1.17; -0.72, -2.65, 1.01 and -0.72, -2.77, 1.07; -2.89, -1.46, 1.13 and -2.89, -1.34, 1.13; -1.71, -0.02, 0.98 and -1.83, -0.02, 1.05 | 0.12 by 0.13 a plate, the joined ones 0.25 by 0.15 |
+| Knobs, 7 plates in pairs of a speaker and six knobs, four large and two small | 2.66, 0.53, 1.01 and 2.79, 0.52, 1.07; 2.90, -0.53, 1.14; 2.13, -2.61, 1.17; 1.21, -2.97, 1.17; -0.72, -2.65, 1.01 and -0.72, -2.77, 1.07; -2.89, -1.46, 1.13 and -2.89, -1.34, 1.13; -1.71, -0.02, 0.98 and -1.83, -0.02, 1.05 | 0.12 by 0.14 a plate, the joined ones 0.24 by 0.14 |
 | Visual range, 2 | 2.777, -0.902, 1.067; -0.963, -2.922, 1.156 | 0.237 by 0.162 |
 | Recorders | -2.966, -0.796, 1.169 | 0.117 by 0.133 |
 | Broadcast unit | -2.729, -1.006, 1.038 | 0.092 by 0.135 |
@@ -244,7 +244,7 @@ Each thing was laid over Oakland's by 4,000 points on its surface, and the share
 | **Computer keyboard** | 100 and 100 | 2,416, 2,582 | The same: `build_keyboards_and_mice` |
 | **Extinguisher, emergency radio** | 85 and 76; equal areas to three figures | 3,636, 3,636; 1,642, 1,650 | Taken as the same, the overlay stopped at a wrong turn: `build_radio`, and Oakland's cut of the extinguisher |
 | **Deep radar monitor** | 90 and 92 | 1,330, 2,714 | The same housing and fans, other small parts: `radar_monitor` |
-| **Radar keyboard** | 80 and 66 | 6,796, 6,914 | The same keys and ball: `build_radar_keyboards`, `radar_keys`, `ball_and_dial`, `key` |
+| **Radar keyboard** | 80 and 66 | 6,796, 6,914 | The same keys and ball, but the ball on the right and no tray: put together in `cab.py` from `radar_keys`, `ball_and_dial` and their plates |
 | **Office monitor** | 65 and 65 | 29,520, 33,149 | The same screen and foot, the neck 0.078 m shorter: `build_office_monitors`, `office_foot` |
 | Knob unit | 76 and 53 | 5,301, 5,491 | The same front on another box: `panel`, `build_radar_panel` |
 | Wind display | 73 and 83 | 2,559, 1,443 | The same front |
@@ -283,12 +283,12 @@ A cut piece that shows a tear, a hole or a spike is rebuilt or gets the reserve.
 | Voice panels on bearings 89 and 144, which stand free | 0.203 to the trough, 0.042 to the desk | A foot each |
 | Information monitor on bearing 32 | 0.187 to the trough | A foot |
 | Clearance and flat radar, bearings 128 and 137 | 0.073 and 0.038 to the desk | A foot each |
-| Information monitor on bearing 119 | 0.025 to the case | Let down |
+| Information monitor on bearing 119 | 0.116 to the desk, 0.269 to the trough | A foot, since its picture keeps its place |
 | Emergency radio | 0.106 to the trough | A block |
 | Strip holder behind the printer | 0.159 to the trough | A block |
 | Computer case on bearing 330 | 0.071 at its back edge | A block |
 | Flight data keyboard's tray | hangs under the desk | Its two slides end in the desk's front |
-| Lights monitor on the supervisor's desk | open to the floor behind the desk's edge | A foot on the desk at -1.86, 0.57 |
+| Lights monitor on the supervisor's desk | None: its lower edge is sunk 0.036 into the desk | A low plinth round that edge at -1.86, 0.57 |
 
 **Holes** (D, from the eye with the sill in place), all to be closed:
 
@@ -407,17 +407,17 @@ The rules of Oakland's brief hold: brightness lies in the picture, **no channel 
 | `screens` 512 by 512 | Voice panel, wind display from 373, clock "12:00:00", landing digits "30L", printer's window, and the visual range: "12R 6500" over "30L 6500" in `#8FA0A4` on `#0A0C14` |
 | `pictures` 1024 by 1024 | The kept photos but 373, `landing`, `field panel`, `radar keys`, `louvre`; 6 px of its own edge round each |
 | `carpet` 512, 1.0 m | As Oakland's, in `#1C2225`, `#2C3338`, `#3E464C` |
-| `laminate` 256, 0.5 m | `#8B8E90`, flecks 5 L\* up and down |
+| `laminate` 256, 0.5 m | `#76797B`, flecks 5 L\* up and down |
 | `ceiling` 256, 0.61 m | As Oakland's |
 
 Ten images. No `wood`: this room has none.
 
 **Runway ends from the tower,** bearing and metres (W, from `src-tauri/resources/runways.csv`): 12L at 336.5, 1,855 and 30R at 119.0, 1,687; 12R at 329.5, 1,807 and 30L at 126.5, 1,616. Runway 11/29 is marked closed there and is not drawn.
 
-**Radar map,** in parts of the picture from the left and the top, read by eye off picture 448, good to about 0.02:
+**Radar map,** in parts of the picture from the left and the top, read by eye off picture 448, good to about 0.02. A radius is in parts of the height: the circles are round on the screens, which are 1.2 times as wide as high, so in the picture they are 0.84 times as wide as high.
 
-- Solid outline: an arc round 0.45, 0.47 with radius 0.22, from 0.47, 0.25 anticlockwise by the left and the foot to 0.58, 0.62, then straight by 0.60, 0.52 and 0.56, 0.40 back to its start.
-- Dashed circles: round 0.21, 0.39, radius 0.18; round 0.65, 0.46, radius 0.12.
+- Solid outline: an arc round 0.445, 0.47 with radius 0.222, from its top anticlockwise by the left and the foot to 0.59, 0.61, then straight by 0.612, 0.521, 0.574, 0.493, 0.594, 0.452 and 0.505, 0.335 back to its start.
+- Dashed circles: round 0.21, 0.40, radius 0.19; round 0.64, 0.47, radius 0.12.
 - The approach course: from 0.41, 0.45 to 0.92, 0.94, dashed from 0.55, 0.59 on, with a cross stroke 0.05 long every 0.04.
 - Runways at 0.44, 0.47: two parallel strokes 0.04 long on the course's line.
 
@@ -449,31 +449,31 @@ Nineteen materials, all opaque, single-sided, metallic 0, reflection 1: the seve
 |---|---|---|
 | `#686868` consoles, trough, desk's edge, housings, door panels | 51 m² | `#6A6C6E`, as Oakland's |
 | `#B2B6B8` cupboards, shelves, fronts of the west and south sides | 29 m² | `#8A8D8F` |
-| `#FFFFFF` stair walls, parapets, paper | 6.5 m², and picture 477 | `#BBBCBA` for all of the stair and its parapets, else `#E4E5E3` |
+| `#FFFFFF` stair walls, parapets, paper | 6.5 m², and picture 477 | `#BBBCBA` for all of the stair and its parapets, `#949593` for the binders and the leaves in the trough, `#969795` for the copier's body, else `#E4E5E3` |
 | `#838383` chair shells and arms, small housings | 5.9 m² | `#838486` |
 | `#000000` knobs, frames of the voice panels | 1.9 m² | `#232426` |
 | `#8FBDDB` seats and backs of the chairs | 1.6 m² | `#7A9CB4`, San Jose's blue, a little darker |
 | `#5656B1` binders | 0.7 m² | `#4A4F86` |
 | `#FF0000` telephone, fire alarm, one binder | 0.4 m² | `#A5292B` |
 | `#F0DDC0` knob panels | 0.2 m² | `#CFC6B2` |
-| Any other colour | under 1 m² each | Same hue; C\* at most 40, L\* from 25 to 85 |
+| Any other colour | under 1 m² each | Same hue; C\* at most 40, the two pink units 30, L\* from 25 to 85 |
 
 - Corner shading as Oakland's: reaching 0.6 m, spread from 0.60 to 1.0, in the vertex colour.
 - **What glows:** the twelve monitors and `screens`, by day and by night. Lamps are off, lens `#8F9498`.
 
-**In the app,** medians over a patch, at noon and at night with darkening on. The ranges are Oakland's but for the last row, which its room does not have:
+**In the app,** medians over a patch, at noon and at night with darkening on. The ranges are Oakland's but for the two marked C: its room has no cupboards, and San Jose's consoles, trough and sill spread wider, which was accepted in the app:
 
 | Surface | Noon, L\* | Night, L\* |
 |---|---|---|
 | Desk tops | 34 to 50 | 5 to 14 |
-| Consoles, trough, sill | 24 to 40 | 4 to 12 |
+| Consoles, trough, sill (C) | 24 to 45 | 2.5 to 12 |
 | Carpet | 12 to 26 | 2 to 8 |
 | Stair walls | 55 to 75 | 8 to 20 |
 | Ceiling | 8 to 22 | 2 to 8 |
 | Lightest part of any screen | 60 to 70 | 60 to 70 |
-| Cupboards and shelves (C) | 32 to 52 | 5 to 14 |
+| Cupboards and shelves (C) | 32 to 58 | 5 to 14 |
 
-- **The desks are darker than DN's.** His photo has `#C3C5C6`, L\* 79, which would outshine the ground outside by day. Oakland's `#73777B` measured 34 to 41 there; `#8B8E90` keeps them pale beside the consoles and under 50.
+- **The desks are darker than DN's.** His photo has `#C3C5C6`, L\* 79, which would outshine the ground outside by day. Oakland's `#73777B` measured 34 to 41 there. `#8B8E90` came out at 53 to 57 in the app; `#76797B` gives 45 to 50 and stays paler than the consoles.
 - By day the sunlit ground outside is at least 15 L\* lighter than the consoles, where the ground allows it. At night no neutral surface passes C\* 8.
 
 # Seen from outside
@@ -531,7 +531,7 @@ On the GLB read back from disk. The numbers are Oakland's.
 14. Vertex shading between 0.60 and 1.0.
 15. **Pictures:** the list opened and kept is 91, 146, 151, 157, 161, 168, 169, 373, 454, 479 and no other.
 16. No person's or maker's name in the text of the GLB, both scripts, the shared `cab_*.py` and `manifest.json`.
-17. `manifest.json` after all KSJC scripts install, in any order: `cab` right after `tower`; the entry above; the author; version 1.3.0; `heightAboveGround` 25.76 and `height` 21.5; every GLB but cab and tower byte for byte the same. `check_scenery.py --strict scenery/KSJC` passes. The checks of `terminal_a.py` and `rental_garage.py` expect version 1.2.0 and will fail when either is built again after the cab: name it as open, change nothing.
+17. `manifest.json` after all KSJC scripts install, in any order: `cab` right after `tower`; the entry above; the author; version 1.3.0; `heightAboveGround` 25.76 and `height` 21.5; every GLB but cab and tower byte for byte the same. `check_scenery.py --strict scenery/KSJC` passes. The checks of `terminal_a.py` and `rental_garage.py` expect the manifest at 1.3.0, by their `MANIFEST_VERSION`, and pass when either is built again after the cab.
 18. **Five gates are proved by breaking them:** leave out the swap of the winding (5 must fail); leave out one side of the sill (6 or 10); give one monitor its neighbour's material (11); leave out a lamp (13); open picture 480 as well (15).
 20. The microwave has no triangle longer than 0.1 m and thinner than 2 mm.
 
@@ -590,8 +590,8 @@ No source settles these. Each can be changed without touching the rest.
 11. The radar keyboard's keys in his colours with bars for words.
 12. The field panels, whose photos cannot be read, as plain drawn plates.
 13. Posters on the stair wall out; the cupboard door stays, plain.
-14. Desk tops `#8B8E90` and cupboards `#8A8D8F`, both darker than his; the carpet a little lighter; the chairs' blue and the telephone's red toned down.
-15. The L\* range for cupboards and shelves.
+14. Desk tops `#76797B` and cupboards `#8A8D8F`, both darker than his; the carpet a little lighter; the chairs' blue and the telephone's red toned down.
+15. The L\* ranges for cupboards and shelves, and for consoles, trough and sill.
 16. The side of each picture in its sheet, and the sizes of the kept photos.
 17. The extinguisher and the radio taken as Oakland's, on equal counts and areas.
 18. The bearings of the shelf, cord and feet in "Refitting" where DN's file has nothing to measure.
