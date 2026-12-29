@@ -27,8 +27,6 @@
 - [ ] TC3D-710 Correct the glass ribbon on KSJC Terminal B's link to separate windows · release vNext+1
 - [ ] TC3D-713 Keep a script that measures a lidar cut for a building dossier
 - [ ] TC3D-715 Bring in DN's tower cabs for KSFO, KSJC, KSMF, KLAX and KMRY · release vNext
-  - [ ] TC3D-746 Bring in DN's tower cab for KSJC · release vNext
-  - [ ] TC3D-747 Bring in DN's tower cab for KMRY · release vNext
   - [ ] TC3D-748 Bring in DN's tower cab for KSMF · release vNext
   - [ ] TC3D-749 Bring in DN's tower cab for KLAX · release vNext
   - [ ] TC3D-750 Bring in DN's tower cab for KSFO · release vNext
@@ -38,6 +36,7 @@
 - [ ] TC3D-752 Light upright walls from the clouded sky under an overcast · release vNext+1
 - [ ] TC3D-761 Polish KSFO's Grand Hyatt: dashes from the west, pale chip and slate · release vNext+1
 - [ ] TC3D-762 Polish KSFO's international piers: the walkway joint's underside and night tone · release vNext+1
+- [ ] TC3D-764 Move the cab scripts' shared helpers to common and close the slits in Oakland's chairs · release vNext+1
 
 ## Babylon to Cesium migration
 
@@ -189,6 +188,7 @@
 - [ ] TC3D-758 Let an aircraft move off without a halt when its first update after a short pause is late · release vNext+1
 - [ ] TC3D-759 Keep a VATSIM aircraft's spoilers stowed until its drawn wheels touch · release vNext+1
 - [ ] TC3D-760 Show Roll Out promptly when vNAS is lost just after touchdown · release vNext+1
+- [ ] TC3D-763 Show only what was there in an instant replay: later aircraft and later vNAS leave the past alone · release vNext+1
 
 ## Remote server hardening
 
