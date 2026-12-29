@@ -61,6 +61,15 @@ The inside of San Jose's tower cab in the official KSJC scenery.
 - **Modifications:** Changed by TowerCab 3D: cut from 686,149 triangles, fitted into the measured tower, screens and signs redrawn.
 - **Recreate:** `scripts/scenery/ksjc/cab.py` rebuilds it from the author's file, which is not published.
 
+### `scenery/KMRY/cab.glb`
+
+The inside of Monterey's tower cab in the official KMRY scenery.
+
+- **File:** `scenery/KMRY/cab.glb`
+- **Source:** Tower cab by DN, used and changed with the author's permission
+- **Modifications:** Changed by TowerCab 3D: cut from 687,326 triangles, fitted into the measured tower, screens and signs redrawn.
+- **Recreate:** `scripts/scenery/kmry/cab.py` rebuilds it from the author's file, which is not published.
+
 ## Map data
 
 Every data source the globe shows. The main view shows the credits in a strip at its bottom-right corner, and the full per-provider attributions, including those Cesium collects for the terrain and imagery in use, are in Settings > About.

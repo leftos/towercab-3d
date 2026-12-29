@@ -18,6 +18,9 @@ Images: salmon_panel uses a tile that wraps both ways, with a level joint at its
 Cab glass and shaft glass read one trim sheet, whose second image is the light at night. Every other material is one colour;
 the tones of the glass, the two greys of the fascia, the roofs and the darkening at the ground are vertex colour.
 
+The cab's panes stand in the file twice, dark and see-through, each as a node of its own (common/cab_glass.py). The app draws the
+see-through ones while it draws the room behind them. Every measure but theirs is taken without them.
+
 Axes: metres, Z up, the middle of the shaft at ground level is the origin. +X (u) points to compass bearing 112.6, +Y (v)
 to 22.6. The cab stands at v 0.85, and every level, bar and way "out" of the cab is taken from that axis.
 
@@ -31,17 +34,33 @@ import sys
 from itertools import pairwise
 from pathlib import Path
 
+import bpy
 import numpy as np
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "scripts" / "scenery"))
 sys.dont_write_bytecode = True  # leave no cache folders in the repo
 
+from common import glb, manifest, measure, textures, views
+from common.cab_glass import (
+    CLEAR_PANES,
+    measure_panes,
+    set_panes_apart,
+    without_clear_panes,
+)
+from common.mesh import (
+    GROUND_ROWS,
+    Solid,
+    ball,
+    box,
+    carry,
+    chain,
+    ground_shade,
+    normalised,
+    to_object,
+)
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-
-from common import glb, manifest, measure, textures, views
-from common.mesh import GROUND_ROWS, Solid, ball, box, carry, chain, ground_shade, normalised, to_object
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 112.6  # bearing of +X (L)
@@ -447,7 +466,7 @@ def build_piers():
         inner = [(z, BAR_IN) for z in rows] + [(DECK - 0.05 - PIER_SLANT, BAR_IN), (DECK - 0.05, PIER_IN), (PIER_TOP, PIER_IN)]
         for way in (-1, 1):
             left, right = sorted((way * PIER[0], way * PIER[1]))
-            loop = lambda z, back, left=left, right=right: [
+            loop = lambda z, back, k=k, left=left, right=right: [
                 on_face(k, PIER_OUT, left, z), on_face(k, PIER_OUT, right, z), on_face(k, back, right, z), on_face(k, back, left, z),
             ]  # fmt: skip
             made.append(stack("pier", [loop(z, back) for z, back in inner], "cream", tone))
@@ -638,7 +657,7 @@ def build_lights():
 
 def build_dish():
     """The round dish outside the rail, its frame on the roof deck, and the mount between them."""
-    u, v, z = DISH
+    u, v, _ = DISH
     back = -DISH_DEEP / 2
     profile = [(DISH_WIDE, back), (DISH_WIDE, -back), (0, -back + DISH_CONE)]
     made = [lathe("dish", np.array(DISH), (1, 0, 0), profile, ("pale", "pale"), 24)]
@@ -847,8 +866,8 @@ def build():
 class Parts:
     """The finished model with what the measures keep asking for: its shapes by material, and which triangles are window bars."""
 
-    def __init__(self, path):
-        self.model = glb.Glb(path)
+    def __init__(self, model):
+        self.model = model
         self.probe, self.look = measure.Probe(self.model), measure.Look(self.model)
         self.shapes = []
         self.bars = np.zeros(len(self.model.corners), bool)
@@ -1191,7 +1210,8 @@ LEVELS_LEFT = (
 
 
 def measure_tower(path, out):
-    parts, report = Parts(path), measure.Report()
+    whole = glb.Glb(path)
+    parts, report = Parts(without_clear_panes(whole)), measure.Report()
     measure.standard(report, parts.model, 60_000, side=1024, images=4, materials=12)
     report.near("images", len(parts.model.images), 4, 0)
     report.near("materials", len(parts.model.materials), 12, 0)
@@ -1200,6 +1220,7 @@ def measure_tower(path, out):
     for check in (measure_colour, measure_night, measure_photos, measure_standing):
         check(report, parts)
     measure.hidden_levels(report, parts.model, LEVELS_LEFT)
+    measure_panes(report, whole, 16, 13)
     report.write(out)
     return report
 
@@ -1255,6 +1276,7 @@ for turn in (97.6, 7.6, 277.6, 187.6):
 def render(path, out, wanted):
     views.clear_scene()
     views.load(path)
+    bpy.data.objects.remove(bpy.data.objects[CLEAR_PANES])  # the stills show the tower with its dark glass
     land = views.ground()
     views.settings()
     for name in VIEWS if "all" in wanted else [v for v in VIEWS if any(v.startswith(w) for w in wanted)]:
@@ -1291,6 +1313,7 @@ def main():
     if not wanted.no_build:
         views.clear_scene()
         glb.export([build()], path)
+        set_panes_apart(path)
     report = measure_tower(path, out / "tower_measures.json")
     if wanted.views:
         render(path, out, wanted.views.split(","))

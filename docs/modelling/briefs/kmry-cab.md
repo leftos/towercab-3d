@@ -48,11 +48,12 @@ Read first: [the way a cab is brought in](../README.md#bringing-in-another-autho
   "author": "DN",
   "modelFile": "cab.glb",
   "scale": 1,
-  "position": { "lat": 36.587466, "lon": -121.853124, "height": 16.34, "rotation": 292.6 }
+  "position": { "lat": 36.58746607, "lon": -121.85312435, "height": 16.34, "rotation": 292.6 }
 }
 ```
 
-- The entry has no `replaces`. `cameraPosition` stays as it is: height -7.4, `heightAboveGround` 18.1, heading 97.6. It stands on the cab's axis already.
+- **Eight places after the point** (measured in the app): with six the cab stood 0.03 m east of the tower's axis. Our posts then showed beside their casings, and a line of sky over the glass on the west side.
+- The entry has no `replaces`. `cameraPosition` stays as it is: height -7.4, `heightAboveGround` 18.1, heading 97.6. It stands within 0.03 m of the cab's axis.
 - **The eye stays at 18.1 m** (T): 0.60 over our glass foot and 1.55 under its head. Nothing measured speaks against it.
 - **The carpet at 16.34 m** (C), 1.76 under the eye as in both other cabs. The [dossier](../dossiers/kmry.md#eye-height) infers a floor at 16.6 m, without a source. There the board over the desks would be 0.12 m high instead of 0.38, but the radar monitors would rise from 8.8 to about 4.4 degrees under the horizon, level with the near edge of runway 10R/28L (W).
 - **Version 1.1.0** (C). KMRY has never been published: the scenery releases hold KOAK, KSJC and KSMF at 1.1.0 and no KMRY. Its manifest stands at 1.0.0. The cab gets a number of its own, so that it stays right if 1.0.0 is published first. `author` becomes "TowerCab 3D. Tower cab by DN".
@@ -143,7 +144,8 @@ The camera opens on bearing 97.6. Bearings and distances come from `src-tauri/re
 | Clear glass | Every material with alpha under 1. The lamps' lenses are built opaque |
 | The propeller with a flag, X -1.40 to -1.06, Y 1.49 to 1.93 | `METAL_ALUMINUM_ANODIZED*` and picture 484 there. It hangs in the air 0.9 m from any wall |
 | The round mounts of the two radar monitors | `__0136_Charcoal_` at -0.97, -3.29, 0.82 and 2.83, -2.50, 0.83, each 0.18 across |
-| Poster and arrow sign on the stair wall | Pictures 828 and 362 |
+| Two flat rings before the open cabinet of the raised corner | Middles at 1.43, 0.34 and Z 0.587 and 0.802, 0.044 across. They hang in the air 0.04 m from anything |
+| Poster and arrow sign on the stair wall | Pictures 828 and 362. They are part of the wall, so they are painted as it; left out they leave holes (D) |
 | All letters made of triangles | Single flat pieces under 0.06 by 0.03 m and 0.6 mm thick: 24,269 triangles in all |
 
 **Where the letters are** (D): knob units 10,554 and voice panels 2,326, `Color_009`; the speaker's label 1,524; both radios 1,388; clock plates 1,976; wind displays 1,388; information screen 1,554; fire alarm 1,628, with a maker's name; radar monitors and keyboards 1,832; the backs and fronts of the office monitors and the copier's front, makers' names too. No letters are built in their place.
@@ -174,15 +176,15 @@ The camera opens on bearing 97.6. Bearings and distances come from `src-tauri/re
 | Handset, black, with its unit | 2.74 to 2.94; -0.72 to -0.45; 0.67 to 0.95 | 24,357 | 3,784 | 1,600 | Cut |
 | Telephone | 1.40 to 1.61; 0.85 to 1.10; 1.06 to 1.15 | 12,448 | 4,627 | 4,000 | Cut |
 | Orange radios, 2 | -0.76 to -0.50; -3.46 to -3.16; 0.96 to 1.15, then 0.77 to 1.04; -3.37 to -3.07; 0.99 to 1.19 | 3,038 | 959 | 1,000 | Oakland's |
-| Strip printers, 2 | 2.32 to 2.84; -1.78 to -1.54; 0.76 to 0.97, then 1.82 to 2.02; -2.97 to -2.46; the same | 3,196 | 1,103 | 1,000 | Keep box and chute; drawn front |
+| Strip printers, 2 | 2.32 to 2.84; -1.78 to -1.54; 0.76 to 0.97, then 1.82 to 2.02; -2.97 to -2.46; the same | 3,196 | 1,103 | 1,000 | Keep box and chute, grey (owner); drawn dark front |
 | Strip holders, 2 | 2.84 to 3.06; -1.80 to -1.69; 0.76 to 1.05, then 1.84 to 1.92; -3.21 to -2.99; the same | 616 | 285 | 300 | Keep |
 | Copier | -0.91 to -0.51; 2.48 to 2.84; 0.76 to 1.23 | 1,400 | 506 | 600 | Keep, no name |
 | Sink with tap | 0.62 to 1.01; 2.89 to 3.28; 0.58 to 0.97 | 34,397 | 8,552 | 3,000 | Oakland's cut |
 | Extinguisher | -3.13 to -2.98; 0.58 to 0.69; 0.14 to 0.45 | 3,638 | 1,511 | 900 | Oakland's cut, on its red board |
 | Clipboard on the partition | 2.70 to 3.02; 0.27 to 0.31; 0.81 to 1.03 | 39,228 | 2,266 | 300 | Rebuild: a plate and a clip |
-| Hand cleaner, thermostat, timer, light switch, label holder | -2.05 to -1.96; 1.43 to 1.54; 0.49 to 0.71, then -2.56 to -2.35; -2.57 to -2.36; 0.99 to 1.11, then -2.56 to -2.47; -2.24 to -2.14; 0.97 to 1.08, then 1.86 to 1.88; 0.32 to 0.40; 1.34 to 1.48, then -2.61 to -2.44; -1.87 to -1.63; 0.76 to 0.81 | 696 | 462 | 450 | Keep, plain |
+| Hand cleaner, thermostat, timer, light switch, label holder | -2.05 to -1.96; 1.43 to 1.54; 0.49 to 0.71, then -2.56 to -2.35; -2.57 to -2.36; 0.99 to 1.11, then -2.56 to -2.47; -2.24 to -2.14; 0.97 to 1.08, then 1.86 to 1.88; 0.32 to 0.40; 1.34 to 1.48, then -2.61 to -2.44; -1.87 to -1.63; 0.76 to 0.81 | 696 | 462 | 450 | Keep, plain; the timer is one piece with the voice panel it sits on, so it is built anew |
 | Papers, 7 | In "Panels" | 14 | 14 | 14 | Keep the sheets, drawn pictures |
-| Jack panels, 4 | Under the desk's edge: "Panels" | 584 | 153 | 600 | Keep |
+| Jack panels, 4 | Under the desk's edge: "Panels" | 584 | 153 | 600 | The shared panel with this photo |
 | Light gun | 3.59 to 3.91; -2.54 to -2.22; 2.68 to 3.11 | 296 | 134 | 150 | Keep, with a cord |
 | **Room:** carpet, desks, consoles, fronts, raised corner with partition, stair, parapets, counter | All that is left | 11,429 | 6,451 | 8,000 | Keep; the carpet on a grid of 0.25 m |
 | Lamps, 5 | Table below | 41,052 | 9,376 | 650 | San Jose's lamp |
@@ -233,7 +235,7 @@ Everything else stays where DN put it. The numbers are added to his (C, to the c
 
 ## Panels
 
-The consoles stay as DN made them; the plates below lie 0.004 m over them. Three slopes carry nearly all of it (D): normal and distance from the origin.
+The consoles stay as DN made them; the plates below lie 0.004 m over them, square to their slope. DN's own bearings, in the table, are up to 7 degrees off it. The screens of the wind displays and the wind speed dial beside the fold lie 0.012 m over. Three slopes carry nearly all of it (D): normal and distance from the origin.
 
 | Slope | Box in X; Y; Z | Normal; distance |
 |---|---|---|
@@ -245,7 +247,7 @@ The consoles stay as DN made them; the plates below lie 0.004 m over them. Three
 
 | Panel | Middle X, Y, Z (D) | Wide by high | Faces, up |
 |---|---|---|---|
-| Knob units, 4: a speaker plate over a plate with six knobs, each 0.118 wide | 1.129, -2.924, 0.901; -0.295, -2.924, 0.901; 2.902, -1.065, 0.898; -2.797, -1.896, 0.900 | 0.118 by 0.294 on the slope | As its slope |
+| Knob units, 4: a speaker plate over a plate with six knobs, each 0.118 wide | 1.129, -2.924, 0.901; -0.295, -2.924, 0.901; 2.902, -1.065, 0.898; -2.797, -1.896, 0.900 | 0.118 by 0.294 on the slope | As its slope; the last lies on that of bearing 67.6 |
 | Wind displays, 2: the housing | 0.866, -2.902, 0.892; -2.915, -1.639, 0.944 | 0.200 by 0.156 | 202.6, 50.5; 282.6, 44.9 |
 | Wind direction dials, 2 | 0.908, -2.789, 0.808; -2.792, -1.671, 0.825 | 0.114 by 0.114 | 202.6, 54.9; 282.0, 44.9 |
 | Wind speed dials, 2 | 0.793, -2.789, 0.808; -2.825, -1.459, 0.830 | 0.114 by 0.114 | the same |
@@ -308,9 +310,9 @@ A cut piece that shows a tear, a hole or a spike is rebuilt or gets the reserve.
 
 ## Refitting
 
-- **Board:** one closed run of eight upright faces looking inward, a 3.24, b 3.59, from Z -0.86 to 1.14. It replaces his lining: over the desks it is 0.38 m high, in the raised corner, the open corner beside the counter and the stair it shows down to the floor. Paint `#6A6C6E`.
+- **Board:** one closed run of eight upright faces looking inward, a 3.24, b 3.59, from Z -0.86 to 1.14. It replaces his lining: over the desks it is 0.38 m high, in the raised corner, the open corner beside the counter and the stair it shows down to the floor. Paint `#707276`, its own and the casings': a little lighter than the housings (owner).
 - **Sill:** one closed eight-sided ring. In section: 3.17, 1.14; 3.285, 1.14; 3.285, 1.18; 3.17, 1.18 (a, Z), b = a + 0.35. Paint `#5A5D60`, a 0.005 m bevel on the inner top edge. It stands 0.02 m over our glass foot, as in both other cabs, and 0.015 m inside the glass.
-- **Casings,** a box round each of our posts under the sill, from the floor before it (Z -0.30 at the stair) to Z 1.18, in the board's paint. Eight at the corners, on bearings 52.2, 83.1, 142.2, 173.1, 232.2, 263.1, 322.2 and 353.1: inner face at r 3.60, 0.19 wide. Four on 22.6, 112.6, 202.6 and 292.6: inner face at r 3.14, 0.14 wide. Each runs back into the board. Our posts stand on them.
+- **Casings,** a box round each of our posts under the sill, from the board's foot (Z -0.86) to Z 1.18, in the board's paint. Eight at the corners, on bearings 52.2, 83.1, 142.2, 173.1, 232.2, 263.1, 322.2 and 353.1: inner face at r 3.60, 0.19 wide. Four on 22.6, 112.6, 202.6 and 292.6: inner face at r 3.14, 0.14 wide. Each runs back into the board. Our posts stand on them. **The eight at the corners lean as the posts do:** under the glass a post's foot goes 0.038 m a metre toward the short side, 0.13 m off the corner's line at Z -0.21 (T). Upright, 0.19 m wide, they let the post show beside them.
 - **Partition:** it runs on over the sill to a 3.24 and is closed there by an upright face from Z 1.18 to 1.522.
 - **Consoles:** their back slopes are cut at a 3.24 too, and close against the board.
 - **Counter:** cut at a 3.24, its splash boards go. The sink's hole moves with the sink; close the old one.
@@ -322,9 +324,10 @@ A cut piece that shows a tear, a hole or a spike is rebuilt or gets the reserve.
 
 | Thing | Gap down | Do |
 |---|---|---|
-| Radar monitors, 2 | rebuilt; the housing ends 0.044 over the desk | A block each, `foot_of` |
+| Radar monitors, 2 | rebuilt; the housing ends 0.017 and 0.006 over the desk | A block each, `foot_of` |
 | Radar keyboard on bearing 45 | 0.013 | Let down |
-| Radar knob panel, information screen, speaker | 0.018, 0.013, 0.013 to the slope | Let down |
+| Information screen | 0.013 to the slope | Let down |
+| Radar knob panel, speaker | none: their nearest points lie 0.001 and 0.003 over the slope, measured square to it | Rebuilt where they lie, square to the slope and 0.004 over it. Straight down their plates would sink into the wood |
 | Pale handset | 0.043 to the slope | Let down |
 | Lamps | their necks end 0.03 to 0.07 under the ceiling | Neck as in the table |
 | Extinguisher and hand cleaner | hang on their board and their post | Keep |
@@ -343,7 +346,7 @@ With these in place no ray from the eye or from 1.5 m beside it on X and Y finds
 
 | Name | Middle X, Y, Z (D, moved) | Wide by high | Faces, up | Picture |
 |---|---|---|---|---|
-| `monitor_020_info` | 0.1075, -2.8841, 0.9345 | 0.2922 by 0.2262 | 202.2, 38.5 | info |
+| `monitor_020_info` | 0.1075, -2.8841, 0.9215 | 0.2922 by 0.2262 | 202.2, 38.5 | info |
 | `monitor_045_radar` | -1.2059, -2.9675, 1.0297 | 0.3981 by 0.3329 | 201.6, 15.0 | radar |
 | `monitor_102_lights` | -2.9067, -0.5334, 0.9122 | 0.4065 by 0.2950 | 293.8, 46.3 | lights |
 | `monitor_245_desk` | 1.3424, 1.4615, 1.3800 | 0.3307 by 0.2768 | 112.6, 0 | desk |
@@ -425,7 +428,7 @@ The rules of Oakland's brief hold: brightness lies in the picture, **no channel 
 
 | Image, px | Content |
 |---|---|
-| `radar` 1024 by 1024 | Picture 826, cut to 0.16, 0.03, 0.80, 0.99. Paint the top 0.03, the left 0.02 and the foot 0.02 of that part black, so that no figure of the rim is left. A pixel whose brightest channel is over 40 is line; brought to 1024 by 1024 a line is 3 px wide. Lines `#7E8A80` on `#050606`. Five targets as Oakland's, without callsigns, at 590, 520; 690, 540; 830, 575; 380, 300; 650, 730 |
+| `radar` 1024 by 1024 | Picture 826, cut to 0.16, 0.03, 0.80, 0.99. Paint the top 0.03, the left 0.02 and the foot 0.02 of that part black, so that no figure of the rim is left. A pixel whose brightest channel is over 30 is line: at 40 the large circles had gaps, and at 30 nothing new comes up; brought to 1024 by 1024 a line is 3 px wide. Lines `#7E8A80` on `#050606`. Five targets as Oakland's, without callsigns, at 590, 520; 690, 540; 830, 575; 380, 300; 650, 730 |
 | `info` 1024 by 1024 | `draw_info` with "MONTEREY ATCT", 13 letters, narrowed as San Jose's |
 | `lights` 512 by 512 | `draw_lights` with the two runways below, fitted into 0.10 to 0.75 across and 0.20 to 0.85 down |
 | `desk` 512 by 512 | `draw_desk` |
@@ -433,7 +436,7 @@ The rules of Oakland's brief hold: brightness lies in the picture, **no channel 
 | `screens` 512 by 512 | Voice panel, wind display from 375, clock "12:00:00", printer's window, and the visual range: "10R 6500" over "28L 6500" in `#8FA0A4` on `#0A0C14` |
 | `pictures` 1024 by 1024 | The kept photos but 375 and 826, `radar keys`, `paper plan`, `paper table`; 6 px of its own edge round each |
 | `carpet` 512, 1.0 m | As San Jose's |
-| `wood` 512 by 1024, 0.45 by 0.90 m | Long, slightly waving grain in `#7A5A42`, 5 L\* up and down, no knot and no mark that repeats at 3 m. Upright on fronts, along the edge on desks |
+| `wood` 512 by 1024, 0.45 by 0.90 m | Long, slightly waving grain in `#70533D`, 5 L\* up and down, no knot and no mark that repeats at 3 m. Upright on fronts, along the edge on desks |
 | `ceiling` 256, 0.61 m | As Oakland's |
 
 Ten images. No `laminate`: every desk here is wood.
@@ -454,12 +457,13 @@ Fifteen materials, all opaque, single-sided, metallic 0, reflection 1: `cab_plai
 
 | His paint | Seen area (D) | Ours (C) |
 |---|---|---|
-| Wood, picture 98, `#663C15` | 31 m² | `wood`, `#7A5A42` |
+| Wood, picture 98, `#663C15` | 31 m² | `wood`, `#70533D` |
 | `#838383` chair shells and arms, copier | 6.2 m² | `#838486` |
-| `#C0D7F1` stair walls, parapets, counter's front | 5.0 m² | `#A9B7C4`: his pale blue, darker |
+| `#C0D7F1` stair walls, parapets, counter's front | 5.0 m² | `#9CA9B5`: his pale blue, darker |
 | `#000000` chair backs, frames, knobs | 3.3 m² | `#232426` |
 | `#FFFFFF` plates, paper, small housings | 2.9 m² | `#D9DAD8` |
 | `#686868`, `#656565` housings, skirting | 4.2 m² | `#6A6C6E` |
+| Board and casings, new | | `#707276` |
 | `#9D9D9D`, `#999999` office monitors, keyboards | 2.5 m² | `#9EA3A6` |
 | `#8FBDDB` seat and cushion of the fifth chair | 0.5 m² | `#7A9CB4` |
 | `#FF8E00` radios | 0.2 m² | `#C8622A`, as Oakland's |
@@ -467,6 +471,7 @@ Fifteen materials, all opaque, single-sided, metallic 0, reflection 1: `cab_plai
 | `#F0DDC0` knob units | 0.1 m² | `#CFC6B2` |
 | Any other colour | under 0.5 m² each | Same hue; C\* at most 40, L\* from 25 to 85 |
 
+- **The wood `#7A5A42` and the walls `#A9B7C4` first chosen came out too light in the app,** at L\* 39.5 and 75 in the sun; both paints are darker by about a sixth in linear light now.
 - **The wood is lighter and greyer in the file than DN's.** The app's tone curve darkens a dark brown and makes it stronger: his `#663C15` would show at C\* 37, ours at about L\* 30, C\* 30 (W, by the look guide's curve and Oakland's measured desks).
 - Corner shading as Oakland's: reaching 0.6 m, spread from 0.60 to 1.0, in the vertex colour.
 - **What glows:** the eight monitors and `screens`, by day and by night. Lamps are off, lens `#8F9498`. The lit keys of 445 and 92 and the altimeters' digits are paint.
@@ -476,7 +481,8 @@ Fifteen materials, all opaque, single-sided, metallic 0, reflection 1: `cab_plai
 | Surface | Noon, L\* | Night, L\* |
 |---|---|---|
 | Desk tops, consoles, fronts: wood (C) | 22 to 36, C\* at most 34 | 3 to 11, C\* at most 14 |
-| Board and sill | 24 to 40 | 4 to 12 |
+| Counter by the south window (C) | up to 48, a sheen | as the wood |
+| Board, casings and sill | 20 to 40 | 3 to 12 |
 | Carpet | 12 to 26 | 2 to 8 |
 | Stair walls and parapets (C) | 50 to 70 | 7 to 18 |
 | Ceiling | 8 to 22 | 2 to 8 |
@@ -542,7 +548,7 @@ On the GLB read back from disk. The numbers are Oakland's.
 16. No person's or maker's name in the text of the GLB, both scripts, the shared `cab_*.py` and `manifest.json`. `cab-names.txt` gets the hash of the surname on picture 439.
 17. `manifest.json` after all KMRY scripts install, in any order: `cab` right after `tower`; the entry above; the author; version 1.1.0; `heightAboveGround` 18.1 and `height` -7.4; `removes` unchanged; every GLB but cab and tower byte for byte the same. `check_scenery.py --strict scenery/KMRY` passes.
 18. **Five gates are proved by breaking them:** leave out the swap of the winding (5 must fail); leave out one side of the board and sill (6 or 10); give one monitor its neighbour's material (11); leave out a lamp (13); open picture 439 as well (15).
-21. **Casings:** a level ray from the axis at Z 1.10 on each of the twelve bearings of the posts meets the cab at r 3.61 or nearer at a corner and r 3.15 or nearer in the middle of a side, so that no post of the tower comes through. On all but 263.1 and 292.6, where a chair and a monitor stand before it, what it meets is the casing.
+21. **Casings:** a level ray from the axis at Z 1.10 on each of the twelve bearings of the posts meets the cab at r 3.61 or nearer at a corner and r 3.15 or nearer in the middle of a side, so that no post of the tower comes through. On all but 52.2, 263.1 and 292.6, where two chairs and a monitor stand before it, what it meets is the casing; on those three a ray from 0.02 m before the casing meets it. From eight places in the room no ray reaches the inner edges of a post under the sill.
 
 Gates 19 and 20 are Oakland's alone: here are no keys of that kind and no microwave.
 
@@ -598,7 +604,7 @@ No source settles these. Each can be changed without touching the rest.
 2. **San Jose's shelf is not taken:** there DN's room was too small, here it is too large. The room is cut at a 3.24 instead, desks and consoles stay in place, and the things under "Moved" go inward.
 3. Turn 292.6: from the runways, the stair and the package's heading, not confirmed by DN.
 4. The ceiling at Z 3.35, 0.78 lower than his, with the closing strip, as at San Jose; the lamps lowered with it. It is lower over the carpet than in the other cabs, since our measured tower has no more room.
-5. Casings round our posts under the sill, in the board's paint.
+5. Casings round our posts under the sill, in the board's paint. **The owner ruled on 29 December 2026:** the grey board stays, a little lighter, and the strip printers stay grey as built. Hence the board's own `#707276`, while the housings keep `#6A6C6E`.
 6. The two orange radios on the desk beside the radar and on the kitchen counter; the light gun inside our glass, on a cord.
 7. The propeller with the flag, the small door, the storey sign, the poster and the arrow sign go. Extinguisher, hand cleaner and clipboard stay.
 8. The fifth chair as high as the others, with a blue seat.
@@ -609,7 +615,7 @@ No source settles these. Each can be changed without touching the rest.
 13. The visual range shows Monterey's main runway: 10R and 28L.
 14. Papers stay on the desk as drawn sheets without words.
 15. Wind dials, altimeters, runway lights panel and handset unit keep DN's photos, painted over where named.
-16. The wood `#7A5A42`, lighter and greyer in the file than his; the pale blue of the stair walls darker; the L\* ranges for both.
+16. The wood `#70533D`, lighter and greyer in the file than his; the pale blue of the stair walls darker; the L\* ranges for both.
 17. The side of each picture in its sheet, and the sizes of the kept photos.
 18. The extinguisher taken as Oakland's, on equal counts and areas.
 19. b = a + 0.35 on every level, though our glass foot has 0.36.

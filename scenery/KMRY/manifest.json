@@ -1,8 +1,8 @@
 {
   "type": "scenery",
   "name": "KMRY",
-  "author": "TowerCab 3D",
-  "version": "1.0.0",
+  "author": "TowerCab 3D. Tower cab by DN",
+  "version": "1.1.0",
   "airport": "KMRY",
   "models": [
     {
@@ -23,6 +23,19 @@
       "replaces": [
         "way/151707945"
       ]
+    },
+    {
+      "id": "cab",
+      "role": "cab",
+      "author": "DN",
+      "modelFile": "cab.glb",
+      "scale": 1,
+      "position": {
+        "lat": 36.58746607,
+        "lon": -121.85312435,
+        "height": 16.34,
+        "rotation": 292.6
+      }
     },
     {
       "id": "del-monte-hangar",
