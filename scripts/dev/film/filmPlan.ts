@@ -2,6 +2,7 @@
  * Plan schema, validation and CLI parsing for the film script.
  */
 
+import { isAbsolute } from 'node:path'
 import {
   checkUnknownKeys,
   fieldPath,
@@ -22,12 +23,20 @@ import type { FilmClock, FilmPath, PathPose, PlacePoint } from './filmPath.ts'
 /**
  * JavaScript run in the page once its time in the take has passed. What it changes in the settings, the
  * weather, the views, the camera hold and the wet ground is put back in an attached app; a store or handle
- * other than those (a replay, the lightning clock) is the cue's own to put back.
+ * other than those (a replay the cue itself opens, the lightning clock) is the cue's own to put back.
  */
 export interface FilmCue {
   /** Seconds from the start of the take */
   at: number
   run: string
+}
+
+/** Saved traffic shown in a take, moved with the take's time from `fromSeconds` of the replay on. */
+export interface TakeReplay {
+  /** Path of a replay the app exported, from the repo's root */
+  file: string
+  /** Seconds from the replay's first sample to the moment the take starts at */
+  fromSeconds: number
 }
 
 export interface TakePlan extends Omit<ViewPlan, 'camera'> {
@@ -37,6 +46,7 @@ export interface TakePlan extends Omit<ViewPlan, 'camera'> {
   cues?: FilmCue[]
   /** Runs the path once unmarked, so that what it passes is loaded */
   rehearse?: boolean
+  replay?: TakeReplay
 }
 
 export interface FilmPlan {
@@ -54,7 +64,7 @@ export interface FilmOptions {
 
 type Raw = Record<string, unknown>
 
-const TAKE_KEYS = [...VIEW_KEYS, 'seconds', 'path', 'clock', 'cues', 'rehearse']
+const TAKE_KEYS = [...VIEW_KEYS, 'seconds', 'path', 'clock', 'cues', 'rehearse', 'replay']
 
 function placeOf(raw: Raw, base: string, errors: string[]): PlacePoint {
   return {
@@ -153,6 +163,16 @@ function validateCues(raw: unknown, takeBase: string, seconds: number | undefine
   return cues
 }
 
+function validateReplay(take: Raw, takeBase: string, errors: string[]): TakeReplay | undefined {
+  const raw = requiredObject(take, 'replay', takeBase, errors)
+  if (!raw) return undefined
+  const base = fieldPath(takeBase, 'replay')
+  checkUnknownKeys(raw, ['file', 'fromSeconds'], base, errors)
+  const file = requiredString(raw, 'file', base, errors) ?? ''
+  if (isAbsolute(file) || /^[a-z]:/i.test(file)) errors.push(`${base}.file: must be a path from the repo's root`)
+  return { file, fromSeconds: numField(raw, 'fromSeconds', base, errors, { min: 0 }) }
+}
+
 /** Refuses the settings a run keeps to itself: secrets, which it could not put back, and the airport switch. */
 function refuseHeldSettings(settings: TakePlan['settings'], base: string, errors: string[]): void {
   if (settings?.camera && 'enableAutoAirportSwitch' in settings.camera) {
@@ -183,6 +203,7 @@ function validateTake(raw: unknown, index: number, seen: Set<string>, errors: st
   if (hasOptional(raw, 'clock')) take.clock = validateClock(raw, base, errors)
   if (hasOptional(raw, 'cues')) take.cues = validateCues(raw.cues, base, seconds, errors)
   if (hasOptional(raw, 'rehearse')) take.rehearse = optionalBoolean(raw, 'rehearse', base, errors)
+  if (hasOptional(raw, 'replay')) take.replay = validateReplay(raw, base, errors)
   return take
 }
 

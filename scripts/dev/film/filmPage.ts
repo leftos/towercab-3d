@@ -9,6 +9,12 @@ import { PAGE_FUNCTIONS, pageDriver, pageSetHideUi } from '../stills/page.ts'
 import { SETTINGS_SETTERS } from '../stills/plan.ts'
 import { PATH_FUNCTIONS, pathGap } from './filmPath.ts'
 import {
+  filmCheckReplay,
+  filmLoadReplay,
+  filmUnloadReplay,
+  REPLAY_FUNCTIONS,
+} from './filmReplay.ts'
+import {
   filmAddJob,
   filmArrive,
   filmFail,
@@ -244,12 +250,14 @@ export function filmParts(film: any): { name: string; run: () => unknown }[] {
     { name: 'the hidden panels', run: () => pageSetHideUi(rt, false) },
     { name: 'the camera listener', run: () => filmUnlisten(film) },
     { name: 'the field of view', run: () => filmRestoreFov(film) },
+    { name: 'the replay', run: () => filmUnloadReplay(film) },
     { name: 'the terrain listener', run: () => rt.unwatchTerrain() },
     { name: 'the page log', run: () => rt.win.__stillsLogOff?.() },
   ]
   if (!kept) return added
   return [
     ...added,
+    { name: 'the replay shown before', run: () => filmCheckReplay(film) },
     { name: 'the camera hold', run: () => rt.app.weatherStage.set(kept.hold) },
     { name: 'the settings', run: () => filmRestoreSettings(film) },
     { name: 'the airport and its views', run: () => filmRestoreAirport(film) },
@@ -278,6 +286,7 @@ export async function filmLeave(film: any): Promise<string[]> {
   film.renewTake()
   filmUnlisten(film)
   filmRestoreFov(film)
+  filmUnloadReplay(film)
   film.cues = []
   return stuck
 }
@@ -322,7 +331,7 @@ export function filmCreate(rt: any): any {
   const load = (path: string): Promise<any> => import(path)
   const now = (): number => Date.now()
   const film: any = { ...filmState(filmViewerIo(rt)), rt, load, now, sleep: rt.pause, calls: new Set() }
-  Object.assign(film, { cues: [], kept: null, ownFov: null, off: null, stopped: false, isFlyingOut: false })
+  Object.assign(film, { cues: [], kept: null, ownFov: null, off: null, stopped: false, isFlyingOut: false, hasReplay: false, replayBefore: null })
   film.renewTake = (): void => {
     film.takeEnd = new Promise((_, reject) => {
       film.endTake = (): void => reject(new Error(film.stopped ? 'the run was stopped' : 'the take was ended'))
@@ -351,6 +360,7 @@ export function filmDriver(setters: Record<string, string>, runId: string): void
       keep: () => filmKeep(film),
       accept: (packed: any) => filmAccept(film, packed),
       arrive: (view: any, expected: any) => filmArrive(film, view, expected),
+      loadReplay: (data: any) => filmLoadReplay(film, data),
       hold: (take: any, share: number, view: any, expected: any) => filmHold(film, take, share, view, expected),
       stormProblem: (view: any) => filmStormProblem(film, view),
       listen: () => filmListen(film),
@@ -407,7 +417,7 @@ const FILM_FUNCTIONS = [
 
 /** The script that installs window.__stills and window.__film, under a run's id, in a page where the app is up. */
 export function filmScript(runId: string): string {
-  const lists = [PAGE_FUNCTIONS, PATH_FUNCTIONS, TAKE_FUNCTIONS, FILM_FUNCTIONS]
+  const lists = [PAGE_FUNCTIONS, PATH_FUNCTIONS, REPLAY_FUNCTIONS, TAKE_FUNCTIONS, FILM_FUNCTIONS]
   const functions = lists.flatMap((list) => list.map((fn) => fn.toString())).join('\n')
   const log = `if (!window.__stillsLog) (${collectLog.toString()})()`
   return `(() => {\n${functions}\n${log}\nfilmDriver(${JSON.stringify(SETTINGS_SETTERS)}, ${JSON.stringify(runId)})\n})()`

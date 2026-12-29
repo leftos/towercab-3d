@@ -8,6 +8,7 @@ import type { Cdp } from '../stills/browser.ts'
 import { appAppeared, openBrowser, pageSession, startServer, waitUntilLoaded } from '../stills/session.ts'
 import type { BrowserSession } from '../stills/session.ts'
 import { filmScript } from './filmPage.ts'
+import type { TakePlan } from './filmPlan.ts'
 
 export type FilmCall = (name: string, args?: unknown[], timeoutMs?: number) => Promise<unknown>
 
@@ -217,6 +218,12 @@ async function findApp(port: number): Promise<{ page: Cdp; url: string }> {
   if (apps.length === 1) return apps[0]
   for (const { page } of apps) page.close()
   throw new Error(`port ${port} has ${apps.length} pages with the app's test hook (window.__tc3d); exactly one is needed`)
+}
+
+/** Says before a run that an attached app loses what it holds of traffic, when a take of the run loads a replay. */
+export function warnReplayLoss(app: Pick<FilmApp, 'putBack'>, takes: readonly TakePlan[], say: (line: string) => void): void {
+  if (app.putBack === null || !takes.some((take) => take.replay)) return
+  say('this run loads a replay, which clears the traffic the app has recorded and any replay open in it')
 }
 
 /** Why a window cannot film a plan of this size, or null when it can. */

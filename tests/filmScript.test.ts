@@ -1,12 +1,19 @@
-import { describe, expect, it } from 'vitest'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
 import examplePlan from '../scripts/dev/film/plans/example.json'
-import { createInterrupt, sizeProblem, withPutBack } from '../scripts/dev/film/filmApp'
-import { filmPack, filmRunParts, filmUnpack } from '../scripts/dev/film/filmPage'
+import { createInterrupt, sizeProblem, warnReplayLoss, withPutBack } from '../scripts/dev/film/filmApp'
+import { filmPack, filmParts, filmRunParts, filmUnpack } from '../scripts/dev/film/filmPage'
+import { filmLoadReplay, filmReplayProgress, filmSetReplay, readReplays } from '../scripts/dev/film/filmReplay'
 import { filmHoldProblem, filmStartPlay, filmState, filmStep, filmTakeProblems } from '../scripts/dev/film/filmTake'
 import type { PageCue, PageTake } from '../scripts/dev/film/filmTake'
 import { pathAim, pathEase, pathGap, pathHourAt, pathInstant, pathPoseAt, pathPosition } from '../scripts/dev/film/filmPath'
 import type { CameraPose, DrawnPose, FilmPath } from '../scripts/dev/film/filmPath'
 import { parseFilmCli, selectTakes, validateFilmPlan } from '../scripts/dev/film/filmPlan'
+import type { TakePlan } from '../scripts/dev/film/filmPlan'
+import { getAircraftDataSource } from '../src/renderer/hooks/useAircraftDataSource'
+import { useAircraftTimelineStore } from '../src/renderer/stores/aircraftTimelineStore'
+import { useReplayStore } from '../src/renderer/stores/replayStore'
 
 type Fields = Record<string, unknown>
 
@@ -26,7 +33,13 @@ function expectRefusal(raw: unknown, path: string): void {
   expect(errors.some((line) => line.startsWith(`${path}:`)), `expected a refusal at ${path}, got ${errors.join(' | ')}`).toBe(true)
 }
 
+const PLANS_DIR = join(import.meta.dirname, '../scripts/dev/film/plans')
+
 describe('film plan validation', () => {
+  it.each(readdirSync(PLANS_DIR).filter((name) => name.endsWith('.json')))('accepts the tracked plan %s', (name) => {
+    expect(errorsOf(JSON.parse(readFileSync(join(PLANS_DIR, name), 'utf8')))).toEqual([])
+  })
+
   it('accepts the example plan and a take with every field', () => {
     expect(errorsOf(examplePlan)).toEqual([])
     const full = take({
@@ -34,6 +47,7 @@ describe('film plan validation', () => {
       clock: { fromHour: 17, toHour: 27 },
       cues: [{ at: 0, run: 'a()' }, { at: 4, run: 'b()' }, { at: 4, run: 'c()' }],
       rehearse: true,
+      replay: { file: '.tmp/routed/replays/ksfo.json', fromSeconds: 0 },
       hideUi: false,
       wetness: 0.5,
       waitMs: 100,
@@ -89,6 +103,12 @@ describe('film plan validation', () => {
       'takes[0].settings.camera.enableAutoAirportSwitch',
     ],
     ['a rehearse that is no boolean', plan(take({ rehearse: 1 })), 'takes[0].rehearse'],
+    ['a replay that is no object', plan(take({ replay: 'a.json' })), 'takes[0].replay'],
+    ['a replay field it does not know', plan(take({ replay: { file: 'a.json', fromSeconds: 0, speed: 2 } })), 'takes[0].replay.speed'],
+    ['a replay without a file', plan(take({ replay: { fromSeconds: 0 } })), 'takes[0].replay.file'],
+    ['a replay file that is no path in the repo', plan(take({ replay: { file: 'X:/a.json', fromSeconds: 0 } })), 'takes[0].replay.file'],
+    ['a replay without a start', plan(take({ replay: { file: 'a.json' } })), 'takes[0].replay.fromSeconds'],
+    ['a replay from before its start', plan(take({ replay: { file: 'a.json', fromSeconds: -1 } })), 'takes[0].replay.fromSeconds'],
   ])('refuses %s', (_, raw, path) => {
     expectRefusal(raw, path)
   })
@@ -192,6 +212,7 @@ function fakePage(over: Partial<PageTake> = {}) {
     camera: { position: { x: 0, y: 0, z: 0 }, heading: 0, pitch: 0 } as CameraPose,
     fov: 60,
     clockMs: 0,
+    replayCalls: [] as [number, number][],
   }
   const film = filmState({
     read: () => structuredClone(page.camera),
@@ -202,6 +223,7 @@ function fakePage(over: Partial<PageTake> = {}) {
     setClock: (epochMs) => {
       page.clockMs = epochMs
     },
+    setReplay: (fromSeconds, elapsedSeconds) => page.replayCalls.push([fromSeconds, elapsedSeconds]),
     clock: () => new Date(page.clockMs).toISOString(),
     wall: () => '2026-01-15T00:00:00.000Z',
     weather: () => null,
@@ -237,6 +259,29 @@ describe('film take', () => {
     filmStep(film, 1900)
     expect(page.camera.heading).toBeCloseTo(99.5)
     expect(page.clockMs).toBe(3600000)
+  })
+
+  it('holds the replay at the time of each frame, up to the end of the take', async () => {
+    const { film, page } = fakePage({ replay: { fromSeconds: 100 } })
+    film.share = 0.5
+    filmStep(film, 0)
+    film.share = 0
+    const play = filmStartPlay(film, [], false)
+    for (const now of [1000, 1010, 2500, 3100]) filmStep(film, now)
+    await play.done
+    filmStep(film, 4000)
+    expect(page.replayCalls).toEqual([[100, 1], [100, 0], [100, 0.01], [100, 1.5], [100, 2], [100, 2]])
+  })
+
+  it('leaves the replay at its start in a rehearsal, and alone without one', () => {
+    const { film, page } = fakePage({ replay: { fromSeconds: 100 } })
+    filmStartPlay(film, [], true)
+    for (const now of [0, 1900]) filmStep(film, now)
+    expect(page.replayCalls).toEqual([[100, 0], [100, 0]])
+    const without = fakePage()
+    filmStartPlay(without.film, [], false)
+    for (const now of [0, 1900]) filmStep(without.film, now)
+    expect(without.page.replayCalls).toEqual([])
   })
 
   it('runs cues once and in order, at the start, together and at the very end', async () => {
@@ -403,5 +448,177 @@ describe('film put-back', () => {
     await expect(waiting).rejects.toThrow('interrupted')
     expect(() => interrupt.check()).toThrow('interrupted')
     expect(interrupt.isTripped()).toBe(true)
+  })
+})
+
+const REPLAY_START = Date.UTC(2026, 0, 15, 20)
+
+/** A replay of one parked aircraft, with samples at these seconds from its start. */
+function replayOf(...seconds: number[]) {
+  const observations = seconds.map((at) => ({
+    latitude: 37.6,
+    longitude: -122.4,
+    altitude: -28,
+    heading: 90,
+    groundspeed: 0,
+    groundTrack: 90,
+    onGround: true,
+    observedAt: REPLAY_START + at * 1000,
+    receivedAt: REPLAY_START + at * 1000 + 80,
+    source: 'vnas' as const,
+    displayDelay: 1500,
+  }))
+  const metadata = { cid: 0, transponder: '', departure: null, arrival: null, aircraftType: 'B738' }
+  const timelines = [{ callsign: 'UAL1', observations, metadata, lastSource: 'vnas' as const, lastReceivedAt: REPLAY_START }]
+  return { version: 2 as const, exportDate: '', appVersion: '', timelines }
+}
+
+describe('film warning of a replay in an attached app', () => {
+  const bare = take({ name: 'bare' }) as unknown as TakePlan
+  const replayed = take({ replay: { file: 'a.json', fromSeconds: 0 } }) as unknown as TakePlan
+  const attached = { putBack: async () => [] }
+  const own = { putBack: null }
+  const line = 'this run loads a replay, which clears the traffic the app has recorded and any replay open in it'
+
+  it.each([
+    ['says it once for an attached app with a replay take', attached, [bare, replayed, replayed], [line]],
+    ['says nothing for an attached app without one', attached, [bare], []],
+    ["says nothing for the script's own server with one", own, [bare, replayed], []],
+  ])('%s', (_, app, takes, expected) => {
+    const said: string[] = []
+    warnReplayLoss(app, takes, (text) => said.push(text))
+    expect(said).toEqual(expected)
+  })
+})
+
+describe('film replay file', () => {
+  const withReplay = (fromSeconds: number): TakePlan =>
+    ({ ...take(), replay: { file: 'a.json', fromSeconds } }) as unknown as TakePlan
+
+  it('gives the replay of each take that has one, up to its very end', () => {
+    const replay = replayOf(0, 10, 20)
+    const takes = [take({ name: 'bare' }) as unknown as TakePlan, withReplay(16)]
+    expect(readReplays(takes, () => JSON.stringify(replay))).toEqual({ replays: new Map([['push', replay]]) })
+  })
+
+  it('reads nothing for takes without one', () => {
+    const read = (): string => {
+      throw new Error('read')
+    }
+    expect(readReplays([take() as unknown as TakePlan], read)).toEqual({ replays: new Map() })
+  })
+
+  it.each<[string, () => string, string]>([
+    ['is missing', () => { throw new Error('ENOENT') }, 'cannot read replay a.json: ENOENT'],
+    ['is no JSON', () => 'x', 'cannot read replay a.json'],
+    ['has another version', () => JSON.stringify({ version: 1, snapshots: [] }), 'has version 1'],
+    ['has no version', () => 'null', 'has version none'],
+    ['has no timelines', () => JSON.stringify({ version: 2 }), 'holds no aircraft'],
+    ['has no samples', () => JSON.stringify(replayOf()), 'holds no aircraft'],
+    ['ends before the take does', () => JSON.stringify(replayOf(0, 19.9)), 'is 19.9 s long, but the take runs from 16 s to 20 s of it'],
+  ])('refuses one that %s, naming the take', (_, read, reason) => {
+    const result = readReplays([withReplay(16)], read)
+    if (!('errors' in result)) throw new Error('not refused')
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0]).toMatch(/^take "push": /)
+    expect(result.errors[0]).toContain(reason)
+  })
+})
+
+describe('film replay in the app', () => {
+  /** The driver's page state, with the app's own stores behind it. */
+  const replayFilm = () => {
+    const modules: Record<string, unknown> = {
+      '/stores/replayStore.ts': { useReplayStore },
+      '/stores/aircraftTimelineStore.ts': { useAircraftTimelineStore },
+    }
+    return { rt: {} as any, hasReplay: false, replayBefore: null, kept: {}, load: async (path: string) => modules[path] }
+  }
+
+  afterEach(() => {
+    useReplayStore.getState().goLive()
+    useAircraftTimelineStore.getState().clear()
+  })
+
+  // The samples are unevenly spaced: the app's one share runs over the whole span and not from sample to sample.
+  it.each([
+    ['at the start of the replay', 0, 0, 0],
+    ['inside a segment', 10, 2.5, 12.5],
+    ['exactly on a sample', 10, 5, 15],
+    ['at the end of the replay', 236, 4, 240],
+  ])('shows the moment of the take %s', async (_, fromSeconds, elapsedSeconds, at) => {
+    const film = replayFilm()
+    await filmLoadReplay(film, replayOf(0, 10, 15, 240))
+    useReplayStore.getState().play()
+    filmSetReplay(film.rt, fromSeconds, elapsedSeconds)
+    const { timestamp, playbackMode } = getAircraftDataSource()
+    expect(playbackMode).toBe('imported')
+    expect(timestamp - REPLAY_START).toBeCloseTo(at * 1000, 2)
+    expect(useReplayStore.getState().isPlaying).toBe(false)
+  })
+
+  it('stays inside the replay', () => {
+    const range = { start: 1000, end: 11000 }
+    expect(filmReplayProgress(range, 0, 11)).toBe(1)
+    expect(filmReplayProgress({ start: 5, end: 5 }, 0, 1)).toBe(0)
+  })
+
+  it('names a replay the app refuses, and one that was taken away in the take', async () => {
+    const film = replayFilm()
+    await expect(filmLoadReplay(film, { version: 3 })).rejects.toThrow('refused')
+    await filmLoadReplay(film, replayOf(0, 10))
+    useReplayStore.getState().goLive()
+    expect(() => filmSetReplay(film.rt, 0, 1)).toThrow('no longer shown')
+  })
+
+  const replayParts = (film: ReturnType<typeof replayFilm>) =>
+    filmParts(film).filter(({ name }) => name === 'the replay' || name === 'the replay shown before')
+
+  const brokenTake = async (film: ReturnType<typeof replayFilm>, said: string[]): Promise<void> => {
+    const work = async () => {
+      await filmLoadReplay(film, replayOf(0, 10))
+      throw new Error('take broke')
+    }
+    await expect(withPutBack(work, () => filmRunParts(replayParts(film)), (line) => said.push(line))).rejects.toThrow('take broke')
+  }
+
+  it('is taken away when the take throws, with nothing to say in a live app', async () => {
+    const said: string[] = []
+    await brokenTake(replayFilm(), said)
+    expect(useReplayStore.getState()).toMatchObject({ playbackMode: 'live', importedTimeRange: null, isPlaying: false })
+    expect(said).toEqual([])
+  })
+
+  it('names a replay imported before the run, which cannot be given back', async () => {
+    const said: string[] = []
+    useReplayStore.getState().importReplay(replayOf(0, 60))
+    await brokenTake(replayFilm(), said)
+    expect(useReplayStore.getState().playbackMode).toBe('live')
+    expect(said).toEqual([
+      'could not put back the replay shown before: the replay imported before the run is gone, the app is in live mode',
+    ])
+  })
+
+  it('still names it after a second take with a replay', async () => {
+    const said: string[] = []
+    const film = replayFilm()
+    useReplayStore.getState().importReplay(replayOf(0, 60))
+    await brokenTake(film, [])
+    await brokenTake(film, said)
+    expect(said).toHaveLength(1)
+  })
+
+  it('names the replay mode of the buffer, which cannot be given back', async () => {
+    const said: string[] = []
+    useReplayStore.setState({ playbackMode: 'replay' })
+    await brokenTake(replayFilm(), said)
+    expect(said).toEqual(['could not put back the replay shown before: the replay mode is gone, the app is in live mode'])
+  })
+
+  it('leaves an open replay alone in a run without one', async () => {
+    const film = replayFilm()
+    useReplayStore.getState().importReplay(replayOf(0, 60))
+    expect(await filmRunParts(replayParts(film))).toEqual([])
+    expect(useReplayStore.getState().playbackMode).toBe('imported')
   })
 })

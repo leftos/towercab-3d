@@ -6,11 +6,13 @@ import { buildStillsMetar } from '../stills/plan.ts'
 import type { ViewPlan } from '../stills/plan.ts'
 import { arriveAtView, drainLogSafe, settleView } from '../stills/session.ts'
 import { runExitCode } from '../stills/shoot.ts'
-import { attachedApp, complain, createInterrupt, ownApp, withPutBack } from './filmApp.ts'
+import { attachedApp, complain, createInterrupt, ownApp, warnReplayLoss, withPutBack } from './filmApp.ts'
 import type { FilmApp, Interrupt } from './filmApp.ts'
 import { pathPoseAt } from './filmPath.ts'
 import { parseFilmCli, selectTakes, validateFilmPlan } from './filmPlan.ts'
 import type { FilmOptions, FilmPlan, TakePlan } from './filmPlan.ts'
+import { readReplays } from './filmReplay.ts'
+import type { ReplayFile } from './filmReplay.ts'
 import type { FilmMark } from './filmTake.ts'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -51,6 +53,8 @@ interface Prepared {
   options: FilmOptions
   plan: FilmPlan
   takes: TakePlan[]
+  /** By the name of the take */
+  replays: Map<string, ReplayFile>
   outDir: string
   planName: string
 }
@@ -59,7 +63,7 @@ interface Prepared {
 function viewOf(take: TakePlan): ViewPlan {
   const { lat, lon, heightM } = take.path.from
   const { heading, pitch } = pathPoseAt(take.path, 0)
-  const { seconds: _seconds, path: _path, clock: _clock, cues: _cues, rehearse: _rehearse, ...view } = take
+  const { seconds: _seconds, path: _path, clock: _clock, cues: _cues, rehearse: _rehearse, replay: _replay, ...view } = take
   return { ...view, camera: { lat, lon, heightM, heading, pitch } }
 }
 
@@ -133,12 +137,13 @@ async function leaveTake(take: TakePlan, app: FilmApp): Promise<string[]> {
   }
 }
 
-/** Brings the page to a take's place and state, and runs its prepare. */
-async function goToTake(view: ViewPlan, app: FilmApp): Promise<void> {
+/** Brings the page to a take's place, state and traffic, and runs its prepare. */
+async function goToTake(view: ViewPlan, replay: ReplayFile | undefined, app: FilmApp): Promise<void> {
   const expected = view.weather ? buildStillsMetar(view.weather) : null
   await app.session.call('setState', [view, expected], 60000)
   await arriveAtView(view, app.session.call)
   await app.film('arrive', [view, expected])
+  if (replay) await app.film('loadReplay', [replay])
   if (view.prepare) await app.session.evaluate(`window.__film.prepare(async () => {\n${view.prepare}\n})`, 120000)
 }
 
@@ -146,7 +151,7 @@ async function filmTake(take: TakePlan, app: FilmApp, prepared: Prepared): Promi
   const view = viewOf(take)
   let result: Partial<TakeReport>
   try {
-    await goToTake(view, app)
+    await goToTake(view, prepared.replays.get(take.name), app)
     result = prepared.options.pictures ? await takePictures(take, view, app, prepared.outDir) : await runTake(take, view, app)
   } catch (error) {
     result = { failed: true, error: scrub(errorText(error)) }
@@ -184,6 +189,7 @@ async function filmTakes(app: FilmApp, prepared: Prepared, interrupt: Interrupt)
     pageErrors: before.thrown.map(scrub),
     takes: [] as TakeReport[],
   }
+  warnReplayLoss(app, prepared.takes, complain)
   for (const take of prepared.takes) {
     interrupt.check()
     const { report, threw } = await filmTake(take, app, prepared)
@@ -220,9 +226,11 @@ function prepare(argv: string[]): Prepared | null {
   if ('errors' in validated) return printErrors(validated.errors)
   const selected = selectTakes(validated.plan, options.only)
   if ('errors' in selected) return printErrors(selected.errors)
+  const read = readReplays(selected.takes, (path) => readFileSync(resolve(REPO_ROOT, path), 'utf8'))
+  if ('errors' in read) return printErrors(read.errors)
   const planName = basename(planPath, extname(planPath))
   const outDir = options.out ? resolve(process.cwd(), options.out) : join(REPO_ROOT, '.tmp', 'routed', 'film', planName)
-  return { options, plan: validated.plan, takes: selected.takes, outDir, planName }
+  return { options, plan: validated.plan, takes: selected.takes, replays: read.replays, outDir, planName }
 }
 
 /** Removes what this run writes anew: takes.json and, when it takes pictures, those of the selected takes. */

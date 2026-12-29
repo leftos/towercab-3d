@@ -103,14 +103,18 @@ A video take of the running app comes from `scripts/dev/film/film.ts`, which rea
 
 A take holds a stills view's fields, `seconds`, a `path` (`from` and `to` poses, an `ease` of `linear` or `smooth`, an optional `aim` point that sets heading and pitch), and optionally `clock` (hours run over the take), `cues` (JavaScript run in the page at a time `at`) and `rehearse` (one unmarked run first, so that what the path passes is loaded). A `camera`, a secret setting or `camera.enableAutoAirportSwitch` refuses the plan.
 
+A take with `replay` (`{"file": "<path from the repo's root>", "fromSeconds": <0 or more>}`) shows that replay through the app's own import and moves it frame by frame like the clock. The run refuses before it starts an absolute path, an unreadable file, a version other than 2, no timed samples, and a take that runs past the replay's end.
+
 The camera and the clock are driven inside the page on each drawn frame: almost everything in the scene runs on real time, so frames cannot be drawn slowly one by one. A magenta slate comes up before and after each take, and `takes.json` holds the marks. The script records nothing; recording is a separate tool.
 
-Cues carry whatever the script does not know (visibility, `window.__tc3d.lightning.trigger`, following, replay), and one calls `window.__film.releaseCamera()` when the app's own camera takes over.
+Cues carry whatever the script does not know (visibility, `window.__tc3d.lightning.trigger`, following), and one calls `window.__film.releaseCamera()` when the app's own camera takes over.
 
-`--port` attaches to a running development build and never starts, resizes or closes it; its window must be at the plan's `size`. The run then gives the app back as it was, which takes about 10 to 15 s. What could not be given back is named on stderr, and a second Ctrl+C skips the put-back. What a cue changes beyond settings, weather, views, the camera hold and the wet ground (a replay, the lightning clock) is the cue's own to put back.
+`--port` attaches to a running development build and never starts, resizes or closes it; its window must be at the plan's `size`. The run then gives the app back as it was, which takes about 10 to 15 s. What could not be given back is named on stderr, and a second Ctrl+C skips the put-back. What a cue changes beyond settings, weather, views, the camera hold and the wet ground (a replay the cue itself opens, the lightning clock) is the cue's own to put back.
+
+A take with `replay` clears the traffic an attached app has recorded and any replay open in it, which cannot be given back; the run says so before it starts.
 
 On the Windows gate builder it runs through the same launcher as stills (app-stills-script), with this command after the `--`.
-Source: scripts/dev/film/film.ts; scripts/dev/film/filmPlan.ts; scripts/dev/film/filmApp.ts; scripts/dev/film/filmPage.ts; scripts/dev/film/filmTake.ts. Seen: documented.
+Source: scripts/dev/film/film.ts; scripts/dev/film/filmPlan.ts; scripts/dev/film/filmApp.ts; scripts/dev/film/filmPage.ts; scripts/dev/film/filmTake.ts; scripts/dev/film/filmReplay.ts. Seen: documented.
 
 ### Trial a CesiumJS shader change from a stills plan
 <!-- rule: shader-trial-in-page scope: project -->

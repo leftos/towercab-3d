@@ -1,0 +1,989 @@
+{
+  "size": [2560, 1440],
+  "takes": [
+    {
+      "name": "s01-fly-in",
+      "airport": "KSFO",
+      "hour": 8,
+      "weather": {
+        "precipitation": null,
+        "clouds": [{ "type": "FEW", "altitudeFt": 4000, "convective": null }],
+        "wind": { "direction": 280, "speed": 10, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": false,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 8,
+      "waitMs": 12000,
+      "replay": { "file": ".tmp/routed/replays/ksfo.json", "fromSeconds": 100 },
+      "path": {
+        "from": { "lat": 37.6185, "lon": -122.3745, "heightM": 20 },
+        "to": { "lat": 37.617395, "lon": -122.378464, "heightM": 45.69 },
+        "ease": "smooth",
+        "aim": { "lat": 37.615903, "lon": -122.383819, "heightM": 15.55 }
+      },
+      "rehearse": true
+    },
+    {
+      "name": "s02-outside",
+      "airport": "KSFO",
+      "hour": 10,
+      "weather": {
+        "precipitation": null,
+        "clouds": [{ "type": "FEW", "altitudeFt": 4000, "convective": null }],
+        "wind": { "direction": 280, "speed": 10, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": false,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 3,
+      "waitMs": 12000,
+      "replay": { "file": ".tmp/routed/replays/ksfo.json", "fromSeconds": 100 },
+      "path": {
+        "from": { "lat": 37.61578, "lon": -122.383392, "heightM": 33.55 },
+        "to": { "lat": 37.615826, "lon": -122.383552, "heightM": 33.55 },
+        "ease": "smooth",
+        "aim": { "lat": 37.615903, "lon": -122.383819, "heightM": 33.55 }
+      }
+    },
+    {
+      "name": "s02-inside",
+      "airport": "KSFO",
+      "hour": 10,
+      "weather": {
+        "precipitation": null,
+        "clouds": [{ "type": "FEW", "altitudeFt": 4000, "convective": null }],
+        "wind": { "direction": 280, "speed": 10, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": false,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 5,
+      "waitMs": 12000,
+      "rehearse": true,
+      "replay": { "file": ".tmp/routed/replays/ksfo.json", "fromSeconds": 176 },
+      "path": {
+        "from": { "lat": 37.61588609, "lon": -122.38373958, "heightM": 33.55, "heading": 118, "pitch": -4 },
+        "to": { "lat": 37.61588609, "lon": -122.38373958, "heightM": 33.55, "heading": 70, "pitch": -4 },
+        "ease": "linear"
+      }
+    },
+    {
+      "name": "s03-day",
+      "airport": "KLAX",
+      "hour": 11,
+      "weather": { "precipitation": null, "clouds": [], "wind": { "direction": 0, "speed": 0, "gustSpeed": null }, "visibilitySM": 10 },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": true,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 2.5,
+      "path": {
+        "from": { "lat": 33.943165, "lon": -118.402686, "heightM": 4.12 },
+        "to": { "lat": 33.94316, "lon": -118.402654, "heightM": 4.12 },
+        "ease": "linear",
+        "aim": { "lat": 33.944139, "lon": -118.402479, "heightM": 16.19 }
+      }
+    },
+    {
+      "name": "s03-night",
+      "airport": "KLAX",
+      "hour": 19.5,
+      "weather": { "precipitation": null, "clouds": [], "wind": { "direction": 0, "speed": 0, "gustSpeed": null }, "visibilitySM": 10 },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": true,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 2.5,
+      "path": {
+        "from": { "lat": 33.943165, "lon": -118.402686, "heightM": 4.12 },
+        "to": { "lat": 33.94316, "lon": -118.402654, "heightM": 4.12 },
+        "ease": "linear",
+        "aim": { "lat": 33.944139, "lon": -118.402479, "heightM": 16.19 }
+      }
+    },
+    {
+      "name": "s04-koak",
+      "airport": "KOAK",
+      "hour": 9,
+      "weather": { "precipitation": null, "clouds": [], "wind": { "direction": 0, "speed": 0, "gustSpeed": null }, "visibilitySM": 10 },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": false,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 2,
+      "path": {
+        "from": { "lat": 37.719474, "lon": -122.221899, "heightM": 38.48, "heading": 160.7, "pitch": -4 },
+        "to": { "lat": 37.719474, "lon": -122.221899, "heightM": 38.48, "heading": 166.7, "pitch": -4 },
+        "ease": "linear"
+      }
+    },
+    {
+      "name": "s04-ksjc",
+      "airport": "KSJC",
+      "hour": 11,
+      "weather": {
+        "precipitation": null,
+        "clouds": [{ "type": "FEW", "altitudeFt": 5000, "convective": null }],
+        "wind": { "direction": 280, "speed": 8, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": false,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 2,
+      "path": {
+        "from": { "lat": 37.35967, "lon": -121.931657, "heightM": 8.41, "heading": 336.6, "pitch": -4 },
+        "to": { "lat": 37.35967, "lon": -121.931657, "heightM": 8.41, "heading": 342.6, "pitch": -4 },
+        "ease": "linear"
+      }
+    },
+    {
+      "name": "s04-kmry",
+      "airport": "KMRY",
+      "hour": 13,
+      "weather": {
+        "precipitation": null,
+        "clouds": [{ "type": "SCT", "altitudeFt": 4000, "convective": null }],
+        "wind": { "direction": 280, "speed": 8, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": false,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 2,
+      "path": {
+        "from": { "lat": 36.587466, "lon": -121.853124, "heightM": 36.63, "heading": 97.6, "pitch": -4 },
+        "to": { "lat": 36.587466, "lon": -121.853124, "heightM": 36.63, "heading": 103.6, "pitch": -4 },
+        "ease": "linear"
+      }
+    },
+    {
+      "name": "s04-ksmf",
+      "airport": "KSMF",
+      "hour": 15,
+      "weather": {
+        "precipitation": null,
+        "clouds": [{ "type": "BKN", "altitudeFt": 4500, "convective": null }],
+        "wind": { "direction": 280, "speed": 8, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": false,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 2,
+      "path": {
+        "from": { "lat": 38.69061, "lon": -121.590995, "heightM": 16.77, "heading": 2, "pitch": -4 },
+        "to": { "lat": 38.69061, "lon": -121.590995, "heightM": 16.77, "heading": 8, "pitch": -4 },
+        "ease": "linear"
+      }
+    },
+    {
+      "name": "s05-follow",
+      "airport": "KLAX",
+      "hour": 15.5,
+      "weather": { "precipitation": null, "clouds": [], "wind": { "direction": 0, "speed": 0, "gustSpeed": null }, "visibilitySM": 10 },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": false,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'full')\nelse document.getElementById('showcase-no-labels')?.remove()",
+      "hideUi": true,
+      "seconds": 6,
+      "waitMs": 12000,
+      "replay": { "file": ".tmp/routed/replays/klax.json", "fromSeconds": 62 },
+      "path": {
+        "from": { "lat": 33.943731, "lon": -118.403819, "heightM": 77.2, "heading": 115, "pitch": -2.4, "fov": 18 },
+        "to": { "lat": 33.943731, "lon": -118.403819, "heightM": 77.2, "heading": 113.5, "pitch": -2.4, "fov": 18 },
+        "ease": "linear"
+      }
+    },
+    {
+      "name": "s06-fog",
+      "airport": "KSFO",
+      "hour": 8.5,
+      "weather": {
+        "precipitation": null,
+        "clouds": [{ "type": "BKN", "altitudeFt": 600, "convective": null }],
+        "wind": { "direction": 280, "speed": 8, "gustSpeed": null },
+        "visibilitySM": 6
+      },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": false,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 6,
+      "path": {
+        "from": { "lat": 37.6185, "lon": -122.3745, "heightM": 20, "heading": 255, "pitch": -4 },
+        "to": { "lat": 37.61844, "lon": -122.374714, "heightM": 20, "heading": 255, "pitch": -4 },
+        "ease": "smooth"
+      },
+      "cues": [
+        {
+          "at": 0,
+          "run": "const { lightning } = window.__tc3d\nconst t0 = performance.now()\nconst step = () => {\n  if (document.getElementById('tc3d-film-slate')) return lightning.setClock(null)\n  lightning.setClock(t0 + (performance.now() - t0) * 20)\n  window.__showcaseDrift = requestAnimationFrame(step)\n}\nstep()\nconst { visibilityToFogDensity } = await import('/utils/metarDerived.ts')\nconst { weather } = window.__tc3d.stores\nweather.setState({\n  currentMetar: { ...weather.getState().currentMetar, visib: 1 },\n  fogDensity: visibilityToFogDensity(1),\n})"
+        }
+      ]
+    },
+    {
+      "name": "s07-rain",
+      "airport": "KSMF",
+      "hour": 14,
+      "weather": {
+        "precipitation": { "type": "rain", "intensity": "heavy" },
+        "clouds": [{ "type": "OVC", "altitudeFt": 2000, "convective": null }],
+        "wind": { "direction": 160, "speed": 15, "gustSpeed": null },
+        "visibilitySM": 4
+      },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": false,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "cancelAnimationFrame(window.__showcaseDrift)\nwindow.__tc3d.lightning.setClock(null)\nif ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "waitMs": 30000,
+      "hideUi": true,
+      "seconds": 6,
+      "path": {
+        "from": { "lat": 38.69061, "lon": -121.590995, "heightM": 16.77, "heading": 2, "pitch": -4 },
+        "to": { "lat": 38.69061, "lon": -121.590995, "heightM": 16.77, "heading": 12, "pitch": -4 },
+        "ease": "smooth"
+      }
+    },
+    {
+      "name": "s08-puddles",
+      "airport": "KSFO",
+      "hour": 16.75,
+      "weather": {
+        "precipitation": { "type": "rain", "intensity": "moderate" },
+        "clouds": [{ "type": "OVC", "altitudeFt": 2000, "convective": null }],
+        "wind": { "direction": 200, "speed": 12, "gustSpeed": null },
+        "visibilitySM": 4
+      },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": false,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "wetness": 1,
+      "hideUi": true,
+      "seconds": 5,
+      "path": {
+        "from": { "lat": 37.618165, "lon": -122.380947, "heightM": -23.3, "heading": 189, "pitch": -8 },
+        "to": { "lat": 37.61795, "lon": -122.380863, "heightM": -25.3, "heading": 189, "pitch": -8 },
+        "ease": "linear"
+      }
+    },
+    {
+      "name": "s09-snow",
+      "airport": "KRNO",
+      "hour": 17,
+      "weather": {
+        "precipitation": { "type": "snow", "intensity": "moderate" },
+        "clouds": [{ "type": "BKN", "altitudeFt": 3000, "convective": null }],
+        "wind": { "direction": 340, "speed": 10, "gustSpeed": null },
+        "visibilitySM": 2
+      },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": true,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 6,
+      "path": {
+        "from": { "lat": 39.498967, "lon": -119.766317, "heightM": 1325.67 },
+        "to": { "lat": 39.498967, "lon": -119.766317, "heightM": 1340.67 },
+        "ease": "smooth",
+        "aim": { "lat": 39.499343, "lon": -119.762855, "heightM": 1351.86 }
+      }
+    },
+    {
+      "name": "s10-sunset",
+      "airport": "KMRY",
+      "hour": 16.37,
+      "weather": {
+        "precipitation": null,
+        "clouds": [{ "type": "SCT", "altitudeFt": 4000, "convective": null }, { "type": "BKN", "altitudeFt": 12000, "convective": null }],
+        "wind": { "direction": 270, "speed": 25, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": false,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 6,
+      "path": {
+        "from": { "lat": 36.588808, "lon": -121.850218, "heightM": 23.01, "heading": 240, "pitch": 10 },
+        "to": { "lat": 36.58874, "lon": -121.850364, "heightM": 22.87, "heading": 240, "pitch": 10 },
+        "ease": "linear"
+      },
+      "clock": { "fromHour": 16.37, "toHour": 16.87 },
+      "cues": [
+        {
+          "at": 0,
+          "run": "const { lightning } = window.__tc3d\nconst t0 = performance.now()\nconst step = () => {\n  if (document.getElementById('tc3d-film-slate')) return lightning.setClock(null)\n  lightning.setClock(t0 + (performance.now() - t0) * 30)\n  window.__showcaseDrift = requestAnimationFrame(step)\n}\nstep()"
+        }
+      ]
+    },
+    {
+      "name": "s11-storm",
+      "airport": "KDEN",
+      "hour": 17.1,
+      "weather": {
+        "precipitation": null,
+        "clouds": [{ "type": "BKN", "altitudeFt": 4500, "convective": "CB" }],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 10,
+        "thunderstorm": true
+      },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": true,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "cancelAnimationFrame(window.__showcaseDrift)\nwindow.__tc3d.lightning.setClock(null)\nif ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 6,
+      "path": {
+        "from": { "lat": 39.846, "lon": -104.6677, "heightM": 1680, "heading": 317, "pitch": 4 },
+        "to": { "lat": 39.846061, "lon": -104.667614, "heightM": 1680, "heading": 317, "pitch": 4 },
+        "ease": "linear"
+      },
+      "cues": [{ "at": 1, "run": "window.__tc3d.lightning.trigger(317)" }, { "at": 4, "run": "window.__tc3d.lightning.trigger(317)" }, { "at": 5.2, "run": "window.__tc3d.lightning.trigger(317)" }]
+    },
+    {
+      "name": "s12-windows",
+      "airport": "KLAX",
+      "hour": 16.9,
+      "weather": { "precipitation": null, "clouds": [], "wind": { "direction": 0, "speed": 0, "gustSpeed": null }, "visibilitySM": 10 },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": true,
+          "nightDarkeningIntensity": 0.7
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 8,
+      "path": {
+        "from": { "lat": 33.944001, "lon": -118.403819, "heightM": 116.27, "heading": 82, "pitch": -2, "fov": 30 },
+        "to": { "lat": 33.944001, "lon": -118.403819, "heightM": 116.27, "heading": 82, "pitch": -2, "fov": 30 },
+        "ease": "linear"
+      },
+      "clock": { "fromHour": 16.9, "toHour": 27 }
+    },
+    {
+      "name": "s14-pullback",
+      "airport": "KSFO",
+      "hour": 19.5,
+      "weather": {
+        "precipitation": null,
+        "clouds": [{ "type": "FEW", "altitudeFt": 4000, "convective": null }],
+        "wind": { "direction": 280, "speed": 10, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "aircraftShadowsOnly": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          },
+          "enableNightDarkening": true,
+          "nightDarkeningIntensity": 0.45
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
+      "hideUi": true,
+      "seconds": 5,
+      "waitMs": 12000,
+      "rehearse": true,
+      "replay": { "file": ".tmp/routed/replays/ksfo.json", "fromSeconds": 66 },
+      "path": {
+        "from": { "lat": 37.614847, "lon": -122.381313, "heightM": 30.58 },
+        "to": { "lat": 37.614214, "lon": -122.379809, "heightM": 45.71 },
+        "ease": "smooth",
+        "aim": { "lat": 37.615903, "lon": -122.383819, "heightM": 15.55 }
+      }
+    }
+  ]
+}

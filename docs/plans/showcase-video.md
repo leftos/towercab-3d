@@ -1,6 +1,6 @@
 # Showcase video for the next release: shot list
 
-For TC3D-495 (Make a showcase video for the next release: buildings, weather and scenery). 14 shots, 90 seconds, approved by the owner. Nothing has been filmed or tried in the app yet: test stills of every start and end picture come first.
+For TC3D-495 (Make a showcase video for the next release: buildings, weather and scenery). 14 shots, 90 seconds, approved by the owner. Nothing has been filmed yet; every shot but 13 has test pictures and stands in `scripts/dev/film/plans/showcase.json`.
 
 ## 1. What is filmed and what is not
 
@@ -77,7 +77,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 ### Shot 1, 0:00 to 0:08 (8 s): "Airports as they stand today"
 
 - **Place:** KSFO, from the airfield east of the terminals, looking at the tower and the International Terminal.
-- **Camera:** One move. Start at 37.6185, -122.3745, about 870 m from the tower, heading 255, 4 degrees down. This is the "terminal" view of the comparison pictures (`terminal-day` in `scripts/dev/stills/plans/release.json`), so it is known to work. Fly toward the tower and rise to 45 m over the ground, ending 500 m from it. About 45 m a second, slow at both ends.
+- **Camera:** One move. Start at 37.6185, -122.3745, about 870 m from the tower, where the "terminal" view of the comparison pictures stands (`terminal-day` in `scripts/dev/stills/plans/release.json`). Fly toward the tower and rise to 75 m over the ground, ending 500 m from it, aimed at 45 m up the tower all the way (heading about 251). About 45 m a second, slow at both ends.
 - **Local time:** 08:00, low morning sun from behind the camera.
 - **Weather:** Clear with a few clouds at 4,000 ft, 10 miles. Forced.
 - **Traffic:** The San Francisco replay: aircraft at the gates, one taxiing.
@@ -89,7 +89,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Camera:** One cut inside the shot. Outside, 3 s: from 40 m on bearing 110 at eye height, push in to 25 m. Inside, 5 s: eye still, 4 degrees down, turn from bearing 118 to 70, about 10 degrees a second. The brief of the cab names all of these views.
 - **Local time:** 10:00.
 - **Weather:** As shot 1.
-- **Traffic:** The same replay, at a minute with a landing or a departure in the turn.
+- **Traffic:** The same replay. The inside half starts as UAL697 lifts off runway 1R.
 - **What could go wrong:** The cab is still being built. The outside half needs **Tower Cab From Outside** on, and sky in the glass may hide the room; try bearings 20 and 200 too. The credit "Tower cab by DN" is the agreed wording.
 
 ### Shot 3, 0:16 to 0:21 (5 s): "KLAX's Theme Building, day and night"
@@ -112,8 +112,8 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 
 ### Shot 5, 0:29 to 0:35 (6 s): "Click a label to follow it"
 
-- **Place:** KLAX, from the tower cab, looking at the south runways (bearing 173).
-- **Camera:** Hold wide for 1.5 s, a pointer clicks the label, then the app's own follow camera holds the aircraft for 4.5 s through its takeoff.
+- **Place:** KLAX, from 30 m south of the tower, outside the cab, at the height of the cab's eye, looking east-south-east (heading 115).
+- **Camera:** 18 degrees wide, 2.4 degrees down, turning 1.5 degrees to the left over the 6 s. A pointer clicks the label, then the app's own follow camera holds the aircraft through its takeoff. The take in the shot list holds only the wide picture: it has no cue for the click or the follow.
 - **Local time:** 15:30.
 - **Weather:** Clear. Forced.
 - **Traffic:** The Los Angeles replay with a departure from the south runways.
@@ -125,32 +125,32 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Camera:** Still camera with a slow push of 20 m. The fog does the moving.
 - **Local time:** 08:30.
 - **Weather:** Fog. Visibility goes from 6 miles to 1 mile during the shot; broken cloud at 600 ft moves behind the tower. Cloud time runs about 20 times faster. Forced.
-- **Traffic:** None, or the replay of shot 1.
+- **Traffic:** None.
 - **What could go wrong:** The tower is about 870 m away, so at 1 mile it is pale and below that it is gone. Fog changes ease in, so start the change early. Fog forced by hand is lost when the next weather report loads; force it again just before.
 
 ### Shot 7, 0:41 to 0:47 (6 s): "Rain streaks the tower cab windows"
 
 - **Place:** KSMF, inside the tower cab, looking north along the airfield (bearing 2).
-- **Camera:** Still for 3 s, then a slow turn of 10 degrees to the right.
+- **Camera:** A slow turn of 10 degrees to the right over the whole 6 s, slow at both ends.
 - **Local time:** 14:00.
 - **Weather:** Heavy rain, overcast at 2,000 ft, 4 miles, wind 160 at 15 kt. Forced. Let it rain for 30 s before the take.
-- **Traffic:** None, or one taxiing aircraft from a replay.
+- **Traffic:** None.
 - **What could go wrong:** Fine drops can turn to mush in YouTube's compression: record and upload at 1440p or more. Droplets show only inside the cab, and only at Medium **Weather quality** or higher.
 
 ### Shot 8, 0:47 to 0:52 (5 s): "Puddles, reflections and splashes"
 
-- **Place:** An airport without official scenery, to show that every airport gains. First choice KSEA, the apron side of its terminal. If it looks poor, use the KSFO rain view of the comparison pictures.
-- **Camera:** A low glide, from 6 m to 4 m over the ground, along the glass front at 5 m a second, looking a little down.
-- **Local time:** About 16:45 at KSEA, or 17:15 at KSFO: just after sunset, with the windows lit.
+- **Place:** KSFO, the apron side of Terminal 2, about 360 m north-east of the tower.
+- **Camera:** A low glide of 25 m, from 6 m to 4 m over the ground, along the glass front at 5 m a second, heading 189 and 8 degrees down.
+- **Local time:** 16:45, just before sunset, with the windows lit.
 - **Weather:** Moderate rain, overcast at 2,000 ft, 4 miles, wind 200 at 12 kt. Forced, with the ground held fully wet.
-- **Traffic:** None, or parked aircraft from a replay.
-- **What could go wrong:** **Nobody has looked at KSEA for this yet:** take test stills first. From this low the satellite picture on the ground looks soft; the water hides some of it. Splashes and reflections show only near the camera.
+- **Traffic:** None.
+- **What could go wrong:** From this low the satellite picture on the ground looks soft; the water hides some of it. Splashes and reflections show only near the camera.
 
 ### Shot 9, 0:52 to 0:58 (6 s): "Snow now falls behind buildings"
 
 - **Place:** KRNO, 300 m from the tower on bearing 262, looking back at it.
 - **Camera:** A slow rise from 5 m to 20 m, always aimed at the tower at 33 m up.
-- **Local time:** About 17:15, sun just under the horizon.
+- **Local time:** 17:00, about sunset.
 - **Weather:** Moderate snow, broken at 3,000 ft, 2 miles, wind 340 at 10 kt. Forced.
 - **Traffic:** None.
 - **What could go wrong:** Snow does not turn the ground white in the app, so keep the ground low in the picture. Flakes against a pale sky vanish; keep dark walls behind them.
@@ -159,7 +159,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 
 - **Place:** KMRY, 300 m from the tower, on the side away from the sun, so the tower stands dark against it. In mid January that is bearing 60, looking 240.
 - **Camera:** Still, aimed high, with two thirds of the picture sky. A slow push of 15 m.
-- **Local time:** 16:30 to 17:00, the last half hour before sunset, run during the shot.
+- **Local time:** 16:22 to 16:52, the last half hour or so before sunset, run during the shot.
 - **Weather:** Scattered at 4,000 ft and broken at 12,000 ft, wind 270 at 25 kt, 10 miles. Forced. Cloud time runs about 30 times faster.
 - **Traffic:** None.
 - **What could go wrong:** Known good views here are from bearings 22.6 and 262, not 60: test it. Hills or trees may stand in the way. Use High **Weather quality**, or cloud edges will not follow the tower cleanly.
@@ -167,20 +167,20 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 ### Shot 11, 1:04 to 1:10 (6 s): "Lightning lights the clouds from inside"
 
 - **Place:** KDEN, the tented terminal with the tower beyond it: the `scenery-kden` view of the comparison pictures (39.846, -104.6677, heading 317).
-- **Camera:** Still, tilted up a little, with a slow drift of 10 m to the right.
-- **Local time:** 20:00.
-- **Weather:** Thunderstorm: broken cumulonimbus at 4,500 ft, 10 miles, no rain at the camera. Forced, with flashes set off toward bearing 317.
+- **Camera:** Still, tilted up 4 degrees, with a slow drift of 10 m to the right.
+- **Local time:** 17:06.
+- **Weather:** Thunderstorm: broken cumulonimbus at 4,500 ft, 10 miles, no rain at the camera. Forced, with flashes set off toward bearing 317 at 1, 4 and 5.2 s.
 - **Traffic:** None.
-- **What could go wrong:** The anvil may be too dark or too near to read; take one wide test. Flashes come every 4 to 12 s, so set two off by hand or record a minute and choose. Avoid a fast flicker, for viewers who are sensitive to it.
+- **What could go wrong:** The anvil may be too dark or too near to read. Avoid a fast flicker, for viewers who are sensitive to it.
 
 ### Shot 12, 1:10 to 1:19 (9 s): "Windows go dark late at night"
 
-- **Place:** KSJC, over the tower, looking south-east to downtown San Jose (bearing about 127, some 4.6 km away by the map).
-- **Camera:** Quite still, 40 m over the tower, 30 degrees wide. Only time moves.
-- **Local time:** 17:00 to 03:00, ten hours in 8 s, then hold 1 s. A small clock in the corner shows the hour.
+- **Place:** KLAX, above the tower, looking east to the hotels and offices of Century Boulevard (heading 82).
+- **Camera:** Still, 40 m over the eye of the tower cab, 2 degrees down, 30 degrees wide. Only time moves.
+- **Local time:** 16:54 to 03:00 in 8 s, then hold 1 s. A small clock in the corner shows the hour.
 - **Weather:** Clear, no moving clouds. Forced.
 - **Traffic:** None: aircraft would not match the clock.
-- **What could go wrong:** **This view has not been looked at.** If downtown is too far or too thin, use KLAX, east from the tower to the hotels and offices of Century Boulevard. Hand-made models keep their lights all night, so few of them may be in the picture. The time slider moves in half hours; the hook sets it finer.
+- **What could go wrong:** Hand-made models keep their lights all night, so keep them out of the middle of the picture. The time slider moves in half hours; the shot list's clock sets it finer.
 
 ### Shot 13, 1:19 to 1:23 (4 s): "Official scenery, in Mods and Scenery"
 
@@ -194,9 +194,9 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 ### Shot 14, 1:23 to 1:30 (7 s): "San Francisco, lit at night"
 
 - **Place:** KSFO, over the airfield on bearing 118 from the tower, looking back at it with the lit terminals behind.
-- **Camera:** One pull back and up, slow at both ends: from 250 m away and 60 m high to 600 m and 90 m, in 5 s, about 70 m a second on average. Then hold 2 s for the end title.
+- **Camera:** One pull back and up, slow at both ends: from 250 m away and 60 m high to 400 m and 75 m, in 5 s, about 30 m a second on average, aimed at 45 m up the tower. Then hold 2 s for the end title.
 - **Local time:** 19:30.
-- **Weather:** Clear with a few clouds, 10 miles. Forced.
+- **Weather:** Clear with a few clouds, 10 miles. Forced. Night darkening at 0.45.
 - **Traffic:** The San Francisco replay, with one landing in the picture if it can be timed.
 - **What could go wrong:** The red lamps burn steadily at KSFO, as far as any source shows, so do not wait for them to flash. The cab is meant to be dark. Dark blue areas turn blocky on YouTube: upload at high quality.
 
@@ -215,7 +215,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 
 - The traffic comes from two YAAT scenarios beside the film script, not from live traffic: San Francisco for shots 1, 2 and 14, Los Angeles for shot 5. How to record them, and the second at which each landing, takeoff and taxi comes, is in [their README](../../scripts/dev/film/traffic/README.md).
 - An export holds only the last five minutes, whatever **Replay Buffer Duration** says.
-- Shot 5 follows CPA881, a Cathay 777, off runway 25R. It enters a view at heading 173 only once airborne, so the wide picture starts nearer heading 140.
+- Shot 5 follows CPA881, a Cathay 777, off runway 25R, from outside the cab: inside it, desks and window posts hide the roll.
 - Before filming, look at the gates once more with the official scenery installed: the replays were checked against the generic buildings.
 
 **Settings**
@@ -245,7 +245,7 @@ It opens in the morning at San Francisco, flying in to the tower and then lookin
 
 By the owner:
 
-- **The list stands as written.** Where a view nobody has looked at yet (shots 8, 10 and 12) looks poor in its test stills, the fallback named with the shot is used.
+- **The list stands as written.** Where a view looks poor in its test pictures, the fallback named with the shot is used: shot 8 stands at San Francisco for Seattle, shot 12 at Los Angeles for San Jose.
 - **It is filmed from a development build of the release's exact code,** since the installed app has no way to set camera path, time and weather. Only shot 13 is filmed in the installed app.
 - **The music is calm and builds slowly,** which suits the long camera moves and the night time lapse.
 - **FSLTL aircraft are shown, with credit in the description.** The owner has the FSLTL team's OK, which their public terms ask for.

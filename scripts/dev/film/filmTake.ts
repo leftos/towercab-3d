@@ -13,12 +13,15 @@ import {
 } from '../stills/page.ts'
 import { pathGap, pathHourAt, pathInstant, pathPoseAt } from './filmPath.ts'
 import type { CameraPose, DrawnPose, FilmClock, FilmPath } from './filmPath.ts'
+import { filmJumpReplay, filmSetReplay } from './filmReplay.ts'
 
 /** What a take reads and writes; in the page, the app's viewer and stores. */
 export interface FilmIo {
   read: () => CameraPose
   write: (pose: DrawnPose) => void
   setClock: (epochMs: number) => void
+  /** Holds the app's imported replay at the moment a take that started at `fromSeconds` of it has come to */
+  setReplay: (fromSeconds: number, elapsedSeconds: number) => void
   /** The app's clock as an ISO time */
   clock: () => string
   /** The wall clock as an ISO time */
@@ -39,6 +42,8 @@ export interface PageTake {
   seconds: number
   path: FilmPath
   clock?: FilmClock
+  /** Set when the app has a replay of the take loaded */
+  replay?: { fromSeconds: number }
   /** The tower's longitude, which Fixed Time follows */
   longitude: number
   /** An instant of the UTC day the clock run is counted from */
@@ -60,7 +65,7 @@ export interface FilmJob {
 
 export interface FilmPlay {
   cues: PageCue[]
-  /** Moves the camera alone: the clock stays at the take's start */
+  /** Moves the camera alone: the clock and the replay stay at the take's start */
   rehearsal: boolean
   nextCue: number
   startMs: number | null
@@ -171,11 +176,13 @@ export function filmRunCues(film: FilmState, play: FilmPlay, nowMs: number): voi
   }
 }
 
-/** Writes the camera, unless a cue released it, and the clock of the moment the take stands at. */
+/** Writes the clock and the replay of the moment the take stands at, and the camera unless a cue released it. */
 export function filmDraw(film: FilmState): void {
   const take = film.take as PageTake
+  const share = film.play?.rehearsal ? 0 : film.share
+  if (take.replay) film.io.setReplay(take.replay.fromSeconds, share * take.seconds)
   if (take.clock) {
-    const hour = pathHourAt(take.clock, film.play?.rehearsal ? 0 : film.share)
+    const hour = pathHourAt(take.clock, share)
     film.io.setClock(pathInstant(hour, take.longitude, take.dayMs))
   }
   if (film.released) return
@@ -240,6 +247,7 @@ export function filmViewerIo(rt: any): FilmIo {
       clock.shouldAnimate = false
       clock.currentTime = JulianDate.fromDate(new Date(epochMs))
     },
+    setReplay: (fromSeconds, elapsedSeconds) => filmSetReplay(rt, fromSeconds, elapsedSeconds),
     clock: () => JulianDate.toDate(clock.currentTime).toISOString(),
     wall: () => new Date().toISOString(),
     weather: () => {
@@ -318,7 +326,7 @@ export async function filmArrive(film: any, view: any, expected: any): Promise<v
 }
 
 /**
- * Holds the camera and the clock at a share of the take's time, in place of the app's camera hold. The weather is
+ * Holds the camera, the clock and the replay at a share of the take's time, in place of the app's camera hold. The weather is
  * written anew even when it matches: after a jump of the camera the app holds a storm back until the next write.
  */
 export async function filmHold(film: any, take: any, share: number, view: any, expected: any): Promise<void> {
@@ -327,12 +335,13 @@ export async function filmHold(film: any, take: any, share: number, view: any, e
   const { currentAirport, towerHeight, customTowerPosition } = (await rt.airportStore()).getState()
   const { getTowerPosition } = await film.load('/utils/towerHeight.ts')
   const { longitude } = getTowerPosition(currentAirport, towerHeight, customTowerPosition ?? undefined)
-  const { seconds, path, clock } = take
-  film.take = { seconds, path, clock, longitude, dayMs: Date.now() }
+  const { seconds, path, clock, replay } = take
+  film.take = { seconds, path, clock, replay, longitude, dayMs: Date.now() }
   film.share = share
   film.released = false
   // With Fixed Time on, the lit windows follow the setting instead of the clock.
   if (clock) rt.settings.getState().updateCesiumSettings({ timeMode: 'real' })
+  await filmJumpReplay(film)
   filmListen(film)
   rt.app.weatherStage.set({ camera: null })
   await pageFrames(rt, 3)
