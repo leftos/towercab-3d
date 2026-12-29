@@ -709,6 +709,8 @@ A saved replay or diagnostic file keeps the vNAS track of an aircraft that vNAS 
 
 An aircraft removed at the drop or after it is in the file too: it disappears where its track ends (a parked one stands until the drop) and reappears if it came back.
 
+Replay mode shows these tracks the same way without saving a file, and keeps them while the replay stays open. There, an aircraft that is still in your traffic may run later along its vNAS track than the aircraft around it.
+
 ### Tips
 
 - The bar border turns orange when viewing historical data (not live)

@@ -268,7 +268,7 @@ export interface AircraftTimeline {
 
   /**
    * Set on a recorded timeline that is drawn from all its samples, without the preference for recent vNAS: one with a
-   * `sourceEnd` in it. Worked out on import, never written to a file; no live timeline has it.
+   * `sourceEnd` in it. Worked out on import and for an instant replay, never written to a file; no live timeline has it.
    */
   drawnWhole?: true
 }

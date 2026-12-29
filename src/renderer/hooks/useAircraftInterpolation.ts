@@ -1140,6 +1140,9 @@ const sharedTimelineLastFrameTimeRef = { current: 0 }
 /** Track playback mode to detect mode changes */
 const sharedLastPlaybackModeRef = { current: 'live' as string }
 
+/** The live timelines as the last frame found them, when it was a buffer replay's; null after any other frame */
+const sharedReplayTimelinesRef: { current: { has(callsign: string): boolean } | null } = { current: null }
+
 /** Whether the playback mode changed or timelines were loaded before this frame, so the last one drew other traffic */
 const sharedOtherTrafficRef = { current: false }
 
@@ -1465,11 +1468,22 @@ function isOutsideDrawRadius(state: TimelineInterpolationResult, range: DrawRang
   return calculateDistanceNM(range.latitude, range.longitude, state.latitude, state.longitude) > range.radiusNM
 }
 
+/**
+ * On the first frame after a buffer replay, take out the aircraft that had no live timeline during it: the replay drew
+ * them from what is kept of a source drop, so one that is back with the updates held meanwhile starts as new.
+ */
+function removeReplayOnlyEntries(currentMode: ReturnType<typeof getAircraftDataSource>['playbackMode']): void {
+  const replayTimelines = sharedReplayTimelinesRef.current
+  sharedReplayTimelinesRef.current = currentMode === 'replay' ? useAircraftTimelineStore.getState().timelines : null
+  if (replayTimelines && currentMode !== 'replay') removeStaleEntries(replayTimelines)
+}
+
 /** Entering or leaving a playback mode: restart what the last mode's frames built up. */
 function handlePlaybackModeChange(currentMode: ReturnType<typeof getAircraftDataSource>['playbackMode']): void {
   const previousMode = sharedLastPlaybackModeRef.current
 
   noteOtherTraffic(currentMode !== previousMode)
+  removeReplayOnlyEntries(currentMode)
 
   if (currentMode !== previousMode) {
     sharedLastPlaybackModeRef.current = currentMode
@@ -2088,7 +2102,7 @@ function correctHeightAndAttitude(
 }
 
 /** Remove the aircraft no longer in the data, with all their per-aircraft state. */
-function removeStaleEntries(activeCallsigns: Set<string>): void {
+function removeStaleEntries(activeCallsigns: { has(callsign: string): boolean }): void {
   for (const callsign of sharedInterpolatedStates.keys()) {
     if (!activeCallsigns.has(callsign)) {
       sharedInterpolatedStates.delete(callsign)

@@ -131,6 +131,7 @@ import {
   type DroppedAircraft,
   droppedCallsigns,
   droppedOf,
+  droppedRevision,
   keepDropped,
   trimDropped,
 } from './droppedSamples'
@@ -273,13 +274,14 @@ interface AircraftTimelineStore {
   getTimeline: (callsign: string) => AircraftTimeline | undefined
   /**
    * The timelines as a file saved now has them: an aircraft a source drop took samples from has its recorded list,
-   * drawn whole, with those samples in it, also when it is no longer live. Any other keeps its own timeline object. No
-   * live frame reads it.
+   * drawn whole, with those samples in it, also when it is no longer live. Any other keeps its own timeline object. The
+   * map is the same object while neither the timelines nor the kept samples change. A buffer-replay frame draws from it;
+   * no live frame reads it.
    */
   getRecordedTimelines: () => Map<string, AircraftTimeline>
   /**
    * The observations an aircraft is shown from now: in live playback its drawn list, a drop hold's point included;
-   * in replay and imported playback its stored list.
+   * in buffer replay its recorded list (`getRecordedTimelines`), and in imported playback its stored one.
    */
   getShownObservations: (callsign: string) => AircraftObservation[] | undefined
 
@@ -1904,15 +1906,24 @@ function withRunEnd(
   })
 }
 
-/** Keeps the samples of one source that a drop is about to strip from a timeline, for the files saved later. */
+/** When the limits of what is kept of dropped aircraft apply: at `now` in live playback, and never outside it (null). */
+function droppedTrimAt(now: number): number | null {
+  return useReplayStore.getState().playbackMode === 'live' ? now : null
+}
+
+/**
+ * Keeps the samples of one source that a drop is about to strip from a timeline, for the files saved later and for an
+ * instant replay.
+ */
 function keepDroppedRun(timeline: AircraftTimeline, source: AircraftDataSource, now: number): void {
   const { callsign, observations, metadata, lastSource, lastReceivedAt } = timeline
   const isSourceNewest = observations[observations.length - 1]?.source === source
   const stood = isSourceNewest && isNewestStopped(observations, callsign, metadata.aircraftType)
   const run = observations.filter((obs) => obs.source === source)
-  const kept = droppedOf(callsign, now)?.observations ?? []
+  const trimAt = droppedTrimAt(now)
+  const kept = droppedOf(callsign, trimAt)?.observations ?? []
   const all = [...kept, ...withRunEnd(run, { stood, gone: false }, now)]
-  keepDropped(callsign, { observations: all, metadata, lastSource, lastReceivedAt }, now)
+  keepDropped(callsign, { observations: all, metadata, lastSource, lastReceivedAt }, trimAt)
 }
 
 /**
@@ -1945,36 +1956,64 @@ function recordedTimeline(timeline: AircraftTimeline, kept: DroppedAircraft | un
 }
 
 /**
- * Keeps the recorded list of an aircraft about to be removed, for the files saved later, its last sample marked as the
- * end the aircraft is gone after. Only for one a source drop took samples from, before or with this removal
- * (`isDropped`). Called before the aircraft's resting height is forgotten, which tells whether it stood.
+ * Keeps the recorded list of an aircraft about to be removed, for the files saved later and for an instant replay, its
+ * last sample marked as the end the aircraft is gone after. Only for one a source drop took samples from, before or with
+ * this removal (`isDropped`). Called before the aircraft's resting height is forgotten, which tells whether it stood.
  *
  * @returns The timeline to keep for diagnostic capture: the recorded one, or the aircraft's own without a drop
  */
 function keepRemoved(timeline: AircraftTimeline, now: number, isDropped: boolean): AircraftTimeline {
   const { callsign, metadata, lastSource, lastReceivedAt } = timeline
-  const kept = droppedOf(callsign, now)
+  const trimAt = droppedTrimAt(now)
+  const kept = droppedOf(callsign, trimAt)
   if (!kept && !isDropped) return timeline
   const recorded = recordedTimeline(timeline, kept)
   const stood = isNewestStopped(recorded.observations, callsign, metadata.aircraftType)
   const observations = withRunEnd(recorded.observations, { stood, gone: true }, now)
-  keepDropped(callsign, { observations, metadata, lastSource, lastReceivedAt }, now)
+  keepDropped(callsign, { observations, metadata, lastSource, lastReceivedAt }, trimAt)
   return { ...recorded, observations }
 }
 
-/** The timelines with every aircraft a source drop took samples from as recorded (`getRecordedTimelines`). */
-function recordedTimelines(timelines: Map<string, AircraftTimeline>, now: number): Map<string, AircraftTimeline> {
+/**
+ * The timelines with every aircraft a source drop took samples from as recorded (`getRecordedTimelines`). A recorded
+ * list holds copies of a live aircraft's samples: what is decided once per sample (`stoppedSampleCache`,
+ * `stillSampleCache`) depends on the samples before it, which are others in the live list.
+ */
+function buildRecordedTimelines(timelines: Map<string, AircraftTimeline>): Map<string, AircraftTimeline> {
   const recorded = new Map(timelines)
-  for (const callsign of droppedCallsigns(now)) {
-    const kept = droppedOf(callsign, now)
+  for (const callsign of droppedCallsigns()) {
+    const kept = droppedOf(callsign, null)
     if (!kept) continue
     const live = timelines.get(callsign)
-    recorded.set(
-      callsign,
-      live ? recordedTimeline(live, kept) : { callsign, ...kept, lastListedAt: null, drawnWhole: true },
-    )
+    if (!live) {
+      recorded.set(callsign, { callsign, ...kept, lastListedAt: null, drawnWhole: true })
+      continue
+    }
+    const timeline = recordedTimeline(live, kept)
+    recorded.set(callsign, { ...timeline, observations: timeline.observations.map((obs) => ({ ...obs })) })
   }
   return recorded
+}
+
+/** The recorded timelines last built, and what they were built from; null while none are kept. */
+let keptRecording: {
+  timelines: Map<string, AircraftTimeline>
+  revision: number
+  recorded: Map<string, AircraftTimeline>
+} | null = null
+
+/** The recorded timelines, built again only once the timelines map or what is kept of dropped aircraft is another. */
+function recordedTimelines(timelines: Map<string, AircraftTimeline>): Map<string, AircraftTimeline> {
+  const revision = droppedRevision()
+  if (keptRecording?.timelines !== timelines || keptRecording.revision !== revision) {
+    keptRecording = { timelines, revision, recorded: buildRecordedTimelines(timelines) }
+  }
+  return keptRecording.recorded
+}
+
+/** The timelines a frame draws from: in buffer replay the recorded ones, else those given. */
+function drawnTimelines(timelines: Map<string, AircraftTimeline>): Map<string, AircraftTimeline> {
+  return useReplayStore.getState().playbackMode === 'replay' ? recordedTimelines(timelines) : timelines
 }
 
 /** Where and when the last live frame drew an aircraft, from its delay state. */
@@ -4157,6 +4196,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
   },
 
   releaseHeldUpdates: () => {
+    keptRecording = null
     const batch = takeHeldUpdates()
     if (batch.length > 0) {
       // They were broadcast when they arrived
@@ -4239,7 +4279,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
    * Otherwise a timeline left with no observations is removed exactly as
    * removeAircraft removes it, and one that still holds other sources keeps them,
    * with lastSource/lastReceivedAt and its dynamicDelays entry re-derived from the newest survivor.
-   * What is stripped is kept apart for the files saved later (`getRecordedTimelines`).
+   * What is stripped is kept apart for the files saved later and for an instant replay (`getRecordedTimelines`).
    * Removals are announced to insets and listeners in one batch. Only live playback
    * is touched: replay and imported timelines keep their recorded sources.
    */
@@ -4428,6 +4468,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
   clear: () => {
     clearHeldUpdates()
     clearDropped()
+    keptRecording = null
     for (const callsign of get().timelines.keys()) forgetAircraftRest(callsign)
     set({
       timelines: new Map(),
@@ -4455,7 +4496,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
    */
   getInterpolatedState: (callsign, now) => {
     const { timelines, lastKnownHeadings, reconciliationStates, lastRenderedPositions, dynamicDelays } = get()
-    const timeline = timelines.get(callsign)
+    const timeline = drawnTimelines(timelines).get(callsign)
     if (!timeline || isAbsentFromRecording(timeline, now, dynamicDelays.get(callsign))) return null
 
     const result = interpolateTimeline(timeline, now, {
@@ -4491,7 +4532,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     }
     let headingsChanged = false
 
-    for (const [callsign, timeline] of timelines) {
+    for (const [callsign, timeline] of drawnTimelines(timelines)) {
       const dynamicDelay = dynamicDelays.get(callsign)
       const isAbsent = isAbsentFromRecording(timeline, now, dynamicDelay)
       if (isAbsent || (range && isBeyondDrawRange(timeline, now, range, dynamicDelay))) {
@@ -4569,10 +4610,14 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     return get().timelines.get(callsign)
   },
 
-  getRecordedTimelines: () => recordedTimelines(get().timelines, Date.now()),
+  getRecordedTimelines: () => {
+    const trimAt = droppedTrimAt(Date.now())
+    if (trimAt !== null) trimDropped(trimAt)
+    return recordedTimelines(get().timelines)
+  },
 
   getShownObservations: (callsign) => {
-    const timeline = get().timelines.get(callsign)
+    const timeline = drawnTimelines(get().timelines).get(callsign)
     if (!timeline) return undefined
     if (useReplayStore.getState().playbackMode !== 'live') return timeline.observations
     return drawnList(timeline, Date.now(), get().dynamicDelays.get(callsign) ?? null).observations

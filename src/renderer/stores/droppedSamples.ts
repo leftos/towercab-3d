@@ -1,8 +1,10 @@
 /**
- * What source drops took out of the live timelines, kept for a while for the files saved later: a replay export and a
- * diagnostic package show an aircraft's track up to the drop. No live frame reads it.
+ * What source drops took out of the live timelines, kept for a while for the files saved later and for an instant
+ * replay: a replay export, a diagnostic package and a buffer replay show an aircraft's track up to the drop. No live
+ * frame reads it.
  *
- * The module imports no store.
+ * The module imports no store, so the caller says whether the limits apply: `trimAt` is the host's time (ms) the age
+ * limit is counted from, or null to leave everything as it is, which holds outside live playback.
  */
 import { MAX_OBSERVATION_AGE_MS, MAX_OBSERVATIONS_PER_AIRCRAFT } from '@/constants/aircraft-timeline'
 import type { AircraftObservation, AircraftTimeline } from '@/types/aircraft-timeline'
@@ -14,17 +16,28 @@ export interface DroppedAircraft extends Pick<AircraftTimeline, 'metadata' | 'la
 }
 
 const dropped = new Map<string, DroppedAircraft>()
+let revision = 0
+
+/**
+ * Returns:
+ *   A number that is another one after each change of what is kept.
+ */
+export function droppedRevision(): number {
+  return revision
+}
 
 /**
  * Keeps an aircraft's samples within the timeline's limits: MAX_OBSERVATION_AGE_MS, by receive time, and the newest
  * MAX_OBSERVATIONS_PER_AIRCRAFT. An aircraft without a sample left is forgotten.
  */
-function trimAircraft(callsign: string, aircraft: DroppedAircraft, now: number): void {
+function trimAircraft(callsign: string, aircraft: DroppedAircraft, trimAt: number): void {
   const observations = aircraft.observations
-    .filter((obs) => now - obs.receivedAt <= MAX_OBSERVATION_AGE_MS)
+    .filter((obs) => trimAt - obs.receivedAt <= MAX_OBSERVATION_AGE_MS)
     .slice(-MAX_OBSERVATIONS_PER_AIRCRAFT)
+  if (observations.length === aircraft.observations.length && observations.length > 0) return
   if (observations.length === 0) dropped.delete(callsign)
-  else if (observations.length !== aircraft.observations.length) dropped.set(callsign, { ...aircraft, observations })
+  else dropped.set(callsign, { ...aircraft, observations })
+  revision++
 }
 
 /**
@@ -33,39 +46,40 @@ function trimAircraft(callsign: string, aircraft: DroppedAircraft, now: number):
  * Args:
  *   callsign: The aircraft.
  *   aircraft: Its recorded samples, in any order, and its last known data.
- *   now: The host's time (ms), which the age limit is counted from.
+ *   trimAt: When the limits apply, or null for no limit.
  */
-export function keepDropped(callsign: string, aircraft: DroppedAircraft, now: number): void {
+export function keepDropped(callsign: string, aircraft: DroppedAircraft, trimAt: number | null): void {
   const observations = [...aircraft.observations].sort((a, b) => a.observedAt - b.observedAt)
   const sorted = { ...aircraft, observations }
   dropped.set(callsign, sorted)
-  trimAircraft(callsign, sorted, now)
+  revision++
+  if (trimAt !== null) trimAircraft(callsign, sorted, trimAt)
 }
 
 /**
  * Returns:
- *   What is kept of an aircraft within the limits at `now`, or undefined when nothing is.
+ *   What is kept of an aircraft, within the limits at `trimAt` unless it is null, or undefined when nothing is.
  */
-export function droppedOf(callsign: string, now: number): DroppedAircraft | undefined {
+export function droppedOf(callsign: string, trimAt: number | null): DroppedAircraft | undefined {
   const aircraft = dropped.get(callsign)
-  if (aircraft) trimAircraft(callsign, aircraft, now)
+  if (aircraft && trimAt !== null) trimAircraft(callsign, aircraft, trimAt)
   return dropped.get(callsign)
 }
 
 /**
  * Returns:
- *   The callsigns something is kept of within the limits at `now`.
+ *   The callsigns something is kept of.
  */
-export function droppedCallsigns(now: number): string[] {
-  trimDropped(now)
+export function droppedCallsigns(): string[] {
   return [...dropped.keys()]
 }
 
-/** Applies the limits at `now` to every aircraft. */
-export function trimDropped(now: number): void {
-  for (const [callsign, aircraft] of dropped) trimAircraft(callsign, aircraft, now)
+/** Applies the limits at `trimAt` to every aircraft. */
+export function trimDropped(trimAt: number): void {
+  for (const [callsign, aircraft] of dropped) trimAircraft(callsign, aircraft, trimAt)
 }
 
 export function clearDropped(): void {
   dropped.clear()
+  revision++
 }

@@ -472,13 +472,23 @@ interface DropScenario {
   pausedMs?: [number, number]
   /** Whether the samples the drop took out are forgotten at once, so no later file has them */
   forgetsDropped?: boolean
+  /** A buffer replay opened and left at scenario ms `atMs`, before its live frame, with frames at `framesMs` */
+  replay?: { atMs: number; framesMs: number[] }
+}
+
+/** Opens a buffer replay, draws its frames at the scenario ms and goes back to live. */
+function openAndLeaveReplay(framesMs: number[]): void {
+  useReplayStore.setState({ playbackMode: 'replay' })
+  useAircraftTimelineStore.getState().clearInterpolationState()
+  for (const ms of framesMs) useAircraftTimelineStore.getState().getInterpolatedStates(T0 + ms, null)
+  useReplayStore.getState().goLive()
 }
 
 /**
  * Feeds vNAS (one sample at a time) and VATSIM (by batch) as they are received, drops the aircraft's vNAS at
  * `dropAtMs`, prunes stale aircraft every second and interpolates a frame every DROP_FRAME_MS up to `untilMs`.
  */
-function runDrop({ vnas, vatsim, dropAtMs, untilMs, pausedMs, forgetsDropped }: DropScenario): DropFrame[] {
+function runDrop({ vnas, vatsim, dropAtMs, untilMs, pausedMs, forgetsDropped, replay }: DropScenario): DropFrame[] {
   const store = useAircraftTimelineStore
   const frames: DropFrame[] = []
   let nextVnas = 0
@@ -514,6 +524,7 @@ function runDrop({ vnas, vatsim, dropAtMs, untilMs, pausedMs, forgetsDropped }: 
       if (batch.length > 0) store.getState().addObservationBatch(batch)
       if (ms % 1000 === 0) store.getState().pruneStaleAircraft()
       if (pausedMs && ms > pausedMs[0] && ms < pausedMs[1]) continue
+      if (ms === replay?.atMs) openAndLeaveReplay(replay.framesMs)
       const result = store.getState().getInterpolatedStates(now, null).get(CS)
       const delay = store.getState().dynamicDelays.get(CS)
       frames.push({
@@ -1564,5 +1575,90 @@ describe('files saved after a vNAS drop', () => {
       (frame, i) => JSON.stringify(frame) !== JSON.stringify(framesWithoutDropped[i]),
     )
     expect(differing.map((f) => f.now - T0)).toEqual([])
+  })
+})
+
+/** Every 500 ms from `fromMs` to `toMs`. */
+const everyHalfSecond = (fromMs: number, toMs: number) =>
+  Array.from({ length: Math.floor((toMs - fromMs) / 500) + 1 }, (_, i) => fromMs + i * 500)
+
+/** Parked on vNAS up to a drop at 60.3 s, back at the same spot at 63 s, with no frame drawn for its return. */
+const PARKED_RETURN: DropScenario = {
+  vnas: [...eachSecond(0, 60, parkedAfterTaxi), ...eachSecond(63, 75, parkedAfterTaxi)],
+  vatsim: [],
+  dropAtMs: DROP_AT_MS,
+  untilMs: 75_000,
+  pausedMs: [62_000, 65_000],
+}
+
+describe('an instant replay opened after a vNAS drop', () => {
+  beforeEach(resetStores)
+
+  it('the recorded timelines are the same object over replay frames, and new after an update, a drop or a trim in live', async () => {
+    runDrop({ vnas: FLOWN_RUN, vatsim: lateVatsim(66_000), dropAtMs: DROP_AT_MS, untilMs: 66_000 })
+    const store = useAircraftTimelineStore.getState()
+    useReplayStore.setState({ playbackMode: 'replay' })
+    const kept = store.getRecordedTimelines()
+    const others = everyHalfSecond(0, 66_000).filter((ms) => {
+      store.getInterpolatedStates(T0 + ms, null)
+      const isDrawnFrom = store.getShownObservations(CS) === kept.get(CS)?.observations
+      return !isDrawnFrom || store.getRecordedTimelines() !== kept
+    })
+    expect(others, 'replay frames (ms) with another object').toEqual([])
+    goLiveAt(T0 + 66_000)
+    await atHostTime(67_000, () => {
+      const atReturn = store.getRecordedTimelines()
+      expect(atReturn, 'back in live').not.toBe(kept)
+      expect(store.getRecordedTimelines(), 'asked again in live').toBe(atReturn)
+      admit([flown('vnas', 66_900, VNAS_LAG_MS)])
+      const updated = store.getRecordedTimelines()
+      expect(updated, 'after an update').not.toBe(atReturn)
+      useVatsimStore.setState({ allPilots: [], isPolling: false })
+      store.dropSourceObservations('vnas')
+      const dropped = store.getRecordedTimelines()
+      expect(dropped, 'after a drop').not.toBe(updated)
+      expect(dropped.get(CS)?.observations.at(-1)?.observedAt, 'the newest sample after the drop').toBe(T0 + 66_900)
+    })
+    await atHostTime(67_000, () => {
+      store.removeAircraft(CS)
+      expect([...store.getRecordedTimelines().keys()], 'after the removal').toEqual([CS])
+    })
+    await atHostTime(66_900 + 6 * 60_000, () => {
+      expect([...store.getRecordedTimelines().keys()], '6 minutes after the last sample').toEqual([])
+    })
+  })
+
+  it('a replay open for 6 minutes after the drop still shows the track, and so does a file saved from it', async () => {
+    runDrop({ vnas: FLOWN_RUN, vatsim: [], dropAtMs: DROP_AT_MS, untilMs: 61_000 })
+    useReplayStore.setState({ playbackMode: 'replay' })
+    const track = [...outlined(FLOWN_RUN), 'end 60 gone']
+    await atHostTime(DROP_AT_MS + 360_000, async () => {
+      const store = useAircraftTimelineStore.getState()
+      const isDrawnAt = (ms: number) => store.getInterpolatedStates(T0 + ms, null).has(CS)
+      expect([30_000, 50_000, 70_000].map(isDrawnAt), 'before the export').toEqual([true, true, false])
+      expect(outline((await exportedReplay()).timelines), 'the replay file').toEqual(track)
+      vi.stubGlobal('APP_VERSION', 'test')
+      const diagnostic = exportDiagnostic().timelines
+      vi.unstubAllGlobals()
+      expect(outline(diagnostic), 'the diagnostic package').toEqual(track)
+      expect([30_000, 50_000, 70_000].map(isDrawnAt), 'after the exports').toEqual([true, true, false])
+    })
+  })
+
+  it.each([
+    { stream: 'flown on VATSIM, then back on vNAS', scenario: LIVE_DROP, atMs: 110_000 },
+    { stream: 'removed while parked, then back on vNAS', scenario: PARKED_RETURN, atMs: 65_000 },
+  ])('live frames after a replay equal those of a run that never opened it: $stream', ({ scenario, atMs }) => {
+    // Each run has its own samples: what is decided once per sample is not carried from one run to the other
+    const never = runDrop(structuredClone(scenario))
+    resetStores()
+    const opened = runDrop({ ...structuredClone(scenario), replay: { atMs, framesMs: everyHalfSecond(0, atMs) } })
+    expect(opened.length).toBe(never.length)
+    // The first live frame after a replay is a seek
+    const differing = opened.filter(
+      (frame, i) => frame.now !== T0 + atMs && JSON.stringify(frame) !== JSON.stringify(never[i]),
+    )
+    expect(differing.map((f) => f.now - T0)).toEqual([])
+    expect(opened.filter((f) => f.now > T0 + atMs && f.result).length, 'live frames after it').toBeGreaterThan(50)
   })
 })
