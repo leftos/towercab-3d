@@ -226,7 +226,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 
 **Recording**
 
-- **A small camera script.** The repo has a tool for stills, none for video. The script moves the camera along a path, runs the clock and marks the start and end of each take.
+- **A small camera script.** `scripts/dev/film/film.ts` moves the camera along a path, runs the clock and marks the start and end of each take (`docs/DRIVING_CONVENTIONS.md`, "Film a take with the tracked script").
 - **One trial first,** shot 7 or 10, at 60 frames a second. Nobody has measured whether the window recorder on this PC can record a hidden window, so the app stands on the owner's screen while it films. Rain runs on real time, so frames cannot simply be drawn slowly one by one.
 - **Test stills of every start and end picture,** with the stills tool, before any filming. Shots 8, 10 and 12 need them most.
 

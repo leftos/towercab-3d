@@ -10,6 +10,7 @@ import {
   startInOrder,
   whenSpawned,
 } from '../scripts/dev/stills/browser'
+import { pageBuildPrecip } from '../scripts/dev/stills/page'
 import {
   buildStillsMetar,
   cameraOutcome,
@@ -424,6 +425,59 @@ describe('stills neutral METAR', () => {
       precipitation: [{ type: 'rain', intensity: 'moderate', code: 'RA' }],
       hasThunderstorm: false,
       wind: { direction: 270, speed: 10, gustSpeed: 15, isVariable: false },
+    })
+  })
+})
+
+describe('stills thunderstorm', () => {
+  const storm = { ...validWeather, clouds: [{ type: 'BKN', altitudeFt: 4500, convective: 'CB' }], thunderstorm: true }
+
+  function weatherOf(weather: unknown) {
+    const result = validatePlan(basePlan([baseView({ weather })]))
+    if ('errors' in result) throw new Error(result.errors.join(' | '))
+    const planned = result.plan.views[0].weather
+    if (!planned) throw new Error('the plan lost its weather')
+    return planned
+  }
+
+  it('reports the storm beside the rain in the METAR and the precipitation', () => {
+    const weather = weatherOf(storm)
+    const rain = [{ type: 'rain', intensity: 'moderate', code: 'RA' }]
+    expect(buildStillsMetar(weather)).toMatchObject({ hasThunderstorm: true, precipitation: rain })
+    expect(pageBuildPrecip(weather)).toEqual({ active: true, types: rain, hasThunderstorm: true })
+  })
+
+  it('reports a storm without rain', () => {
+    const weather = weatherOf({ ...storm, precipitation: null })
+    expect(buildStillsMetar(weather)).toMatchObject({ hasThunderstorm: true, precipitation: [] })
+    expect(pageBuildPrecip(weather)).toEqual({ active: false, types: [], hasThunderstorm: true })
+  })
+
+  it('refuses a thunderstorm that is no boolean', () => {
+    expectRefusal(basePlan([baseView({ weather: { ...validWeather, thunderstorm: 'yes' } })]), 'views[0].weather.thunderstorm')
+    expectRefusal(basePlan([baseView({ weather: { ...validWeather, thunderstorm: null } })]), 'views[0].weather.thunderstorm')
+  })
+
+  it('leaves the METAR and the precipitation of a plan without the field as they are', () => {
+    const weather = weatherOf(validWeather)
+    expect(weather).toEqual(validWeather)
+    expect(buildStillsMetar(weather)).toEqual({
+      icaoId: 'STILLS',
+      visib: 10,
+      skyObscured: false,
+      obscuration: null,
+      clouds: [{ cover: 'OVC', base: 2500, convective: null }],
+      fltCat: 'VFR',
+      obsTime: 0,
+      rawOb: '',
+      precipitation: [{ type: 'rain', intensity: 'moderate', code: 'RA' }],
+      hasThunderstorm: false,
+      wind: { direction: 270, speed: 10, gustSpeed: null, isVariable: false },
+    })
+    expect(pageBuildPrecip(weather)).toEqual({
+      active: true,
+      types: [{ type: 'rain', intensity: 'moderate', code: 'RA' }],
+      hasThunderstorm: false,
     })
   })
 })

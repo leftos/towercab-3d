@@ -2,7 +2,7 @@
 
 These are the rules for letting an agent drive the running TowerCab 3D app. Agents drive it through third-party `@playwright/mcp` servers declared in `.mcp.json`: `tauri-app` attaches to the desktop app's WebView2 over CDP (port 9222), `playwright` launches Edge against the Vite frontend alone, and `playwright-headless` runs headless Edge against `pnpm run vite:headless`, whose dev server answers `/api/*` itself.
 
-The stills script drives Playwright's headless shell itself, with Edge as its fallback (see app-stills-script).
+The stills and film scripts drive Playwright's headless shell themselves, with Edge as its fallback (see app-stills-script).
 
 Inside the page they call the dev-only `window.__tc3d` hook, installed by `src/renderer/hooks/useAgentHarness.ts` and typed by `AgentHarness` in `src/renderer/types/harness.ts`.
 
@@ -73,7 +73,7 @@ Source: scripts/dev/devApi.ts; .mcp.json; the `vite:headless` script in package.
 ### Take app stills with the tracked script
 <!-- rule: app-stills-script scope: project -->
 
-Stills of the running app come from `scripts/dev/stills/shoot.ts`, which reads a small JSON plan (`scripts/dev/stills/plans/example.json`; the fields are in `scripts/dev/stills/plan.ts`), starts its own dev server and headless browser and stops them. It runs on the Windows gate builder:
+Stills of the running app come from `scripts/dev/stills/shoot.ts`, which reads a small JSON plan (`scripts/dev/stills/plans/example.json`; the fields are in `scripts/dev/stills/plan.ts`), starts its own dev server and headless browser (`session.ts`, whose page functions are in `page.ts`) and stops them. It runs on the Windows gate builder:
 
 `pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout 1200 --slot heavy -- pnpm exec node scripts/dev/stills/shoot.ts <plan.json> [--only <view>,<view>] [--out <folder>]`
 
@@ -85,12 +85,32 @@ The browser is the newest Playwright headless shell (under `PLAYWRIGHT_BROWSERS_
 
 `TC3D_BROWSER=<exe>` names the only browser to use, with no fallback. The run prints the browser it used, and `report.json` holds it as `browser`. Timings taken on Edge cannot be compared with timings from the shell, so a comparison stays on one browser: set `TC3D_BROWSER` for both runs.
 
-Each view stands alone: settings and weather go back to the start-up state before it, and a `weather` block replaces the real weather whole. The ground is held as wet as the view's rain keeps it, or at the view's `wetness` (0 to 1). The picture waits for tiles, buildings, the test aircraft and the fog, and the camera and the canvas size are checked. A view that fails or never settles, or an uncaught error in the page, makes the run exit 1.
+Each view stands alone: settings and weather go back to the start-up state before it, and a `weather` block replaces the real weather whole (`thunderstorm: true` in it reports a thunderstorm). The ground is held as wet as the view's rain keeps it, or at the view's `wetness` (0 to 1). The picture waits for tiles, buildings, the test aircraft and the fog, and the camera and the canvas size are checked. A view that fails or never settles, or an uncaught error in the page, makes the run exit 1.
 
 `--cost` reads what a view costs in graphics time. It is a timing run, so it runs on this PC (`--slot critical --alone --local` with a `--reason`) through `tools/gate.ps1 run`, not the token launcher: the script refuses `--cost` on a builder or with `TC3D_ION_TOKEN` set.
 
 The token reaches only the script and its dev server, never the browser, git, a log, the report or a picture. Any other child process that the script or the dev server starts takes its environment from `withoutIonToken` (`scripts/dev/childEnv.ts`).
-Source: scripts/dev/stills/shoot.ts; scripts/dev/stills/plan.ts; scripts/dev/childEnv.ts; scripts/dev/gate-with-ion-token.ps1. Seen: documented.
+Source: scripts/dev/stills/shoot.ts; scripts/dev/stills/plan.ts; scripts/dev/stills/session.ts; scripts/dev/stills/page.ts; scripts/dev/childEnv.ts; scripts/dev/gate-with-ion-token.ps1. Seen: documented.
+
+### Film a take with the tracked script
+<!-- rule: app-film-script scope: project -->
+
+A video take of the running app comes from `scripts/dev/film/film.ts`, which reads a JSON shot list (`scripts/dev/film/plans/example.json`; the fields are in `scripts/dev/film/filmPlan.ts`) and films its takes in its own dev server and headless browser:
+
+`pnpm exec node scripts/dev/film/film.ts <plan.json> [--only <take>,<take>] [--out <folder>] [--port <n>] [--pictures]`
+
+`--pictures` takes pictures of each take's start, middle and end instead of running it. The output, with `takes.json`, goes to `.tmp/routed/film/<plan name>/` unless `--out` names another folder.
+
+A take holds a stills view's fields, `seconds`, a `path` (`from` and `to` poses, an `ease` of `linear` or `smooth`, an optional `aim` point that sets heading and pitch), and optionally `clock` (hours run over the take), `cues` (JavaScript run in the page at a time `at`) and `rehearse` (one unmarked run first, so that what the path passes is loaded). A `camera`, a secret setting or `camera.enableAutoAirportSwitch` refuses the plan.
+
+The camera and the clock are driven inside the page on each drawn frame: almost everything in the scene runs on real time, so frames cannot be drawn slowly one by one. A magenta slate comes up before and after each take, and `takes.json` holds the marks. The script records nothing; recording is a separate tool.
+
+Cues carry whatever the script does not know (visibility, `window.__tc3d.lightning.trigger`, following, replay), and one calls `window.__film.releaseCamera()` when the app's own camera takes over.
+
+`--port` attaches to a running development build and never starts, resizes or closes it; its window must be at the plan's `size`. The run then gives the app back as it was, which takes about 10 to 15 s. What could not be given back is named on stderr, and a second Ctrl+C skips the put-back. What a cue changes beyond settings, weather, views, the camera hold and the wet ground (a replay, the lightning clock) is the cue's own to put back.
+
+On the Windows gate builder it runs through the launcher named for stills (app-stills-script), by a small wrapper script under `.tmp/routed/` that starts `film.ts`, since the gate's routes name no `scripts/dev/film/` command.
+Source: scripts/dev/film/film.ts; scripts/dev/film/filmPlan.ts; scripts/dev/film/filmApp.ts; scripts/dev/film/filmPage.ts; scripts/dev/film/filmTake.ts. Seen: documented.
 
 ### Trial a CesiumJS shader change from a stills plan
 <!-- rule: shader-trial-in-page scope: project -->
@@ -350,7 +370,7 @@ Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/plans/rendering
 ### Record in app time with marks, and keep every drive replayable
 <!-- rule: record-and-replay -->
 
-The plan asks for a video to verify additive effects, but nothing here records a drive or replays one.
+The plan asks for a video to verify additive effects, but nothing here records a drive or replays one; the film script (app-film-script) only marks its takes.
 
 The rule from another project: record on the app's own clock rather than wall time (its fixed-rate movie writer recorded a light scene at about 240 fps of wall time and a heavy one below 60), so gesture durations and waits count clip time; and cut start and stop marks into clips. The marks become MP4 clips when the run ends, keeping only the frames drawn while a tool call ran, so the wall time between agent calls is cut from the clip.
 
@@ -362,7 +382,7 @@ Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit 8d672dc (MAIN
 ### Record the window on a steady clock, never minimise it, and mark with the app's clock
 <!-- rule: record-steady-never-minimize -->
 
-There is no recorder here yet. When the window is recorded: Windows Graphics Capture delivers a frame only when the window redraws (one in 20 s on a static tab in another project), so write frames on the recorder's own steady timer and let ffmpeg stamp each with its arrival time (`-fps_mode vfr`), so a clip whose recorder fell behind still plays in real time, and report the dropped frames at stop.
+There is no recorder here yet; the film script (app-film-script) marks each take for one. When the window is recorded: Windows Graphics Capture delivers a frame only when the window redraws (one in 20 s on a static tab in another project), so write frames on the recorder's own steady timer and let ffmpeg stamp each with its arrival time (`-fps_mode vfr`), so a clip whose recorder fell behind still plays in real time, and report the dropped frames at stop.
 
 A minimised window stopped rendering in that project and restoring it took the foreground, so hide a recorded window by DWM cloaking instead (still captured at 30 fps there), never minimise it.
 

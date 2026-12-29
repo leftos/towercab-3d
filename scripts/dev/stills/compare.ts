@@ -528,7 +528,7 @@ async function pagePrecipFactor(visibilitySM: number): Promise<number> {
   return rules.PRECIP_VIS_FACTOR_MAX - share * (rules.PRECIP_VIS_FACTOR_MAX - rules.PRECIP_VIS_FACTOR_MIN)
 }
 
-async function pageApplyWeather(store: any, plan: any, metar: any): Promise<void> {
+export async function pageApplyWeather(store: any, plan: any, metar: any): Promise<void> {
   const cover: any = { FEW: 0.1875, SCT: 0.4375, BKN: 0.6875, OVC: 1, CLR: 0 }
   store.getState().stopAutoRefresh?.()
   store.setState({
@@ -543,7 +543,7 @@ async function pageApplyWeather(store: any, plan: any, metar: any): Promise<void
       active: metar.precipitation.length > 0,
       types: metar.precipitation,
       visibilityFactor: await pagePrecipFactor(plan.visibilitySM),
-      hasThunderstorm: false,
+      hasThunderstorm: metar.hasThunderstorm,
     },
     cloudLayers: plan.clouds.map((layer: any) => ({
       type: layer.type,

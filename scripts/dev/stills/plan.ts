@@ -68,6 +68,8 @@ export interface WeatherPlan {
   clouds: CloudPlan[]
   wind: WindPlan
   visibilitySM: number
+  /** Reports a thunderstorm, absent for none; the plan names the CB layer the storm stands in */
+  thunderstorm?: boolean
 }
 
 export interface AircraftPlan {
@@ -112,26 +114,26 @@ export interface Range {
   exclusiveMin?: boolean
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function fieldPath(base: string, key: string): string {
+export function fieldPath(base: string, key: string): string {
   return base ? `${base}.${key}` : key
 }
 
-function hasOptional(obj: Record<string, unknown>, key: string): boolean {
+export function hasOptional(obj: Record<string, unknown>, key: string): boolean {
   return key in obj && obj[key] !== undefined
 }
 
-function checkUnknownKeys(value: Record<string, unknown>, allowed: readonly string[], base: string, errors: string[]): void {
+export function checkUnknownKeys(value: Record<string, unknown>, allowed: readonly string[], base: string, errors: string[]): void {
   const known = new Set(allowed)
   for (const key of Object.keys(value)) {
     if (!known.has(key)) errors.push(`${fieldPath(base, key)}: unknown field`)
   }
 }
 
-function requiredField(obj: Record<string, unknown>, key: string, base: string, errors: string[]): unknown {
+export function requiredField(obj: Record<string, unknown>, key: string, base: string, errors: string[]): unknown {
   const path = fieldPath(base, key)
   if (!(key in obj) || obj[key] === undefined) {
     errors.push(`${path}: required`)
@@ -140,7 +142,7 @@ function requiredField(obj: Record<string, unknown>, key: string, base: string, 
   return obj[key]
 }
 
-function requiredString(obj: Record<string, unknown>, key: string, base: string, errors: string[]): string | undefined {
+export function requiredString(obj: Record<string, unknown>, key: string, base: string, errors: string[]): string | undefined {
   const path = fieldPath(base, key)
   const value = requiredField(obj, key, base, errors)
   if (value === undefined) return undefined
@@ -187,7 +189,7 @@ function readNumber(
   return checkNumber(obj[key], path, errors, range)
 }
 
-function numField(obj: Record<string, unknown>, key: string, base: string, errors: string[], range: Range = {}): number {
+export function numField(obj: Record<string, unknown>, key: string, base: string, errors: string[], range: Range = {}): number {
   return readNumber(obj, key, base, errors, range) as number
 }
 
@@ -200,7 +202,7 @@ function optionalString(obj: Record<string, unknown>, key: string, base: string,
   return value
 }
 
-function optionalBoolean(obj: Record<string, unknown>, key: string, base: string, errors: string[]): boolean | undefined {
+export function optionalBoolean(obj: Record<string, unknown>, key: string, base: string, errors: string[]): boolean | undefined {
   const value = obj[key]
   if (typeof value !== 'boolean') {
     errors.push(`${fieldPath(base, key)}: must be a boolean`)
@@ -209,7 +211,7 @@ function optionalBoolean(obj: Record<string, unknown>, key: string, base: string
   return value
 }
 
-function validateSize(raw: Record<string, unknown>, errors: string[]): [number, number] | undefined {
+export function validateSize(raw: Record<string, unknown>, errors: string[]): [number, number] | undefined {
   if (!('size' in raw) || raw.size === undefined) {
     errors.push('size: required')
     return undefined
@@ -327,7 +329,7 @@ function validateWeather(raw: unknown, base: string, errors: string[]): WeatherP
     return undefined
   }
   const before = errors.length
-  checkUnknownKeys(raw, ['precipitation', 'clouds', 'wind', 'visibilitySM'], base, errors)
+  checkUnknownKeys(raw, ['precipitation', 'clouds', 'wind', 'visibilitySM', 'thunderstorm'], base, errors)
   const precipRaw = requiredField(raw, 'precipitation', base, errors)
   const precipitation =
     precipRaw === undefined ? undefined : validatePrecip(precipRaw, fieldPath(base, 'precipitation'), errors)
@@ -336,12 +338,14 @@ function validateWeather(raw: unknown, base: string, errors: string[]): WeatherP
   const windRaw = requiredField(raw, 'wind', base, errors)
   const wind = windRaw === undefined ? undefined : validateWind(windRaw, fieldPath(base, 'wind'), errors)
   const visibilitySM = numField(raw, 'visibilitySM', base, errors, { min: 0, exclusiveMin: true })
+  const thunderstorm = hasOptional(raw, 'thunderstorm') ? optionalBoolean(raw, 'thunderstorm', base, errors) : undefined
   if (errors.length > before) return undefined
   return {
     precipitation: precipitation as PrecipPlan | null,
     clouds: clouds as CloudPlan[],
     wind: wind as WindPlan,
     visibilitySM,
+    ...(thunderstorm === undefined ? {} : { thunderstorm }),
   }
 }
 
@@ -455,10 +459,20 @@ function validateView(raw: unknown, index: number, seen: Set<string>, errors: st
   }
   const before = errors.length
   checkUnknownKeys(raw, VIEW_KEYS, base, errors)
+  const view = validateViewFields(raw, base, seen, errors)
+  return errors.length > before ? undefined : view
+}
+
+/** The fields of a view, checked one by one; keys that are no field of a view are the caller's to refuse. */
+export function validateViewFields(
+  raw: Record<string, unknown>,
+  base: string,
+  seen: Set<string>,
+  errors: string[],
+): ViewPlan {
   const required = validateRequiredViewFields(raw, base, seen, errors)
   const render = validateRenderFields(raw, base, errors)
   const misc = validateMiscViewFields(raw, base, errors)
-  if (errors.length > before) return undefined
   return { ...required, ...render, ...misc }
 }
 
@@ -586,7 +600,7 @@ export function buildStillsMetar(weather: WeatherPlan): StillsWeatherMetar {
     precipitation: weather.precipitation
       ? [{ type: weather.precipitation.type, intensity: weather.precipitation.intensity, code: precipCode(weather.precipitation) }]
       : [],
-    hasThunderstorm: false,
+    hasThunderstorm: weather.thunderstorm === true,
     wind: {
       direction: weather.wind.direction,
       speed: weather.wind.speed,

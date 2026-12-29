@@ -74,7 +74,7 @@ export function whenSpawned(child: SpawnEvents, label: string): Promise<void> {
     const onError = (error: unknown): void => {
       const line = `could not start ${label}: ${scrub(errorText(error))}`
       if (settled) {
-        console.error(`stills: ${line}`)
+        console.error(`${runtimeState.label}: ${line}`)
         return
       }
       settled = true
@@ -163,14 +163,17 @@ export async function startInOrder<T>(
     } catch (error) {
       const next = browsers[index + 1]
       if (next === undefined) throw error
-      console.error(`stills: ${browser} did not start: ${scrub(errorText(error))}; trying ${next}`)
+      console.error(`${runtimeState.label}: ${browser} did not start: ${scrub(errorText(error))}; trying ${next}`)
     }
   }
   throw new Error('no browser to start')
 }
 
-/** Runs in every page document before its scripts: keeps console errors, warnings and uncaught errors. */
-function collectLog(): void {
+/**
+ * Runs in every page document before its scripts: keeps console errors, warnings and uncaught errors.
+ * `__stillsLogOff` takes the collector away again.
+ */
+export function collectLog(): void {
   const top = globalThis as any
   const log = { errors: [] as string[], warnings: [] as string[], thrown: [] as string[] }
   top.__stillsLog = log
@@ -191,14 +194,25 @@ function collectLog(): void {
     add(log.warnings, format(args))
     originalWarn.apply(top.console, args)
   }
-  top.addEventListener('error', (event: any): void => {
+  const onError = (event: any): void => {
     top.__stillsThrew = true
     add(log.thrown, 'uncaught: ' + (event?.message ?? event?.error?.message ?? 'error'))
-  })
-  top.addEventListener('unhandledrejection', (event: any): void => {
+  }
+  const onRejection = (event: any): void => {
     top.__stillsThrew = true
     add(log.thrown, 'unhandled: ' + (event?.reason?.message ?? String(event?.reason)))
-  })
+  }
+  top.addEventListener('error', onError)
+  top.addEventListener('unhandledrejection', onRejection)
+  top.__stillsLogOff = (): void => {
+    top.console.error = originalError
+    top.console.warn = originalWarn
+    top.removeEventListener('error', onError)
+    top.removeEventListener('unhandledrejection', onRejection)
+    delete top.__stillsLog
+    delete top.__stillsThrew
+    delete top.__stillsLogOff
+  }
 }
 
 interface CdpErrorDetails {
@@ -218,6 +232,8 @@ export interface Cdp {
     timeoutMs?: number,
   ) => Promise<T>
   close: () => void
+  /** Whether the connection has ended, from either side */
+  isClosed: () => boolean
 }
 
 interface Attached {
@@ -231,7 +247,12 @@ interface Launched {
   child: ChildProcess
 }
 
-export const runtimeState: { children: ChildProcess[]; profile: string | null } = { children: [], profile: null }
+/** What this process started, and the name its messages begin with. */
+export const runtimeState: { children: ChildProcess[]; profile: string | null; label: string } = {
+  children: [],
+  profile: null,
+  label: 'stills',
+}
 
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -270,7 +291,7 @@ function removeProfile(): void {
   try {
     rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
   } catch (error) {
-    console.error(`stills: could not remove the browser profile folder: ${scrub(errorText(error))}`)
+    console.error(`${runtimeState.label}: could not remove the browser profile folder: ${scrub(errorText(error))}`)
   }
 }
 
@@ -278,13 +299,15 @@ function pageErrorText(details: CdpErrorDetails): string {
   return scrub(details.exception?.description ?? details.text ?? 'error').slice(0, 400)
 }
 
-function connectCdp(url: string): Promise<Cdp> {
+/** Connects to a debugger address; calls after the connection has ended are refused at once. */
+export function connectCdp(url: string): Promise<Cdp> {
   const socket = new WebSocket(url)
   const pending = new Map<
     number,
     { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout>; method: string }
   >()
   let nextId = 0
+  let closed = false
   socket.onmessage = (event) => {
     const message = JSON.parse(String(event.data)) as { id?: number; error?: { message: string }; result?: unknown }
     if (message.id === undefined) return
@@ -296,6 +319,7 @@ function connectCdp(url: string): Promise<Cdp> {
     else call.resolve(message.result)
   }
   socket.onclose = () => {
+    closed = true
     for (const call of pending.values()) {
       clearTimeout(call.timer)
       call.reject(new Error(`${call.method}: the browser went away`))
@@ -310,6 +334,10 @@ function connectCdp(url: string): Promise<Cdp> {
         timeoutMs = 60000,
       ): Promise<T> =>
         new Promise<T>((resolve, reject) => {
+          if (closed) {
+            reject(new Error(`${method}: the browser went away`))
+            return
+          }
           const id = ++nextId
           const timer = setTimeout(() => {
             pending.delete(id)
@@ -318,7 +346,7 @@ function connectCdp(url: string): Promise<Cdp> {
           pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer, method })
           socket.send(JSON.stringify({ id, method, params }))
         })
-      opened({ send, close: () => socket.close() })
+      opened({ send, close: () => socket.close(), isClosed: () => closed })
     }
     socket.onerror = () => failed(new Error('no CDP connection'))
   })
