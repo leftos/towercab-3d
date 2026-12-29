@@ -42,6 +42,18 @@ class Lookout:
     wide: float  # degrees that a look from outside is wide
 
 
+@dataclass(frozen=True)
+class RadarMap:
+    """The author's picture of the radar map, and how its lines are read."""
+
+    number: int  # its number in the file
+    over: float  # a pixel is a line where its brightest channel is over this count
+    widen: tuple  # how wide and high a dot becomes
+    shrink: int  # by how much the picture is wider than it is drawn
+    part: tuple  # what is used of it: left, top, right and bottom, from 0 to 1
+    black: tuple  # boxes painted black before the lines are read, the same four of that part
+
+
 class Source:
     """The author's GLB as triangles: corners, texture places, paint, picture and transparency. sha256 is that of the one file it may be."""
 
@@ -202,6 +214,19 @@ def seat_and_back(all_, group, member):
         piece, low, high = pieces(all_.corners[mine])
         found[mine] = (((high - low).max(1) > WHOLE_LONG) & (low[:, 2] > WHOLE_FROM))[piece]
     return found
+
+
+def outer_bowl(all_, group, axis, rim, down):
+    """The sink's outer shell in its cupboard, which lies so close behind the inner one that the cut would weave the two together.
+
+    group is the number of the sink's group, axis the bowl's middle in the plan, and rim the height under which only its inside is kept. Of the
+    bowl only what looks down more steeply than down is its outside: the inner wall may lean out a little in places.
+    """
+    corners = all_.corners
+    face = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    out = (face[:, :2] * (corners.mean(1)[:, :2] - axis)).sum(1) > 0
+    down = face[:, 2] < -down * np.linalg.norm(face, axis=1)
+    return (all_.group == group) & (corners[..., 2].max(1) < rim) & (out | down)
 
 
 # ================================================================ cutting
@@ -370,13 +395,23 @@ def kept_photo(picture, part, turned_over, size, boxes):
     return made[:, ::-1] if turned_over else made
 
 
-def radar_lines(picture, over, widen):
+def _box_in(pixels, corners):
+    """The rows and columns of a box of a picture, given by left, top, right and bottom from 0 to 1."""
+    (high, wide), (left, top, right, bottom) = pixels.shape[:2], corners
+    return np.s_[round(top * high) : round(bottom * high), round(left * wide) : round(right * wide)]
+
+
+def radar_lines(picture, radar):
     """How much of each pixel the lines of the radar map cover, 0 to 255: widened so that they still show from the middle of the room.
 
-    over is the count over which a pixel's brightest channel is a line, widen how wide and high a dot becomes.
+    radar is a RadarMap. The part of the picture that it uses must be a whole number of times as wide as it is drawn.
     """
-    line = np.array(picture).max(axis=2) > over
-    across, up = widen
+    pixels = np.array(picture)
+    pixels = pixels[_box_in(pixels, radar.part)]
+    for corners in radar.black:
+        pixels[_box_in(pixels, corners)] = 0
+    line = pixels.max(axis=2) > radar.over
+    across, up = radar.widen
     room = np.pad(line, ((up, up), (across, across)))
     high, wide = line.shape
     spread = np.zeros_like(line)
@@ -384,18 +419,18 @@ def radar_lines(picture, over, widen):
         for dx in range(across):
             y, x = up + dy - up // 2, across + dx - across // 2
             spread |= room[y : y + high, x : x + wide]
-    return np.round(spread.reshape(high, wide // 2, 2).mean(axis=2) * 255).astype(np.uint8)
+    return np.round(spread.reshape(high, wide // radar.shrink, radar.shrink).mean(axis=2) * 255).astype(np.uint8)
 
 
 def write_photos(source, path, photos, radar, also):
     """Writes the kept pictures by their number, and the numbers of all that were opened.
 
-    photos holds for each number the last four arguments of kept_photo; radar the number of the radar map and the last two of radar_lines. also
-    is one more picture to open and not to keep, or None.
+    photos holds for each number the last four arguments of kept_photo; radar is the RadarMap, or None for a cab that
+    keeps none. also is one more picture to open and not to keep, or None.
     """
     made = {str(number): kept_photo(source.open_picture(number), *row) for number, row in photos.items()}
-    number, *lines = radar
-    made[str(number)] = radar_lines(source.open_picture(number), *lines)
+    if radar is not None:
+        made[str(radar.number)] = radar_lines(source.open_picture(radar.number), radar)
     if also is not None:
         source.open_picture(also)
     print("PICTURES opened", source.opened)

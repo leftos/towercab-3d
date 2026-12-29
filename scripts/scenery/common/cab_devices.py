@@ -46,9 +46,12 @@ POST = (  # height and radius (D)
     (0.585, 0.0310),
 )
 POST_SIDES = 16
+# The post ends on the star's hub, from which build_chairs takes a few faces for a part of the old one. A low collar closes the hole:
+# radius and height of its foot and head (C).
+COLLAR, COLLAR_SIDES = ((0.057, 0.099), (0.038, 0.109)), 16
 
 # ================================================================ office monitor (D), about the middle of its screen: right, forward, up
-OFFICE_OUTER, OFFICE_INNER, OFFICE_BEVEL = (0.181, 0.154), (0.1654, 0.1384), 0.002
+OFFICE_OUTER, OFFICE_INNER, OFFICE_BEVEL = (0.181, 0.154), (0.1654, 0.1384), 0.002  # the common size: half as wide and high as frame and screen
 OFFICE_DEPTHS = (-0.0113, 0.0060, 0.0)  # back of the frame, its front, and the panel the picture stands before
 HUMP, HUMP_BACK = (0.1066, 0.0758), -0.0265
 VENTS, VENT_HIGH, VENT_ACROSS = (-0.070, -0.035, 0.0, 0.035, 0.070), 0.010, (0.124, 0.168)  # dark strips on each side
@@ -226,6 +229,15 @@ class Chair:
 
 
 @dataclass(frozen=True)
+class OfficeShape:
+    """The size of an office monitor, in metres. OFFICE_OUTER and OFFICE_INNER are the common one."""
+
+    outer: tuple  # half as wide and half as high as the frame
+    inner: tuple  # the same of the screen in it
+    neck: float  # how far under the middle of the screen the foot ends
+
+
+@dataclass(frozen=True)
 class KeyPicture:
     """Where the block of radar keys lies in its picture, in pixels."""
 
@@ -233,6 +245,15 @@ class KeyPicture:
     wide: float  # one key
     size: tuple  # the picture, wide and high
     rows: tuple  # top and foot of each row, from the far one
+
+
+@dataclass(frozen=True)
+class RadarKeyboards:
+    """The keyboards of the radar in a cab."""
+
+    places: tuple  # for each the middle of the key plate's foot, and its bearing
+    picture: KeyPicture  # where the keys lie in the picture named radar keys
+    ball_right: bool  # whether the ball stands to the right of the keys, or to their left
 
 
 @dataclass(frozen=True)
@@ -259,8 +280,9 @@ class Microwave:
 
 # ================================================================ the chair
 def build_chairs(frame, cut, master, places):
-    """One chair of the group named chairs, placed wherever one stands: X, Y and its turn anticlockwise from the master.
+    """One chair of the group named chairs, placed wherever one stands: X, Y, its turn anticlockwise from the master, and its floor.
 
+    The floor is in metres over the carpet, on which the master stands. chair_collars takes the same places.
     Seat and back are never cut; the seat, the back's cushion and the foot ring are rounded, the post is new.
     """
     corners, looks = cut.part("chairs", master.member, whole=True)
@@ -278,7 +300,16 @@ def build_chairs(frame, cut, master, places):
     made = join([*soft, shell, inside_of(frame, shell, soft, master.faces), ring, below.only(~metal), chair_post(rest[post], master.post)])
     print("CHAIR seat, cushion, shell, foot ring, all:", *map(len, (*soft, shell, ring, made)))
     made = join([made, *pegs(made)])
-    return join([made.turned(turned, master.middle, (x, y)) for x, y, turned in places])
+    return join([made.turned(turned, master.middle, (x, y, floor)) for x, y, turned, floor in places])
+
+
+def chair_collars(places, paint):
+    """The collar round the foot of each chair's post. places are those of build_chairs."""
+    made = Parts()
+    for x, y, _, floor in places:
+        turns = 2 * np.pi * np.arange(COLLAR_SIDES) / COLLAR_SIDES
+        made.loft([[(x + r * math.cos(t), y + r * math.sin(t), z + floor) for t in turns] for r, z in COLLAR], plain(paint), (False, False))
+    return made.soup()
 
 
 def chair_post(old, paint):
@@ -377,15 +408,15 @@ def radar_monitor(paints):
     return made.soup()
 
 
-def build_office_monitors(frame, monitors, on_an_arm, neck, paints):
+def build_office_monitors(frame, monitors, on_an_arm, shape, paints):
     """The flat office monitors: a frame, a hump with four slopes, dark strips for their slits, and a foot or an arm.
 
-    monitors is the part of the table of monitor_place that holds them, on_an_arm the names of those that stand on no foot. neck is how far
-    under the middle of the screen the foot ends, in metres.
+    monitors is the part of the table of monitor_place that holds them, on_an_arm the names of those that stand on no foot. shape is the
+    OfficeShape of all of them.
     """
     body = Parts(paints.housing)
-    (x, z), (u, v), (back, _, _) = OFFICE_OUTER, HUMP, OFFICE_DEPTHS
-    framed(body, ((-x, -z, x, z), (-OFFICE_INNER[0], -OFFICE_INNER[1], *OFFICE_INNER), OFFICE_DEPTHS, OFFICE_BEVEL), paints.screen)
+    (x, z), (u, v), (back, _, _) = shape.outer, HUMP, OFFICE_DEPTHS
+    framed(body, ((-x, -z, x, z), (-shape.inner[0], -shape.inner[1], *shape.inner), OFFICE_DEPTHS, OFFICE_BEVEL), paints.screen)
     ring = lambda wide, high, y: [(-wide, y, -high), (wide, y, -high), (wide, y, high), (-wide, y, high)]
     body.loft([ring(x, z, back), ring(u, v, HUMP_BACK)], plain(body.paint), (False, True))
     slope = lambda across: back + (HUMP_BACK - back) * (x - across) / (x - u) - 0.0006
@@ -394,7 +425,7 @@ def build_office_monitors(frame, monitors, on_an_arm, neck, paints):
         for level in VENTS:
             strip = [(side * a, slope(a), level + h) for a, h in ((near, 0), (far, 0), (far, VENT_HIGH), (near, VENT_HIGH))]
             body.face(strip, plain(RADAR_PANEL_PAINT), (0, -1, 0))
-    body, foot, arm = body.soup(), office_foot(neck).soup(), office_arm(paints.console).soup()
+    body, foot, arm = body.soup(), office_foot(shape.neck).soup(), office_arm(paints.console).soup()
     return join([join([body, arm if name in on_an_arm else foot]).placed(monitor_place(frame, monitors, name)) for name in monitors])
 
 
@@ -471,13 +502,15 @@ def radar_keys(made, sheets, picture):
             x += units * KEY_WIDE
 
 
-def build_radar_keyboards(frame, places, sheets, picture, paints):
-    """One tray with a ball, a dial and a block of keys, placed wherever one stands: the middle of the key plate's foot, and its bearing.
+def build_radar_keyboards(frame, keyboards, sheets, paints):
+    """One tray with a ball, a dial and a block of keys, placed wherever one stands. keyboards is a RadarKeyboards.
 
-    picture says where the keys lie in the picture named radar keys.
+    With the ball on the right all but the key plate and its keys is mirrored about the middle of that plate.
     """
     made, look, pale = Parts(), plain(paints.metal), plain(paints.housing)
+    side = -1 if keyboards.ball_right else 1
     (x0, y0, z0), (x1, y1, z1) = TRAY
+    x0, x1 = sorted((side * x0, side * x1))
     ring = lambda less, z: [(x0 + less, y0 + less, z), (x1 - less, y0 + less, z), (x1 - less, y1 - less, z), (x0 + less, y1 - less, z)]
     made.loft([ring(0, z0), ring(0, z1)], look, (False, False))
     rim, inner, floor = ring(0, z1), ring(TRAY_WALL, z1), ring(TRAY_WALL, TRAY_FLOOR)
@@ -488,21 +521,22 @@ def build_radar_keyboards(frame, places, sheets, picture, paints):
         wall = [inner[i], inner[j], floor[j], floor[i]]
         made.face(wall, look, centre - np.mean(wall, axis=0))
     made.face(floor, look, (0, 0, 1))
-    for outline, wide in ((BALL_PLATE, BALL_PLATE_WIDE), (KEY_PLATE, KEY_PLATE_WIDE)):
+    for outline, wide in ((BALL_PLATE, [side * x for x in BALL_PLATE_WIDE]), (KEY_PLATE, KEY_PLATE_WIDE)):
         made.prism(outline, lambda p, x: (x, p[0], p[1]), wide, pale)
-    ball_and_dial(made, paints.black)
-    radar_keys(made, sheets, picture)
+    ball_and_dial(made, side, paints.black)
+    radar_keys(made, sheets, keyboards.picture)
     soup = made.soup()
-    return join([soup.placed(facing(frame, *row)) for row in places])
+    return join([soup.placed(facing(frame, *row)) for row in keyboards.places])
 
 
-def ball_and_dial(made, paint):
-    x, y, z = BALL
+def ball_and_dial(made, side, paint):
+    """The ball with its keys, and the dial. side is 1 for a ball to the left of the keys, as BALL has it, and -1 for one to their right."""
+    x, y, z = side * BALL[0], *BALL[1:]
     circle = lambda r, h: [(x + r * math.cos(t), y + r * math.sin(t), z + h) for t in 2 * np.pi * np.arange(BALL_SIDES) / BALL_SIDES]
     made.loft([circle(BALL_RIM, 0.0), circle(BALL_R + 0.001, 0.0025)], plain(paint), (False, False))
     angles = [math.pi / 2 * k / BALL_ROWS for k in range(BALL_ROWS)]
     made.loft([circle(BALL_R * math.cos(a), BALL_HIGH * math.sin(a)) for a in angles], plain("#2F3133"), (False, True))
-    for u, v in BALL_KEYS:
+    for u, v in ((side * u, v) for u, v in BALL_KEYS):
         made.box((u - BALL_KEY, v - BALL_KEY, z - 0.001), (u + BALL_KEY, v + BALL_KEY, BALL_KEY_TOP), plain(paint), ends=(False, True))
     (v, h), turns = WHEEL, np.radians((20, 65, 115, 160))
     arc = [(v + WHEEL_R * math.cos(t), h + WHEEL_R * math.sin(t)) for t in turns]

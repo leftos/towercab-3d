@@ -359,7 +359,7 @@ Built by `scripts/scenery/koak/cab_cut.py` and `scripts/scenery/koak/cab.py` aft
 
 - **Close stills in the app show what the Blender stills hid.** They found four faults, all mended:
   - The maker's name over the microwave's display, in letters let into its panel. Painted black they still showed, as slits one saw the field through, since the cut tears such small faces. `take_name_off` drops them and the badge and lays a plate over their place.
-  - A row of black triangles in the sink's wall. `outer_bowl` took every face that looked down even a little for the outside; only what looks down steeply is dropped now.
+  - A row of black triangles in the sink's wall. `outer_bowl`, now in `common/cab_source.py`, took every face that looked down even a little for the outside; only what looks down steeply is dropped now.
   - One round plate in the floor lay level with the carpet and flickered through it. It lies 2 mm higher now.
   - A small cube on the microwave's front was the peg that held the badge.
 - **A name can be a shape.** Gate 16 reads text and hashes; it cannot see letters made of triangles. Look at every device from half a metre before a build is called free of names.

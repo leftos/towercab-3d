@@ -449,10 +449,10 @@ The rules of Oakland's brief hold: brightness lies in the picture, **no channel 
 | `surface` 512 by 512 | Ground `#0E1719`. The two runways from the ends below as bars 12 px wide, `#59615F`, one taxiway line 3 px wide 26 px inside each and one across between them at the height of the tower, `#3F4745`. Terminal B, garage and tower as plain blocks `#2A3335` at their places. Five square targets of 6 px, `#A0A09C`, no writing |
 | `info` 1024 by 1024 | `draw_info` with "SACRAMENTO ATCT", 15 letters, narrowed to fit |
 | `clearance`, `flow`, `desk`, 512 by 512 each | `draw_clearance`, `draw_flow`, `draw_desk` |
-| `weather` 512 by 512 | Ground `#0A1430`, a frame `#3C5CA0` 3 px. Over it "SACRAMENTO" in `#A89A30`. In the frame six rows of bars `#8FA0A8` in two columns, one row of longer bars at 0.58. At the lower right a table of three by three empty fields. A row of five bars `#4C8C98` at the foot |
+| `weather` 512 by 512 | Ground `#0A1430`, a frame `#3C5CA0` 3 px. Over it "SACRAMENTO" in `#A89A30`. In the frame six rows of bars `#8FA0A4` in two columns, one row of longer bars at 0.58. At the lower right a table of three by three empty fields. A row of five bars `#4C8C98` at the foot |
 | `cameras` 512 by 512 | Four fields, two by two, seams of 6 px `#050606`. In greys from `#2E3234` to `#7A7F80`: a fence before level ground; a path with a closed gate; a wall with a closed door; an empty corridor in perspective. No person, no writing, no time |
 | `lights` 512 by 512 | `draw_lights` with Sacramento's two runways below, fitted into 0.10 to 0.75 across and 0.20 to 0.85 down |
-| `screens` 512 by 512 | Voice panel, wind display from 298, clock "12:00:00", landing digits "35L" and "17L", printer's window, and the visual range: "17R 6500" over "17L 6500" in `#8FA0A8` on `#0A0C14` |
+| `screens` 512 by 512 | Voice panel, wind display from 298, clock "12:00:00", landing digits "35L" and "17L", printer's window, and the visual range: "17R 6500" over "17L 6500" in `#8FA0A4` on `#0A0C14` |
 | `pictures` 1024 by 1024 | The kept photos but 298, `landing`, `radar keys`, `paper plan`, `paper table`; 6 px of its own edge round each |
 | `carpet` 512, 1.0 m | As San Jose's |
 | `wood` 512 by 1024, 0.45 by 0.90 m | Monterey's grain in `#6B5245`, 4 L\* up and down. Upright on fronts, along the edge on desks and consoles |

@@ -430,7 +430,7 @@ The rules of Oakland's brief hold: brightness lies in the picture, **no channel 
 | `lights` 512 by 512 | `draw_lights` with the two runways below, fitted into 0.10 to 0.75 across and 0.20 to 0.85 down |
 | `desk` 512 by 512 | `draw_desk` |
 | `flight` 512 by 512 | Black `#050606`. Nine rows of green bars `#3C7A34`, 0.012 high, from 0.06 to 0.55 down, each of three to five bars; one level line at 0.86; one short bar under it. No letters |
-| `screens` 512 by 512 | Voice panel, wind display from 375, clock "12:00:00", printer's window, and the visual range: "10R 6500" over "28L 6500" in `#8FA0A8` on `#0A0C14` |
+| `screens` 512 by 512 | Voice panel, wind display from 375, clock "12:00:00", printer's window, and the visual range: "10R 6500" over "28L 6500" in `#8FA0A4` on `#0A0C14` |
 | `pictures` 1024 by 1024 | The kept photos but 375 and 826, `radar keys`, `paper plan`, `paper table`; 6 px of its own edge round each |
 | `carpet` 512, 1.0 m | As San Jose's |
 | `wood` 512 by 1024, 0.45 by 0.90 m | Long, slightly waving grain in `#7A5A42`, 5 L\* up and down, no knot and no mark that repeats at 3 m. Upright on fronts, along the edge on desks |
@@ -554,30 +554,30 @@ Each run ends with a build that passes its gates and a note of what is open. Abo
 
 | Run | Build | Judged on |
 |---|---|---|
-| **1. Cut and place** | "Still missing in common"; `tower.py` with its second glass; `cab_cut.py`; `cab.py` with room, moves, board, sill, casings, ceiling, plain paints, chairs, all that is kept | Oakland's and San Jose's `cab.glb` byte for byte the same; stills 1 to 6, 9, 10c, 12; gates 2, 4 to 10, 21 |
+| **1. Cut and place** | `tower.py` with its second glass; `cab_cut.py`; `cab.py` with room, moves, board, sill, casings, ceiling, plain paints, chairs, all that is kept | Oakland's and San Jose's `cab.glb` byte for byte the same; stills 1 to 6, 9, 10c, 12; gates 2, 4 to 10, 21 |
 | **2. Rebuild** | Monitors, keyboards, voice, knob and other panels, lamps, radios, blocks, backs, budgets | Stills 3, 4, 7, 8, 8b, 10, 10b, 11; gates 1, 3, 11, 13 |
 | **3. Pictures and paint** | The kept photos, all drawn images, materials, shading, light | Stills 1, 2, 7, 10, 13; gates 12, 14 to 16 |
 | **4. Install and look** | Manifest, `CREDITS.md`, proofs by breaking, stills in the app, lessons in `docs/modelling/kmry.md` | Stills in the app; gates 17, 18; the table of L\* |
 
 ### Shared functions this cab uses
 
-- **`cab_source.py`:** `Source`, `Lookout`, `place`, `pieces`, `cut_plane`, `step_down`, `our_tower`, `seen_from_anywhere`, `seen_alone`, `two_sided`, `seat_and_back`, `write_photos`.
-- **`cab_devices.py`:** `build_chairs`, `radar_monitor`, `foot_of`, `block_under`, `build_office_monitors`, `voice_core`, `framed`, `small_screen`, `build_radar_keyboards`, `build_flight_keyboard`, `build_keyboards_and_mice`, `panel`, `build_radio`, `build_lamps`, `lowered`. Not `build_printer`, `build_microwave` and `build_radar_panel`.
-- **`cab_parts.py`:** `Frame` with sides at two distances, `on_ring`, `halved`, `build_carpet`, `shared_parts`, `pegs`, and the rest of the building kit.
-- **`cab_screens.py`:** `draw_info`, `draw_lights`, `draw_desk`, `draw_screens`, `draw_tiles`, `draw_pictures`, `build_monitor`.
+- **`cab_source.py`:** `Source`, `Lookout`, `place`, `pieces`, `cut_plane`, `step_down`, `our_tower`, `seen_from_anywhere`, `seen_alone`, `two_sided`, `seat_and_back`, `outer_bowl`, `RadarMap`, `write_photos`.
+- **`cab_devices.py`:** `build_chairs`, `chair_collars`, `radar_monitor`, `foot_of`, `block_under`, `build_office_monitors`, `voice_core`, `framed`, `small_screen`, `build_radar_keyboards`, `build_flight_keyboard`, `build_keyboards_and_mice`, `panel`, `build_radio`, `build_lamps`, `lowered`. Not `build_printer`, `build_microwave` and `build_radar_panel`.
+- **`cab_parts.py`:** `Frame` with sides at two distances, `on_ring`, `halved`, `build_carpet`, `plates_round`, `sill_ring`, `ceiling_and_strip`, `shared_parts`, `pegs`, and the rest of the building kit.
+- **`cab_screens.py`:** `draw_info`, `draw_lights`, `draw_desk`, `draw_screens`, `draw_tiles`, `draw_pictures`, `draw_visual_range`, `build_monitor`.
 - **`cab_gates.py` and `cab_glass.py`** whole.
 
-### Still missing in common
+### What `common/` takes for this cab
 
-Each becomes an argument, or moves unchanged, so that both other cabs keep their bytes:
+All of it is there, and Monterey's scripts pass their own values:
 
-1. **`build_radar_keyboards`:** the side on which the ball stands. Oakland's and San Jose's is the left.
-2. **`build_office_monitors`:** the outer and inner size of the frame, now `OFFICE_OUTER` and `OFFICE_INNER`.
-3. **`build_chairs`:** the height of the floor under each chair.
-4. **`write_photos` and `radar_lines`:** the part of the radar map that is used, what of it is painted black, and a map that is not twice as wide as it is drawn.
-5. **The sink:** `outer_bowl` of `koak/cab_cut.py` with the bowl's middle and rim as arguments, to `cab_source.py`; the plates round its hole in Oakland's `close_holes`, to `cab_parts.py`.
-6. **Sill and ceiling:** a ring from a section and a frame, and a ceiling with its strip. Oakland's are its own, and San Jose writes its own for sides at two distances. If those have landed when this stage begins, move them and call them here; if not, write them in `common/` for both.
-7. **The visual range's digits,** which San Jose draws on the sheet it gets back.
+1. **Radar keyboards:** `build_radar_keyboards` takes a `RadarKeyboards`, whose `ball_right` puts the ball on the right. Oakland's and San Jose's is on the left.
+2. **Office monitors:** `build_office_monitors` takes an `OfficeShape`: `outer` and `inner`, half as wide and high as frame and screen, and `neck`.
+3. **Chairs:** a place of `build_chairs` is X, Y, the turn and the floor under the chair, over the carpet. `chair_collars` takes the same places.
+4. **Radar map:** `write_photos` and `radar_lines` take a `RadarMap`, with the part that is used, what of it is painted black, and `shrink` for a map that is not twice as wide as it is drawn.
+5. **The sink:** `outer_bowl` in `cab_source.py` takes the bowl's middle and rim, and `plates_round` in `cab_parts.py` makes the plates round its hole.
+6. **Sill and ceiling:** `sill_ring` and `ceiling_and_strip` in `cab_parts.py` take the frame and their levels. The sill's section is its inner foot, outer foot, outer head and inner head, and the bevel is an argument.
+7. **The visual range's digits:** `draw_visual_range` in `cab_screens.py`, on the sheet that `draw_screens` gives back.
 
 **`CREDITS.md`,** beside Oakland's section: `scenery/KMRY/cab.glb`; "Tower cab by DN, used and changed with the author's permission"; changed by TowerCab 3D: cut from 687,326 triangles, fitted into the measured tower, screens and signs redrawn; recreated by `scripts/scenery/kmry/cab.py` from the author's file, which is not published.
 

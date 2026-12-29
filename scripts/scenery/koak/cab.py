@@ -25,6 +25,7 @@ from common.cab_devices import (
     LAMP_BODY,
     LAMP_SIDES,
     OFFICE_DEPTHS,
+    OFFICE_INNER,
     OFFICE_OUTER,
     POLE_R,
     TRAY,
@@ -34,6 +35,8 @@ from common.cab_devices import (
     Front,
     KeyPicture,
     Microwave,
+    OfficeShape,
+    RadarKeyboards,
     block_under,
     build_chairs,
     build_flight_keyboard,
@@ -108,6 +111,7 @@ from common.cab_parts import (
     once,
     pegs,
     plain,
+    plates_round,
     ray,
     to_hex,
     to_object,
@@ -135,7 +139,7 @@ from common.cab_screens import (
     monitor_place,
     picture_over,
 )
-from common.mesh import Solid, normalised, pillar
+from common.mesh import Solid, pillar
 
 # ================================================================ place
 AXIS = 19.2  # bearing of +X (T: our posts; D: DN's posts agree within 0.7 degrees)
@@ -208,15 +212,15 @@ CRACK = ((1.080, 0.180, 0.8065), (1.105, 0.180, 0.8065), (1.150, 0.390, 0.8065),
 # The cut end of the parapet beside the kitchen: the way it runs, where it is cut, where it ends, how far its sides lie to the left, its heights.
 PARAPET_WAY, PARAPET_CUT, PARAPET_END, PARAPET_SIDES, PARAPET_Z = (0.2683, 0.9633, 0.0), 3.29, 3.545, (2.030, 2.157), (0.81, 0.943)
 
-# ================================================================ the chairs: middle of the foot ring, and its turn from the master, CHAIR (D)
+# ================================================================ the chairs: middle of the foot ring, turn from the master, CHAIR, and floor (D)
 CHAIRS = (
-    (2.6287, 0.6868, 30.0),
-    (2.6244, -0.9253, 0.0),
-    (1.9969, -1.9493, -30.0),
-    (0.7608, -2.7997, -60.0),
-    (-0.7816, -2.4451, -90.286),
-    (-2.7195, -0.7324, -159.2),
-    (0.6500, 1.8712, -90.0),
+    (2.6287, 0.6868, 30.0, 0.0),
+    (2.6244, -0.9253, 0.0, 0.0),
+    (1.9969, -1.9493, -30.0, 0.0),
+    (0.7608, -2.7997, -60.0, 0.0),
+    (-0.7816, -2.4451, -90.286, 0.0),
+    (-2.7195, -0.7324, -159.2, 0.0),
+    (0.6500, 1.8712, -90.0, 0.0),
 )
 FOOT_RING_BOX = (0.511, 0.511, 0.022, 0.233)  # its length, breadth and height, and the height of its middle
 # For the shading the long edges of desks, shelves and consoles are halved. Metres: up to which height, how far out (C).
@@ -343,7 +347,8 @@ PAINTWORK = Paintwork(MATERIALS, MONITOR_MATERIAL, tuple(MONITORS), PICTURED)
 DEEP_RADARS = ("monitor_037_radar", "monitor_123_radar", "monitor_183_radar", "monitor_356_radar")
 OFFICE = {name: MONITORS[name] for name in ("monitor_112_flow", "monitor_265_desk", "monitor_317_desk")}
 LIVE_FIRST = "monitor_016_info"  # nothing stands before it as seen from the eye
-ON_AN_ARM, OFFICE_NECK = ("monitor_112_flow",), 0.3110  # the other two stand on a foot, which ends so far under the middle of the screen (D)
+ON_AN_ARM = ("monitor_112_flow",)  # the other two stand on a foot
+OFFICE_SHAPE = OfficeShape(OFFICE_OUTER, OFFICE_INNER, neck=0.3110)  # (D)
 # The small screens that share a material: place in its sheet; middle; wide and high; faces, leans back, rolls to the left, degrees (D).
 SMALL_SCREENS = (
     ("voice", (3.6825, 1.1414, 0.8603), (0.1901, 0.1458), (184.6, 19.1, 0.0)),
@@ -404,7 +409,7 @@ RADAR_ROOM = ((-0.254, -0.163, -0.247), (0.254, 0.030, 0.217))  # what of DN's g
 RADAR_FOOT, RADAR_FOOT_HEAD = (0.090, 0.035), (-0.055, -0.225)  # half sizes of the block it stands on, and where that ends inside it (C)
 
 # ================================================================ keyboards (D), about the middle: right, towards the person, up
-RADAR_KEYBOARDS = (  # the middle of the key plate's foot, and the bearing it is read from
+KEYBOARD_PLACES = (  # the middle of the key plate's foot, and the bearing it is read from
     ((3.3545, 1.2184, 0.7315), 186.7),
     ((3.2924, -1.3360, 0.7324), 216.5),
     ((-3.4121, -0.7133, 0.7320), 6.5),
@@ -416,6 +421,7 @@ KEY_PHOTO = KeyPicture(  # in the photo of the radar keys
     size=(2000.0, 1000.0),
     rows=((165, 238), (240, 313), (333, 405), (408, 480), (482, 552), (553, 625), (627, 698), (700, 772), (773, 847)),
 )
+RADAR_KEYBOARDS = RadarKeyboards(KEYBOARD_PLACES, KEY_PHOTO, ball_right=False)
 
 FLIGHT_KEYBOARD = ((0.6151, -3.3560, 0.6615), 277.3)
 COMPUTER_KEYS = (  # the dark tops of the computer keyboards, which take the picture: middle, faces and leans back; their size
@@ -741,12 +747,7 @@ def close_holes():
     cut, end = PARAPET_CUT, PARAPET_END
     yield flat([spot(cut, 0, low), spot(cut, 1, low), spot(cut, 1, high), spot(cut, 0, high)], "cab_plain", STAIR_PAINT, way)
     yield flat([spot(cut, 0, low), spot(end, 0, low), spot(end, 1, low), spot(cut, 1, low)], "wood", WHITE, (0, 0, 1))
-    hole = [np.array([x, y, SINK_Z]) for x, y in SINK_HOLE]
-    for i, under in enumerate(SINK_UNDER):
-        one, two = hole[i], hole[(i + 1) % 4]
-        inward = normalised(hole[(i + 2) % 4] - two)
-        corners = [one - SINK_BEYOND * inward, two - SINK_BEYOND * inward, two + under * inward, one + under * inward]
-        yield flat(corners, "laminate", WHITE, (0, 0, 1))
+    yield from plates_round(SINK_HOLE, SINK_Z, SINK_UNDER, SINK_BEYOND, ("laminate", WHITE))
 
 
 # ================================================================ the new sill and ceiling
@@ -806,9 +807,9 @@ def build(cut, leave_out_side):
     made |= {"chairs": build_chairs(FRAME, cut, CHAIR, CHAIRS), "phones": build_phones(cut)}
     rebuilt = (
         build_lamps(LAMPS, LAMP_NECK, CONSOLE),
-        build_office_monitors(FRAME, OFFICE, ON_AN_ARM, OFFICE_NECK, DEVICE_PAINTS),
+        build_office_monitors(FRAME, OFFICE, ON_AN_ARM, OFFICE_SHAPE, DEVICE_PAINTS),
         build_flight_keyboard(FRAME, FLIGHT_KEYBOARD, WHITE),
-        build_radar_keyboards(FRAME, RADAR_KEYBOARDS, SHEETS, KEY_PHOTO, DEVICE_PAINTS),
+        build_radar_keyboards(FRAME, RADAR_KEYBOARDS, SHEETS, DEVICE_PAINTS),
         build_centre_panels(),
     )
     made |= dict(zip(REBUILT, rebuilt, strict=True))
@@ -830,11 +831,12 @@ def things():
     level = Place((0, 0, 0), np.eye(3))
     ring = np.array(FOOT_RING_BOX[:3]) / 2
     lens = np.array([LAMP_BODY[-2][1], 0.0, LAMP_BODY[-2][1]])
-    frame = [(-OFFICE_OUTER[0], HUMP_BACK, -OFFICE_OUTER[1]), (OFFICE_OUTER[0], OFFICE_DEPTHS[1], OFFICE_OUTER[1])]
+    x, z = OFFICE_SHAPE.outer
+    frame = [(-x, HUMP_BACK, -z), (x, OFFICE_DEPTHS[1], z)]
     return {
-        "chairs": [(Place((x, y, FOOT_RING_BOX[3]), np.eye(3)), (-ring, ring)) for x, y, _ in CHAIRS],
+        "chairs": [(Place((x, y, FOOT_RING_BOX[3] + floor), np.eye(3)), (-ring, ring)) for x, y, _, floor in CHAIRS],
         "lamps": [(along(row[:3], row[3:]), (-lens, lens)) for row in LAMPS],
-        "radar keyboards": [(facing(FRAME, *row), (TRAY[0], (*TRAY[1][:2], BALL[2] + BALL_HIGH))) for row in RADAR_KEYBOARDS],
+        "radar keyboards": [(facing(FRAME, *row), (TRAY[0], (*TRAY[1][:2], BALL[2] + BALL_HIGH))) for row in KEYBOARD_PLACES],
         "office monitors": [(monitor_place(FRAME, MONITORS, name), frame) for name in OFFICE],
         "phones": [(level, box) for box in PHONES],
         "bins": [(level, box) for box in BINS],

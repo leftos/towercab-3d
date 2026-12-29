@@ -83,16 +83,16 @@ In work after its [brief](briefs/ksjc-cab.md): the room is cut and placed, nothi
 - **Nothing has its feet yet.** Radar monitors, two voice panels, three flat screens, the radio, the strip holder and the computer case hang as in the brief's table.
 - **The boxes in `GROUPS` overlap on purpose, and the first one wins.** The voice panels' boxes also take in parts of the units beside them, so what goes for a new voice panel must be told by its own box, not by its group.
 - **A maker's name is let into the frames of the office monitors,** under the screen. It is filled in the frame's paint for now (picture 4) and goes with the new monitors.
-- **`write_photos` in `common/cab_source.py` always wants a radar map.** San Jose keeps none, so the stage that brings in the photos needs that made optional.
+- **San Jose keeps no radar map,** so it passes `None` for one to `write_photos` in `common/cab_source.py`.
 - **The photo of the cupboard door and the posters** on the stair's wall is painted as the wall. The door is a picture only: it has no shape of its own.
 
 ### What the cut taught
 
-- **Corners of unequal sides are worked out, not written down.** `outline` in `cab.py` cuts each side's line with the next, from the distances of a long and a short side. Sill, ceiling and strip all take their corners from it, and one loop builds every side of the sill.
+- **Corners of unequal sides are worked out, not written down.** `outline` in `common/cab_parts.py` cuts each side's line with the next, from the distances of a long and a short side. Sill, ceiling and strip all take their corners from it, and one loop, in `sill_ring`, builds every side of the sill.
 - **The stair has a doorway that leads out of our tower,** beside its landing. It cannot be seen from the eye; the rays from 1.5 m beside it found it. `INNER_WALLS` closes it, and the kitchen's wall, of which DN has only the outer side.
 - **Letters let into a surface leave holes in their own shape.** Dropped from the office monitors, the name was as easy to read as before. Fill such letters in the paint round them, or build the front anew.
 - **Tell letters by one paint at a time.** By touch, many are part of what they stand on. `LETTERS` says in which groups and paints a flat piece under 0.06 by 0.03 m goes; the stills showed nothing torn by it.
-- **`build_chairs` leaves a small hole at the foot of the post.** It takes a few faces of the star's hub for a part of the old post, which has the same paint. The collar in `build_collars` covers it.
+- **`build_chairs` leaves a small hole at the foot of the post.** It takes a few faces of the star's hub for a part of the old post, which has the same paint. The collar of `chair_collars`, in `common/cab_devices.py`, covers it.
 - **Triangles thinner than a twentieth of a millimetre lose their normals** on the way through Blender's exporter and fail gate 4. `without_needles` drops them.
 - **Tall walls need their long edges split as well.** The stair's white walls and the blue front of the supervisor's desk showed the shading of their few corners as wedges.
 

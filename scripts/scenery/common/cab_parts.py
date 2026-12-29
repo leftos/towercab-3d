@@ -22,6 +22,7 @@ SLIVER = 1.5e-9  # square metres
 BOX_GRAIN = 0.0015  # metres by which the boxes that hold a thing are rounded
 JOINT, PEG, CRUMB = 0.002, 0.012, 7  # metres: parts closer than this touch; how thick a peg between two that do not is; triangles of a lost scrap
 LONG_EDGE, CARPET_GRID = 0.50, 0.25  # metres, for the shading: no edge that is halved stays longer; the squares the carpet is cut into (C)
+SILL_PIECE = 1.5  # metres: a side of a sill is cut into pieces about so long, for its shading (C)
 # The author's handles hang 8 mm before their panels: metres one is long, that one is moved at most, and that it goes in.
 HANDLE_LONG, HANDLE_REACH, HANDLE_IN = 0.06, 0.05, 0.0005
 HANDLE_SQUARE = 30.0  # degrees its panel may be turned from the side it is taken to stand on
@@ -128,10 +129,10 @@ class Soup:
         return len(self.corners)
 
     def turned(self, degrees, centre, to):
-        """A copy turned about a point of the plan, anticlockwise from above, which then stands at another."""
+        """A copy turned about a point of the plan, anticlockwise from above, which then stands at another, raised by its third number."""
         t = math.radians(degrees)
         turn = np.array([[math.cos(t), math.sin(t), 0], [-math.sin(t), math.cos(t), 0], [0, 0, 1]])
-        return Soup((self.corners - [*centre, 0]) @ turn + [*to, 0], self.normals @ turn, self.material, self.paint, self.uv)
+        return Soup((self.corners - [*centre, 0]) @ turn + to, self.normals @ turn, self.material, self.paint, self.uv)
 
     def placed(self, place):
         """A copy that stands in the room as a place says. Its axes run right, forward and up, so left becomes right and the corners swap."""
@@ -443,6 +444,67 @@ def build_carpet(corners, paint):
     sheet.free()
     found = found[area(found) >= SLIVER]
     return Soup(found, np.tile([0.0, 0.0, 1.0], (len(found), 3, 1)), ["carpet"] * len(found), [paint] * len(found))
+
+
+# ================================================================ what closes a room
+def plates_round(hole, level, under, beyond, looks):
+    """Four level faces round the hole a sink lies in, one along each side of it.
+
+    hole holds its four corners in the plan, in order, and level its height. under is how far each plate reaches in under the sink's edge, in the
+    order of the sides, and beyond how far all reach out under what is round the hole. looks are the material and the paint.
+    """
+    hole = [np.array([x, y, level]) for x, y in hole]
+    for i, inner in enumerate(under):
+        one, two = hole[i], hole[(i + 1) % 4]
+        inward = normalised(hole[(i + 2) % 4] - two)
+        corners = [one - beyond * inward, two - beyond * inward, two + inner * inward, one + inner * inward]
+        yield flat(corners, *looks, (0, 0, 1))
+
+
+def outline(frame, level):
+    """The corners of a level, each between one side of the tower and the next. level holds how far a side that stands no farther out than the
+    first is from the axis, how far each other one, and the height. The bearing of a corner changes with the distances, so none is written down."""
+    long, short, z = level
+    ways = np.array([ray(frame, side, 0)[:2] for side in frame.sides])
+    far = np.where(np.array(frame.farther) > 0, short, long)
+    both, off = np.stack([ways, np.roll(ways, -1, 0)], 1), np.stack([far, np.roll(far, -1)], 1)
+    return np.column_stack([np.linalg.solve(both, off[..., None])[..., 0], np.full(len(frame.sides), z)])
+
+
+def sill_ring(frame, section, bevel, paint, left_out):
+    """One closed ring along the sides of the tower.
+
+    section holds the levels of outline for its inner foot, outer foot, outer head and inner head, and bevel is that of the last, in metres.
+    left_out is the bearing of a side, one of the frame's, to leave out for the proof that a gate finds the hole, or None.
+    """
+    *section, (long, short, z) = section
+    section += [(long + bevel, short + bevel, z), (long, short, z - bevel)]
+    rings = np.array([outline(frame, level) for level in section])
+    made = []
+    for k, side in enumerate(frame.sides):
+        if side == left_out:
+            continue
+        start, end = rings[:, k - 1], rings[:, k]  # a corner lies between its side and the next
+        count = max(1, round(np.linalg.norm(end[0] - start[0]) / SILL_PIECE))
+        cuts = [start + (end - start) * i / count for i in range(count + 1)]
+        for one, two in pairwise(cuts):
+            middle = (one.mean(0) + two.mean(0)) / 2
+            for i in range(len(section)):
+                j = (i + 1) % len(section)
+                face = np.array([one[i], two[i], two[j], one[j]])
+                made.append(flat(face, "cab_plain", paint, face.mean(0) - middle))
+    return join(made)
+
+
+def ceiling_and_strip(frame, edge, foot, paint):
+    """A level face over the room, then a face for each side of the strip that falls from its edge to the glass head.
+
+    edge and foot are the levels of outline for the edge of the ceiling and for where the strip ends.
+    """
+    edge, foot = outline(frame, edge), outline(frame, foot)
+    yield flat(edge, "ceiling", paint, (0, 0, -1))
+    for i in range(len(frame.sides)):
+        yield flat([edge[i - 1], edge[i], foot[i], foot[i - 1]], "cab_plain", paint, (0, 0, -1))
 
 
 # ================================================================ nothing floats

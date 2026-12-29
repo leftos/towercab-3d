@@ -26,6 +26,7 @@ RADAR_GROUND, RADAR_INK, RADAR_TARGET = "#050606", "#7E8A80", "#A0A09C"
 FLOW_SCALES, FLOW_WIDE = (0.38, 0.55, 0.70, 0.78, 0.86, 0.94), 0.015
 VOICE_KEYS, VOICE_GREEN = (9, 7), (3, 4)  # columns and rows of keys; the columns with a green bar
 DIGIT_RED, DIGIT_GROUND = "#A82A22", "#120606"
+RANGE_INK, RANGE_GROUND = "#8FA0A4", "#0A0C14"
 LANDING_CORNER = 6  # units cut off each corner of a frame
 
 CARPET_LOOPS = (3.5, 9.0), (2.0, 3.5)  # loops and their threads, waves in pixels of 2 mm
@@ -372,6 +373,15 @@ def draw_voice(made, place):
             made.box((x + 7, y + 14, x + 18 + 3 * ((row * 2 + column) % 3), y + 17), AMBER)
             if column in VOICE_GREEN:
                 made.box((x + 5, y + 22, x + 27, y + 27), "#3C9A44")
+
+
+def draw_visual_range(sheet, place, above, below):
+    """The display of a visual range panel: two lines of digits, each in one half of its place on a sheet: left, top, width and height in pixels."""
+    left, top, wide, high = place
+    sheet.box((left, top, left + wide, top + high), RANGE_GROUND)
+    for line, words in ((top, above), (top + high / 2, below)):
+        tall, narrow = fitted((wide, high / 2), high, words, 1.0)
+        sheet.middle((left, line, left + wide, line + high / 2), tall, words, RANGE_INK, narrow)
 
 
 def draw_landing(wide, high, panel, paints):

@@ -34,6 +34,7 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 - **Glass is opaque.** Cesium draws both sides of a see-through face, so a transparent cab window would tint the controller's view. The look guide's glass section says how opaque glass still reads as glass. The one exception is a tower's `cab_glass_clear` pane, hidden whenever the camera is in the cab.
 - **Export tangents.** A material with a normal map needs a tangent (the direction the map's own x runs in) at every vertex. Without them CesiumJS works them out from the texture coordinates, and faces that sit on one spot of the texture come out speckled; Blender's stills never show it. `export` in `scripts/scenery/common/glb.py` writes and mends them, and `measure.standard` fails the build when one is missing, not of unit length, or not at right angles to its normal.
 - **Emissive means lit at night.** The app fades it out by day, so a surface that should glow only after dusk needs nothing else, and one that is merely bright in daylight must not use it.
+- **A cab's bytes can differ between the two builders** (three vertex colours one count apart), so compare builds only from the same one, pinned with the gate's `--builder`.
 - **The OSM id is hidden whole.** When the dossier says one id covers more than this building, the model covers that footprint too, or a hole is left.
 
 ## Checking a build
@@ -64,21 +65,21 @@ A tower cab is the room inside the control tower, a model with `role: cab`. Wher
 
 ### The shared modules
 
-All lie in `scripts/scenery/common/`. A method's own numbers, such as weld distances and the rays of the shading, are constants there. Places, sizes, bearings, words and room paints are arguments. A device's shape is constants too, and so is a paint that only the device has.
+All lie in `scripts/scenery/common/`. A method's own numbers, such as weld distances and the rays of the shading, are constants there. Places, sizes, bearings, words and room paints are arguments. A device's shape is constants too, but for the office monitors' size, which each cab gives, and so is a paint that only the device has.
 
 | Module | What it does | Used by |
 |---|---|---|
-| `cab_source.py` | Reads the source GLB, moves it into cab coordinates, finds a chair's seat and back, cuts it, finds what can be seen and writes the kept pictures | `cab_cut.py` |
-| `cab_parts.py` | Holds the cab's frame and the outline of its sides. Places, makes, welds, cuts down and rounds parts, joins loose ones, moves handles against their panels, builds the carpet, halves long edges, paints and shades | `cab.py` |
-| `cab_screens.py` | Draws the monitors' pictures, the sheets and the tiles, lays the kept photos in their sheet, and builds the monitors | `cab.py` |
-| `cab_devices.py` | Builds what any cab has: chairs, screens, keyboards, panels, radio, printer, lamps, microwave, and the feet and blocks they stand on | `cab.py` |
+| `cab_source.py` | Reads the source GLB, moves it into cab coordinates, finds a chair's seat and back, cuts it, finds what can be seen, drops the outer shell of a sink's bowl, and writes the kept pictures and the radar map's lines | `cab_cut.py` |
+| `cab_parts.py` | Holds the cab's frame and the outline of its sides. Places, makes, welds, cuts down and rounds parts, joins loose ones, moves handles against their panels, builds the carpet, the sill's ring, the ceiling with its closing strip and the plates round a sink's hole, halves long edges, paints and shades | `cab.py` |
+| `cab_screens.py` | Draws the monitors' pictures, the sheets and the tiles, draws a visual range panel's digits, lays the kept photos in their sheet, and builds the monitors | `cab.py` |
+| `cab_devices.py` | Builds what any cab has: chairs, screens, keyboards, panels, radio, printer, lamps, microwave, the collars round the chairs' posts, and the feet and blocks they stand on | `cab.py` |
 | `cab_gates.py` | The gates, the stills, and the install with its manifest check | `cab.py` |
 | `cab_glass.py` | The tower's two glass nodes and their measures | `tower.py` |
 
 ### What the airport's own two scripts hold
 
-- **`cab_cut.py`:** the source's SHA-256, where its axis and carpet lie, the bearing of +X, the rules for what goes, the boxes of the groups, our tower's sides, where one looks from, and the pictures that are kept with what is painted over on them.
-- **`cab.py`:** the frame (eye, carpet, our tower's sides), our glass, the room's limits and openings, the budget, the manifest entry and authors, the paints, the devices' among them, the places of the devices, the monitors and the things to be counted, the tables and pictures the shared modules take, everything built anew or mended, the stills' views, and gates that only this cab needs.
+- **`cab_cut.py`:** the source's SHA-256, where its axis and carpet lie, the bearing of +X, the rules for what goes, the boxes of the groups, our tower's sides, where one looks from, the pictures that are kept with what is painted over on them, and the radar map, if one is kept.
+- **`cab.py`:** the frame (eye, carpet, our tower's sides), our glass, the room's limits and openings, the budget, the manifest entry and authors, the paints, the devices' among them, the places of the devices, the monitors and the things to be counted, the sizes and sides a device takes, the sill and ceiling, the tables and pictures the shared modules take, everything built anew or mended, the stills' views, and gates that only this cab needs.
 
 Our tower's sides are the bearings of their middles and how much farther from the axis than the first each stands. Each of the two scripts writes them itself, since `cab_source.py` runs without Blender and cannot take the frame of `cab_parts.py`.
 

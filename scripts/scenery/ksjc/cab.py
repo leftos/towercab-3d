@@ -12,7 +12,6 @@ import argparse
 import json
 import math
 import sys
-from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +19,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "scripts" / "scenery"))
 from common import glb, measure, textures, views
-from common.cab_devices import LENS, Chair, build_chairs
+from common.cab_devices import LENS, Chair, build_chairs, chair_collars
 from common.cab_gates import (
     Glass,
     Openings,
@@ -47,6 +46,7 @@ from common.cab_parts import (
     Parts,
     area,
     build_carpet,
+    ceiling_and_strip,
     corner_shading,
     finish,
     flat,
@@ -57,6 +57,7 @@ from common.cab_parts import (
     once,
     plain,
     ray,
+    sill_ring,
     to_hex,
     to_object,
 )
@@ -76,16 +77,14 @@ WALL_FOOT, WALL_CLEAR = -0.60, 0.01  # the wall under the glass leans as the gla
 
 # ================================================================ the new sill and ceiling (brief, "Refitting")
 # The sill's section: metres from the axis to a long side and to a short one, and the height. Its top is the shelf round DN's room.
-BEVEL = 0.005
+BEVEL = 0.005  # of its inner top edge
 SILL = (
     (3.10, 3.52, 0.74),
     (3.845, 4.275, 0.74),
     (3.885, 4.315, 0.92),
-    (3.10 + BEVEL, 3.52 + BEVEL, 0.92),
-    (3.10, 3.52, 0.92 - BEVEL),
+    (3.10, 3.52, 0.92),
 )
 SILL_EDGE = 2  # which of these is its outer edge, close to our glass
-SILL_PIECE = 1.5  # metres: a side is cut into pieces about so long, for its shading (C)
 CEILING, STRIP_FOOT = (4.25, 4.68, 3.60), (4.48, 4.91, 3.40)  # the edge of the ceiling, and where the strip that falls from it ends
 TOP = 3.65  # nothing of the cab is higher
 ROOM = Room(wall=GLASS.foot[1] - WALL_CLEAR, sill=(SILL[SILL_EDGE][2], SILL[SILL_EDGE][0]), ceiling=CEILING[2], top=TOP)
@@ -109,11 +108,8 @@ INNER_WALLS = (
 )
 STAIR_BOTTOM = ((-3.115, -0.345), (-2.335, -0.10), -1.195)  # two corners, and the height, just under the lowest tread
 
-# ================================================================ the chairs: middle of the foot ring, and its turn anticlockwise from CHAIR's (D)
-CHAIRS = ((0.3190, 1.9827, -120.0), (1.0227, -0.6392, 0.0), (-0.8133, -1.0004, -60.0))
-# The chair's new post ends on the star's hub, from which build_chairs takes a few faces for a part of the old one. A low collar closes the hole:
-# radius and height of its foot and head (C).
-COLLAR, COLLAR_SIDES = ((0.057, 0.099), (0.038, 0.109)), 16
+# ================================================================ the chairs: middle of the foot ring, turn anticlockwise from CHAIR's, floor (D)
+CHAIRS = ((0.3190, 1.9827, -120.0, 0.0), (1.0227, -0.6392, 0.0, 0.0), (-0.8133, -1.0004, -60.0, 0.0))
 # For the shading the long edges of fronts and shelves are halved, and those of the taller walls of the stair and of the supervisor's desk.
 # Metres: up to which height, how far out (C).
 LONG_FRONTS, LONG_WALLS = (0.80, 2.90), (1.12, 3.30)
@@ -266,17 +262,6 @@ def paint_of(picture, colour, alpha, group):
     return "cab_plain", PLAIN.get(stored) or held(colour, CHROMA_MOST, (LIGHT_LEAST, LIGHT_MOST))
 
 
-# ================================================================ the outline of our tower
-def outline(level):
-    """The eight corners of a level, each between one side of SIDES and the next. level holds how far a long side stands from the axis, how far a
-    short one, and the height. The bearing of a corner changes with the distances, so none is written down."""
-    long, short, z = level
-    ways = np.array([ray(FRAME, side, 0)[:2] for side in SIDES])
-    far = np.where(np.array(FARTHER) > 0, short, long)
-    both, off = np.stack([ways, np.roll(ways, -1, 0)], 1), np.stack([far, np.roll(far, -1)], 1)
-    return np.column_stack([np.linalg.solve(both, off[..., None])[..., 0], np.full(len(SIDES), z)])
-
-
 # ================================================================ DN's parts and what closes his room
 def build_room(cut):
     """What is no thing of its own: carpet, desks, trough, fronts, supervisor's desk, stair and parapets, and the faces that close it."""
@@ -300,15 +285,6 @@ def close_holes():
     yield flat([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], "cab_plain", "#17191B", (0, 0, 1))
 
 
-def build_collars():
-    """The collar round the foot of each chair's post."""
-    made = Parts()
-    for x, y, _ in CHAIRS:
-        turns = 2 * np.pi * np.arange(COLLAR_SIDES) / COLLAR_SIDES
-        made.loft([[(x + r * math.cos(t), y + r * math.sin(t), z) for t in turns] for r, z in COLLAR], plain(HOUSING), (False, False))
-    return made.soup()
-
-
 def build_light_gun(cut):
     """The author's light gun with the cord it hangs on."""
     x, y, foot = CORD
@@ -321,40 +297,23 @@ def build_light_gun(cut):
 # ================================================================ the new sill and ceiling
 def build_sill(leave_out_side):
     """One closed ring in which our posts stand. Its top is a shelf from the author's trough to our glass."""
-    rings = np.array([outline(level) for level in SILL])
-    made = []
-    for k in range(len(SIDES)):
-        if leave_out_side and k == len(SIDES) - 1:
-            continue
-        start, end = rings[:, k - 1], rings[:, k]  # a corner lies between its side and the next
-        count = max(1, round(np.linalg.norm(end[0] - start[0]) / SILL_PIECE))
-        cuts = [start + (end - start) * i / count for i in range(count + 1)]
-        for one, two in pairwise(cuts):
-            middle = (one.mean(0) + two.mean(0)) / 2
-            for i in range(len(SILL)):
-                j = (i + 1) % len(SILL)
-                face = np.array([one[i], two[i], two[j], one[j]])
-                made.append(flat(face, "cab_plain", SILL_PAINT, face.mean(0) - middle))
-    return join(made)
+    return sill_ring(FRAME, SILL, BEVEL, SILL_PAINT, SIDES[-1] if leave_out_side else None)
 
 
 def build_ceiling(cut):
     """A level face over the room, the strip that falls from its edge to our glass head, and the rails of the lamps with their hangers."""
-    edge, foot = outline(CEILING), outline(STRIP_FOOT)
-    made = [flat(edge, "ceiling", CEILING_PAINT, (0, 0, -1)), finish(*cut.part("tracks"))]
-    for i in range(len(SIDES)):
-        made.append(flat([edge[i - 1], edge[i], foot[i], foot[i - 1]], "cab_plain", CEILING_PAINT, (0, 0, -1)))
+    ceiling, *strip = ceiling_and_strip(FRAME, CEILING, STRIP_FOOT, CEILING_PAINT)
     hangers = Parts()
     for x, y in HANGERS:
         low, high = (x - HANGER, y - HANGER, HANGER_FOOT), (x + HANGER, y + HANGER, CEILING[2])
         hangers.box(low, high, plain(CONSOLE), ends=(False, False))
-    return join([*made, hangers.soup()])
+    return join([ceiling, finish(*cut.part("tracks")), *strip, hangers.soup()])
 
 
 # ================================================================ the whole
 def build(cut, leave_out_side):
     """Every group of the cab as finished triangles, by its name."""
-    made = {"room": build_room(cut), "chairs": join([build_chairs(FRAME, cut, CHAIR, CHAIRS), build_collars()])}
+    made = {"room": build_room(cut), "chairs": join([build_chairs(FRAME, cut, CHAIR, CHAIRS), chair_collars(CHAIRS, HOUSING)])}
     made |= {"light gun": build_light_gun(cut), "sill": build_sill(leave_out_side), "ceiling": build_ceiling(cut)}
     for name in cut.names:
         if name not in made and name != "tracks":

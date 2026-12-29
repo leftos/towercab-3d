@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # -I leaves the sc
 from common.cab_source import (
     ROUND_ABOUT,
     Lookout,
+    RadarMap,
     Source,
     Triangles,
     _small_and_flat,
@@ -30,6 +31,7 @@ from common.cab_source import (
     cut_plane,
     off_axis,
     our_tower,
+    outer_bowl,
     pieces,
     place,
     seat_and_back,
@@ -161,7 +163,7 @@ PHOTOS = {
     417: (WHOLE, False, (232, 217), ()),
     600: (WHOLE, False, (768, 384), ()),
 }
-RADAR_MAP = 794, 40, (6, 3)  # its number, counts over which its brightest channel is a line, and how wide and high a dot becomes
+RADAR_MAP = RadarMap(number=794, over=40, widen=(6, 3), shrink=2, part=WHOLE, black=())
 
 # ================================================================ what goes
 def shell(all_, names):
@@ -220,15 +222,6 @@ def take_name_off(all_):
     return all_.only(~gone)
 
 
-def outer_bowl(all_):
-    """The sink's outer shell in its cupboard, which lies so close behind the inner one that the cut would weave the two together."""
-    corners = all_.corners
-    face = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
-    out = (face[:, :2] * (corners.mean(1)[:, :2] - SINK_AXIS)).sum(1) > 0
-    down = face[:, 2] < -SINK_DOWN * np.linalg.norm(face, axis=1)
-    return (all_.group == list(GROUPS).index("sink")) & (corners[..., 2].max(1) < SINK_RIM) & (out | down)
-
-
 def clear_glass(all_, names):
     """See-through faces, but for those that are built opaque."""
     gone = all_.alpha < 1
@@ -259,7 +252,8 @@ def cut(source, swap):
     kept.group, kept.member = grouped(piece, low, high)
     rails = (low[:, 2] > TRACK_Z) & ((high - low).max(1) > TRACK_LONG)
     kept.group[rails[piece]] = len(GROUPS) + 1
-    kept = kept.only(~lettering(kept, piece, source.names) & ~clear_glass(kept, source.names) & ~outer_bowl(kept))
+    bowl = outer_bowl(kept, list(GROUPS).index("sink"), SINK_AXIS, SINK_RIM, SINK_DOWN)
+    kept = kept.only(~lettering(kept, piece, source.names) & ~clear_glass(kept, source.names) & ~bowl)
     kept = trim_room(take_name_off(kept))
     context = moderngl.create_standalone_context()
     pixels = seen_from_anywhere(context, kept.corners, our_tower(WALLS, AXIS_BEARING, SIDES, FARTHER), LOOKOUT)

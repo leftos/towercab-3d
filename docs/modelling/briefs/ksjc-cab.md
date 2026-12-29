@@ -404,7 +404,7 @@ The rules of Oakland's brief hold: brightness lies in the picture, **no channel 
 | `flow` 512 by 512 | `draw_flow` |
 | `clearance` 512 by 512 | `draw_clearance` |
 | `lights` 512 by 512 | `draw_lights` with San Jose's runways below, fitted into 0.10 to 0.75 across and 0.20 to 0.85 down |
-| `screens` 512 by 512 | Voice panel, wind display from 373, clock "12:00:00", landing digits "30L", printer's window, and the visual range: "12R 6500" over "30L 6500" in `#8FA0A8` on `#0A0C14` |
+| `screens` 512 by 512 | Voice panel, wind display from 373, clock "12:00:00", landing digits "30L", printer's window, and the visual range: "12R 6500" over "30L 6500" in `#8FA0A4` on `#0A0C14` |
 | `pictures` 1024 by 1024 | The kept photos but 373, `landing`, `field panel`, `radar keys`, `louvre`; 6 px of its own edge round each |
 | `carpet` 512, 1.0 m | As Oakland's, in `#1C2225`, `#2C3338`, `#3E464C` |
 | `laminate` 256, 0.5 m | `#8B8E90`, flecks 5 L\* up and down |
@@ -556,11 +556,11 @@ Each run ends with a build that passes its gates and a note of what is open. Abo
 Stage 1 is done. The devices are in `common/cab_devices.py`; `cab_parts.py`, `cab_screens.py` and `cab_source.py` took what else two cabs share, as [the shared modules](../README.md#the-shared-modules) list.
 
 - **The sides.** `Frame` and `our_tower` take the bearings of the sides' middles, rising, and how much farther than the first each stands: eight here, and 0, 0.43 in turn. Both of San Jose's scripts write them.
-- **Sill and ceiling take corner bearings of their own.** Our corners lie 29.7 degrees from a long side's middle, not halfway between two sides. Oakland's `build_sill` calls `on_ring` at a = 1 for a direction alone, where the short sides vanish with 0.43: do not copy that line.
+- **Sill and ceiling are shared.** `sill_ring` and `ceiling_and_strip` in `common/cab_parts.py` take their corners from `outline`, which cuts each side's line with the next, since ours lie 29.7 degrees from a long side's middle, not halfway between two sides.
 - **`gate_sight` runs twice,** once for the long sides and once for the short, since the sides of one call stand equally far out.
-- **Office monitors:** `neck` is how far the foot's underside lies under the middle of the screen, here 0.233 m.
+- **Office monitors:** `neck`, a field of `OfficeShape`, is how far the foot's underside lies under the middle of the screen, here 0.233 m.
 - **Lamps:** `build_lamps` takes one neck a call, and the rails lie 0.211 to 0.229 m over the lenses: call it once for each length.
-- **Visual range:** `draw_screens` draws none. Draw it on the `Sheet` that comes back.
+- **Visual range:** `draw_screens` draws none. Draw it with `draw_visual_range` on the `Sheet` that comes back.
 - **A front's slider** is drawn by `build_radar_panel`, not by `panel`.
 - **Still in `scripts/scenery/koak/`,** and perhaps wanted here: `RADAR_ROOM`, `RADIO_ROOM`, `PRINTER_ROOM` and `RADAR_PANEL_ROOM` (what of the author's goes for a new device), `RADAR_FOOT`, `RADAR_FOOT_HEAD`, `VOICE_FOOT`, `FOOT_RING_BOX` (gate 13), and the `"radar panel"` entries of `BUTTONS` and `KNOBS`.
 
