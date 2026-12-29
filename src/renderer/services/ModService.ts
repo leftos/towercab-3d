@@ -103,6 +103,12 @@ function combineWithCab(base: LoadedScenery, cab: LoadedScenery): LoadedScenery 
   }
 }
 
+/** Whether two cameras have the same value in every field */
+function isSameView(a: View3dPosition, b: View3dPosition): boolean {
+  const fields = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof View3dPosition>
+  return [...fields].every((field) => a[field] === b[field])
+}
+
 /** The view origin of a position file's view3d, or undefined when it has none that can be used */
 function parseViewOrigin(icao: string, raw: RawView3dPosition['viewOrigin']): ViewOrigin | undefined {
   if (raw === undefined) return undefined
@@ -852,6 +858,17 @@ class ModService {
     const key = icao.toUpperCase()
     const towerPosition = this.get3dPosition(key) ?? null
     return this.usableCab(key)?.cameraPosition ?? this.baseCamera(key, towerPosition)
+  }
+
+  /**
+   * Whether the airport's default camera is the one inside its cab: the drawn scenery has a cab with a camera,
+   * and `getDefaultCamera` gives that very camera. A tower position of the user's own elsewhere makes it not so.
+   */
+  hasDefaultCameraInCab(icao: string): boolean {
+    const scenery = this.getScenery(icao)
+    const cabCamera = scenery?.models.some((model) => model.isCab) ? scenery.cameraPosition : null
+    const camera = this.getDefaultCamera(icao)
+    return cabCamera !== null && camera !== null && isSameView(camera, cabCamera)
   }
 
   /** The default camera from the user's or official scenery and the tower position, without any cab-only mod */

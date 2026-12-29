@@ -19,10 +19,11 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/useAircraftInterpolation.ts` (`typeRestConfirmed`, `contactRestFor`, `restOffsetTarget`) → `stores/aircraftTimelineStore.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` → `tests/motion/laneB.test.ts` | "Aircraft Data Flow" below |
 | Change a runway label (Lined Up, Rolling, Roll Out) | `utils/aircraft/runwayStay.ts` → `utils/aircraft/phaseStabilization.ts` → `tests/motion/rollLabels.test.ts` | "State Management" below |
 | How a helicopter or other hovering type is drawn (contact, height over terrain, terrain sampling) | `utils/aircraft/restingHeight.ts` (`isHoveringType`) → `utils/aircraft/hoverContact.ts` → `stores/aircraftTimelineStore.ts` (`silenceAround`, `silentHoverHeight`) → `utils/aircraft/terrainSampling.ts` → `hooks/useGroundAircraftTerrain.ts` → `hooks/useAircraftInterpolation.ts` (`trackHoverType`, `hoverContact`, `hoverRestOffset`, `terrainSampleFor`) → `tests/motion/helicopter.test.ts` | "Aircraft Data Flow" below |
-| The tower cab | `utils/sceneryManifest.ts` (role `cab`) → `services/ModService.ts` (`getScenery`, `combineWithCab`, `usedCab`) → `hooks/useAirportScenery.ts` → `hooks/useSceneryModels.ts` → `utils/cabView.ts` (`isInsideCab`, `cabParts`) → `utils/groundedModel.ts` (`addGroundedModel`) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `utils/modelOrientation.ts` (`towerModelMatrix`) → `utils/sceneryLight.ts` (`applyCabLight`) → `utils/nightBrightness.ts` (`cabNightFactor`) | "Hook Call Order" below, step 4c |
+| The tower cab | `utils/sceneryManifest.ts` (role `cab`) → `services/ModService.ts` (`getScenery`, `combineWithCab`, `usedCab`, `hasDefaultCameraInCab`) → `hooks/useAirportScenery.ts` → `hooks/useCabInUse.ts` (whether "Back to Cab" is offered) → `stores/viewportStore.ts` (`goToCab`) → `hooks/useSceneryModels.ts` → `utils/cabView.ts` (`isInsideCab`, `cabParts`) → `utils/groundedModel.ts` (`addGroundedModel`) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `utils/modelOrientation.ts` (`towerModelMatrix`) → `utils/sceneryLight.ts` (`applyCabLight`) → `utils/nightBrightness.ts` (`cabNightFactor`) | "Hook Call Order" below, step 4c |
 | Where the default 3D camera stands (height, ground, per scenery or tower position) | `services/ModService.ts` (`getDefaultCamera`) → `stores/airportStore.ts` (`defaultEye`, `setTowerGround`) → `hooks/useTowerGround.ts` → `utils/towerHeight.ts` (`heightOverField`, `getTowerPosition`) → `utils/groundedModel.ts` (`terrainReady`) → `hooks/useCesiumCamera.ts` → `stores/viewportStore.ts` (`lookAtPosition`, offsets) → `tests/useTowerGround.test.ts` → `tests/viewportStore.defaultCamera.test.ts` | "Tower Point and Saved Offsets" below |
 | Terrain flattening, reloading the ground, what stands on it following | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` (`reloadGlobeTiles`, `announceGroundChange`) → `utils/groundedModel.ts` → `utils/cameraGround.ts` → `tests/useTerrainFlattening.test.ts` | "Hook Call Order" below, step 2a |
 | Camera behaviour | `hooks/useCesiumCamera.ts` → `utils/cameraGround.ts` → `utils/terrainCache.ts` (`fineGroundHeight`) → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
+| Move the camera to a preset (defaults, bookmarks, a go-to button) | `stores/viewportStore.ts` (`resetToDefault`, `resetToAppDefault`, `loadBookmark`, `goToCab`, `stopFollowing`, `setViewMode`) → `stores/airportStore.ts` (`defaultEye`) → `services/ModService.ts` (`getDefaultCamera`, `hasDefaultCameraInCab`, `getScenery`) → `hooks/useCabInUse.ts` → `hooks/useCesiumCamera.ts` → `hooks/useCameraInput.ts` → `components/UI/ControlsBar.tsx` with `ControlsBar.css`, `MoreMenu.tsx`, `ReplayControls.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `utils/insetCamera.ts` → `tests/viewportStore.defaultCamera.test.ts`, `components/UI/ControlsBar.cab.test.ts` | "Camera State Flow", "Tower Point and Saved Offsets", "Bookmark System" below |
 | Move a bundled tower position | `scripts/shipping/data-generation/measured_tower_eyes.csv` → `scripts/shipping/data-generation/scrape-tower-positions.py --measured-only` → `services/ModService.ts` → `utils/towerHeight.ts` → `utils/cameraGeometry.ts` | "Tower Point and Saved Offsets" below |
 | Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `hooks/labelWingspan.ts` (leader line wingspan) → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts`, `hooks/labelWingspan.test.ts` | |
 | Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudForm.ts` → `utils/weatherInterpolation.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
@@ -675,13 +676,13 @@ A status answer that an ended or changed install overtook is dropped and read ag
 ```
 User Input (keyboard/mouse)
     ↓
-useCameraInput(activeViewportId)
-    ├─ Reads current viewport camera state
+useCameraInput(viewer, viewportId)
+    ├─ Reads this viewport's camera state
     ├─ Calculates delta based on input
-    └─ Calls updateCameraState()
+    └─ Calls the store's camera actions (adjustHeading, adjustPitch, adjustFov, moveForward, ...)
          ↓
-viewportStore.updateCameraState(viewportId, delta)
-    ↓ [per-viewport state in Map]
+viewportStore (each action writes the active viewport)
+    ↓ [per-viewport state in viewports]
     ├─ Main viewport: { id: 'main', cameraState: {...} }
     ├─ Inset 1: { id: 'uuid-1', cameraState: {...} }
     └─ Inset 2: { id: 'uuid-2', cameraState: {...} }
@@ -715,6 +716,8 @@ Camera State Structure:
 }
 ```
 
+Go-to actions (`resetToDefault`, `resetToAppDefault`, `loadBookmark`, `goToCab`) write a preset to the active viewport in place of a delta. `goToCab` ("Back to Cab" in the Defaults menu, and the replay bar's "Cab" button) also sets 3D and ends a follow and a look-at.
+
 ### Tower Point and Saved Offsets
 
 A tower position (`view3d` in a tower position file, or a scenery package's `cameraPosition`) is the point the tower's eye stands at. The bundled files take it from `scripts/shipping/data-generation/measured_tower_eyes.csv` where the airport has a row there, and from the FAA Digital Obstacle File elsewhere. A measured file also holds `view3d.viewOrigin`, the point that saved position offsets count from.
@@ -728,6 +731,10 @@ A camera's `height`, and the store's `towerHeight`, are over the field elevation
 `setTowerGround` keeps the sample in `towerGround` and `defaultEye` resolves through it (`heightOverField`), so readers, a reset and the insets get one field-relative height. A new ground moves the eye up or down and leaves saved offsets, heading and pitch. A live scenery update leaves them too, unless the airport's camera moved: its lat, lon or `height` differs, or `heightAboveGround` changes from one number to another.
 
 Until a real terrain sample, and without a `groundPlace`, the camera stands at `height`. A later sample that fails keeps the ground it has.
+
+`goToCab` goes where the reset to the app default (`resetToAppDefault`, Shift+Home) goes in 3D: it writes the airport's default eye and the app's 3D camera at it, with no offsets. It is offered only where that eye is the one inside the cab (`ModService.hasDefaultCameraInCab`): the drawn scenery has a cab with a camera, and `getDefaultCamera` gives that very camera.
+
+`useCabInUse` answers `hidden`, `disabled` (during the flight that ends a follow, which writes its own heading over the camera when it lands) or `ready`.
 
 ### Bookmark System
 
@@ -923,7 +930,7 @@ CesiumViewer Component Mount
     │      ├─ tests/sceneryOnDemand.test.ts pins the on-demand rule; docs/plans/canvases/tc3d-540-scenery-memory/measure.mjs measures start time, memory and airport switches
     │      ├─ Follows the mod registry: modService.subscribe and getRegistryVersion announce the end of loadMods, which gives every caller one promise, each official-scenery re-read that changed it, and each reloadUserScenery; useSceneryModels, the Mods and Scenery screen and the insets' airport follow it too
     │      │  The default camera is read at selection, at a reset, after a wizard save and on an official scenery change (services/sceneryChanges.ts): the desktop window hears the scenery-changed event, a browser the presence socket's notice
-    │      ├─ A first install of official scenery (not an update or a removal) also turns the main 3D view to its heading if the camera is unmoved since the airport's selection (viewportStore cameraAtSelection), judged on landing when it arrives during a flight (mainFlight); insets keep theirs
+    │      ├─ A first install of official scenery (not an update or a removal) also turns the main 3D view to its heading if the camera is unmoved since the airport's selection (viewportStore cameraAtSelection), judged on landing when it arrives during a flight (mainFlight, whose kind says which: to the airport, or back from a followed aircraft); insets keep theirs
     │      ├─ Hides OSM buildings through setHiddenBuildings (utils/buildingStyle.ts): removed ones once the scenery is drawn, replaced ones once their model can draw
     │      ├─ Lit by surfaceLight with its own greyed day sky and ground bounce blended into a neutral night sky as the lamps come on ("Environment-Map Lighting"), reflections dimmed further at night, and shared CustomShaders (one steady, one per flashing rate) fade in the glTF emissive channel after dusk (utils/sceneryLight.ts)
     │      ├─ A cab is lit by applyCabLight instead: that sky with more ground bounce (CAB_DAY_BOUNCE) and lifted by day, dimmed with night darkening (cabAmbient raises it again), the sun's direct light out at the horizon and reflections cut at night. Its CustomShaders are its own (SceneryShaders.cabShaderFor) and carry CAB_SHADOW_MARKER; without a flashingLight the shader changes nothing, so the emissive light shows day and night
@@ -1496,12 +1503,13 @@ App.tsx (root)
 ├─ ControlsBar (bottom HUD)
 │   ├─ Mode toggle (Main Controls / Replay Controls)
 │   ├─ Main Controls Mode
-│   │   ├─ Camera info (HDG/PIT/FOV or ALT)
+│   │   ├─ Camera info (HDG/PIT/FOV or HDG/AGL)
 │   │   ├─ View mode toggle (3D/TopDown)
 │   │   ├─ Follow status display
-│   │   ├─ Set/Reset default buttons
+│   │   ├─ Defaults menu (Back to Cab where the default camera is in a cab, set and restore default)
 │   │   └─ Add inset viewport button
 │   ├─ Replay Controls Mode (imported from ReplayControls.tsx)
+│   │   ├─ Cab button (where the default camera is in a cab)
 │   │   ├─ Playback controls (play/pause/step)
 │   │   ├─ Timeline scrubber
 │   │   └─ Speed selector
@@ -1564,6 +1572,7 @@ ControlsBar.tsx (main orchestrator)
     ├─ Mode toggle state management
     └─ Delegates rendering to:
          ├─ ReplayControls.tsx
+         │    ├─ Cab button (hooks/useCabInUse.ts)
          │    ├─ Playback controls (play/pause/step)
          │    ├─ Timeline scrubber with time display
          │    └─ Speed selector and LIVE button

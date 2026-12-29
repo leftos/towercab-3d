@@ -25,6 +25,7 @@ const fakeStore = vi.hoisted(() => (state: Record<string, unknown>) => {
 })
 
 vi.mock('@/hooks/useActiveViewportCamera', () => ({ useActiveViewportCamera: () => fakes.camera }))
+vi.mock('@/hooks/useCabInUse', () => ({ useCabInUse: () => 'hidden' }))
 vi.mock('@/services/ModService', () => ({
   modService: { get3dPosition: () => fakes.view3d, get2dPosition: () => fakes.view2d },
 }))

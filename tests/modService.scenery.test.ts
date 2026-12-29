@@ -1101,3 +1101,52 @@ describe('ModService.usedCab', () => {
     expect(usedCab(service, USER.toLowerCase())).not.toBeNull()
   })
 })
+
+describe('ModService.hasDefaultCameraInCab', () => {
+  const official = { [OFFICIAL]: withCab('official', 30) }
+  const userFull = { ...official, [USER]: withCab('user', 40) }
+  const userCab = { ...official, [CAB]: cabOnly(60) }
+
+  /** The tower-positions entry for KSFO, the user's own. */
+  function ownPosition(position: Record<string, number>): void {
+    modsApi.readTowerPositions.mockResolvedValue({ KSFO: { view3d: position } })
+    modsApi.getCustomTowerPositionIcaos.mockResolvedValue(['KSFO'])
+  }
+
+  it.each([
+    ['official scenery', official, false, true],
+    ['official scenery', official, true, false],
+    ["the user's scenery with a cab", userFull, false, true],
+    ["the user's scenery with a cab", userFull, true, true],
+    ["the user's cab-only package", userCab, false, true],
+    ["the user's cab-only package", userCab, true, true],
+  ])("for %s, the user's own tower position: %s, says %s", async (_name, mods, isOwnPosition, expected) => {
+    towerPosition(50, isOwnPosition)
+
+    expect((await load(mods)).hasDefaultCameraInCab('ksfo')).toBe(expected)
+  })
+
+  it('says yes to a tower position of the user that is the cab camera in every field', async () => {
+    ownPosition(camera(30))
+
+    expect((await load(official)).hasDefaultCameraInCab('KSFO')).toBe(true)
+  })
+
+  it('says no to a tower position that lacks only the height above ground of the cab camera', async () => {
+    const manifest = { ...withCab('official'), cameraPosition: { ...camera(30), heightAboveGround: 5 } }
+    ownPosition(camera(30))
+
+    expect((await load({ [OFFICIAL]: manifest })).hasDefaultCameraInCab('KSFO')).toBe(false)
+  })
+
+  it.each([
+    ['the scenery with the cab has no camera', { [OFFICIAL]: withCab('official') }],
+    ['a cab-only package without a camera stands alone', { [CAB]: cabOnly() }],
+    ['the scenery has no cab', { [OFFICIAL]: scenery('official', 30) }],
+    ['there is no scenery', {}],
+  ])('says no when %s', async (_when, mods) => {
+    towerPosition(50, false)
+
+    expect((await load(mods)).hasDefaultCameraInCab('KSFO')).toBe(false)
+  })
+})

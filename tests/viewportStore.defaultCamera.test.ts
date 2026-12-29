@@ -3,10 +3,15 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 const SCENERY_CAMERA = { lat: 37.6, lon: -122.3, height: 60, heading: 90 }
 const NEW_CAMERA = { lat: 37.61, lon: -122.31, height: 72.7, heading: 180 }
 
-const { getDefaultCamera, getScenery } = vi.hoisted(() => ({ getDefaultCamera: vi.fn(), getScenery: vi.fn() }))
+const { getDefaultCamera, getScenery, hasDefaultCameraInCab } = vi.hoisted(() => ({
+  getDefaultCamera: vi.fn(),
+  getScenery: vi.fn(),
+  hasDefaultCameraInCab: vi.fn(),
+}))
 vi.mock('../src/renderer/services/ModService', () => ({
   modService: {
     getDefaultCamera,
+    hasDefaultCameraInCab,
     getScenery,
     get3dPosition: () => undefined,
     get2dPosition: () => undefined,
@@ -18,6 +23,7 @@ import { useAirportStore } from '../src/renderer/stores/airportStore'
 import { useViewportStore } from '../src/renderer/stores/viewportStore'
 import { type Airport, getEstimatedTowerHeight } from '../src/renderer/types/airport'
 import type { ViewportCameraState } from '../src/renderer/types'
+import { FOV_DEFAULT, PITCH_DEFAULT } from '../src/renderer/constants'
 import { getTowerPosition } from '../src/renderer/utils/towerHeight'
 
 const KSFO: Airport = {
@@ -64,6 +70,7 @@ function shownCamera(): ViewportCameraState {
 beforeEach(() => {
   getDefaultCamera.mockReset().mockReturnValue(SCENERY_CAMERA)
   getScenery.mockReset().mockReturnValue({})
+  hasDefaultCameraInCab.mockReset().mockReturnValue(true)
   useViewportStore.getState().cancelMainFlight?.()
 })
 
@@ -491,7 +498,7 @@ function flightFrame(written: Partial<ViewportCameraState> = {}): void {
 
 /** The main view flies from the marked camera, showing the flying heading and pitch in the store. */
 function takeOff(): void {
-  useViewportStore.getState().beginMainFlight()
+  useViewportStore.getState().beginMainFlight('airport')
   flightFrame({ heading: 80, pitch: -20 })
 }
 
@@ -721,5 +728,125 @@ describe('the mark of an unmoved camera', () => {
     follow()
 
     expect(shownCamera().heading).toBe(45)
+  })
+})
+
+describe('viewportStore.goToCab', () => {
+  const AT_CAB = {
+    viewMode: '3d',
+    heading: SCENERY_CAMERA.heading,
+    pitch: PITCH_DEFAULT,
+    fov: FOV_DEFAULT,
+    ...NO_OFFSETS,
+    followingCallsign: null,
+    preFollowState: null,
+    lookAtTarget: null,
+    pendingLookAtPosition: null,
+  }
+  const PRE_FOLLOW = { heading: 5, pitch: -5, fov: 50, viewMode: '3d' as const }
+  const TOPDOWN = { viewMode: 'topdown' as const, heading: 10, pitch: -90, fov: 45, topdownAltitude: 5000, ...OFFSETS }
+
+  function expectAtCab() {
+    expect(shownCamera()).toMatchObject(AT_CAB)
+    expect(eye()).toEqual({ customTowerPosition: SCENERY_CAMERA, customHeading: 90, towerHeight: 60 })
+  }
+
+  /** KSFO with a view that was moved, whose airport store holds another eye. */
+  function showMoved(camera: Partial<ViewportCameraState> = {}): ViewportCameraState {
+    const shown = showKsfo(camera)
+    useAirportStore.setState({ customTowerPosition: NEW_CAMERA, customHeading: 180, towerHeight: 72.7 })
+    return shown
+  }
+
+  it('goes to the cab from the top-down view', () => {
+    showMoved(TOPDOWN)
+
+    useViewportStore.getState().goToCab()
+
+    expectAtCab()
+  })
+
+  it.each(['tower', 'orbit'] as const)('ends a follow in %s mode and keeps the follow and orbit settings', (followMode) => {
+    const kept = { followMode, followZoom: 2, orbitDistance: 750, orbitHeading: 40, orbitPitch: 12 }
+    showMoved({ ...kept, followingCallsign: 'UAL1', preFollowState: PRE_FOLLOW })
+
+    useViewportStore.getState().goToCab()
+
+    expectAtCab()
+    expect(shownCamera()).toMatchObject(kept)
+  })
+
+  it('ends a running look-at', () => {
+    showMoved({ lookAtTarget: { heading: 200, pitch: -3 }, pendingLookAtPosition: { lat: 37.6, lon: -122.3, altitudeFt: 13 } })
+
+    useViewportStore.getState().goToCab()
+
+    expectAtCab()
+  })
+
+  it('drops the offsets and the zoom of a moved view', () => {
+    showMoved()
+
+    useViewportStore.getState().goToCab()
+
+    expectAtCab()
+  })
+
+  it('changes nothing where the default camera is not inside the cab', () => {
+    hasDefaultCameraInCab.mockReturnValue(false)
+    const before = showMoved(TOPDOWN)
+    const eyeBefore = eye()
+
+    useViewportStore.getState().goToCab()
+
+    expect(shownCamera()).toBe(before)
+    expect(eye()).toEqual(eyeBefore)
+  })
+
+  it('changes nothing without an airport', () => {
+    const before = showMoved(TOPDOWN)
+    const eyeBefore = eye()
+    useViewportStore.setState({ currentAirportIcao: null })
+
+    useViewportStore.getState().goToCab()
+
+    expect(shownCamera()).toBe(before)
+    expect(eye()).toEqual(eyeBefore)
+  })
+
+  it('moves only the active viewport', () => {
+    showMoved(TOPDOWN)
+    const [main] = useViewportStore.getState().viewports
+    const inset = { ...main, id: 'inset-1', cameraState: { ...main.cameraState } }
+    useViewportStore.setState({ viewports: [main, inset], activeViewportId: main.id })
+
+    useViewportStore.getState().goToCab()
+
+    expectAtCab()
+    expect(useViewportStore.getState().viewports[1]).toBe(inset)
+  })
+
+  it('leaves the saved default view and the bookmarks as they are', () => {
+    showMoved()
+    useViewportStore.getState().saveCurrentAsDefault()
+    useViewportStore.getState().saveBookmark(3)
+    const saved = () => {
+      const config = useViewportStore.getState().airportViewportConfigs.KSFO
+      return structuredClone([config?.default3d, config?.default2d, config?.bookmarks])
+    }
+    const before = saved()
+
+    useViewportStore.getState().goToCab()
+
+    expect(saved()).toEqual(before)
+  })
+
+  it('leaves the top-down view the user left to return to', () => {
+    showMoved(TOPDOWN)
+
+    useViewportStore.getState().goToCab()
+    useViewportStore.getState().setViewMode('topdown')
+
+    expect(shownCamera()).toMatchObject(TOPDOWN)
   })
 })

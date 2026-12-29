@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { PLAYBACK_SPEEDS } from '../../constants/replay'
+import { CAB_BUTTON_LABEL, CAB_TITLE, useCabInUse } from '../../hooks/useCabInUse'
 import { useReplayPlayback } from '../../hooks/useReplayPlayback'
 import { useAircraftTimelineStore } from '../../stores/aircraftTimelineStore'
 import { useReplayStore } from '../../stores/replayStore'
 import { useUIFeedbackStore } from '../../stores/uiFeedbackStore'
+import { useViewportStore } from '../../stores/viewportStore'
 import type { PlaybackSpeed } from '../../types/replay'
 import { formatDuration, formatRelativeTime, formatUTCTime } from '../../utils/formatting'
 import ModsButton from './mods/ModsButton'
@@ -18,6 +20,8 @@ function ReplayControls({ onSettingsClick }: ReplayControlsProps) {
   useReplayPlayback()
 
   const scrubberRef = useRef<HTMLInputElement>(null)
+  const cabControl = useCabInUse()
+  const goToCab = useViewportStore((state) => state.goToCab)
 
   // Replay store - settings panel
   const replaySnapshots = useReplayStore((state) => state.snapshots)
@@ -134,6 +138,32 @@ function ReplayControls({ onSettingsClick }: ReplayControlsProps) {
   return (
     <>
       <div className="replay-controls-left">
+        {cabControl !== 'hidden' && (
+          <button
+            type="button"
+            className="control-button cab-button"
+            data-testid="back-to-cab-replay"
+            title={CAB_TITLE}
+            onClick={goToCab}
+            disabled={cabControl === 'disabled'}
+          >
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M12 5V1" />
+              <path d="M2 5h20l-3 8H5z" />
+              <path d="M10 13v10h4V13" />
+            </svg>
+            <span className="button-label">{CAB_BUTTON_LABEL}</span>
+          </button>
+        )}
+
         <button
           type="button"
           className="timeline-btn step-btn"

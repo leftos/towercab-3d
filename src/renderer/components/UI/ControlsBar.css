@@ -49,6 +49,11 @@
   border-color: var(--white-a30);
 }
 
+.cab-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .control-button.wide {
   min-width: 145px;
 }
@@ -1023,7 +1028,7 @@
 
   /* Keep the replay bar's last buttons on the screen */
   .replay-controls-center {
-    min-width: 120px;
+    min-width: 80px;
     margin: 0 8px;
   }
 

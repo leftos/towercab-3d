@@ -49,8 +49,8 @@ function holdTarget({ viewportId, icao, viewMode, heading, pitch }: Landing): vo
 }
 
 /** A first scenery install waits for the main view's flight, so the store hears of its start and end */
-function takeOff(viewportId: string): void {
-  if (viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().beginMainFlight()
+function takeOff(viewportId: string, kind: 'airport' | 'followEnd'): void {
+  if (viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().beginMainFlight(kind)
 }
 
 /** Lets the store see the flying view as it is, before the flight writes `written` over it */
@@ -831,7 +831,7 @@ export function useCesiumCamera(
     // Animate smoothly when restoring camera after unfollowing
     if (isEndingFollow && viewMode === '3d') {
       isAnimatingToFollowRef.current = true
-      takeOff(viewportId)
+      takeOff(viewportId, 'followEnd')
       const clampedRestorePos = clampToTerrain(offsetPos)
       const cameraPosition = Cesium.Cartesian3.fromDegrees(
         clampedRestorePos.longitude,
@@ -930,7 +930,7 @@ export function useCesiumCamera(
       // Use flyTo for airport switches to allow terrain tiles to load progressively
       if (isAirportSwitch) {
         isFlyingToAirportRef.current = true
-        takeOff(viewportId)
+        takeOff(viewportId, 'airport')
         viewer.camera.flyTo({
           destination: cameraPosition,
           orientation: {
@@ -1062,7 +1062,7 @@ export function useCesiumCamera(
     // Use flyTo for airport switches to allow terrain tiles to load progressively
     if (isAirportSwitch) {
       isFlyingToAirportRef.current = true
-      takeOff(viewportId)
+      takeOff(viewportId, 'airport')
       viewer.camera.flyTo({
         destination: cameraPosition,
         orientation: {

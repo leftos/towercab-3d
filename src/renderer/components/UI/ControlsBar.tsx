@@ -3,6 +3,7 @@ import { electronMigrationMessage, SETTINGS_IMPORTED_TEXT } from '@/components/U
 import type { ViewOrigin } from '@/types/mod'
 import { fieldElevationFt } from '@/utils/fieldElevation'
 import { useActiveViewportCamera } from '../../hooks/useActiveViewportCamera'
+import { CAB_ITEM_LABEL, CAB_TITLE, useCabInUse } from '../../hooks/useCabInUse'
 import { modService } from '../../services/ModService'
 import { useAirportStore } from '../../stores/airportStore'
 import { useMeasureStore } from '../../stores/measureStore'
@@ -90,6 +91,8 @@ function ControlsBar() {
   const resetToDefault = useViewportStore((state) => state.resetToDefault)
   const resetToAppDefault = useViewportStore((state) => state.resetToAppDefault)
   const hasCustomDefault = useViewportStore((state) => state.hasCustomDefault)
+  const goToCab = useViewportStore((state) => state.goToCab)
+  const cabControl = useCabInUse()
 
   // Measure store
   const isMeasuring = useMeasureStore((state) => state.isActive)
@@ -566,6 +569,21 @@ function ControlsBar() {
                 </button>
                 {showDefaultsDropdown && (
                   <div className="defaults-dropdown-menu">
+                    {cabControl !== 'hidden' && (
+                      <button
+                        type="button"
+                        className={`defaults-dropdown-item ${cabControl === 'disabled' ? 'disabled' : ''}`}
+                        data-testid="back-to-cab"
+                        title={CAB_TITLE}
+                        disabled={cabControl === 'disabled'}
+                        onClick={() => {
+                          goToCab()
+                          setShowDefaultsDropdown(false)
+                        }}
+                      >
+                        {CAB_ITEM_LABEL}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="defaults-dropdown-item"

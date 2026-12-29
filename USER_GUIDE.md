@@ -216,18 +216,20 @@ The bottom bar has two modes, toggled by the button on the far left:
 **Left Section:**
 - **Mode Toggle**: Switch to replay controls
 - **View Toggle** (T): Switches between 3D and top-down views
-- **Defaults Dropdown**: Contains "Set Default" (saves current view) and "To Default" (returns to saved view)
+- **Defaults Dropdown**: Contains [Back to Cab](#back-to-cab) (where Shift+Home goes into a tower cab), "Set Default" (saves current view) and "To Default" (returns to saved view)
 - **Look at Rwy Dropdown**: Point camera at any runway threshold with calculated heading and pitch
 - **Global Search**: Opens aircraft search (Ctrl+K)
-- **Camera Info**: Shows current HDG/PIT/FOV (3D) or ALT (top-down)
+- **Camera Info**: Shows current HDG/PIT/FOV (3D), or HDG and AGL, the height above the ground (top-down)
 
 **Center Section:**
 - **Following Status**: Shows which aircraft you're following and hints
 
 **Right Section:**
 - **Measure**: Activates distance measuring tool
+- **Bookmarks** (Ctrl+B): Opens the Bookmark Manager
 - **Add Inset**: Creates a new inset viewport
 - **Mods and Scenery**: Opens the [Mods and Scenery screen](#mods-and-scenery-screen)
+- **Back to Main Menu**: Leaves the airport, after asking you to confirm (shown while an airport is open)
 - **Settings Button**: Opens or closes the [Settings](#settings) drawer
 
 #### Replay Controls Mode
@@ -236,6 +238,7 @@ Switch to this mode to scrub through recorded traffic history:
 
 **Left Section:**
 - **Mode Toggle**: Switch back to main controls
+- **Cab**: [Back to Cab](#back-to-cab), where Shift+Home goes into a tower cab (only its icon shows in a narrower window)
 - **Step Back**: Jump 15 seconds into the past
 - **Play/Pause**: Start or pause playback
 - **Step Forward**: Jump 15 seconds forward
@@ -319,6 +322,21 @@ TowerCab 3D offers two primary view modes:
 | **R** | Reset position offset only |
 | **Shift+R** or **Home** | Reset to your saved default view |
 | **Shift+Home** | Reset to app defaults, ignoring your saved view |
+
+### Back to Cab
+
+**Back to Cab**, the first item of the **Defaults** menu, goes where **Shift+Home** goes in 3D, when that is inside the airport's [scenery tower cab](#scenery-mods). It works from the top-down view too, and switches to 3D. In replay mode, the **Cab** button at the left of the replay controls does the same. It has no keyboard shortcut.
+
+It stops following an aircraft, and looks the way the scenery's camera looks, with the app's usual tilt and zoom. Your saved view, your bookmarks and your top-down view stay as they are.
+
+The menu item and the button show only while all of these hold:
+
+- **Shift+Home** goes into a tower cab. With a [tower position of your own](#custom-tower-positions) beside the official scenery, it goes to your position instead, so there is no **Back to Cab**.
+- **3D Buildings** is not **Off**.
+- The main view is the active one, not an inset.
+- The camera is not flying to the airport, and you are not repositioning a cab.
+
+While the camera flies back after you stop following an aircraft, a matter of half a second, they are greyed out.
 
 ---
 

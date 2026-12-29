@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist, subscribeWithSelector } from 'zustand/middleware'
+import type { View3dPosition } from '@/types/mod'
 import type { PositionOffset } from '@/utils/cameraGeometry'
 import {
   insetTowerHeight,
@@ -81,6 +82,24 @@ function withoutEyeOffsets(camera: ViewportCameraState): ViewportCameraState {
   return { ...camera, savedMode3dState: { ...camera.savedMode3dState, ...atEye } }
 }
 
+/** What a view keeps of the mode it leaves, to show again on the way back */
+function modeStateOf(camera: ViewportCameraState): ModeSpecificState {
+  const { heading, pitch, fov, positionOffsetX, positionOffsetY, positionOffsetZ, topdownAltitude } = camera
+  return { heading, pitch, fov, positionOffsetX, positionOffsetY, positionOffsetZ, topdownAltitude }
+}
+
+/** The app's 3D camera at an eye: no offsets, looking where the eye's camera looks, with the app's pitch and zoom */
+function appCamera3d(camera: View3dPosition | null): View3dCamera {
+  return {
+    positionOffsetX: 0,
+    positionOffsetY: 0,
+    positionOffsetZ: 0,
+    heading: camera?.heading ?? HEADING_DEFAULT,
+    pitch: PITCH_DEFAULT,
+    fov: FOV_DEFAULT,
+  }
+}
+
 /** Where a 3D view looks and stands */
 type View3dCamera = Omit<ModeSpecificState, 'topdownAltitude'>
 
@@ -123,8 +142,12 @@ function markedAtEye(camera: ViewportCameraState, marked: View3dCamera | null, f
 /** What of a view's camera the user can move while it flies */
 type FlyingCamera = View3dCamera & Pick<ViewportCameraState, 'viewMode'>
 
-/** A flight of the main view's camera: whether a turn waits for it to land, and the camera last seen on the way */
+/** Which flight the main view's camera is on: to its airport, or back from a followed aircraft */
+type FlightKind = 'airport' | 'followEnd'
+
+/** A flight of the main view's camera: which one, whether a turn waits for it to land, and the camera last seen on the way */
 interface MainFlight {
+  kind: FlightKind
   turnWaits: boolean
   seen: FlyingCamera
 }
@@ -256,7 +279,7 @@ interface ViewportStore {
   /** Turns the main 3D view to a heading, only while its camera is unmoved since the airport's selection */
   turnMainViewIfUnmoved: (heading: number) => void
   /** The main view's camera takes off; a turn asked for until it lands waits */
-  beginMainFlight: () => void
+  beginMainFlight: (kind: FlightKind) => void
   /**
    * Looks at the flying main view before the flight writes over it: a camera that differs from the last one seen
    * was moved by the user, which drops the mark and any waiting turn
@@ -306,6 +329,8 @@ interface ViewportStore {
   saveCurrentAsDefault: () => void
   resetToDefault: () => void
   resetToAppDefault: () => void // Reset to app defaults, ignoring user-saved default
+  /** Puts the active view in 3D at the camera inside the airport's cab, ending a follow and a look-at */
+  goToCab: () => void
   hasCustomDefault: () => boolean
 
   // Bookmark actions (0-99)
@@ -599,15 +624,7 @@ export const useViewportStore = create<ViewportStore>()(
                 const updates: Partial<ViewportCameraState> = { viewMode: mode }
 
                 // Save current state for the mode we're leaving
-                const currentModeState: ModeSpecificState = {
-                  heading: state.heading,
-                  pitch: state.pitch,
-                  fov: state.fov,
-                  positionOffsetX: state.positionOffsetX,
-                  positionOffsetY: state.positionOffsetY,
-                  positionOffsetZ: state.positionOffsetZ,
-                  topdownAltitude: state.topdownAltitude,
-                }
+                const currentModeState = modeStateOf(state)
 
                 if (currentViewMode === '3d') {
                   updates.savedMode3dState = currentModeState
@@ -681,15 +698,7 @@ export const useViewportStore = create<ViewportStore>()(
                 const updates: Partial<ViewportCameraState> = { viewMode: newMode }
 
                 // Save current state for the mode we're leaving
-                const currentModeState: ModeSpecificState = {
-                  heading: state.heading,
-                  pitch: state.pitch,
-                  fov: state.fov,
-                  positionOffsetX: state.positionOffsetX,
-                  positionOffsetY: state.positionOffsetY,
-                  positionOffsetZ: state.positionOffsetZ,
-                  topdownAltitude: state.topdownAltitude,
-                }
+                const currentModeState = modeStateOf(state)
 
                 if (currentViewMode === '3d') {
                   updates.savedMode3dState = currentModeState
@@ -907,8 +916,10 @@ export const useViewportStore = create<ViewportStore>()(
             get().markCameraUnmoved()
           },
 
-          beginMainFlight: () => {
-            set((state) => ({ mainFlight: { turnWaits: false, seen: flyingCameraOf(state.viewports[0].cameraState) } }))
+          beginMainFlight: (kind) => {
+            set((state) => ({
+              mainFlight: { kind, turnWaits: false, seen: flyingCameraOf(state.viewports[0].cameraState) },
+            }))
           },
 
           checkMainFlight: (written) => {
@@ -1477,15 +1488,7 @@ export const useViewportStore = create<ViewportStore>()(
               }
             } else {
               // Reset 3D view
-              const heading = position3d?.heading ?? HEADING_DEFAULT
-              newCameraState = {
-                positionOffsetX: 0,
-                positionOffsetY: 0,
-                positionOffsetZ: 0,
-                heading,
-                pitch: PITCH_DEFAULT,
-                fov: FOV_DEFAULT,
-              }
+              newCameraState = appCamera3d(position3d)
             }
 
             // Update only the active viewport's camera state
@@ -1496,6 +1499,24 @@ export const useViewportStore = create<ViewportStore>()(
             )
 
             set({ viewports: updatedViewports })
+          },
+
+          goToCab: () => {
+            const { currentAirportIcao: icao, viewports, activeViewportId } = get()
+            if (!icao || !modService.hasDefaultCameraInCab(icao)) return
+
+            useAirportStore.setState(defaultEye(icao, useAirportStore.getState().airports.get(icao)))
+            set({
+              viewports: updateViewportCameraState(viewports, activeViewportId, (camera) => ({
+                ...appCamera3d(modService.getDefaultCamera(icao)),
+                viewMode: '3d',
+                followingCallsign: null,
+                preFollowState: null,
+                lookAtTarget: null,
+                pendingLookAtPosition: null,
+                ...(camera.viewMode === 'topdown' ? { savedMode2dState: modeStateOf(camera) } : {}),
+              })),
+            })
           },
 
           hasCustomDefault: () => {

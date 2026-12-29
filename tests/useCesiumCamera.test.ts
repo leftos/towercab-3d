@@ -385,12 +385,18 @@ describe('while the globe loads its tiles again', () => {
 })
 
 describe('when the ground reloads around a camera flight', () => {
-  const flights = [
-    { name: 'to another airport', takeOff: flyToAnotherAirport },
-    { name: 'back from a followed aircraft', takeOff: flyBackFromFollowedAircraft },
+  const cameraFlights = [
+    { name: 'to another airport', kind: 'airport', takeOff: flyToAnotherAirport },
+    { name: 'back from a followed aircraft', kind: 'followEnd', takeOff: flyBackFromFollowedAircraft },
   ]
 
-  it.each(flights)('places the tower camera once after the flight $name lands', ({ takeOff }) => {
+  it.each(cameraFlights)('tells the store which flight the one $name is', ({ kind, takeOff }) => {
+    takeOff()
+
+    expect(flights.beginMainFlight).toHaveBeenLastCalledWith(kind)
+  })
+
+  it.each(cameraFlights)('places the tower camera once after the flight $name lands', ({ takeOff }) => {
     const { complete } = takeOff()
     const placements = heights.length
 
@@ -400,7 +406,7 @@ describe('when the ground reloads around a camera flight', () => {
     expectPlacedOnceAfter(placements)
   })
 
-  it.each(flights)('adds no placement after a flight $name that no reload overtook', ({ takeOff }) => {
+  it.each(cameraFlights)('adds no placement after a flight $name that no reload overtook', ({ takeOff }) => {
     const { complete } = takeOff()
     const placements = heights.length
 
