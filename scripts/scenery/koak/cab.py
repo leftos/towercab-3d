@@ -147,7 +147,7 @@ EYE = 1.76  # ruled, 68.5 m above the ground
 CARPET_HEIGHT = 66.74  # above the tower's ground (D, and the published floor)
 TOWER_AXIS = 39.9  # bearing of the tower model's own +X (T)
 SIDES, FARTHER = tuple(range(4, 360, 30)), (0.0,) * 12  # bearings of our tower's sides, all equally far out; the corners stand halfway between them
-FRAME = Frame(AXIS, EYE, CARPET_HEIGHT, SIDES, FARTHER)
+FRAME = Frame(AXIS, (0, 0, EYE), CARPET_HEIGHT, SIDES, FARTHER)
 
 # ================================================================ our tower round it (T)
 GLASS = Glass(foot=(0.81, 4.40), lean=0.36, head=3.32)
@@ -162,7 +162,9 @@ STRIP_FOOT, STRIP_A = 3.32, 5.28  # the closing strip falls outward to here
 ROOM = Room(wall=WALL_A, sill=(SILL_Z[1], SILL_A[1]), ceiling=CEILING, top=TOP)
 
 # ================================================================ what the eye sees (brief, gates 6 to 8 and 10)
-OPENINGS = Openings(down=12.2, down_beside=19.0, free=(-4.5, 15.1), up=17.0, lowest=3.1)
+OPENINGS = Openings(
+    down=12.2, down_beside=19.0, free=(-4.5, 15.1), up=17.0, lowest=3.1, beside=((1.5, 0), (-1.5, 0), (0, 1.5), (0, -1.5)), bearings=((0, 359),)
+)
 BARE_SIDES, LOWEST_FREE = (2, 5, 9, 10, 11), 12.05  # sides without furniture, and how far down one sees over the sill there
 
 # ================================================================ holes in DN's room (D)
@@ -900,7 +902,7 @@ def measure_cab(path, out):
     gate_microwave(report, model)
     gate_light(report, model, tuple(MONITORS))
     gate_shading(report, model, paints, PICTURED)
-    gate_pictures(report, np.load(out / "cab-photos.npz"), READ)
+    gate_pictures(report, np.load(out / "cab-photos.npz"), READ, ())
     here = Path(__file__).resolve()
     files = (here, here.with_name("cab_cut.py"), REPO / "scenery" / "KOAK" / "manifest.json")
     gate_words(report, model, {*MATERIALS, *MONITORS, *SCREEN_PICTURES}, out / NAMES, files)

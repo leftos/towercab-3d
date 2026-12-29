@@ -25,6 +25,13 @@ ROUND_TURNS, ROUND_LEVELS, ROUND_FAR = range(0, 360, 15), (6, 15, 30, 50, 75), 3
 WHOLE_LONG, WHOLE_FROM = 0.4, 0.55  # metres: a chair's seat and back, pieces of one paint this long and over this height, are not cut (chosen)
 ROUND_ABOUT, ROUND_ROWS = "round about", (3, 8)  # over a tag: the colour above and below it, read in rows from 3 to 8 pixels off its edge (chosen)
 
+# Where a triangle's colour is read, as parts of its three corners: the middle, near the corners, and in the middles of the sides.
+THIRD = 1 / 3
+SEVEN = np.array(
+    [[THIRD, THIRD, THIRD], [0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8], [0.5, 0.5, 0.0], [0.0, 0.5, 0.5], [0.5, 0.0, 0.5]]
+)
+PAINT_STEP = 4  # counts of 255 to which a paint read out of a picture is rounded
+
 AXES = np.eye(3)
 CUBE = [(sign * AXES[a], AXES[up]) for a, up in ((0, 2), (1, 2), (2, 0)) for sign in (1, -1)]
 
@@ -33,13 +40,14 @@ CUBE = [(sign * AXES[a], AXES[up]) for a, up in ((0, 2), (1, 2), (2, 0)) for sig
 class Lookout:
     """Where somebody looks from: the controller's eye and a grid of places in the room, and places outside round the tower."""
 
-    eye: float  # metres over the carpet
+    eye: tuple  # X and Y from the tower's axis, and Z over the carpet, metres
     grid: tuple  # X and Y of the places in the room
     reach: float  # those farther than this from the axis are left out
     levels: tuple  # their heights
     out: float  # metres from the axis outside
     over: tuple  # metres over the eye there
     wide: float  # degrees that a look from outside is wide
+    left_out: tuple  # X and Y of places of the grid that something fills
 
 
 @dataclass(frozen=True)
@@ -63,13 +71,21 @@ class Source:
             raise SystemExit("the source is not the file this cut was made for: its SHA-256 differs")
         size = struct.unpack("<I", raw[12:16])[0]
         self.tree, self.binary = json.loads(raw[20 : 20 + size]), raw[28 + size :]
-        self.names, self.opened = np.array([m["name"] for m in self.tree["materials"]]), []
+        self.names, self.opened, self.read = np.array([m["name"] for m in self.tree["materials"]]), [], []
         rows = [self._part(part, place) for mesh, place in self._meshes() for part in self.tree["meshes"][mesh]["primitives"]]
         self.corners, self.uv, self.paint, self.picture, self.colour, self.alpha = (np.concatenate(r) for r in zip(*rows, strict=True))
 
     def open_picture(self, number):
         """One of its pictures. The number of every one that is opened is kept, for the gate of cab.py that holds them against the brief."""
         self.opened.append(number)
+        return self._picture(number)
+
+    def read_picture(self, number):
+        """One of its pictures, opened for the colour of its triangles alone. The numbers of these are kept in a list of their own."""
+        self.read.append(number)
+        return self._picture(number)
+
+    def _picture(self, number):
         view = self.tree["bufferViews"][self.tree["images"][number]["bufferView"]]
         start = view.get("byteOffset", 0)
         return Image.open(io.BytesIO(self.binary[start : start + view["byteLength"]])).convert("RGB")
@@ -329,15 +345,15 @@ def our_tower(walls, axis, sides, farther):
 def seen_from_anywhere(context, corners, walls, lookout):
     """How many pixels each triangle wins from anywhere in the room or from outside through the glass. walls are our tower's, from our_tower."""
     drawing = Drawing(context, np.concatenate([corners, walls]))
-    points = [(0.0, 0.0, lookout.eye)]
-    points += [(x, y, z) for z in lookout.levels for x in lookout.grid for y in lookout.grid if np.hypot(x, y) < lookout.reach]
+    places = [(x, y) for x in lookout.grid for y in lookout.grid if np.hypot(x, y) < lookout.reach and (x, y) not in lookout.left_out]
+    points = [lookout.eye, *((x, y, z) for z in lookout.levels for x, y in places)]
     for eye in points:
         for way, up in CUBE:
             drawing.look(eye, way, up, 90, (0.05, 20.0))
     for turn in np.radians(range(0, 360, 30)):
         for over in lookout.over:
-            eye = np.array([lookout.out * np.cos(turn), lookout.out * np.sin(turn), lookout.eye + over])
-            drawing.look(eye, np.array([0, 0, lookout.eye - 0.2]) - eye, AXES[2], lookout.wide, (5.0, 90.0))
+            eye = np.array([lookout.out * np.cos(turn), lookout.out * np.sin(turn), lookout.eye[2] + over])
+            drawing.look(eye, np.array([0, 0, lookout.eye[2] - 0.2]) - eye, AXES[2], lookout.wide, (5.0, 90.0))
     return drawing.pixels[1 : len(corners) + 1]
 
 
@@ -366,6 +382,26 @@ def two_sided(corners, pixels):
     mine, other = sides[sheet, odd.astype(int)], sides[sheet, 1 - odd.astype(int)]
     lesser = (mine < other) | ((mine == other) & odd)
     return mine < BACK_SHARE * other, lesser & (other > 0)
+
+
+# ================================================================ the paint out of a picture
+def paint_from_pictures(source, uv, picture, never):
+    """The colour each triangle shows of its picture, and how far that spreads over it, both in counts of 255.
+
+    uv and picture are those of the triangles. Each is read at SEVEN places; the colour is their mean, rounded to PAINT_STEP, and the spread the
+    standard deviation of the channel that differs most. A picture whose number is in never is not opened: its triangles, and those without a
+    picture, spread without end and have no colour.
+    """
+    colour, spread = np.full((len(uv), 3), np.nan), np.full(len(uv), np.inf)
+    for number in np.unique(picture[(picture >= 0) & ~np.isin(picture, never)]).tolist():
+        mine = np.flatnonzero(picture == number)
+        pixels = np.array(source.read_picture(number))
+        high, wide = pixels.shape[:2]
+        places = np.einsum("ks,nsd->nkd", SEVEN, uv[mine]) % 1
+        x, y = np.minimum((places * (wide, high)).astype(int), (wide - 1, high - 1)).transpose(2, 0, 1)
+        found = pixels[y, x].astype(float)
+        colour[mine], spread[mine] = np.round(found.mean(1) / PAINT_STEP) * PAINT_STEP, found.std(1).max(1)
+    return np.minimum(colour, 255), spread
 
 
 # ================================================================ the kept pictures
@@ -423,7 +459,7 @@ def radar_lines(picture, radar):
 
 
 def write_photos(source, path, photos, radar, also):
-    """Writes the kept pictures by their number, and the numbers of all that were opened.
+    """Writes the kept pictures by their number, the numbers of all that were opened, and of those read for their colour.
 
     photos holds for each number the last four arguments of kept_photo; radar is the RadarMap, or None for a cab that
     keeps none. also is one more picture to open and not to keep, or None.
@@ -434,4 +470,4 @@ def write_photos(source, path, photos, radar, also):
     if also is not None:
         source.open_picture(also)
     print("PICTURES opened", source.opened)
-    np.savez_compressed(path, opened=np.array(source.opened), **made)
+    np.savez_compressed(path, opened=np.array(source.opened), read=np.array(source.read, int), **made)

@@ -234,7 +234,14 @@ SINK_DOWN = 0.3  # of the bowl only what looks down more steeply than this is it
 
 # ================================================================ where somebody looks from (brief, "Cutting")
 LOOKOUT = Lookout(
-    eye=1.76, grid=(-2.2, -1.1, 0.0, 1.1, 2.2), reach=2.6, levels=(1.16, 1.76, 2.46), out=40.0, over=(-15.0, 12.0, 40.0), wide=16.0
+    eye=(0.0, 0.0, 1.76),
+    grid=(-2.2, -1.1, 0.0, 1.1, 2.2),
+    reach=2.6,
+    levels=(1.16, 1.76, 2.46),
+    out=40.0,
+    over=(-15.0, 12.0, 40.0),
+    wide=16.0,
+    left_out=(),
 )
 
 # ================================================================ the pictures that are kept (brief, "Pictures")

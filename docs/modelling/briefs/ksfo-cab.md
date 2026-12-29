@@ -15,7 +15,7 @@ The briefs of [Oakland](koak-cab.md), [San Jose](ksjc-cab.md), [Monterey](kmry-c
 | Scripts | `scripts/scenery/ksfo/cab_cut.py` (reads DN's file) and `scripts/scenery/ksfo/cab.py` (builds, measures, stills, installs) |
 | Output in `scenery/KSFO/` | `cab.glb`, `role: cab` |
 | Source | `sfo-atct.glb` in the folder `derived` that the issue names: 77,301,356 bytes, SHA-256 `d3b8eb3a07963f0ddfcc37d8c27a05daa6e14c587430043eabe2a467bda6ecc0` |
-| Origin | On the cab's axis, at the top of the carpet. **It is not the tower's origin,** which lies 5.6 m away |
+| Origin | The tower's own in the plan, at the height of the top of the carpet. The cab's axis lies 5.6 m from it |
 | Triangles, size | Aim 100,000, limit 145,000 (ruled); aim 5 MB, limit 8.5 MB |
 | Pieces meant to float free | None. The lamps end in their tracks, the tracks in the ceiling |
 
@@ -42,7 +42,7 @@ The owner chose both from the pictures `question-1-column.png` and `question-2-j
 
 # Place
 
-**Cab coordinates,** used for every number here and equal to the model's own in Blender, in metres:
+**Cab coordinates,** used for every number here, in metres. The model has their axes, but its origin is the tower's:
 
 - X = source x + 1.515; Y = -4.10 - source z; Z = source y. Z 0 is the carpet (D). The axis is the middle of his window frames, at foot and head, true to 14 mm.
 - In `cab_cut.py` that is `ORIGIN = -1.515, -4.10, 0.0` and `AXIS_BEARING = 325.7`.
@@ -58,11 +58,11 @@ The owner chose both from the pictures `question-1-column.png` and `question-2-j
   "author": "DN",
   "modelFile": "cab.glb",
   "scale": 1,
-  "position": { "lat": 37.61587931, "lon": -122.383763, "height": 61.43, "rotation": 325.7 }
+  "position": { "lat": 37.615903, "lon": -122.383819, "height": 61.43, "rotation": 325.7 }
 }
 ```
 
-- The place is the tower's origin plus 5.6 m on bearing 118, as `CAB_OFFSET` has it.
+- **The entry stands on the tower's own position,** and the GLB holds the cab 5.6 m away from its origin on bearing 118, as `CAB_OFFSET` has it. The app sets each model on the ground under its own origin; with terrain flattening off that ground is 0.14 m lower under the cab's axis, and an origin there would let the shelf sink under the glass.
 - The entry has no `replaces`. `cameraPosition` becomes `lat` 37.61588609, `lon` -122.38373958; `height` 62, `heightAboveGround` 63.0 and `heading` 118 stay.
 - **Version 1.1.0** (C). San Francisco is published at 1.0.0; the manifest stands at 1.1.0, which is not public, so nothing needs raising. `grand_hyatt.py`, `terminal_1.py` and `terminal_2.py` check for 1.1.0 at their install and go on passing. **If 1.1.0 is published before this cab lands,** the version becomes 1.2.0, and those three checks and the `VERSION` of the hangars and arches change with it.
 - `author` becomes "TowerCab 3D. Tower cab by DN".
@@ -118,12 +118,13 @@ His corners fit our joints at every 15 degrees, so 24 turns fit our glass equall
   The strip works out at 0.020 to 0.033 m in the photo.
 - **Header:** the new ceiling and its closing strip end in our glass head, so nothing of the roof's hollow shows.
 
-**`tower.py` needs four things.** Everything seen from outside stays, and so does the base building's side toward Terminal 2.
+**`tower.py` needs five things.** Everything seen from outside stays, and so does the base building's side toward Terminal 2.
 
 1. **The joints:** 24 flat strips along the edges between the panes, from 62.30 to 64.80 m over the ground, 0.03 m wide, square to the line from the cab's axis. Each has a face looking inward 0.012 m inside the edge and one looking outward 0.006 m inside it: 96 triangles, in `dark_gap`, pinned to the dark strip of the trim sheet as the masts are. They stay in the tower's own node, so they show with either glass.
 2. **The second glass.** The cab's panes share the material `clear_glass` with the slots and the base building's window. Give them one of their own named `cab_glass`, with the same images, roughness and reflection. Then call `set_panes_apart` on the finished GLB and `measure_panes(report, whole, 48, 12)` (48 faces of the panes, T; 10 materials now, one more with `cab_glass`, one more with the clear one). Take every other measure on `without_clear_panes(whole)`.
 3. **The eye:** `CAMERA` with the `lat` and `lon` above. `measure_eye` and the stills "20_cab" and "7_from_cab" start from u 7.07, v 1.64. Their heights stay.
 4. **`measure_sill`:** it wants no face between 61.0 and 64.7 m that shows from inside. Leave the 96 of the joints out by their place, and count them instead: 48 look inward.
+5. **The dark lid of the roof** goes up from 64.80 to 64.90 m inside the panes, out to a half width of 6.475, so that the cab's ceiling, strip, tracks and lamps show under it. The strip of it outside the glass stays at 64.80.
 
 ## What the controller sees from 63.0 m
 
@@ -142,7 +143,7 @@ The camera opens on bearing 118. Bearings and distances are from the eye, from `
 
 - **Sight ends at our glass foot:** 12.5 degrees down on bearings 58 to 82, 11.0 on 118, 10.2 on 10, 7.5 on 170 and 330 (W). The nearest ground one sees is 284 m away on bearing 70 and 324 m on 118. From the middle of the room it would be 480 m.
 - **A joint is 0.22 to 0.50 degrees wide from the eye** (W). In a picture 1,920 px wide and 60 degrees across that is 6 px on the far side, 14 px on bearings 63 and 87, and 13 px in the main view, on 110. Two joints stand in the main view, on 110 and 130; one more touches each of its edges.
-- **No joint covers a threshold.** The nearest stands 0.84 degrees beside that of 10R, on bearing 328; its half width there is 0.16. The next are 10L with 2.3 and 1R with 2.5 degrees. Of the 592 places on the middle lines the joints cover five: 10L/28R three, 1R/19L one, 10R/28L one.
+- **No joint covers a threshold.** The nearest stands 0.79 degrees beside that of 10R, on bearing 328; its half width there is 0.16. The next are 10L with 2.3 and 1R with 2.6 degrees. Of 588 places on the middle lines the joints cover six: 1L/19R two, 10L/28R two, 1R/19L one, 10R/28L one.
 
 **What the column and its neighbours hide** (W, from the eye). No runway lies there.
 
@@ -166,12 +167,11 @@ The camera opens on bearing 118. Bearings and distances are from the eye, from `
 |---|---|
 | **The person on the stair** | Every piece wholly within X 0.05 to 0.85, Y 3.12 to 3.45, Z -0.60 to 1.50: 1,948 triangles |
 | Window frames and drawn blue shades | Material `material113`, whole: 3,274 triangles |
-| Rolls of the shades | Pieces longer than 1 m between Z 3.49 and 3.61 with a over 4.3 |
-| Lower bars of the frames | Five pieces of 32 triangles, Z 0.87 to 0.94, over 2 m long |
+| Rolls and lower bars of the shades, lower bars of the frames | Every piece longer than 1 m that lies whole beyond a 4.0 and begins over Z 0.86 |
 | Ceiling, roof, fascia | Everything over Z 3.60 but the lamps' tracks, flat pieces at Z 3.64 to 3.66 |
 | Outer faces of the walls | What crosses a 4.30 is cut there |
-| **The sign with two words on the screen on bearing 13** | X 2.48 to 2.89, Y -3.17 to -2.80, Z over 1.02. It stands in the window toward the 28s |
-| **The aerial photo on the column** | Picture 43 with its rim, picture 51: X -0.60 to 0.05, Y 0.90 to 1.20, Z 1.34 to 1.93 |
+| **The sign with two words on the screen on bearing 13** | X 2.47 to 2.61, Y -3.18 to -3.02, Z 1.01 to 1.21. It stands in the window toward the 28s |
+| **The aerial photo on the column** | Picture 43 with its rim, picture 51: X -0.51 to -0.06, Y 0.79 to 1.22, Z 1.32 to 1.95: one piece of 24 triangles |
 | Papers with real text or tables | "Pictures" |
 | Letters made of triangles | Single flat pieces under 0.06 by 0.03 m and 0.6 mm thick. None is built in their place |
 | Screw heads | The 2,332 faces with picture 7; a plain disc of eight sides in `#9EA3A6` each |
@@ -184,7 +184,7 @@ No material has an alpha under 1.
 
 | Group | Box in X; Y; Z, or place | Stored | Seen | Budget | How |
 |---|---|---|---|---|---|
-| **Chairs, 4** | Table below | 164,500 | 32,700 | 30,000 | Oakland's chair, 7,500 each |
+| **Chairs, 4** | Table below | 164,500 | 52,300 | 30,000 | Oakland's chair, 7,500 each |
 | **Lamps, 19** | Table below | 163,100 | 12,600 | 2,300 | Oakland's, 120 each |
 | Voice panels, 12 | "Small screens" | 22,000 | 12,500 | 3,600 | His housing, cut as Oakland's, with `voice_core` inside; 300 each |
 | Knob units, 11 | Table below | 80,000 | 30,000 | 5,000 | New here: a dark plate 0.42 by 0.17 m, a round loudspeaker of 16 sides in the middle, two pale-ringed plates beside it, eight knobs of 10 sides |
@@ -192,7 +192,7 @@ No material has an alpha under 1.
 | Radars, 4 | "Monitors" | 2,700 | 640 | 1,200 | Rebuild one flat housing 0.47 by 0.39 by 0.04 m with its foot |
 | Surface screens 5, weather, wind; two unlit screens | "Monitors", and "Unlit" below | 36,400 | 4,500 | 1,400 | Rebuild one flat housing 0.448 by 0.371 by 0.04 m |
 | Information screens, 5 | "Monitors" | 1,200 | 600 | 900 | Rebuild one: 0.50 by 0.42 m, a bar with nine plain keys under the picture |
-| Wide screens, 6: taxi, cameras, flow, large plan | "Monitors" | 6,000 | 1,500 | 700 | Flat frames 0.03 m wider than the picture on all sides, closed backs |
+| Wide screens, 5: taxi, two of the cameras, flow, large plan | "Monitors" | 6,000 | 1,500 | 700 | Flat frames 0.03 m wider than the picture on all sides, closed backs |
 | Desk, clearance, list, lights 2, radar on 308 | "Monitors" | 68,600 | 7,000 | 1,000 | Flat frames. The desk screen alone holds 31,400 |
 | Arms, brackets, the rail of the high screens | On the column, Z 1.34 to 2.36; 0.60 to 0.90; -0.10 to 0.35; 1.34 to 1.79; -1.17 to -1.02; 0.08 to 0.34; 1.11 to 1.56; -1.71 to -1.49; 3.79 to 4.01; 0.82 to 1.27 | 38,000 | 3,900 | 1,900 | Boxes and pillars of eight sides |
 | Radar keyboards, 5 | Table below | 34,000 | 6,500 | 5,300 | `build_radar_keyboards` |
@@ -208,7 +208,7 @@ No material has an alpha under 1.
 | Sink with tap | 1.52 to 2.03; 1.88 to 2.40; 0.80 to 1.17 | 34,400 | 12,000 | 3,000 | Oakland's cut and plates |
 | Copier | -0.94 to -0.20; 3.36 to 4.06; 0.82 to 1.52 | 9,900 | 1,600 | 1,200 | Rebuild plain, as San Jose's |
 | Fire alarm | 0.60 to 0.68; 2.53 to 2.56; 0.98 to 1.09 | 7,300 | 1,500 | 250 | San Jose's |
-| Binoculars, 4 | -2.28 to -1.99; -3.27 to -3.00; 0.74 to 0.85, and three alike by the plan still | 4,000 | 1,800 | 1,600 | Cut one, place four |
+| Binoculars, 3 | -2.28 to -1.99; -3.27 to -3.00; 0.74 to 0.85, lying; two standing with their middles at 3.035, -2.250, 0.85 and -1.768, 3.246, 0.95 | 2,900 | 1,200 | 1,600 | Cut one, place three |
 | Clipboard | -1.23 to -0.90; -0.34 to 0.01; 0.92 to 0.94 | 17,000 | 2,000 | 200 | Monterey's plate and clip, in `#8A6A44` |
 | Clocks 3; wind shear box; time stamps 2; tan radio and orange box beside it | "Small screens"; -2.42 to -2.08; -3.58 to -3.20; 0.68 to 1.02; "By eye" | 5,000 | 2,500 | 1,400 | Rebuild plain |
 | Strips, pens, small boxes on the desks | Z 0.73 to 0.79 | 5,600 | 1,900 | 800 | Boxes |
@@ -219,18 +219,18 @@ No material has an alpha under 1.
 
 Stored and seen are rounded. Where boxes overlap, the order of the list decides, screens before keyboards, as in Oakland's `GROUPS`. **A group's box takes whole pieces by their middle;** pieces over 1.3 m belong to the room.
 
-**By eye:** the places of the small things without numbers are to be read off the plan still of the source; they were seen in the pictures of this brief, not measured one by one: three of the binoculars, both time stamps (on bearings 24 and 66, r 3.9), the two boxes on the column's base on bearing 340.
+**By eye:** the places of the small things without numbers are to be read off the plan still of the source; they were seen in the pictures of this brief, not measured one by one: both time stamps (on bearings 24 and 66, r 3.9), the two boxes on the column's base on bearing 340.
 
-**Unlit screens** (D): one on bearing 173, middle -3.641, 1.895, 0.915, faces 346.8, up 15; one on bearing 220 beside the copier, -1.31 to -0.84; 3.71 to 3.78; 0.89 to 1.29. Both stay dark: a plain face in `#17191B`, no monitor.
+**Unlit screens** (D): one on bearing 166, middle -3.796, 1.423, 0.837, faces 346.8, up 0; one on bearing 173, middle -3.641, 1.895, 0.915, faces 346.8, up 15; one on bearing 220 beside the copier, -1.31 to -0.84; 3.71 to 3.78; 0.89 to 1.29. All three stay dark: a plain face in `#17191B`, no monitor.
 
-**Chairs** (D): the middle of the foot ring and the bearing the sitter faces, good to 5 degrees. All on the carpet, all dark. Take the first as the master.
+**Chairs** (D): the middle of the post and the bearing the sitter faces, both held against his chairs point by point. The foot ring's middle lies 27 mm beside the post. All on the carpet, all dark. Take the first as the master.
 
 | X | Y | Faces | | X | Y | Faces |
 |---|---|---|---|---|---|---|
-| **1.945** | **-1.959** | **14** | | 1.188 | 1.828 | 60 |
-| -0.098 | -2.691 | 47 | | 3.002 | 0.511 | 14 |
+| **1.945** | **-1.959** | **17** | | 1.188 | 1.828 | 17 |
+| -0.113 | -2.749 | 55.5 | | 3.002 | 0.511 | 17 |
 
-**The second stands 0.71 m from the eye.** Its back ends 0.43 m under it, so it hides desk, never glass. It stays.
+**The second stands 0.75 m from the eye.** Its back ends 0.43 m under it, so it hides desk, never glass. It stays.
 
 **Lamps** (D, lowered by 0.24 with the ceiling): the middle of the body, and the way it looks.
 
@@ -287,7 +287,7 @@ Each thing was held against the pieces of Oakland's, San Jose's, Monterey's and 
 Oakland's `PLAIN` goes by the material's name. Here one material holds a dozen paints, since its sheet does.
 
 1. For each triangle read the colour of its picture at seven places: the middle, near the three corners and in the middles of the three sides.
-2. **Where no channel spreads by more than 12 counts of 255, the triangle is plain** and its paint is the mean, rounded to 4 counts. That is 237,200 of the 243,900 seen triangles.
+2. **Where no channel spreads by more than 12 counts of 255, the triangle is plain** and its paint is the mean, rounded to 4 counts. The spread is the standard deviation of the seven. Granite, carpet and stair covering are never plain, nor is a paper or a screen larger than 20 square centimetres: a spot of one colour on them is no paint. That is 237,200 of the 243,900 seen triangles.
 3. The other 6,700 belong to screens, keyboards, papers and desk tops. Each of those is drawn anew or listed under "Pictures"; none keeps a sheet of his. The build stops when one is left without a paint.
 4. **Pictures 88 and 119 are never opened,** not even for a colour: the first holds the face, the second a log with names. What else hangs on 88, 966 faces without the person's, takes `#9EA3A6` from a table.
 5. Write the pictures read for their colour as a list of their own beside the kept ones, so that gate 15 can hold both.
@@ -307,7 +307,9 @@ A cut piece that shows a tear, a hole or a spike is rebuilt or gets the reserve.
 
 ## Refitting
 
-- **The shelf.** Between his lining, whose top ends at a 4.15 to 4.28, and our glass lies a ring 1.06 m wide in the middle of a side and 0.76 at a corner. It becomes one plain level shelf, top Z 0.89, underside 0.83, 0.02 m over our glass foot. **Its inner edge follows his eight sides at a 4.20, its outer edge our 24 at a 5.308,** 0.015 m inside the glass. A bevel of 0.005 m on the inner top edge. It lies 0.02 m over his lining and closes it at the back.
+- **The shelf.** Between his lining, whose top ends at a 4.15 to 4.28, and our glass lies a ring 1.06 m wide in the middle of a side and 0.76 at a corner. It becomes one plain level shelf, top Z 0.89, underside 0.83, 0.02 m over our glass foot. **Its inner edge follows his eight sides at a 4.20, its outer edge our 24 at a 5.308,** 0.015 m inside the glass. The lower corner of the outer edge stands at a 5.29, inside our wall.
+
+  A bevel of 0.005 m on the inner top edge. It lies 0.02 m over his lining and closes it at the back.
 - **Why a shelf:** his room inside the window's foot has 59.9 square metres; the FAA gives [650 square feet of working area](https://www.aviationpros.com/airport-business/airside-operations-area/press-release/12268072/federal-aviation-administration-faa-faa-sfo-dedicate-new-airport-traffic-control-tower), 60.4 square metres. Moved out by 0.8 m the consoles would tear open by 0.66 m at each of the eight corners, and the room would grow to 85.
 - From the eye the shelf shows as a dark band 3 to 5 degrees high under the window, between and over the screens. It holds nothing.
 - **On the side of stair and kitchen,** bearings 200 to 305, his lining is missing. The shelf runs on with the same edge. Under it, at a 4.20, an upright face looking inward from Z 0 to 0.83 closes the room, but for the stair, where it reaches down to -2.22.
@@ -333,8 +335,11 @@ A cut piece that shows a tear, a hole or a spike is rebuilt or gets the reserve.
 | Desk screen on 134 | 0.10 over its desk | A foot |
 | Unlit screen on 220 | 0.075 | A foot |
 | Screen on 009, orange box, radar keyboard on 041 | 0.02 to 0.03 | Let down |
-| Clock on 085; bracket on 207 | 0.03 | Let down |
+| Clock on 085; bracket on 207 | 0.03 | A post to the ledge; its pole onto the desk |
 | Jack boxes, three on the ledge | 0.01 to 0.05 | Let down |
+| Knob unit on 008, with the voice panel over it | 0.024 | Let down |
+| Strip printer on 179, beside its desk | 0.35, to the ledge | A block of its own |
+| Clock on 332 | 0.05 over the knob unit | Let down, with a bar to the voice panel behind it |
 | Jack boxes under desks | Under the desk's underside | Their tops run into the desk |
 | Weather and list screens on 308 to 323 | 0.30, to the ledge | A post each, 0.03 m square |
 
@@ -344,7 +349,7 @@ A cut piece that shows a tear, a hole or a spike is rebuilt or gets the reserve.
 
 | Name | Middle X, Y, Z (D) | Wide by high | Faces, up | Picture |
 |---|---|---|---|---|
-| `monitor_009_info` | 0.427, -0.400, 1.553 | 0.405 by 0.323 | 14.8, 0.0 | info |
+| `monitor_009_info` | 0.427, -0.400, 1.538, let down by 0.015 | 0.405 by 0.323 | 14.8, 0.0 | info |
 | `monitor_013_surface` | 2.669, -2.918, 0.916 | 0.417 by 0.339 | 193.1, 15.0 | surface |
 | `monitor_021_radar` | 2.286, -3.270, 0.953 | 0.432 by 0.324 | 192.1, 15.0 | radar |
 | `monitor_028_taxi` | 1.892, -3.661, 0.877 | 0.570 by 0.341 | 190.7, 6.4 | taxi |
@@ -381,7 +386,7 @@ A cut piece that shows a tear, a hole or a spike is rebuilt or gets the reserve.
 | Kind | Middle X, Y, Z; faces, up |
 |---|---|
 | Voice, at the windows, 9 | 2.932, -2.629, 0.887; 194.9, 19.3. 0.924, -3.859, 0.868; 239.9, 19.1. -1.047, -3.776, 0.876; 239.9, 19.1. -3.111, -2.305, 0.906; 291.7, 19.1. -3.821, -0.233, 0.900; 322.7, 14.7. -3.690, 0.931, 0.931; 330.6, 18.7. -2.041, 3.488, 0.976; 357.2, 9.9. 3.511, -0.127, 0.904; 149.8, 10.0. 3.887, -0.492, 0.906; 146.7, 19.1 |
-| Voice, round the column, 3 | 0.565, -0.481, 1.325; 13.5, 1.0. -0.549, -0.699, 1.292; 102.6, 15.3. 0.798, 0.722, 1.245; 282.1, 12.0 |
+| Voice, round the column, 3 | 0.565, -0.481, 1.301; 13.5, 1.0, let down with the knob unit under it. -0.549, -0.699, 1.292; 102.6, 15.3. 0.798, 0.722, 1.245; 282.1, 12.0 |
 | Wind shear, 0.230 by 0.143 | -2.200, -3.373, 0.916; 300.1, 15.0 |
 | Clocks, 3, digits 0.091 by 0.029 | -1.965, -3.653, 0.969; 303.8, 16.9. The other two stand on the knob units, in the boxes 1.14 to 1.31; -3.98 to -3.81; 0.91 to 0.97 and 3.78 to 4.03; -0.65 to -0.22; 0.93 to 1.03; each looks the way of its unit |
 | Telephones, printers | A plain green field each, as Oakland's printer |
@@ -402,7 +407,7 @@ The file holds 175, none missing. **Out in any case:** faces, marks and names of
 | 11 to 19, 71, 94 | Information screen with real weather | Replace: `info` |
 | 21, 36, 37, 40, 49, 61, 168 to 170, 173, 174 | **Papers:** agreements, checklists, departure and separation tables | **Out;** `paper table` drawn |
 | 22, 57 to 59, 116 | Metal, shades of dirt | Plain |
-| **23** | Surface keyboard | **Keep,** 448 by 258 px. The same photo as Los Angeles' 110: its two boxes and its two plain keys |
+| **23** | Surface keyboard | **Keep,** 448 by 258 px. The same photo as Los Angeles' 110: its two boxes in the colours of the case round about, with two plain keys there, `#A9AAA8` and `#53C14D` |
 | 24, 29, 95 to 101 | The same again, its sides, its ball pads | Out; pad as Los Angeles' |
 | 25 to 28 | Surface radar | Replace: `surface` |
 | 32, 33 | Printer | Out; `build_printer` |
@@ -450,7 +455,7 @@ The rules of Oakland's brief hold: brightness lies in the picture, **no channel 
 | `list` 512 by 512 | On `#08090A` five upright thin lines, along each 14 short bars in `#8A6A3A` and `#4A6A8A`. No letters |
 | `clearance`, `desk`, 512 by 512 each | `draw_clearance`, `draw_desk` |
 | `screens` 512 by 512 | Voice panel, clock "12:00:00" in red `#A82A22`, wind shear in the same red on `#120606`: "19L", "19R", "10L", "10R" under each other, each with "280 12"; printer's and telephone's window |
-| `pictures` 1024 by 512 | The kept photo, `radar keys`, `paper plan`, `paper table`; 6 px of its own edge round each |
+| `pictures` 1024 by 1024, its lower half empty | The kept photo, `radar keys`, `paper plan`, `paper table`; 6 px of its own edge round each |
 | `carpet` 512, 1.0 m | As Oakland's, in `#1C2228`, `#28303A`, `#38424E` |
 | `granite` 256, 0.5 m | `#5E6164` with flecks of 1 to 3 mm, 5 L\* up and down. In the material `laminate` |
 | `ceiling` 256, 0.61 m | Dark tiles with a pale grid 0.012 m wide in `#6A6E72`, as the photo shows (P); else as Oakland's |
@@ -459,7 +464,7 @@ Eighteen images with the second of `lights`. No `wood`.
 
 **Radar map,** in parts of the picture from the left and the top, read off picture 121 by eye, good to about 0.04. Leave out all of its letters:
 
-- A half ring round 0.45, 0.45, radius 0.34, from 0.05, 0.63 over the top to 0.80, 0.42.
+- A half ring round 0.45, 0.45, its radius 0.40 of the picture's height, round on the screen, from the way to 0.05, 0.63 over the top to that to 0.80, 0.42.
 - A coast line: 0.24, 0.10; 0.17, 0.28; 0.24, 0.42; 0.34, 0.53; 0.52, 0.60; 0.70, 0.75.
 - Two parallel dashed courses from 0.05, 0.40 to 0.95, 0.88, 0.05 apart. The four runways as short strokes at 0.36, 0.55.
 - A polygon: 0.62, 0.30; 0.88, 0.42; 0.96, 0.62; 0.86, 0.90; 0.55, 0.84; 0.35, 0.72. A line from 0.72, 0.05 to 0.98, 0.28.
@@ -475,27 +480,30 @@ Thirty-four materials, all opaque, single-sided, metallic 0, reflection 1: `cab_
 
 | His paint | Seen area (D) | Ours (C) |
 |---|---|---|
-| `#0C0C0C` lining, consoles, column, uprights, desk edges, fronts | 230 m² | `#34373A`; column and uprights `#2C2F32` |
+| `#0C0C0C` lining, consoles, column, uprights, desk edges, fronts | 230 m² | `#393C40`; column and uprights `#333639` |
 | `#3C3C3C` louvres, voice panels, arms | 28 m² | `#4A4D50` |
 | `#242424`, `#000000` lamps, chairs' backs, keys | 20 m² | `#232426`; chairs' seats and backs `#3A3D40` |
 | `#182424`, `#242430`, `#181824` carpet, stair | 26 m² | `carpet`; the stair's treads `#17191B`, their edges `#A8903A` |
 | `#485448`, `#606060` chairs' arms, housings | 7 m² | `#54575A` |
 | Granite: desk tops, counter, parapets' caps | about 11 m² | `granite` |
-| `#B4B4B4`, `#A8A8A8` the ledge's metal edge, foot rings, sink | 3 m² | `cab_metal` |
-| `#FCFCE4` copier, papers, white keyboards | 1.3 m² | `#CFC6B2`; papers `#D9DAD8` |
-| Red: telephone, jack plates, alarm | 0.5 m² | `#A5292B` |
-| New shelf | | `#3F4245` |
-| Any other colour | under 1 m² each | Same hue; C\* at most 40, L\* from 16 to 85 |
+| `#B4B4B4`, `#A8A8A8` the ledge's edge, the louvres' lower rims and the room's other pale metal | 3 m² with the next row | `#7C7F82`, plain: as `cab_metal` it glares in the sun |
+| The same greys on foot rings, sink, microwave and tracks | | `cab_metal` |
+| `#FCFCE4` copier, papers, white keyboards | 1.3 m² | `#AAA18F`; papers `#A9AAA8`, the lightest paint of the room |
+| Red: telephone, jack plates, strip holders, alarm | 0.5 m² | `#A5292B`, as DN's cab has it |
+| New shelf | | `#36393B` |
+| Any other colour | under 1 m² each | Same hue; C\* at most 40, for which the reds are the exception, L\* from 16 to 69, a colour to 58 |
 
 - Corner shading as Oakland's: reaching 0.6 m, spread from 0.60 to 1.0, in the vertex colour.
 - **What glows:** the monitors and `screens`, by day and by night. Lamps are off.
 
-**In the app,** medians over a patch, at noon and at night with darkening on. Oakland's ranges but for the two rows marked:
+**In the app,** medians over a patch, at noon and at night with darkening on. Oakland's ranges but for the rows marked:
 
 | Surface | Noon, L\* | Night, L\* |
 |---|---|---|
 | Desk tops | 28 to 46 | 4 to 13 |
-| Consoles, lining, column, shelf (C: worked out from Oakland's row by the ratio of the paints in linear light) | 9 to 24 | 1 to 5 |
+| Consoles, lining, column (C: worked out from Oakland's row by the ratio of the paints in linear light) | 9 to 24 | 1 to 5 |
+| Shelf (C: the sun lays a sheen on its south side) | 18 to 52 | 1 to 5 |
+| The ledge's edge and the louvres' lower rims (C) | under 60, and at least 8 lighter than the lining beside them | no range |
 | Carpet | 12 to 26 | 2 to 8 |
 | Stair walls (C: dark here) | 9 to 24 | 1 to 5 |
 | Ceiling | 8 to 22 | 2 to 8 |
@@ -555,7 +563,7 @@ On the GLB read back from disk. The numbers are Oakland's.
 7. **Free outward:** from the eye, on bearings 292 to 360 and 0 to 213, rays from 4.5 down to 9.5 up hit nothing of the cab.
 8. **Closed upward:** from the eye, rays from 24 to 89 up all hit ceiling, strip, tracks, lamps, column, uprights or the screens on the column, none of them under Z 1.60.
 9. Inside our tower: the limits under "Refitting"; the shelf's outer edge a 5.308 at Z 0.89 within 0.005; ceiling 3.42 within 0.005; nothing over 3.45.
-10. Sight: the lowest free ray from the eye lies 10.3 degrees down on bearing 13, 12.4 on 58, 11.7 on 103 and 8.8 on 148, each within 0.3.
+10. Sight: the lowest free ray from the eye lies 10.1 degrees down on bearing 13, 12.15 on 58, 11.55 on 103 and 8.7 on 148, each within 0.15.
 11. **Monitors:** exactly the twenty-seven names, each one mesh with one material of its name used nowhere else; place, size, texture and rays as at Oakland; no ray from the eye to `monitor_102_radar` meets anything else.
 12. Light only in `monitor_*` and `screens`, factor 1; no pixel over `#A8A8A4` in any channel.
 13. Four chairs, 19 lamps, five radar keyboards, six surface keyboards, two white ones, 12 voice panels, 11 knob units, eight jack boxes, two printers, each within 0.02 m of its place.
@@ -563,9 +571,12 @@ On the GLB read back from disk. The numbers are Oakland's.
 15. **Pictures:** the kept list is 23 and no other; 88 and 119 are in neither list, of those kept and of those read for their colour.
 16. No person's or maker's name in the text of the GLB, both scripts, the shared `cab_*.py` and `manifest.json`.
 17. `manifest.json` after all other KSFO scripts install, in any order: `cab` right after `tower`; the entry above; the author; version 1.1.0; the camera above; the other GLBs byte for byte the same. `check_scenery.py --strict scenery/KSFO` passes.
-18. **Six gates are proved by breaking them:** leave out the swap of the winding (5 must fail); leave out one of the shelf's 24 sides (6); give one monitor its neighbour's material (11); leave out a lamp (13); read picture 88 for its colour as well (15); in the test alone, add a joint on bearing 328.5 from the eye, where the threshold of 10R lies (25).
-23. **Runways free:** rays from the eye to points every 20 m on each middle line, at ground level. The cab hides none of the 592; with the tower's joints at most six.
-25. **No joint covers a threshold:** from the eye, each of the eight thresholds stands at least 0.5 degrees beside the middle of the nearest joint. Today the least is 0.84, at 10R. The gate reads the joints out of `tower.glb`.
+18. **Six gates are proved by breaking them:** leave out the swap of the winding (5 must fail); leave out one of the shelf's 24 sides (6); give one monitor its neighbour's material (11); leave out a lamp (13); open one picture more, never 88 or 119, which `cab_cut.py` refuses (15); in the test alone, add a joint on bearing 328.5 from the eye, where the threshold of 10R lies (25).
+23. **Runways free:** rays from the eye to points every 20 m on each middle line, at ground level. The cab hides none of the 588 that `gate_runways` asks; with the tower's joints at most six.
+25. **No joint covers a threshold:** from the eye, each of the eight thresholds stands at least 0.5 degrees beside the middle of the nearest joint. Today the least is 0.79, at 10R. The gate reads the joints out of `tower.glb`.
+
+26. **One value in several scripts:** the eye, shelf, ceiling, strip and stair's floor in `cab.py` and `cab_cut.py`, the eye, the cab's axis and the place of its entry against `tower.py`, and the tower's dark lid over Z 3.45 and out past a 6.45.
+27. **Looking up with the tower round the cab:** from the eye, every ray from 24 to 89 up meets the cab before the tower.
 
 Gates 19 to 22 and 24 belong to the other cabs.
 
@@ -595,7 +606,7 @@ The shared code has been proved with five, eight and twelve sides. Stage 1 holds
 
 ### Still missing in common
 
-If Sacramento's or Los Angeles' stage has landed one of these when this cab begins, call it; if not, write it in `common/` so that the other cabs keep their bytes.
+Points 1 to 8 stand in `common/` since stage 1, as [the airport's page](../ksfo.md#what-common-got-for-it) says; point 9 is for stage 3.
 
 1. **An eye beside the axis.** `Frame` holds the eye's height only, and `gate_closed`, `gate_sight`, `before_the_eye`, `from_eye`, `seen` and `Lookout` with `seen_from_anywhere` all look from 0, 0. Give `Frame` and `Lookout` the eye's X and Y; the landed cabs pass 0, 0.
 2. **`Openings` by bearing:** the free part of gate 7 is a range of bearings here, and gate 6 asks from given places, not from 1.5 m along X and Y.
@@ -612,7 +623,7 @@ If Sacramento's or Los Angeles' stage has landed one of these when this cab begi
 # In the app
 
 - The six points in Oakland's brief, "What the app is taken to do", hold. The camera counts as inside by the cab's bounding sphere, so 2.2 m beside the axis changes nothing there.
-- **Look at the far side in rain and snow.** The app keeps drops out of a circle of 7 m round the default eye (`CAB_RADIUS_M` in `useCesiumPrecipitation.ts`). From the new eye our glass is up to 7.9 m away at eye height, on bearings 214 to 291, so drops may fall inside the glass there. The column covers most of it. The app is not changed with this cab; what shows is reported.
+- **Look at the far side in rain and snow.** The app's dry circle has a radius of 7 m and stands round the middle of the cab that is drawn; 14 wet stills on bearings 70 to 285, in heavy rain and moderate snow, show nothing inside our glass. From the new eye our glass is up to 7.9 m away at eye height, on bearings 214 to 291: look there that no drop, streak or bead stands inside it.
 - Check with terrain flattening on and off that the eye stands 63.0 m over the model's origin, and the cab with it.
 - Look along all four runways and at the threshold of 10R beside its joint.
 - Turn round once, slowly: the column is 1.3 m from the eye, and nothing of it may be cut off by the camera.
@@ -631,11 +642,11 @@ No source settles these. Each can be changed without touching the rest.
 6. Shades, their rolls and the frames' lower bars go. The real cab has such blue shades, but drawn they hide the runways.
 7. The sign on the screen on bearing 13 and the aerial photo on the column go.
 8. The portable radio, the copier and the binoculars stay, plain.
-9. The two unlit screens stay unlit and are no monitors.
+9. The three unlit screens stay unlit and are no monitors.
 10. **Twenty-seven screens count as monitors;** "wind" and "list" are new kinds.
 11. All budgets by group and the reserve; the aim of 100,000.
 12. All screens redrawn; of his photos only the surface keyboard stays.
-13. **The room stays dark:** consoles `#34373A`, column `#2C2F32`, shelf `#3F4245`, and the L\* ranges for them. The ceiling's pale grid is from the photo.
+13. **The room stays dark:** consoles `#393C40`, column `#333639`, shelf `#36393B`, and the L\* ranges for them. The ceiling's pale grid is from the photo.
 14. A triangle counts as plain up to a spread of 12 counts.
 15. The ball on the right of the radar keyboards under the desks.
 16. Coffee machine and microwave taken as Oakland's, by look.

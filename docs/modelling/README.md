@@ -69,17 +69,17 @@ All lie in `scripts/scenery/common/`. A method's own numbers, such as weld dista
 
 | Module | What it does | Used by |
 |---|---|---|
-| `cab_source.py` | Reads the source GLB, moves it into cab coordinates, finds a chair's seat and back, cuts it, finds what can be seen, drops the outer shell of a sink's bowl, and writes the kept pictures and the radar map's lines | `cab_cut.py` |
-| `cab_parts.py` | Holds the cab's frame and the outline of its sides. Places, makes, welds, cuts down and rounds parts, joins loose ones, moves handles against their panels, builds the carpet, the sill's ring, the ceiling with its closing strip and the plates round a sink's hole, halves long edges, paints and shades | `cab.py` |
+| `cab_source.py` | Reads the source GLB, moves it into cab coordinates, finds a chair's seat and back, cuts it, reads a triangle's paint out of its picture, finds what can be seen, drops the outer shell of a sink's bowl, and writes the kept pictures and the radar map's lines | `cab_cut.py` |
+| `cab_parts.py` | Holds the cab's frame and the outline of its sides. Places, makes, welds, cuts down and rounds parts, joins loose ones, moves handles against their panels, builds the carpet, the sill's ring, a shelf between two different outlines, the ceiling with its closing strip and the plates round a sink's hole, halves long edges, paints and shades | `cab.py` |
 | `cab_screens.py` | Draws the monitors' pictures, the sheets and the tiles, draws a visual range panel's digits, lays the kept photos in their sheet, and builds the monitors | `cab.py` |
 | `cab_devices.py` | Builds what any cab has: chairs, screens, keyboards, panels, radio, printer, lamps, microwave, the collars round the chairs' posts, and the feet and blocks they stand on | `cab.py` |
-| `cab_gates.py` | The gates, the stills, and the install with its manifest check | `cab.py` |
+| `cab_gates.py` | The gates, those that look at the runways past our tower's joints among them, the stills, and the install with its manifest check | `cab.py` |
 | `cab_glass.py` | The tower's two glass nodes and their measures | `tower.py` |
 
 ### What the airport's own two scripts hold
 
 - **`cab_cut.py`:** the source's SHA-256, where its axis and carpet lie, the bearing of +X, the rules for what goes, the boxes of the groups, our tower's sides, where one looks from, the pictures that are kept with what is painted over on them, and the radar map, if one is kept.
-- **`cab.py`:** the frame (eye, carpet, our tower's sides), our glass, the room's limits and openings, the budget, the manifest entry and authors, the paints, the devices' among them, the places of the devices, the monitors and the things to be counted, the sizes and sides a device takes, the sill and ceiling, the tables and pictures the shared modules take, everything built anew or mended, the stills' views, and gates that only this cab needs.
+- **`cab.py`:** the frame (the eye as X, Y and Z in one value, carpet, our tower's sides), our glass, the room's limits and openings, the budget, the manifest entry and authors, the paints, the devices' among them, the places of the devices, the monitors and the things to be counted, the sizes and sides a device takes, the sill and ceiling, the tables and pictures the shared modules take, everything built anew or mended, the stills' views, and gates that only this cab needs.
 
 Our tower's sides are the bearings of their middles and how much farther from the axis than the first each stands. Each of the two scripts writes them itself, since `cab_source.py` runs without Blender and cannot take the frame of `cab_parts.py`.
 
@@ -93,4 +93,8 @@ A function Oakland keeps for itself moves to `common/` when a second cab needs i
 - **Our measured window posts and header show from inside.** The author's furniture and ceiling stay, and the sill is refitted to our posts.
 - **About 145,000 triangles and 8 MB.** Optimise freely; what counts is the controller's view.
 - **Each monitor is a mesh and a material of its own,** named `monitor_{bearing}_{kind}`, its texture corners at 0 and 1. Lamps are off.
+- **The cab's manifest entry stands on the tower's own position,** with any offset of the room in its GLB. The app sets each model on the ground under its own origin, so on a slope a cab that stands elsewhere sinks in its tower once **Terrain Flattening** is off. Look at it with flattening off too.
+- **A row of dots along an edge is a hidden face whose edge ends in a visible one.** A section through the model names the face; take away what nobody can see, and compare the outside stills by pixel.
+- **A floor that ends close behind our wall shows through it as dots.** Let its rim rise steeply to the lining.
+- **Ask each runway threshold for itself.** A count of points along a runway passes with its threshold behind a screen.
 - **The Orbx file in the Monterey package is never opened or used.**

@@ -22,6 +22,7 @@ SLIVER = 1.5e-9  # square metres
 BOX_GRAIN = 0.0015  # metres by which the boxes that hold a thing are rounded
 JOINT, PEG, CRUMB = 0.002, 0.012, 7  # metres: parts closer than this touch; how thick a peg between two that do not is; triangles of a lost scrap
 LONG_EDGE, CARPET_GRID = 0.50, 0.25  # metres, for the shading: no edge that is halved stays longer; the squares the carpet is cut into (C)
+SAME_CORNER = 0.05  # degrees: two outlines whose corners stand closer together are cut there once
 SILL_PIECE = 1.5  # metres: a side of a sill is cut into pieces about so long, for its shading (C)
 # The author's handles hang 8 mm before their panels: metres one is long, that one is moved at most, and that it goes in.
 HANDLE_LONG, HANDLE_REACH, HANDLE_IN = 0.06, 0.05, 0.0005
@@ -40,7 +41,7 @@ class Frame:
     """How a cab stands in its tower. An outline with the half width a is one whose first side stands a from the axis."""
 
     axis: float  # compass bearing of +X
-    eye: float  # metres of the controller's eye over the carpet
+    eye: tuple  # the controller's eye: X and Y from the tower's axis, and Z over the carpet, metres
     carpet: float  # metres of the carpet over the tower's ground
     sides: tuple  # bearings of the middles of our tower's sides, rising
     farther: tuple  # metres each of them stands farther from the axis than the first
@@ -493,6 +494,41 @@ def sill_ring(frame, section, bevel, paint, left_out):
                 j = (i + 1) % len(section)
                 face = np.array([one[i], two[i], two[j], one[j]])
                 made.append(flat(face, "cab_plain", paint, face.mean(0) - middle))
+    return join(made)
+
+
+def corner_bearings(frame, a):
+    """The bearings of the corners of the outline with the half width a."""
+    ways = np.array([ray(frame, side, 0)[:2] for side in frame.sides])
+    far = a + np.array(frame.farther)
+    both, off = np.stack([ways, np.roll(ways, -1, 0)], 1), np.stack([far, np.roll(far, -1)], 1)
+    x, y = np.linalg.solve(both, off[..., None])[..., 0].T
+    return (frame.axis - np.degrees(np.arctan2(y, x))) % 360
+
+
+def shelf_between(frames, section, bevel, paint, left_out):
+    """One closed ring whose inner edge follows one outline and whose outer edge another, with a flat top.
+
+    frames are that of the inner edge and that of the outer one, both with the same axis. section holds half width and height of its inner foot,
+    outer foot, outer head and inner head, and bevel is that of the last, in metres. left_out is the bearing of a side of the outer frame, to
+    leave out for the proof that a gate finds the hole, or None.
+    """
+    (inner, outer), (*section, (near, top)) = frames, section
+    section = [*zip((inner, outer, outer), section, strict=True), (inner, (near + bevel, top)), (inner, (near, top - bevel))]
+    turns = np.sort(np.concatenate([corner_bearings(inner, near), corner_bearings(outer, section[2][1][0])]))
+    turns = turns[np.diff(turns, append=turns[0] + 360) > SAME_CORNER]
+    rings = [[on_ring(frame, b, *level) for frame, level in section] for b in turns]
+    made = []
+    for k, (start, end) in enumerate(zip(rings, [*rings[1:], rings[0]], strict=True)):
+        middle = turns[k] + ((turns[(k + 1) % len(turns)] - turns[k]) % 360) / 2
+        nearest = min(outer.sides, key=lambda side, b=middle: abs((b - side + 180) % 360 - 180))
+        if nearest == left_out:
+            continue
+        body = np.mean([*start, *end], axis=0)
+        for i in range(len(start)):
+            j = (i + 1) % len(start)
+            face = np.array([start[i], end[i], end[j], start[j]])
+            made.append(flat(face, "cab_plain", paint, face.mean(0) - body))
     return join(made)
 
 

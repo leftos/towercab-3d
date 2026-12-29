@@ -6,7 +6,7 @@ Lessons met while building this airport's models. The facts are in the [dossier]
 
 ## Control tower
 
-Built by `scripts/scenery/ksfo/tower.py`: 20,430 triangles, 1.3 MB, 10 materials, 6 images, which is the guide's limit. It carries the plain base building round the shaft. The invented piece of Terminal 2 that stood in it is gone, since [Terminal 2](#terminal-2) is a model of its own.
+Built by `scripts/scenery/ksfo/tower.py`: 20,910 triangles, 48 of them the [second glass](#our-tower-from-inside), 1.3 MB, 12 materials, 6 images, which is the guide's limit. It carries the plain base building round the shaft. The invented piece of Terminal 2 that stood in it is gone, since [Terminal 2](#terminal-2) is a model of its own.
 
 ### Measuring the real tower
 
@@ -52,6 +52,200 @@ Built by `scripts/scenery/ksfo/tower.py`: 20,430 triangles, 1.3 MB, 10 materials
 
 - Whether the red lamps flash, and where the second one sits. The one at bearing 218 is seen lit. Their material is `obstruction_light`.
 - The night colours of the cab glass and the slot windows, in the app: Blender's stills lack its tone curve, so there they look brighter than they will be.
+
+## Tower cab
+
+DN's tower cab, brought in after its [brief](briefs/ksfo-cab.md); [the guide](README.md#bringing-in-another-authors-tower-cab) says how a cab is brought in, and the pages of [Oakland](koak.md#tower-cab), [San Jose](ksjc.md#tower-cab) and [Monterey](kmry.md#tower-cab) hold what the first three taught. Tower cab by DN.
+
+**What stands:** the tower with its joints, second glass, new eye and raised lid, the shared code, the cut by `scripts/scenery/ksfo/cab_cut.py`, and by `scripts/scenery/ksfo/cab.py` the closed room with every device, its pictures, paints and light. Tower and cab are installed in `scenery/KSFO/`, version 1.1.0.
+
+### Our tower from inside
+
+- **A dark joint 3 cm wide shows at each of the 24 edges between the panes.** `JOINTS` in `tower.py` holds their turns; `build_joints` lays one face that looks in and one that looks out inside the glass, 96 triangles in `dark_gap`. They are flat strips and no closed shapes, so `without_joints` takes them out for the measures of the tower, and `measure_pane_joints` measures them.
+- **The panes are a material of their own,** `cab_glass`, and stand in the file a second time as `cab_glass_clear`, [as Oakland's do](koak.md#second-glass). Against the tower before, the images are the same bytes and every other triangle is the same number for number.
+- **The eye stands 2.2 m from the cab's axis on bearing 70,** beside the column: `EYE_BEARING` and `EYE_OUT` in `tower.py`, and `CAMERA` for the manifest. `EYE` in `cab_cut.py` is the same place in cab coordinates; the two agree to 1 mm, and `cab-cut.npz` carries it as `eye`.
+- **From there the roof's edge lies 15.5 degrees up or more over the runways, bearings 330 to 170, but 11.5 behind the column,** since that edge is 2.2 m farther away. `measure_eye` asks for 15 over the runways and 11 all round.
+- **The dark lid of the roof lies over the cab's ceiling,** at 64.90 m, `LID_HEIGHT`, out to a half width of 6.475, `LID_OUT`. It follows the panes 5 mm inside their heads; outside that the old level strip at 64.80 m stays, so nothing changes from outside: of 20,574 triangles the 84 of the old lid are gone, 420 dark ones are new, and the images are the same bytes. Gate 26 holds both numbers against the cab's own, and gate 27 looks up from the eye with tower and cab together.
+- **Gates 23 and 25 pass on the tower alone:** of 588 places on the four middle lines the joints hide six, and the nearest joint stands 0.79 degrees beside a threshold, that of 10R. A joint added on bearing 328.5 from the eye fails gate 25 with 0.02 degrees.
+
+The runways' ends from the cab's axis, bearing and metres, for `Runway` in `cab.py` (worked out from `src-tauri/resources/runways.csv`):
+
+| Runway | First end | Second end |
+|---|---|---|
+| 1L/19R | 168.50; 779 | 44.03; 1,748 |
+| 1R/19L | 166.38; 1,037 | 48.21; 1,985 |
+| 10L/28R | 330.19; 1,640 | 96.38; 2,377 |
+| 10R/28L | 328.58; 1,225 | 101.53; 2,321 |
+
+### What common got for it
+
+- **The eye is one value of three numbers,** `eye` of `Frame` and of `Lookout`: X and Y from the axis, Z over the carpet. Everything that looks from the eye reads it there.
+- **`Openings`** says from which places beside the eye gate 6 asks and on which bearings the view must be free. **`Lookout`** leaves out the places of its grid that something fills.
+- **`shelf_between`** builds a closed ring whose inner edge follows one outline and whose outer edge another. The shelf here: `shelf_between((his room's frame, FRAME), ((4.20, 0.83), (5.29, 0.83), (5.308, 0.89), (4.20, 0.89)), 0.005, paint, left_out)`, 240 triangles, closed. His room's frame has the eight sides 13 + 45 k.
+- **`paint_from_pictures`** reads the colour of each triangle out of its picture. The numbers of the pictures so read stand in `cab-photos.npz` as `read`, beside `opened`, and `gate_pictures` holds both lists.
+- **`tower_in_cab`, `joints_of`, `gate_joints` and `gate_runways`** look at our own tower from the eye. `tower_in_cab(path, FRAME, 118, (5.6, 0.0))` brings this one into cab coordinates. The stills need the tower moved the same way, as Monterey's `tower_on_our_axis` does.
+
+### What the cut writes
+
+- **`cab-cut.npz`,** one row a triangle, with the fields of the other cabs. `picture` is -1 where the triangle has only a paint, and `colour` (linear) is that paint. Where a picture was, its number stays, for what `cab.py` lays there, and `colour` holds the plain paint that stands for it until then. No triangle is without a paint.
+- **`new`** marks what shows only once the groups in `REPLACED` are gone. Without it a hole would open behind each device that is built anew.
+- **Of the groups in `UNREAD` nothing is written,** since `cab.py` builds them from tables alone: lamps, voice panels, all screens, arms, strip printers, copier and clipboard. The other groups it builds anew stay in the file, since each holds a desk, a tray or a bracket of the room.
+- **`eye` and `bounds`:** the eye, and shelf, ceiling, strip and stair's floor as the cut drew them. `gate_eye` in `cab.py` holds both against its own tables, and the eye and the cab's place against `tower.py`.
+- **Lamps and tracks are already 0.24 m lower.**
+- **`cab-photos.npz`:** the surface keyboard, picture 23, and both lists of numbers. Pictures 88 and 119 are refused by the script; 7, 43 and 51 went with what carried them, so they are not read either. All others of the 175 are read for their colour.
+
+Triangles that are seen, before the back paint is dropped, beside the brief's column "Seen":
+
+| Group | Brief | Cut | | Group | Brief | Cut |
+|---|---|---|---|---|---|---|
+| Chairs | 32,700 | 52,322 | | Desk telephones | 8,900 | 8,556 |
+| Lamps | 12,600 | 12,578 | | Black handset | 2,400 | 2,506 |
+| Voice panels | 12,500 | 11,566 | | Strip printers | 1,600 | 1,540 |
+| Knob units | 30,000 | 17,906 | | Coffee machine | 10,900 | 10,874 |
+| Jack boxes | 17,900 | 14,065 | | Microwave | 2,200 | 1,507 |
+| Radars | 640 | 647 | | Portable radio | 610 | 626 |
+| Surface screens | 4,500 | 2,956 | | Sink | 12,000 | 11,959 |
+| Information screens | 600 | 354 | | Copier | 1,600 | 631 |
+| Wide screens | 1,500 | 2,187 | | Fire alarm | 1,500 | 1,311 |
+| Other screens | 7,000 | 3,008 | | Binoculars | 1,800 | 1,216 |
+| Arms | 3,900 | 2,391 | | Clipboard | 2,000 | 1,966 |
+| Radar keyboards | 6,500 | 8,799 | | Small devices | 2,500 | 1,876 |
+| Surface keyboards | 12,000 | 7,635 | | Strips, small boxes | 1,900 | 2,239 |
+| White keyboards | 21,000 | 22,252 | | Louvres | 6,100 | 4,288 |
+| Red telephone | 4,900 | 5,382 | | Room and tracks | 19,000 | 7,681 |
+
+- **The chairs' figure in the brief was wrong:** the brief's own drawing gives 52,323 too. The knob units, jack boxes and voice panels lost their letters before the count.
+- The rest differs by what counts as whose: the brief went by things that touch, the cut goes by boxes. One chair and the sink are kept as seen from all round.
+
+### What the cut taught
+
+- **A box read off to a centimetre, asked of whole triangles, misses the thing by 2 mm.** The sign on the screen and half of the aerial photo stayed that way. Ask for the piece, or give the box 2 cm, and look at the place.
+- **"Plain" is a property of a sheet, not of a triangle.** A triangle on the carpet, on granite or on a paper can lie on seven spots of nearly one colour; it then got a paint of its own, and floor and desks came out as patchwork. `TILED` and `DRAWN_OVER` name the pictures that a surface carries whole.
+- **What hangs in the windows is more than the named bars.** Flat strips of the shades and a half drawn one on bearing 245 hung there too. One rule takes them all: longer than 1 m, whole beyond a 4.0, begun over Z 0.86.
+- **Two things that overlap in the plan need a border of their own.** The red telephone's box took the other one's receiver. Both desk telephones have the same pieces, which showed what belonged to which.
+- **There are three pairs of binoculars, not four,** by pieces of equal size and area.
+
+### The room
+
+- **The shelf, the ceiling and the lining's back close the room.** `LINING` in `cab.py` holds for each of his eight sides how far out a new upright face stands, 4 mm or so behind his own front. One ring of these faces runs down to the stair's floor, with a cap under the shelf and a strip under his ledge. It closes the slits on bearings 80.5, 125.5 and 170.5 and the one along the top of his lining on 308 to 349 without a piece for each.
+- **The three uprights are new boxes,** from `UPRIGHTS`. His were loose strips, and those on 204 and 304 were cut open at the plane where his walls end, which shows from outside. The column is his.
+- **Built here besides:** chairs, microwave, fire alarm, the 28 pulls of the 14 louvred panels, plates, sheet and case round the sink. The radio has flat discs for speakers. All else that is finished is his, cut to the budget in `CUT_TO`.
+- **`GREYS` gives his greys our paints by their lightness,** since the cut reads many greys that differ by a few counts out of his pictures. `PAINT_OF` names the exceptions.
+- **`--tower` names the tower for stills and gates 23 and 25.** It has to lie in the folder of `--out` to reach the builder.
+
+### The devices
+
+- **Every device is built from a table in `cab.py`:** its places, then its shape in its own axes, right, forward and up, measured on DN's file. One function builds each kind. A device that moves is moved in its table, and gates and stills follow.
+- **`MONITORS` and `UNLIT` hold the 27 monitors and the three dark screens.** `HOUSINGS` has nine flat housings, `SHAPE_OF` and `GROUP_OF` say which of them a screen has and which row of the budget it counts in, `PALER` which are dark grey and not black.
+- **What holds a device:** `bar_behind` runs a level bar from inside its back to the lining or the column, as far as a ray says; `stand_under` puts a neck on a plate on the desk or ledge under it, for the rows of `STANDS`; the two screens of `SLIM_ONES` hang on a slim bar that ends in a plate on the column; `POLES` are the four poles with an arm on the column's base and beside the copier. `pegs` joins what is still loose, all groups but the chairs, and prints where.
+- **`sort_room` puts right what the cut's boxes took:** `FURNITURE` names desks, trays, brackets and pulls that lie in the box of a device and belong to the room, `NOT_ROOM` and `STAMPS` the devices that lie in the room. A place that no longer matches stops the build.
+- **Shared builders:** lamps, radar keyboards without their tray, white keyboards, the frame of every screen, small screens, monitors.
+- **Written here, because `common/` was closed:** the flat housings, bars and stands, voice panels, knob units, jack boxes, surface keyboards with their pads, printers, copier, clipboard, and `lamp`, which turns the rim of the shared lamp round.
+- **`RESERVE` gives the room 600 triangles,** of which it uses 52, for the desks and trays that the brief had counted with the devices on them.
+- **`FLAT_THINGS`** are left out when the room is shaded, or a desk gets a dark wedge from under each paper.
+
+### Pictures, paint and light
+
+- **Eighteen images, the brief's limit:** thirteen for the monitors, `screens`, `pictures`, carpet, granite (material `laminate`) and ceiling. All are drawn in `cab.py` but the photo of the surface keyboard, DN's picture 23.
+- **`RUNWAY_ENDS` is the one table of the runways,** for gate 23 and for every map. `field_on` turns metres into pixels from where the tower stands on a map, how many metres that is across and which bearing is up, and takes the shape of the screen, so the runways keep their bearings though the pictures are square. `TERMINALS` is read off the ground plans of our own models; the bay and the taxiways are a scheme.
+- **`PICTURE_OF` gives the two lights screens their own pictures,** runways on 178 and taxiways on 153. `picture_of` in `common/` goes by the last word of a monitor's name, so `pictures_for` hands each of the two its own image under that word.
+- **A paper shows as much of the plan as has its own shape** (`plan_over`). The plan has wide edges and no frame for that.
+- **`WHITE`, `#A9AAA8`, is the lightest paint.** `CREAM` is `#AAA18F`, no other of DN's paints passes L\* 69, and none with a colour 58.
+- **The keyboard's photo is calmed as Los Angeles' are:** C\* at most 34, light parts drawn together under L\* 78.
+- **The windows of both telephones stay dark and plain,** since `screens` has no place left for them.
+- **`cab_paints.json`** holds the paints for gate 14, written with each build.
+
+L\* is measured in the app, [below](#seen-in-the-app). Blender's stills had the ceiling at 22 where the app has 18, and the shelf at 21 where it had 27.
+
+### Installing it
+
+- **`tower.py --no-build --install` first, then `cab.py --no-build --install`,** each on the GLB that was measured. The tower's script gives the camera, the cab's the version and the authors.
+- **The cab's entry stands on the tower's own position,** and the GLB holds the cab 5.6 m from its origin: `CAB_FROM_TOWER` in `cab.py`, worked out from `TOWER_OFF` and both bearings. `make` moves the finished cab by it, `read` takes it back, so every gate and table goes on in cab coordinates, and `on_our_axis` does the same for the stills.
+- **Gate 26 asks for the entry on the tower's position.** With the entry on the cab's axis it is 5.6 m off and fails.
+- **What the move does to the app:** the test whether the camera is inside goes by the loaded model's bounding sphere, which moves with the triangles, and light and rain do not ask for the origin. Only in a copy of this package of one's own does the Reposition tool turn the cab about the tower's middle.
+
+### Seen in the app
+
+- **The eye stands 63.000 m over the tower's origin, the cab 61.430, with flattening on and off:** ground at -29.360 and -29.325 m on the ellipsoid. A point's `heightM` in a stills plan is 32.07 plus its Z with flattening on.
+- **An origin on the cab's own axis lets the cab sink.** The app set it on the ground 5.6 m from the tower's. With flattening off that is 0.14 m lower: the shelf lay 0.12 m under the glass foot, and the joints ended in the air. With flattening on it was 4 mm, which nobody sees. Look at a cab with flattening off before it is called done.
+- **All four runways are free along their length but for the joints.** The threshold of 10R painted on the ground lies 3 degrees left of where `runways.csv` has it; it is free too, and the joint on 328 stands between the two.
+- **A turn round shows the column whole,** nothing of it is cut off by the camera, and from outside sill and head are tight on 20, 110, 200 and 290. The cab changes no pixel of the ground, with "Aircraft Shadows Only" on and off.
+- **Rows of dots along a desk's edge and between the slats of the lining are hidden faces** whose edge ends in a visible one. A section through the model at the spot names them. `without_hidden` in `cab.py` asks for each triangle of the room, the louvres and the copier whether anybody sees one of the spots on it from the room or through the glass, and drops 3,608 that nobody does.
+- **A ray from behind may miss the front of a double face.** DN stores most faces once for each side in one plane; a ray that meets the back first steps past both, and what lies behind a closed front counts as seen. `covers` asks a second time with each face moved 0.02 mm the way it looks. That opens hair cracks at the edges, so a face stays only when both answers say it is seen.
+- **A dashed line across a desk is the wall between two boards** under one level top, glimpsed only from under the desk. `joint_walls` finds these, and they stay only where the controller sees them.
+- **A black dash on a desk may be a block that pokes through it.** The desk by the red telephone is 3 mm lower over the front of the jack box's block than over its middle, where the block took its height. `least_over` takes the lowest place over its corners.
+- **Look from outside only over the shelf** when asking that. A ring of eyes 1.2 m up looked in through the place of our tower's wall and kept the undersides of the slats.
+- **No rain or snow shows inside our glass:** 14 wet stills on bearings 70 to 285, in heavy rain and moderate snow, are clean. The app's dry circle has a radius of 7 m and stands round the middle of the cab that is drawn.
+- **Three paints came from a first look in the app.** The shelf in `#3F4245` had 26 to 27 on the north and east side; lining and uprights in shade had 8.2 and 7.4 in `#34373A` and `#2C2F32`.
+- **The ledge's edge and the louvres' lower rims are plain paint, `#7C7F82`.** As `cab_metal`, roughness 0.45, the edge glares at L\* 90 to 94 toward the noon sun, over every screen. `halved` must leave it whole: split for the shading, its top shows hair joints.
+- **In low sun, 16:15 in late December, nothing in the room passes L\* 80** on bearings 190 and 280 but a glint of a dozen pixels on a chair's foot ring, 88.
+- **The red is `#A5292B`,** as DN's cab has it: telephone, jack plates, strip holders and alarm. It is the exception to the limit of C\* 40 that holds for every other colour.
+- **The clock's post on 085 and the block of the strip printer on 179** stay: they hide nothing outside.
+- **The white crown posts** show over the screens on 353 and behind the coffee machine as short pale stumps, L\* near the terminal roofs behind them; they do not lead.
+
+Medians of patches at 12:00 and 22:00 in late December under a clear sky, night darkening at 0.7 and off:
+
+| Surface | Noon, L\* | Asked | Night, L\* | Asked | Darkening off |
+|---|---|---|---|---|---|
+| Desk tops | 35 to 39 | 28 to 46 | 4.8 to 5.2 | 4 to 13 | 6.9 to 7.0 |
+| Consoles, lining, column, uprights | 9.1 to 15.7 | 9 to 24 | 2.0 to 2.3 | 1 to 5 | 2.3 to 2.8 |
+| Shelf | 22 to 25 on the north and east side; 33 to 50 on bearings 145 to 225, C\* 3 to 5 | 18 to 52 | 3.1 | 1 to 5 | 3.7 |
+| The ledge's edge; the louvres' lower rims | 41 to 51; 42 | under 60, 8 over the lining | 6.6 | no range | not measured |
+| Carpet | 13 to 15 | 12 to 26 | 3.2 | 2 to 8 | 3.8 |
+| Stair walls | 12 to 13 | 9 to 24 | not measured | 1 to 5 | not measured |
+| Ceiling | 18; the closing strip 36 | 8 to 22 | 2.0; 4.9 | 2 to 8 | 2.6; 12.9 |
+| Lightest part of a screen | 68 | 60 to 70 | 66 | 60 to 70 | 66 |
+| Copier; wind shear box | 47; 46 | no row | not measured; 14 | no row | not measured |
+| Papers; the time stamp's white | 62; 67 | no row | 16; 17 | no row | 22; 24 |
+| Reds | 24 to 33, C\* 34 to 54 | no row | 8 to 10, C\* 25 to 31 | no row | 10 to 13 |
+
+- **The shelf's south side is a sheen of the sun,** as San Jose's sill and Sacramento's counter have it: C\* falls to 3, and the darker paint took 2 L\* off it where it took 4 off the north side.
+- **Desk tops are over 20 L\* lighter than the consoles,** and the apron with 51 is over 35 lighter.
+- **The cab costs no frame time one can notice.** On this PC alone, uncapped, 1920 by 1080, still 1, two rounds of 600 frames: median 16.7 and 16.6 ms, 95th percentile 18.6 and 18.5, against Oakland's 16.7 and 16.6, 18.7 and 18.4. The display's 60 Hz hold both, so read the work inside a frame: 3.5 and 2.4 ms against 4.1 and 2.7, and 0.73 ms of the graphics card against 0.65 and 0.71. Hiding the cab takes away 34 draws and 0.08 ms.
+
+### What the room taught
+
+- **Ask for holes from many places, with the glass as a wall.** Drawing the cab with a closed glass and counting the pixels that show nothing found slits in four places; from the eye alone only two showed. Looking straight down in the plan found the rest: at the corners one saw our own crown deck, which lies higher than the stair's floor.
+- **Close a slit all round, not where it was seen.** The lining's sides stand unequally far from the axis, by up to 8 cm; a ring that follows each side meets itself in every corner.
+- **Hold two equal chairs against each other point by point.** The brief had the third one turned by 46 degrees and the second one 6 cm off; three of the four stand exactly alike, and the second is turned by 38.5 degrees.
+- **A chair turns about its post, not about its foot ring,** whose middle lies 27 mm beside it.
+- **A thing sunk into a counter may lie in the counter's own plane.** The sink's lip did, and showed in patches. It stands 2 mm higher now.
+- **Look past the counter from outside.** Its fronts have no back, and from bearing 290 one saw the bowl hang in the air. A case round it closes that.
+- **Splitting long edges costs most on narrow strips.** The slats of the lining took 6,000 triangles that shade nothing. `LONG_FROM` leaves faces under 0.06 square metres alone.
+- **Pale hairs along the edges of uprights and parapets are an effect of Blender's stills,** which move each face off its sheet by a tenth of a millimetre. Look at them again in the app. Those round the column's base were real, see [below](#what-painting-taught-san-francisco).
+
+### What rebuilding the devices taught
+
+- **Dump a device in its own axes, face by face,** with the size, paint and depth of each plane, and draw it from half a metre beside that. Both together gave every shape here without a second look at the source.
+- **A box takes what lies in it.** The boxes of keyboards, papers and small devices held three desks, three trays, a shelf, four brackets and two pulls, and the third clock, a time stamp and the foot of a plan had stayed with the room. Look for a thing that is missing by its paint in all groups.
+- **A device in the paint of the wall hides.** A third dark screen, on bearing 166, had stayed with the room and got the lining's paint. No gate and no still showed it; a list of the room's loose pieces with their sizes did.
+- **A piece found by the middle of its box can be the wrong one.** One key of the old white keyboard has its middle 1 cm beside that of the shelf under it. The peg that then joined it showed the mistake: look where the pegs land.
+- **A paper may be the desk.** Some of DN's papers fill a hole of their own shape. Those keep the desk's paint and get the new sheet over them; dropped, they left holes.
+- **Two sheets more than 2 mm apart get a peg.** Papers 2.4 mm over their desk each had a white one that stuck out. The sheets lie 1.0 to 1.8 mm over it.
+- **A bar behind a screen starts low.** At the height of the screen's middle it would run over the shelf into the glass; 0.14 m lower it meets the lining.
+- **A clock that hung in the air stands on nothing DN built.** One got a post, one a short bar to the panel behind it. The strip printer on bearing 179 stands beside its desk, on a block of its own.
+- **The rim round the lens of the shared lamp looks the wrong way,** in every cab: `Parts.loft` turns a face away from the middle of its two rings, and for a level ring between two at the same height that says nothing. One looks through a ring 6 mm wide into the lamp.
+- **DN's trays have walls of one side.** From above one saw through them; `tray_walls` gives them the other.
+- **A name written twice takes the second value,** as at San Jose: `SPEAKER` was the radio's and the knob units'. A short script that lists doubled and unused names takes a second.
+
+### What painting taught (San Francisco)
+
+- **A pale hair may be a hole.** The slats round the column's base leave level slits, and from desk height one saw the far windows through them as white dashes. They had been taken for an effect of the stills. A bundle of fine rays through the spot named what was met; `build_base_back` closes all four sides with eight triangles, and more pegs than that fell away.
+- **The cut keeps what is seen from standing height.** Its lowest eye is 1.07 m over the carpet, so an underside that only shows from lower down is gone. Look from half a metre at things that hang under a desk.
+- **A square picture on a wide screen turns the runways.** On the lights screens, 1.8 times as wide as high, they would lie up to 16 degrees off. Give the shape of the screen to whatever draws a map, the shared `draw_lights` included: its runways go in stretched the other way.
+- **Taxiways that cross a pair of runways go square across it.** Joined at equal parts of two sides of unequal length they lean, and it looks like a mistake.
+- **Coarse granite shows pale bits that plain paint had hidden.** Two corners and two strips of the desks kept a pale paint of DN's. A list of all small pale faces at the height of the desks named them, and `SCRAPS` gives them the granite.
+- **A name in the script may be taken.** A second `PICTURED` was replaced further down by the older one, and the gate of the shading found no corner to ask. The short script that lists doubled names finds it before the build.
+- **What fills a painted-over plate should be the case round about,** with a side and a face for each key laid there. In one dark paint it looks like a hole.
+- **Patches of rain with noise at 0.20 are whole;** at 0.32 they are full of holes.
+
+### Proving the gates
+
+`cab.py --one-bright-pixel` makes one pixel of `screens` one count too light: gate 12 fails, no other. `cab_cut.py --also-open 99` opens one picture more, never 88 or 119: gate 15 fails, no other.
+
+`cab.py --no-build --joint-before-a-threshold` adds a joint on bearing 328.5 from the eye: gate 25 fails for 10R. The entry on the cab's own axis: gate 26 fails.
+
+`cab.py --share-a-monitor-material`: gate 11 fails, and with it a row each of gates 12 and 16. `cab.py --leave-out-a-lamp`: gate 13 finds one lamp too few. `cab.py --leave-out-shelf-side` leaves out the side of the shelf before the eye: gate 6 fails. `cab_cut.py --leave-out-swap`, then `cab.py --cut-chairs`: gate 5 fails. The chairs of such a cut cannot be rounded, so they stay as they are. Use another `--out` for each, with `cab-names.txt` and the tower in it, and `--draft`.
 
 ## International Terminal
 

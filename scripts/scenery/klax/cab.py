@@ -65,6 +65,7 @@ from common.cab_gates import (
     Openings,
     Probe,
     Room,
+    Runway,
     Stage,
     before_the_eye,
     close,
@@ -76,6 +77,7 @@ from common.cab_gates import (
     gate_monitors,
     gate_pictures,
     gate_place,
+    gate_runways,
     gate_shading,
     gate_sight,
     gate_size,
@@ -157,7 +159,7 @@ EYE = 1.76  # 78.86 m above the ground (C)
 CARPET_HEIGHT = 77.10  # above the tower's ground (C)
 # Bearings of the middles of our tower's sides, long and short in turn, and how much farther from the axis than the first each stands (T).
 SIDES, FARTHER = tuple((83.3 + 45 * k) % 360 for k in range(8)), (0.0, 0.79) * 4
-FRAME = Frame(AXIS, EYE, CARPET_HEIGHT, SIDES, FARTHER)
+FRAME = Frame(AXIS, (0, 0, EYE), CARPET_HEIGHT, SIDES, FARTHER)
 
 # ================================================================ our tower round it (T)
 GLASS = Glass(foot=(0.55, 4.97), lean=0.267, head=3.10)
@@ -195,7 +197,9 @@ ENTRY = {
 MOD = Mod(REPO / "scenery" / "KLAX", "KLAX", ENTRY, VERSION, OTHERS_VERSION, AUTHOR, camera_height=74.9)
 
 # ================================================================ what the eye sees (brief, gates 5 to 8 and 10)
-OPENINGS = Openings(down=14.0, down_beside=24.0, free=(0.0, 9.6), up=14.8, lowest=2.75)
+OPENINGS = Openings(
+    down=14.0, down_beside=24.0, free=(0.0, 9.6), up=14.8, lowest=2.75, beside=((1.5, 0), (-1.5, 0), (0, 1.5), (0, -1.5)), bearings=((0, 359),)
+)
 VIEW_FREE, VIEW_BARRED = (-2.0, 0.0), ((74, 101), (280, 290))  # and between these angles, but for the stacked screens and the coffee machine
 LONG_SIGHT, SHORT_SIGHT = (0, 2, 6), (1, 7)  # sides with a desk along the window, by their number in SIDES
 LONG_FREE, SHORT_FREE = 10.6, 9.1  # how far down one sees over it, degrees
@@ -1012,15 +1016,6 @@ GROUP_OF = {  # the group of each kind of monitor
 
 
 # ================================================================ the runways (brief, "What the controller sees")
-@dataclass(frozen=True)
-class Runway:
-    """The middle line of a runway as seen from the tower."""
-
-    ends: tuple  # bearing and metres of each
-    hidden: int  # points of it that the cab may hide, one every RUNWAY_STEP metres
-    clear: float  # within so many metres of its second end it may hide none
-
-
 RUNWAYS = {
     "06L/24R": Runway(((282.7, 2576), (10.6, 914)), 0, 0.0),
     "06R/24L": Runway(((275.9, 2898), (13.7, 708)), 32, 0.0),
@@ -2506,28 +2501,9 @@ def gate_second_monitor(report, probe):
         report.at_most(f"11 rays from the eye to {name} that meet something else first", before_the_eye(probe, FRAME, MONITORS, name), 0)
 
 
-def gate_runways(report, probe, frame, runways, step):
-    """How much of each runway's middle line the cab hides from the eye, asked at points on level ground about step metres apart.
-
-    runways holds by name a Runway: its two ends, how many points may be hidden, and within how many metres of its second end none may be.
-    """
-    eye = np.array([0.0, 0.0, frame.eye])
-    for name, runway in runways.items():
-        one, two = (metres * ray(frame, bearing, 0) - [0, 0, frame.carpet] for bearing, metres in runway.ends)
-        long = np.linalg.norm(two - one)
-        points = [one + (two - one) * part for part in np.linspace(0, 1, int(long // step))]
-        hidden = [p for p in points if probe.hit(eye, p - eye, 20.0)]
-        report.at_most(f"23 {name}: points of {len(points)} that the cab hides", len(hidden), runway.hidden)
-        near = sum(np.linalg.norm(p - two) <= runway.clear for p in hidden)
-        if runway.clear:
-            report.at_most(f"23 {name}: of them within {runway.clear:.0f} m of the end on bearing {runway.ends[1][0]}", near, 0)
-        bearings = sorted(round((frame.axis - math.degrees(math.atan2(p[1], p[0]))) % 360, 1) for p in hidden)
-        report.note(f"23 {name}: bearings of the hidden points", bearings)
-
-
 def gate_threshold(report, probe, frame):
     """What the cab hides of the first metres of runway 24L: both edges and the middle, asked every 10 m from the threshold on."""
-    eye = np.array([0.0, 0.0, frame.eye])
+    eye = np.array([0.0, 0.0, frame.eye[2]])
     other, end = (metres * ray(frame, bearing, 0) - [0, 0, frame.carpet] for bearing, metres in RUNWAYS["06R/24L"].ends)
     on = normalised(other - end)
     sides = [k * THRESHOLD_WIDE / 2 * np.cross(on, (0, 0, 1)) for k in (-1, 0, 1)]
@@ -2584,7 +2560,7 @@ def measure_cab(path, out, tower):
     gate_things(report, model, things(Desks(room.corners)))
     gate_light(report, model, tuple(MONITORS))
     gate_shading(report, model, paints, PICTURED)
-    gate_pictures(report, np.load(out / "cab-photos.npz"), READ)
+    gate_pictures(report, np.load(out / "cab-photos.npz"), READ, ())
     gate_runways(report, probe, FRAME, RUNWAYS, RUNWAY_STEP)
     gate_threshold(report, probe, FRAME)
     gate_roof(report, tower)

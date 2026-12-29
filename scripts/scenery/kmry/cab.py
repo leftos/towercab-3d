@@ -154,7 +154,7 @@ CARPET_HEIGHT = 16.34  # above the tower's ground (C)
 TOWER_AXIS, TOWER_OFF = 112.6, 0.85  # bearing of the tower model's own +X, and how far along its own +Y the cab's axis stands from its origin (T)
 # Bearings of the middles of our tower's sides, long and short in turn, and how much farther from the axis than the first each stands (T).
 SIDES, FARTHER = tuple(22.6 + 45 * k for k in range(8)), (0.0, 0.35) * 4
-FRAME = Frame(AXIS, EYE, CARPET_HEIGHT, SIDES, FARTHER)
+FRAME = Frame(AXIS, (0, 0, EYE), CARPET_HEIGHT, SIDES, FARTHER)
 
 # ================================================================ our tower round it (T)
 GLASS = Glass(foot=(1.16, 3.30), lean=0.256, head=3.31)
@@ -193,7 +193,9 @@ ENTRY = {
 MOD = Mod(REPO / "scenery" / "KMRY", "KMRY", ENTRY, VERSION, OTHERS_VERSION, AUTHOR, camera_height=-7.4)
 
 # ================================================================ what the eye sees (brief, gates 5 to 8, 10 and 21)
-OPENINGS = Openings(down=10.2, down_beside=20.0, free=(-4.0, 17.6), up=22.2, lowest=2.85)
+OPENINGS = Openings(
+    down=10.2, down_beside=20.0, free=(-4.0, 17.6), up=22.2, lowest=2.85, beside=((1.5, 0), (-1.5, 0), (0, 1.5), (0, -1.5)), bearings=((0, 359),)
+)
 FIELD, FIELD_FREE = (296, 236), (-8.4, -4.0)  # on these bearings, through north, nothing stands over the first angle either
 LONG_BARE, SHORT_BARE = (0, 2, 4), (1, 3)  # sides over whose middle one sees down to the sill, by their number in SIDES
 LONG_FREE, SHORT_FREE = 10.0, 9.1  # how far down there, degrees
@@ -1573,7 +1575,7 @@ def measure_cab(path, out):
     gate_things(report, model, things())
     gate_light(report, model, tuple(MONITORS))
     gate_shading(report, model, paints, PICTURED)
-    gate_pictures(report, np.load(out / "cab-photos.npz"), READ)
+    gate_pictures(report, np.load(out / "cab-photos.npz"), READ, ())
     here = Path(__file__).resolve()
     files = (here, here.with_name("cab_cut.py"), REPO / "scenery" / "KMRY" / "manifest.json")
     gate_words(report, model, {*MATERIALS, *MONITORS, *SCREEN_PICTURES}, out / NAMES, files)

@@ -145,7 +145,14 @@ MASTERS = {"chairs": 1}  # which of the equal things is cut; cab.py places it wh
 
 # ================================================================ where somebody looks from (brief, "Cutting")
 LOOKOUT = Lookout(
-    eye=1.76, grid=(-3.0, -1.5, 0.0, 1.5, 3.0), reach=3.4, levels=(1.16, 1.76, 2.46), out=40.0, over=(-15.0, 12.0, 40.0), wide=16.0
+    eye=(0.0, 0.0, 1.76),
+    grid=(-3.0, -1.5, 0.0, 1.5, 3.0),
+    reach=3.4,
+    levels=(1.16, 1.76, 2.46),
+    out=40.0,
+    over=(-15.0, 12.0, 40.0),
+    wide=16.0,
+    left_out=(),
 )
 # Height and half width of our opaque walls' feet and heads, under the glass and over it (T).
 WALLS = ((-2.0, 4.39), (0.79, 4.39), (3.32, 5.30), (3.70, 5.30))

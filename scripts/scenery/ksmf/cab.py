@@ -163,7 +163,7 @@ CARPET_HEIGHT = 38.46  # above the tower's ground (C)
 TOWER_AXIS = 46.0  # bearing of the tower model's own +X (T)
 # Bearings of the middles of our tower's five sides, and how much farther from the axis than the first each stands (T).
 SIDES, FARTHER = (28, 100, 172, 244, 316), (0.0,) * 5
-FRAME = Frame(AXIS, EYE, CARPET_HEIGHT, SIDES, FARTHER)
+FRAME = Frame(AXIS, (0, 0, EYE), CARPET_HEIGHT, SIDES, FARTHER)
 
 # ================================================================ our tower round it (T)
 GLASS = Glass(foot=(1.09, 3.70), lean=0.28, head=3.34)
@@ -199,7 +199,9 @@ ENTRY = {
 MOD = Mod(REPO / "scenery" / "KSMF", "KSMF", ENTRY, VERSION, OTHERS_VERSION, AUTHOR, camera_height=39.0)
 
 # ================================================================ what the eye sees (brief, gates 5 to 8 and 10)
-OPENINGS = Openings(down=10.4, down_beside=20.0, free=(-7.9, 16.2), up=20.3, lowest=2.85)
+OPENINGS = Openings(
+    down=10.4, down_beside=20.0, free=(-7.9, 16.2), up=20.3, lowest=2.85, beside=((1.5, 0), (-1.5, 0), (0, 1.5), (0, -1.5)), bearings=((0, 359),)
+)
 SIGHT = 10.0  # how far down the controller sees over the sill in the middle of every side, degrees (W)
 FRONT_316 = 2.791  # metres from the axis to the fronts under the desk on bearing 316 (D)
 
@@ -2251,7 +2253,7 @@ def measure_cab(path, out, tower):
     gate_things(report, model, things())
     gate_light(report, model, tuple(MONITORS))
     gate_shading(report, model, paints, PICTURED)
-    gate_pictures(report, np.load(out / "cab-photos.npz"), READ)
+    gate_pictures(report, np.load(out / "cab-photos.npz"), READ, ())
     here = Path(__file__).resolve()
     files = (here, here.with_name("cab_cut.py"), REPO / "scenery" / "KSMF" / "manifest.json")
     gate_words(report, model, {*MATERIALS, *MONITORS, *SCREEN_PICTURES}, out / NAMES, files)

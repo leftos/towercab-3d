@@ -334,12 +334,15 @@ def draw_desk(size):
 def draw_screens(wind, size, places, digits):
     """The sheet of the small screens: voice panel, the author's wind display, clock, digits and the printer's window, those that have a place.
 
-    places holds for each its left, top, width and height in pixels, digits what the red digits of the landing-system panel say.
+    wind is the wind display as rows of 8-bit pixels, or None for a cab that has no place for it. places holds for each its left, top, width and
+    height in pixels, digits what the red digits of the landing-system panel say.
     """
     made = Sheet(size, size, "#050606")
     if "voice" in places:
         draw_voice(made, places["voice"])
     if "wind" in places:
+        if wind is None:
+            raise ValueError("the sheet has a place for a wind display, and no picture of one was given")
         left, top, wide, high = places["wind"]
         made.paste(left, top, wind / 255 * textures.rgb(LIGHTEST))
     for name, words, *most in (("clock", "12:00:00", 27, 0.72), ("digits", digits, 54, 1.1)):

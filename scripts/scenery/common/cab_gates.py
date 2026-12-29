@@ -15,8 +15,8 @@ from pathlib import Path
 import bpy
 import numpy as np
 
-from common import manifest, measure, textures, views
-from common.cab_parts import SHADE_LEAST, Frame, half_widths, ray
+from common import glb, manifest, measure, textures, views
+from common.cab_parts import SHADE_LEAST, Frame, half_widths, ray, shared_parts
 from common.cab_screens import BEFORE, LIGHTEST, monitor_place
 from common.mesh import normalised
 
@@ -26,6 +26,9 @@ COUNTS = (
     *("none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"),
     *("eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"),
 )
+
+OUR_TOWER = 20.0  # metres from the eye within which cab and tower stand
+JOINT_NEAR = 0.03  # metres a joint between two panes lies from the glass at most
 
 TOWER_KEYS = ("removes", "cameraPosition")  # what of the manifest itself a tower's script gives
 ALL_ORDERS = 5  # models of which every order of installing is tried
@@ -73,10 +76,21 @@ class Openings:
     """Between which angles from the eye the cab is closed and where it is free. Degrees."""
 
     down: float  # closed from here down
-    down_beside: float  # and so from 1.5 m beside the eye
+    down_beside: float  # and so from the places beside the eye
     free: tuple  # from the lowest to the highest ray that meets nothing
     up: float  # closed from here up
     lowest: float  # metres: what is met upward is no lower
+    beside: tuple  # X and Y of the places beside the eye, at its height, from which nothing may be open downward either
+    bearings: tuple  # the first and the last whole bearing of each part of the turn that is free outward
+
+
+@dataclass(frozen=True)
+class Runway:
+    """The middle line of a runway as seen from the tower."""
+
+    ends: tuple  # bearing and metres from the tower's axis of each
+    hidden: int  # points of it that may be hidden
+    clear: float  # within so many metres of its second end none may be
 
 
 @dataclass(frozen=True)
@@ -181,14 +195,15 @@ def gate_winding(report, probe, rays):
 
 def gate_closed(report, probe, frame, openings):
     """Nothing is open downward or upward, and nothing stands in the view outward."""
-    eye = (0, 0, frame.eye)
+    eye = frame.eye
     ways = open_ways(probe, frame, eye, -np.arange(openings.down, 89.3, 1.0))
-    for x, y in ((1.5, 0), (-1.5, 0), (0, 1.5), (0, -1.5)):
-        ways += [(x, y, *w) for w in open_ways(probe, frame, (x, y, frame.eye), -np.arange(openings.down_beside, 90.0, 1.0))]
+    for x, y in openings.beside:
+        ways += [(x, y, *w) for w in open_ways(probe, frame, (x, y, eye[2]), -np.arange(openings.down_beside, 90.0, 1.0))]
     report.at_most("6 closed downward: rays that leave the cab", len(ways), 0)
     if ways:
         report.note("6 where, first forty", ways[:40])
-    met = [(b, float(u)) for b in range(360) for u in np.arange(*openings.free, 0.5) if probe.hit(eye, ray(frame, b, u))]
+    bearings = [b for first, last in openings.bearings for b in range(first, last + 1)]
+    met = [(b, float(u)) for b in bearings for u in np.arange(*openings.free, 0.5) if probe.hit(eye, ray(frame, b, u))]
     report.at_most("7 free outward: rays that meet the cab", len(met), 0)
     if met:
         report.note("7 where, first forty", met[:40])
@@ -225,13 +240,14 @@ def gate_place(report, model, frame, glass, room):
 
 
 def gate_sight(report, probe, frame, sides, lowest):
-    """How far down the controller sees over the sill in the middle of sides without furniture. lowest is how far it should be, in degrees.
+    """How far down the controller sees over the sill on bearings without furniture. lowest is how far it should be, in degrees.
 
-    sides are their numbers in the frame, all of the same distance from the axis.
+    sides are the numbers in the frame of the sides whose bearings are asked, from the eye. They share one angle: from an eye on the axis they
+    stand equally far out, and one beside the axis asks for each side alone.
     """
     for k in sides:
         b, down = frame.sides[k], 5.0
-        while down < 20 and probe.hit((0, 0, frame.eye), ray(frame, b, -down)) is None:
+        while down < 20 and probe.hit(frame.eye, ray(frame, b, -down)) is None:
             down += 0.01
         report.near(f"10 lowest free ray on bearing {b:.0f}, degrees down", down - 0.01, lowest, 0.15)
 
@@ -276,10 +292,10 @@ def gate_monitors(report, probe, frame, monitors, first):
 def before_the_eye(probe, frame, monitors, name):
     """How many of the rays from the eye to places all over a monitor meet something before it. None when it looks away."""
     place, (wide, high) = monitor_place(frame, monitors, name), monitors[name][1]
-    if place.own((0, 0, frame.eye))[1] <= 0:
+    if place.own(frame.eye)[1] <= 0:
         return None
     parts = np.linspace(-0.495, 0.495, 15)
-    met = [probe.hit((0, 0, frame.eye), place.world((x * wide, BEFORE, z * high)) - (0, 0, frame.eye)) for x in parts for z in parts]
+    met = [probe.hit(frame.eye, place.world((x * wide, BEFORE, z * high)) - frame.eye) for x in parts for z in parts]
     return sum(hit is None or hit[1] != name for hit in met)
 
 
@@ -373,11 +389,95 @@ def gate_words(report, model, ours, names, files):
     report.note("16 names found in each", found)
 
 
-def gate_pictures(report, photos, wanted):
-    """The author's pictures that were opened, and those that were kept, are the wanted ones and no other."""
+def gate_pictures(report, photos, wanted, read):
+    """The author's pictures that were opened to be kept, and those that were kept, are the wanted ones and no other.
+
+    read are the numbers of those that were opened for the colour of their triangles alone, none for a cab whose paints have names.
+    """
     opened = sorted(int(n) for n in photos["opened"])
     report.near(f"15 pictures opened are the brief's list (opened {opened})", int(opened == list(wanted)), 1, 0)
-    report.near("15 pictures kept are the same", int(sorted(int(n) for n in photos if n != "opened") == list(wanted)), 1, 0)
+    report.near("15 pictures kept are the same", int(sorted(int(n) for n in photos if n not in ("opened", "read")) == list(wanted)), 1, 0)
+    colours = sorted(int(n) for n in photos["read"])
+    report.near(f"15 pictures read for their colour are the brief's list ({len(colours)} read)", int(colours == sorted(read)), 1, 0)
+    if colours != sorted(read):
+        report.note("15 read against the list: too many, missing", [sorted(set(colours) - set(read)), sorted(set(read) - set(colours))])
+
+
+# ================================================================ our tower from the eye
+def tower_in_cab(path, frame, axis, off):
+    """Our tower's GLB in cab coordinates.
+
+    axis is the bearing of the tower's own +X, and off how far along its own X and Y the cab's axis stands from its origin, in metres.
+    """
+    tower = glb.Glb(path)
+    turn = math.radians(frame.axis - axis)
+    ways = np.array([[math.cos(turn), math.sin(turn), 0], [-math.sin(turn), math.cos(turn), 0], [0, 0, 1]])
+    tower.corners = (tower.corners - [*off, frame.carpet]) @ ways
+    tower.normals = tower.normals @ ways
+    return tower
+
+
+def joints_of(tower, frame, glass, paint):
+    """The joints between our tower's panes, as one sees them from inside: foot and head of the middle line of each.
+
+    tower is its GLB in cab coordinates, and paint the material of the joints. They are the only faces of it that look inward, lie close inside
+    the glass and are taller than half of it.
+    """
+    corners = tower.corners[tower.material == tower.material_named(paint)]
+    (foot, wide), z = glass.foot, corners[..., 2]
+    gap = wide + glass.lean * (z - foot) - half_widths(frame, corners.reshape(-1, 3)).max(1).reshape(-1, 3)
+    near = ((np.abs(gap) < JOINT_NEAR) & (z > foot - JOINT_NEAR) & (z < glass.head + JOINT_NEAR)).all(1)
+    face = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    inward = (face[:, :2] * corners.mean(1)[:, :2]).sum(1) < 0
+    corners = corners[near & inward & (np.ptp(z, axis=1) > (glass.head - foot) / 2)]
+    if not len(corners):
+        return np.empty((0, 2, 3))
+    points, ids = np.unique(np.round(corners.reshape(-1, 3), 4), axis=0, return_inverse=True)
+    ids, middle = ids.reshape(-1, 3), (foot + glass.head) / 2
+    part, made = shared_parts(ids), []
+    for p in np.unique(part):
+        mine = points[np.unique(ids[part == p])]
+        made.append([mine[mine[:, 2] < middle].mean(0), mine[mine[:, 2] > middle].mean(0)])
+    return np.array(made)
+
+
+def ground_ends(frame, runway):
+    """The two ends of a runway's middle line on level ground, in cab coordinates."""
+    return [metres * ray(frame, bearing, 0) - [0, 0, frame.carpet] for bearing, metres in runway.ends]
+
+
+def gate_runways(report, probe, frame, runways, step):
+    """How much of each runway's middle line is hidden from the eye, asked at points on level ground about step metres apart.
+
+    runways holds by name a Runway. probe is that of the cab, or of what else stands within OUR_TOWER metres of the eye.
+    """
+    for name, runway in runways.items():
+        one, two = ground_ends(frame, runway)
+        long = np.linalg.norm(two - one)
+        points = [one + (two - one) * part for part in np.linspace(0, 1, int(long // step))]
+        hidden = [p for p in points if probe.hit(frame.eye, p - frame.eye, OUR_TOWER)]
+        report.at_most(f"23 {name}: points of {len(points)} that are hidden", len(hidden), runway.hidden)
+        near = sum(np.linalg.norm(p - two) <= runway.clear for p in hidden)
+        if runway.clear:
+            report.at_most(f"23 {name}: of them within {runway.clear:.0f} m of the end on bearing {runway.ends[1][0]}", near, 0)
+        x, y, _ = (np.array(hidden).reshape(-1, 3) - frame.eye).T
+        bearings = np.sort((frame.axis - np.degrees(np.arctan2(y, x))) % 360).round(1).tolist()
+        report.note(f"23 {name}: bearings of the hidden points from the eye", bearings)
+
+
+def gate_joints(report, joints, frame, runways, least):
+    """No joint between our panes covers a threshold: how many degrees each runway's end stands beside the middle of the nearest joint.
+
+    joints are those of joints_of.
+    """
+    foot, head = joints[:, 0] - frame.eye, joints[:, 1] - frame.eye
+    across = normalised(np.cross(foot, head))
+    for name, runway in runways.items():
+        for (bearing, _), end in zip(runway.ends, ground_ends(frame, runway), strict=True):
+            way = normalised(end - frame.eye)
+            before = (foot + head) @ way > 0
+            off = np.degrees(np.arcsin(np.abs(across[before] @ way))).min()
+            report.at_least(f"25 {name}, end on bearing {bearing}: degrees beside the nearest joint", off, least)
 
 
 # ================================================================ the mod folder
@@ -422,7 +522,7 @@ def install(path, report, mod, frame):
     report.near("17 the cab's entry is the brief's", int(whole["models"][1] == mod.entry), 1, 0)
     report.near(f"17 version {mod.version} and author", int((whole["version"], whole["author"]) == (mod.version, mod.author)), 1, 0)
     camera = whole["cameraPosition"]
-    report.near("17 the camera's height above the ground", camera["heightAboveGround"], frame.carpet + frame.eye, 1e-6)
+    report.near("17 the camera's height above the ground", camera["heightAboveGround"], frame.carpet + frame.eye[2], 1e-6)
     report.near("17 its height above the field, until the ground is known", camera["height"], mod.camera_height, 0)
     others = {name: found for name, found in after.items() if name != mod.entry["modelFile"]}
     report.at_most("17 other files that changed", len(set(others.items()) ^ {i for i in before.items() if i[0] != mod.entry["modelFile"]}), 0)
@@ -442,7 +542,7 @@ def write_images(model, out):
 
 def from_eye(frame):
     """A still from the controller's eye at noon."""
-    return {"eye": (0, 0, frame.eye), "light": (views.turn_of(180, frame.axis), 50)}
+    return {"eye": frame.eye, "light": (views.turn_of(180, frame.axis), 50)}
 
 
 def seen(frame, bearing, pitch, wide, size=(1600, 900), **more):

@@ -189,7 +189,16 @@ SINK_AXIS, SINK_RIM = (0.8055, 3.021), 0.757  # the bowl's middle where it stand
 SINK_DOWN = 0.3  # of the bowl only what looks down more steeply than this is its outside: the inner wall leans out a little in places (D)
 
 # ================================================================ where somebody looks from (brief, "Cutting")
-LOOKOUT = Lookout(eye=1.76, grid=(-2.0, -1.0, 0.0, 1.0, 2.0), reach=2.4, levels=(1.16, 1.76, 2.46), out=40.0, over=(-15.0, 12.0, 40.0), wide=16.0)
+LOOKOUT = Lookout(
+    eye=(0.0, 0.0, 1.76),
+    grid=(-2.0, -1.0, 0.0, 1.0, 2.0),
+    reach=2.4,
+    levels=(1.16, 1.76, 2.46),
+    out=40.0,
+    over=(-15.0, 12.0, 40.0),
+    wide=16.0,
+    left_out=(),
+)
 
 
 # ================================================================ the pictures that are kept (brief, "Pictures")

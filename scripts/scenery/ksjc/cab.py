@@ -158,7 +158,7 @@ CARPET_HEIGHT = 24.0  # above the tower's ground (C)
 TOWER_AXIS = 94.0  # bearing of the tower model's own +X (T)
 # Bearings of the middles of our tower's sides, long and short in turn, and how much farther from the axis than the first each stands (T).
 SIDES, FARTHER = tuple(range(4, 360, 45)), (0.0, 0.43) * 4
-FRAME = Frame(AXIS, EYE, CARPET_HEIGHT, SIDES, FARTHER)
+FRAME = Frame(AXIS, (0, 0, EYE), CARPET_HEIGHT, SIDES, FARTHER)
 
 # ================================================================ the mod folder (brief, "Place")
 VERSION, OTHERS_VERSION = "1.3.0", "1.2.0"  # with the cab, and what the newest of the other scripts gives
@@ -195,7 +195,9 @@ HANGER, HANGER_FOOT = 0.010, 3.585  # half as wide as one is (C), and its foot, 
 CORD, CORD_THICK, CORD_SIDES = (0.845, -2.70, 3.32), 0.010, 6  # of the light gun: its foot; up to the ceiling
 
 # ================================================================ what the eye sees (brief, gates 5 to 8 and 10)
-OPENINGS = Openings(down=12.4, down_beside=19.6, free=(-6.5, 17.6), up=20.4, lowest=2.90)
+OPENINGS = Openings(
+    down=12.4, down_beside=19.6, free=(-6.5, 17.6), up=20.4, lowest=2.90, beside=((1.5, 0), (-1.5, 0), (0, 1.5), (0, -1.5)), bearings=((0, 359),)
+)
 LONG_BARE, SHORT_BARE = (4, 6), (5,)  # sides without furniture in their middle, by their number in SIDES
 LONG_FREE, SHORT_FREE = 12.2, 11.0  # how far down one sees over the sill there, degrees
 CORNER_BARE, CORNER_FREE = 218.0, 10.8  # and on this bearing, beside the middle of a short side
@@ -1646,7 +1648,7 @@ def measure_cab(path, out):
     gate_microwave(report, model)
     gate_light(report, model, tuple(MONITORS))
     gate_shading(report, model, paints, PICTURED)
-    gate_pictures(report, np.load(out / "cab-photos.npz"), READ)
+    gate_pictures(report, np.load(out / "cab-photos.npz"), READ, ())
     here = Path(__file__).resolve()
     files = (here, here.with_name("cab_cut.py"), REPO / "scenery" / "KSJC" / "manifest.json")
     gate_words(report, model, {*MATERIALS, *MONITORS, *SCREEN_PICTURES}, out / NAMES, files)

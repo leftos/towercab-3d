@@ -267,27 +267,28 @@ At an airport with official scenery, the official buildings stay and your cab ta
 
 #### Exteriors alone
 
-The outside of buildings and no `"cab"`, as in `scenery/KSFO/manifest.json`, cut here to two of its models:
+The outside of buildings and no `"cab"`, as in `scenery/KRNO/manifest.json`, cut here to two of its models:
 
 ```json
 {
   "type": "scenery",
-  "name": "KSFO",
+  "name": "KRNO",
   "author": "TowerCab 3D",
-  "version": "1.1.0",
-  "airport": "KSFO",
+  "version": "1.0.0",
+  "airport": "KRNO",
   "models": [
     {
       "id": "tower",
       "role": "tower",
       "modelFile": "tower.glb",
-      "position": { "lat": 37.615903, "lon": -122.383819, "height": 0, "rotation": 118 },
-      "replaces": ["way/462265110", "way/554547693"]
+      "position": { "lat": 39.499343, "lon": -119.762855, "height": 0, "rotation": 89 },
+      "replaces": ["way/887026091", "way/887026092"]
     },
     {
-      "id": "international-terminal",
-      "modelFile": "international-terminal.glb",
-      "position": { "lat": 37.61555, "lon": -122.38925, "height": 0, "rotation": 162.8 }
+      "id": "grand-sierra",
+      "modelFile": "grand-sierra.glb",
+      "position": { "lat": 39.522728, "lon": -119.7795, "height": 0, "rotation": 82.5 },
+      "replaces": ["way/587088240"]
     }
   ]
 }
@@ -388,7 +389,7 @@ The app then reads the mod again at once, without a restart. If the mod's folder
 
 #### 1. Start from the example
 
-The KSFO scenery is a complete example to copy: <https://github.com/leftos/towercab-3d/tree/main/scenery/KSFO>. It holds `manifest.json` and two models, `tower.glb` and `international-terminal.glb` (the `card.webp` picture beside them is not needed). To get it without Git, download the repository with **Code** > **Download ZIP** and take the `scenery/KSFO` folder out of it.
+The KSFO scenery is a complete example to copy: <https://github.com/leftos/towercab-3d/tree/main/scenery/KSFO>. It holds `manifest.json`, the control tower in `tower.glb`, the room inside it in `cab.glb`, and a model for each landmark, such as `international-terminal.glb` (the `card.webp` picture beside them is not needed). To get it without Git, download the repository with **Code** > **Download ZIP** and take the `scenery/KSFO` folder out of it.
 
 Copy the folder into the `mods` folder under a name of your own, such as `mods/MySFO`, and change `name` and `author` in its manifest. Your own scenery replaces the official scenery for that airport as a whole: a building you leave out of your mod is not filled in from the official one.
 
