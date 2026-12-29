@@ -185,7 +185,7 @@ export function registerBroadcastCallbacks(
 }
 
 /**
- * Register the callback that sends source drops on to insets; null to send none. It is called with each batch of drops
+ * Register the callback that sends source drops on to insets and remote browsers; null to send none. It is called with each batch of drops
  * once, when the batch comes (`applySourceDrops`), also during a buffer replay. Insets register none.
  */
 export function registerDropBroadcastCallback(onDrops: DropBroadcastCallback | null): void {

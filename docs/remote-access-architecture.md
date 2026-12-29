@@ -325,11 +325,22 @@ pub struct ObservationData {
 pub enum ObservationMessage {
     Observations { data: Vec<ObservationData> },
     Removals { callsigns: Vec<String> },
+    SourceDrops { drops: Vec<SourceDropData>, sent_at: u64 },
     Subscriptions { facilities: Vec<String> },
     Init { session_facilities: Vec<String>, subscribed_facilities: Vec<String> },
     AirportSync { icao: Option<String>, realtraffic_active: bool },
 }
 ```
+
+### Source Drops
+
+A remote browser hears of a vNAS drop when it happens on the host, live or while the host watches a buffer replay. The return to live sends no drop again.
+
+The `source_drops` message is `{ drops: [{ callsign, source, seed, at }], sent_at }`, built from `SourceDropData`. `seed` is `null` or an observation in the unified format above.
+
+`toSourceDrops` in `useRemoteObservations.ts` moves each drop's time and its seed's receive time to the browser's clock, so that each keeps its age. The browser's `applySourceDrops` then strips, holds or removes the aircraft as the host does (`docs/architecture.md`, "vNAS drop hold"), and passes the drop on to its own insets.
+
+After a lost or overtaken message, the browser keeps preferring the last vNAS data until the preference for recent vNAS (`VNAS_PREFERENCE_THRESHOLD_MS`) ends.
 
 ### Data Flow
 
@@ -359,6 +370,10 @@ Host Frontend                  Rust Backend               Remote Client
       │                             │                          │
       │                             │───── removals ──────────>│
       │                             │  (disconnected aircraft) │
+      │                             │                          │
+      │ broadcast_source_drops() ──>│                          │
+      │ (Tauri command)            │───── source_drops ──────>│
+      │                             │  (ended sources, seeds)  │
       │                             │                          │
       │                             │<──── subscribe ──────────│
       │                             │  (facilityId: "JFK")     │
@@ -393,6 +408,10 @@ export function useRemoteObservations(): void {
 
         case 'removals':
           message.callsigns.forEach(removeAircraft)
+          break
+
+        case 'source_drops':
+          applySourceDrops(toSourceDrops(message, Date.now()))
           break
 
         case 'subscriptions':
@@ -758,6 +777,7 @@ The proxy validates that URLs are on an allowed list before forwarding.
 │  │  lib.rs                          server/                             │  │
 │  │  ├─ broadcast_observations()     ├─ OBSERVATIONS_TX channel          │  │
 │  │  ├─ broadcast_aircraft_removals()├─ REST API handlers                │  │
+│  │  ├─ broadcast_source_drops()     │                                   │  │
 │  │  ├─ broadcast_subscriptions()    ├─ WebSocket handlers               │  │
 │  │  └─ broadcast_airport_sync()     └─ Access middleware                │  │
 │  │                                                                       │  │

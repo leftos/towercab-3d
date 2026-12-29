@@ -282,4 +282,19 @@ describe('the source-drops message', () => {
     expect(posted()).toEqual([[{ callsign: CS, source: 'vnas', seed: null, at: T0 + 20_300 }]])
     main.useViewportStore.setState({ viewports: [view] })
   })
+
+  it('is posted by a remote browser to its insets', () => {
+    settingsSharedWorkerService.initialize()
+    const posted = () => connections.flatMap((port) => port.posted).filter((message) => message.type === 'source-drops')
+    const [view] = main.useViewportStore.getState().viewports
+    main.useViewportStore.setState({ viewports: [view, { ...view, id: 'inset-1' }] })
+    const before = posted().length
+    vi.stubGlobal('window', { localStorage })
+
+    settingsSharedWorkerService.broadcastSourceDrops(DROPS)
+
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: {}, localStorage })
+    expect(posted().slice(before).map((message) => message.payload)).toEqual([DROPS])
+    main.useViewportStore.setState({ viewports: [view] })
+  })
 })

@@ -12,6 +12,7 @@
  * - `init`: Initial state with session/subscription info
  * - `observations`: Batch of aircraft position updates
  * - `removals`: Aircraft that have disconnected
+ * - `source_drops`: Sources whose data ended, with what each aircraft carries on from
  * - `subscriptions`: Current vNAS subscriptions (when changed)
  * - `airport_sync`: Airport synchronization for RealTraffic mode
  *
@@ -23,12 +24,13 @@
  */
 
 import { useCallback, useEffect, useRef } from 'react'
-import type { RemoteObservationData } from '@/types'
+import type { RemoteObservationData, RemoteSourceDrop } from '@/types'
 import { SOURCE_DISPLAY_DELAYS } from '../constants/aircraft-timeline'
 import { useAircraftTimelineStore } from '../stores/aircraftTimelineStore'
+import type { SourceDrop } from '../stores/heldUpdates'
 import { useRemoteStatusStore } from '../stores/remoteStatusStore'
 import { useVnasStore } from '../stores/vnasStore'
-import type { AircraftMetadata, AircraftObservation } from '../types/aircraft-timeline'
+import type { AircraftDataSource, AircraftMetadata, AircraftObservation } from '../types/aircraft-timeline'
 import { getApiBaseUrl, isRemoteMode } from '../utils/remoteMode'
 
 /**
@@ -74,6 +76,25 @@ export function toTimelineObservation(
   return { callsign: obs.callsign, observation, metadata }
 }
 
+/**
+ * Map a source-drops message from the host's WebSocket into the drops the timeline store takes. The times of a drop and
+ * the receipt of its seed are moved to this browser's clock so that each keeps the age it had when the host sent it;
+ * the seed's observed time stays the source's own.
+ *
+ * @param message - The message as the host sent it
+ * @param now - Local receive time in ms
+ * @returns The drops for `applySourceDrops`
+ */
+export function toSourceDrops(message: { drops: RemoteSourceDrop[]; sent_at: number }, now: number): SourceDrop[] {
+  const onThisClock = (hostTime: number) => now - (message.sent_at - hostTime)
+  return message.drops.map(({ callsign, source, seed, at }) => ({
+    callsign,
+    source: source as AircraftDataSource,
+    seed: seed ? toTimelineObservation(seed, onThisClock(seed.receivedAt)) : null,
+    at: onThisClock(at),
+  }))
+}
+
 // Types for WebSocket messages (match Rust types in server/observations.rs)
 
 interface InitMessage {
@@ -91,6 +112,12 @@ interface ObservationsMessage {
 interface RemovalsMessage {
   type: 'removals'
   callsigns: string[]
+}
+
+interface SourceDropsMessage {
+  type: 'source_drops'
+  drops: RemoteSourceDrop[]
+  sent_at: number
 }
 
 interface SubscriptionsMessage {
@@ -113,6 +140,7 @@ type WebSocketMessage =
   | InitMessage
   | ObservationsMessage
   | RemovalsMessage
+  | SourceDropsMessage
   | SubscriptionsMessage
   | AirportSyncMessage
   | VnasStateMessage
@@ -129,6 +157,7 @@ export function useRemoteObservations(): void {
   const reconnectTimeoutRef = useRef<number | null>(null)
   const addObservationBatch = useAircraftTimelineStore((state) => state.addObservationBatch)
   const removeAircraft = useAircraftTimelineStore((state) => state.removeAircraft)
+  const applySourceDrops = useAircraftTimelineStore((state) => state.applySourceDrops)
   const setSubscribedFacilities = useVnasStore((state) => state.setSubscribedFacilities)
   const setSessionFacilities = useVnasStore((state) => state.setSessionFacilities)
   const setStateOnly = useVnasStore((state) => state.setStateOnly)
@@ -197,6 +226,11 @@ export function useRemoteObservations(): void {
             break
           }
 
+          case 'source_drops': {
+            applySourceDrops(toSourceDrops(message, Date.now()))
+            break
+          }
+
           case 'subscriptions': {
             console.log('[RemoteObservations] Subscriptions updated:', message.facilities)
             setSubscribedFacilities(message.facilities)
@@ -241,6 +275,7 @@ export function useRemoteObservations(): void {
   }, [
     addObservationBatch,
     removeAircraft,
+    applySourceDrops,
     setSubscribedFacilities,
     setSessionFacilities,
     setStateOnly,

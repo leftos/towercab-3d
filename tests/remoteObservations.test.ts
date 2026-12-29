@@ -4,12 +4,40 @@
  * ground when the host sends it and leaving it absent when the key is missing (an older host, or a source without
  * a height). The host relays ground track, vertical rate and ground state as unknown when its source gives none,
  * so the remote timeline derives them from positions the way the host does.
+ *
+ * A drop of a source on the host reaches the browser with its seed, whose times keep their age on the browser's clock,
+ * and the browser strips, holds or removes the aircraft as the host does.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SourceDrop } from '@/stores/heldUpdates'
 import type { AircraftMetadata, AircraftObservation, RemoteObservationData } from '@/types'
+import type { RemoteSourceDrop } from '@/types/remote'
+import type { PilotData } from '@/types/vatsim'
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }))
 vi.mock('@tauri-apps/api/core', () => ({ invoke }))
+// The remote hook runs without a renderer: its effect runs at once
+vi.mock('react', () => {
+  const api = {
+    useRef: <T>(initial: T) => ({ current: initial }),
+    useEffect: (effect: () => unknown) => {
+      effect()
+    },
+    useCallback: <T>(callback: T) => callback,
+  }
+  return { ...api, default: api }
+})
+vi.spyOn(console, 'log').mockImplementation(() => {})
+// A store's selector reads the current state, since the hook runs outside a component
+vi.mock('zustand', async () => {
+  const { createStore } = await vi.importActual<typeof import('zustand/vanilla')>('zustand/vanilla')
+  const make = (init: Parameters<typeof createStore>[0]) => {
+    const api = createStore(init)
+    const useStore = (selector: (state: unknown) => unknown = (state) => state) => selector(api.getState())
+    return Object.assign(useStore, api)
+  }
+  return { create: (init?: Parameters<typeof createStore>[0]) => (init ? make(init) : make) }
+})
 
 type RemoteModule = typeof import('@/hooks/useRemoteObservations')
 type ServiceModule = typeof import('@/services/SettingsSharedWorkerService')
@@ -27,6 +55,33 @@ const { settingsSharedWorkerService, toRemoteObservation }: ServiceModule = awai
 )
 const { useAircraftTimelineStore }: TimelineModule = await import('@/stores/aircraftTimelineStore')
 const { restingHeightFor } = await import('@/utils/aircraft/restingHeight')
+const { useVatsimStore } = await import('@/stores/vatsimStore')
+const { registerDropBroadcastCallback: registerHostDrops }: TimelineModule = await import('@/stores/aircraftTimelineStore')
+
+/** A remote browser's own stores, with the socket its hook opened to the host. */
+async function loadBrowser() {
+  const sockets: FakeSocket[] = []
+  class FakeSocket {
+    onmessage: ((event: { data: string }) => void) | null = null
+    constructor() {
+      sockets.push(this)
+    }
+    close() {}
+  }
+  vi.resetModules()
+  await import('@/stores/vnasStore')
+  const timeline = await import('@/stores/aircraftTimelineStore')
+  const { useRemoteObservations } = await import('@/hooks/useRemoteObservations')
+  vi.stubGlobal('WebSocket', FakeSocket)
+  vi.stubGlobal('window', { location: { origin: 'http://host:8765' } })
+  useRemoteObservations()
+  vi.unstubAllGlobals()
+  const receive = (message: object) => sockets[0].onmessage?.({ data: JSON.stringify(message) })
+  return { ...timeline, receive }
+}
+
+const browser = await loadBrowser()
+const { toSourceDrops }: RemoteModule = await import('@/hooks/useRemoteObservations')
 
 const METADATA: AircraftMetadata = {
   cid: 1234567,
@@ -324,5 +379,239 @@ describe('VATSIM pushback through the relay round trip', () => {
     expect(track).not.toBeNull()
     const differenceFromWest = Math.abs((((track ?? 0) - 270 + 540) % 360) - 180)
     expect(differenceFromWest).toBeLessThanOrEqual(5)
+  })
+})
+
+const T0 = Date.UTC(2026, 0, 1, 12, 0, 0)
+const CS = 'GHOST41'
+/** How far the browser's clock is ahead of the host's where both keep timelines. */
+const SKEW_MS = 120_000
+
+/** VATSIM's pilot record, older than the last vNAS sample. */
+const PILOT: PilotData = {
+  cid: 1234567,
+  name: 'Test Pilot',
+  callsign: CS,
+  server: 'USA-WEST',
+  pilot_rating: 0,
+  latitude: 37.7,
+  longitude: -122.195,
+  altitude: 2953,
+  groundspeed: 140,
+  transponder: '1200',
+  heading: 90,
+  qnh_i_hg: 29.92,
+  qnh_mb: 1013,
+  flight_plan: null,
+  logon_time: '2026-01-01T00:00:00Z',
+  last_updated: '2026-01-01T00:00:00Z',
+}
+
+interface SourceDropsMessage {
+  type: 'source_drops'
+  drops: RemoteSourceDrop[]
+  sent_at: number
+}
+
+function sample(atS: number): AircraftObservation {
+  return hostObservation('vnas', {
+    longitude: -122.2 + atS * 0.001,
+    altitude: 900,
+    groundTrack: 90,
+    onGround: false,
+    observedAt: T0 + atS * 1000,
+    receivedAt: T0 + atS * 1000,
+  })
+}
+
+function seededDrop(callsign: string, at: number): SourceDrop {
+  const observation = hostObservation('vatsim', {
+    onGround: true,
+    heightAboveGround: 1.25,
+    observedAt: at - 15_000,
+    receivedAt: at - 12_000,
+  })
+  return { callsign, source: 'vnas', seed: { callsign, observation, metadata: METADATA }, at }
+}
+
+const asHostPage = () => vi.stubGlobal('window', { __TAURI_INTERNALS__: {} })
+
+/**
+ * Run `send` on the host and return the source-drops messages its relay made of it, as the browser parses them. A
+ * removal sent after it marks the end: the relays are invoked in the order they are asked for.
+ */
+async function relayedDrops(send: () => void): Promise<SourceDropsMessage[]> {
+  asHostPage()
+  let finish: () => void = () => {}
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  const messages: SourceDropsMessage[] = []
+  invoke.mockReset()
+  invoke.mockImplementation((cmd: string, args?: { drops: RemoteSourceDrop[]; sentAt: number }) => {
+    if (cmd === 'broadcast_source_drops' && args) {
+      messages.push(JSON.parse(JSON.stringify({ type: 'source_drops', drops: args.drops, sent_at: args.sentAt })))
+    }
+    if (cmd === 'broadcast_aircraft_removals') finish()
+    return Promise.resolve()
+  })
+  send()
+  settingsSharedWorkerService.broadcastRemovals(['SENTINEL'])
+  await finished
+  return messages
+}
+
+/** Give the host and, through the relay, the browser the vNAS samples of seconds 0 to 20. */
+function admitOnBoth(): void {
+  for (let s = 0; s <= 20; s++) {
+    vi.setSystemTime(T0 + s * 1000 + SKEW_MS)
+    useAircraftTimelineStore.getState().addObservation(CS, sample(s), METADATA)
+    const data = [toRemoteObservation({ callsign: CS, observation: sample(s), metadata: METADATA })]
+    browser.receive({ type: 'observations', data })
+  }
+}
+
+/** Drop vNAS on the host at second 20.3 and return the message, with the browser's clock set to its receipt. */
+async function dropOnHost(): Promise<SourceDropsMessage | undefined> {
+  vi.setSystemTime(T0 + 20_300)
+  const [message] = await relayedDrops(() => useAircraftTimelineStore.getState().dropSourceObservations('vnas', [CS]))
+  vi.setSystemTime(T0 + 20_300 + SKEW_MS)
+  return message
+}
+
+function listPilot(): void {
+  useVatsimStore.setState({
+    allPilots: [PILOT],
+    lastVatsimTimestamp: T0 + 5000,
+    isPolling: true,
+    lastUpdate: new Date(T0 + 10_000),
+  })
+}
+
+type Timelines = typeof useAircraftTimelineStore
+const observationsOf = (store: Timelines) => store.getState().timelines.get(CS)?.observations
+const reportsOf = (store: Timelines) => observationsOf(store)?.map(({ observedAt, source }) => ({ observedAt, source }))
+const holdOf = (store: Timelines) => store.getState().dynamicDelays.get(CS)?.dropHold
+
+function holdPointOf(store: Timelines) {
+  const point = holdOf(store)?.point
+  return point && { latitude: point.latitude, longitude: point.longitude, altitude: point.altitude, observedAt: point.observedAt }
+}
+
+describe('a vNAS drop on the host, told to a remote browser', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(T0)
+    useVatsimStore.setState({ allPilots: [], lastVatsimTimestamp: 0, isPolling: false, lastUpdate: null })
+    useAircraftTimelineStore.getState().clear()
+    browser.useAircraftTimelineStore.getState().clear()
+    registerHostDrops((drops) => settingsSharedWorkerService.broadcastSourceDrops(drops))
+  })
+
+  afterEach(() => {
+    registerHostDrops(null)
+    browser.registerDropBroadcastCallback(null)
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    { clock: 'ahead', skew: 3_600_000, onTheWay: 0 },
+    { clock: 'behind', skew: -3_600_000, onTheWay: 500 },
+  ])('keeps the age of the seed and of the drop on a browser clock one hour $clock', async ({ skew, onTheWay }) => {
+    const drop = seededDrop(CS, T0)
+    vi.setSystemTime(T0 + onTheWay)
+    const [message] = await relayedDrops(() => settingsSharedWorkerService.broadcastSourceDrops([drop]))
+    const now = T0 + skew
+
+    const [received] = message ? toSourceDrops(message, now) : []
+
+    expect(received?.at).toBe(now - onTheWay)
+    expect(received?.seed?.observation.receivedAt).toBe(now - onTheWay - 12_000)
+    expect(received?.seed?.observation.observedAt).toBe(T0 - 15_000)
+    expect(received?.seed?.observation.heightAboveGround).toBe(1.25)
+    expect(received?.seed?.observation.onGround).toBe(true)
+    expect(received?.seed?.observation.source).toBe('vatsim')
+    expect({ callsign: received?.callsign, source: received?.source }).toEqual({ callsign: CS, source: 'vnas' })
+  })
+
+  it('leaves the browser with the same reports and hold, which ends 30 s after the drop on its own clock', async () => {
+    admitOnBoth()
+    listPilot()
+
+    const message = await dropOnHost()
+    if (message) browser.receive(message)
+
+    expect(reportsOf(useAircraftTimelineStore)).toEqual([{ observedAt: T0 + 5000, source: 'vatsim' }])
+    expect(reportsOf(browser.useAircraftTimelineStore)).toEqual(reportsOf(useAircraftTimelineStore))
+    expect(holdPointOf(browser.useAircraftTimelineStore)).toEqual(holdPointOf(useAircraftTimelineStore))
+    const since = T0 + 20_300 + SKEW_MS
+    expect(holdOf(browser.useAircraftTimelineStore)?.since).toBe(since)
+    const heldAt = (now: number) => browser.useAircraftTimelineStore.getState().getInterpolatedState(CS, now)?.heldAtDrop
+    expect(heldAt(since + 29_999)).toBe(true)
+    expect(heldAt(since + 30_000)).toBe(false)
+  })
+
+  it('removes an aircraft without a seed from the browser, in either order with the removal', async () => {
+    admitOnBoth()
+    const message = await dropOnHost()
+    const removal = { type: 'removals', callsigns: [CS] }
+
+    if (message) browser.receive(message)
+    expect(observationsOf(browser.useAircraftTimelineStore)).toBeUndefined()
+    const { timelines, recentlyRemoved } = browser.useAircraftTimelineStore.getState()
+    browser.receive(removal)
+    expect(browser.useAircraftTimelineStore.getState().timelines).toBe(timelines)
+    expect(browser.useAircraftTimelineStore.getState().recentlyRemoved).toBe(recentlyRemoved)
+
+    browser.useAircraftTimelineStore.getState().clear()
+    useAircraftTimelineStore.getState().clear()
+    admitOnBoth()
+    browser.receive(removal)
+    const after = browser.useAircraftTimelineStore.getState().timelines
+    if (message) browser.receive(message)
+    expect(observationsOf(browser.useAircraftTimelineStore)).toBeUndefined()
+    expect(browser.useAircraftTimelineStore.getState().timelines).toBe(after)
+  })
+
+  it('does not move the aircraft back for an older vNAS sample that arrives after the drop', async () => {
+    admitOnBoth()
+    listPilot()
+    const message = await dropOnHost()
+    if (message) browser.receive(message)
+
+    const data = [toRemoteObservation({ callsign: CS, observation: sample(12), metadata: METADATA })]
+    browser.receive({ type: 'observations', data })
+
+    const heldAt = holdOf(browser.useAircraftTimelineStore)?.point.longitude
+    expect(heldAt).toBe(sample(20).longitude)
+    const drawn = browser.useAircraftTimelineStore.getState().getInterpolatedState(CS, Date.now() + 10_000)
+    expect(drawn?.longitude).toBe(heldAt)
+  })
+
+  it('is relayed by the host with no inset open, and not by a remote browser page', async () => {
+    const fromBrowser = seededDrop('REMOTE1', T0)
+
+    const messages = await relayedDrops(() => {
+      vi.stubGlobal('window', {})
+      settingsSharedWorkerService.broadcastSourceDrops([fromBrowser])
+      asHostPage()
+      settingsSharedWorkerService.broadcastSourceDrops([seededDrop(CS, T0)])
+    })
+
+    expect(messages.map((message) => message.drops.map((drop) => drop.callsign))).toEqual([[CS]])
+  })
+
+  it("calls the browser's own drop callback once for one message", async () => {
+    const onDrops = vi.fn()
+    browser.registerDropBroadcastCallback(onDrops)
+    const [message] = await relayedDrops(() =>
+      settingsSharedWorkerService.broadcastSourceDrops([seededDrop(CS, T0), seededDrop('DAL123', T0)]),
+    )
+
+    if (message) browser.receive(message)
+
+    expect(onDrops).toHaveBeenCalledTimes(1)
+    expect(onDrops.mock.calls[0][0].map((drop: SourceDrop) => drop.callsign)).toEqual([CS, 'DAL123'])
   })
 })

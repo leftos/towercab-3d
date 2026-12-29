@@ -20,7 +20,7 @@ mod test_support;
 mod tower_positions;
 mod vmr_rules;
 
-pub use observations::{ObservationData, ObservationMessage};
+pub use observations::{ObservationData, ObservationMessage, SourceDropData};
 
 use std::net::SocketAddr;
 use std::path::PathBuf;

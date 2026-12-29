@@ -53,6 +53,18 @@ pub struct ObservationData {
     pub flight_rules: Option<String>,
 }
 
+/// The end of one source's data for an aircraft, as the host broadcasts it
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceDropData {
+    pub callsign: String,
+    pub source: String,
+    /// The report the aircraft carries on from; null when the host has none
+    pub seed: Option<ObservationData>,
+    /// When the drop came (Unix timestamp in ms, the host clock)
+    pub at: u64,
+}
+
 /// Messages sent over the observations WebSocket
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase", tag = "type")]
@@ -64,6 +76,13 @@ pub enum ObservationMessage {
     /// Aircraft removals (disconnected from network)
     #[serde(rename = "removals")]
     Removals { callsigns: Vec<String> },
+
+    /// Sources whose data ended, with what each aircraft carries on from
+    #[serde(rename = "source_drops")]
+    SourceDrops {
+        drops: Vec<SourceDropData>,
+        sent_at: u64,
+    },
 
     /// Current vNAS subscriptions (sent on connect and when changed)
     #[serde(rename = "subscriptions")]
@@ -116,6 +135,7 @@ pub struct ClientRequest {
 /// - `init`: Sent on connect with session/subscription state
 /// - `observations`: Batch of aircraft position updates
 /// - `removals`: Aircraft that have disconnected
+/// - `source_drops`: Sources whose data ended, with what each aircraft carries on from
 /// - `subscriptions`: Current vNAS subscriptions (when changed)
 ///
 /// ## Client Messages
@@ -440,5 +460,48 @@ mod tests {
         assert_eq!(parsed.ground_track, None);
         assert_eq!(parsed.vertical_rate, None);
         assert_eq!(parsed.on_ground, None);
+    }
+
+    fn source_drops_json(seed: Option<ObservationData>) -> serde_json::Value {
+        let message = ObservationMessage::SourceDrops {
+            drops: vec![SourceDropData {
+                callsign: "DAL123".to_string(),
+                source: "vnas".to_string(),
+                seed,
+                at: 3,
+            }],
+            sent_at: 4,
+        };
+        serde_json::to_value(message).unwrap()
+    }
+
+    #[test]
+    fn observation_source_drops_message_has_its_wire_names() {
+        let json = source_drops_json(Some(observation(None)));
+        assert_eq!(json["type"], serde_json::json!("source_drops"), "{json}");
+        assert_eq!(json["sent_at"], serde_json::json!(4), "{json}");
+        let drop = &json["drops"][0];
+        assert_eq!(drop["callsign"], serde_json::json!("DAL123"), "{json}");
+        assert_eq!(drop["source"], serde_json::json!("vnas"), "{json}");
+        assert_eq!(drop["at"], serde_json::json!(3), "{json}");
+        assert_eq!(drop["seed"]["receivedAt"], serde_json::json!(2), "{json}");
+    }
+
+    #[test]
+    fn observation_source_drops_message_sends_a_missing_seed_as_null() {
+        let json = source_drops_json(None);
+        let seed = json["drops"][0].get("seed");
+        assert_eq!(seed, Some(&serde_json::Value::Null), "{json}");
+    }
+
+    #[test]
+    fn observation_source_drop_reads_the_json_the_service_sends() {
+        let seed = serde_json::to_value(observation(Some(1.25))).unwrap();
+        let json = serde_json::json!({
+            "callsign": "DAL123", "source": "vnas", "seed": seed, "at": 3
+        });
+        let parsed: SourceDropData = serde_json::from_value(json).unwrap();
+        assert_eq!(parsed.at, 3);
+        assert_eq!(parsed.seed.map(|seed| seed.received_at), Some(2));
     }
 }

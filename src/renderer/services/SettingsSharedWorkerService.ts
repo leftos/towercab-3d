@@ -446,16 +446,26 @@ class SettingsSharedWorkerService {
 
   /**
    * Broadcast source drops to all insets, each with the seed its aircraft carries on from.
-   * Called by the timeline store when a source's data ends. Nothing goes to remote browsers.
+   * Called by the timeline store when a source's data ends.
+   *
+   * Also relays to remote browsers via Tauri commands (in host mode).
    */
   broadcastSourceDrops(drops: SourceDrop[]): void {
-    if (drops.length === 0 || !this.hasInsets()) return
+    if (drops.length === 0) return
 
-    this.postMessage({
-      type: 'source-drops',
-      payload: drops,
-      source: 'main',
-    })
+    // Broadcast to insets via SharedWorker
+    if (this.hasInsets()) {
+      this.postMessage({
+        type: 'source-drops',
+        payload: drops,
+        source: 'main',
+      })
+    }
+
+    // Relay to remote browsers via Tauri commands (only in host mode)
+    if (!isRemoteMode()) {
+      this.relaySourceDropsToRemote(drops)
+    }
   }
 
   /**
@@ -492,6 +502,21 @@ class SettingsSharedWorkerService {
     } catch (error) {
       // Silently ignore
       console.debug('[SettingsSharedWorkerService] Failed to relay removals:', error)
+    }
+  }
+
+  /**
+   * Relay source drops to remote browsers via Tauri command, stamped with the time they are sent, from which a browser
+   * reads the age of each drop and seed.
+   */
+  private async relaySourceDropsToRemote(drops: SourceDrop[]): Promise<void> {
+    try {
+      const { invoke } = await import('@tauri-apps/api/core')
+      const data = drops.map((drop) => ({ ...drop, seed: drop.seed && toRemoteObservation(drop.seed) }))
+      await invoke('broadcast_source_drops', { drops: data, sentAt: Date.now() })
+    } catch (error) {
+      // Silently ignore
+      console.debug('[SettingsSharedWorkerService] Failed to relay source drops:', error)
     }
   }
 

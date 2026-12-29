@@ -235,7 +235,7 @@ export type {
 // ============================================================================
 
 export type { GearContact, GearFrameInput } from './gear'
-export type { RemoteObservationData } from './remote'
+export type { RemoteObservationData, RemoteSourceDrop } from './remote'
 
 // ============================================================================
 // REALTRAFFIC API TYPES

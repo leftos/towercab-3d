@@ -21,7 +21,7 @@ export interface SourceDrop {
   source: AircraftDataSource
   /** The report the aircraft carries on from, from the VATSIM pilot list as it was at the drop; null when not listed */
   seed: HeldUpdate | null
-  /** When the drop came (ms, the host clock) */
+  /** When the drop came (ms, the clock of the page that holds it) */
   at: number
 }
 

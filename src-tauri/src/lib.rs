@@ -438,6 +438,16 @@ fn broadcast_aircraft_removals(callsigns: Vec<String>) {
     broadcast_observation_message(message);
 }
 
+/// Tauri command to broadcast source drops to remote clients, each with the report its aircraft carries on from
+#[tauri::command]
+fn broadcast_source_drops(drops: Vec<server::SourceDropData>, sent_at: u64) {
+    if drops.is_empty() {
+        return;
+    }
+    let message = server::ObservationMessage::SourceDrops { drops, sent_at };
+    broadcast_observation_message(message);
+}
+
 /// Tauri command to broadcast subscription changes to remote clients
 #[tauri::command]
 fn broadcast_subscriptions(facilities: Vec<String>) {
@@ -1137,6 +1147,7 @@ pub fn run() {
             // Observation broadcast commands (for remote browser relay)
             broadcast_observations,
             broadcast_aircraft_removals,
+            broadcast_source_drops,
             broadcast_subscriptions,
             broadcast_vnas_state,
             broadcast_airport_sync,
