@@ -28,7 +28,8 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Camera behaviour | `hooks/useCesiumCamera.ts` → `utils/cameraGround.ts` → `utils/terrainCache.ts` (`fineGroundHeight`) → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
 | Move the camera to a preset (defaults, bookmarks, a go-to button) | `stores/viewportStore.ts` (`resetToDefault`, `resetToAppDefault`, `loadBookmark`, `goToCab`, `stopFollowing`, `setViewMode`) → `stores/airportStore.ts` (`defaultEye`) → `services/ModService.ts` (`getDefaultCamera`, `hasDefaultCameraInCab`, `getScenery`) → `hooks/useCabInUse.ts` → `hooks/useCesiumCamera.ts` → `hooks/useCameraInput.ts` → `components/UI/ControlsBar.tsx` with `ControlsBar.css`, `MoreMenu.tsx`, `ReplayControls.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `utils/insetCamera.ts` → `tests/viewportStore.defaultCamera.test.ts`, `components/UI/ControlsBar.cab.test.ts` | "Camera State Flow", "Tower Point and Saved Offsets", "Bookmark System" below |
 | Move a bundled tower position | `scripts/shipping/data-generation/measured_tower_eyes.csv` → `scripts/shipping/data-generation/scrape-tower-positions.py --measured-only` → `services/ModService.ts` → `utils/towerHeight.ts` → `utils/cameraGeometry.ts` | "Tower Point and Saved Offsets" below |
-| Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `hooks/labelWingspan.ts` (leader line wingspan) → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts`, `hooks/labelWingspan.test.ts` | |
+| Datablocks and leader lines (draw, layout, click, weather culling, hiding behind buildings) | `hooks/useCesiumLabels.ts` → `hooks/labelWingspan.ts` (leader line wingspan) → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `hooks/useLabelOcclusion.ts` → `hooks/labelOcclusion.glsl.ts` → `utils/labelOcclusion.ts` → `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts`, `hooks/labelWingspan.test.ts`, `hooks/useLabelOcclusion.test.ts`, `utils/labelOcclusion.test.ts` | "Hook Call Order" step 7 below |
+| Read the frame's depth (what each depth texture holds) | `hooks/useCesiumPrecipitation.ts` → `hooks/weather/cabGlass.ts` → `hooks/weather/cloudStage.glsl.ts` → `hooks/useLabelOcclusion.ts` | "Reading the Frame's Depth" below |
 | Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudForm.ts` → `utils/weatherInterpolation.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
 | Change the weather fog's colour | `hooks/weather/cloudStage.glsl.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/weatherStage.ts` → `constants/weather.ts` → `hooks/useCesiumPrecipitation.ts` → `hooks/weather/cloudStage.glsl.test.ts` | "Weather Data Flow" below |
 | Carry a new METAR field to the stage and insets | `utils/metarParser.ts` → `services/MetarService.ts` → `types/weather.ts` → `utils/weatherInterpolation.ts` → `stores/weatherStore.ts` → `services/SettingsSharedWorkerService.ts` → `types/shared-worker.ts` → `hooks/useInsetStoreSync.ts` → `hooks/useCesiumWeatherStages.ts` | "Weather Data Flow" below |
@@ -155,6 +156,7 @@ useAircraftInterpolation() [60 Hz singleton]
          │      ├─ useAircraftModels
          │      │    └─ Updates Cesium.Model pool positions
          │      └─ useCesiumLabels
+         │           ├─ Leaves out aircraft behind buildings or terrain (useLabelOcclusion)
          │           ├─ Projects labels with overlap detection
          │           └─ useDatablockLayer draws labels and leader lines on a 2D canvas
          │
@@ -968,6 +970,7 @@ CesiumViewer Component Mount
     │      ├─ Draws the airport scenery's models as far as the viewport draws 3D buildings (`buildingsInView`, `utils/buildings3D.ts`: all of them, the tower and cab models alone, or none; an inset draws all or none); the main window reads modService.getScenery through useAirportScenery, an inset reads insetSceneryStore
     │      ├─ Loads the tower and cab models in one effect and the others in a second, so a change between all and the tower cab alone reloads neither the tower nor the cab; with 3D buildings off, the cab the positioning wizard moves is loaded alone while the wizard is on it
     │      ├─ Loading and ground placement go through addGroundedModel (utils/groundedModel.ts): base on resolveGroundHeight (utils/towerHeight.ts: terrain sample, globe tile, else field elevation), sampled again on every terrainProviderChanged (the newest sample wins, a failed one keeps the ground); orientation through utils/modelOrientation.ts (shared with aircraft)
+    │      ├─ The opaque parts of scenery models other than the tower and cab are drawn in Cesium's 3D Tiles pass (`inSceneDepth`, through the private `opaquePass` load option), so the globe depth copy holds them and they hide labels ("Reading the Frame's Depth"); the tower and cab are drawn with the aircraft
     │      ├─ A cab is loaded with its airport and shown while the camera is inside it (isInsideCab in utils/cabView.ts: its bounding sphere plus CAB_VIEW_MARGIN_M), and from outside too with cesium.showCabFromOutside while the scenery's tower can be drawn (a cab with no tower needs none); the cab the positioning wizard moves is drawn from everywhere (main view only); a loaded cab that is not shown keeps its replaced buildings hidden
     │      ├─ The wizard's cab is loaded through addWizardCab (hooks/cabWizardPlacement.ts), which reads towerPositioningStore for its position and matrix, so its offsets move it without reloading the glTF
     │      │  It reports the terrain under the cab to the store, samples it again on leaving Step 1 and on closing, and puts a cancelled cab back on its old ground
@@ -1004,9 +1007,16 @@ CesiumViewer Component Mount
     │      ├─ The layer adds a 2D canvas over Cesium, above the Babylon canvas; each draw replaces the whole picture and every label click area, in CSS pixels
     │      └─ The weather check culls labels hidden by the drawn fog or a ceiling
     │
-    ├─ 8. useCesiumLabels({ viewer, layer, isDatablockVisibleByWeather, interpolatedAircraft, ... })
+    ├─ (then) useLabelOcclusion(viewer, interpolatedAircraft, isTopDownView), returning the check of which labels buildings or terrain hide
+    │      ├─ Each frame it tests the aircraft asked after: points on each (utils/labelOcclusion.ts) are drawn in the overlay pass against the globe depth copy (hooks/labelOcclusion.glsl.ts) and the pixels read back without waiting, one to three frames late
+    │      ├─ Nothing nearer than 40 m hides a point, or than the far side of the cab the camera is in; the tower, the cab and aircraft are not in that depth
+    │      ├─ A seen aircraft's label goes after half a second of hidden answers and returns at the first seen one; a new aircraft's label waits briefly for its first answer (`HiddenLabels`)
+    │      ├─ A change between 3D and top-down, another airport, a replay jump or mode change, or a resized canvas shows every label and starts again; top-down hides none
+    │      └─ Off with `aircraft.hideOccludedLabels` off. Uses private Cesium renderer classes and fields: a missing one, no WebGL2, no log depth or a shader error hides nothing and logs once
+    │
+    ├─ 8. useCesiumLabels({ viewer, layer, isDatablockVisibleByWeather, isLabelHidden, interpolatedAircraft, ... })
     │      ├─ Generates datablock text (callsign, type, alt, speed)
-    │      ├─ Filters labels by distance/weather/search
+    │      ├─ Filters labels by distance/weather/search, then drops those behind buildings or terrain (never the followed one's) before the layout, so they take no room
     │      ├─ Calculates label positions with overlap detection, from each label's measured size
     │      └─ In its own postRender listener, hands the frame's labels to the layer; with no reference position it clears them
     │
@@ -1049,6 +1059,7 @@ is fully set up, as it depends on viewer camera for synchronization.
 useAircraftInterpolation (singleton, runs independently)
     └─ Provides interpolatedAircraft to:
          ├─ useAircraftModels
+         ├─ useLabelOcclusion
          ├─ useCesiumLabels
          └─ useCesiumCamera (for follow mode)
 
@@ -1059,14 +1070,15 @@ useCesiumViewer
          ├─ useCesiumWeather
          ├─ useCesiumPrecipitation
          ├─ useAircraftModels (also needs modelPoolRefs)
+         ├─ useLabelOcclusion
          ├─ useCesiumLabels
          └─ useCesiumCamera
 
 useBabylonOverlay
     └─ Depends on: cesiumViewer (must be initialized first)
 
-useDatablockLayer and useDatablockWeather
-    └─ Provide the layer and the weather check to:
+useDatablockLayer, useDatablockWeather and useLabelOcclusion
+    └─ Provide the layer, the weather check and the occlusion check to:
          └─ useCesiumLabels
 ```
 
@@ -1101,6 +1113,7 @@ airportStore
      ├─ useCesiumCamera (tower position)
      ├─ useCesiumPrecipitation (tower viewpoint, for the dry cylinder)
      ├─ useCesiumWeatherStages (the same cylinder, for the wet ground)
+     ├─ useLabelOcclusion (another airport shows every label)
       └─ useBabylonOverlay (root node setup)
 
 viewportStore (PRIMARY CAMERA STORE)
@@ -1271,6 +1284,7 @@ replayStore
 └─ Used by:
      ├─ useAircraftDataSource (provides unified data for live/replay)
      ├─ useReplayPlayback (playback engine)
+     ├─ useLabelOcclusion (a jump or mode change shows every label)
      ├─ ControlsBar (replay controls UI)
      └─ vatsimStore (adds snapshots on VATSIM updates)
 
@@ -1348,11 +1362,22 @@ requestAnimationFrame
     ├─ useBabylonOverlay.render()
     │    └─ Renders the Babylon scene, which draws nothing
     │
+    ├─ useLabelOcclusion sends for the pixels of its test drawn this frame
+    │
     ├─ useCesiumLabels (its own listener) lays out the frame's labels
     │    └─ useDatablockLayer.draw() redraws labels and leader lines on the 2D canvas
     │
     └─ performanceMonitor.endFrame()
 ```
+
+### Reading the Frame's Depth
+
+Two depth pictures of a frame are read, and they differ in what they hold.
+
+| Depth | Holds | Read by |
+|-------|-------|---------|
+| Scene depth: `globeDepth.depthStencilTexture`, and a post-process stage's `depthTexture` | Terrain, 3D Tiles and the opaque parts of every model, aircraft included; 1.0 where nothing is drawn | `hooks/useCesiumPrecipitation.ts` (drops), `hooks/weather/cabGlass.ts` (droplets), `hooks/weather/cloudStage.glsl.ts` |
+| Globe depth copy: the colour texture of `globeDepth._copyDepthFramebuffer`, packed, 0 where nothing is drawn | What is drawn before the other models: terrain, 3D buildings and the scenery models other than the tower and cab; no aircraft | `hooks/useLabelOcclusion.ts` |
 
 ### Environment-Map Lighting
 

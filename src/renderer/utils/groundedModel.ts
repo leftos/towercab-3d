@@ -36,6 +36,11 @@ export interface GroundedModelOptions {
   /** The model's matrix for a ground height in meters above the ellipsoid, read at every placement */
   matrixAt: (ground: number) => Cesium.Matrix4
   shadows: Cesium.ShadowMode
+  /**
+   * Draws the opaque parts among the 3D Tiles, so that the model stands in the scene depth that Cesium copies before
+   * it draws aircraft and other models; left out, it is drawn with those
+   */
+  inSceneDepth?: boolean
   /** Shader the model is drawn with, or undefined for the glTF's own look; the caller destroys it */
   customShader: Cesium.CustomShader | undefined
   /** Called with the parsed glTF JSON before its materials are read; undefined leaves it alone */
@@ -156,8 +161,17 @@ function applySampleFailure(
   applyNoHeight(at, grounding)
 }
 
+/** Cesium's render passes, exported by the engine and absent from its types. */
+const { Pass } = Cesium as unknown as { Pass: { CESIUM_3D_TILE: number } | undefined }
+
+/** The load option for the pass of a model's opaque parts, private to Cesium; without it a model is drawn with the aircraft. */
+function passOption(inSceneDepth: boolean | undefined): object {
+  return inSceneDepth ? { opaquePass: Pass?.CESIUM_3D_TILE } : {}
+}
+
 function startLoad(options: GroundedModelOptions, modelMatrix: Cesium.Matrix4): Promise<Cesium.Model> {
   return Cesium.Model.fromGltfAsync({
+    ...passOption(options.inSceneDepth),
     url: options.url,
     modelMatrix,
     show: true,

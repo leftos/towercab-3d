@@ -499,7 +499,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 50,
+      version: 51,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -928,6 +928,7 @@ export function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       defaultDatablockDirection:
         oldSettings.defaultDatablockDirection ?? DEFAULT_SETTINGS.aircraft.defaultDatablockDirection,
       datablockFontSize: oldSettings.datablockFontSize ?? DEFAULT_SETTINGS.aircraft.datablockFontSize,
+      hideOccludedLabels: DEFAULT_SETTINGS.aircraft.hideOccludedLabels,
     },
     ui: {
       theme: oldSettings.theme ?? DEFAULT_SETTINGS.ui.theme,

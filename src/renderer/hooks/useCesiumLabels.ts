@@ -102,6 +102,8 @@ interface UseCesiumLabelsParams {
   viewer: Cesium.Viewer | null
   layer: DatablockLayer | null
   isDatablockVisibleByWeather: DatablockWeatherCheck
+  /** Whether an aircraft stands behind a building or terrain; asked in every frame of each aircraft but the followed one */
+  isLabelHidden: (callsign: string) => boolean
   interpolatedAircraft: Map<string, InterpolatedAircraftState>
   datablockMode: DatablockMode
   viewMode: ViewMode
@@ -145,6 +147,7 @@ interface UseCesiumLabelsParams {
  * 4. **Search filter**: Matches callsign, aircraft type, departure, arrival
  * 5. **Airport traffic filter**: Only show aircraft to/from current airport
  * 6. **Weather visibility**: Hide aircraft obscured by clouds or beyond visibility
+ * 7. **Occlusion**: Hide aircraft behind buildings or terrain, before the layout, so that they take no room
  *
  * ## Label Positioning
  * Uses intelligent overlap detection:
@@ -167,6 +170,7 @@ interface UseCesiumLabelsParams {
  * ## Dependencies
  * - Requires: useDatablockLayer for label sizes and drawing
  * - Requires: useDatablockWeather for weather culling
+ * - Requires: useLabelOcclusion for the aircraft behind buildings and terrain
  * - Requires: useAircraftInterpolation for aircraft positions
  * - Reads: weatherStore for visibility and cloud data
  * - Reads: settingsStore for label filter settings
@@ -177,11 +181,13 @@ interface UseCesiumLabelsParams {
  * const layer = useDatablockLayer(viewer, false)
  * const isDatablockVisibleByWeather = useDatablockWeather()
  * const interpolatedAircraft = useAircraftInterpolation()
+ * const isLabelHidden = useLabelOcclusion(viewer, interpolatedAircraft, false)
  *
  * useCesiumLabels({
  *   viewer,
  *   layer,
  *   isDatablockVisibleByWeather,
+ *   isLabelHidden,
  *   interpolatedAircraft,
  *   datablockMode: 'full',
  *   viewMode: '3d',
@@ -204,6 +210,7 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
     viewer,
     layer,
     isDatablockVisibleByWeather,
+    isLabelHidden,
     interpolatedAircraft,
     datablockMode,
     viewMode,
@@ -520,6 +527,7 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
       ) {
         continue // Skip this aircraft - datablock hidden by weather
       }
+      if (!data.isFollowed && isLabelHidden(data.callsign)) continue
 
       // Project aircraft position to screen (base/center of aircraft)
       const aircraftWindowPos = Cesium.SceneTransforms.worldToWindowCoordinates(viewer.scene, data.cesiumPosition)
@@ -608,6 +616,7 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
     viewer,
     layer,
     isDatablockVisibleByWeather,
+    isLabelHidden,
     interpolatedAircraft,
     datablockMode,
     viewMode,

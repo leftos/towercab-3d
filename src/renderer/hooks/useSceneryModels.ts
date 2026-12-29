@@ -376,6 +376,8 @@ function loadSceneryModel(
   if (model.isCab) return addWizardCab(model, load)
   return addGroundedModel({
     ...load,
+    // The tower stands round the viewpoint, so it must not count as something that hides an aircraft.
+    inSceneDepth: !model.isTower,
     position: () => ({ lat, lon }),
     matrixAt: (ground) => towerModelMatrix(lon, lat, ground + height, rotation, scale),
     onGround: undefined,

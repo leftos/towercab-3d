@@ -42,6 +42,7 @@ import { useDatablockWeather } from '../../hooks/useDatablockWeather'
 import { useGroundAircraftTerrain } from '../../hooks/useGroundAircraftTerrain'
 import { useImageryProvider } from '../../hooks/useImageryProvider'
 import { useLabelFollowClick } from '../../hooks/useLabelFollowClick'
+import { useLabelOcclusion } from '../../hooks/useLabelOcclusion'
 import { useMapCreditBand } from '../../hooks/useMapCreditBand'
 import { useSceneryModels } from '../../hooks/useSceneryModels'
 import { useSunElevation } from '../../hooks/useSunElevation'
@@ -457,7 +458,6 @@ function CesiumViewer({
   useEffect(() => {
     if (!viewer || viewer.isDestroyed() || !containerRef.current || babylonCanvasCreatedRef.current) return
 
-    // Create canvas element programmatically
     const canvas = document.createElement('canvas')
     canvas.className = 'babylon-overlay-canvas'
     canvas.style.position = 'absolute'
@@ -468,7 +468,6 @@ function CesiumViewer({
     canvas.style.pointerEvents = 'none'
     canvas.style.zIndex = '10'
 
-    // Add canvas to the Cesium viewer's container
     containerRef.current.appendChild(canvas)
     babylonCanvasCreatedRef.current = true
     babylonCanvasRef.current = canvas
@@ -492,11 +491,12 @@ function CesiumViewer({
   // =========================================================================
   const datablockLayer = useDatablockLayer(viewer, viewMode === 'topdown')
   const isDatablockVisibleByWeather = useDatablockWeather()
-
+  const isLabelHidden = useLabelOcclusion(viewer, interpolatedAircraft, viewMode === 'topdown')
   useCesiumLabels({
     viewer,
     layer: datablockLayer,
     isDatablockVisibleByWeather,
+    isLabelHidden,
     interpolatedAircraft, // Culling happens inside the hook on every frame
     datablockMode,
     viewMode,

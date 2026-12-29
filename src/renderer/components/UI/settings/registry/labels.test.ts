@@ -34,6 +34,7 @@ describe('the Traffic & Labels page', () => {
           'labels.datablocks.leaderLength',
           'labels.datablocks.defaultDirection',
           'labels.datablocks.avoidOverlaps',
+          'labels.datablocks.hideOccluded',
           'labels.datablocks.groundLabels',
           'labels.datablocks.groundMinSpeed',
         ],

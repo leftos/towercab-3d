@@ -994,6 +994,9 @@ export interface AircraftSettings {
    * easier to read but take more screen space and may overlap more.
    */
   datablockFontSize: number
+
+  /** Hide the label of an aircraft that stands behind a building or terrain, in 3D views (default: true) */
+  hideOccludedLabels: boolean
 }
 
 /**
@@ -2085,6 +2088,7 @@ export const DEFAULT_SETTINGS: Omit<
     leaderDistance: 2,
     defaultDatablockDirection: 7,
     datablockFontSize: 12,
+    hideOccludedLabels: true,
   },
   ui: {
     theme: 'dark',

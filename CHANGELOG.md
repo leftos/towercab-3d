@@ -18,6 +18,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - The official scenery of San Francisco, Oakland, San Jose, Monterey, Sacramento and Los Angeles draws the inside of the tower cab, by DN, around you.
 - New **Tower Cab From Outside** setting shows the inside of a scenery's tower cab through its windows when you look at the tower from outside.
 - **Back to Cab**, first in the **Defaults** menu and as a button in the replay bar, puts you back inside the tower cab at airports whose view starts there.
+- New **Hide Labels Behind Buildings** setting, on by default, hides the labels of aircraft that stand behind buildings or terrain; the top-down view shows them all.
 - New **Building Detail** setting under Settings → Scene; iPads and phones start at Reduced, which draws distant walls without windows by day.
 
 ### Changed

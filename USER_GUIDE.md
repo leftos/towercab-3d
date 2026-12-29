@@ -150,11 +150,11 @@ The following settings are synchronized across all connected devices (stored on 
 - Datablock positions (per-aircraft label placements)
 - Viewport layouts
 - Recent airports list
-- Traffic filters and datablock settings (all but the datablock font size); a remote browser shows these read-only
+- Traffic filters and datablock settings (all but the datablock font size and Hide Labels Behind Buildings); a remote browser shows these read-only
 
 The following settings remain local to each device (stored in browser):
 - Graphics quality (terrain, shadows, MSAA)
-- Display preferences (datablock font size)
+- Display preferences (datablock font size, Hide Labels Behind Buildings)
 - Performance settings (tile cache, aircraft count and data radius)
 - UI preferences (panel visibility, etc.)
 
@@ -972,9 +972,10 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 | **Leader Line Length** | Distance from aircraft to label, 5 to 50 px (less on a narrow window) | 20 px |
 | **Default Datablock Direction** | Default label position (numpad-style) | 7 (top-left) |
 | **Auto-Rearrange Datablocks** | Prevent label overlaps | On |
+| **Hide Labels Behind Buildings** | Hide the labels of aircraft that buildings or terrain block from view | On |
 | **Ground Traffic Labels** | Filter labels for ground aircraft; needs Show Ground Traffic | All |
 
-In a remote browser, the settings that all devices share are shown read-only, marked "Set on the host PC". Datablock Font Size, Max Aircraft Count and Aircraft Data Radius are each device's own and can be changed there.
+In a remote browser, the settings that all devices share are shown read-only, marked "Set on the host PC". Datablock Font Size, Hide Labels Behind Buildings, Max Aircraft Count and Aircraft Data Radius are each device's own and can be changed there.
 
 **Datablock Modes:**
 - **Full**: Shows callsign, aircraft type, altitude, and speed
@@ -986,6 +987,13 @@ In a remote browser, the settings that all devices share are shown read-only, ma
 - **Moving Only**: Show labels only for aircraft above a speed threshold (Minimum Speed for Labels)
 - **Active Only**: Show labels only for aircraft above 5 knots
 - **None**: Hide all ground aircraft labels (models still visible)
+
+**Hide Labels Behind Buildings:**
+- In 3D views, insets included, an aircraft hidden by buildings, scenery or terrain loses its label and leader line after half a second, and gets them back as soon as it is seen. One that comes into view already hidden shows no label
+- The followed aircraft keeps its label
+- The tower cab, the airport's scenery tower, other aircraft and anything within 40 m of the camera never hide one
+- The top-down view shows every label, and the Aircraft Panel list is not changed
+- Nothing is hidden with the Logarithmic Depth Buffer graphics setting off
 
 ### Aircraft Models Tab
 

@@ -129,6 +129,16 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
         set: (store, autoAvoidOverlaps) => store.updateDisplay({ autoAvoidOverlaps }),
         control: { kind: 'toggle' },
       }),
+      deviceSetting({
+        id: 'labels.datablocks.hideOccluded',
+        fileKeys: ['aircraft.hideOccludedLabels'],
+        label: 'Hide Labels Behind Buildings',
+        hint: 'Hides the label of an aircraft that stands behind a building or terrain. The top-down view always shows every label.',
+        keywords: ['terminal', 'terrain', 'declutter'],
+        get: (settings) => settings.aircraft.hideOccludedLabels,
+        set: (store, hideOccludedLabels) => store.updateAircraftSettings({ hideOccludedLabels }),
+        control: { kind: 'toggle' },
+      }),
       sharedSetting({
         id: 'labels.datablocks.groundLabels',
         fileKeys: ['display.groundLabelMode'],
