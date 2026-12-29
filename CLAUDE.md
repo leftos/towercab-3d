@@ -25,7 +25,7 @@ pnpm run typecheck      # tsc --noEmit: Vite and Biome skip type checks
 pnpm run check          # Biome, TypeScript and Rust checks
 ```
 
-Run `prek install` once per clone: it runs Biome on staged frontend files at commit, and at push the type check and clippy on pushed files, both through the gate (`tools/gate.ps1`). The Rust toolchain is pinned in `rust-toolchain.toml`; bump it deliberately, since a new stable can add lints that fail unchanged code.
+Run `prek install` once per clone: it runs Biome on staged frontend files at commit, and at push of `main` or `feat/*` the type check and clippy on pushed files, at once, both through the gate (`tools/gate.ps1`). The Rust toolchain is pinned in `rust-toolchain.toml`; bump it deliberately, since a new stable can add lints that fail unchanged code.
 
 Cargo in a fresh tree: `TC3D_CHECK_BUILD=1`; vNAS cargo only through `node scripts/shipping/build/vnas.js cargo …` (`.claude/rules/src-tauri.md`).
 

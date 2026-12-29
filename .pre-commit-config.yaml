@@ -1,6 +1,6 @@
 # Run by prek (`prek install` once per clone). Each hook runs only when its own kind of file is
-# staged or pushed: a commit runs Biome and the lease guard, a push runs the type check and
-# clippy. CI's clippy and the weekly toolchain pin catch drift in files a change did not touch.
+# staged or pushed: a commit runs Biome and the lease guard, a push of main or a feat/ branch runs the
+# type check and clippy. CI's clippy and the weekly toolchain pin catch drift in files a change did not touch.
 # The push hooks run through the gate (tools/gate.ps1), each on a heavy slot with its log under .tmp/.
 default_install_hook_types: [pre-commit, pre-push]
 default_stages: [pre-commit]
@@ -19,23 +19,27 @@ repos:
         entry: pnpm biome check --no-errors-on-unmatched
         language: system
         files: ^src/.*\.(ts|tsx|js|jsx|json|css)$
+      # tools/hooks/push-check.sh runs a push check on main, master and feat/ branches (and by hand) and lets a backup branch through.
+      # The push checks share one priority, so prek runs them at once.
       - id: typecheck
         name: tsc --noEmit
-        entry: pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/prek-typecheck.log --timeout 1800 --slot heavy -- pnpm run typecheck
+        entry: sh tools/hooks/push-check.sh pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/prek-typecheck.log --timeout 1800 --slot heavy -- pnpm run typecheck
         language: system
         pass_filenames: false
         files: ^src/.*\.(ts|tsx)$
         stages: [pre-push]
+        priority: 1000
       - id: cargo-clippy
         name: cargo clippy -D warnings
         # --manifest-path from the root keeps a gitignored src-tauri/.cargo/config.toml (a vNAS patch) out of the hook.
         entry: >-
-          pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/prek-clippy.log --timeout 1800 --slot heavy --env TC3D_CHECK_BUILD=1
+          sh tools/hooks/push-check.sh pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/prek-clippy.log --timeout 1800 --slot heavy --env TC3D_CHECK_BUILD=1
           -- cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
         language: system
         pass_filenames: false
         files: ^src-tauri/.*\.rs$
         stages: [pre-push]
+        priority: 1000
       - id: agent-mail-guard
         name: agent-mail lease guard
         entry: pwsh -NoProfile -File tools/agent-mail-guard.ps1
