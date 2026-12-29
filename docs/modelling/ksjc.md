@@ -1,6 +1,6 @@
 # KSJC: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksjc.md), the sizes in the briefs of the [tower](briefs/ksjc-tower.md), of [Terminal B](briefs/ksjc-terminal-b.md), of the [hangar row](briefs/ksjc-signature-hangars.md), of [Terminal A](briefs/ksjc-terminal-a.md) and of the [rental-car garage](briefs/ksjc-rental-car-garage.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksjc.md), the sizes in the briefs of the [tower](briefs/ksjc-tower.md), of its [cab](briefs/ksjc-cab.md), of [Terminal B](briefs/ksjc-terminal-b.md), of the [hangar row](briefs/ksjc-signature-hangars.md), of [Terminal A](briefs/ksjc-terminal-a.md) and of the [rental-car garage](briefs/ksjc-rental-car-garage.md); what holds for every model is in [the guide](README.md).
 
 Tower, Terminal B and hangar row are complete and installed, and have been seen in the app by day, in low sun and at night. Terminal A and the rental-car garage are complete and installed, and have been seen in the app by day, in low sun and at night. The tower is the present one: it is replaced when the new one opens.
 
@@ -63,6 +63,46 @@ Built by `scripts/scenery/ksjc/tower.py`: 3,200 triangles, 0.3 MB, 12 materials,
 - **The soffit of the recess rises 5 cm behind the foot of the band,** and its floor lies close behind the yard's wall and a thin pier. Both are named in `LEVELS_LEFT`. No line was seen there.
 - **With terrain flattening off, ground shows under the walkway's inner edge** from 27 degrees below the horizon, through the undrawn shaft. At the default pitch it takes the lowest part of the picture.
 - **The roof of the base building is one plain tone,** where the aerial shows rows of paler and darker sheets along its edges and its valley.
+
+## Tower cab
+
+In work after its [brief](briefs/ksjc-cab.md): the room is cut and placed, nothing is installed yet. Built by `scripts/scenery/ksjc/cab_cut.py` and `scripts/scenery/ksjc/cab.py`; [the guide](README.md#bringing-in-another-authors-tower-cab) says how a cab is brought in, and [Oakland's page](koak.md#tower-cab) holds what the first one taught. Tower cab by DN.
+
+### What stands
+
+- **Built anew:** the sill whose top is the shelf round DN's room, the ceiling with its closing strip and the hangers of the rails, the light gun's cord, two walls and the bottom of the stair, the post of each chair and the collar at its foot.
+- **DN's, cut to their budget:** chairs, red telephone, coffee machine, computer keyboard and mouse, extinguisher.
+- **DN's as the cut left them, in plain paints:** everything else. Screens, panels and keyboards show no picture, since the cut opens none.
+- **`cab_cut.py` writes only `cab-cut.npz`,** with the same fields as Oakland's. Lamps and rails are already lowered in it, so what is seen is judged where they will hang.
+- **The stills need a tower with its second glass.** Until that one is in `scenery/KSJC/`, give `cab.py` its path with `--tower`; the file has to lie in the folder of `--out` to reach the builder.
+
+### What the next stage must know
+
+- **Still DN's and over their budget:** lamps, office and radar monitors, flight data and radar keyboards, voice panels, knob units, thermostat, microwave, emergency radio, strip printer. The note under gate 3 in `cab_measures.json` sets each group beside its budget; `gate_size` is not called yet.
+- **The room is over its budget too,** by the edges that `halved` splits for the shading. `LONG_FRONTS` and `LONG_WALLS` say how much of it is split. At 0.95 m and 3.30 m for all of it, the room had over a third more triangles.
+- **Nothing has its feet yet.** Radar monitors, two voice panels, three flat screens, the radio, the strip holder and the computer case hang as in the brief's table.
+- **The boxes in `GROUPS` overlap on purpose, and the first one wins.** The voice panels' boxes also take in parts of the units beside them, so what goes for a new voice panel must be told by its own box, not by its group.
+- **A maker's name is let into the frames of the office monitors,** under the screen. It is filled in the frame's paint for now (picture 4) and goes with the new monitors.
+- **`write_photos` in `common/cab_source.py` always wants a radar map.** San Jose keeps none, so the stage that brings in the photos needs that made optional.
+- **The photo of the cupboard door and the posters** on the stair's wall is painted as the wall. The door is a picture only: it has no shape of its own.
+
+### What the cut taught
+
+- **Corners of unequal sides are worked out, not written down.** `outline` in `cab.py` cuts each side's line with the next, from the distances of a long and a short side. Sill, ceiling and strip all take their corners from it, and one loop builds every side of the sill.
+- **The stair has a doorway that leads out of our tower,** beside its landing. It cannot be seen from the eye; the rays from 1.5 m beside it found it. `INNER_WALLS` closes it, and the kitchen's wall, of which DN has only the outer side.
+- **Letters let into a surface leave holes in their own shape.** Dropped from the office monitors, the name was as easy to read as before. Fill such letters in the paint round them, or build the front anew.
+- **Tell letters by one paint at a time.** By touch, many are part of what they stand on. `LETTERS` says in which groups and paints a flat piece under 0.06 by 0.03 m goes; the stills showed nothing torn by it.
+- **`build_chairs` leaves a small hole at the foot of the post.** It takes a few faces of the star's hub for a part of the old post, which has the same paint. The collar in `build_collars` covers it.
+- **Triangles thinner than a twentieth of a millimetre lose their normals** on the way through Blender's exporter and fail gate 4. `without_needles` drops them.
+- **Tall walls need their long edges split as well.** The stair's white walls and the blue front of the supervisor's desk showed the shading of their few corners as wedges.
+
+### Proving the gates
+
+`cab_cut.py --leave-out-swap`, then `cab.py`: gate 5 fails. `cab.py --leave-out-sill-side`: gate 6 fails. Use another `--out` for each, with `cab-names.txt` in it, and `--draft`.
+
+### Second glass
+
+`tower.py` gives the cab's panes a second, see-through node, [as Oakland's does](koak.md#second-glass). Against the tower built before, every part and image is the same but for that node and its material.
 
 ## Terminal B
 

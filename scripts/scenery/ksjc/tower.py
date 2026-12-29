@@ -12,8 +12,9 @@ Run it headless in Blender 5.3 (docs/agents/modeller.md has the gate command):
 
 How it is put together: shaft, walkway, cab and roof deck are one closed shape. Nothing in it caps it inside, so the
 controller looks out through the backs of its walls. The base building with its band, recess and piers is a second one.
-Bars, ceiling, rail, whips, lamps, roof boxes and the small buildings are closed shapes of their own. The GLB is then
-read back from disk and measured.
+Bars, ceiling, rail, whips, lamps, roof boxes and the small buildings are closed shapes of their own. After the
+export the cab's panes move to a node of their own, and a second node holds the same panes in clear glass. The GLB is
+then read back from disk and measured.
 
 Images: shaft_panel alone uses a tile that wraps both ways and holds one panel with the level joint at its foot. The
 strips, the cab's panels, the glass and dark_gap read one trim sheet, whose second image is the light at night, in the
@@ -33,6 +34,7 @@ import sys
 from itertools import pairwise
 from pathlib import Path
 
+import bpy
 import numpy as np
 
 REPO = Path(__file__).resolve().parents[3]
@@ -40,7 +42,24 @@ sys.path.insert(0, str(REPO / "scripts" / "scenery"))
 sys.dont_write_bytecode = True  # leave no cache folders in the repo
 
 from common import glb, manifest, measure, textures, views
-from common.mesh import GROUND_ROWS, Solid, ball, box, extrude, ground_shade, inset, normalised, prism, to_object
+from common.cab_glass import (
+    CLEAR_PANES,
+    measure_panes,
+    set_panes_apart,
+    without_clear_panes,
+)
+from common.mesh import (
+    GROUND_ROWS,
+    Solid,
+    ball,
+    box,
+    extrude,
+    ground_shade,
+    inset,
+    normalised,
+    prism,
+    to_object,
+)
 
 # ---------------------------------------------------------------- where it stands
 AXIS, BASE_AXIS = 94.0, 49.5  # bearings of +X and of the base building's s (L)
@@ -928,7 +947,8 @@ LEVELS_LEFT = (
 
 
 def measure_tower(path, out):
-    model = glb.Glb(path)
+    whole = glb.Glb(path)
+    model = without_clear_panes(whole)
     report, probe, look = measure.Report(), measure.Probe(model), measure.Look(model)
     measure.standard(report, model, 60_000, side=1024, images=4, materials=12)
     report.near("images", len(model.images), 4, 0)
@@ -944,6 +964,7 @@ def measure_tower(path, out):
     measure_colour(report, model, look, probe)
     measure_white(report, look, probe)
     measure_night(report, model, look, probe)
+    measure_panes(report, whole, 32, 13)
     report.write(out)
     return report
 
@@ -993,6 +1014,7 @@ for turn in range(0, 360, 60):
 def render(path, out, wanted):
     views.clear_scene()
     views.load(path)
+    bpy.data.objects.remove(bpy.data.objects[CLEAR_PANES])  # the stills show the tower with its dark glass
     land = views.ground()
     views.settings()
     for name in VIEWS if "all" in wanted else [v for v in VIEWS if any(v.startswith(w) for w in wanted)]:
@@ -1028,6 +1050,7 @@ def main():
     if not wanted.no_build:
         views.clear_scene()
         glb.export([build()], path)
+        set_panes_apart(path)
     report = measure_tower(path, out / "tower_measures.json")
     if wanted.views:
         render(path, out, wanted.views.split(","))
