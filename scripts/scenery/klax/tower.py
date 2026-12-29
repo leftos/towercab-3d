@@ -14,10 +14,13 @@ How it is put together: every part is a closed shape of its own. The shaft carri
 one relief bent to its lean; the two vaults lie on it as slabs, and the cab stands on their crossing. Parts that
 repeat on the other side are turned half round. The GLB is then read back from disk and measured.
 
+The cab's panes stand in the file twice, dark and see-through, each as a node of its own (common/cab_glass.py). The app
+draws the see-through ones while it draws the room behind them. Every measure but theirs is taken without them.
+
 Axes: metres, Z up, the shaft's axis at ground level is the origin. +X (the dossier's u, called east) points to
 compass bearing 83.3 and +Y (v, north) to 353.3.
 
-Sources in the comments: "brief" is docs/modelling/briefs/klax-tower.md, "dossier" is docs/modelling/dossiers/klax.md.
+Sources in the comments: "brief" is docs/modelling/briefs/klax-tower.md, "klax-cab.md" lies beside it, "dossier" is docs/modelling/dossiers/klax.md.
 L is lidar, M a photo with a solved camera, D a photo measured for the brief, S an estimate settled in the brief,
 "chosen" a choice made here.
 """
@@ -28,6 +31,7 @@ import sys
 from itertools import pairwise
 from pathlib import Path
 
+import bpy
 import numpy as np
 
 REPO = Path(__file__).resolve().parents[3]
@@ -35,16 +39,36 @@ sys.path.insert(0, str(REPO / "scripts" / "scenery"))
 sys.dont_write_bytecode = True  # leave no cache folders in the repo
 
 from common import glb, manifest, measure, textures, views
-from common.mesh import GROUND_ROWS, Solid, ball, box, extrude, ground_shade, inset, normalised, pillar, prism, relief, to_object, tube
+from common.cab_glass import (
+    CLEAR_PANES,
+    measure_panes,
+    set_panes_apart,
+    without_clear_panes,
+)
+from common.mesh import (
+    GROUND_ROWS,
+    Solid,
+    ball,
+    box,
+    extrude,
+    ground_shade,
+    inset,
+    normalised,
+    pillar,
+    prism,
+    relief,
+    to_object,
+    tube,
+)
 from common.textures import blank, blend, line, rgb, to_linear, to_srgb
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 83.3  # bearing of +X (dossier, L)
 LATITUDE, LONGITUDE = 33.944001, -118.403819  # shaft axis at ground (dossier, L)
-EYE = 77.95  # the eye above the model's ground with terrain flattening on (brief)
-EYE_UNFLATTENED = 79.13  # measured in the app
+EYE = 78.86  # the eye above the model's ground: 1.76 over the cab's floor at 77.10 (klax-cab.md, "The eye")
+EYE_UNFLATTENED = 80.03  # where height alone puts it with terrain flattening off (klax-cab.md, "Place")
 # The app adds height to its own field elevation (38.1 m) until it knows the ground it draws under the model, then heightAboveGround to that.
-CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 74.0, "heightAboveGround": EYE, "heading": 102}  # brief
+CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 74.9, "heightAboveGround": EYE, "heading": 102}  # klax-cab.md
 REPLACES = ["way/413226266", "way/534332717", "way/1372242249"]  # brief
 
 # ---------------------------------------------------------------- shaft
@@ -1516,7 +1540,8 @@ class Look:
 
 
 def measure_tower(path, out):
-    model = glb.Glb(path)
+    whole = glb.Glb(path)
+    model = without_clear_panes(whole)
     report, probe, look = measure.Report(), measure.Probe(model), Look(model)
     measure.standard(report, model, 60_000, images=5, materials=11)
     points = model.corners.reshape(-1, 3)
@@ -1564,7 +1589,7 @@ def measure_tower(path, out):
         row_of = glass[np.abs(glass[:, 2] - z) < 0.001]
         for way in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             report.near(f"cab glass at {z} m, side facing {way}", (row_of[:, :2] @ np.array(way)).max(), target, 0.05)
-    measure_panes(report, model, probe)
+    count_panes(report, model, probe)
     measure_view(report, model, probe)
 
     for z, wanted in ((72.4, "bay_glass"), (68.5, "dark_gap"), (60, "bay_glass"), (48, "dark_gap"), (32.3, "white_panel")):
@@ -1603,11 +1628,12 @@ def measure_tower(path, out):
         report.near(f"{name}: metallic", paint.get("metallicFactor", 1), 0, 0)
         report.near(f"{name}: reflection", specular[0], reflection, 0.01)
     measure_steep(report, model)
+    measure_panes(report, whole, 16, 12)
     report.write(out)
     return report
 
 
-def measure_panes(report, model, probe):
+def count_panes(report, model, probe):
     """Counts the cab's panes by looking at the middle of each, and at the bars between them."""
     z, panes, bars = 78.9, 0, 0
     main, corner = between(GLASS_SILL, GLASS_HEAD, z)
@@ -1670,7 +1696,7 @@ def measure_view(report, model, probe):
                     found.setdefault((hit[1], int(rise)), []).append(round(float(turn)))
         return found
 
-    for eye, first, last in ((EYE, -15, 2), (79.0, -15, 2), (79.95, -15, 2), (77.0, 0, 2), (EYE, 2, 15)):
+    for eye, first, last in ((77.95, -15, 2), (EYE, -15, 2), (79.5, -15, 2), (EYE_UNFLATTENED, -15, 2), (77.0, 0, 2), (EYE, 2, 15)):
         found = blocked(eye, first, last)
         report.near(
             f"rays from {eye} m, {first} to {last} degrees, that meet anything but a bar or the roofs outside", sum(map(len, found.values())), 0, 0
@@ -1685,7 +1711,7 @@ def measure_view(report, model, probe):
     bars = (
         (model.material == model.material_named("dark_gap")) & (p[:, :, 2].min(1) > GLASS_SILL[0] - 1e-3) & (p[:, :, 2].max(1) < CEILING + 0.1)
     )
-    for eye in (77.0, EYE, 79.0, 79.95):
+    for eye in (77.0, 77.95, EYE, 79.5, EYE_UNFLATTENED):
         front = np.einsum("ij,ij->i", normal, np.array([0, 0, eye]) - p[:, 0]) > 1e-6
         report.near(f"faces turned to the eye at {eye} m between 76.9 and 81.0 m, bars apart", int((near & front & ~bars).sum()), 0, 0)
 
@@ -1774,6 +1800,7 @@ NEIGHBOURS = {
 def render(path, out, wanted):
     views.clear_scene()
     views.load(path)
+    bpy.data.objects.remove(bpy.data.objects[CLEAR_PANES])  # the stills show the tower with its dark glass
     land = views.ground()
     views.settings()
     beside = [views.block(name, *shape) for name, shape in NEIGHBOURS.items()]
@@ -1812,6 +1839,7 @@ def main():
     if not wanted.no_build:
         views.clear_scene()
         glb.export([build()], path)
+        set_panes_apart(path)
     report = measure_tower(path, out / "tower_measures.json")
     if wanted.views:
         render(path, out, wanted.views.split(","))
