@@ -1,6 +1,6 @@
 # KSFO: what the models taught
 
-Standing in `scenery/KSFO/`: the control tower, the International Terminal, the superbay hangar, Terminal 1 with Boarding Areas B and C, the two United hangars, the large one and the arched pair, and the Grand Hyatt hotel.
+Standing in `scenery/KSFO/`: the control tower, the International Terminal, the superbay hangar, Terminal 1 with Boarding Areas B and C, the two United hangars, the large one and the arched pair, the Grand Hyatt hotel, and Boarding Areas G and A of the International Terminal.
 
 Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksfo.md); what holds for every model is in [the guide](README.md).
 
@@ -642,3 +642,129 @@ Built by `scripts/scenery/ksfo/grand_hyatt.py` from its [brief](briefs/ksfo-gran
 - **From an eye level with the deck, as in still 9 from behind, faint dashes are left** in the top panel, about half of what there were, and a few dark ones stand beside them. A strip wider than 4 m would cut into the solar fields.
 - **From the west, 16 m over the rim, there are more dashes than before the strip:** see "Dashes and specks".
 - **The window in the grey wall ends where the photo ends,** at s 22.8. How far it really runs is unknown.
+
+## Boarding Areas G and A
+
+Both built by `scripts/scenery/ksfo/boarding_areas.py` from their [brief](briefs/ksfo-boarding-areas-g-a.md), out of two tables, `AREA_A` and `AREA_G`. The shape, the walls with their pictures and paints, and the night are done, and so are the eight changes of the art review. Four pictures, the same in both files: the piers' panels, the blocks' panels, one sheet with every kind of glass, and that glass's light.
+
+| | A | G |
+|---|---|---|
+| Triangles; megabytes; materials; images | 11,946; 0.64; 9; 4 | 14,116; 0.72; 9; 4 |
+| Building with all roofs and walls | 7,682 | 8,440 |
+| Columns; floors | 3,652; 472 | 4,868; 524 |
+| Houses, hoods, plant on the main roof | 64; 0; 76 | 112; 108; 64 |
+
+`--prove` builds sixteen known faults and shows that the gate named beside each fails.
+
+### Measuring the real piers
+
+- **Compare every small part with a photo, also where the brief has a number.** The brief had one hood along every bridge box. The photos of 2018 and 2025 show 7 m of it on G, at another end of each box, and none on A. The scan, cut in steps of 1 m along each box and 0.25 m across it, then gave all places at once, and showed that A's boxes have an upper part 1 m higher than the brief's flat top.
+- **A median over a box hides its shape.** 9.75 m was the mean of a rim at 10.75, a roof falling from 10.4 to 9.3 and a ledge at 9.15. Cut a scan across a part before giving it one height.
+- **A camera solved on one wall holds on that wall.** In still 2 G's near wall fits within 0.2 m, while its far rim, 38 m behind, stands 1.0 m too high and the second oval's far rim 0.6 m. The other side's photo has both rims in place, so the model is right.
+- **The manifest's six decimals move a model by up to 0.05 m.** A's zero lies 0.026 m toward the terminal, more than the 0.02 m its strip was to stand off. Work a seam out from the manifest's numbers, not from the frame.
+- **The ovals' arcs hold to their ends.** The half widths first noted there were up to 1 m too wide.
+- **Test a box on a curved roof at its corners.** Two of G's boxes stuck out of their ovals.
+- **Ask the scan whether a window is one.** The step wall's twelve "windows" send 12 to 29 returns back each, and the white wall between two sends 0 to 4: they are closed panels, 0.15 m behind it. The departing flight's photo has them as grey-brown as the closed panels of the end walls. A wall under an eave sends nothing back, glass or not: only a photo answers there. So A's glass storey was built as one band of glass, while the departing flight's photo has 12 m of closed panel in it.
+- **Compare a closed panel with the wall beside it in the photo taken from the cab's side.** The same panels were cream in the sun of 2018 and grey in 2025.
+- **Look at every window of a family by itself, too.** Five of the piers' small windows have a teal panel behind the glass and the others are dark: `Modules.shut` names them.
+- **Compare each wall of a family by itself.** G's two walls differ: on the airfield side a teal row in the first and the last module of a bay and three thin level bars, on the other side no teal and five. A has the teal row and five bars.
+- **Measure a bar by its light, not by its edges.** At 5 to 8 pixels a metre a bar has no edges. The light it adds over the glass beside it, divided by the light of the wall, is its width: 0.20 m for the bays' level bars, as in the brief, but 0.12 m upright and 0.14 to 0.22 m level in the blocks, where the brief had 0.08.
+
+### Building it
+
+- **One plan for all roofs, one closed shape** (from Terminal 1): walls stand where neighbours differ in height, and the open storey is cut out of the underside by zones. A zone's outline must pass through the corner of the wall's line, or two feet of unlike height leave open edges.
+- **A roof behind rims of a convex outline is cut by half planes:** each place belongs to its nearest side. Insetting the outline instead breaks where short pieces of an arc vanish.
+- **Rounding turns thin triangles over.** Cut the rounded places into triangles again until none is, and tell a sliver by its height over its longest side, not by its area: a long one of 0.1 mm passed the area test and stopped the build.
+- **What stands at a floor's edge is cut by it.** The square columns stood 5 cm before the dark floor's front and reached the ground over their whole width. Made round, only their foremost strip did, and a stub hung under each one in the apron stills. The floor now begins at the columns' middle (`FLOOR_FROM`). No gate sees it.
+- **The mirror is one line:** points and faces turn in `Shell.solid` only.
+- **A fall of 0.07 is right for aircraft and wrong for the cab** at the blocks' east ends, where it looks down by 0.09 to 0.12 a metre.
+- **Draw each kind of pane once and let the wall repeat and mirror it.** `DRAWINGS` has one piece for each kind, in metres; `glass` lays it between two places on the wall, and the higher one first mirrors it. A bay without a teal row takes other rows of the same piece (`Part.rows`), so it needs no drawing of its own.
+- **A sunk pane at 45 degrees stands aside of its opening.** Its places on the picture are counted along t, and 0.10 m behind the wall they have moved by 0.07 m. Without that shift every upright bar of the blocks stood beside its place, and gate 15 read glass where a bar belongs.
+- **A picture wrapped at 45 degrees needs its own length.** Counted along s or t, a panel comes out 1.41 times too long; the blocks and the plant on their roof count along u and v.
+- **Let a face without a place on its picture stop the build.** It would show one spot of the tile, in whatever colour that has.
+
+### Seen in the app
+
+- **An edge draws dashes, not a face.** Gate 8 asks only where a face begins hidden behind a wall. The places it names were looked at in stills at 15 degrees. From the cab none draws a dash.
+
+  From 1 km at h 60 one does, faintly, at the far end of G's third oval: see below. From h 5 the map's own pier hides G's first oval and block, so those places were not judged.
+- **A sill that falls outward is a dotted line.** Under A's bays the sunlit sill, 0.15 m deep, was under half a pixel high at 15 degrees and stood as a row of pale dots along the foot of the glass and on the grey bands. It now falls inward by 0.5 a metre (`SILL_DIP`), more than the cab looks down on the long walls, and the row is gone. The gate does not look at faces narrower than 0.2 m: only the still showed it.
+- **A dark tone does not cure a pale line seen at a small angle; a matt paint does.** The ledge under the band of A's bridge boxes at tone 0.25, and the sills of the step wall at 0.35, still drew pale lines from the cab at 15 degrees: at that angle a wall's paint mirrors the bright sky, whatever its own colour. As `dark_gap` the ledge is the photo's dark joint, and as the step roof's matt paint the sills show no mark.
+- **One mark at the far end of G's third oval is left,** from 1 km at h 60 and 15 degrees: 4 pixels wide and one high, where the oval's roof ends in the dark box. The one at the box's foot is gone since the pier's roof falls on to 18.38 (`G_DECK`), and the rims across the ovals' ends have the roof's paint, which does not glint. The cab sees neither.
+- **The joint to Terminal 1 is closed** from three sides and from the cab. Its roof runs under this link's rim.
+- **Ground at both origins:** A -29.37 and -29.51, G -29.72 and -29.36 to -29.44 with flattening on and off, as in the brief.
+
+### Paints in the app
+
+L\* and C\*, medians of one surface, late September, night darkening off, terrain flattening on.
+
+| Paint | In sun | In shade | Brief, sun; shade |
+|---|---|---|---|
+| `white_panel`, east ends; G's step wall | 56, 1 at 10:00; 71, 1 | 40, 3 | 56 to 60, 70 to 74; 38 to 42 |
+| the same at 17:00, west ends | 81, 1 | | |
+| Pier walls, ovals | 59 to 60, 3 at 10:00 | 33, 6 | 58 to 63; 31 to 35, under 6 |
+| Roofs of piers and ovals | 62 to 64, 2 | sun on the horizon 43 to 45 | 60 to 66, under 5 |
+| Ribbed ends of the ovals | 45 to 46, 4; seen along them 57 | 24, 6 | 44 to 50; 23 to 29 |
+| Bridge boxes | 55, 1 | 30, 4 | 53 to 58; 28 to 32 |
+| Bay glass, from the front; along G's wall from the cab | 19 to 20, 7 | 16 to 17, 6; 29 to 30, 5 | 15 to 24; up to 31 |
+| Bay's teal row | 40, 15 | 25 to 26, 10 | 36 to 48 |
+| Block's dark panes; teal rows | 16, 6; **35, 14** | 15, 6; 27, 11 | 15 to 24; 33 to 46, 51 at 17:00, 11 to 16 |
+| Closed panels: east ends; step wall | 44, 1 at 10:00; 53, 1 | | 41 to 46; 48 to 53, C\* under 4 |
+| Teal windows: A at 17:00; G on a June morning at 8:00 | 47 to 48, 13 to 14; 36, 14 | G 26, 11 | 34 to 48, 10 to 16 |
+| Walkway joint | | 25, 3 | 0.55 to 0.85 of the pier wall's light |
+| Open storey | 9 | 4 to 15 | under 20 |
+
+- **The blocks' teal is 35 on the east ends at 10:00** and 51 on the west ends at 17:00. Beside its white wall it has the photo's share of the light, so the paint stays and the brief's range was widened.
+- **Beside the neighbours:** in one still at 10:00 the block's white is 56 and the International Terminal's 58, facing the same way. In shade the pier's wall is 31 beside Terminal 1's 34, and the bays' glass 16 beside its 15 to 20.
+- With the sun on the horizon the step wall reaches 83 and the west walls 81 at 17:00. Both are upright. On a June noon the roofs of piers and ovals reach 68, the step roof 49.
+
+### The night
+
+**The bays, high strips and pier ends are as bright as the main hall, by the owner's ruling of 28 December 2026:** `BAY_LIGHT` 0.75. He chose it from one picture with the levels side by side in the app; the brief and the modeller had recommended a little under Terminal 1. One module in seven has 0.48 (`DIM_PART`).
+
+- **How it is built.** `DRAWINGS` gives each kind of pane its light at a storey's head, the light's colour and where a storey begins; `draw_light` draws the glass sheet's pieces once more with it, bars dark and teal rows dark or at a third. `PAGE_LIGHT` has one page for dark panes, one for lit and one for dim ones, and `place_light` gives the file the scale and shift. `WALL_GLOW` holds the two paints that glow evenly.
+- **Give the picture of the light sides that are powers of two.** CesiumJS stretches any other to the next one (`GltfTextureLoader.js`): three pages of 512 rows would be blurred up to 2,048 and take no less memory. The fourth page is dark, beside the dark first one.
+- **One material cannot be lit and dark.** `pier_lit` and `pier_panel` are one paint by day, the first with the masts' light. A flush part of a lit wall takes the wall's own: the grey bands in A's bays were `pier_panel` once and read as dark holes, L\* 23 beside 34.
+- **Every pane of the blocks and of the glass storey is a cell of its own,** so that dark panes stand in runs of one and two between three to eight lit ones, and the storey's dark end is 12 m long. It cost 688 and 848 triangles.
+- **By day nothing glows:** 46 of 47 day stills are the same as before the light was in the files, but for at most 46 pixels in one of them. In the last, the map behind the piers had other light.
+
+**A level is a different L\* in every view. Say from where a brief's number was read.** The brief expected L\* 54 for 0.55 and 61 for 0.75, from a trial seen at 60 degrees. At 15 degrees and from the apron the same bays came out 8 to 11 higher, so that "a little under Terminal 1" was 3 over it. Bars and panes mix once a pane is about ten pixels high. Compare with the neighbour's glass in one still, at the same patch size, before a level is called brighter or darker.
+
+L\* of a whole bay's panes, night darkening off; Terminal 1's glass has 57 to 60 in the still from 1 km:
+
+| Level | Cab, 60 degrees | Cab, 15 degrees | Apron, 130 m | From 1 km, 15 degrees |
+|---|---|---|---|---|
+| 0.35 | | 51 | 51 | |
+| 0.45 | 50 | 57 | 57 | 55 to 57 |
+| 0.55 | 55 | 63 | 63 | 60 to 63 |
+| **0.75** | **64** | **70 to 73** | **72** | **69 to 72** |
+
+Along G's wall, seen at 10 degrees, 0.75 comes out at 54 to 55 from the cab.
+
+L\* and C\* at 22:00, night darkening off, then on:
+
+| Part | Off | On | Brief, off; on |
+|---|---|---|---|
+| Bays; dim module; high strip, from the cab at 15 degrees | 70 to 73, 13; 60, 11; 68, 12 | the same | 72 to 75, C\* under 14 |
+| Hall, from the cab; behind the bays in the apron still | 75, 13; 68, 12 | 74, 13; 67, 12 | bays within 5 of it |
+| Small windows; dark ones | 46 to 48, 10; 5, 5 | 45 to 48, 10; 3, 3 | 44 to 50 |
+| Glass storey | 48, 10; at 60 degrees 46 | 48, 11 | 44 to 50 |
+| Blocks' windows: glass; teal rows | 53, 6; 39, 6 | 53, 6; 35, 5 | 50 to 55 |
+| Pier walls with A's grey bands; along G's wall | 33 to 34, 0 to 1; 31 | 23, 1; 21 | 33 to 37; 22 to 26 |
+| Closed panels of the blocks: east ends; step wall | 23, 2; not measured | 9, 2; 7, 1 | |
+| The strip's foot | 5, 5 | 3, 3 | 0 light |
+| Blocks' white walls; the International Terminal's beside them | 34, 1; 34, 1 | 15 to 16, 2; 15, 2 | 32 to 36; 14 to 18 |
+| Bridge boxes; the walkway joint | 28, 2; 26, 2 | 17, 2; not measured | 26 to 32; 14 to 20 |
+| Ovals; roofs | 23; 26, 5 | 9; 12, 5 | |
+
+- **At dusk, with the sun just down, the glass storey and the small windows pass through brown** while the lights fade in, as Terminal 1's do: a dim warm light loses its lowest channel first.
+- **At 0.75 no pane clips and no bar is lost** at 15 degrees. At 60 degrees the bars between modules and the heavy level ones hold, and the thin ones fade, as by day.
+- **Glass storey, small windows and blocks' windows stand far under the bays and the hall,** in the right order. The art review took their built values into the brief's ranges, all read at 15 degrees.
+
+### Still open
+
+- `DASHES_LEFT` names corners the dash gate finds and a still has cleared. A new roof edge there needs a new still.
+- **The end panels of the ovals are plain,** as in the photo of 2025; only A's louvred ones have uprights.
+- **From 150 m west and 30 m up the rim of Block A's low west roof is a dotted line.** Its level top is half a pixel high there. The cab and aircraft do not see it.
+- **The level tops of the screen on the main roof,** 0.6 m wide, show as a few faint pieces from 60 m up at 1 km.
+- A strip of the satellite picture's roofs and jet bridges lies pale on the ground beside Block G's outer wall.

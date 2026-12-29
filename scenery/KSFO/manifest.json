@@ -22,6 +22,34 @@
       ]
     },
     {
+      "id": "boarding-area-a",
+      "modelFile": "boarding-area-a.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.613951,
+        "lon": -122.388628,
+        "height": 0,
+        "rotation": 207.8
+      },
+      "replaces": [
+        "way/25373323"
+      ]
+    },
+    {
+      "id": "boarding-area-g",
+      "modelFile": "boarding-area-g.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.617218,
+        "lon": -122.389899,
+        "height": 0,
+        "rotation": 297.8
+      },
+      "replaces": [
+        "way/25373322"
+      ]
+    },
+    {
       "id": "grand-hyatt",
       "modelFile": "grand-hyatt.glb",
       "scale": 1,

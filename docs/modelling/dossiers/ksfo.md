@@ -812,6 +812,8 @@ Boxes on the pier's sides, two storeys high, with the moving bridges beyond them
 | G, airfield side | t 19.2 to 28.2 | 9.2 m, rim 9.5; 10.4 against the wall | 43.6 to 59.9; 107.1 to 123.3; 186.4 to 202.5; 233.9 to 250.1; 313.2 to 330 outside, 333 at the wall |
 | G, other side | t -19.4 to -28.3 | the same | 91.3 to 107.5; 170.5 to 186.7; 234 to 250.1; 313.2 to 330 outside, 333 at the wall |
 
+- **A's boxes have an upper part** that stands 0.65 m back from the lower walls, over a ledge at 9.15 m (9.5 on the last pair), with a rim at 10.75 m. Its roof falls from 10.4 m at the wall to 9.3 m; on the last pair it is nearly level, 10.4 to 10.3 m.
+- **G's "10.4 against the wall" is a hood,** 7 m long and 1.9 m deep, at another place on each box; on the last pair 13 m. The [brief](../briefs/ksfo-boarding-areas-g-a.md#bridge-boxes) has the places.
 - A also has a low annex on its other side: s 15.9 to 27.9, falling from 10.3 m at the wall to 9.3 outside; to 44.5 at 10.0 m, rim 10.3; then to 64.6 at 5.9 m, out to t -28.7.
 - G has one more box at s -31.7 to -19.4, t 19.2 to 32, 12.3 m.
 
@@ -827,15 +829,15 @@ Read in `international-terminal.glb` and in the lidar.
 | Hall roof over both | u -131.5 and 123.6, from 33.1 m up | | clear, 2.4 m |
 | Both, v 75 to 98.7 | nothing | open slot 1.5 m wide down to the ground | leave open |
 
-- **Link to Terminal 1**: u 164.7 to 172, v 44 to 98.7, roof 18.4 m, then on to v 107 at 17.2 m. It is inside way/25373323, so this model brings it. Terminal 1's model brings its own part and ends inside, at v 97.6.
-- At Block G's far corner an interim walkway (way/550704742) begins. A piece 18.2 m high, s -53 to -36, t 19 to 36, and one of 13.6 m from there to t 45 join it to the pier (L). They are not part of the pier.
+- **Link to Terminal 1**: u 164.7 to 172, v 44 to 98.7, roof 18.4 m, then on to v 107 at 17.2 m. It is inside way/25373323, so this model brings it. Terminal 1's model brings its own part and ends inside, at v 97.6. Two level ledges run along its outer wall, v 58 to 97, at 8.3 and 12.9 m (L); no photo shows that side.
+- At Block G's far corner an interim walkway (way/550704742) begins. A piece 18.2 m high, s -53 to -36, t 19 to 36, and one of 13.6 m from there to t 45 join it to the pier (L). They are grey, 0.71 of the pier wall's light, with small dark windows (September 2025). They are not part of the pier.
 
 ### Faces
 
 M, from the photo of September 2025 and the aerial of 2018, both cameras solved again on the wall grid (0.1 to 0.2 m on the walls, up to 1.3 m at the blocks' corners), and L: a pane sends almost no returns back.
 
-- **One grid** on both walls of both piers (L): module lines at s = 12.2 + 15.85 k. **Pier walls**: grey metal panels, upright joints every 7.9 m, level ones at 6.2, 9.3, 12.3 and 15.4 m with fainter ones between. The wall ends at 4.7 m; below it is open and dark, on columns at the module lines.
-- **Large glass bays**: from **6.35 to 16.9 m**, four modules wide, each module halved by an upright. Between modules stands a pale pier, 0.4 m wide, 1.4 m over 15.4 m. Thin pale bars; one row at 11.5 to 12.2 m is lighter teal.
+- **One grid** on both walls of both piers (L): module lines at s = 12.2 + 15.85 k. **Pier walls**: grey metal panels, upright joints every 7.9 m, level ones at 6.2, 9.3, 12.3 and 15.4 m with fainter ones between. The wall ends at 4.7 m; below it is open and dark, on round columns, 1.2 to 1.4 m, at the module lines.
+- **Large glass bays**: from **6.35 to 16.9 m**, four modules wide, each module halved by an upright. Between modules stands a pale pier, 0.4 m wide, 1.4 m over 15.4 m. Thin pale bars; in the first and the last module of a bay one row at 11.5 to 12.2 m is lighter teal, but not on G's other wall.
 
 | Bay | s | Basis |
 |---|---|---|
@@ -848,9 +850,15 @@ M, from the photo of September 2025 and the aerial of 2018, both cameras solved 
 
 - **On A the two inner modules of a bay carry a grey band** from 9.2 to 12.4 m that splits the glass in two. The outer modules, and all of G, do not.
 - **Between the bays** the wall is closed but for small green windows, 9.1 m wide in a module's middle, 6.4 to 9.1 m or 12.4 to 15.2 m high up. By module k: G, airfield side, low 5, 12, 13, high 6, 11; other side, low 2, 3, 4, 12, high 4, 10, 12. A, airfield side, low 5, 6, 7, high 3; other side, low 6, 7; and low 14 to 16 on both.
+
+  Behind five of them stands a closed teal panel, over a dark strip at the foot (M): G, airfield side, 11, 12 and 13 (September 2025), and A, other side, 6 and 7 (April 2018). G's 5 and 6 and its other side are dark. No photo shows A's airfield side near by.
 - **Oval walls**: pale grey panels in the middle, a darker ribbed panel about 8 m wide at each end, and a dark louvre at its foot.
 - **Blocks, west end**: white panels. One window, u 129.8 to 160.2 at A and -165.2 to -146.8 at G, 7.9 to 16.7 m; a narrower one above, 20 to 22.8 m; dark glass under the roof edge, 25.8 to 27.6 m. Open below 4.6 m.
 - Blocks, east end: under "International Terminal"; the lower window is 8.2 to 16.7 m, the upper 20 to 22.8 m (L). Block G's outer wall has a window of 8.2 to 16.7 m, v 57.5 to 96.5, and both have one along their whole length at 20 to 22.8 m. Pier ends close up: no photo found.
+- **Block A, glass storey, terminal's side**: a closed grey panel, v 48.8 to 60.9 within 1 m, between glass on both sides (M, September 2025). The scan has nothing on this storey, since the eave hides it, and no photo shows that side of G.
+- **Blocks, step wall toward the terminal**: twelve closed panels, 9.1 m wide, 21.6 to 23.1 m, sunk about 0.15 m. They are no windows: each sends 12 to 29 lidar returns back, the white wall between two 0 to 4 (L), and in the photo of the [departing flight, September 2025](https://commons.wikimedia.org/wiki/File:Aerial_view_of_SFO_from_departing_flight,_September_2025.JPG) they are as grey-brown as the closed panels of the end walls.
+- In the same photo they have 0.46 of the white wall's light, the east ends' closed panels 0.52 to 0.55, both grey.
+- **Skylights in the step roof** are pale in the aerial of 2018, about 2.9 times as light as the roof round them; the strip in the fan's rim is dark.
 
 ### What the cab sees
 

@@ -148,7 +148,7 @@ L, 0.1 m, for A in u and v; G by the mirror. Two rows differ.
 | Lower storey, outer | u 164.7, v 48.5 to 99.5 | the same |
 | **Fan** | circle round u 50, v 0, radius **126.0**, from the west wall (angle -26.1 on A, -29.6 on G) to v 48.5 | rim **19.90**, roof 19.30 |
 
-- **Skylights in the step roof** (L, A; the same on G, F): six, u 127.7 to 129.8, 8 m long, middles at v -30.2, -5.9, 18.5, 30.5, 54.9 and 79.4, tops 0.5 m over the roof. `block_glass` on a white curb.
+- **Skylights in the step roof** (L, A; the same on G, F): six, u 127.7 to 129.8, 8 m long, middles at v -30.2, -5.9, 18.5, 30.5, 54.9 and 79.4, tops 0.5 m over the roof. `block_glass` on a white curb, its panes pale, `#AEB7BB` (M, April 2018: 2.9 times as light as the roof round them).
 - **Skylight in the fan** (M, L), both blocks: a strip along the rim, radius 122.2 to 124.3, from v 0 to 47, top 19.95. A white end 1.0 m wide at v 0. Glass bars every 1.3 m across it.
 
 **Plant on the main roof** (L), closed boxes in `pier_panel`, tops falling 0.05 m to the west:
@@ -160,11 +160,11 @@ L, 0.1 m, for A in u and v; G by the mirror. Two rows differ.
 | Third box, **A only** | 151.0 to 157.0, 38.5 to 50.0 | 32.90 |
 | Screen, walls 0.6 m thick, open inside | 143.0 to 151.8, -44.5 to -22.3, its outer side missing north of v -34; with a wing to u 155.8, v -44.5 to -34 | 31.50 |
 
-**Link to Terminal 1, A only** (L): u 164.7 to **172.2**, v 41.0 to **97.64**, foot 4.60, rim **18.90**, roof 18.40. See "Where the models end".
+**Link to Terminal 1, A only** (L): u 164.7 to **172.2**, v 41.0 to **97.64**, foot 4.60, rim **18.90**, roof 18.40; on its outer wall ledges at h 8.3 and 12.9, v 58 to 97, drawn as lines (L), 0.15 m high at 0.70 of the white. See "Where the models end".
 
-**Joint to the interim walkway, G only** (L): the walkway the map draws ends 25 m short of the pier. Two closed pieces in `white_panel`, plain, foot 5.0:
+**Joint to the interim walkway, G only** (L): the walkway the map draws ends 25 m short of the pier. Two closed pieces in `bridge_box` at tone 0.85, with one dark window on the cut corner and one on the airfield face (F, September 2025), foot 5.0:
 
-- s -53 to -36.1, from the pier's wall to t 36.4, its west corner cut from -53, 24.4 to -45.6, 32.0; roof 18.25.
+- s -53 to -36.1, from the pier's wall to t 36.4, its west corner cut from -53, 24.4 to -45.6, 32.0; roof 18.25. Its windows, flush `dark_gap`: t 30.35 to 31.85, h 13.4 to 15.5 on the cut corner; s -40.2 to -36.6, h 14.1 to 16.0 on the airfield face.
 - s -45.7 to -36.2, t 36.4 to 45.0; roof 13.60.
 - It is temporary: one constant `WALKWAY_JOINT` drops both.
 
@@ -194,6 +194,7 @@ L, 0.1 m.
 | G 2 | 127.50, 182.25 | 154.9, 61.7 | 13.35, 13.49 | 7.10, 8.27 |
 | G 3 | 254.15, 309.05 | 281.6, 61.4 | 13.36, 13.49 | 7.15, 8.10 |
 
+- **The arcs hold to the ends:** the half widths in the last column are not built. The scan has 7.65 to 7.79 m on A at 26.5 m from the middle and fits the arcs within about 0.4 m.
 - **Rim 24.60 on A, 24.10 on G.** The ends are straight across. At least 24 pieces an arc, shaded smooth.
 - The dossier has A's first oval from s 28.1: that is the link before it.
 - **Edge band:** the top 0.45 m of every oval wall, `pier_panel` without joints, flush.
@@ -209,8 +210,8 @@ L, 0.1 m.
 | A, link to the first oval | 11.2 to 34.5, -6.5 to 3.5 | 24.05 | `pier_panel` |
 | **A, dark box** | 253.0 to 262.5, ±4.8 | **31.80** | `rib_metal` |
 | **G, dark box** | 306.9 to 316.2, ±4.6 | **31.00** | `rib_metal` |
-| G, box on the first oval | 25.5 to 34.5, -13.4 to -6.5 | 24.90 | `pier_panel` |
-| G, box on the third oval | 289.0 to 294.8, 7.8 to 13.0 | 24.90 | `pier_panel` |
+| G, box on the first oval | 25.6 to 34.2, -13.1 to -6.6: more would stick out of the oval | 24.90 | `pier_panel` |
+| G, box on the third oval | 289.0 to 294.0, 7.8 to 12.0 | 24.90 | `pier_panel` |
 | G, small house | 331.0 to 339.5, ±2.2 | 20.90 | `pier_panel` |
 
 **Low plant** (L), closed boxes in `pier_panel`: A 120.2 to 130.0, 13.5 to 16.8, top 20.35; 250.2 to 265.8, 13.2 to 16.8, 20.15; 253.5 to 257.0, -17.0 to -11.2, 19.90. G 61.5 to 68.2, -13.2 to -9.5, 19.75; 88.8 to 93.5, -15.2 to -8.8, 19.90; 211.2 to 221.8, -14.5 to -11.2, 19.35. All else on the roofs is under 1 m or thin pipe and is left out.
@@ -223,10 +224,10 @@ Closed boxes from the ground up, `bridge_box`. L.
 
 | | s | Out to | Top |
 |---|---|---|---|
-| **A, airfield side** | -19.45 to -3.45; 59.65 to 75.80; 138.95 to 155.05; 218.30 to 234.30 | t 28.50 | 9.75 |
-| | 281.60 to 297.70 | t 28.50 | 10.55 |
-| **A, other side** | 91.50 to 107.50; 138.95 to 155.15; 218.20 to 234.30 | t -28.50 | 9.75 |
-| | 281.60 to 297.70 | t -28.50 | 10.55 |
+| **A, airfield side** | -19.45 to -3.45; 59.65 to 75.80; 138.95 to 155.05; 218.30 to 234.30 | t 28.50 | ledge 9.15, upper part 10.75 |
+| | 281.60 to 297.70 | t 28.50 | ledge 9.50, upper part 10.75 |
+| **A, other side** | 91.50 to 107.50; 138.95 to 155.15; 218.20 to 234.30 | t -28.50 | ledge 9.15, upper part 10.75 |
+| | 281.60 to 297.70 | t -28.50 | ledge 9.50, upper part 10.75 |
 | **A, annex** | 15.9 to 27.9 | t -28.3 | 9.30 outside, 10.30 at the wall, one slope |
 | | 27.9 to 44.5; 44.5 to 64.6 | t -28.7 | 10.15; 6.10 |
 | **G, airfield side** | 43.60 to 59.85; 107.15 to 123.30; 186.40 to 202.50; 233.95 to 250.10 | t 28.20 | 9.50 |
@@ -235,7 +236,8 @@ Closed boxes from the ground up, `bridge_box`. L.
 | **G, other side** | 91.30 to 107.45; 170.55 to 186.70; 234.00 to 250.10 | t -28.25 | 9.50 |
 | | 313.20 to 330.0 outside and 333.0 at the wall | t -28.25 | 9.50 |
 
-- **A hood** against the pier's wall on every box but the last pair on A, the annex and G's first: 2.0 m inside both sides, 1.9 m deep, from the roof to 10.45 at the wall and 9.95 outside (L).
+- **A's boxes are in two parts** (L, and M in April 2018): over the ledge the upper part stands 0.65 m back on its three free sides, with a pale band to its rim. Its real roof falls from 10.4 at the wall to 9.3 behind that rim; it is built flush.
+- **A hood** against the pier's wall on every box of G but the first, 1.9 m deep, from the roof to 10.45 at the wall and 9.95 outside (L). By s, airfield side: 46.2 to 53.4, 113.7 to 120.7, 188.9 to 195.9, 240.3 to 247.5, 315.9 to 329.1; other side: 97.4 to 105.0, 173.1 to 180.2, 240.5 to 247.5, 315.9 to 329.1. A's boxes have none.
 - **Two dark doors** on each outer face, flush `dark_gap` cells 1.8 m wide, h 5.4 to 8.0, 4.0 m and 9.5 m from the side nearer the root (F, September 2025): the bridges leave there.
 - The dossier's depth of 30.9 m on the other sides was read over the tunnels.
 
@@ -270,16 +272,16 @@ Heights h; x is metres from the module's line. M, from both photos after their c
 |---|---|---|
 | **Glass** | h **6.35 to 16.90**; the bay's outer edges 0.75 m inside its first and last line | cell, 0.15 m behind the wall |
 | **Heavy bars,** pale | 0.20 m high at 9.27, 12.31, 15.36 | picture |
-| **Teal row** | 11.45 to 12.15 | picture |
-| Thin bars | 0.06 m at 7.00, 10.80, 13.05; on A also 8.50 and 14.65 | picture |
+| **Teal row** | 11.45 to 12.15, in the first and the last module of a bay alone; none on G's other wall (M, both photos) | picture |
+| Thin bars | 0.06 m at 7.00, 10.80, 13.05; on A and on G's other wall also 8.50 and 14.65 (M) | picture |
 | Middle upright | x 7.80 to 8.05 | picture |
 | Thin uprights | 0.06 m at x 3.40, 4.55, 11.30, 12.45 | picture |
 | **Pier between two modules** | 0.44 m wide; over 15.36 it is **1.36 m** wide, in the wall's paint | picture; the wide part a cell of the wall |
 | **Grey band,** A only | **9.20 to 12.45** right across the module, in the wall's paint | cell of the wall |
 | **High strip,** A 14 to 16 | 12.45 to 16.90, one heavy bar at 15.36, thin uprights every 3.96 m; 0.75 m inside its first and last line | cell, 0.15 m behind |
 | The strip's foot | h 4.80 to 6.05 under the same modules: no returns at all in the lidar | `bay_glass`, flush |
-| **Low window** | h 6.40 to 9.10, **9.1 m** wide in the module's middle; one upright, one thin bar at 6.95 | flush cell |
-| **High window** | h 12.45 to 15.20, the same | flush cell |
+| **Low window** | h 6.40 to 9.10, **9.1 m** wide in the module's middle; one upright, a thin one 1.18 m from each end, one thin bar at 6.95; on A and on G's other wall one more at 8.50 (M). **G airfield side 11 to 13 and A other side 6 and 7: a closed teal panel behind the glass,** h 0.55 over the sill up (M) | flush cell |
+| **High window** | h 12.45 to 15.20, the same, the teal panel of G 11 too | flush cell |
 
 **The outer ends are glass too** (L: a tenth of a panel's returns), which no photo shows. A: h 6.35 to 16.90, t -11.4 to 15.2, in seven equal fields with the same level bars, and `bay_glass` under it from 4.80 to 6.05. G: the lower end piece h 6.35 to 11.90, t ±15.2, in eight fields; the wall above it 13.2 to 16.9, t ±15.2, one row.
 
@@ -299,18 +301,18 @@ M for the west ends and G's outer side, L for the rest. "Panes" are 3.03 m wide.
 |---|---|---|
 | **East, lower,** v 99.5 | u 139.4 to 163.4, h **8.20 to 16.70**, 8 panes | the same |
 | East, upper, v 98.6 | u 141.9 to 163.1, h **19.95 to 22.80**, 7 panes | the same |
-| East, tan panel, v 98.6 | u 129.5 to 135.7, h 19.95 to 22.80 | the same |
+| East, tan panel, v 98.6 | u 129.5 to 135.7, h 19.95 to 22.80; `#BAB8B3`, 0.55 of the white wall's light (M, September 2025) | the same |
 | East, dark slot, v 98.6 | u 127.5 to 128.1, h 5.0 to 24.6 | the same |
 | **West, lower** | u 129.7 to 160.0, h 7.90 to 16.70, 10 panes | u 138.8 to 157.8, 6 panes: the train station hides the rest |
 | West, upper, v -49.4 | u 141.9 to 163.1, h 19.95 to 22.80, 7 panes | the same |
-| West, tan panel and slot | u 129.7 to 135.8; 127.6 to 128.1 | the same |
+| West, tan panel and slot | u 129.7 to 135.8, `#DAD3C3` (M, April 2018); 127.6 to 128.1 | the same |
 | **Outer, upper,** u 164.7 | v -46.0 to 96.0, h 19.95 to 22.80, 47 panes | the same |
 | **Outer, lower,** u 164.7 | none: the link stands there | v 57.5 to 96.5, h 8.20 to 16.70, 13 panes |
 | Fan's wall | plain | angle -24.4 to -29.4, h 7.90 to 16.90, 4 panes |
-| **Step wall,** u 126.1 | twelve windows 9.1 m wide, 12.2 m apart, middles at v 91.2 down to -43.0, h **21.60 to 23.10**, 3 panes | the same |
-| **Top storey** | glass all round, h to 28.10, uprights every 3.03 m, one bar at a third from the top | the same |
+| **Step wall,** u 126.1 | twelve **closed panels**, no glass, 9.1 m wide, 12.2 m apart, middles at v 91.2 down to -43.0, h **21.60 to 23.10**, sunk 0.10 m, `#AAA8A6`, 0.46 of the white wall's light (M, September 2025) | the same |
+| **Top storey** | glass all round, but on A a closed panel, v 48.8 to 60.9, on the terminal's side (M, September 2025), in the step wall's panel paint; h to 28.10, uprights every 3.03 m, one bar at a third from the top | the same, all glass: that side of G is not in any photo |
 
-- **Rows of a lower window,** from the top, as shares of its height (M): teal to 0.09; dark to 0.28; pale bar and teal to 0.35; teal to 0.71 with one bar at 0.53; thin dark to 0.79; dark to 0.94; teal to the foot. Pale bars 0.08 m between them.
+- **Rows of a lower window,** from the top, as shares of its height (M): teal to 0.09; dark to 0.28; pale bar and teal to 0.35; teal to 0.71 with one bar at 0.53; thin dark to 0.79; dark to 0.94; teal to the foot. Pale bars between them: 0.16 m upright, 0.22 m level (M: as much light as 0.12 and 0.14 to 0.22 m of the white wall gives).
 - Rows of an upper window: teal to 0.50, dark below. The photos differ from pane to pane; one rhythm is built (S).
 - All windows are cells 0.10 m behind the wall. Reveals take the wall's paint.
 
@@ -318,8 +320,8 @@ M for the west ends and G's outer side, L for the rest. "Panes" are 3.03 m wide.
 
 - **Everything over it ends at h 4.70** (pier) or **4.60** (block, link). Undersides are `dark_gap` and rise 0.10 m inward.
 - **Back wall** `dark_gap`, 4.7 m behind the walls (S), 5 m at the pier's ends.
-- **Columns** (L, M): 1.2 m square, `pier_panel`, on every module line of both walls, outer face 0.35 m behind the wall. Under the block every 12 m, 1.0 m thick (F, west end). None inside a bridge box.
-- **Floor** `dark_gap`, tone 1, from the back wall to 0.4 m behind the wall, its front running down as the skirt, cut in pieces of 20 m:
+- **Columns** (L, M): round, 1.2 m, twelve sides, `pier_panel`, on every module line of both walls, outer face 0.35 m behind the wall. Under the block every 12 m, 1.0 m square (F, west end). None inside a bridge box.
+- **Floor** `dark_gap`, tone 1, from the back wall to 0.95 m behind the wall, which is the middle of the pier's columns, so that they reach the ground before it; its front running down as the skirt, cut in pieces of 20 m:
 
 | | At the back wall | At its front edge |
 |---|---|---|
@@ -383,7 +385,7 @@ Flattening off moves these by 2 percent or less. At 15 degrees the distances are
 | 3 | **Foot of the glass storey** | Roofs end at the glass and never run on under it. The ledges of 1.4 m before it start flush with the wall's top, 25.20, and fall 0.02 a metre toward the glass |
 | 4 | **Pier A** | Flush: 18.80 at the edge, climbing evenly to 18.95 along t 0 |
 | 5 | **A's ovals** | Flush: 24.60 at the edge, climbing to 24.70 along the middle |
-| 6 | **Pier G** | Rim 0.4 m wide at 19.05, falling 0.04; down to 18.95 at 0.6 m; then **0.07 a metre for 7 m,** to 18.45. From both sides on to 18.36 along t -7 |
+| 6 | **Pier G** | Rim 0.4 m wide at 19.05, falling 0.04; down to 18.95 at 0.6 m; then **0.07 a metre for 8 m,** to 18.38: with 18.45 the roof at the dark box's foot showed over the rim. From both sides on to 18.36 along t -7 |
 | 7 | **G's ovals** | Rim as 6 at 24.10; then 0.07 a metre for 6.5 m from all sides, to 23.60; level inside |
 | 8 | **Dark boxes, houses, plant** | Flush tops, each climbing 0.05 m to its middle. The dark boxes too: their real rims stand 0.5 m over the roof |
 | 9 | **Fan, lower west roofs, G's end piece** | Rim 0.5 m wide; down 0.10; then 0.07 a metre until 19.30 (12.20 at the end piece) |
@@ -401,15 +403,15 @@ Nine. All opaque, single-sided, metallic 0. L\* targets are the app's, late Sept
 
 | Material | Used on | Base | Rough, reflection | L\* in sun; in shade |
 |---|---|---|---|---|
-| `white_panel` | blocks, link, walkway joint; tan panels by vertex colour `#DAD3C3` (0.89 of the white beside it, April 2018). **The International Terminal's paint:** its row of `white_panel`, reused | `#E6E6E1`, tile | 0.45, 1 | 56 to 60 at 10:00, step wall 70 to 74; 38 to 42 (tried 56, 72, 40; the terminal beside it 57 and 42) |
+| `white_panel` | blocks, link; closed panels by vertex colour: `#DAD3C3` on the west ends (0.89 of the white beside it, April 2018), `#BAB8B3` on the east ends, `#AAA8A6` in the step wall and A's top storey. **The International Terminal's paint:** its row of `white_panel`, reused | `#E6E6E1`, tile | 0.45, 1 | 56 to 60 at 10:00, step wall 70 to 74; 38 to 42 (tried 56, 72, 40; the terminal beside it 57 and 42) |
 | `pier_panel` | the piers' root walls, ovals, houses, columns, eave, copings, plant | `#B7BABC`, tile | 0.55, 1 | **58 to 63**; 31 to 35, C\* under 6 (tried `#B4B9BD`: 59, 33, C\* 5 to 6) |
 | `pier_lit` | **the same paint, for the walls the apron's masts light at night:** both long walls of each pier and its outer end | as above | as above | as above |
 | `roof_pale` | roofs of piers, ovals, boxes, link, main roof | `#B9B4A8` | 0.90, 1 | **60 to 66,** C\* under 5 (tried 62 to 64) |
 | | **step roof, fan, west lower roofs**, by vertex colour | also `#7F7B73` | | 38 to 46 (tried `#8F8B82`: 48) |
 | `rib_metal` | end panels of the ovals, dark boxes; A's louvre ends at tone 0.60 | `#989CA0` | 0.60, 1 | 44 to 50; 23 to 29 (tried `#8A8F94`: 41, 21, too dark) |
-| `bridge_box` | bridge boxes, annex | `#ACACA9` | 0.60, 1 | 53 to 58; 28 to 32 (tried 55, 30) |
+| `bridge_box` | bridge boxes, annex; the walkway joint at tone 0.85 | `#ACACA9` | 0.60, 1 | 53 to 58; 28 to 32 (tried 55, 30) |
 | `bay_glass` | bays, strips, windows, pier ends, top storey | picture | 0.15, **`specularFactor` 0.3, colour 7.667** | 15 to 24 seen from the front (tried 15 to 22), up to 31 seen along the wall; C\* under 9; **teal rows 36 to 48** |
-| `block_glass` | windows of the blocks, skylights | picture | the same | dark panes 15 to 24; **teal 38 to 46,** C\* 11 to 16 |
+| `block_glass` | windows of the blocks, skylights | picture | the same | dark panes 15 to 24; **teal 33 to 46, 51 at 17:00,** C\* 11 to 16 |
 | `dark_gap` | open storey, floors, louvres, doors | `#3A3C3E` | 0.90, 0.3 | under 20 |
 
 **Where the colours come from.** Ratios in linear light within one photo:
@@ -432,7 +434,7 @@ Nine. All opaque, single-sided, metallic 0. L\* targets are the app's, late Sept
 - No tone over 1: every base is the lightest colour its material carries.
 - White and pale walls take the look guide's contact darkening from the drawn ground at the origin.
 
-**Images, four:** (1) pier panel tile, 7.925 by 6.10 m, 512 px; (2) block panel tile, 12.12 by 12.0 m, 1024 px, both wrap both ways; (3) glass sheet, 2048 by 1024 px with alpha, 64 pixels a metre; (4) its glow, 1024 by 512 px. Both files carry the same four.
+**Images, four:** (1) pier panel tile, 7.925 by 6.10 m, 512 px; (2) block panel tile, 12.12 by 12.0 m, 1024 px, both wrap both ways; (3) glass sheet, 2048 by 1024 px with alpha, 64 pixels a metre; (4) its glow, 1024 by 512 px a page, four pages one over the other. Both files carry the same four.
 
 - **A module's two halves are alike,** so the sheet holds one half, 7.925 m wide, for A and one for G. Beside them stand the strip, the windows, four kinds of block pane and the top storey.
 - Dim and dark panes come from pages of the light picture, as Terminal 1's page describes (`PAGES`, `place_light`).
@@ -450,24 +452,29 @@ What stands beside them, measured for this brief at 22:00, darkening off and on:
 | Terminal 1, lower glass; upper glass (its own page) | 57; 60 | 57; 60 |
 | Terminal 1's floodlit airfield walls | 36 | 24 |
 
-| Option | Bays | Seen |
-|---|---|---|
-| **A, recommended and built** | **0.55** neutral | L\* about 54: under Terminal 1's glass, clearly in service |
-| B | 0.75, as bright as Terminal 1 | about 61; two more bright piers left and right of the hall |
-| C | 0.35, as faint as in 2005 | about 45 (0.40 was tried: 46 to 49); reads as a pier half closed for the night |
+**The owner's ruling of 28 December 2026: the bays, high strips and pier ends are as bright as the main hall,** 0.75. He chose it from a picture of the options in the app. All else stays as option A had it.
 
-**What is built with A:**
+| Bays at | L\* of a pane at 15 degrees and from the apron, off | Beside Terminal 1's glass, 57 to 60, and the hall's, 68 to 76 |
+|---|---|---|
+| **0.75, built** | **72 to 75** | as the hall |
+| 0.55, option A of this brief | 63 to 65 | 3 over Terminal 1 |
+| 0.45, tried | 57 to 59 | 3 under Terminal 1 |
+| 0.35 | 51 to 53 | 9 under it |
+
+This brief first expected 54, 61 and 45 for 0.55, 0.75 and 0.35, from a trial seen from the cab at 60 degrees, where bars and panes mix: there 0.55 gives 55 and 0.75 gives 64.
+
+**What is built:**
 
 | Part | Level and colour | On screen, L\*, off; on |
 |---|---|---|
-| **Bays, high strips, pier ends** | 0.55 of (1.0, 0.84, 0.64), whole bays; one module in seven at 0.35 | 52 to 56, C\* under 14 |
-| Teal rows, bars, grey bands | 0 | |
-| Small windows | 0.30; every third dark | 40 to 46 |
-| **Blocks: top storey** | 0.30 neutral, whole length; the last 12 m at each west end dark | 38 to 44 |
-| Blocks: upper and lower windows | 0.40 cool, 80 percent, in runs of three to eight panes; teal rows a third of that | 44 to 50 |
-| **Pier walls, both sides, and the outer ends** | 0.045 of (1.0, 0.95, 0.86): the apron's masts | 33 to 37; 22 to 26, C\* under 4 (tried 33 and 23) |
+| **Bays, high strips, pier ends** | **0.75** of (1.0, 0.84, 0.64) at a storey's head, whole bays; one module in seven at 0.48, which keeps the ratio of 0.35 to 0.55 | 72 to 75, C\* under 14 |
+| Teal rows, teal windows, bars, the strip's foot | 0 | |
+| Small windows | 0.30; every third dark | 44 to 50 at 15 degrees |
+| **Blocks: top storey** | 0.30 neutral, whole length; the last 12 m at each west end dark, and A's closed panel | 44 to 50 at 15 degrees |
+| Blocks: upper and lower windows | 0.40 cool, 80 percent, in runs of three to eight panes; teal rows a third of that | 50 to 55 at 15 degrees |
+| **Pier walls, both sides, with A's grey bands, and the outer ends** | 0.045 of (1.0, 0.95, 0.86): the apron's masts | 33 to 37; 22 to 26, C\* under 4 (tried 33 and 23) |
 | **Blocks' white walls** | **0** | 32 to 36; 14 to 18, as the terminal's |
-| Bridge boxes | 0.030 of the same | 26 to 32; 14 to 20 (unlit in the trial: 20 and 7) |
+| Bridge boxes, walkway joint | 0.030 of the same | 26 to 32; 14 to 20 (unlit in the trial: 20 and 7) |
 | Ovals, houses, dark boxes, roofs, link, skylights, open storey, doors | 0 | |
 
 - The trial had the same 0.045 on the blocks: they came out at 41 and 28 beside the terminal's 34 and 15. So they stay unlit.
@@ -538,10 +545,10 @@ On each GLB read back from disk, beside `measure.standard`, `flicker` and `hidde
 11. **Bridge boxes:** 5 and 4 on A, 6 and 4 on G, and the annex's three pieces; tops as in the table.
 12. **Modules.** Level rays that start 1 m outside the wall, 1 m beside every module's middle, at h 8, 11 and 14, on all four walls: `bay_glass` or wall exactly as the table of modules says. At h 11: wall at A 0, 1, 10, 11 and glass at A -1, 2, 9, 12 on the airfield side.
 13. Outer ends: glass at t 0 and h 8, 11 and 14 on A; at h 8 and 11, and at h 15 above, on G.
-14. **Block:** level rays meet glass and panel at every window's middle and 1 m outside each edge. Counts: 12 step windows, 6 step skylights.
+14. **Block:** level rays meet glass and panel at every window's middle and 1 m outside each edge. Counts: 12 sunk panels in the step wall, 6 step skylights. Top storey on the terminal's side at h 27: `white_panel` on A at v 50, 55 and 60; `bay_glass` at v 47 and 63, and on G at all five.
 15. Both glasses carry `specularFactor` 0.3, colour 7.667 and a `specularTexture`; its alpha is 0.1 on bars, within 0.02.
 16. Finished colours of all rows of "Materials" read back from the file.
-17. **Glow** only on `bay_glass`, `block_glass`, `pier_lit` and `bridge_box`; bars, teal rows of the bays and bands 0; walls at most 0.047 in any channel.
+17. **Glow** only on `bay_glass`, `block_glass`, `pier_lit` and `bridge_box`; bars, teal rows of the bays, teal windows and the strip's foot (h 5.4, both sides and the outer end) 0; walls at most 0.047 in any channel.
 18. `manifest.json` after all KSFO scripts install, in any order: every earlier entry kept, the two added, version 1.1.0 or higher, `removes` and `cameraPosition` unchanged. `check_scenery.py --strict scenery/KSFO` passes. The GLBs that were there before, and `card.webp`, are byte for byte the same.
 
 **Proved by breaking, each must fail the gate named:**
@@ -558,7 +565,12 @@ On each GLB read back from disk, beside `measure.standard`, `flicker` and `hidde
 | Lower storey of G carried to mirrored u 126.1 | 9 |
 | The strip over A's gap left out | 9 |
 | G's floor at A's height | 10 |
+| A's glass storey without its closed panel | 14 |
+| Dark glass where G's windows are teal | 16 |
 | Bars with full reflection | 15 |
+| The masts' light on the blocks' white walls too | 17 |
+| The bays' teal rows lit as their glass | 17 |
+| No page given to the picture of the light | 17 |
 
 If a gate disagrees with the tables above, the tables win: report it and correct the gate.
 
@@ -573,7 +585,7 @@ Gates, after runs 1 and 3:
 5. **Seams** from still 9 and 11, flattening on and off: no gap, no flicker while the camera moves. The two whites match within 3 L\* where they face the same way.
 6. Every paint within its range; roofs also on a June noon and in low sun, never over L\* 80. A paint outside is changed once and measured again.
 7. **Ground line all round** with both settings: no gap, nothing floating, no satellite roof in the open storey.
-8. **Night,** darkening off first: bays 3 L\* or more under Terminal 1's upper glass and under the hall; blocks' white walls within 3 of the terminal's; every wall seen from the cab under C\* 7.
+8. **Night,** darkening off first: bays within 5 L\* of the hall's glass in the apron still 8 of A (owner's ruling), C\* under 14; blocks' white walls within 3 of the terminal's; every wall seen from the cab under C\* 7.
 9. The tower's own view from the cab passes again, since the airport is published as one.
 
 **Calibrations,** measured once and written into `docs/modelling/ksfo.md`, no gate afterward: L\* and C\* of every paint in one load; half the lidar's returns within 0.10 m of rims, walls and roofs outside the falls (scans and frames: `X:/dev/towercab-3d.wt/_kept/ksfo-700/dossier/`, `lidar/al.npy`, `lidar/gl.npy`, `py/lib.py`); the largest miss of stills 2 to 4 at both ends.
@@ -600,7 +612,7 @@ Gates, after runs 1 and 3:
 | A's roof rail, brackets and low pipes | Left out |
 | Joints at 0.80 | Between photo and look guide |
 | All base colours | Ratios of two photos, set against the trial in the app |
-| Night, all of it | Option A |
+| Night, all but the brightness of the bays, which the owner ruled | As in "Night" |
 
 # Questions for the owner
 
@@ -608,17 +620,19 @@ Built as recommended until the owner says otherwise.
 
 | Question | Recommended, and built | Otherwise |
 |---|---|---|
-| **How bright are the piers' glass bays at night?** No picture newer than 2005 exists | **A:** a little under Terminal 1 | B: as bright as Terminal 1. C: faint, as in 2005 |
+| **How bright are the piers' glass bays at night?** No picture newer than 2005 exists | **Answered on 28 December 2026: as bright as the main hall,** 0.75. Recommended was a little under Terminal 1 | |
 | **The piece that joins the interim walkway to Pier G.** The walkway goes when Terminal 3 is finished | **Build it:** the map draws the walkway, which would end in mid-air | Leave it out: a gap of 25 m, seen from the air and from Terminal 3's side |
 
 # UNCONFIRMED, and what is built meanwhile
 
 | Item | Build |
 |---|---|
-| Night on both piers today, lamps on G's roof edges | Option A, no lamps |
+| Night on both piers today, lamps on G's roof edges | As in "Night", the bays by the owner's ruling; no lamps |
 | Pier ends close up | Glass in the walls' own rows |
 | A's airfield side close up: only Aerial 03 shows it, 1.6 pixels a metre | The lidar's pattern in the other side's parts |
 | How far Terminal 3's new frame hides Block G today | Nothing is built there, by the owner's ruling for that corner |
+| Outer wall of A's link: glass or panel | Panel, with two lines |
+| Terminal side of G's glass storey: any closed panel | None, glass all the way |
 | Whether the interim walkway still stood in December 2026 | Standing, as on 19 September 2026 |
 
 Nothing here stops the build.
