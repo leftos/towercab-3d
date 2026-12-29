@@ -15,7 +15,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - New **Graphics Quality** choice at the top of Settings → Scene sets every graphics setting at once: Low, Medium, High or Ultra, with Custom for your own mix.
 - Settings has a search field, and **Changed** lists every setting you changed, with a reset for each section.
 - **3D Buildings** can now draw only the airport's tower and its cab (**Tower cab only**), and **Buildings in Insets** has its own switch.
-- The official scenery of Oakland, San Jose and Monterey includes the inside of the tower cab, by DN, drawn around you in the tower view.
+- The official scenery of Oakland, San Jose, Monterey and Sacramento includes the inside of the tower cab, by DN, drawn around you in the tower view.
 - New **Tower Cab From Outside** setting shows the inside of a scenery's tower cab through its windows when you look at the tower from outside.
 - **Back to Cab**, first in the **Defaults** menu and as a button in the replay bar, puts you back inside the tower cab at airports whose view starts there.
 - New **Building Detail** setting under Settings → Scene; iPads and phones start at Reduced, which draws distant walls without windows by day.

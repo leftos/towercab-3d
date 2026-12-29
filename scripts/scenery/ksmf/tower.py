@@ -21,6 +21,9 @@ joint at its foot and the upright one at its edge. bank_earth has a tile of its 
 reads one sheet, whose second image is the light at night. Its long rows wrap from left to right. Every other material
 is one colour. The tones of the courses, the darkening at the ground and the two tones of matt_top are vertex colour.
 
+The cab's panes stand in the file twice, dark and see-through, each as a node of its own (common/cab_glass.py). The app draws the
+see-through ones while it draws the room behind them. Every measure but theirs is taken without them.
+
 Axes: metres, Z up, the shaft's axis at ground level is the origin. +X (u) points to compass bearing 46, +Y (v) to 316.
 
 Sources in the comments: "brief" is docs/modelling/briefs/ksmf-tower.md. L is lidar, M a photo with a solved camera,
@@ -33,6 +36,7 @@ import sys
 from itertools import pairwise
 from pathlib import Path
 
+import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -43,7 +47,23 @@ sys.path.insert(0, str(REPO / "scripts" / "scenery"))
 sys.dont_write_bytecode = True  # leave no cache folders in the repo
 
 from common import glb, manifest, measure, textures, views
-from common.mesh import GROUND_ROWS, Solid, ball, box, ground_shade, inside, normalised, prism, to_object
+from common.cab_glass import (
+    CLEAR_PANES,
+    measure_panes,
+    set_panes_apart,
+    without_clear_panes,
+)
+from common.mesh import (
+    GROUND_ROWS,
+    Solid,
+    ball,
+    box,
+    ground_shade,
+    inside,
+    normalised,
+    prism,
+    to_object,
+)
 
 # The app's terrain has no bank at the tower, so the model brings it. Should the terrain gain one, build without it
 # (brief, "The rule for one bank, whatever the terrain does").
@@ -80,7 +100,10 @@ BAR_PROUD, CORNER_PROUD = (
 # Over and under the glass each bar runs on as a second and a third one, nearer the axis. From the eye the three read as
 # one: they overlap, and each is as much narrower as it is nearer. No end is level: all are cut on the slant (chosen).
 OVER_START, OVER_BEHIND, OVER_PAST, OVER_INTO = 0.12, 0.15, 0.07, 0.06  # under the glass head, behind the glass, past the ceiling's edge, into it
-UNDER_A, UNDER_TOP, UNDER_FOOT = 3.12, 39.85, 37.32  # behind band and wall, from inside the glass to 0.05 m under the deck's top (brief)
+# Under the glass they stand between the band and the lining of the tower cab, a 3.385, from over the band's foot to inside the cab's sill
+# (docs/modelling/briefs/ksmf-cab.md): further in they would come up through its consoles.
+UNDER_A, UNDER_TOP, UNDER_FOOT = 3.47, 39.505, 38.76
+UNDER_ROOM = (3.40, 3.52)  # between which a the middle of each has to stand (the same brief)
 
 # ---------------------------------------------------------------- walkway
 POST_A, POST, BAYS = 5.15, 0.06, 6  # D: thirty posts, one on each corner and five between
@@ -413,15 +436,15 @@ def bar(name, ends, wide, strip, cuts):
 
 
 def build_bars():
-    """In the middle and at the left corner of each side: a bar on the glass, one over it to the ceiling and one under it to the deck."""
+    """In the middle and at the left corner of each side: a bar on the glass, one over it to the ceiling and one under it, behind the lower band."""
     made = []
     for k in range(5):
         for corner, wide in ((True, CORNER_BAR), (False, MIDDLE_BAR)):
             way = normalised(five(SILL)[k] * [1, 1, 0]) if corner else facing(k)[0]
             far = CORNER if corner else 1.0  # how much farther out than a it stands
             sag = wide / 2 * TURN if corner else 0.0  # on a corner the walls fall back beside the bar's middle
-            at = lambda a, z: way * a + [0, 0, z]
-            glass = lambda z: between(SILL, HEAD, z)[1] * far
+            at = lambda a, z, way=way: way * a + [0, 0, z]
+            glass = lambda z, far=far: between(SILL, HEAD, z)[1] * far
             in_glass = (CORNER_PROUD if corner else BAR_PROUD) - BAR_DEEP / 2
             cut = 0.03 if corner else 0.10  # a corner bar's sides stand free of the walls, and a long point would show there
             ends = [at(glass(z) + in_glass, z) for z in (SILL[0], HEAD[0])]
@@ -429,7 +452,7 @@ def build_bars():
             start = HEAD[0] - OVER_START
             ends = at(glass(start) - OVER_BEHIND, start), at(CEILING[1] * far - OVER_PAST, CEILING[0] + OVER_INTO)
             made.append(bar("bar over the glass", ends, wide * 0.94, 0, ((0, -0.05), (0, 0.03))))
-            under = UNDER_A if not corner else WALL_FOOT[1] * far - sag - INTO - BAR_DEEP / 2
+            under = UNDER_A if not corner else BAND_FOOT[1] * far - sag - INTO - BAR_DEEP / 2
             narrow = wide * (under - BAR_DEEP / 2) / (glass(UNDER_TOP) + in_glass - BAR_DEEP / 2)
             ends = at(under, UNDER_FOOT), at(under, UNDER_TOP)
             made.append(bar("bar under the glass", ends, narrow, 0, ((-0.02, 0.02), (0, 0.06))))
@@ -942,7 +965,7 @@ def make_materials():
     tile = {kind: textures.image(f"shaft_{kind}", pixels, data=kind == "normal") for kind, pixels in tile.items()}
     sheet = {kind: textures.image(f"sheet_{kind}", pixels) for kind, pixels in sheet.items()}
     images = {"shaft": tile, "cab": sheet, "glass": sheet, "lamp": {"glow": RED_LIGHT}, "earth": {"base": textures.image("earth", draw_earth())}}
-    images |= dict.fromkeys(("concrete", "red", "dark"), {"base": sheet["base"]})
+    images |= {key: {"base": sheet["base"]} for key in ("concrete", "red", "dark")}
     made = {}
     for key, (name, colour, rough, shine) in PAINTS.items():
         own = images.get(key, {})
@@ -1060,30 +1083,29 @@ def is_bar(hit):
 
 
 def measure_bars(report, model, probe):
-    """Test 9: each bar without a gap from the ceiling to the walkway's deck, and where its foot ends."""
+    """Test 9: each bar without a gap from the ceiling to its foot behind the lower band, and where that foot stands.
+
+    They are seen from the first of EYES alone, at which the manifest holds the camera with terrain flattening on and off.
+    """
     turns = [(-18 + 36 * n, CORNER if n % 2 == 0 else 1.0) for n in range(10)]
-    at_heights = 0
+    heights, eye, at_heights, whole = (38.9, 39.3, 40.5, 41.6), EYES[0], 0, 0
     for turn, far_out in turns:
-        aims = [between(SILL, HEAD, z)[1] * far_out if z > SILL[0] else UNDER_A * far_out for z in (38.0, 38.7, 39.3, 40.5, 41.6)]
-        hits = [look_from(probe, EYES[0], turn, math.degrees(math.atan2(z - EYES[0], a))) for z, a in zip((38.0, 38.7, 39.3, 40.5, 41.6), aims)]
-        at_heights += all(is_bar(h) for h in hits)
-    report.near("window bars met at 38.0, 38.7, 39.3, 40.5 and 41.6 m", at_heights, 10, 0)
-    for eye in EYES:
-        whole = 0
-        for turn, far_out in turns:
-            low = math.degrees(math.atan2(EDGE[0] + 0.01 - eye, WALL_FOOT[1] * far_out))
-            high = math.degrees(math.atan2(CEILING[0] - eye, CEILING[1] * far_out))
-            rays = np.arange(low, high, 0.15)  # 0.01 m at the bars
-            whole += all(is_bar(look_from(probe, eye, turn + side, up)) for up in rays for side in (-0.5, 0, 0.5))
-        report.near(f"window bars without a gap from the deck to the ceiling, seen from {eye} m", whole, 10, 0)
-    feet = [
-        q for name, q in pieces(model) if name == "steel_brown" and 37 < q[:, 2].min() < 37.4 and 39 < q[:, 2].max() < 40.5 and a_of(q.mean(0)) < 3.5
-    ]
-    report.near("window bars that go down to the deck", len(feet), 10, 0)
-    report.at_most("window bars, farthest foot from the deck's top", max((abs(q[:, 2].min() - EDGE[0]) for q in feet), default=9), 0.06)
+        aims = [between(SILL, HEAD, z)[1] * far_out if z > SILL[0] else UNDER_A * far_out for z in heights]
+        at_heights += all(is_bar(look_from(probe, eye, turn, math.degrees(math.atan2(z - eye, a)))) for z, a in zip(heights, aims, strict=True))
+        low = math.degrees(math.atan2(UNDER_FOOT + 0.04 - eye, (UNDER_A - BAR_DEEP / 2) * far_out))
+        high = math.degrees(math.atan2(CEILING[0] - eye, CEILING[1] * far_out))
+        rays = np.arange(low, high, 0.15)  # 0.01 m at the bars
+        whole += all(is_bar(look_from(probe, eye, turn + side, up)) for up in rays for side in (-0.5, 0, 0.5))
+    report.near("window bars met at 38.9, 39.3, 40.5 and 41.6 m", at_heights, 10, 0)
+    report.near(f"window bars without a gap from 38.8 m to the ceiling, seen from {eye} m", whole, 10, 0)
+    steel = [q for name, q in pieces(model) if name == "steel_brown" and a_of(q.mean(0)) < SILL[1] and q[:, 2].max() < HEAD[0]]
+    feet = [q for q in steel if q[:, 2].min() > EDGE[0] + 0.05 and q[:, 2].max() > SILL[0]]
+    report.near("window bars that end behind the lower band", len(feet), 10, 0)
+    report.near("window bars that go down to the deck", sum(q[:, 2].min() < EDGE[0] + 0.05 and q[:, 2].max() > SILL[0] for q in steel), 0, 0)
+    report.at_most("window bars, farthest foot from 38.76 m", max((abs(q[:, 2].min() - UNDER_FOOT) for q in feet), default=9), 0.03)
     spots = [a_of(q.mean(0)) for q in feet]
-    report.at_least("window bars, least a of a foot", min(spots, default=0), 3.05)
-    report.at_most("window bars, most a of a foot", max(spots, default=9), 3.20)
+    report.at_least("window bars, least a of a foot", min(spots, default=0), UNDER_ROOM[0])
+    report.at_most("window bars, most a of a foot", max(spots, default=9), UNDER_ROOM[1])
     measure_bar_faces(report, model, probe, turns)
 
 
@@ -1103,7 +1125,7 @@ def measure_bar_faces(report, model, probe, turns):
     off = []
     for turn, far_out in turns:
         level = -np.array([math.cos(math.radians(turn)), math.sin(math.radians(turn)), 0])
-        for z, a in ((38.5, UNDER_A), (40.5, between(SILL, HEAD, 40.5)[1]), (42.0, CEILING[1])):  # one of each of the three bars
+        for z, a in ((38.9, UNDER_A), (40.5, between(SILL, HEAD, 40.5)[1]), (42.0, CEILING[1])):  # one of each of the three bars
             hit = look_from(probe, EYES[0], turn, math.degrees(math.atan2(z - EYES[0], a * far_out)))
             off.append(math.degrees(math.acos(np.clip((model.normals[hit[2]] @ level).min(), -1, 1))) if is_bar(hit) else 90)
     report.at_most("window bars, inner faces: farthest normal from level and toward the axis, degrees", max(off), 0.5)
@@ -1331,7 +1353,8 @@ LEVELS_LEFT = (
 
 
 def measure_tower(path, out):
-    model = glb.Glb(path)
+    whole = glb.Glb(path)
+    model = without_clear_panes(whole)
     report, probe, look = measure.Report(), measure.Probe(model), measure.Look(model)
     measure.standard(report, model, 60_000, side=1024, images=5, materials=11)
     report.near("images", len(model.images), 5 if BANK else 4, 0)
@@ -1351,6 +1374,7 @@ def measure_tower(path, out):
     measure_colour(report, model, look, probe)
     measure_night(report, look, probe)
     measure_photos(report, probe)
+    measure_panes(report, whole, 20, 12)
     report.write(out)
     return report
 
@@ -1406,6 +1430,7 @@ for still, turn in zip("3456", (27.5, 117.5, 207.5, 297.5)):
 def render(path, out, wanted):
     views.clear_scene()
     views.load(path)
+    bpy.data.objects.remove(bpy.data.objects[CLEAR_PANES])  # the stills show the tower with its dark glass
     land = views.ground()
     views.settings()
     for name in VIEWS if "all" in wanted else [v for v in VIEWS if any(v.startswith(w) for w in wanted)]:
@@ -1441,6 +1466,7 @@ def main():
     if not wanted.no_build:
         views.clear_scene()
         glb.export([build()], path)
+        set_panes_apart(path)
     report = measure_tower(path, out / "tower_measures.json")
     if wanted.views:
         render(path, out, wanted.views.split(","))

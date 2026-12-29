@@ -30,7 +30,7 @@ Heights are metres above the tower's ground.
 | Earth bank | **Part of this model.** The app's terrain is flat there with flattening on and off (D), so nothing clashes. See "The earth bank" |
 | Red lamps | **Two, steady, on the roof corners at bearings 64 and 208.** Chosen. See "Night" |
 | OSM buildings | **Hide way/399084361 and way/940722021.** The app draws only the first (D) |
-| Window bars | **Each bar runs from the ceiling down to the walkway deck,** so that none ends in mid-air for the controller. Lesson from KSJC's review |
+| Window bars | **Each bar runs in one line for the eye from the ceiling to under the sill of the [tower cab](ksmf-cab.md),** and ends at 38.76 m behind the cab's lining, so that none ends in mid-air for the controller. Lesson from KSJC's review |
 | Dark glass beside dark wall | **The shaft has no windows and no strip.** The lesson from KSJC's review goes to the recess under the front beam: its glass reflects little and lies at most 6 L* from the wall beside it |
 | Walkway deck | **A closed plate,** though the real one is open grating. Cut holes would flicker and cost the budget |
 | Front beam | **4.35 m is the top of the beam,** and the handrail stands at 4.7 m. The dossier had taken the beam for the rail (D) |
@@ -84,7 +84,7 @@ Heights are metres above the tower's ground.
 ## Window bars
 
 - Ten: one in the middle of each side, 0.15 m wide (M, 0.12 to 0.19), and one on each corner, 0.10 m wide (F: both photos show hardly any corner post). All 0.10 m deep, closed boxes in `steel_brown`.
-- **Each runs in one line for the eye, from the ceiling's edge to the walkway deck.** Over the glass head a second box leads on to the ceiling, moved toward the axis as at KSJC. Below the sill the bar goes on behind the lower red band and the set-back wall, and ends 0.05 m below the deck's top, a middle bar at a 3.12.
+- **Each runs in one line for the eye, from the ceiling's edge to 38.76 m, behind the lining of the tower cab.** Over the glass head a second box leads on to the ceiling, moved toward the axis as at KSJC. Below the sill the bar goes on behind the lower red band, between it and the cab's lining: a middle bar at a 3.47, from 38.76 to 39.505 m, a corner bar by the same formula, at r 4.27. Further in, or down to the deck, they would come up through the cab's consoles.
 - The controller sees through band and wall, since their backs are not drawn. A bar that stopped at the sill would hang in the air there. From outside, band and wall hide the lower part.
 - A middle bar has a pale strip 0.09 m wide in `#A59A89` up its outer face, between two edges of steel (M: pale in both photos). Corner bars are plain steel.
 - Over the sill the middle bars stand 0.03 m proud of the glass and the corner bars 0.01 m. Below it they lie wholly behind band and wall. No level end lies close behind either: cut the foot on the slant.
@@ -372,7 +372,7 @@ Each stage is judged on its stills before the next begins.
 
 **For the owner, from the app:** stills 1 (without its roll), 3 to 6, 7, 8 and 12. The others are the reviewer's.
 
-**To judge:** in 1 the outline within 2 px of the photo's; in 2 the shaft's foot, the beam and the piers in their places; in 3 to 6 nothing but bars, rails, posts, whips and deck, and every bar standing on the deck; in 7 red bands that do not find the eye before the outline does; in 11 one body of earth, not a skirt round a box.
+**To judge:** in 1 the outline within 2 px of the photo's; in 2 the shaft's foot, the beam and the piers in their places; in 3 to 6 nothing but bars, rails, posts, whips and deck, and every bar in one line from the ceiling to its foot at 38.76 m, 23 degrees down, which the tower cab hides; in 7 red bands that do not find the eye before the outline does; in 11 one body of earth, not a skirt round a box.
 
 ## Measured tests
 
@@ -386,7 +386,7 @@ On the GLB read back from disk, beside `measure.standard` and `hidden_levels`. "
 6. Roof rim 43.1 m at a 4.75; roof deck 42.75; middle box 43.45.
 7. Glass, middle of each side: a 3.70 at 39.55 m and 4.33 at 41.8. Ten panes.
 8. Walkway deck 37.35 m, outer edge a 5.20; top rail 38.5; thirty posts.
-9. **Ten bars. Each is met by a ray from the eye at 38.0, 38.7, 39.3, 40.5 and 41.6 m, and each ends within 0.06 m of the deck's top at a 3.05 to 3.20.** No gap over 0.01 m along any of them.
+9. **Ten bars. Each is met by a ray from the eye at 38.9, 39.3, 40.5 and 41.6 m, and each ends within 0.03 m of 38.76 m, at an a of 3.40 to 3.52.** No gap over 0.01 m along any of them from 38.8 m up. Seen from 40.22 m alone, where the manifest holds the eye.
 10. Rays every 2 degrees round from 40.22 and 40.44 m, 3 below to 14 above the horizon: only bars, or nothing within 10 m.
 11. The same, 4 to 25 below: only bars, rails, posts, walkway whips or deck, or nothing within 10 m.
 12. Faces turned to either eye within 5 m of the axis, 37.5 to 42.1 m, bars and rails apart: 0.
@@ -407,7 +407,7 @@ Order: stills 3 to 6; the tower at 40 m, 300 m, 1 km and 3 km on bearing 215; st
 
 23. The ground at the six points of "The rule for one bank", flattening on and off: within 0.10 m of 7.01 and 6.79 m. A larger miss is reported, and heights are worked out again so that both eyes stay 0.3 m or more over the glass foot.
 24. Eye above the model's ground: 40.22 and 40.44 m.
-25. View from the cab as in its table; no line at the sill; every bar stands on the deck.
+25. View from the cab as in its table; no line at the sill; no bar shows an end over the sill of the tower cab.
 26. Colours as in the pass column of "Materials".
 27. Recess at 40 and 100 m, sun and shade: glass and dark wall at most 6 L* apart.
 28. Shaft beside the lightest sunlit OSM wall facing the same way: at most 8 L* lighter.

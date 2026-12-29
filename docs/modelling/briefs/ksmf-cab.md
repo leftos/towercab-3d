@@ -134,7 +134,7 @@ The camera opens on bearing 2.0. Bearings and distances come from `src-tauri/res
 ## Blinds and fans
 
 - **The blinds go** (C). They hang drawn down before both halves of sides 28 and 100 and one half of 172, on bearings 9 to 151, to Z 1.87, 2.04, 2.07 and 2.27 (D). From the eye they begin 1.4 to 6.6 degrees over the horizon and cover all the sky above, over the whole of runway 17L/35R, where the traffic is. They are see-through in his file, which a cab must not be.
-- **The two fans stay and stand still** (C). They hang on bearings 87 and 274, 27 and 19 degrees up, and no blade comes lower than the edge of the closing strip beside it (W). They show only when one looks up. The app moves nothing in a model, and a still fan is right. Their glass bowls are off, as all lamps.
+- **The two fans stay and stand still** (C). They hang on bearings 87 and 274, 27 and 19 degrees up, and no blade comes lower than the edge of the closing strip beside it (W). They show only when one looks up. The app moves nothing in a model, and a still fan is right. Their glass bowls are built, opaque and unlit: they give no light by day or by night.
 
 # What goes and what stays
 
@@ -147,7 +147,7 @@ The camera opens on bearing 2.0. Bearings and distances come from `src-tauri/res
 | Panes and back paint | `__Translucent_Glass_Gray_1`, whole |
 | Blinds | `__0103_Blue_2`, whole, and what else lies over Z 1.6 but the two fans |
 | Ceiling | `PBR0216_10_DOWNLOAD600`; built anew |
-| His lining, five walls from Z 0 to 0.82, and the pale ledge on it | Everything of the room with a over 3.373, and `__Color_000_1` over Z 0.80 with a over 3.25; what crosses is cut at a 3.385. The low upright lip `Color_C01` before it stays: it closes the desks' back edge |
+| His lining, five walls from Z 0 to 0.82, and the pale ledge on it | Everything of the room with a over 3.373, and `__Color_000_1` over Z 0.80 with a over 3.25; what crosses is cut at a 3.385. The low upright lip before it stays, `Color_C01` on top and mostly wood in front: it closes the desks' back edge |
 | What lies in our set-back wall | Everything under Z 0.24 with a over 3.17; what crosses is cut there |
 | Clear glass | Every material with alpha under 1. The coffee machine's jar and the fans' bowls are built opaque |
 | Papers on the desks, a written note under blue tape, a poster with people, a job-search page, a staff schedule, three pictures of security cameras | "Pictures" |
@@ -170,21 +170,23 @@ The camera opens on bearing 2.0. Bearings and distances come from `src-tauri/res
 | Group | Box in X; Y; Z | Stored | Seen | Budget | How |
 |---|---|---|---|---|---|
 | **Chairs, 5** | Table below | 205,678 | 61,324 | 46,500 | Oakland's chair, 9,300 each |
-| Radar monitors, 3, flat, each on a pole with an arm | -3.45 to -2.88; 1.49 to 1.97; 0.73 to 1.13, then -1.95 to -1.29; -3.00 to -2.52; 0.74 to 1.17, then -0.21 to 0.12; -3.22 to -2.56; 0.75 to 1.15 | 2,932 | 1,304 | 900 | Keep; backs plain and closed |
+| Radar monitors, 3, flat, each on a pole with an arm | -3.45 to -2.88; 1.49 to 1.97; 0.73 to 1.13, then -1.95 to -1.29; -3.00 to -2.52; 0.74 to 1.17, then -0.21 to 0.12; -3.22 to -2.56; 0.75 to 1.15 | 2,932 | 1,304 | 900 | Rebuild at his sizes: a flat frame closed behind, an arm, a pole with a round foot on the desk |
 | Surface monitor on the middle desk | -0.72 to -0.32; -0.11 to 0.30; 0.72 to 1.09 | 78 | 41 | 300 | Rebuild: a frame with a flat back and a foot |
-| Radar keyboards, 3 | -3.06 to -2.64; 1.38 to 1.83; 0.73 to 0.79, then -1.75 to -1.32; -2.52 to -2.23; the same, then 0.19 to 0.64; -2.94 to -2.59; the same | 20,524 | 5,341 | 3,300 | Oakland's, the ball on the right |
-| Information screens, 2 | -2.66 to -2.28; 1.93 to 2.15; 0.73 to 1.05, then -1.23 to -0.84; -2.64 to -2.44; the same | 226 | 98 | 700 | Keep the housing; five plain keys below each |
-| Clearance screen | -2.87 to -2.77; -1.54 to -1.16; 0.74 to 1.09 | 192 | 77 | 100 | Keep, close its back |
-| Weather screen | -2.83 to -2.69; -0.84 to -0.49; 0.73 to 0.99 | 78 | 49 | 100 | Keep, close its back |
+| Radar keyboards, 3 | -3.06 to -2.64; 1.38 to 1.83; 0.73 to 0.79, then -1.75 to -1.32; -2.52 to -2.23; the same, then 0.19 to 0.64; -2.94 to -2.59; the same | 20,524 | 5,341 | 3,300 | Oakland's without its tray, the ball on the right, 0.02 m from the keys (D) |
+| Information screens, 2 | -2.66 to -2.28; 1.93 to 2.15; 0.73 to 1.05, then -1.23 to -0.84; -2.64 to -2.44; the same | 226 | 98 | 700 | Rebuild the housing at his sizes; five plain keys below each |
+| Clearance screen | -2.87 to -2.77; -1.54 to -1.16; 0.74 to 1.09 | 192 | 77 | 100 | Keep, close its back, on a flat plate: it hangs 0.010 m over the desk |
+| Weather screen | -2.83 to -2.69; -0.84 to -0.49; 0.73 to 0.99 | 78 | 49 | 100 | Rebuild at his sizes: a frame closed behind and a foot |
 | Office monitors, 3 | -2.92 to -2.65; -0.54 to -0.18; 0.73 to 1.20, then -1.20 to -0.85; -0.02 to 0.29; the same, then -0.86 to -0.61; -0.30 to 0.03; the same | 97,023 | 24,773 | 2,700 | Oakland's |
 | Camera monitors, 3 | -2.29 to -1.98; 2.17 to 2.30; 0.73 to 1.00, then -1.77 to -1.24; 2.55 to 2.79; 0.73 to 1.13, then -1.22 to -0.86; 2.75 to 2.86; 0.73 to 1.04 | 67,840 | 4,493 | 900 | Rebuild: flat frames; the middle one, slightly curved, on its foot |
 | **Large keyboards, 4** | -2.73 to -2.47; -1.55 to -1.04; 0.73 to 0.78, then -0.91 to -0.39; -2.65 to -2.33; the same, then -2.52 to -2.00; 1.68 to 2.05; the same, then -1.67 to -1.15; 2.05 to 2.42; the same | 418,636 | 65,791 | 3,600 | Oakland's flight data keyboard, 900 each |
 | Computer keyboard and mouse | -1.28 to -0.79; -0.40 to 0.20; 0.73 to 0.75 | 3,700 | 1,210 | 700 | Oakland's |
 | Telephones, 2 | -1.11 to -0.76; 0.44 to 0.79; 0.97 to 1.18, then -2.91 to -2.72; -1.83 to -1.62; 0.84 to 1.01 | 26,724 | 9,529 | 8,000 | Cut one, place two |
-| Pink handsets, 2 | -3.12 to -2.87; 0.55 to 0.70; 0.83 to 0.96, then -0.96 to -0.60; -2.87 to -2.60; 0.79 to 0.92 | 34,064 | 10,243 | 1,800 | Cut one, place two; no print |
+| Pink handsets, 2 | -3.12 to -2.87; 0.55 to 0.70; 0.83 to 0.96, then -0.96 to -0.60; -2.87 to -2.60; 0.79 to 0.92 | 34,064 | 10,243 | 1,800 | Cut one, place two; no print, the label pink, the curled cord built anew |
 | Black handset on its hook, behind the desk monitors | -1.04 to -0.80; -0.20 to -0.05; 0.72 to 1.01 | 24,010 | 9,556 | 1,600 | Cut, as Monterey's |
 | Voice panels, 6 | In "Small screens" | 26,214 | 7,359 | 1,200 | Rebuild one, place six |
 | Speakers with knob plates, 6 sets | In "Panels" | 32,078 | 12,017 | 2,400 | Rebuild |
+| Lights screen: its raised black frame | 0.597 by 0.468 m, 0.021 over the console | 88 | 44 | 42 | Rebuild; from the reserve |
+| Short bars between what stands off its neighbours | Worked out by the script | 0 | | 240 | New; from the reserve |
 | Orange radios, 2 | -3.31 to -2.91; -1.29 to -0.91; 0.78 to 1.08, then 2.98 to 3.33; -1.35 to -1.00; 1.00 to 1.23 | 3,300 | 1,600 | 1,000 | Oakland's |
 | Strip printer | -2.88 to -2.52; -1.10 to -0.80; 0.73 to 0.99 | 1,200 | 498 | 500 | Oakland's |
 | Copier on the middle desk | -0.23 to 0.24; 0.61 to 1.07; 0.73 to 1.19 | 1,400 | 514 | 600 | Keep, no name |
@@ -200,13 +202,13 @@ The camera opens on bearing 2.0. Bearings and distances come from `src-tauri/res
 | Radar knob panel | 2.79 to 3.05; -1.26 to -0.92; 0.90 to 1.02 | 4,964 | 2,399 | 800 | Oakland's |
 | Visual range panels, 2 | 1.03 to 1.29; -3.44 to -3.24; 0.90 to 0.97, then -3.05 to -2.88; -2.57 to -2.31; 0.99 to 1.06 | 3,364 | 905 | 900 | Plate, keys as boxes, photo |
 | Wind displays 3 | In "Panels" | 3,444 | 1,509 | 450 | A bezel each |
-| Clocks 3 | In "Panels" | 3,180 | 1,375 | 450 | Plate, digits, two knobs |
+| Clocks 3 | In "Panels" | 3,180 | 1,375 | 450 | Plate, the clock's own front on it, digits, three knobs |
 | Broadcast units 2, switch 1, recorder 1 | In "Panels" | 1,600 | 500 | 750 | Photo on a plate, keys as boxes |
 | Landing-system panels, 2 | 1.95 to 2.24; -2.46 to -2.13; 0.87 to 0.96, then 2.11 to 2.41; -2.56 to -2.23; 0.96 to 1.05 | 64 | 25 | 700 | Drawn front, one knob each |
 | Plain plates on bearings 202 to 273 | In "Panels" | 750 | 380 | 500 | Rebuild |
 | Red alarm, silver button box, fire panel, switch plate | In "Panels" | 9,400 | 2,800 | 900 | Rebuild plain |
-| Grey ribbed trays on the consoles, 4 | In "Panels" | 368 | 360 | 400 | Keep |
-| Jack strips 7, pink labels 3, under the consoles' front edge | In "Panels" | 18,342 | 7,634 | 1,200 | Rebuild one of each |
+| Grey ribbed trays on the consoles, 4 | In "Panels" | 368 | 360 | 400 | Rebuild one, place four |
+| Jack strips 8, pink labels 3, under the consoles' front edge | In "Panels" | 18,342 | 7,634 | 1,200 | Rebuild one of each |
 | Binders on their shelf | 0.88 to 1.78; 2.43 to 3.36; 0.31 to 0.60 | 7,250 | 1,519 | 600 | Cut; no titles |
 | **Room:** carpet, desks, consoles, fronts, pigeonholes, middle desk, stair, parapets, gate | All that is left | 15,900 | 8,400 | 12,000 | Keep; the carpet on a grid of 0.25 m |
 | Board, sill, ceiling, strip, stair's floor | "Refitting" | 30 | | 700 | New |
@@ -225,7 +227,7 @@ The camera opens on bearing 2.0. Bearings and distances come from `src-tauri/res
 
 The third stands 0.18 m lower in the file. Build it as high as the others (C), as at Monterey. The first has a pale blue seat and cushion.
 
-**Fans** (D): the middle of the bowl at -1.353, 1.811 and 1.717, -2.975; the blades' plane at Z 2.99 and 3.01, five blades to r 0.66, a motor 0.35 across. Raise the first by 0.078 and the second by 0.063, so that both hang on the new ceiling. Blades 12 triangles each, motor and bowl as lathes of 16 sides, no part under 0.01 m.
+**Fans** (D): the middle of the bowl at -1.353, 1.811 and 1.717, -2.975; the blades' plane at Z 2.99 and 3.01, five blades to r 0.66, a motor 0.35 across. Raise the first by 0.078 and the second by 0.063, so that both hang on the new ceiling. Blades with rounded ends, 28 triangles each, motor and bowl as lathes of 16 sides, no part under 0.01 m.
 
 ## Panels
 
@@ -233,8 +235,10 @@ The consoles stay as DN made them, and the plates below lie 0.004 m over them. A
 
 | Slope | Box in X; Y | Normal; distance |
 |---|---|---|
-| Bearing 28, two consoles | -3.43 to -2.57; -2.71 to 1.29 | 0.434, 0.043, 0.900; -0.475 |
-| Bearing 316, three consoles | -3.03 to 1.65; -3.72 to -2.30 | 0.092, 0.426, 0.900; -0.474 |
+| Bearing 28, the console from Y -0.33 on | -3.43 to -2.57; -0.33 to 1.29 | 0.434, 0.043, 0.900; -0.475 |
+| Bearing 28, the console with the telephone | -3.14 to -2.58; -2.25 to -1.56 | 0.4336, 0.0463, 0.900; -0.476. With the first plane the panels on it sink in by 4 mm |
+| Bearing 28, the wedge to the corner on 352 | -3.17 to -2.57; -2.71 to -2.25 | 0.4338, 0.0443, 0.900; -0.472 |
+| Bearing 316, three consoles | -3.03 to 1.65; -3.72 to -2.30 | 0.092, 0.426, 0.900; -0.474; the middle one, X -1.19 to -0.55, 0.0884, 0.427, 0.900; -0.472 |
 | Bearing 244, one along the whole side | 1.39 to 4.05; -3.72 to 0.42 | -0.377, 0.219, 0.900; -0.473 |
 | Corner on 208, facing 351.7 | 3.14 to 4.05; 0.28 to 1.03 | -0.323, -0.294, 0.900; -0.471 |
 | Middle desk, facing 351.7 | -1.39 to -0.76; 0.09 to 0.71 | -0.323, -0.294, 0.900; 1.075 |
@@ -242,9 +246,9 @@ The consoles stay as DN made them, and the plates below lie 0.004 m over them. A
 | Panel | Middle X, Y, Z (D) | Wide by high | Faces |
 |---|---|---|---|
 | Speakers, 6, each a plate with a round grille | -2.102, -2.802, 1.024; -0.724, -3.092, 1.022; 0.593, -3.358, 1.014; -1.016, 0.539, 1.012; -3.136, -0.164, 0.995; -3.297, 0.997, 1.025 | 0.115 by 0.13 | 136.4, 136.4, 136.4, 350.8, 208.1, 208.4 |
-| Knob plates with four knobs: at both sides of the first, third and sixth speaker, under the second, to the right of the fourth and fifth | 0.13 along the slope from the speaker's middle; the second's at -0.693, -2.935, 0.945, the fifth's at -3.139, -0.034, 0.992, the sixth's at -3.272, 0.866, 1.022 and -3.301, 1.129, 1.024 | 0.115 by 0.13 | as its speaker |
+| Knob plates: with six knobs to the left of the first, third and sixth speaker, under the second, to the right of the fourth and fifth; with four, two large and two small, to the right of the first, third and sixth. One frame holds the first speaker with its two plates, another the third | 0.13 along the slope from the speaker's middle; the second's at -0.693, -2.935, 0.945, the fifth's at -3.139, -0.034, 0.992, the sixth's at -3.272, 0.866, 1.022 and -3.301, 1.129, 1.024 | 0.115 by 0.13 | as its speaker |
 | Wind displays, 3: the housing | -3.276, 0.632, 1.034; -2.480, -2.713, 1.016; 0.260, -3.305, 1.021 | 0.200 by 0.157 | 208.5, 135.4, 135.7 |
-| Clock plates, 3 | -3.268, 0.188, 1.043; 1.116, -3.509, 1.025; -2.776, -2.680, 1.029 | 0.190 by 0.032 | 208.6, 136.6, 136.6; 62.6 up |
+| Clock plates, 3 | -3.268, 0.188, 1.043; 1.116, -3.509, 1.025; -2.776, -2.680, 1.029 | 0.230 by 0.072, the clock's own front on it 0.190 by 0.032 | 208.6, 136.6, 136.6; 62.6 up |
 | Visual range, 2 | 1.158, -3.341, 0.937; -2.964, -2.440, 1.026 | 0.237 by 0.162 | 136.2, 208.1 |
 | Runway lights panel | 1.663, -3.095, 0.928 | 0.279 by 0.221 | 64.5 |
 | Landing system: the upper shows 35L, the lower 17L | 2.258, -2.394, 1.008; 2.093, -2.297, 0.916 | 0.279 by 0.191 | 64.0 |
@@ -252,19 +256,22 @@ The consoles stay as DN made them, and the plates below lie 0.004 m over them. A
 | Broadcast units, 2 | -2.987, -2.068, 1.021; -2.946, 0.823, 0.854 | 0.198 by 0.101 | 208.1 |
 | Broadcast switch | -2.857, -2.047, 0.959 | 0.092 by 0.135 | 208.1 |
 | Recorder | -3.009, -1.879, 1.019 | 0.076 by 0.099 | 207.9 |
-| Fire panel, a flat box 0.03 m high with a pale window | 3.409, -0.206, 0.971 | 0.302 by 0.387 | 64.1 |
+| Fire panel, a flat box 0.016 m high with a pale window | 3.409, -0.206, 0.971 | 0.302 by 0.387 | 64.1 |
 | Red alarm; switch plate | 3.154, -0.388, 0.904; 3.350, -0.503, 1.005 | 0.10 by 0.12; 0.08 by 0.12 | 64.1 |
-| Silver box with one red button | -3.050, 0.750, 0.937 | 0.09 by 0.14 | 208.4 |
-| Ribbed trays, 4 | -2.984, 0.261, 0.916; -2.748, -2.212, 0.925; -2.294, -2.501, 0.907; -2.496, -2.458, 0.907 | 0.19 by 0.34 | 208.4, 208.4, 136.2, 136.2 |
+| Silver box with one red button, one grey and one white, 0.05 m high | -3.075, 0.774, 0.948 | 0.08 by 0.13 | 208.4 |
+| Ribbed trays, 4 | -2.984, 0.261, 0.916; -2.748, -2.212, 0.925; -2.294, -2.501, 0.907; -2.496, -2.458, 0.907 | 0.204 by 0.320, eleven ribs | 208.4, 208.4, 136.2, 136.2 |
 | Dark board with papers | 1.869, -2.655, 0.903 | 0.498 by 0.308 | 64.1 |
-| Dark control box; box beside it | 2.000, -2.898, 1.017; 1.883, -3.095, 1.015 | 0.14 by 0.12; 0.13 by 0.13 | 64.1 |
-| Plates over the board | 2.111, -2.824, 1.009 | 0.286 by 0.157 | 64.1 |
-| Plates round the radar knob panel, 6 | 2.956, -1.253, 1.019; 2.708, -1.085, 0.873; 2.806, -1.380, 0.985; 2.789, -0.933, 0.870; 2.609, -1.255, 0.873; 2.653, -1.189, 0.875 | 0.14 by 0.15; 0.12 by 0.12; 0.05 by 0.24; 0.12 by 0.08; 0.08 by 0.09; 0.07 by 0.06 | 64.1 |
-| Plates of the corner console, 5: long, large with three knobs, speaker, two dark | 3.665, 0.751, 1.038; 3.502, 0.731, 0.974; 3.419, 0.551, 0.885; 3.331, 0.690, 0.899; 3.689, 0.563, 0.986 | 0.486 by 0.090; 0.294 by 0.175; 0.172 by 0.171; 0.122 by 0.116; 0.124 by 0.111 | 351.7 |
-| Jack strips, 7 | -2.832, 0.556, 0.770; -2.882, 1.095, 0.770; -2.059, -2.380, 0.776; -1.852, -2.425, 0.780; -0.705, -2.827, 0.888; 0.768, -2.985, 0.780; 1.216, -3.086, 0.783 | 0.200 by 0.042 | as its console, level |
+| Dark control box; box beside it; a lock beside that | 2.000, -2.898, 1.017; 1.883, -3.095, 1.015; 1.831, -3.212, 1.022 | 0.14 by 0.12; 0.13 by 0.13; 0.03 across | 64.1 |
+| Plate over the board | 2.109, -2.679, 1.011 | 0.286 by 0.157 | 64.1 |
+| Plates round the radar knob panel, 8; the fourth closes an open well beside its box | 2.956, -1.253, 1.019; 2.708, -1.085, 0.873; 2.806, -1.380, 0.985; 2.811, -0.898, 0.871; 2.609, -1.255, 0.873; 2.653, -1.189, 0.875; 2.776, -1.122, 0.910; 2.862, -1.319, 0.994 | 0.14 by 0.15; 0.12 by 0.12; 0.05 by 0.24; 0.21 by 0.09; 0.08 by 0.09; 0.07 by 0.06; 0.14 by 0.04; 0.03 by 0.04 | 64.1 |
+| Plates of the corner console, 6: long, large with three knobs, speaker, three dark | 3.665, 0.751, 1.038; 3.502, 0.731, 0.974; 3.419, 0.551, 0.885; 3.331, 0.690, 0.899; 3.689, 0.563, 0.986; 3.473, 0.450, 0.870 | 0.486 by 0.090; 0.294 by 0.175; 0.172 by 0.171; 0.122 by 0.116; 0.124 by 0.111; 0.037 by 0.046 | 351.7 |
+| Plates in the consoles' front edges, 2: grey with a lock, white with a socket | 1.422, -3.043, 0.791; 0.314, -2.895, 0.778 | 0.125 by 0.068 | as their console, level |
+| Jack strips, 8 | -2.832, 0.556, 0.770; -2.882, 1.094, 0.768; -2.059, -2.380, 0.776; -1.856, -2.425, 0.779; -0.705, -2.827, 0.888; 0.768, -2.985, 0.783; 1.216, -3.086, 0.783; on the middle desk's console -1.306, 0.260, 0.770 | 0.204 by 0.042 | as its console, level; the fifth lies on its slope |
 | Pink labels with a switch, 3 | -2.844, 0.872, 0.774; -2.587, -1.735, 0.784; 0.458, -2.925, 0.784 | 0.141 by 0.043 | as its console, level |
 
-**Papers** lie on the desk, 0.002 m over it (D): plans at 0.970, -2.912, 0.69 by 0.22, and -2.022, -2.239, 0.20 by 0.27. Tables at -2.293, -2.139, 0.13 by 0.13; -2.164, -2.156, 0.10 by 0.14; -2.351, -2.250, 0.21 by 0.07; 0.136, -2.646, 0.16 by 0.14. All are read from bearing 136.
+**Papers** lie on the desk, 0.002 m over it (D): plans at 0.969, -2.906, 0.70 by 0.24, and -2.023, -2.239, 0.20 by 0.28. Tables at -2.295, -2.139, 0.13 by 0.13; -2.166, -2.156, 0.10 by 0.14; -2.355, -2.249, 0.21 by 0.075; 0.136, -2.646, 0.16 by 0.15; -2.210, -2.282, 0.09 by 0.11; -2.456, -2.065, 0.05 by 0.09; -2.407, -2.104, 0.06 by 0.11. All are read from bearing 136.
+
+The author let his papers and most of his panels into holes in the desk and the slopes. What stands for one covers its hole.
 
 **Keyboards,** for the shared builders (D): the middle of the key plate's foot and the bearing it looks to, that of the person before it.
 
@@ -289,7 +296,7 @@ Each thing was laid over the same thing of Oakland's or Monterey's by 4,000 poin
 | **Runway lights panel, radar knob panel** | 100 and 100 each with Monterey's | `panel` |
 | **Copier** | 100 and 100 with Monterey's | Kept as it is |
 | **Wind display, visual range panel** | 97 and 97; 96 and 96 with Monterey's | `small_screen` over a plate; Monterey's plate and keys |
-| **Radar keyboard** | 91 and 80 with Monterey's, 77 and 66 with Oakland's | `build_radar_keyboards` with the ball on the right |
+| **Radar keyboard** | 91 and 80 with Monterey's, 77 and 66 with Oakland's | `build_radar_keyboards` with the ball on the right, less its tray |
 | **Office monitor** | 85 and 85, 33,154 and 33,149 faces | `build_office_monitors`, neck 0.311 |
 | **Strip printer** | Oakland's lies within it whole | `build_printer` |
 | Clipboard | 82 and 90 with Monterey's | Monterey's plate and clip |
@@ -312,11 +319,11 @@ A cut piece that shows a tear, a hole or a spike is rebuilt or gets the reserve.
 
 ## Refitting
 
-- **Board:** one closed run of five upright faces looking inward, a 3.385, from Z 0.24 to 1.07, a level ledge at Z 0.24 inward to a 3.17, and from there down to Z -0.72. It replaces his lining. Over the desks it is 0.34 m high; under the shelf on bearing 145 it shows down to the floor. Paint `#6A6C6E`, his lip `Color_C01` in the same.
-- **Sill:** one closed five-sided ring. In section: 3.385, 1.07; 3.685, 1.07; 3.685, 1.11; 3.385, 1.11 (a, Z). Paint `#5A5D60`, a 0.005 m bevel on the inner top edge. It is a **shelf 0.30 m deep,** as San Jose's in kind and under half as deep. It stands 0.02 m over our glass foot and 0.015 m inside the glass. The third bars of our tower end in it, and our posts stand in it.
+- **Board:** one closed run of five upright faces looking inward, a 3.385, from Z 0.24 to 1.07, a level ledge at Z 0.24 inward to a 3.17, and from there down to Z -0.72. It replaces his lining. Over the desks it is 0.34 m high; under the shelf on bearing 145 it shows down to the floor. Paint `#6A6C6E`, his lip in the same all round, also where its front is wood in the file.
+- **Sill:** one closed five-sided ring. In section: 3.385, 1.07; 3.685, 1.07; 3.685, 1.11; 3.385, 1.11 (a, Z). Paint `#575A5D`, a 0.005 m bevel on the inner top edge. It is a **shelf 0.30 m deep,** as San Jose's in kind and under half as deep. It stands 0.02 m over our glass foot and 0.015 m inside the glass. The third bars of our tower end in it, and our posts stand in it.
 - **Consoles:** their back slopes end at Z 0.87, a 3.36, just before the board.
 - **Ceiling:** one level face looking down at Z 3.38, five-sided, a 4.05. From its edge a **closing strip** falls outward to a 4.315 at Z 3.335, 0.014 m inside our glass head. Our leaning bars pass under the strip and vanish in the ceiling at about a 4.0 (W), which is right.
-- **Stair:** a level floor at Z -0.72 under it, out to a 3.17, paint `#17191B`. Opening, treads, parapets and the iron gate at its head stay.
+- **Stair:** a level floor at Z -0.72 under it, out to a 2.40, paint `#17191B`. Out to the wall its edge showed through our tower from outside. Opening, treads, parapets and the iron gate at its head stay.
 - **No part of the cab comes through our tower:** under Z 0.24 every corner stays inside a 3.18, from there to 1.09 inside a = 3.54 + 0.176 (Z - 0.24), from there to 3.34 at least 0.01 m inside a = 3.70 + 0.28 (Z - 1.09). Nothing is higher than Z 3.39.
 
 **Devices that hang in the air** (D, from rays straight down; contact at the side is not measured). Those standing 1 to 13 mm over the desk are let down onto it.
@@ -324,11 +331,11 @@ A cut piece that shows a tear, a hole or a spike is rebuilt or gets the reserve.
 | Thing | Gap down | Do |
 |---|---|---|
 | Radar monitor on bearing 304 | its pole's foot 0.024 over the desk | Let down the pole's foot, not the screen |
-| Voice panel on bearing 322 | 0.099 to its console | A foot |
+| Voice panel on bearing 322 | 0.099 from its housing to the desk, both inside the console | None: its rim rests on the slope, as those of the others |
 | Orange radio on bearing 14 | 0.063 to the desk, its back 0.016 past the board | Move by 0.020, 0.002, 0; a block |
-| Orange radio on bearing 234 | hangs behind the console's ridge, its back 0.067 past the board | Move by -0.061, 0.035, 0, so that its foot sinks into the ridge; it leans and looks as now |
+| Orange radio on bearing 234 | hangs behind the console's ridge, its back 0.067 past the board | Move by -0.061, 0.035, 0, so that its foot sinks into the ridge; it leans and looks as now, its handle folded up |
 | Strip printer | 0.063 to the desk | A block |
-| Telephone on the middle desk | rests on the console's edge alone | A block to the desk, 0.03 m behind its middle |
+| Telephone on the middle desk | rests on the console's edge alone | A block to the desk, 0.075 m behind its middle; nearer to it stands the console's back |
 | Extinguisher | 0.28 to the floor | A bracket on the console's front |
 
 **Holes** (D, from the eye with nothing new in place): only the ring over the desks, 10 to 20 degrees down on all bearings. With board, sill and floor in place no ray from the eye or from 1.5 m beside it on X and Y finds the sky below the sill (W).
@@ -446,7 +453,7 @@ The rules of Oakland's brief hold: brightness lies in the picture, **no channel 
 | Image, px | Content |
 |---|---|
 | `radar` 1024 by 1024 | Lines `#7E8A80`, 3 px, on `#050606`, from "Radar map" below. Five targets as Oakland's, without callsigns, at 195, 390; 635, 325; 640, 690; 420, 250; 770, 600 |
-| `surface` 512 by 512 | Ground `#0E1719`. The two runways from the ends below as bars 12 px wide, `#59615F`, one taxiway line 3 px wide 26 px inside each and one across between them at the height of the tower, `#3F4745`. Terminal B, garage and tower as plain blocks `#2A3335` at their places. Five square targets of 6 px, `#A0A09C`, no writing |
+| `surface` 512 by 512 | Ground `#0E1719`. The two runways from the ends below as bars 12 px wide, `#59615F`, one taxiway line 3 px wide 26 px inside each and one across between them at the height of the tower, `#3F4745`. Terminal B, garage and tower as plain blocks `#4A5A5F` at their places, the tower drawn 48 m wide so that it can be seen. Five square targets of 6 px, `#A0A09C`, no writing |
 | `info` 1024 by 1024 | `draw_info` with "SACRAMENTO ATCT", 15 letters, narrowed to fit |
 | `clearance`, `flow`, `desk`, 512 by 512 each | `draw_clearance`, `draw_flow`, `draw_desk` |
 | `weather` 512 by 512 | Ground `#0A1430`, a frame `#3C5CA0` 3 px. Over it "SACRAMENTO" in `#A89A30`. In the frame six rows of bars `#8FA0A4` in two columns, one row of longer bars at 0.58. At the lower right a table of three by three empty fields. A row of five bars `#4C8C98` at the foot |
@@ -455,7 +462,7 @@ The rules of Oakland's brief hold: brightness lies in the picture, **no channel 
 | `screens` 512 by 512 | Voice panel, wind display from 298, clock "12:00:00", landing digits "35L" and "17L", printer's window, and the visual range: "17R 6500" over "17L 6500" in `#8FA0A4` on `#0A0C14` |
 | `pictures` 1024 by 1024 | The kept photos but 298, `landing`, `radar keys`, `paper plan`, `paper table`; 6 px of its own edge round each |
 | `carpet` 512, 1.0 m | As San Jose's |
-| `wood` 512 by 1024, 0.45 by 0.90 m | Monterey's grain in `#6B5245`, 4 L\* up and down. Upright on fronts, along the edge on desks and consoles |
+| `wood` 512 by 1024, 0.45 by 0.90 m | Monterey's grain in `#634C40`, 4 L\* up and down. Upright on fronts, along the edge on desks and consoles |
 | `ceiling` 256, 0.61 m | As Oakland's |
 
 Fourteen images. No `laminate`: every desk here is wood.
@@ -487,14 +494,14 @@ Twenty-two materials, all opaque, single-sided, metallic 0, reflection 1: `cab_p
 
 | His paint | Seen area (D) | Ours (C) |
 |---|---|---|
-| Wood, picture 101, `#180E0C` | 49 m² | `wood`, `#6B5245` |
-| `#C38E4D` cupboards' insides, the binders' shelf | 25 m², most of it behind fronts | `#6B5245`, plain |
+| Wood, picture 101, `#180E0C` | 49 m² | `wood`, `#634C40` |
+| `#C38E4D` cupboards' insides, the binders' shelf | 25 m², most of it behind fronts | `#634C40`, plain |
 | Knit, picture 10, `#EFEDE7`: the stair's walls | 10 m² | `#BBBCBA`, as Oakland's stair |
 | `#000000` consoles' front edges, the gate, chair backs, knobs | 9.1 m² | `#232426` |
 | `#838383` chair shells and arms, screens' frames, copier | 8.2 m² | `#838486` |
 | `#686868` stair's floor, housings, trays | 4.3 m² | `#6A6C6E` |
-| `#FFFFFF` plates, binders, foot rings | 3.5 m² | `#D9DAD8`; foot rings `cab_metal` |
-| `#FFF3E7` the lip behind the desks | 2.3 m² | `#6A6C6E`, as the board |
+| `#FFFFFF` plates, binders, foot rings, the copier's front | 3.5 m² | `#D9DAD8`; foot rings `cab_metal`; binders and copier `#A4A5A3` |
+| `#FFF3E7` and wood: the lip behind the desks | 2.3 m² | `#6A6C6E` all round, as the board |
 | `#999999`, `#A5A5A5`, `#BCBCBC` office monitors, machines | 2.3 m² | `#9EA3A6` |
 | `#E7FFFF` seat and cushion of the first chair | 0.5 m² | `#9DB3BA` |
 | `#FF0000` alarm, binder, extinguisher | 0.3 m² | `#A5292B` |
@@ -502,22 +509,22 @@ Twenty-two materials, all opaque, single-sided, metallic 0, reflection 1: `cab_p
 | Pink handsets and labels | under 0.1 m² | `#B98A8C` |
 | Any other colour | under 0.4 m² each | Same hue; C\* at most 40, L\* from 25 to 85 |
 
-- **The wood is far lighter in the file than DN's.** His has L\* 5, which the app's tone curve would turn to black, by day too, and half the room with it. `#6B5245` shows at about L\* 25, C\* 21 in the sun (W, by the look guide's curve and Oakland's measured desks): dark brown wood, darker than Monterey's.
+- **The wood is far lighter in the file than DN's.** His has L\* 5, which the app's tone curve would turn to black, by day too, and half the room with it. `#634C40` measures L\* 20 to 33, C\* 5 to 15 in the app: dark brown wood, darker than Monterey's.
 - Corner shading as Oakland's: reaching 0.6 m, spread from 0.60 to 1.0, in the vertex colour.
-- **What glows:** the fifteen monitors and `screens`, by day and by night. The fans' bowls are off. The lit keys of 94, 134, 137 and 360 are paint.
+- **What glows:** the fifteen monitors and `screens`, by day and by night. The fans' bowls are unlit. The lit keys of 94, 134, 137 and 360 are paint.
 
 **In the app,** medians over a patch, at noon and at night with darkening on. Oakland's ranges but for the row marked (C):
 
 | Surface | Noon, L\* | Night, L\* |
 |---|---|---|
-| Desk tops, consoles, fronts: wood (C) | 16 to 32, C\* at most 28 | 2 to 10, C\* at most 12 |
-| Board and sill | 24 to 40 | 4 to 12 |
+| Desk tops, consoles, fronts: wood (C) | 16 to 34, C\* at most 28; the counter by the south window up to 40 from still 9's place and up to 68 from the eye, a sheen | 2 to 10, C\* at most 12 |
+| Board and sill | 24 to 40 | 3 to 12, as Monterey's |
 | Carpet | 12 to 26 | 2 to 8 |
 | Stair walls | 55 to 75 | 8 to 20 |
 | Ceiling | 8 to 22 | 2 to 8 |
 | Lightest part of any screen | 60 to 70 | 60 to 70 |
 
-By day the sunlit ground outside is at least 15 L\* lighter than the consoles. At night no neutral surface passes C\* 8; the wood is not neutral.
+By day the sunlit ground outside is at least 15 L\* lighter than the consoles; the counter by the south window, with its sheen at noon, is left out. At night no neutral surface passes C\* 8; the wood is not neutral.
 
 # Seen from outside
 
@@ -547,7 +554,7 @@ Day is noon, sun on bearing 180 at 50 degrees; "low" is bearing 255 at 6 degrees
 | 8. Bearing 45 | Eye -2.35, 0.70, 1.60; aimed at -3.15, 0.75, 0.88; 80 wide | Handset, broadcast unit, clock, no letters |
 | 8b. Corner on 352 | Eye -2.10, -1.70, 1.70; aimed at -2.80, -2.35, 0.90; 80 wide | Recorder, visual range, trays, papers without words |
 | 9. Kitchen | Eye 1.40, 1.00, 1.70; aimed at 2.50, 1.95, 0.75; 85 wide | Sink, cooktop, toaster, board |
-| 9b. Shelf on 145 | Eye 0.30, 2.00, 1.30; aimed at 1.25, 3.00, 0.45; 80 wide | Binders without titles, board down to the floor |
+| 9b. Shelf on 145 | Eye 1.10, 1.50, 1.25; aimed at 1.30, 3.00, 0.45; 80 wide | Binders without titles, board down to the floor |
 | 10. Lights and landing panels | Eye 1.50, -1.80, 1.65; aimed at 2.15, -2.30, 0.92; 80 wide | Screen, both digits, lights panel |
 | 10b. Corner on 208 | Eye 2.60, 0.40, 1.60; aimed at 3.45, 0.55, 0.92; 80 wide | Plain plates, fire panel, no name |
 | 10c. Stair | Eye 0.20, 0.35, 1.80; aimed at 0.90, -0.60, 0.20; 90 wide | Treads, gate, floor |
@@ -573,7 +580,7 @@ On the GLB read back from disk. The numbers are Oakland's.
 10. Sight: the lowest free ray lies 10.0 degrees down on bearings 28, 100, 172, 244 and 316, within 0.15.
 11. **Monitors:** exactly the fifteen names, each one mesh with one material of its name used nowhere else; place, size, texture and rays as at Oakland; no ray from the eye to `monitor_304_radar` meets anything else.
 12. Light only in `monitor_*` and `screens`, factor 1; no pixel over `#A8A8A4` in any channel.
-13. Five chairs, two fans, three radar keyboards, four large keyboards, three office monitors, six voice panels, two radios, two telephones, seven jack strips, each within 0.02 m of its place.
+13. Five chairs, two fans, three radar keyboards, four large keyboards, three office monitors, six voice panels, two radios, two telephones, eight jack strips, each within 0.02 m of its place.
 14. Vertex shading between 0.60 and 1.0.
 15. **Pictures:** the list opened and kept is 94, 134, 137, 298, 329, 331, 360, 418 and no other.
 16. No person's or maker's name in the text of the GLB, both scripts, the shared `cab_*.py` and `manifest.json`. `cab-names.txt` gets the hash of the name on picture 348.
@@ -646,7 +653,7 @@ No source settles these. Each can be changed without touching the rest.
 4. The axis on the middle of his lining and not of his glass, which stands 0.10 to 0.15 m off it, since his glass goes.
 5. Turn 214.0: from the runways, the kitchen and the package's heading, not confirmed by DN.
 6. The ceiling at Z 3.38, 0.06 higher than his, with the closing strip.
-7. The blinds go. The two fans stay and stand still, their bowls off.
+7. The blinds go. The two fans stay and stand still, their glass bowls built but unlit.
 8. Version 1.2.0, though 1.1.1 is not published.
 9. All budgets by group and the reserve; an aim well under the ruled figure, since nothing here needs more.
 10. Fifteen screens count as monitors, named by bearing and kind; "surface", "weather" and "cameras" are new kinds.
@@ -656,7 +663,7 @@ No source settles these. Each can be changed without touching the rest.
 14. The visual range shows 17R and 17L; the landing panels keep his runways, 35L and 17L.
 15. Papers stay on the desk as drawn sheets without words. Poster, taped note and the food in the toaster go.
 16. The panels whose photos cannot be read, as plain plates with knobs.
-17. The wood `#6B5245`, far lighter in the file than his, and its L\* range; the pale blue, pink, red and orange toned down.
+17. The wood `#634C40`, far lighter in the file than his, and its L\* range; the pale blue, pink, red and orange toned down.
 18. The third chair as high as the others.
 19. The orange radio on bearing 234 set into the console's ridge. It stands 0.12 m over the sill, 7 degrees under the end of runway 35L.
 20. The side of each picture in its sheet, and the sizes of the kept photos.
