@@ -9,11 +9,10 @@
   - [ ] TC3D-642 Draw windows and doors on generated scenery buildings · release vNext+1
   - [ ] TC3D-643 Build the first 20 generated US airports as a base layer under official scenery · release vNext+1
   - [ ] TC3D-644 Build the remaining US towered airports as generated scenery · release vNext+2
+- [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
+- [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
 - [ ] TC3D-470 Model KJFK scenery: current control tower and the TWA Flight Center · release vNext+1
 - [ ] TC3D-469 Model KIAD scenery: current control tower and the Saarinen main terminal · release vNext+1
-- [ ] TC3D-461 Custom scenery for iconic airports · release vNext
-  - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
-  - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-480 List a scenery model that only an inset fails to load on the Mods and Scenery screen · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
 - [ ] TC3D-595 Remove the faint lines on KOAK's base building seen from 1 km · release vNext+1
@@ -34,6 +33,7 @@
 - [ ] TC3D-771 Polish KSFO's Terminal 2: canopy light, wing window bars, a dashed rim · release vNext+1
 - [ ] TC3D-777 Remove the short black dash on the desks' backs in Los Angeles' tower cab · release vNext+1
 - [ ] TC3D-779 Stand a scenery package's cab on the ground under its tower · release vNext+1
+- [ ] TC3D-785 Wait for GitHub to list a new draft before the scenery publish gives up · release vNext+1
 
 ## Babylon to Cesium migration
 
@@ -67,6 +67,8 @@
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext+1
 - [ ] TC3D-659 Give an inset the main view's cloud drift when it opens · release vNext+1
 - [ ] TC3D-688 Remove the still speckle in low clouds at High weather quality · release vNext+1
+- [ ] TC3D-786 Build up rain and snow on the ground, and let taxiing and departing aircraft kick it up · release vNext+1
+  - [ ] TC3D-787 Design snow and water on the ground and what aircraft throw up, with a rendered mock · ships when ready
 
 ## OSM buildings
 
@@ -165,7 +167,7 @@
 - [ ] TC3D-457 Tell a slow light aircraft in strong wind from one taxiing at a wrong height
 - [ ] TC3D-523 Set the traffic range back to the tower after following a far aircraft · release vNext+1
 - [ ] TC3D-524 Lower a followed aircraft's gear by the ground under it, not the selected airport's elevation · release vNext+1
-- [ ] TC3D-588 Drawn aircraft stand still for one frame at each new report · release vNext+1
+- [ ] TC3D-588 Drawn aircraft stand still for one frame at each new report · release vNext
 - [ ] TC3D-651 Order vNAS samples across a clock step in the three cases left over
 - [ ] TC3D-654 Bound how far a fast roll on the ground goes on without vNAS data · release vNext+1
 - [ ] TC3D-661 Ease an aircraft's position when it goes from extrapolation, or a wait, into a bracket
@@ -282,12 +284,13 @@
 - [ ] TC3D-646 Make the terrain debugging scripts read missing runway heights as the app does
 - [ ] TC3D-655 Let Biome check tests/, which biome.json leaves out
 - [ ] TC3D-669 Keep the updater key out of the build steps of a signed Mac build · release vNext+1
-- [ ] TC3D-671 Try the signed Mac app on a Mac: sign-in link, tray, updater, remote browser, conversion · release vNext
 - [ ] TC3D-714 Split or map the oversized timeline, MSFS, vNAS and Jeppesen files agents re-read
 - [ ] TC3D-735 Let Biome check the tests folder · release vNext+1
 - [ ] TC3D-736 Clear a stale Vite lock before a stills run · release vNext+1
 - [ ] TC3D-737 Stop tests from pinning the exact wording of sentences people read
 - [ ] TC3D-743 Lint and format the tests folder with Biome
+- [ ] TC3D-782 Delete the unsigned Mac workflow and its README note once a signed release is out · release vNext+1
+- [ ] TC3D-790 Strip Cesium's debug checks from the release build · release vNext
 
 ## Dependency updates
 
@@ -353,7 +356,6 @@
 - [ ] TC3D-626 Stop showing the last airport's rain, clouds and fog at an airport without a METAR · release vNext+1
 - [ ] TC3D-627 Save pending changes and sign RealTraffic out before an app update restarts · release vNext+1
 - [ ] TC3D-629 Check the lightning against flash-safety guidance
-- [ ] TC3D-632 Check rain, droplets, clouds and scenery on the iPad before the release · release vNext
 - [ ] TC3D-633 Say what was imported when the browser storage is full · release vNext+1
 - [ ] TC3D-640 Stop an airport flight from overwriting the view of an airport picked during it · release vNext+1
 - [ ] TC3D-657 Drop runway ends that lie far from their own airport from the bundled data
@@ -365,6 +367,8 @@
 - [ ] TC3D-755 Make the M key toggle the measuring tool, as the cheatsheet says · release vNext+1
 - [ ] TC3D-756 Fit the replay bar on a phone's width · release vNext+1
 - [ ] TC3D-757 Let a bookmark or Back to Cab win over a follow that has just begun · release vNext+1
+- [ ] TC3D-783 Export Replay saves only the last 5 minutes, not the whole replay buffer · release vNext+1
+- [ ] TC3D-789 Check that the measuring line is not painted on scenery walls · release vNext+1
 
 ## Design files
 
@@ -373,8 +377,8 @@
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, Cinematic camera
-- [custom-scenery.md](custom-scenery.md) — TC3D-461, TC3D-469, TC3D-470, TC3D-515, TC3D-634, Custom scenery
-- [macos-release.md](macos-release.md) — TC3D-671
+- [custom-scenery.md](custom-scenery.md) — TC3D-469, TC3D-470, TC3D-515, TC3D-634, Custom scenery
+- [ground-snow-and-water.md](ground-snow-and-water.md) — TC3D-786, TC3D-787
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
