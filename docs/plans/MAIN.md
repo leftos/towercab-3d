@@ -17,7 +17,6 @@
     - [ ] TC3D-699 Model KSFO: Terminal 2 with Boarding Area D · release vNext
     - [ ] TC3D-700 Model KSFO: Boarding Areas G and A · release vNext
     - [ ] TC3D-701 Model KSFO: Grand Hyatt hotel · release vNext
-    - [ ] TC3D-702 Model KSFO: United maintenance hangars · release vNext
   - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-480 List a scenery model that only an inset fails to load on the Mods and Scenery screen · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
@@ -171,7 +170,6 @@
 - [ ] TC3D-377 A scrub back keeps a vNAS aircraft in ground contact on short final
 - [ ] TC3D-405 Carry vNAS drops to insets and remote browsers, and keep live-only state out of exports · release vNext
 - [ ] TC3D-418 Aircraft timeline follow-ups from TC3D-396's round-4 review · release vNext
-- [ ] TC3D-426 Parked-bracket ramp follow-ups: late receipt, heading and height on late capture, ramp vertical rate · release vNext
 - [ ] TC3D-457 Tell a slow light aircraft in strong wind from one taxiing at a wrong height
 - [ ] TC3D-523 Set the traffic range back to the tower after following a far aircraft · release vNext+1
 - [ ] TC3D-524 Lower a followed aircraft's gear by the ground under it, not the selected airport's elevation · release vNext+1
@@ -189,6 +187,7 @@
 - [ ] TC3D-733 Keep a moving aircraft in place when replay is stepped back in small steps · release vNext+1
 - [ ] TC3D-734 Draw the target height at once when a seek changes contact · release vNext+1
 - [ ] TC3D-753 Skip resting-height samples whose speed is only a seed · release vNext
+- [ ] TC3D-758 Let an aircraft move off without a halt when its first update after a short pause is late · release vNext+1
 
 ## Remote server hardening
 
@@ -219,7 +218,6 @@
 - [ ] TC3D-473 Shift+click tower position save always fails, and its offset would count twice · release vNext+1
 - [ ] TC3D-476 Load .gltf mod models that keep their data in separate files · release vNext+1
 - [ ] TC3D-515 List a mod whose manifest cannot be read under Errors on the Mods and Scenery screen · release vNext+1
-- [ ] TC3D-754 Add a button that puts the camera back inside the tower cab · release vNext
 
 ## On-plane cameras
 
@@ -367,6 +365,9 @@
 - [ ] TC3D-708 Stop map buildings hanging in the air on slopes beside a flattened airport · release vNext+1
 - [ ] TC3D-738 Close the hole in the flattened ground on KMRY's north side · release vNext+1
 - [ ] TC3D-741 Find what draws a faint grey mark in the view from Napa's tower cab · release vNext+1
+- [ ] TC3D-755 Make the M key toggle the measuring tool, as the cheatsheet says · release vNext+1
+- [ ] TC3D-756 Fit the replay bar on a phone's width · release vNext+1
+- [ ] TC3D-757 Let a bookmark or Back to Cab win over a follow that has just begun · release vNext+1
 
 ## Design files
 
