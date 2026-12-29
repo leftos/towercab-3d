@@ -15,8 +15,6 @@
   - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
     - [ ] TC3D-699 Model KSFO: Terminal 2 with Boarding Area D · release vNext
-    - [ ] TC3D-700 Model KSFO: Boarding Areas G and A · release vNext
-    - [ ] TC3D-701 Model KSFO: Grand Hyatt hotel · release vNext
   - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-480 List a scenery model that only an inset fails to load on the Mods and Scenery screen · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
@@ -38,6 +36,8 @@
 - [ ] TC3D-744 Reposition: keep the camera and the cab steady at save and cancel · release vNext+1
 - [ ] TC3D-751 Keep a scenery model's wall tone steady while its own sky light is still missing · release vNext+1
 - [ ] TC3D-752 Light upright walls from the clouded sky under an overcast · release vNext+1
+- [ ] TC3D-761 Polish KSFO's Grand Hyatt: dashes from the west, pale chip and slate · release vNext+1
+- [ ] TC3D-762 Polish KSFO's international piers: the walkway joint's underside and night tone · release vNext+1
 
 ## Babylon to Cesium migration
 
@@ -143,8 +143,7 @@
 
 ## Aircraft motion model
 
-### feat/aircraft-motion merge (#264) (22/33 done)
-- [ ] TC3D-296 Read VATSIM touchdown within 1.5 s of the true touchdown · release vNext
+### feat/aircraft-motion merge (#264) (23/33 done)
 - [ ] TC3D-285 Spin VATSIM wheels backwards on pushback
 - [ ] TC3D-284 Stop scanning every observation per frame for the newest height sample
 - [ ] TC3D-283 Stop a gear retract under way reversing when the aircraft crosses 150 ft
@@ -188,6 +187,8 @@
 - [ ] TC3D-734 Draw the target height at once when a seek changes contact · release vNext+1
 - [ ] TC3D-753 Skip resting-height samples whose speed is only a seed · release vNext
 - [ ] TC3D-758 Let an aircraft move off without a halt when its first update after a short pause is late · release vNext+1
+- [ ] TC3D-759 Keep a VATSIM aircraft's spoilers stowed until its drawn wheels touch · release vNext+1
+- [ ] TC3D-760 Show Roll Out promptly when vNAS is lost just after touchdown · release vNext+1
 
 ## Remote server hardening
 
