@@ -1,0 +1,1201 @@
+{
+  "id": "TC3DFILMKSFO",
+  "name": "TowerCab 3D film | San Francisco west flow",
+  "artccId": "ZOA",
+  "initializationTriggers": [],
+  "aircraftGenerators": [],
+  "atc": [
+    {
+      "id": "01HCE98JDVGKAB3S38ETA841FT",
+      "artccId": "ZOA",
+      "facilityId": "SFO",
+      "positionId": "01GEAM04AYSQFYTVRDV9QGANW1",
+      "autoConnect": true,
+      "autoTrackAirportIds": []
+    },
+    {
+      "id": "01HCE98KK190GV55VBE4615PKG",
+      "artccId": "ZOA",
+      "facilityId": "SFO",
+      "positionId": "01GEAKXT8XMTHGDP3VQJ4C8KS6",
+      "autoConnect": true,
+      "autoTrackAirportIds": []
+    },
+    {
+      "id": "01HCE98KV2XYZSSCSK2V1SR327",
+      "artccId": "ZOA",
+      "facilityId": "NCT",
+      "positionId": "01GEAS6JN7VA6A676WY55NY2DT",
+      "autoConnect": true,
+      "autoTrackAirportIds": []
+    },
+    {
+      "id": "01HCE98KZSD02H4F20KXMNPNGW",
+      "artccId": "ZOA",
+      "facilityId": "NCT",
+      "positionId": "01GEAS78D6ZW10PQJ90P44Q364",
+      "autoConnect": true,
+      "autoTrackAirportIds": []
+    }
+  ],
+  "primaryAirportId": "SFO",
+  "studentPositionId": "01GEAKYE69CA264JCPH32T4ABK",
+  "autoDeleteMode": "None",
+  "flightStripConfigurations": [],
+  "aircraft": [
+    {
+      "id": "FSFO0010",
+      "aircraftId": "JAL57",
+      "aircraftType": "B789",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "A5"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "RJTT",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B789/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0011",
+      "aircraftId": "KLM606",
+      "aircraftType": "B78X",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "A8"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "EHAM",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B78X/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0012",
+      "aircraftId": "AFR83",
+      "aircraftType": "B77W",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "A9"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "LFPG",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B77W/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0013",
+      "aircraftId": "BAW284",
+      "aircraftType": "A388",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "A11"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "EGLL",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A388/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0014",
+      "aircraftId": "FFT2792",
+      "aircraftType": "A20N",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "A15"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KDEN",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A20N/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0015",
+      "aircraftId": "AAL164",
+      "aircraftType": "A321",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "B26"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KDFW",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A321/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0016",
+      "aircraftId": "AAL2405",
+      "aircraftType": "B738",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "B22"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KORD",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B738/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0017",
+      "aircraftId": "AAL1175",
+      "aircraftType": "A321",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "B18"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KPHX",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A321/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0018",
+      "aircraftId": "SWA1412",
+      "aircraftType": "B737",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "B14"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KSAN",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B737/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0019",
+      "aircraftId": "SWA1360",
+      "aircraftType": "B38M",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "B12"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KLAS",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B38M/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0020",
+      "aircraftId": "SWA2439",
+      "aircraftType": "B738",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "B9"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KBUR",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B738/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0021",
+      "aircraftId": "SWA3810",
+      "aircraftType": "B737",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "B8"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KDEN",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B737/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0022",
+      "aircraftId": "JBU2116",
+      "aircraftType": "A321",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "B4"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KBOS",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A321/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0023",
+      "aircraftId": "DAL2581",
+      "aircraftType": "B738",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "C3"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KSLC",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B738/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0024",
+      "aircraftId": "DAL2888",
+      "aircraftType": "BCS1",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "C5"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KSEA",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "BCS1/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0025",
+      "aircraftId": "DAL963",
+      "aircraftType": "B739",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "C7"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KMSP",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B739/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0026",
+      "aircraftId": "DAL1666",
+      "aircraftType": "A321",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "C11"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KATL",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A321/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0027",
+      "aircraftId": "ASA1113",
+      "aircraftType": "B738",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "D3"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KSEA",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B738/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0028",
+      "aircraftId": "ASA879",
+      "aircraftType": "B39M",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "D7"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KPDX",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B39M/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0029",
+      "aircraftId": "ASA1309",
+      "aircraftType": "B739",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "D9"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KSEA",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B739/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0030",
+      "aircraftId": "ASA876",
+      "aircraftType": "B39M",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "D11"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KSAN",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B39M/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0031",
+      "aircraftId": "ASA742",
+      "aircraftType": "B738",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "D14"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KSNA",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B738/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0032",
+      "aircraftId": "UAL432",
+      "aircraftType": "A320",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "E4"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KLAX",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A320/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0033",
+      "aircraftId": "UAL539",
+      "aircraftType": "B739",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "E7"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KIAH",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B739/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0034",
+      "aircraftId": "UAL2051",
+      "aircraftType": "A319",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "E12"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KBOI",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A319/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0035",
+      "aircraftId": "UAL472",
+      "aircraftType": "B39M",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "E8"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KEWR",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B39M/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0036",
+      "aircraftId": "UAL2096",
+      "aircraftType": "A320",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "F3"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KPHX",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A320/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0037",
+      "aircraftId": "SKW4798",
+      "aircraftType": "E75L",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "F5"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KSBP",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "E75L/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0038",
+      "aircraftId": "SKW5966",
+      "aircraftType": "CRJ7",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "F7"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KACV",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "CRJ7/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0039",
+      "aircraftId": "SKW5479",
+      "aircraftType": "E75L",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "F9"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KMFR",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "E75L/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0040",
+      "aircraftId": "UAL549",
+      "aircraftType": "B752",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "F11"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KEWR",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B752/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0041",
+      "aircraftId": "UAL1083",
+      "aircraftType": "B38M",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "F13"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KORD",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B38M/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0042",
+      "aircraftId": "UAL2480",
+      "aircraftType": "B772",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "F15"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "PHNL",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B772/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0043",
+      "aircraftId": "UAL2166",
+      "aircraftType": "B739",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "F12"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KDEN",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B739/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0044",
+      "aircraftId": "UAL1390",
+      "aircraftType": "B739",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "F19"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KSAN",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B739/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0045",
+      "aircraftId": "UAL1187",
+      "aircraftType": "A319",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "F1"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KRNO",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A319/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0046",
+      "aircraftId": "UAL35",
+      "aircraftType": "B772",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "G4"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "RJBB",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B772/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0047",
+      "aircraftId": "UAL893",
+      "aircraftType": "B789",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "G6"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "RKSI",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B789/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0048",
+      "aircraftId": "UAL926",
+      "aircraftType": "B77W",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "G9"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "EDDF",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B77W/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0049",
+      "aircraftId": "UAL875",
+      "aircraftType": "B772",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "G12V"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "RJTT",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B772/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0050",
+      "aircraftId": "THY80",
+      "aircraftType": "A359",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "G10"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "LTFM",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A359/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0001",
+      "aircraftId": "UAL2669",
+      "aircraftType": "B38M",
+      "transponderMode": "C",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "F20"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KORD",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B38M/L"
+      },
+      "presetCommands": [
+        {
+          "id": "FSFOC0002",
+          "command": "PUSH",
+          "timeOffset": 0
+        },
+        {
+          "id": "FSFOC0003",
+          "command": "WAIT 60 TAXIAUTO 1R",
+          "timeOffset": 0
+        }
+      ],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0004",
+      "aircraftId": "SIA31",
+      "aircraftType": "A359",
+      "transponderMode": "C",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "G8"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "WSSS",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A359/L"
+      },
+      "presetCommands": [
+        {
+          "id": "FSFOC0005",
+          "command": "WAIT 70 PUSH",
+          "timeOffset": 0
+        },
+        {
+          "id": "FSFOC0006",
+          "command": "WAIT 140 TAXIAUTO 28R",
+          "timeOffset": 0
+        }
+      ],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0007",
+      "aircraftId": "UAL900",
+      "aircraftType": "B772",
+      "transponderMode": "C",
+      "startingConditions": {
+        "type": "OnFinal",
+        "runway": "28R",
+        "distanceFromRunway": 7
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "EGLL",
+        "destination": "KSFO",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "DCT GPS",
+        "remarks": "/V/",
+        "aircraftType": "B772/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FSFO0008",
+      "aircraftId": "UAL697",
+      "aircraftType": "B739",
+      "transponderMode": "C",
+      "startingConditions": {
+        "type": "OnRunway",
+        "runway": "1R"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KSFO",
+        "destination": "KSEA",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B739/L"
+      },
+      "presetCommands": [
+        {
+          "id": "FSFOC0009",
+          "command": "WAIT 235 CTO",
+          "timeOffset": 0
+        }
+      ],
+      "spawnDelay": 0,
+      "airportId": "SFO",
+      "difficulty": "Easy"
+    }
+  ]
+}

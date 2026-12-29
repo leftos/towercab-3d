@@ -80,7 +80,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Camera:** One move. Start at 37.6185, -122.3745, about 870 m from the tower, heading 255, 4 degrees down. This is the "terminal" view of the comparison pictures (`terminal-day` in `scripts/dev/stills/plans/release.json`), so it is known to work. Fly toward the tower and rise to 45 m over the ground, ending 500 m from it. About 45 m a second, slow at both ends.
 - **Local time:** 08:00, low morning sun from behind the camera.
 - **Weather:** Clear with a few clouds at 4,000 ft, 10 miles. Forced.
-- **Traffic:** Saved replay of KSFO: aircraft at the gates, one taxiing.
+- **Traffic:** The San Francisco replay: aircraft at the gates, one taxiing.
 - **What could go wrong:** Terminal 2 stands between the camera and the tower; check that the path clears it. Buildings may sharpen during the flight: fly the path once first, so they are loaded.
 
 ### Shot 2, 0:08 to 0:16 (8 s): "Inside the tower cab, by DN"
@@ -116,7 +116,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Camera:** Hold wide for 1.5 s, a pointer clicks the label, then the app's own follow camera holds the aircraft for 4.5 s through its takeoff.
 - **Local time:** 15:30.
 - **Weather:** Clear. Forced.
-- **Traffic:** Saved replay of KLAX with a departure from the south runways.
+- **Traffic:** The Los Angeles replay with a departure from the south runways.
 - **What could go wrong:** Labels must show here, but no panels or buttons. The window recorder leaves the mouse pointer out, so the pointer is drawn in the edit. Rehearse the click against the replay time.
 
 ### Shot 6, 0:35 to 0:41 (6 s): "Fog as thick as reported"
@@ -197,7 +197,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Camera:** One pull back and up, slow at both ends: from 250 m away and 60 m high to 600 m and 90 m, in 5 s, about 70 m a second on average. Then hold 2 s for the end title.
 - **Local time:** 19:30.
 - **Weather:** Clear with a few clouds, 10 miles. Forced.
-- **Traffic:** Saved replay of KSFO, with one landing in the picture if it can be timed.
+- **Traffic:** The San Francisco replay, with one landing in the picture if it can be timed.
 - **What could go wrong:** The red lamps burn steadily at KSFO, as far as any source shows, so do not wait for them to flash. The cab is meant to be dark. Dark blue areas turn blocky on YouTube: upload at high quality.
 
 **Sum:** 8 + 8 + 5 + 8 + 6 + 6 + 6 + 5 + 6 + 6 + 6 + 9 + 4 + 7 = 90 seconds.
@@ -209,14 +209,14 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 **Builds**
 
 - **A test build of the release's own commit.** The hook that sets camera, time and weather is not in the build people download. So the same code is run as a development build ("Decided", below). Shot 13 is filmed in the installed release.
-- vNAS in that build, so that the replays hold smooth movement, one update a second.
 - Official scenery downloaded for KSFO, KLAX, KOAK, KSJC, KMRY, KSMF, KDEN and KRNO, in the released versions. The cabs of KSFO, KLAX and KSMF must be finished. If one is not, its shot falls back to KOAK's cab.
 
 **Saved replays**
 
-- **KSFO, 30 minutes, on a busy evening,** best during an event: arrivals, departures and full gates. For shots 1, 2 and 14. The hour does not matter, since the sun is set apart from the traffic.
-- **KLAX, 15 minutes,** with several departures from the south runways. For shot 5.
-- Set **Replay Buffer Duration** to 60 minutes before recording; it starts at 15. Save each replay as a file, and note the minute of each good moment.
+- The traffic comes from two YAAT scenarios beside the film script, not from live traffic: San Francisco for shots 1, 2 and 14, Los Angeles for shot 5. How to record them, and the second at which each landing, takeoff and taxi comes, is in [their README](../../scripts/dev/film/traffic/README.md).
+- An export holds only the last five minutes, whatever **Replay Buffer Duration** says.
+- Shot 5 follows CPA881, a Cathay 777, off runway 25R. It enters a view at heading 173 only once airborne, so the wide picture starts nearer heading 140.
+- Before filming, look at the gates once more with the official scenery installed: the replays were checked against the generic buildings.
 
 **Settings**
 

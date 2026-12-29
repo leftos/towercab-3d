@@ -1,0 +1,805 @@
+{
+  "id": "TC3DFILMKLAX",
+  "name": "TowerCab 3D film | Los Angeles west flow",
+  "artccId": "ZLA",
+  "initializationTriggers": [],
+  "aircraftGenerators": [],
+  "atc": [],
+  "primaryAirportId": "LAX",
+  "autoDeleteMode": "None",
+  "flightStripConfigurations": [],
+  "aircraft": [
+    {
+      "id": "FLAX0051",
+      "aircraftId": "AAL164",
+      "aircraftType": "A321",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "42A"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KDFW",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A321/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0052",
+      "aircraftId": "AAL2405",
+      "aircraftType": "B738",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "42B"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KORD",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B738/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0053",
+      "aircraftId": "AAL1175",
+      "aircraftType": "A321",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "46B"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KPHX",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A321/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0054",
+      "aircraftId": "AAL302",
+      "aircraftType": "B738",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "45"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KAUS",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B738/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0055",
+      "aircraftId": "AAL2712",
+      "aircraftType": "A321",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "47B"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KMIA",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A321/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0056",
+      "aircraftId": "AAL640",
+      "aircraftType": "B738",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "50"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KDEN",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B738/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0057",
+      "aircraftId": "AAL1896",
+      "aircraftType": "B738",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "51B"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KSTL",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B738/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0058",
+      "aircraftId": "AAL2280",
+      "aircraftType": "A321",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "53B"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KJFK",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A321/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0059",
+      "aircraftId": "AAL417",
+      "aircraftType": "A21N",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "56A"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KBOS",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A21N/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0060",
+      "aircraftId": "AAL733",
+      "aircraftType": "B738",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "57"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KBNA",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B738/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0061",
+      "aircraftId": "ASA1113",
+      "aircraftType": "B738",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "60"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KSEA",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B738/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0062",
+      "aircraftId": "ASA879",
+      "aircraftType": "B39M",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "62"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KPDX",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B39M/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0063",
+      "aircraftId": "ASA1309",
+      "aircraftType": "B739",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "65A"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KSFO",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B739/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0064",
+      "aircraftId": "ASA876",
+      "aircraftType": "B39M",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "68A"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "PHNL",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B39M/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0065",
+      "aircraftId": "ASA342",
+      "aircraftType": "B738",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "67"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KSEA",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B738/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0066",
+      "aircraftId": "UAL539",
+      "aircraftType": "B739",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "70A"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KIAH",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B739/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0067",
+      "aircraftId": "UAL472",
+      "aircraftType": "B39M",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "71A"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KDEN",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B39M/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0068",
+      "aircraftId": "UAL2166",
+      "aircraftType": "B738",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "72B"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KORD",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B738/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0069",
+      "aircraftId": "UAL1187",
+      "aircraftType": "A320",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "75A"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KSFO",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A320/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0070",
+      "aircraftId": "UAL2051",
+      "aircraftType": "A319",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "76"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KBOI",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A319/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0071",
+      "aircraftId": "UAL1390",
+      "aircraftType": "B739",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "77"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KEWR",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B739/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0072",
+      "aircraftId": "UAL1083",
+      "aircraftType": "B38M",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "81"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KDEN",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B38M/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0073",
+      "aircraftId": "UAL432",
+      "aircraftType": "A320",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "83"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KSFO",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A320/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0074",
+      "aircraftId": "SKW4798",
+      "aircraftType": "E75L",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "85"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "KSBA",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "E75L/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0075",
+      "aircraftId": "DLH457",
+      "aircraftType": "A388",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "148"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "EDDF",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A388/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0076",
+      "aircraftId": "QFA12",
+      "aircraftType": "B789",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "150"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "YSSY",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B789/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0077",
+      "aircraftId": "BAW268",
+      "aircraftType": "A35K",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "152"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "EGLL",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "A35K/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0078",
+      "aircraftId": "ANA105",
+      "aircraftType": "B77W",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "154"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "RJTT",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B77W/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0079",
+      "aircraftId": "KAL18",
+      "aircraftType": "B77W",
+      "transponderMode": "Standby",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "156"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "RKSI",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B77W/L"
+      },
+      "presetCommands": [],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0080",
+      "aircraftId": "CPA881",
+      "aircraftType": "B77W",
+      "transponderMode": "C",
+      "startingConditions": {
+        "type": "OnRunway",
+        "runway": "25R"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "VHHH",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B77W/L"
+      },
+      "presetCommands": [
+        {
+          "id": "FLAXC0081",
+          "command": "WAIT 75 CTO",
+          "timeOffset": 0
+        }
+      ],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    },
+    {
+      "id": "FLAX0082",
+      "aircraftId": "UAL2480",
+      "aircraftType": "B772",
+      "transponderMode": "C",
+      "startingConditions": {
+        "type": "Parking",
+        "parking": "74"
+      },
+      "onAltitudeProfile": false,
+      "flightplan": {
+        "rules": "IFR",
+        "departure": "KLAX",
+        "destination": "PHNL",
+        "cruiseAltitude": 35000,
+        "cruiseSpeed": 450,
+        "route": "",
+        "remarks": "/V/",
+        "aircraftType": "B772/L"
+      },
+      "presetCommands": [
+        {
+          "id": "FLAXC0083",
+          "command": "PUSH",
+          "timeOffset": 0
+        },
+        {
+          "id": "FLAXC0084",
+          "command": "WAIT 60 TAXIAUTO 25R",
+          "timeOffset": 0
+        }
+      ],
+      "spawnDelay": 0,
+      "airportId": "LAX",
+      "difficulty": "Easy"
+    }
+  ]
+}
