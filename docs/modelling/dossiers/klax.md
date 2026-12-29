@@ -153,12 +153,13 @@ A square shaft carries a wide dark body with two crossed vaulted roofs, and the 
 
 ### Eye height
 
-**Use 78.3 m above the tower's ground, 110.5 m elevation.** The estimate is good to about 0.5 m.
+**Use 78.4 to 78.9 m above the tower's ground.** Five feet over the floor below gives 78.43 m, good to about 0.25 m; the [cab's brief](../briefs/klax-cab.md#the-eye) proposes 78.86 m.
 
-- The glass sill is at 77.65 m (M). With a sill 0.9 m above the floor (I) the cab floor is at 76.75 m, level with the crossing of the vaults.
+- The glass sill is at 77.65 m (M). The February 2007 photo was laid over again and gives sill, glass head and parapet within 0.05 m; the October 2008 photo reads about 0.25 m higher.
+- The FAA puts the sill 29 inches (0.74 m) above the cab floor, P [Order 6480.7D](https://www.faa.gov/documentLibrary/media/Order/6480.7D.pdf), paragraph 150. The order is of 2004 and the tower opened in 1996, so its use here is I. The cab floor is then at **76.91 m**, just above the crossing of the vaults at 76.85 m. The earlier figure, 0.9 m, had no source.
 - The FAA sets observer height at 5 ft (1.52 m) above the cab floor for siting, in [Order 6480.4C](https://www.faa.gov/documentLibrary/media/Order/Order_6480.4C.pdf).
 - Cross-check: the sill octagon encloses about 92 sq m. Aviation Week gives 850 sq ft (79 sq m) of cab floor, which fits inside it with walls 0.35 m thick.
-- **For the manifest**: 110.5 less the field elevation is **71.5 m** on the published 127.8 ft, or 72.4 m on the app's 125 ft.
+- **For the manifest**: `heightAboveGround` holds the eye over the model's ground. The 77.95 m it had was no measurement: it is what a `height` of 74.0 gives with terrain flattening on, chosen when only that number placed the eye.
 - The bundled 86.0 m is the obstacle file's 282 ft. It is above the cab roof and wrong for eye level.
 - No published cab floor or eye height was found.
 
