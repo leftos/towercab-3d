@@ -13,8 +13,6 @@
 - [ ] TC3D-469 Model KIAD scenery: current control tower and the Saarinen main terminal · release vNext+1
 - [ ] TC3D-461 Custom scenery for iconic airports · release vNext
   - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
-  - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
-    - [ ] TC3D-699 Model KSFO: Terminal 2 with Boarding Area D · release vNext
   - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-480 List a scenery model that only an inset fails to load on the Mods and Scenery screen · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
@@ -37,6 +35,7 @@
 - [ ] TC3D-761 Polish KSFO's Grand Hyatt: dashes from the west, pale chip and slate · release vNext+1
 - [ ] TC3D-762 Polish KSFO's international piers: the walkway joint's underside and night tone · release vNext+1
 - [ ] TC3D-764 Move the cab scripts' shared helpers to common and close the slits in Oakland's chairs · release vNext+1
+- [ ] TC3D-771 Polish KSFO's Terminal 2: canopy light, wing window bars, a dashed rim · release vNext+1
 
 ## Babylon to Cesium migration
 
@@ -111,7 +110,6 @@
 - [ ] TC3D-19 vNAS dual-source and reconnect: the crate's Testing Checklist
 - [ ] TC3D-20 Re-read the crate's vnas-udp-integration-plan.md against its files
 - [ ] TC3D-21 Unsubscribe from a vNAS facility on the server
-- [ ] TC3D-42 Remote browsers keep stale vNAS data after a vNAS session ends
 
 ### No milestone
 - [ ] TC3D-365 Crate connect: close two failed-connect state windows
@@ -167,7 +165,9 @@
 ### No milestone
 - [ ] TC3D-377 A scrub back keeps a vNAS aircraft in ground contact on short final
 - [ ] TC3D-405 Carry vNAS drops to insets and remote browsers, and keep live-only state out of exports · release vNext
-- [ ] TC3D-418 Aircraft timeline follow-ups from TC3D-396's round-4 review · release vNext
+  - [ ] TC3D-768 Apply a vNAS drop that comes during an instant replay on the return to live · release vNext
+  - [ ] TC3D-769 Tell insets of a vNAS drop · release vNext
+  - [ ] TC3D-42 Remote browsers keep stale vNAS data after a vNAS session ends · release vNext
 - [ ] TC3D-457 Tell a slow light aircraft in strong wind from one taxiing at a wrong height
 - [ ] TC3D-523 Set the traffic range back to the tower after following a far aircraft · release vNext+1
 - [ ] TC3D-524 Lower a followed aircraft's gear by the ground under it, not the selected airport's elevation · release vNext+1
@@ -184,11 +184,12 @@
 - [ ] TC3D-711 Keep a silent hover at its height past five minutes · release vNext+1
 - [ ] TC3D-733 Keep a moving aircraft in place when replay is stepped back in small steps · release vNext+1
 - [ ] TC3D-734 Draw the target height at once when a seek changes contact · release vNext+1
-- [ ] TC3D-753 Skip resting-height samples whose speed is only a seed · release vNext
 - [ ] TC3D-758 Let an aircraft move off without a halt when its first update after a short pause is late · release vNext+1
 - [ ] TC3D-759 Keep a VATSIM aircraft's spoilers stowed until its drawn wheels touch · release vNext+1
 - [ ] TC3D-760 Show Roll Out promptly when vNAS is lost just after touchdown · release vNext+1
 - [ ] TC3D-763 Show only what was there in an instant replay: later aircraft and later vNAS leave the past alone · release vNext+1
+- [ ] TC3D-765 Clear an inset's aircraft when the main window clears its own · release vNext+1
+- [ ] TC3D-770 Keep aircraft that left in saved replays · release vNext+1
 
 ## Remote server hardening
 
@@ -292,6 +293,7 @@
 - [ ] TC3D-736 Clear a stale Vite lock before a stills run · release vNext+1
 - [ ] TC3D-737 Stop tests from pinning the exact wording of sentences people read
 - [ ] TC3D-743 Lint and format the tests folder with Biome
+- [ ] TC3D-772 Size the release issues and the last 100 finished ones in Linear · ships when ready
 
 ## Dependency updates
 
@@ -377,7 +379,7 @@
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, Cinematic camera
-- [custom-scenery.md](custom-scenery.md) — TC3D-461, TC3D-469, TC3D-470, TC3D-515, TC3D-549, TC3D-634, Custom scenery
+- [custom-scenery.md](custom-scenery.md) — TC3D-461, TC3D-469, TC3D-470, TC3D-515, TC3D-634, Custom scenery
 - [macos-release.md](macos-release.md) — TC3D-671
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
