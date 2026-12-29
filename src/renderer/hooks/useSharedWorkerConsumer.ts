@@ -18,6 +18,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useAircraftTimelineStore } from '../stores/aircraftTimelineStore'
+import type { SourceDrop } from '../stores/heldUpdates'
 import type { AircraftMetadata, AircraftObservation } from '../types/aircraft-timeline'
 import type {
   ModelInfoUpdatePayload,
@@ -75,6 +76,14 @@ function handleRemovalsForTimeline(callsigns: string[]): void {
   }
 }
 
+/**
+ * Default handler that applies the main window's source drops to the timeline store
+ */
+function handleDropsForTimeline(drops: SourceDrop[]): void {
+  if (!autoFeedToTimeline) return
+  useAircraftTimelineStore.getState().applySourceDrops(drops)
+}
+
 // Singleton SharedWorker instance for insets
 let sharedWorker: SharedWorker | null = null
 let sharedWorkerPort: MessagePort | null = null
@@ -87,6 +96,7 @@ const tokenCallbacks = new Set<(token: string) => void>()
 const airportCallbacks = new Set<(airport: SerializedAirport | null) => void>()
 const observationsCallbacks = new Set<(observations: ObservationsBatch) => void>()
 const removalsCallbacks = new Set<(callsigns: string[]) => void>()
+const dropsCallbacks = new Set<(drops: SourceDrop[]) => void>()
 const modelInfoCallbacks = new Set<(models: SerializedModelInfo[]) => void>()
 
 // ============================================================================
@@ -126,6 +136,7 @@ function handleRemovalsForModelCache(callsigns: string[]): void {
 
 // Register the default handlers (always active, will check autoFeedToTimeline flag)
 observationsCallbacks.add(handleObservationsForTimeline)
+dropsCallbacks.add(handleDropsForTimeline)
 removalsCallbacks.add(handleRemovalsForTimeline)
 removalsCallbacks.add(handleRemovalsForModelCache)
 modelInfoCallbacks.add(handleModelInfoForCache)
@@ -191,6 +202,13 @@ function getSharedWorkerConnection(): { worker: SharedWorker; port: MessagePort 
             // Raw observations for timeline-based interpolation
             for (const callback of observationsCallbacks) {
               callback(payload as ObservationsBatch)
+            }
+            break
+
+          case 'source-drops':
+            // The end of a source's data for some aircraft
+            for (const callback of dropsCallbacks) {
+              callback(payload as SourceDrop[])
             }
             break
 

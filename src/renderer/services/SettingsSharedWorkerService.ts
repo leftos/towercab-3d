@@ -18,9 +18,10 @@
 import { modService } from '@/services/ModService'
 import { serializedWeather } from '@/utils/serializedWeather'
 import { insetTowerHeight } from '@/utils/towerHeight'
-import { registerBroadcastCallbacks } from '../stores/aircraftTimelineStore'
+import { registerBroadcastCallbacks, registerDropBroadcastCallback } from '../stores/aircraftTimelineStore'
 import { useAirportStore } from '../stores/airportStore'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
+import type { SourceDrop } from '../stores/heldUpdates'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useViewportStore } from '../stores/viewportStore'
 import { useWeatherStore } from '../stores/weatherStore'
@@ -162,6 +163,7 @@ class SettingsSharedWorkerService {
         (observations) => this.broadcastObservations(observations),
         (callsigns) => this.broadcastRemovals(callsigns),
       )
+      registerDropBroadcastCallback((drops) => this.broadcastSourceDrops(drops))
 
       this.isInitialized = true
       console.log('[SettingsSharedWorkerService] Initialization complete')
@@ -440,6 +442,20 @@ class SettingsSharedWorkerService {
     if (!isRemoteMode()) {
       this.relayRemovalsToRemote(callsigns)
     }
+  }
+
+  /**
+   * Broadcast source drops to all insets, each with the seed its aircraft carries on from.
+   * Called by the timeline store when a source's data ends. Nothing goes to remote browsers.
+   */
+  broadcastSourceDrops(drops: SourceDrop[]): void {
+    if (drops.length === 0 || !this.hasInsets()) return
+
+    this.postMessage({
+      type: 'source-drops',
+      payload: drops,
+      source: 'main',
+    })
   }
 
   /**

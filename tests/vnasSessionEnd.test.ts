@@ -1615,6 +1615,40 @@ describe('a vNAS drop that comes during a buffer replay', () => {
     expect(drawnAt(recorded, [31, 33, 39, 40, 51, 53])).toEqual([true, false, false, true, true, false])
   })
 
+  it('with live frames drawn before the replay, back in live within 30 s neither display time nor position goes back', async () => {
+    const frames: DropFrame[] = []
+    const draw = async (fromMs: number, toMs: number) => {
+      for (let ms = fromMs; ms <= toMs; ms += DROP_FRAME_MS) {
+        const result = await atHostTime(ms, () => useAircraftTimelineStore.getState().getInterpolatedStates(T0 + ms, null).get(CS))
+        frames.push({ now: T0 + ms, result, hold: undefined, intervals: [], stored: [] })
+      }
+    }
+    admit(vnasSeconds(0, 20))
+    await draw(20_100, 21_000)
+    for (let s = 21; s <= 30; s++) {
+      admit(vnasSeconds(s, s))
+      await draw(s * 1000 + 100, Math.min((s + 1) * 1000, REPLAY_DROP_MS - 100))
+    }
+    listPilots([{ callsign: CS, report: flown('vatsim', 14_500, LATE_VATSIM_MS) }])
+    useReplayStore.setState({ playbackMode: 'replay' })
+    useAircraftTimelineStore.getState().clearInterpolationState()
+    await dropVnasAt(REPLAY_DROP_MS, [CS])
+    await atHostTime(40_000, () => useReplayStore.getState().goLive())
+    await draw(40_000, REPLAY_DROP_MS + VNAS_PREFERENCE_THRESHOLD_MS - DROP_FRAME_MS)
+
+    expectDisplayTimeNeverBack(frames)
+    expectPositionNeverBack(frames)
+  })
+
+  it('an aircraft a held drop removed has the drop time as its removal time', async () => {
+    admit(vnasSeconds(0, 30))
+    useReplayStore.setState({ playbackMode: 'replay' })
+    await dropVnasAt(REPLAY_DROP_MS, [CS])
+    await atHostTime(40_000, () => useReplayStore.getState().goLive())
+
+    expect(useAircraftTimelineStore.getState().recentlyRemoved.get(CS)?.removedAt).toBe(T0 + REPLAY_DROP_MS)
+  })
+
   it('ends as the same stream does without a replay', async () => {
     const never = await endOfStream(false)
     const watched = await endOfStream(true)

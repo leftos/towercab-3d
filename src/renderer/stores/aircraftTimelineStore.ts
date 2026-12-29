@@ -166,8 +166,11 @@ type ObservationBroadcastCallback = (
 
 type RemovalBroadcastCallback = (callsigns: string[]) => void
 
+type DropBroadcastCallback = (drops: SourceDrop[]) => void
+
 let observationBroadcastCallback: ObservationBroadcastCallback | null = null
 let removalBroadcastCallback: RemovalBroadcastCallback | null = null
+let dropBroadcastCallback: DropBroadcastCallback | null = null
 
 /**
  * Register callbacks for broadcasting observations/removals to insets.
@@ -179,6 +182,14 @@ export function registerBroadcastCallbacks(
 ): void {
   observationBroadcastCallback = onObservations
   removalBroadcastCallback = onRemovals
+}
+
+/**
+ * Register the callback that sends source drops on to insets; null to send none. It is called with each batch of drops
+ * once, when the batch comes (`applySourceDrops`), also during a buffer replay. Insets register none.
+ */
+export function registerDropBroadcastCallback(onDrops: DropBroadcastCallback | null): void {
+  dropBroadcastCallback = onDrops
 }
 
 /**
@@ -265,6 +276,13 @@ interface AircraftTimelineStore {
    * from the newest survivor.
    */
   dropSourceObservations: (source: AircraftDataSource, callsigns?: string[]) => void
+
+  /**
+   * Take source drops whose aircraft and seeds are already found: here by `dropSourceObservations`, or by the main
+   * window for an inset. They are sent on through the registered drop callback, then applied, with their removals
+   * announced, or held during a buffer replay. With an imported file open, or no drops, nothing happens.
+   */
+  applySourceDrops: (drops: SourceDrop[]) => void
 
   pruneStaleAircraft: () => void
   startPruneTimer: () => void
@@ -4394,9 +4412,13 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
    * file's timelines keep their recorded sources, and the drop is ignored.
    */
   dropSourceObservations: (source, callsigns) => {
+    get().applySourceDrops(findDrops(source, callsigns))
+  },
+
+  applySourceDrops: (drops) => {
     const { playbackMode } = useReplayStore.getState()
-    if (playbackMode === 'imported') return
-    const drops = findDrops(source, callsigns)
+    if (playbackMode === 'imported' || drops.length === 0) return
+    dropBroadcastCallback?.(drops)
     if (playbackMode === 'replay') holdDrops(drops)
     else announceRemovals(applyDrops(drops))
   },

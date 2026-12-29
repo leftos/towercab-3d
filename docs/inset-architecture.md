@@ -67,6 +67,7 @@ Main App                    SharedWorker                 Inset
    │ airport-update ───────────>│───── airport-update ────>│
    │ observations-update ──────>│── observations-update ──>│
    │ aircraft-removals ────────>│─── aircraft-removals ───>│
+   │ source-drops ─────────────>│────── source-drops ─────>│
    │ model-info-update ────────>│─── model-info-update ───>│
 ```
 
@@ -79,6 +80,7 @@ Main App                    SharedWorker                 Inset
 - `register-inset`: Inset registers with viewportId
 - `observations-update`: Raw aircraft observations with their metadata
 - `aircraft-removals`: Aircraft that have left
+- `source-drops`: A source's data ended for some aircraft (`SourceDrop[]`: callsign, source, VATSIM seed, time); not cached
 - `model-info-update`: The model the main window picked for each aircraft
 - `inset-log`: Log lines from an inset to the main window
 
@@ -87,11 +89,11 @@ Main App                    SharedWorker                 Inset
 ### Main App (Producer)
 
 ```
-aircraftTimelineStore (new observations and removals)
+aircraftTimelineStore (new observations, removals and source drops)
        │
        ▼
-settingsSharedWorkerService.broadcastObservations / broadcastRemovals
-  (registered with registerBroadcastCallbacks; sent while there are insets)
+settingsSharedWorkerService.broadcastObservations / broadcastRemovals / broadcastSourceDrops
+  (registered with registerBroadcastCallbacks and registerDropBroadcastCallback; sent while there are insets)
        │
        ▼
 shared-data.worker.ts (SharedWorker)
@@ -117,6 +119,10 @@ useCesiumLabels (postRender callback)
   - Reads sharedInterpolatedStates each frame
   - Draws the labels on the 2D datablock canvas
 ```
+
+### Source Drops
+
+An inset hears of a vNAS drop when it happens on the main window, live or while the main window watches a buffer replay. The return to live sends no drop again. The inset's `applySourceDrops` strips the dropped source's observations, then keeps the aircraft, holds it where the inset last drew it, or removes it (`docs/architecture.md`, "vNAS drop hold"). After a lost message, the inset keeps preferring the last vNAS data until the preference for recent vNAS (`VNAS_PREFERENCE_THRESHOLD_MS`) ends.
 
 ### Interpolation in Insets
 

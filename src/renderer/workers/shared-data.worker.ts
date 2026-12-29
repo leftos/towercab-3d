@@ -41,6 +41,7 @@ type SharedWorkerMessageType =
   | 'aircraft-update'
   | 'observations-update' // Raw observations for timeline-based interpolation
   | 'aircraft-removals' // Aircraft that have been removed
+  | 'source-drops' // A source's data ended for some aircraft, each with its VATSIM seed
   | 'model-info-update' // Model assignments for callsigns
   | 'settings-update'
   | 'weather-update'
@@ -234,6 +235,13 @@ function handleMessage(port: MessagePort, event: MessageEvent<SharedWorkerInboun
       if (source === 'main' || port === mainAppPort) {
         // Don't cache observations - they're time-sensitive and insets should
         // handle missing initial data gracefully (timeline will build up)
+        broadcastToInsets({ type, payload, timestamp: Date.now() })
+      }
+      break
+
+    case 'source-drops':
+      // The end of a source's data (main → insets): not cached, and an aircraft that stays keeps its model info
+      if (source === 'main' || port === mainAppPort) {
         broadcastToInsets({ type, payload, timestamp: Date.now() })
       }
       break
