@@ -697,9 +697,9 @@ Read with solved cameras: the September 2025 photo for the north side, whose own
 | Long roof box | two dark slots a side: 13.4 to 14.1 m on the middle part, 11.2 to 11.9 m on the outer wall, v 75 to 115 | M |
 | Its end part | plain, with one louvre 4 to 6 m wide on each face, 11.2 to 14.9 m, on the south side too | M |
 | Boarding Area D, long sides | grey panel with a dark window band, 5.6 to 7.2 m; open and dark under 3.65 m | M |
-| Head | the same panel with **a band of tall dark glass, 4.95 to 8.55 m**, bars every 1.73 m, broken by closed panels 2.5 m wide; V struts between the columns under it | M |
+| Head | the same panel with **a band of tall dark glass, 4.95 to 8.55 m**, bars every 1.73 m, broken by closed panels 2.5 m wide; under its front braces of two struts that lean from one head outward to the ground, by turns with columns | M |
 | Drums | level-ribbed pale metal, a group of four louvres facing the runways | M |
-| Under the raised roof | glass, with "SAN FRANCISCO" in pale letters behind it on the front | landing film |
+| Under the raised roof | glass, on the front 3.75 m behind the roof's edge, with "SAN FRANCISCO" in pale letters behind it | landing film, M |
 
 **The cab sees only the pier's head.** The tower's own crown hides every roof nearer than 210 to 257 m, by bearing: wing, terminal, long box and neck. The landing film shows the south side close up: plain and grey, with the north side's bands wherever aircraft leave a gap.
 
@@ -1214,7 +1214,7 @@ Cameras solved for the chapters from "Terminal 1" on. Longitude and latitude, el
 - Joints: the Courtyard 4 Connector's height in December 2026 (steel was up by 19 September 2026); whether the north guideway connector still stands.
 - Terminal 1: openings on Boarding Area B's west side, end and two short wings; window sizes on its airfield side; lights on the airfield side at night; whether the app draws the relation today; whether a contract for Boarding Area C's roof has been let.
 - Superbay hangar: the north-east wall close up; whether work outside has begun since 26 September 2026.
-- Terminal 2: the south side of its main block and terrace; the kerb front above the canopy, its rows of panes and its colours in sun; the kerb and north side at night.
+- Terminal 2: the south walls of pier and neck behind parked aircraft; the kerb front below the canopy, the wings' kerb side and their colours in sun; the kerb, the north side and the airfield block at night; whether the terrace's glass room reaches the front.
 - Boarding Areas G and A: the piers' ends close up; the glass bays marked I; small windows on A; night; how far Terminal 3's new frame hides G today.
 - Grand Hyatt: the west side and the back podium close up; night; whether the glass is blue or green by itself.
 - United hangars: the arches' back ends; night; how the doors usually stand.

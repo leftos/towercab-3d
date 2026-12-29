@@ -1,12 +1,12 @@
 # KSFO: what the models taught
 
-Standing in `scenery/KSFO/`: the control tower, the International Terminal, the superbay hangar, Terminal 1 with Boarding Areas B and C, the two United hangars, the large one and the arched pair, the Grand Hyatt hotel, and Boarding Areas G and A of the International Terminal.
+Standing in `scenery/KSFO/`: the control tower, the International Terminal, the superbay hangar, Terminal 1 with Boarding Areas B and C, the two United hangars, the large one and the arched pair, the Grand Hyatt hotel, Boarding Areas G and A of the International Terminal, and Terminal 2 with Boarding Area D, finished by day and at night.
 
 Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksfo.md); what holds for every model is in [the guide](README.md).
 
 ## Control tower
 
-Built by `scripts/scenery/ksfo/tower.py`: 22,100 triangles, 1.5 MB, 10 materials, 6 images, which is the guide's limit. It carries two blocks: the plain base building round the shaft, and the piece of Terminal 2 that the model removes, which has the curtain wall of its OSM neighbours.
+Built by `scripts/scenery/ksfo/tower.py`: 20,430 triangles, 1.3 MB, 10 materials, 6 images, which is the guide's limit. It carries the plain base building round the shaft. The invented piece of Terminal 2 that stood in it is gone, since [Terminal 2](#terminal-2) is a model of its own.
 
 ### Measuring the real tower
 
@@ -35,10 +35,9 @@ Built by `scripts/scenery/ksfo/tower.py`: 22,100 triangles, 1.5 MB, 10 materials
 - **The inside of a round parapet needs its own normals,** pointing at the axis. With flat faces both parapets showed facets from the controller's eye, 10 m away.
 - **A small part in a trim-sheet material needs its texture spot set.** A box made without one takes the middle of the sheet, which here is the cheek's ribs. The masts are pinned to the dark strip, and the script reads the colours back out of the GLB.
 
-- **Run a flat curtain wall's grid only as far as its glass.** On the Terminal 2 block the skirt and the fascia are fans from one long edge to the ends of the bays, and only the corner piers carry the walls' other heights. The block takes 1,706 triangles; with every bay line running from skirt to parapet, the walls alone would take about 2,400.
-- **An OSM pane lightens with distance and a model's does not,** so choose a model's glass beside OSM blocks at the distance it is judged from: 1.5 km for the Terminal 2 block.
-- **A taller texture sheet leaves the old strips alone only if their relief is worked out on the old part.** `normal_map` wraps, so the lower half of the trim sheet is still computed as its own tile. Comparing the two GLBs, pixel by pixel and triangle by triangle, showed that nothing outside the block had changed but the materials that were meant to.
-- **A pane and its gutter fill 128 pixels of the sheet, a power of two,** so that as the renderer halves the sheet each pane should keep whole pixels of its own (a guess: not measured in the app).
+- **Run a flat curtain wall's grid only as far as its glass.** On the old Terminal 2 block, since removed, skirt and fascia were fans from one long edge to the ends of the bays. It took 1,706 triangles; with every bay line running from skirt to parapet, the walls alone would have taken about 2,400.
+- **An OSM pane lightens with distance and a model's does not,** so choose a model's glass beside OSM blocks at the distance it is judged from.
+- **A sheet can lose its upper half and keep the rest pixel for pixel,** if the relief of the lower half was worked out as its own tile, since `normal_map` wraps. Without the block the trim sheet went from 2048 to 1024 pixels in height: every strip's place up the picture became 2 v - 1, and all other places, normals, tangents and colours stayed the same to the last bit.
 - **Blender does show the white glare of a low sun on a level surface.** With the sun of the app's morning still (bearing 104.7, 18.2 degrees up) and 0.7 stops less exposure, the rim's bright patch measured L* 100 at roughness 0.35 and reflection 3, and 57.5 at 0.85 and 1; in the app the first was 98.9. View `20_cab_runways` checks this before the app does.
 - **A ray aimed straight at the cab's axis runs along the edge between two facets and can find nothing.** Aim it a little to one side.
 - **The ground the app draws under the tower barely moves with terrain flattening:** 2.95 m above sea level with it on, 2.98 m with it off. At `height` 62 alone the eye stands 63.02 m up in the model with flattening on and 62.98 m with it off, both between sill and window heads. The manifest's `heightAboveGround` of 63.0 holds the eye at 63.0 m with flattening on or off.
@@ -768,3 +767,168 @@ L\* and C\* at 22:00, night darkening off, then on:
 - **From 150 m west and 30 m up the rim of Block A's low west roof is a dotted line.** Its level top is half a pixel high there. The cab and aircraft do not see it.
 - **The level tops of the screen on the main roof,** 0.6 m wide, show as a few faint pieces from 60 m up at 1 km.
 - A strip of the satellite picture's roofs and jet bridges lies pale on the ground beside Block G's outer wall.
+
+## Terminal 2
+
+Built by `scripts/scenery/ksfo/terminal_2.py` from its [brief](briefs/ksfo-terminal-2.md). **It is finished,** by day and at night. 21,296 triangles, 1.09 MB, 11 materials, 5 images. It is one closed shape, three dark floors and the letters over the kerb.
+
+| Part | Triangles | | Part | Triangles |
+|---|---|---|---|---|
+| Open storeys of the pier | 4,340 | | Kerb: canopy, arms, ledge, slab, columns | 2,015 |
+| Head with folded roof and drums | 3,365 | | North corner, link and corridor | 1,444 |
+| Airfield block and terraces | 2,969 | | Pier, neck and boxes | 1,412 |
+| Hall, side roofs, wings, courts, yards | 2,308 | | The name over the kerb | 1,212 |
+| Walkway, strip, low end, high strip | 2,231 | | | |
+
+`--break origin,drums,round,sheet,panels,glow` builds known faults, one name a run, and shows that gates 8, 9, 7, 6, 10 and 17 fail.
+
+### Measuring the real building
+
+- **Draw the scan as a picture under the brief's outlines.** It showed that the folded roof's outer slopes run on behind the ridge to a straight edge from u 16.5, v 197 to u 35.5, v 218, and that the last 2.2 m of the turned box beside it lie at 13.4 m, not 16.
+- **How far the model lies from the photos,** its visible edges drawn over them:
+
+| Still | Near end | Far end |
+|---|---|---|
+| 2, 5, 6 | 1 to 3 pixels | 3 to 8 pixels |
+| 3 | 1 at the south tip and drum | **22 at the folded roof, 45 at the north drum:** use it for the south half only |
+| 4 | 1 to 2 at the north tip | 6 at the drum, 15 at the folded roof's south end |
+| 8 | **8 to 10 pixels everywhere, 5 m,** always the same way | the same |
+
+- **Still 8's camera is off by that much;** the brief says 2 pixels. The shape fits when the picture is shifted.
+- **Look under the building before believing a word for its legs.** "V struts" stood in the brief; enlarged nine times, stills 3 and 4 show two struts that lean from one head outward to the ground, by turns with single columns, a leg every one and a half panels of the wall over them. Panel joints in the same picture gave the scale and the pitch without the camera.
+- **A roof's edge with glass under it may be an overhang.** The middle sheet's side reads as a step from far away. The film shows its underside, so the glass stands 2 m behind the edge, and the triangle comes from the slope of the lower roof before it.
+- **A wall that looks glazed to its corner is:** at the tips and the bends of the head's front the glass runs on round the corner behind one thin bar.
+- **Two frames give a depth without trusting either camera.** Lay both onto the plane of an edge whose ends are known, here the folded roof's front at v 231.2, and correct each by those ends. What lies deeper then moves between the frames: the glass's end posts by 2.71 and 2.61 m for eyes 112 m apart, so it stands 3.82 and 3.67 m behind, not the 2.0 m that had been estimated. The letters came out 0.15 m behind the glass.
+- **The same two frames give the bars:** 14 panes of 1.71 m, a level bar at 12.80 in all and one at 13.77 in six of them, the same six in both. The brief had the lower one at 12.6.
+- **Enlarge the photo of a front before drawing its joints.** On the kerb every joint stands 0.65 m over the next, half a pane's height, where the brief had 1.15 m. The terminal's name turned out to be eight bold letters and a white disc in which the 2 is cut out.
+- **Draw letters over the photo made level.** Four joints of the wall behind them, two uprights far apart, give the picture's slant; stretched until a disc is round, it takes outlines drawn from a table of widths, strokes and gaps. All eight letters fell within 0.03 of the capital's height of the photo at the first try. Compare the front faces only: the lit sides make every stroke look wider.
+
+### Building it
+
+- **Let what hangs before a wall be part of the plan.** Ledge, canopy, arms and pavement slab are masses with an underside, and the columns and the dark wall under the slab stand below them. Nothing ends inside anything, so no hidden face or slit was left to find. The recess of the front is an outline with a step in it, and the wall over it a mass that hangs.
+- **An arm may not end on a sunk pane:** the wall is cut into pieces there and the pane no longer fits. It ends on a post.
+- **Kerb and wings meet at 45 degrees and end at a wall almost in line with them.** Slab and floor stop 0.10 m short of the wings' ends, or they leave slivers that rounding turns over.
+- **One picture for ribs, seams and blades:** each is a column of the sheet that runs on upward, and whatever is to repeat is laid along that direction.
+- **Give a paint its own picture by giving it a material that has none.** The kerb's panels need other joints than the pier's. They took over the material `slate`, whose base is now the kerb's pale blue-grey; slate is a tone of it.
+- **Eight letters are quicker drawn than bent out of a font.** `letter_shapes` has their outlines from straight sides and parts of ellipses, in capitals' heights; Blender's own font, made bolder, stayed a different typeface and needed 160 triangles more. A hole runs the other way round (`winding`).
+- **Let the panels keep step with the glass.** `bars_along` counts a wall's joints from a bar of its longest pane, so every second bar has a joint over it.
+- **Let the highest strip win.** Behind each side of an outline lies its own strip of roof, as deep as its edge asks. Where two cross, the plan is cut along that line and the higher one counts (`strips`, `crossing`). Stubs of 6 m and sides of 1.5 m then work with falls 7.75 m deep, which mitred strips cannot do.
+- **Give the plan layers.** Over every triangle it holds a list of what is solid, from low to high. What hangs in the air (walkways, the folded roof's front edge) is a mass with an underside, and a wall stands wherever the lists of two neighbours differ. Overhangs then need no shape of their own, and nothing lies inside anything.
+- **An underside may be any function of the place,** such as the distance to the outer wall, since each corner is worked out once.
+- **Draw no line under a higher roof.** `_lines` cuts each mass's lines at the outlines before it and drops what they cover: 7,000 triangles for the whole terminal.
+- **Two blocks that touch in one upright edge are an open edge to the check.** Let one run on a little under the other.
+- **Take a joint from the neighbour's manifest entry.** `by_north_wall`, `by_east_wall` and `by_terminal_1` move the brief's points onto lines 0.02 m before the tower's walls and to Terminal 1's own u. The gaps came out at 0.020 to 0.021 m.
+- **A deck that is not level begins too near behind an upright rim 0.4 m wide.** There the rim is 0.62 m wide (kind B).
+- **Let columns belong to the building's shape.** The underside is triangulated on its own; a column is a square in it that goes down to the ground, a brace fits into a hole of its own outline. Then no column has a head hidden in what it carries, and nothing can float.
+- **Two glass walls that meet share the mitred corner** (`round_corner`). Cuts that a roof makes in the wall near such a corner have to move with it, or a pane folds over itself (`TURN_REACH`).
+- **Rails and uprights go into the plan too.** As squares 0.12 m wide, flush with the terrace's edge, they need no face inside one another.
+- **A slanting edge keeps no rows for the darkening at the ground.** Corners rounded to 0.1 mm there lie too far off the line to be found again, and edges stay open.
+- **Judge grey stages in a tinted copy.** A copy of the GLB with the brief's base colours in its materials, rendered with `--no-build --draft --out` another folder, shows glass and panels long before the paints.
+
+### Seen in the app
+
+- **No dash from the cab** at 60 and 15 degrees, terrain flattening on and off.
+- **A thin pale bar on dark glass vanishes in shade.** At `#9EA3A6` and 0.07 m the head's bars added the light of 0.004 m of wall, where the film has 0.03 to 0.07. A bar under a pixel wide is mixed with its glass first, and the tone curve then takes the mixture down to the glass's own light. At `#D3D4D0` they add 0.02 m, half of what the film shows; they are `#E4E5E3` and 0.09 m wide now.
+- **A sill in its wall's paint is a white line under every pane.** Level and half glossy, it mirrors the sky. It is matt and dark now (`SILL`).
+- **A low step in a roof stands on it as a dark wedge,** seen from the air. Such steps are shaded nearly as if level (`even`), and so is the pier's whole roof (`EVEN_ROOF`): the steep side behind its far rims was a broken dark line from 60 m up at 1 km.
+- **Without terrain flattening the floors clear the ground now,** also under the kerb's slab, where it rises by up to 0.9 m. `ROUGH_GROUND` holds that ground at every 20 m. South of the pier near the walkway it falls by 1.2 m, and the floor's dark front shows below the edge: in `dark_gap` it reads as shade.
+- **At 17:00 the sun stands in the kerb's glass** as a white patch some bays wide, as on any glass that faces it.
+- **The map's station bridge** ends before the front at u -4.9 to 3.6, and the canopy stops on both sides of it.
+- **From the runway the first build had marks, and a ray through each pixel named their faces:** the falls behind the stubs' own side walls, which run along the sight (upright sides cured it); the north corridor, seen 60 degrees off its wall's way, where 0.07 a metre falls by only 0.035 along the sight (kind E falls by 0.12); the kerb wall's top, half a pixel high (it falls by 0.1 now).
+- **From 60 m up at 1 km a far rim shows over the near one,** and its level top is a quarter of a pixel high beside a darker step: a broken line along the airfield block. A long fall in place of the upright step made one even band of it, with two single specks left beside it.
+- **A fall counts along the sight, not across the wall.** The north tip's front is seen 60 degrees off its own way, so 0.07 a metre fell by 0.03 there and drew a row of dots. Kind E took them away.
+- **Two or three faint dots are left on each drum's head** from that eye, where the sight crosses the cone aslant. A cone twice as steep passed the gate for the runway and failed the one for the cab, so it stays; it was not looked at in the app.
+- **The head over sunk glass rises inward by 0.15 a metre.** Falling, as at Terminal 1, it is a sliver under a pixel high for eyes in the air; nearly level, for eyes on the taxiway. Either way it was a row of dots along every pane.
+- **A long fall of 0.07 holds for eyes that look down by less than 4 degrees.** From 30 m up at 190 m the walls of the long box show faint dots.
+- **The ground reads as in the brief,** within 0.01 m at its eleven places with flattening on and off, so `height` stays 0.
+- **The satellite picture's white roof** lies on the ground beside and under walkway, corridors and link, up to 5 m wide.
+- **The joints hold** with flattening on and off: no gap at the tower, at Terminal 1 or at Terminal 3's office block. None of the seven buildings of the map is left.
+
+### Paints in the app
+
+L\* and C\*, medians of one surface, late September, 14:00 unless an hour is given, night darkening off. The walls toward the airfield are in shade then.
+
+| Paint | In sun | In shade | Brief, sun; shade |
+|---|---|---|---|
+| `roof_white`; drums' copings from the cab | 73, 1; 66, 4 | | 66 to 78; 34 to 38; copings 62 to 68 |
+| `roof_grey` | 52 to 53, 2; from the cab at 15 degrees 52, 2 | | 43 to 53; 15 to 19 |
+| Pale walls | 63, 3; seen slantwise from the cab 52, 2 | 31 to 34, 5 to 6 | 60 to 67; 29 to 35 |
+| Walkway, strip | | 25, 5: 0.64 of the pier's wall in the same still, 0.65 in the film | 50 to 55; 22 to 27 |
+| Low corners | | 28, 5 | 55 to 61; 25 to 30 |
+| `metal_dark` | | 15 to 20, 7 | 35 to 42; 13 to 21 |
+| `roof_metal`: sheets; upright edge | 58 to 64, 5; 68 toward the sun | 33, 5 | 55 to 66, up to 72; 31 to 35 |
+| `drum_metal` | facing the sun 60 to 63; turning away 49 to 55, 3 | 30 to 33, 5 | 60 to 68, 48 to 60; 27 to 33 |
+| Louvres, all | 41, 4 on the end part | 21 to 23, 5: half the light of the wall and the drum they stand in | |
+| The long box's slots | | 9: 0.14 of their wall's light, 0.18 in the photo | |
+| `dark_glass`: head; kerb | | 15, 7; 18, 7 | 14 to 45 |
+| `canopy_glass` | 58, 5 | | 50 to 60 |
+| Kerb panel | 61, 7; at 17:00 72, 7 | | walls 60 to 67 |
+| Slate | 43, 5 at 17:00 | 29 to 31, 7 in the ledge's shadow | 40 to 46; 27 to 31 |
+| North corner's foot | | 10, 10 | under 12 |
+| `wood` | not seen in sun | 14 to 18, 10 to 11 | 29 to 35, C\* at most 26 |
+| `dark_gap` | | 4 to 10, 4 | under 20 |
+| Pavement before the kerb | 41, 3 | 14 to 17, 5 to 6 | |
+| The name over the kerb | 69, 1; at 17:00 77, 1 | | |
+
+- **The brief's ranges are those of the art review by day.** In shade the first ones were 1 to 3 too low; Terminal 1's wall stands at 31 in the same still.
+- **Name the patch before believing a number.** "Grey roofs 63 from the cab" was the pale wall beside the roof, and drums that measured 55 were seen on the side turning away from the sun.
+- **Slate has 0.34 of the kerb panel's light** at 17:00, in the photo of June 2025 0.39.
+- **No level surface passes L\* 80.**
+- **A roof with one tone from rim to rim dissolves into the roof behind it.** Drum top and deck were the same colour to the digit. The pale coping that the photo shows, 0.95 m deep, gave both drums back from the cab, and no dot came of it from 5 and 60 m up at 1 km.
+- **Black is seldom right for a louvre or a slot.** In shade the tone curve takes `dark_gap` down to L\* 4 to 6, where the photo has a third of the wall's light. All louvres are the drum's paint with blades now.
+- **A bar and the letters behind it need two paints.** In one paint the level bar at 12.80 struck "SAN FRANCISCO" through.
+
+### The night
+
+- **One picture carries all light,** 256 by 1,024 pixels: the glass's four pages, one over the other, and in the rows they leave free drums, edges, canopy and walls (`LIGHT_ROWS`, `draw_light`).
+- **Each material may have a scale and a shift of its own into one picture** (`LIGHT_PLACES`, `KHR_texture_transform`). A scale of 0 gives every place of a material one row, so nothing blurs far off. The pictures by day keep their places.
+- **A place on the day's picture has room for a second meaning.**
+
+| Material | What tells its light |
+|---|---|
+| `dark_glass` | whole numbers up the picture: `USUAL`, `WARMER`, `OTHER`, `UNLIT`; `RUNS` cuts a pane where a run ends |
+| `panel_grey` | 32 pages eight tile heights apart, each 0.0015 lighter: any level for any wall, also for a darker paint or the darkening at the ground |
+| `drum_metal` | how far to the right a place lies in its column of the sheet: it follows the way the wall looks, so the light fades round the drum |
+| `roof_metal` | left in its column the sheets, right the lit edges |
+| `canopy_glass` | it has no picture by day, so its places are free |
+
+- **Weak light has to be nearly neutral.** 0.12 of the warm light came out orange: its lowest channel is under 0.08, and the tone curve takes nearly all of that off all three. `PALE` (1.0, 0.94, 0.87) under the folded roof measures C\* 1 to 3.
+- **It also comes out lighter,** since nothing is taken off it: the terraces' rooms at 0.16 stand at L\* 43, where the warm light had 36.
+- **The light worked out in the brief was within 2 L\* of the app** on walls and glass; the airfield block is 3 lighter.
+- **By day nothing glows:** the noon still from the cab is the same as the one before the light was in the file, but for 28 pixels of the map.
+
+L\* and C\* at 22:00, night darkening off, then on:
+
+| Part | Off | On | Brief, off; on |
+|---|---|---|---|
+| Head's glass: cab at 60 degrees; apron; 7b | 59, 12; 59, 12; 58, 11 | 59; 59; 58, 12 | 60 |
+| Its warm runs: cab; apron | 52, 22; 53, 22 | 51, 23; 53, 23 | 52 |
+| Pier's band, from the taxiway | 63, 12 | 62, 12 | 64 |
+| Walkway; strip by the tower, lower storey; upper storey | 57, 11; 57, 12; 26, 2 | 56, 12; 57, 12; 25, 3 | 58; 58; 22 |
+| Airfield block's window strip | 57, 12 | 56, 12 | 60 |
+| Terraces' glass rooms | 43, 3 | 42, 3 | 36 to 45 |
+| Glass under the folded roof; letters behind it | 30 to 32, 1 to 3; 56, 6 | 31, 3, from the cab 18; 48, 8 | 30 |
+| Kerb: four rows; shops; wings | 53, 11; 64, 12; 54, 11 | 53, 11; 64, 13; 54, 11 | 54; 66; 54 |
+| Pale walls toward the airfield; drums; folded roof's edge | 35, 1; 35, 1; 36, 1 | 23, 1 to 2 | 33 to 36; 22 to 25 |
+| Long walls, head toward the cab | 29 to 30, 0 to 1 | 14, 0 to 1 | 29; 13 |
+| Walkway's walls | 25 to 26, 0 to 1 | 15, 1 | 25; 15 |
+| Airfield block's metal | 17, 1 | 10, 2 | 14; 7 |
+| Canopy from below; from above | 78, 12; 34, 3 | not measured | |
+| White roofs; grey; folded roof's sheets | 36 to 37, 1 to 2; 20, 5; 28, 2 | 17, 2; 8, 4; 12, 2 | 31, 14; 12, 4 |
+| Kerb panel; slate; the name | 26, 5; 7, 6; 32, 1 | 11, 5; 3, 3; 14, 2 | |
+| Terrace wood | 14, 16 | 7, 10 | |
+
+- **At dusk nothing turns brown.** With the sun just down the head has L\* 48, C\* 9 and its warm runs 43, 17; a few minutes later 54.
+- **A plan that moves the day keeps the hour of the day it is shot.** With September's date set in December every hour came out one later than September's own clock: low sun was at 17.35, sunset at 18.0, and 18.2 was night.
+- **Up close the glass's level bars are soft at night,** most on the kerb's wings: the picture of the light has 10 pixels a metre up the wall.
+- **Beside Terminal 1:** its wall 36 where this one has 35, in the same still. Its glass there is Boarding Area C's, meant to be dimmer, 49. Its main windows have 57 to 61 in the table of its own chapter, so the head at 58 to 59 and the pier at 63 are within 4.
+
+### Still open
+
+- **The kerb front under its canopy is a guess,** and so are doors, columns and the wings' kerb side: no photo shows them.
+- **The wood of the terrace is orange-brown in shade,** as Terminal 1's first wood was.
+- **The folded roof's front edge may be 1.4 m deep,** not 1.25: both film frames have 1.36 and 1.40.
+- **White strips of the satellite picture** lie under walkway, corridor and link.
+- **From the cab the head's roof is one even tone** but for the drums' copings, since its steps are shaded as if level; the art review let it stand.
+- **A short dashed line on the pier's north rim** shows from 73 m up at 500 m (still 5, enlarged), not from the cab. Edge E's fall of 0.12 there made it worse: that eye looks down by 0.13 to 0.16, so the deck lay nearly along the sight over 4 m.
+- **At night the north side, the kerb, the canopy and the letters are a choice,** since no film shows them.

@@ -10,8 +10,8 @@ Run it headless in Blender 5.3 (docs/agents/modeller.md has the gate command):
 
 How it is put together, from the ground up: the shell is one closed shape (skin,
 notch, ribbon, crown deck); the cab stands in it as a second; the roof slab sits on
-the cab as a third. Small closed shapes stand on those, and two blocks close the
-ground: the plain base building round the shaft, and the piece of Terminal 2 this model removes, in glass.
+the cab as a third. Small closed shapes stand on those, and the plain
+base building round the shaft closes the ground. Terminal 2 beside it is a model of its own.
 The GLB is then read back from disk and measured against the targets below.
 
 Axes: metres, Z up, the shell's axis at ground level is the origin. +X points to
@@ -48,7 +48,6 @@ EYE = 63.0  # the eye above the model's ground (brief)
 # The app adds height to its own field elevation (3.96 m) until it knows the ground it draws under the model, then heightAboveGround to that.
 CAMERA = {"lat": 37.615878, "lon": -122.383762, "height": 62, "heightAboveGround": EYE, "heading": 118}  # brief: over the cab's centre
 REPLACES = ["way/462265110", "way/554547693"]  # OSM's shell and cab cylinders (dossier)
-REMOVES = ["way/550704745"]  # the old tower on Terminal 2, demolished (dossier)
 
 # ---------------------------------------------------------------- shell
 SKIRT = -3.0  # look guide, section 8
@@ -119,36 +118,18 @@ BOX_SIZE, CAMERA_SIZE = (0.25, 0.15, 0.60), (0.45, 0.20, 0.22)  # outward, acros
 LAMP_BEARINGS = [218, 38]  # the first is lit in D, the second an estimate opposite it (brief)
 LAMP_OUT, LAMP_SIZE, LAMP_ABOVE_RIM, LAMP_STUB = 7.5, 0.5, 0.30, 0.10  # brief: from the cab's axis; its centre above the rim
 
-# ---------------------------------------------------------------- the two blocks (brief)
+# ---------------------------------------------------------------- the base building (brief)
 # X and Y, anticlockwise from above. The app draws nothing on this ground, though OSM has an outline there.
 BASE_BUILDING, BASE_ROOF = [(-18.3, -31.5), (12.8, -30.9), (11.9, 19.7), (-18.3, 19.7)], 14.5
 BASE_WINDOW_Y, BASE_WINDOW_Z, BASE_WINDOW_DEPTH, BASE_WINDOW_BAYS = (-12.0, 3.5), (9.5, 14.0), 0.15, 6
-TERMINAL_2 = [(-52, 146.2), (-46.8, 141.2), (-35.5, 129.8), (-36.9, 128.4), (-26.4, 117.9), (-24.6, 119.7), (-12.8, 107.9), (-8.6, 103.8), (-4.7, 107.7), (5, 117.5), (-38.6, 159.8), (-45, 153.4), (-48.3, 149.9)]  # fmt: skip
-TERMINAL_2_ROOF, TERMINAL_2_GAP = 19.0, 0.10  # moved in, so that no wall shares a plane with the blocks beside it
 BLOCK_PARAPET, BLOCK_COURSE, BLOCK_PLAIN = 0.3, 1.2, 0.6  # width and height; height of a course; no joint below this
 BLOCK_FOOT = SKIRT - 0.03  # the shell ends inside the base building: their undersides must not share a plane
 WALL, WALL_JOINT = "#B9BDBF", 0.92
 
-# ---------------------------------------------------------------- the Terminal 2 block's walls
-# The curtain wall that the app draws on the OSM buildings either side (docs/modelling/briefs/ksfo-three-corrections.md).
-GRID_LEAST = 4.0  # a shorter wall stays plain
-GRID_FOOT, GRID_HEAD, GRID_ROWS = 0.5, 17.8, 5  # between a plain skirt and a plain fascia
-PIER, FIN, FIN_EVERY, BAY = 0.6, 0.5, 7, 1.6  # widths; bays between two fins; the width a bay comes nearest to
-PANE_SIDE, PANE_END, PANE_UPRIGHT, PANE_BAR = 0.05, 0.08, 0.04, "#A9ACAE"  # half bars round the edge, one bar in the middle
-PANE_FOOT_COLOUR, PANE_HEAD_COLOUR = "#444340", "#575652"
-WARM, NEUTRAL, COOL = (1.0, 0.70, 0.40), (1.0, 0.84, 0.64), (0.82, 0.88, 1.0)  # look guide, section 7
-# Light at night, its level and the share of panes. The first is dark; like levels lie side by side on the sheet.
-PANE_KINDS = [
-    (COOL, 0.0, 0.15), (WARM, 0.40, 0.08), (NEUTRAL, 0.40, 0.17), (COOL, 0.40, 0.175),
-    (COOL, 0.65, 0.175), (NEUTRAL, 0.65, 0.17), (WARM, 0.65, 0.08),
-]  # fmt: skip
-
 # ---------------------------------------------------------------- texture sheet
 # "Trim" holds one strip per surface. Along it, one tile is one ring of the shell (2.6 m)
 # except on glass, where it runs once from sill to head. Rows are pixels from the bottom.
-# The upper half holds the Terminal 2 block's panes: foot to head along the sheet, one bay up it.
-TRIM_WIDTH, TRIM_HEIGHT, TRIM_LOWER = 512, 2048, 1024
-PANE_TILE, PANE_GUTTER = 112, 16
+TRIM_WIDTH, TRIM_HEIGHT = 512, 1024
 STRIPS = {
     "ribbon": (0, 500),
     "ribs": (512, 560),
@@ -159,8 +140,6 @@ STRIPS = {
     "slot glass": (868, 932),
     "base glass": (944, 1008),  # one bay of the base building's window
 }
-PANE_STARTS = [TRIM_LOWER + PANE_GUTTER // 2 + (PANE_TILE + PANE_GUTTER) * kind for kind in range(len(PANE_KINDS))]
-STRIPS |= {f"pane {kind}": (start, start + PANE_TILE) for kind, start in enumerate(PANE_STARTS)}
 RIBBON_ACROSS = 7.2  # metres of ribbon that its strip holds
 DARK = "#3A3C3E"
 BLADE, LOUVRE_BLADES = "#6B7075", 26  # brief; blades to a tile
@@ -171,7 +150,7 @@ BASE_GLOW = 0.30 * np.array([1.0, 0.84, 0.64])  # brief
 SHELL_ROUGHNESS, SHELL_REFLECTION = 0.35, 3.0  # brief: a highlight without chrome
 MATT = 0.85  # level surfaces: glossier ones go white in a low sun (look guide, section 3)
 
-rng, pane_rng = np.random.default_rng(118), np.random.default_rng(462)
+rng = np.random.default_rng(118)
 
 
 # ================================================================ curves
@@ -845,7 +824,7 @@ def build_rooftop():
     return made
 
 
-# ================================================================ the two blocks
+# ================================================================ the base building
 def build_block(name, outline, roof, window=False):
     """Plain walls in level courses under a flat roof with a low parapet. window sinks the band into the -X wall."""
     solid = Solid(name)
@@ -882,91 +861,6 @@ def close_block(solid, outline, low, high, roof):
     solid.flat(inner, lambda x, y: roof, "deck", loose=rings if inside((0, 0), outline) else (), shade=shade)
 
 
-def grid_columns(length):
-    """A wall's columns from one end to the other, as (kind, start, end): piers, bays and fins."""
-
-    def bay_width(bays):
-        fins = (bays - 1) // FIN_EVERY  # none where it would touch the end pier
-        return (length - 2 * PIER - fins * FIN) / bays
-
-    bays = min(range(1, 100), key=lambda n: abs(bay_width(n) - BAY))
-    kinds = [kind for k in range(bays) for kind in (("fin", "bay") if k and k % FIN_EVERY == 0 else ("bay",))]
-    columns, start = [], 0.0
-    for kind in ("pier", *kinds, "pier"):
-        end = start + {"pier": PIER, "fin": FIN, "bay": bay_width(bays)}[kind]
-        columns.append((kind, start, end))
-        start = end
-    return columns
-
-
-def scatter_panes(bays):
-    """Which kind each pane of a wall is, as rows of bays: the shares held to the nearest pane, and never three dark in a line."""
-    wanted = np.array([share for *_, share in PANE_KINDS]) * bays * GRID_ROWS
-    count = np.floor(wanted + 1e-9).astype(int)
-    count[np.argsort(count - wanted, kind="stable")[: bays * GRID_ROWS - count.sum()]] += 1
-    while True:
-        kinds = pane_rng.permutation(np.repeat(np.arange(len(PANE_KINDS)), count)).reshape(GRID_ROWS, bays)
-        dark = kinds == 0
-        if not (dark[:, 2:] & dark[:, 1:-1] & dark[:, :-2]).any() and not (dark[2:] & dark[1:-1] & dark[:-2]).any():
-            return kinds
-
-
-def build_terminal_2():
-    """The piece of Terminal 2 that the model removes: a flat curtain wall on every wall long enough for one."""
-    solid, outline = Solid("terminal 2"), inset(TERMINAL_2, TERMINAL_2_GAP)
-    rows, top = np.linspace(GRID_FOOT, GRID_HEAD, GRID_ROWS + 1).tolist(), TERMINAL_2_ROOF + BLOCK_PARAPET
-    # Walls share their upright edges at a corner, so all of them have these points there.
-    corner_levels = sorted({BLOCK_FOOT, *GROUND_ROWS, BLOCK_PLAIN, *rows, top})
-    shade = lambda p: ground_shade(p[2])
-    for a, b in zip(outline, outline[1:] + outline[:1]):
-        a, b = np.array(a), np.array(b)
-        length = float(np.linalg.norm(b - a))
-        along = (b - a) / length
-        out = (along[1], -along[0], 0)
-
-        def quad(material, start, end, low, high, uv, a=a, along=along):
-            corners = [np.array([*(a + along * s), z]) for s, z in ((start, low), (end, low), (end, high), (start, high))]
-            solid.face(corners, material, [uv(p, side) for p, side in zip(corners, (0, 1, 1, 0))], None, [shade(p) for p in corners])
-
-        def line_up(places, levels, a=a, along=along):
-            return [np.array([*(a + along * s), z]) for s in places for z in levels]
-
-        def course(p, side):
-            return 0.5, max(p[2], BLOCK_PLAIN) / BLOCK_COURSE
-
-        if length < GRID_LEAST:
-            for low, high in pairwise(corner_levels):
-                quad("wall", 0, length, low, high, course)
-            continue
-        for low, high in pairwise([z for z in corner_levels if z < GRID_FOOT]):
-            quad("wall", 0, length, low, high, course)
-        columns = grid_columns(length)
-        ends = [0.0, *(end for *_, end in columns)]
-        for far, near in ((GROUND_ROWS[2], GRID_FOOT), (top, GRID_HEAD)):  # skirt and fascia: plain, one long edge to many short
-            solid.strip(line_up((0, length), [far]), line_up(ends, [near]), "wall", out, shade=shade)
-        panes, bay = scatter_panes(sum(kind == "bay" for kind, *_ in columns)), 0
-        for kind, start, end in columns:
-            if kind == "pier":
-                full = [z for z in corner_levels if GRID_FOOT <= z <= GRID_HEAD]
-                left, right = (full, rows) if start == 0 else (rows, full)
-                solid.strip(line_up([start], left), line_up([end], right), "deck", out, shade=shade)
-                continue
-            for row, (low, high) in enumerate(pairwise(rows)):
-                if kind == "fin":
-                    quad("deck", start, end, low, high, lambda p, side: (0.5, 0.5))
-                else:
-                    strip = f"pane {panes[row, bay]}"
-                    quad("glass", start, end, low, high, lambda p, side, z=low, s=strip: (float(p[2] > z + 1), strip_v(s, side)))
-            bay += kind == "bay"
-    close_block(solid, outline, outline, outline, TERMINAL_2_ROOF)
-    return solid
-
-
-def build_blocks():
-    yield build_block("base building", BASE_BUILDING, BASE_ROOF, window=True)
-    yield build_terminal_2()
-
-
 # ================================================================ textures and materials
 def draw_wall():
     """One course of a plain wall, 1.2 m high, with a soft joint."""
@@ -981,22 +875,6 @@ def draw_panel():
     colour = blend(blank(width, height, rgb("#B4B9BE")), rgb(DARK), joint)
     groove = np.maximum(line(width, 0, 1.5, 2.5)[None, :], line(height, 0, 1.2, 2.5)[:, None])
     return colour, textures.normal_map(-0.006 * groove, 0.95, RING)
-
-
-def draw_panes(colour, glow):
-    """The seven panes of the Terminal 2 block, on the sheet's upper half: one look by day, seven lights at night."""
-    up, across = TRIM_WIDTH / ((GRID_HEAD - GRID_FOOT) / GRID_ROWS), PANE_TILE / BAY  # pixels to a metre
-    sides = np.maximum(line(PANE_TILE, 0, PANE_SIDE * across - 0.5, 1), line(PANE_TILE, PANE_TILE / 2, PANE_UPRIGHT / 2 * across - 0.5, 1))
-    bars = np.maximum(line(TRIM_WIDTH, 0, PANE_END * up - 0.5, 1)[None, :], sides[:, None])
-    height = ((np.arange(TRIM_WIDTH) + 0.5) / TRIM_WIDTH)[:, None]
-    glass = rgb(PANE_FOOT_COLOUR) * (1 - height) + rgb(PANE_HEAD_COLOUR) * height
-    face = blend(np.tile(glass, (PANE_TILE, 1, 1)), rgb(PANE_BAR), bars)
-    pad = ((PANE_GUTTER // 2, PANE_GUTTER // 2), (0, 0), (0, 0))
-    for kind, (light, level, _) in enumerate(PANE_KINDS):
-        low, high = STRIPS[f"pane {kind}"]
-        rows = slice(low - PANE_GUTTER // 2, high + PANE_GUTTER // 2)
-        colour[rows] = np.pad(face, pad, mode="edge")
-        glow[rows] = np.pad(level * (0.65 + 0.35 * height) * np.array(light) * (1 - bars[..., None]), pad, mode="edge")
 
 
 def draw_trim():
@@ -1044,10 +922,7 @@ def draw_trim():
     low, high = STRIPS["base glass"]
     colour[low - 5 : low + 2] = colour[high - 2 : high + 5] = rgb(DARK)  # half an upright on each side of a bay
     glow[low + 2 : high - 2] = BASE_GLOW
-    draw_panes(colour, glow)
-    bump = blank(TRIM_WIDTH, TRIM_HEIGHT, (0.5, 0.5, 1.0))  # the panes' material has no normal map: their half stays flat
-    bump[:TRIM_LOWER] = textures.normal_map(relief[:TRIM_LOWER], RING, RING * 2)
-    return colour, bump, to_srgb(glow)
+    return colour, textures.normal_map(relief, RING, RING * 2), to_srgb(glow)
 
 
 def make_materials():
@@ -1074,7 +949,8 @@ def make_materials():
 
 
 def build():
-    solids = [build_shell(), *build_crown_top(), build_cab(), build_roof(), *build_rooftop(), *build_blocks()]
+    base = build_block("base building", BASE_BUILDING, BASE_ROOF, window=True)
+    solids = [build_shell(), *build_crown_top(), build_cab(), build_roof(), *build_rooftop(), base]
     for solid in solids:
         print("PART", solid.name, len(solid.triangles), "triangles")
     return to_object("ksfo_tower", solids, make_materials())
@@ -1098,7 +974,7 @@ def measure_tower(path, out):
     from_axis, from_cab = np.hypot(x, y), np.hypot(x - CAB_OFFSET, y)
 
     report.near("lowest point of the shell, m", z[names == "shell_panel"].min(), SKIRT, 0.01)
-    report.near("lowest point of the blocks, m", z.min(), BLOCK_FOOT, 0.01)
+    report.near("lowest point of the base building, m", z.min(), BLOCK_FOOT, 0.01)
     low = corners[(names == "shell_panel") & (z < SKIRT + 0.01) & (from_axis > 5.4)]
     _, centre, _ = measure.plane_and_circle(low)
     report.near("origin: shell axis x at the foot, m", centre[0], 0, 0.02)
@@ -1182,8 +1058,7 @@ def measure_tower(path, out):
     measure_colours(report, model)
     measure_eye(report, probe)
     measure_sill(report, model)
-    measure_blocks(report, model, probe)
-    measure_grid(report, model, probe)
+    measure_base(report, model, probe)
     measure_matt(report, model, probe, outward)
     for name, factor in (("clear_glass", 2), ("ribbon_glass", 2), ("shell_panel", SHELL_REFLECTION), ("crown_top", 1)):
         shine = model.materials[model.material_named(name)].get("extensions", {}).get("KHR_materials_specular", {})
@@ -1392,17 +1267,6 @@ def measure_colours(report, model):
     report.near("block wall, joint against wall", float(course[0, 4, 1] / course[64, 4, 1]), WALL_JOINT, 0.01)
     white = model.materials[model.material_named("white_deck")]["pbrMetallicRoughness"]["baseColorFactor"][:3]
     compare("crown posts, decks and block roofs", to_srgb(white), "#D9DAD8")
-    for along, wanted in ((0.03, PANE_FOOT_COLOUR), (0.97, PANE_HEAD_COLOUR)):
-        compare(f"terminal 2 pane, {along} of the way up", spot("clear_glass", "base", "pane 3", along, 0.25), wanted)
-    for name, along, part in (("side", 0.5, 0.005), ("foot", 0.01, 0.25), ("head", 0.99, 0.25), ("middle upright", 0.5, 0.5)):
-        compare(f"terminal 2 pane, bar at the {name}", spot("clear_glass", "base", "pane 3", along, part), PANE_BAR)
-        dark = max(float(spot("clear_glass", "glow", f"pane {kind}", along, part).max()) for kind in range(len(PANE_KINDS)))
-        report.near(f"terminal 2 pane at night, bar at the {name}", dark, 0, 0.001)
-    for kind, (light, level, _) in enumerate(PANE_KINDS):
-        for along in (0.03, 0.97):
-            glowing = to_srgb(level * (0.65 + 0.35 * along) * np.array(light))
-            off = np.abs(spot("clear_glass", "glow", f"pane {kind}", along, 0.25) - glowing).max() * 255
-            report.near(f"terminal 2 pane {kind} at night, {along} of the way up, largest step off", float(off), 0, 1.5)
     compare("slot windows at night", spot("clear_glass", "glow", "slot glass", 0.5), "#595245")
     paint = model.materials[model.material_named("shell_panel")]["pbrMetallicRoughness"]
     report.near("shell roughness", paint.get("roughnessFactor", 1), SHELL_ROUGHNESS, 0.001)
@@ -1454,22 +1318,19 @@ def measure_sill(report, model):
     report.near("sill edges in all", len(edges), PANES, 0)
 
 
-def measure_blocks(report, model, probe):
-    """The base building and the Terminal 2 block: heights, outlines, walls and the window band."""
+def measure_base(report, model, probe):
+    """The base building: heights, outline, walls and the window band."""
     down = lambda x, y: probe.hit((x, y, 40), (0, 0, -1))
     for name, (x, y), height in (
         ("base building, roof", (-10, -20), BASE_ROOF),
         ("base building, parapet", (-18.15, 10), BASE_ROOF + BLOCK_PARAPET),
-        ("terminal 2 block, roof", (-25, 130), TERMINAL_2_ROOF),
-        ("terminal 2 block, parapet", (-43.31, 137.83), TERMINAL_2_ROOF + BLOCK_PARAPET),
     ):
         point, seen, _ = down(x, y)
         report.near(f"{name}: height, m", point[2], height, 0.01)
         report.near(f"{name}: white roof", int(seen == "white_deck"), 1, 0)
     walls = model.corners[model.material == model.material_named("grey_wall")].reshape(-1, 3)
-    for name, outline, mine in (("base building", BASE_BUILDING, walls[:, 1] < 60), ("terminal 2 block", TERMINAL_2, walls[:, 1] > 60)):
-        away = [np.hypot(*(walls[mine][:, :2] - corner).T).min() for corner in outline]
-        report.at_most(f"{name}: farthest corner from the brief's, m", max(away), 0.01 if name[0] == "b" else 0.15)
+    away = [np.hypot(*(walls[:, :2] - corner).T).min() for corner in BASE_BUILDING]
+    report.at_most("base building: farthest corner from the brief's, m", max(away), 0.01)
     into = lambda y, height: probe.hit((-30, y, height), (1, 0, 0))
     report.near("window band: sunk by, m", into(-5, 12)[0][0] - into(-5, 8)[0][0], BASE_WINDOW_DEPTH, 0.01)
     ys, zs = np.arange(-14, 6, 0.02), np.arange(8, 14.7, 0.01)
@@ -1479,74 +1340,6 @@ def measure_blocks(report, model, probe):
     t = into(-5, 5)[2]
     rise, turn = np.ptp(model.corners[t][:, 2]), np.ptp(model.uvs[t][:, 1])
     report.near("block walls: height of a course, m", rise / turn, BLOCK_COURSE, 0.01)
-
-
-def measure_grid(report, model, probe):
-    """The Terminal 2 block's curtain wall, counted in the file and then met by rays."""
-    outline = inset(TERMINAL_2, TERMINAL_2_GAP)
-    glass = (model.material == model.material_named("clear_glass")) & (model.corners[:, :, 1].min(1) > 60)
-    kinds = np.floor(((1 - model.uvs[:, :, 1].mean(1)) * TRIM_HEIGHT - TRIM_LOWER) / (PANE_TILE + PANE_GUTTER)).astype(int)
-    area = measure.areas(model)
-
-    def on_wall(a, b):
-        """The panes of one wall: its triangles, where each starts and ends along it, and the wall's direction outward."""
-        a, b = np.array(a), np.array(b)
-        length = float(np.linalg.norm(b - a))
-        along = (b - a) / length
-        out = np.array([along[1], -along[0]])
-        plan = model.corners[:, :, :2] - a
-        t = np.where(glass & (np.abs(plan @ out).max(1) < 0.001) & ((plan @ along).min(1) > 0) & ((plan @ along).max(1) < length))[0]
-        return t, (plan[t] @ along).min(1), (plan[t] @ along).max(1), a, along, out, length
-
-    walls = [(a, b) for a, b in zip(outline, outline[1:] + outline[:1]) if math.dist(a, b) >= GRID_LEAST]
-    found = [on_wall(*wall) for wall in walls]
-    report.near("terminal 2 grid: walls of 4 m or more that carry it", sum(len(f[0]) > 0 for f in found), len(walls), 0)
-    report.near("terminal 2 grid: panes on no such wall", int(glass.sum()) - sum(len(f[0]) for f in found), 0, 0)
-    report.note("terminal 2 grid: length and bays of each wall", [[round(float(f[6]), 2), len(np.unique(f[1].round(2)))] for f in found])
-
-    t, start, end, a, along, out, length = on_wall(outline[9], outline[10])
-    z = model.corners[t][:, :, 2]
-    starts, ends, feet, heads = (np.unique(v.round(2)) for v in (start, end, z.min(1), z.max(1)))
-    report.near("airfield front: length, m", length, 60.6, 0.1)
-    report.near("airfield front: bays", len(starts), 36, 0)
-    report.near("airfield front: rows", len(feet), 5, 0)
-    report.near("airfield front: narrowest bay, m", (ends - starts).min(), BAY, 0.05)
-    report.near("airfield front: widest bay, m", (ends - starts).max(), BAY, 0.05)
-    report.near("airfield front: foot of the glass, m", feet[0], 0.5, 0.01)
-    report.near("airfield front: head of the glass, m", heads[-1], 17.8, 0.01)
-    report.near("airfield front: height of a row, m", (heads - feet).mean(), 3.46, 0.01)
-    fins = [(p, q) for p, q in zip(ends, starts[1:]) if q - p > 0.05]
-    report.near("airfield front: fins", len(fins), 5, 0)
-    report.near("airfield front: narrowest fin, m", min(q - p for p, q in fins), FIN, 0.02)
-    report.near("airfield front: piers, m", (starts[0] + length - ends[-1]) / 2, PIER, 0.01)
-
-    def seen(s, height):
-        point, name, _ = probe.hit([*(a + along * s + out * 20), height], [*-out, 0])
-        depths.append(abs(float((point[:2] - a) @ out)))
-        return name
-
-    depths, middles = [], (feet + heads) / 2
-    hits = sum(seen((p + q) / 2, height) == "clear_glass" for p, q in zip(starts, ends) for height in middles)
-    report.near("airfield front: rays at the middle of every pane that find clear_glass", hits, 36 * 5, 0)
-    for height in (0.3, 18.5):
-        places = np.arange(0.25, length, 0.5)
-        hits = sum(seen(s, height) == "grey_wall" for s in places)
-        report.near(f"airfield front: rays at {height} m that find grey_wall", hits, len(places), 0)
-    for name, places in (("piers", (PIER / 2, length - PIER / 2)), ("fins", [(p + q) / 2 for p, q in fins])):
-        hits = sum(seen(s, height) == "white_deck" for s in places for height in middles)
-        report.near(f"airfield front: rays at the {name} that find white_deck", hits, len(places) * len(middles), 0)
-    report.at_most("airfield front: farthest any of these stands out or in, m", max(depths), 0.001)
-
-    for name, chosen in (("terminal 2 grid", np.where(glass)[0]), ("airfield front", t)):
-        shares = np.array([area[chosen][kinds[chosen] == k].sum() for k in range(len(PANE_KINDS))]) / area[chosen].sum()
-        report.near(f"{name}: dark share of the glass, percent", 100 * shares[0], 15, 3)
-        off = max(abs(share - wanted) for share, (*_, wanted) in zip(shares, PANE_KINDS))
-        report.at_most(f"{name}: farthest any kind of pane is from its share, percent", 100 * off, 3)
-    dark = np.zeros((len(feet), len(starts)), bool)
-    for i, s, foot in zip(t, start.round(2), z.min(1).round(2)):
-        dark[np.searchsorted(feet, foot), np.searchsorted(starts, s)] |= kinds[i] == 0
-    longest = max(len(run) for row in dark for run in "".join("x" if d else " " for d in row).split(" "))
-    report.at_most("airfield front: most dark panes side by side", longest, 2)
 
 
 def measure_matt(report, model, probe, outward):
@@ -1617,20 +1410,14 @@ VIEWS = {
     "13_back": {"at": (298, 800, 36), "target": (0, 0, 36), "flat": 84, "size": (900, 900), "light": NOON},
     "14_night_cab": {"at": (150, 60, 66), "target": (4, 0, 64), "view": 40, "size": (1200, 900), "night": True},
 }
-# The same places as the app's stills 26 and 23, and the Terminal 2 block from the air.
+# The same places as the app's stills 26 and 23.
 VIEWS["17_foot"] = {"eye": (-40.4, 19.7, 24.0), "yaw": AXIS - 144, "pitch": -19.6, "view": 50, "size": (1400, 800), "light": AFTERNOON}
 VIEWS["17_foot_night"] = {"same_as": "17_foot", "night": True}
 VIEWS["18_airfield"] = {"eye": (300, 0, 45), "target": (0, 0, 36), "view": 24, "size": (1400, 800), "light": MORNING}
-VIEWS["19_terminal_2"] = {"eye": (-140, 40, 75), "target": (-15, 80, 12), "view": 60, "size": (1400, 800), "light": NOON}
 # The cab's own view as in the app's stills 02 and 06, with the sun of 23 September at 08:35 and 16:34. Blender's
 # daylight is brighter than the app's, so these are taken 0.7 stops down.
 VIEWS["20_cab_runways"] = {"eye": (CAB_OFFSET, 0, EYE), "yaw": 0, "pitch": -4, "view": 60, "size": (1920, 1080), "light": LOW_MORNING, "exposure": -0.7}  # fmt: skip
 VIEWS["20_cab_terminal"] = {"eye": (CAB_OFFSET, 0, EYE), "yaw": AXIS - 265, "pitch": -4, "view": 60, "size": (1920, 1080), "light": LOW_EVENING, "exposure": -0.7}  # fmt: skip
-# The Terminal 2 block's airfield front from bearing 72, which it faces: 45 m and 300 m away.
-VIEWS["21_front_close"] = {"eye": (14.5, 171.0, 8), "target": (-16.8, 138.7, 9.5), "view": 70, "size": (1920, 1080), "light": LOW_MORNING, "exposure": -0.7}  # fmt: skip
-VIEWS["21_front_close_night"] = {"same_as": "21_front_close", "night": True, "exposure": 0}
-VIEWS["22_front_300"] = {"eye": (192.0, 354.1, 25), "target": (-16.8, 138.7, 12), "view": 24, "size": (1920, 1080), "light": LOW_MORNING, "exposure": -0.7}  # fmt: skip
-VIEWS["22_front_300_night"] = {"same_as": "22_front_300", "night": True, "exposure": 0}
 # From the controller's eye down to the plant boxes on the lobe the sun reaches.
 VIEWS["16_plant"] = {"eye": (CAB_OFFSET, 0, EYE), "yaw": 128, "pitch": -20, "view": 52, "size": (1500, 1000), "light": AFTERNOON}
 for name in ("day", "night"):
@@ -1639,15 +1426,11 @@ for name in ("day", "night"):
             "eye": (CAB_OFFSET, 0, EYE), "yaw": -60 * i, "pitch": -2, "view": 62, "size": (960, 720), "light": NOON, "night": name == "night",
         }  # fmt: skip
 
-# The walkway past the tower (OSM way/550704743, 5 to 20 m up), the only neighbour the app draws at its foot.
-WALKWAY = [(19.1, 125.3), (20.2, 123.3), (31, 103.9), (28.7, 101.7), (30.7, 99.7), (32.4, 101.4), (39.5, 88.5), (24.4, 61.8), (17.6, 61.8), (17.9, 50.3), (16.2, 47.3), (16.4, 24.7), (12, 25.4), (13, -31.1), (27.9, -30.6), (21.2, -21.2), (21.4, 46.1), (24.1, 50.8), (30.4, 50.9), (30.3, 61.9), (45.6, 88.4), (23.7, 127.1)]  # fmt: skip
-
 
 def render(path, out, wanted):
     views.clear_scene()
     views.load(path)
     views.ground()
-    views.block("walkway", WALKWAY, 20, foot=5)
     views.settings()
     for name in VIEWS if "all" in wanted else [v for v in VIEWS if any(v.startswith(w) for w in wanted)]:
         view = dict(VIEWS[name])
@@ -1706,7 +1489,7 @@ def main():
     if wanted.install:
         if report.failed:
             raise SystemExit("not installed: a measure failed")
-        manifest.install(REPO / "scenery" / "KSFO", "KSFO", path, ENTRY, removes=REMOVES, cameraPosition=CAMERA)
+        manifest.install(REPO / "scenery" / "KSFO", "KSFO", path, ENTRY, cameraPosition=CAMERA)
     if report.failed:
         raise SystemExit("failed: " + "; ".join(r["measure"] for r in report.failed))
 

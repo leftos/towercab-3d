@@ -69,7 +69,7 @@ With all seven hidden in a trial, nothing of Terminal 2 was left but the picture
 | State | Today's. The film of September 2026 and the aerials of 19 September 2026 show no change since the scan of autumn 2023 |
 | Jet bridges | **Only the seven stubs of the building itself.** At Terminal 2 the moving bridges begin right at the wall, so there are no fixed walkways as at Terminal 1 |
 | Walls under the upper road | The app draws no raised road. As at Terminal 1: a dark storey behind columns, under a kerb slab at the road's height |
-| "Terminal 2" over the kerb, "San Francisco" on the pier head | Left off until the owner answers |
+| "Terminal 2" over the kerb, "SAN FRANCISCO" behind the pier head's front glass | Both built: see "Rulings of the owner" |
 | Obstruction lights | None: the obstacle file has none here |
 
 # What a controller and a pilot notice
@@ -129,7 +129,7 @@ All L. **Rim** is the top of the edge, **deck** the roof inside it. "Edge" is ex
 | **Long box, middle** | -9.0, 72.3; 9.8, 72.3; 9.8, 118; -9.0, 118 | 16.80 | 15.80 | C |
 | **Its end part** | -17.55, 118; 18.3, 118; 18.15, 140.4; -17.5, 140.3 | 16.80 | 16.40 | C |
 | **Small box** | -9.3, 165.6; 10.1, 165.6; 10.0, 182.7; -9.3, 182.7; and a link behind it, u -2.5 to 3, v 182.7 to 189, 13.15 high | 15.95 | 15.55 | A toward v 165.6, else C |
-| Turned box | -19.7, 181.5; -12.3, 188.7; -19.5, 195.6; -26.45, 188.2 | 16.35 | 15.95 | A |
+| Turned box | -19.7, 181.5; -13.89, 187.15; -20.99, 194.01; -26.45, 188.2; beyond it a lower part to -12.3, 188.7 and -19.5, 195.6, **13.42** high | 16.35 | 15.95 | A |
 | **South wing** | 45.2, -1.85; 77.70, -34.45; 94.05, -18.20; 77.02, -1.05; 78.15, 0.08; 56.45, 21.94; 47.7, 1.8 | 14.05 along the kerb, else 12.75 | 12.75 near the kerb, 12.40 at the inner side | K, A |
 | **North wing** | -45.2, -1.85; -82.25, -38.95; -98.9, -22.3; -54.85, 22.3; -47.0, 1.8 | the same | the same | K, A |
 | **High strip, south** | 94.05, -18.20; 99.94, -12.35; 82.90, 4.80; 77.02, -1.05 | 15.70 | 15.45 | A |
@@ -161,7 +161,8 @@ Three closed sheets, 0.30 m thick, over open air and glass. L, 0.05 m, but for t
 
 - **Upright edge** along the front of all three: 1.25 m deep, standing-seam metal, seams every 0.9 m (M).
 - Underside white, rising inward by 0.05 a metre. It is seen from the apron.
-- **Glass under it:** front wall 2.0 m behind the edge, from the deck to the underside, bars every 1.75 m (M for the bars, F for the place). The step between middle and sides is glass too, 1.2 m high at the front, running out to nothing at v 199 (M). Elsewhere the sheet's edge stands on plain panel.
+- **Glass under it:** front wall **3.75 m** behind the edge, at v 227.45, from u 12.40 to -11.60, from the deck to the underside, in 14 panes of 1.71 m (M: film frames 2:36 and 2:56, 0.1 m). A level bar runs at h 12.80 through all panes and one at 13.77 in panes 1, 3, 7, 9, 12 and 14, counted from the south (M, both frames).
+- **At the sides:** the side sheets' front edges begin at u 13.90 and -13.05 (M); their glass stands in the front glass's line (S). The middle sheet hangs over its sides by 2.0 m as well, with an edge along its slope 0.95 m deep from the ridge back and 1.25 m at the front (M, stills 3 and 4). The step under it is glass, 1.2 m high at the front, highest under the ridge and running out to nothing at v 199 (M). Elsewhere the sheet's edge stands on plain panel.
 
 ## Drums
 
@@ -214,7 +215,7 @@ Flattening moves the eye by 0.02 m against this model, so on and off give the sa
 | Front hall, side roofs, wings toward the airfield, high pieces | plain panel | M |
 | **Walkway and corridors** | open to **4.45**; panel to 6.45; **glass 6.45 to 8.60**; panel to the rim | M in three frames, 0.3 m |
 
-**Bars in the glass:** upright every 1.73 m, 0.07 m wide, pale, in the image. Panel joints every 3.46 m, on every second bar (M). In the walkway every 7.8 m a post 0.25 m wide, no bars (M).
+**Bars in the glass:** upright every 1.73 m, 0.09 m wide, `#E4E5E3`, in the image; those of the front pane with the letters 0.07 m, `#D3D4D0`. Panel joints every 3.46 m, on every second bar (M). In the walkway every 7.8 m a post 0.25 m wide, no bars (M).
 
 **Closed stretches.** Everything not named here is glass in its band. "s" is metres from the first corner given. M, 0.4 m; those marked S are mirrored.
 
@@ -251,9 +252,10 @@ The upper road is not drawn, so the front goes down to a slab.
 
 | Part | Place | h | Basis |
 |---|---|---|---|
-| Panel, pale blue-grey, joints every 1.15 m in height and 3.43 m along | v -0.1 | 16.05 to 21.48; beside the recess, u 41.3 to 47.25 and mirrored, down to the slab | L, M |
+| Panel, pale blue-grey, joints every **0.65 m** in height and 3.44 m along (M, photo of 2 June 2025) | v -0.1 | 16.05 to 21.48; beside the recess, u 41.3 to 47.25 and mirrored, down to the slab | L, M |
 | **Ledge,** closed, pale | v -0.95 to -0.1, u -41.3 to 41.3 | 15.80 to 16.05 | L |
-| **Slate band** | v 0.35 | 13.90 to 15.80 | M |
+| **Slate band** | v 0.35 | 13.90 to 15.80, one level joint at 15.20 | M |
+| **The name,** white, on the slate band, 0.15 m thick | "Terminal" u 31.7 to 38.5, capitals 1.21 m, outlines drawn from the photo (art review by day: a tight, bold grotesque); then a disc of 1.70 m at u 39.85 in which the 2 is cut out | letters 14.36 to 15.57, disc 14.04 to 15.74 | M, 0.15 m |
 | **Four rows of panes** | v 0.40, u -41.3 to 41.3, 24 bays of 3.44 m | 8.95 to 13.90, bars at 10.0, 11.3 and 12.6 | M, 0.15 m in height; bay width weak, 0.3 m |
 | **Canopy,** green glass, 0.12 m thick | v -6.3 to -0.95, u -46 to -4.9 and 3.6 to 46 | 8.98 at its outer edge, 8.75 at the wall | L |
 | Its arms | one under every second joint, 0.2 by 0.25 m | under the glass | S |
@@ -283,8 +285,9 @@ White roof: rim 10.50 on the airfield side, then from 10.38 at 0.75 m in falling
 
 As in Terminal 1: soffit level with the panel's foot, rising 0.1 m inward; back wall `dark_gap` 4.7 m behind the face; **floor** `dark_gap` at G + 0.30, out to 0.4 m behind the face, falling outward to G + 0.12, its front running down as the skirt.
 
-- **Columns of the pier:** 0.9 m square, 0.9 m behind the face, every **13.7 m**, counted from each front corner (M).
-- **V struts** under the head's front: at every second column two struts, 0.5 m thick, from the column's foot region up to the soffit 3.4 m to each side (M). Build them in the front's three walls only.
+- **Columns of the pier:** 0.9 m square, 0.9 m behind the face, every **13.7 m** on the two tips' fronts, 13.0 m from the corner 88.0, 236.5 (M), and at about that distance elsewhere. One stands under each stub (M).
+- **Legs of the head's front,** between the corners 61.0, 263.6 and -60.3, 263.6: one every **5.19 m**, one and a half panels of the wall over it, columns and braces by turns, the first column 1.6 m from the corner (M, 0.5 m; stills 3 and 4. The middle front is hidden there: S).
+- **A brace** is two struts, 0.45 m thick, that lean from one head outward to the ground: the head 2.7 m wide and 0.6 m deep under the soffit, the feet 4.1 m to each side (M, 0.3 m). A column stands in the shade 1.5 m behind the face under each head. Build them in the front's three walls only.
 - Walkway and corridors have no back wall: one looks through. Their floor is the ground.
 
 ## Plant
@@ -370,9 +373,9 @@ Entries in the shared `scenery/KSFO/manifest.json`, written by `install`:
 
 | How | What |
 |---|---|
-| **Geometry** | All masses, rims and decks; folded roof with its upright edge; drums; glass set back in its bands; slots, louvres and doors as flush cells; terrace uprights; ledge, recess, canopy, arms, slab; columns, V struts, soffits, floors; plant and domes |
+| **Geometry** | All masses, rims and decks; folded roof with its upright edge; drums; glass set back in its bands; slots, louvres and doors as flush cells; terrace uprights; ledge, recess, canopy, arms, slab; columns, braces, soffits, floors; plant and domes |
 | **Image** | Window bars, panel joints, ribs of the drums, seams of the folded roof, louvre blades, all glow |
-| **Left out** | Lettering, gate signs, moving bridges, apron and roof lamps, stairs, ladders, rails, pipes, ducts, masts, baggage gear, road, everything inside |
+| **Left out** | Lettering but for the two names, gate signs, moving bridges, apron and roof lamps, stairs, ladders, rails, pipes, ducts, masts, baggage gear, road, everything inside |
 
 # Materials
 
@@ -382,17 +385,17 @@ Eleven. All opaque, single-sided, metallic 0. "Also" gives the finished colour o
 
 | Material | Used on | Base colour | Roughness, reflection | L\* in sun; in shade |
 |---|---|---|---|---|
-| `roof_white` | Airfield block, low corners, walkway, corridors, strip by the tower, ledge, uprights, soffits | `#DCDBD6` | 0.90, 1 | **66 to 78**, never over 80; 34 to 38 |
+| `roof_white` | Airfield block, low corners, walkway, corridors, strip by the tower, ledge, uprights, soffits; **the drums' copings,** rim and slope 0.95 m deep, also `#C3C5C6` | `#DCDBD6` | 0.90, 1 | **66 to 78**, never over 80; 34 to 38; copings 62 to 68 |
 | `roof_grey` | All other flat roofs, box tops, drum tops | `#9C978D` | 0.90, 1 | **43 to 53**; 15 to 19, C\* at most 8 |
-| `panel_grey` | Pale walls; rims' outer faces at full base `#D3D4D0` | `#D3D4D0`; **walls also `#C3C6C8`**, walkway, corridors and strip also **`#A2A5A7`**, low corners also `#B0B3B5`, kerb panel also `#B9C2CC`, plant also `#A9ADAF` | 0.55, 1 | walls **60 to 67**, walkway **50 to 55**, low corners 55 to 61; 27 to 33, 18 to 22, 23 to 27 |
-| `metal_dark` | Airfield block and its terraces' walls | `#7F8285` | 0.50, 1 | 35 to 42; 8 to 13 |
-| `roof_metal` | Folded roof, its upright edge | `#B4BABD` | 0.85, 1 | **55 to 66**, the slope toward the sun up to 72; 24 to 29 |
-| `drum_metal` | Drums | `#C3C5C6`, ribs at 0.90 | 0.45, 1 | 60 to 68; 27 to 33 |
-| `dark_glass` | All glass but the canopy | `#161C20` foot to `#2A3338` head, bars `#9EA3A6` | 0.15, **factor 0.3, tint 7.667** | 14 to 45 |
-| `canopy_glass` | Canopy, domes | `#A6B2AD` | 0.35, 1 | 50 to 60 |
-| `slate` | Band over the panes, wings' band; the north corner's blue foot also `#2E3A4C` | `#5E646C` | 0.55, 1 | 23 to 28, C\* at most 8; foot under 12 |
+| `panel_grey` | Pale walls; rims' outer faces at full base `#D3D4D0` | `#D3D4D0`; **walls also `#C3C6C8`**, walkway, corridors and strip also **`#A2A5A7`**, low corners also `#B0B3B5`, plant also `#A9ADAF` | 0.55, 1 | walls **60 to 67**, walkway **50 to 55**, low corners 55 to 61; 29 to 35, 22 to 27, 25 to 30 |
+| `metal_dark` | Airfield block and its terraces' walls | `#7F8285` | 0.50, 1 | 35 to 42; 13 to 21 |
+| `roof_metal` | Folded roof's upright edge; its sheets also `#B4BABD` | `#C3C6C8` | 0.85, 1 | sheets **55 to 66**, the slope toward the sun up to 72; edge in shade 31 to 35 |
+| `drum_metal` | Drums; all louvres at 0.70 with their blades | `#C3C5C6`, ribs at 0.90 | 0.45, 1 | 60 to 68 facing the sun, 48 to 60 turning away; 27 to 33 |
+| `dark_glass` | All glass but the canopy | `#161C20` foot to `#2A3338` head, bars `#E4E5E3`, in the front pane `#D3D4D0` and its letters `#E4E5E3`, on the kerb `#14191C`; the long box's slots `#6A6D70`, without reflection | 0.15, **factor 0.3, tint 7.667** | 14 to 45 |
+| `canopy_glass` | Canopy, domes | `#A6B2AD` | 0.85, 1, as at Terminal 1 | 50 to 60 |
+| `slate` | Kerb panel; band over the panes and wings' band also `#5E646C`; the north corner's blue foot also `#2E3A4C` | `#B9C2CC` | 0.55, 1 | 40 to 46; 27 to 31, C\* at most 8; foot under 12 |
 | `wood` | Terrace wall | `#8A6B54` | 0.70, 1 | 29 to 35, C\* at most 26 |
-| `dark_gap` | Undercrofts, floors, slots, louvres at tone 1, dark openings | `#3A3C3E` | 0.90, 0.3 | under 20 |
+| `dark_gap` | Undercrofts, floors, dark openings | `#3A3C3E` | 0.90, 0.3 | under 20 |
 
 **Where the colours come from.** No photo is calibrated: they serve for ratios in linear light within one photo.
 
@@ -405,38 +408,41 @@ Eleven. All opaque, single-sided, metallic 0. "Also" gives the finished colour o
 | **Grey-beige against white roofs** | aerials L\* 59 and 87: 0.39; September 2025 L\* 64 and 88: 0.46 | 0.43 |
 | Folded roof against white roofs | aerial L\* 74 and 87: 0.67 | 0.69 |
 | Drum | L\* 51 to 58 beside walls of 54 in shade, 88 with a highlight in sun | as the walls, a little glossier |
-| Louvres | on the drum 0.75 of it in light, on the boxes L\* 24 in a wall of 54: 0.18 | `dark_gap`; the drum's at `panel_grey`, tone 0.6 |
-| Bars in the glass | pale, seen at 13 pixels a metre in sun: they read as thin white lines | `#9EA3A6` |
+| Louvres | on the drum 0.75 of it in light; in September 2025 0.33 of the drum and 0.34 of the boxes' wall, the long slots 0.18 | one look for all: the drum's own paint with blades, 0.6 of its light in all |
+| Bars in the glass | pale, seen at 13 pixels a metre in sun: they read as thin white lines, each with the light of 0.03 to 0.04 m of wall | `#E4E5E3`, 0.09 m wide; at `#9EA3A6` they did not show in the app, at `#D3D4D0` and 0.07 m they had half the film's light |
 
 - **A roof edge is paler than its wall:** the rim's outer face, 0.25 m high, at the full base.
 - **Measure before trusting a tone or a width:** the bars, the rim's face and the louvre posts are read again in photo and still with the same camera, the still shrunk to the photo's pixels, at half height.
-- White roofs vary by 2 L\* at most, over 20 m or more, in vertex colour. No other surface borrows `wood` or `slate`.
+- White roofs vary by 2 L\* at most, over 20 m or more, in vertex colour. No other surface borrows `wood`. The material `slate` is the kerb's: its base is the kerb panel's `#B9C2CC`, and slate and the north corner's foot are darker by vertex colour, since the kerb's panels need a picture of their own.
 
-**Images:** five, drawn by the script, none over 1024 px. (1) Dark glass: strips for head, pier, airfield block, walkway and kerb, five kinds of pane; (2) its glow; (3) panel tile that wraps both ways, 6.92 by 4.6 m, joints 0.92 and 0.03 m; (4) sheet with ribs, seams and blades; (5) glow of the canopy's underside, 256 px. **No normal map:** relief is left to tones, as in Terminal 1.
+**Images:** five, drawn by the script, none over 1024 px. (1) Dark glass: strips for head, pier, airfield block, walkway, kerb, shops and slots, five kinds of pane, and one strip for the front glass with its letters; (2) all light at night, of glass, walls, drums, folded roof and canopy.
+
+(3) Panel tile that wraps both ways, 6.92 by 4.6 m, joints 0.03 m, upright ones 0.80, level ones 0.92; (4) sheet with ribs, seams and blades; (5) the kerb's panels, 3.44 by 2.6 m, joints 0.88 and 0.04 m. **No normal map:** relief is left to tones, as in Terminal 1.
 
 # Night
 
 Emissive means lit after dusk; values are linear. **Judge night darkening off first, the app's default, then on.** Source: the [night film](https://www.youtube.com/watch?v=7EQkIXEqOmU) of August 2026 passes the south side from 21:27 to 21:32; frame 21:30 is solved. The dossier had no night picture.
 
-**In it this building is much darker inside than Terminal 1.** Its walls are lit by the apron masts as Terminal 1's are (L\* 56 to 62 in both), but the head's glass is darker than the walls round it: L\* 48 in the middle, 64 at its brightest spots. Only the walkway's band by the tower is as bright as Terminal 1's panes.
+**In it this building is much darker inside than Terminal 1.** Its walls are lit by the apron masts as Terminal 1's are (L\* 56 to 62 in both), but the head's glass is darker than the walls round it: L\* 48 in the middle, 64 at its brightest spots. Only the walkway's band by the tower is as bright as Terminal 1's panes. **For head, pier and airfield block the owner decided otherwise:** see "Rulings of the owner".
 
 | Part | Level and colour | On screen, L\*, off; on | Basis |
 |---|---|---|---|
-| **Head's glass,** all sides | **0.16** neutral, in runs of whole bays between closed panels; one run in four **0.30** | 38; 38 and 54; 54 | film |
-| Pier's and neck's band | 0.10 neutral | 27; 26 | film: nearly dark |
+| **Head's glass,** all sides | **0.40** neutral, in runs of three to five whole bays; every fourth run **0.35 warm** | 60; 60 and 52; 52 | owner's ruling: Terminal 1's rule |
+| Pier's and neck's band | **0.45** neutral, every fourth run 0.35 warm | 64 from the taxiway | the same |
 | **Long box, outer slot, south;** the other slots | 0.30; 0.16 | 54; 38 | film; S |
 | **Walkway and corridors** | **0.35** neutral, unbroken | 58; 58 | film |
-| Strip by the tower: lower storey; upper storey | 0.35; 0.08 | 58; 22 | film |
-| Airfield block: window strip; dark strip; terrace room | 0.16; 0; 0.16 warm | 38; under 12; 36 | S |
-| Glass under the folded roof | 0.12 warm | 30 | S |
+| Strip by the tower: lower storey; upper storey | 0.35; 0.08 nearly neutral | 58; 26 | film |
+| Airfield block: window strip; dark strip; terrace room | **0.45** neutral, every fourth run 0.35 warm; 0; 0.16 nearly neutral, (1.0, 0.94, 0.87) | 60 from the taxiway; under 12; 43 | the same; S |
+| **Letters behind the front glass** | 0.20 neutral | | S: no film shows them at night |
+| Glass under the folded roof | 0.12 nearly neutral: warm, it came out orange | 30 | S |
 | Kerb: four rows of panes; shop glass; wings | 0.30; 0.45; 0.30 neutral, whole bays | 54; 66; 54 | S |
-| Canopy, underside; from above | 0.60; 0.04 neutral | | S |
-| **Pale walls and drums toward the airfield** (normal within 80 degrees of +v), end part's and small box's sides, folded roof's upright edge | floodlit by the apron masts: **0.045** of (1.0, 0.95, 0.86), even | **33 to 36; 22 to 25**, C\* under 3 | film |
+| Canopy, underside; from above | 0.60 neutral; 0.04 nearly neutral | 78; 34 | S |
+| **Pale walls and drums toward the airfield** (normal within 80 degrees of +v; the low corners' fronts and the stubs' doors less, as their paint is darker), end part's and small box's sides, folded roof's upright edge | floodlit by the apron masts: **0.045** of (1.0, 0.95, 0.86), even | **33 to 36; 22 to 25**, C\* under 3 | film |
 | Pier's, neck's and box's long walls; walkway, corridors, strip | 0.015; 0.030 of the same | 29, 25; 13, 15 | film |
-| Airfield block's metal | 0.02 | 14; 7 | S |
+| Airfield block's metal | 0.02 | 17; 10 | S |
 | Roofs, plant, louvres, undercrofts, kerb panel, slate, wood | 0 | white roofs 31; 12, grey 14; 4 | |
 
-**Beside its neighbours,** measured in the app with darkening off and on: the International Terminal's terrace panes stand at L\* 62 to 67, its unlit white walls at 34 and 15; Terminal 1's lit panes are meant for 62, its floodlit walls for 35 and 24. **So every pane here stays at least 4 L\* under both,** and the walls match.
+**Beside its neighbours,** measured in the app with darkening off and on: the International Terminal's terrace panes stand at L\* 62 to 67, its unlit white walls at 34 and 15; Terminal 1's lit panes are meant for 62, its floodlit walls for 35 and 24. The walls match.
 
 - **A wall the controller looks at stays under C\* 7.** The film's walls are C\* 10 to 16, yellow-green: that is the camera.
 - Lit glass comes in the runs given above. No single dark pane inside a run; panes vary by a tenth. Within a pane 1.0 at the head to 0.65 at the sill. Bars and posts stay dark.
@@ -450,7 +456,7 @@ Emissive means lit after dusk; values are linear. **Judge night darkening off fi
 - **Two frames with two zeros.** Terminal 1 counts from 2.6 m elevation, this model from 2.5, the tower from the drawn ground, 2.95. Compare models by elevation only.
 - **The origin decides the joints.** At any other place flattening off lifts this model against the tower. Gate 8 reads all three GLBs in one frame, but only the app shows the ground.
 - **The folded roof has edges in the air.** Every sheet is a closed shape; the middle sheet's side edges overhang the lower sheets by 0.10 m, so that no face is shared.
-- **The V struts and columns must not come through the soffit:** their heads end 0.02 m inside the panel's foot.
+- **The braces and columns must not come through the soffit:** they are one shape with it and have no heads of their own.
 - **Every open foot needs its floor,** or the satellite picture's white roof lies in the shade. Walkway and corridors have none: there the picture shows white strips. Report them with a still.
 - **The hump at u 55, v 75** reaches h 1.69 with flattening off, 2.7 m under the walkway. Nothing is changed for it.
 - **The mesh is 311 m long.** Test joints in float32, as the GLB stores them.
@@ -514,20 +520,20 @@ On the GLB read back from disk, beside `measure.standard` (limit 50,000), `flick
 5. **Decks,** rays down: (10, 20) 19.96; (45, 11) 14.65; (10, 53) 19.67; (55, 50) 14.90; (28, 95) 10.02; (14, 95) 12.79; (0, 130) 16.40; (0, 174) 15.55; (0, 243) and (65, 240) 10.00; (88, -6) 15.45; (-66, 22) 15.08; (85, 10) 5.20.
 6. **Folded roof:** (0, 218.8) 18.50; (0, 205) 17.15; (0, 226) 16.90; (24, 212) and (-24, 212) 14.75; (24, 226) 14.20. Behind the middle ridge no face points toward the cab's eye.
 7. **Drums:** the outer face at h 14.5 lies 10.85 m from each centre at 24 angles, within 0.03 m. Rays from outside at h 12.7 and angles 34, 42, 50, 58 (south) and 124, 131, 138, 145 (north) meet a louvre, at 0 and 200 the drum's metal.
-8. **Joints,** all three GLBs in one frame by elevation: no face of this model within 0.015 m of the tower's base walls in their plane; none farther than 0.025 m from the base's north wall along the wing, the strip and the low roof; a ray down at u 143, v -41 meets `roof_white` of this model at elevation 13.05; no face in one plane with Terminal 1's. If `terminal-1.glb` is not on main yet, take its branch's file.
+8. **Joints,** all three GLBs in one frame by elevation: no face of this model within 0.015 m of the tower's base walls in their plane; none farther than 0.025 m from the base's north wall along the wing, the strip and the low roof; a ray down at u 142.5, v -40.5 meets `roof_white` of this model at elevation 13.05; no face in one plane with Terminal 1's. If `terminal-1.glb` is not on main yet, take its branch's file.
 9. **Dashes.** For the cab's eye at h 63.43 and 63.47, no upward face within 4 m behind an outer wall has an angle to the line of sight above 0 and under d / (2 · 1663 · b), b being its distance behind the wall. The same for eyes at u 250, v 1230, h 15 and 60. Exceptions are listed in the measures with their place.
 10. **Head's glass,** level rays at h 6.5: on the south tip's front `dark_glass` at s 2, 15, 28 and 36, `panel_grey` at s 5 and 32.5; on the north tip's front `dark_glass` at s 1, 15 and 34, `panel_grey` at s 4 and 28; on the middle front `dark_glass` at s 8 and 30, `panel_grey` at s 16.6. At h 4.3 and 9.5 `panel_grey` at all of them.
 11. **Pier's band,** rays at h 6.4: `dark_glass` at v 100, 120 and 160 on both sides; at h 5.0 and 8.0 `panel_grey` there.
 12. **Slots and louvres:** 4 slots; louvres 3 on the end part, 2 on the small box, 4 on each drum.
 13. **Walkway:** rays at h 7.5 meet `dark_glass` on every outer side; at h 5.5 and 9.5 `panel_grey`. The strip by the tower at h 7.7 and 12.7 `dark_glass`, at 9.9 `panel_grey`. A level ray at h 2.5 across the walkway at u 85, v 45 meets nothing of it but a column.
-14. **Foot:** level rays at h 2.5, between two columns, meet `dark_gap` behind the head's front and the pier; the floor lies under G + 0.35 there. No struts or column heads over h 3.67.
+14. **Foot:** level rays at h 2.5, between two columns, meet `dark_gap` behind the head's front and the pier; the floor lies under G + 0.35 there, or, where the ground drawn without flattening is higher, at most 0.3 m over that. No strut or column has a head over the soffit.
 15. **Kerb:** 24 bays by 4 rows; ledge at 16.05, v -0.95; canopy at v -6.2 at 8.98 at u -30 and 30, none at u 0.
 16. Counts: 2 drums, 3 sheets, 3 domes, 1 lift house, 7 stubs, 2 terraces with at least 16 uprights each. **Pieces that float free: none.**
-17. **Glow:** none on roofs, louvres, `wood`, `slate`, undercrofts and the dark strip. No pane over 0.36 but the shop glass. Pale walls at most 0.047 in any channel.
+17. **Glow:** none on roofs, louvres, `wood`, `slate`, undercrofts and the dark strip. No pane over 0.46 at its middle, the shop glass among them. Pale walls at most 0.047 in any channel.
 18. `dark_glass` carries `specularFactor` 0.3 and a colour of 7.667.
 19. **The tower,** as under "The tower": 1,706 triangles gone, the rest identical, all its own measures pass.
 20. `manifest.json` after all KSFO scripts install, in any order: every earlier entry kept, `terminal-2` added, version 1.1.0, `removes` and `cameraPosition` unchanged. No id stands in two places. `check_scenery.py --strict scenery/KSFO` passes. The GLBs of International Terminal, hangar and Terminal 1 and `card.webp` are byte for byte the same.
-21. **Six gates are proved by breaking them:**
+21. **Seven gates are proved by breaking them:**
 
 | Break | Fails |
 |---|---|
@@ -537,6 +543,7 @@ On the GLB read back from disk, beside `measure.standard` (limit 50,000), `flick
 | Make the drums of 16 pieces | 7 |
 | Let the folded roof's middle sheet end level behind the ridge | 6 |
 | Shift one vertex of the tower's base building by 0.01 m | 19 |
+| Leave out where in its picture each material's light lies | 17 |
 
 If a gate disagrees with the tables above, the tables win: report it and correct the gate.
 
@@ -559,7 +566,7 @@ These are gates, after installing:
 4. **The joints** (still 11) with flattening on **and off**: wing and strip against the tower, low end against Terminal 1, wing and corridor against the office block. No gap over 0.03 m, no step that is not in this brief, no flicker while the camera moves.
 5. No map block shows under or in the model, flattening on and off: no slab at the north corner, no walkway 20 m high. The station bridge and the office block stand as before.
 6. No level surface over L\* 80, low sun included; pale walls at most 8 L\* over the lightest sunlit map wall; every paint within its range under "Materials". A paint outside it is changed once and measured again.
-7. **Night:** every pane at least 4 L\* under the International Terminal's terrace panes in the same still; floodlit walls 33 to 36 with darkening off and 22 to 25 with it on, C\* under 7.
+7. **Night:** head, pier and window strip as bright as Terminal 1's main windows in the same still, within 4 L\*; floodlit walls 33 to 36 with darkening off and 22 to 25 with it on, C\* under 7.
 8. Ground line all round with flattening on: no gap, nothing floating, no bright picture under the storeys or the kerb slab. With it off, name each place where the ground stands over a floor.
 9. **The tower still passes its own view from the cab** and its stills 1 to 4, since the airport is published as one and its file changed.
 
@@ -576,23 +583,23 @@ These are gates, after installing:
 | Tower's trim sheet halved | 512 by 1024 |
 | Edges C and D against dashes, C starting deep behind the rim | 0.07 a metre from 0.75 m in; cone from 0.95 m |
 | Head's deck level | 10.00; the real one swings between 9.70 and 10.30 |
-| Folded roof's glass 2.0 m behind its edge, bars every 1.75 m | As given |
+| Folded roof's glass at its sides 2.0 m behind the edge | As given; the front is measured now |
 | South pier walls, neck, back of the south tip, upper slot of the long box | North side mirrored; the film shows the same bands where aircraft leave a gap |
 | Jet bridges none; stubs with a flush door | As given |
-| Undercrofts 4.7 m deep, V struts only at the front | As given |
+| Undercrofts 4.7 m deep, braces only at the front | As given |
 | **Kerb slab, columns, dark storey, shop glass, doors; wings' kerb side** | As given |
 | Upright wall fin and pipes at the tower's south-east corner | Left out |
 | Night: airfield block, terrace, folded roof, kerb, canopy, north side | As given |
 
-# Questions for the owner
+# Rulings of the owner
 
-Built as recommended until the owner says otherwise.
+| Question | Ruling |
+|---|---|
+| 1. How bright is Boarding Area D at night? | **As bright as Terminal 1's main windows, with a few warmer bays** (29 December 2026). The film shows them darker than the walls; the levels under "Night" follow the ruling |
+| 2. The name "Terminal 2" over the kerb | **Yes,** as Terminal 1 carries its own (28 December 2026) |
+| 3. "SAN FRANCISCO" in pale letters behind the head's front glass | **Yes,** by day and at night (29 December 2026) |
 
-| Question | Recommended, and built | Otherwise |
-|---|---|---|
-| 1. **How bright is Boarding Area D at night?** The film shows its windows dimmer than the walls round them, far dimmer than Terminal 1's | **Dim, a little over the walls,** with a brighter run here and there | As bright as Terminal 1, about 62; or as the film has it, darker than the walls |
-| 2. The name "Terminal 2" over the kerb, white, about 1.6 m high? | **Yes,** as for Terminal 1, whatever is decided there. **Left off until answered** | Never |
-| 3. **"SAN FRANCISCO" in pale letters behind the head's front glass,** facing the runways (seen in the film of September 2026)? It is the city's name, no airline's | **Yes:** a pilot sees it from the taxiway. **Left off until answered** | Never |
+**The letters** (M, film frames 2:36 and 2:56): capitals 1.45 m high, h 12.15 to 13.60, 18.0 m wide, their middle at u 0.2 on glass at v 227.45, 0.315 m apart, strokes 0.167 m. They are part of the front pane's picture, since every material is opaque.
 
 # UNCONFIRMED, and what is built meanwhile
 

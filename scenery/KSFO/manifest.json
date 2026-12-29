@@ -130,6 +130,26 @@
       ]
     },
     {
+      "id": "terminal-2",
+      "modelFile": "terminal-2.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.616704,
+        "lon": -122.383013,
+        "height": 0,
+        "rotation": 162.8
+      },
+      "replaces": [
+        "way/60500080",
+        "way/550704746",
+        "way/550704747",
+        "way/550704748",
+        "way/550704743",
+        "way/933656603",
+        "way/933656604"
+      ]
+    },
+    {
       "id": "united-arches",
       "modelFile": "united-arches.glb",
       "scale": 1,
