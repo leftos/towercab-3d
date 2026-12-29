@@ -25,7 +25,6 @@
 - [ ] TC3D-710 Correct the glass ribbon on KSJC Terminal B's link to separate windows · release vNext+1
 - [ ] TC3D-713 Keep a script that measures a lidar cut for a building dossier
 - [ ] TC3D-715 Bring in DN's tower cabs for KSFO, KSJC, KSMF, KLAX and KMRY · release vNext
-  - [ ] TC3D-748 Bring in DN's tower cab for KSMF · release vNext
   - [ ] TC3D-749 Bring in DN's tower cab for KLAX · release vNext
   - [ ] TC3D-750 Bring in DN's tower cab for KSFO · release vNext
 - [ ] TC3D-724 Archive the old KOAK tower mod repo with a pointer to the built-in cab · release vNext+1
@@ -106,7 +105,7 @@
 - [ ] TC3D-67 vNAS lifecycle: close the races left after TC3D-47
 - [ ] TC3D-68 vNAS: stray rejections, a stale error, a lost disconnect during sign-in, and startup connecting to Live
 
-### Dual-source and reconnect (1/5 done)
+### Dual-source and reconnect (2/5 done)
 - [ ] TC3D-19 vNAS dual-source and reconnect: the crate's Testing Checklist
 - [ ] TC3D-20 Re-read the crate's vnas-udp-integration-plan.md against its files
 - [ ] TC3D-21 Unsubscribe from a vNAS facility on the server
@@ -164,10 +163,6 @@
 
 ### No milestone
 - [ ] TC3D-377 A scrub back keeps a vNAS aircraft in ground contact on short final
-- [ ] TC3D-405 Carry vNAS drops to insets and remote browsers, and keep live-only state out of exports · release vNext
-  - [ ] TC3D-768 Apply a vNAS drop that comes during an instant replay on the return to live · release vNext
-  - [ ] TC3D-769 Tell insets of a vNAS drop · release vNext
-  - [ ] TC3D-42 Remote browsers keep stale vNAS data after a vNAS session ends · release vNext
 - [ ] TC3D-457 Tell a slow light aircraft in strong wind from one taxiing at a wrong height
 - [ ] TC3D-523 Set the traffic range back to the tower after following a far aircraft · release vNext+1
 - [ ] TC3D-524 Lower a followed aircraft's gear by the ground under it, not the selected airport's elevation · release vNext+1
@@ -190,6 +185,7 @@
 - [ ] TC3D-763 Show only what was there in an instant replay: later aircraft and later vNAS leave the past alone · release vNext+1
 - [ ] TC3D-765 Clear an inset's aircraft when the main window clears its own · release vNext+1
 - [ ] TC3D-770 Keep aircraft that left in saved replays · release vNext+1
+- [ ] TC3D-775 Keep a remote browser's aircraft history when its clock runs minutes ahead of the host · release vNext+1
 
 ## Remote server hardening
 
@@ -251,6 +247,7 @@
 - [ ] TC3D-495 Make a showcase video for the next release: buildings, weather and scenery · release vNext
 - [ ] TC3D-573 Write the art director's overlay for this repo
 - [ ] TC3D-658 Correct the Tab order in docs/testing/keyboard-nav.md
+- [ ] TC3D-776 Split docs/remote-access-architecture.md by subject · ships when ready
 
 ## Tooling and CI
 
@@ -293,7 +290,6 @@
 - [ ] TC3D-736 Clear a stale Vite lock before a stills run · release vNext+1
 - [ ] TC3D-737 Stop tests from pinning the exact wording of sentences people read
 - [ ] TC3D-743 Lint and format the tests folder with Biome
-- [ ] TC3D-772 Size the release issues and the last 100 finished ones in Linear · ships when ready
 
 ## Dependency updates
 
@@ -389,6 +385,7 @@
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
 - [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58, TC3D-59
+- [showcase-video.md](showcase-video.md) — TC3D-495
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
 - [terrain-flattening-review.md](terrain-flattening-review.md) — TC3D-593, TC3D-635
 - [terrain-smoothing-greenfield.md](terrain-smoothing-greenfield.md) — TC3D-210, TC3D-635
