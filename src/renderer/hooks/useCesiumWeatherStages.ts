@@ -441,7 +441,7 @@ function compositeUniforms(
   const cabAxes = new DropAxes()
   const camFromTower = new Cesium.Cartesian3()
   const cab = new Cesium.Cartesian4()
-  const updateCab = () => placeCab(cabAxes, viewer.camera.positionWC, camFromTower, cab)
+  const updateCab = () => placeCab(cabAxes, viewer, camFromTower, cab)
   return {
     cloudTexture: CLOUD_PASS_NAME,
     u_depthAwareUpsample: () => (quality.current.depthAwareUpsample ? 1 : 0),

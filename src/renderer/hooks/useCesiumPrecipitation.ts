@@ -8,6 +8,7 @@ import { useAirportStore } from '@/stores/airportStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useWeatherStore } from '@/stores/weatherStore'
 import type { PrecipitationState } from '@/types'
+import { cabBoundsOf, cabMiddle } from '@/utils/cabBounds'
 import { seededRandom } from '@/utils/lightning'
 import {
   createDropRamp,
@@ -30,10 +31,13 @@ import { weatherStageQuality } from '@/utils/weatherStage'
 /** Sizes of the three boxes of drops round the camera, metres */
 const BOX_SIZES_M = [24, 40, 72] as const
 
-/** The dry cylinder round the tower viewpoint: radius, and reach below and above it, metres */
+/** The dry cylinder round the middle of the tower cab: radius, and reach below and above the tower viewpoint, metres */
 const CAB_RADIUS_M = 7
 const CAB_BELOW_M = 6
 const CAB_ABOVE_M = 5
+
+/** Level distance the cab's middle moves before the drops' axes are set up again, metres */
+const MIDDLE_TOLERANCE_M = 0.01
 
 /** Colour a full flash adds to the drops, 0 to 1 */
 const FLASH_COLOR = [0.8, 0.87, 1.0] as const
@@ -271,37 +275,56 @@ class DropField {
 
 type AirportState = ReturnType<typeof useAirportStore.getState>
 
-/** The east-north-up axes the drops fall in: at the tower viewpoint, or without an airport near the camera */
+/**
+ * The east-north-up axes the drops fall in: at the middle of the cab round the tower viewpoint, or at the
+ * viewpoint without one, and without an airport near the camera
+ */
 export class DropAxes {
   readonly up = new Cesium.Cartesian3()
   readonly enuToFixedRotation = new Cesium.Matrix3()
   readonly fixedToEnu = new Cesium.Matrix4()
-  /** Whether the origin is a tower viewpoint, with a cab to keep dry */
+  /** Whether the axes stand at a tower, with a cab to keep dry */
   atTower = false
   private readonly origin = new Cesium.Cartesian3()
+  private readonly viewpoint = new Cesium.Cartesian3()
+  private readonly viewpointUp = new Cesium.Cartesian3()
+  private readonly middle = new Cesium.Cartesian3()
   private readonly enuToFixed = new Cesium.Matrix4()
   private isSet = false
   private airport: AirportState['currentAirport'] = null
   private towerHeight: AirportState['towerHeight'] | null = null
   private customPosition: AirportState['customTowerPosition'] | null = null
 
-  update(cameraWC: Cesium.Cartesian3): void {
+  update(cameraWC: Cesium.Cartesian3, bounds: Cesium.BoundingSphere | null): void {
     const state = useAirportStore.getState()
-    if (state.currentAirport) this.followTower(state, state.currentAirport)
+    if (state.currentAirport) this.followTower(state, state.currentAirport, bounds)
     else this.followCamera(cameraWC)
   }
 
-  private followTower(state: AirportState, airport: NonNullable<AirportState['currentAirport']>): void {
+  private followTower(
+    state: AirportState,
+    airport: NonNullable<AirportState['currentAirport']>,
+    bounds: Cesium.BoundingSphere | null,
+  ): void {
     const { towerHeight, customTowerPosition } = state
-    const isSame = this.airport === airport && this.towerHeight === towerHeight
-    if (this.atTower && isSame && this.customPosition === customTowerPosition) return
+    const isSameTower = this.airport === airport && this.towerHeight === towerHeight
+    const isSame = this.atTower && isSameTower && this.customPosition === customTowerPosition
+    if (!isSame) this.placeViewpoint(state, airport)
+    const middle = cabMiddle(this.viewpoint, this.viewpointUp, bounds, this.middle)
+    if (isSame && Cesium.Cartesian3.distance(middle, this.origin) <= MIDDLE_TOLERANCE_M) return
+    Cesium.Cartesian3.clone(middle, this.origin)
+    this.atTower = true
+    this.setAxes()
+  }
+
+  private placeViewpoint(state: AirportState, airport: NonNullable<AirportState['currentAirport']>): void {
+    const { towerHeight, customTowerPosition } = state
     this.airport = airport
     this.towerHeight = towerHeight
     this.customPosition = customTowerPosition
     const { longitude, latitude, height } = getTowerPosition(airport, towerHeight, customTowerPosition ?? undefined)
-    Cesium.Cartesian3.fromDegrees(longitude, latitude, height, undefined, this.origin)
-    this.atTower = true
-    this.setAxes()
+    Cesium.Cartesian3.fromDegrees(longitude, latitude, height, undefined, this.viewpoint)
+    Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(this.viewpoint, this.viewpointUp)
   }
 
   private followCamera(cameraWC: Cesium.Cartesian3): void {
@@ -322,20 +345,22 @@ export class DropAxes {
 }
 
 /**
- * Finds the camera in the drops' axes, and the dry cab round the tower viewpoint.
+ * Finds the camera in the drops' axes, and the dry cylinder round their origin: the middle of the cab the
+ * viewer's scenery holds round the tower viewpoint, or the viewpoint without one.
  *
  * @param axes - Brought up to date for this camera
- * @param cameraWC - Camera position in the world
+ * @param viewer - The viewer whose camera is placed
  * @param cameraEnu - Receives the camera's place in the axes, metres
  * @param cab - Receives the cab's radius, its reach below and above, metres, and 1 while the camera is inside it, else 0
  */
 export function placeCab(
   axes: DropAxes,
-  cameraWC: Cesium.Cartesian3,
+  viewer: Cesium.Viewer,
   cameraEnu: Cesium.Cartesian3,
   cab: Cesium.Cartesian4,
 ): void {
-  axes.update(cameraWC)
+  const cameraWC = viewer.camera.positionWC
+  axes.update(cameraWC, cabBoundsOf(viewer))
   Cesium.Matrix4.multiplyByPoint(axes.fixedToEnu, cameraWC, cameraEnu)
   const inCab =
     axes.atTower &&
@@ -518,7 +543,7 @@ class PrecipitationPrimitive {
     stepDropRamp(this.rain.ramp, targets.rain, dtS)
     stepDropRamp(this.snow.ramp, targets.snow, dtS)
     const { wind } = useWeatherStore.getState()
-    placeCab(this.axes, this.viewer.camera.positionWC, this.cameraEnu, this.cab)
+    placeCab(this.axes, this.viewer, this.cameraEnu, this.cab)
     this.stepGlass(targets.rain.rateMmH, dtS)
     this.rain.count = Math.round(this.rain.ramp.count)
     // One kind can thin out while the other builds up.

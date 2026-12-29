@@ -29,6 +29,7 @@ import type { SceneryHandle } from '@/types/harness'
 import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
 import type { Buildings3D } from '@/types/settings'
 import { setHiddenBuildings } from '@/utils/buildingStyle'
+import { setCabBounds } from '@/utils/cabBounds'
 import { type CabParts, cabParts, isInsideCab } from '@/utils/cabView'
 import { addGroundedModel, type GroundedModel, type GroundedModelOptions } from '@/utils/groundedModel'
 import { markFlashingMaterial } from '@/utils/lampFlash'
@@ -237,26 +238,28 @@ interface CabView {
 /**
  * Shows or hides each ready cab for the camera, and lets it cast shadows as `shadowMode` says.
  *
- * @returns The parts that hold for the towers' glass: those of the ready cab, and without one those of a
- *   camera outside a cab that is not drawn from there
+ * @returns `glass`, the parts that hold for the towers' glass: those of the ready cab, and without one those of a
+ *   camera outside a cab that is not drawn from there; `bounds`, the ready cab's bounding sphere, or null without one
  */
 function applyCabs(
   cabs: readonly SceneryEntry[],
   camera: Cesium.Cartesian3,
   { fromOutside, positionedCab, castShadows }: CabView,
-): CabParts {
+): { glass: CabParts; bounds: Cesium.BoundingSphere | null } {
   let glass = cabParts({ isInside: false, fromOutside: false })
+  let bounds: Cesium.BoundingSphere | null = null
   for (const entry of cabs) {
     const { model, ready } = entry
     // Cesium throws on the bounding sphere of a model that is not ready.
     if (!model || !ready) continue
-    entry.isInside = isInsideCab(camera, model.boundingSphere)
+    bounds = model.boundingSphere
+    entry.isInside = isInsideCab(camera, bounds)
     glass = cabParts({ isInside: entry.isInside, fromOutside: fromOutside || entry.key === positionedCab })
     setShown(model, glass.cab)
     const shadows = shadowMode(entry, castShadows)
     if (model.shadows !== shadows) model.shadows = shadows
   }
-  return glass
+  return { glass, bounds }
 }
 
 /** Shows one of the two panes of each ready tower's glass. */
@@ -276,9 +279,10 @@ function canSeeInto(towers: readonly SceneryEntry[]): boolean {
 
 /**
  * Applies `cabParts` to the group's ready cab and tower glass in every frame, with the setting that holds
- * by then. It runs before a frame renders, after the camera listeners added before it, so the frame in
- * which the camera enters a cab already draws it. A camera listener added again later runs after this one,
- * and then the cab follows one frame late.
+ * by then, and gives the viewer that cab's bounds (`setCabBounds`) until the group is removed. It runs
+ * before a frame renders, after the camera listeners added before it, so the frame in which the camera
+ * enters a cab already draws it. A camera listener added again later runs after this one, and then the
+ * cab follows one frame late.
  */
 function watchCabView(context: ModelLoadContext, entries: readonly SceneryEntry[]): void {
   const cabs = entries.filter(({ isCab }) => isCab)
@@ -288,9 +292,11 @@ function watchCabView(context: ModelLoadContext, entries: readonly SceneryEntry[
   const remove = scene.preRender.addEventListener(() => {
     const { cabFromOutside, positionedCab, castShadows } = context.latestRef.current
     const view = { fromOutside: cabFromOutside && canSeeInto(towers), positionedCab, castShadows }
-    applyGlass(towers, applyCabs(cabs, camera.positionWC, view))
+    const { glass, bounds } = applyCabs(cabs, camera.positionWC, view)
+    applyGlass(towers, glass)
+    setCabBounds(context.viewer, bounds)
   })
-  context.removeListeners.push(remove)
+  context.removeListeners.push(remove, () => setCabBounds(context.viewer, null))
 }
 
 /** Lights a landed model with what holds now and follows its ready and error events. */
