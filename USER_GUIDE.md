@@ -705,6 +705,10 @@ In Settings > Storage & Replay, under **Replay File**, you can:
 
 The row also shows how many snapshots are recorded and about how much memory a full buffer uses.
 
+A saved replay or diagnostic file keeps the vNAS track of an aircraft that vNAS dropped within the last 5 minutes, followed by VATSIM's later reports. Played back, the aircraft follows that track to the drop and then moves to the first VATSIM report.
+
+An aircraft removed at the drop or after it is in the file too: it disappears where its track ends (a parked one stands until the drop) and reappears if it came back.
+
 ### Tips
 
 - The bar border turns orange when viewing historical data (not live)

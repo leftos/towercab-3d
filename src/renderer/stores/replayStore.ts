@@ -345,7 +345,8 @@ export const useReplayStore = create<ReplayStore>((set, get) => ({
   exportReplay: () => {
     // Serialize the timeline store's observation data (v2 format)
     const timelineStore = useAircraftTimelineStore.getState()
-    const { timelines, dynamicDelays } = timelineStore
+    const { dynamicDelays } = timelineStore
+    const timelines = timelineStore.getRecordedTimelines()
 
     if (timelines.size === 0) {
       console.warn('[Replay] No timeline data to export')

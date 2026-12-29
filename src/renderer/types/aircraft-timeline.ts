@@ -101,6 +101,13 @@ export interface AircraftObservation {
   /** When we received this data (Date.now()) in ms since epoch */
   receivedAt: number
 
+  /**
+   * Set in a recording on the last sample of a run that a source drop ended; no live timeline holds it. `at` is the
+   * instant the run ended, on the clock of `observedAt`: past the sample for an aircraft that stood when it ended.
+   * `gone` says that the aircraft was removed with it.
+   */
+  sourceEnd?: { at: number; gone: boolean }
+
   // Source
   source: AircraftDataSource
 
@@ -258,6 +265,12 @@ export interface AircraftTimeline {
    * that only the prune rule reads: replay and diagnostic exports leave it out.
    */
   lastListedAt: number | null
+
+  /**
+   * Set on a recorded timeline that is drawn from all its samples, without the preference for recent vNAS: one with a
+   * `sourceEnd` in it. Worked out on import, never written to a file; no live timeline has it.
+   */
+  drawnWhole?: true
 }
 
 /** Heights above ground (metres) of the run of samples contact is entered on while an aircraft has no resting height */

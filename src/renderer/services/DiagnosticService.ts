@@ -103,10 +103,12 @@ function buildFilename(icao: string | undefined): string {
  * Build a DiagnosticPackage from current app state.
  */
 export function exportDiagnostic(): DiagnosticPackage {
-  const { timelines, dynamicDelays, recentlyRemoved } = useAircraftTimelineStore.getState()
+  const { getRecordedTimelines, dynamicDelays, recentlyRemoved } = useAircraftTimelineStore.getState()
   const serialized: SerializedTimeline[] = []
 
-  for (const [callsign, timeline] of timelines) {
+  for (const [callsign, timeline] of getRecordedTimelines()) {
+    // Written below, with its removal time
+    if (recentlyRemoved.has(callsign)) continue
     serialized.push(serializeTimeline(callsign, timeline, dynamicDelays.get(callsign)))
   }
 

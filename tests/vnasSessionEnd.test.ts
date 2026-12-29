@@ -30,11 +30,13 @@ import type {
   DropHold,
   TimelineInterpolationResult,
 } from '../src/renderer/types/aircraft-timeline'
+import type { SerializedTimeline } from '../src/renderer/types/diagnostic'
 import type { ReplayExportDataV2 } from '../src/renderer/types/replay'
 import type { PilotData } from '../src/renderer/types/vatsim'
 import { STOPPED_SPEED_KTS } from '../src/renderer/constants/flightPhase'
 import { exportDiagnostic } from '../src/renderer/services/DiagnosticService'
 import { registerBroadcastCallbacks, useAircraftTimelineStore } from '../src/renderer/stores/aircraftTimelineStore'
+import { clearDropped } from '../src/renderer/stores/droppedSamples'
 import { useReplayStore } from '../src/renderer/stores/replayStore'
 import { useVatsimStore } from '../src/renderer/stores/vatsimStore'
 import { useVnasStore } from '../src/renderer/stores/vnasStore'
@@ -468,13 +470,15 @@ interface DropScenario {
   untilMs: number
   /** Scenario ms [from, to] between which the frame loop draws nothing (exclusive); data still arrives */
   pausedMs?: [number, number]
+  /** Whether the samples the drop took out are forgotten at once, so no later file has them */
+  forgetsDropped?: boolean
 }
 
 /**
  * Feeds vNAS (one sample at a time) and VATSIM (by batch) as they are received, drops the aircraft's vNAS at
  * `dropAtMs`, prunes stale aircraft every second and interpolates a frame every DROP_FRAME_MS up to `untilMs`.
  */
-function runDrop({ vnas, vatsim, dropAtMs, untilMs, pausedMs }: DropScenario): DropFrame[] {
+function runDrop({ vnas, vatsim, dropAtMs, untilMs, pausedMs, forgetsDropped }: DropScenario): DropFrame[] {
   const store = useAircraftTimelineStore
   const frames: DropFrame[] = []
   let nextVnas = 0
@@ -497,6 +501,7 @@ function runDrop({ vnas, vatsim, dropAtMs, untilMs, pausedMs }: DropScenario): D
           })
         }
         store.getState().dropSourceObservations('vnas', [CS])
+        if (forgetsDropped) clearDropped()
       }
       while (nextVnas < vnas.length && vnas[nextVnas].receivedAt <= now) {
         store.getState().addObservation(CS, vnas[nextVnas++], METADATA)
@@ -573,6 +578,31 @@ function fromDropUntil(frames: DropFrame[], observedAt: number): DropFrame[] {
   const afterDrop = frames.filter((f) => f.now >= T0 + DROP_AT_MS)
   const reached = afterDrop.findIndex((f) => (f.result?.displayTime ?? 0) >= observedAt)
   return reached === -1 ? afterDrop : afterDrop.slice(0, reached)
+}
+
+/** Runs `run` with the host clock at scenario ms `ms`. */
+async function atHostTime<T>(ms: number, run: () => T | Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(T0 + ms)
+    return await run()
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
+/** A sample as its source and the scenario second it was observed at. */
+function outlineOf(sample: AircraftObservation): string {
+  return `${sample.source} ${(sample.observedAt - T0) / 1000}`
+}
+
+/** The aircraft's exported samples in order, each end of a run after its last sample. */
+function outline(timelines: SerializedTimeline[]): string[] {
+  const samples = timelines.filter((t) => t.callsign === CS).flatMap((t) => t.observations)
+  return samples.flatMap((o) => {
+    if (!o.sourceEnd) return [outlineOf(o)]
+    return [outlineOf(o), `end ${(o.sourceEnd.at - T0) / 1000} ${o.sourceEnd.gone ? 'gone' : 'stays'}`]
+  })
 }
 
 /** The replay file exportReplay writes, read back from the blob it hands to the download link. */
@@ -765,36 +795,26 @@ describe('vNAS drop hold (TC3D-396)', () => {
     expect(notMixed.length, 'frames whose drawn list is not the whole stored list').toBe(0)
   })
 
-  it('a replay exported during a hold carries no hold point or hold state; imported, it draws the aircraft\'s VATSIM reports, pilot record included, at every scrub time before K', async () => {
-    const frames = runDrop({
-      vnas: vnasSeconds(12, LAST_VNAS_S),
-      vatsim: lateVatsim(DROP_AT_MS),
-      dropAtMs: DROP_AT_MS,
-      untilMs: DROP_AT_MS + 2000,
-    })
+  it('a replay exported during a hold has the vNAS track up to the drop, no pilot record or hold state, and draws it when played', async () => {
+    const vnas = vnasSeconds(12, LAST_VNAS_S)
+    const untilMs = DROP_AT_MS + 2000
+    const frames = runDrop({ vnas, vatsim: lateVatsim(DROP_AT_MS), dropAtMs: DROP_AT_MS, untilMs })
     expect(frames[frames.length - 1].hold, 'holding at the export').toBeDefined()
-    const data = await exportedReplay()
+    const data = await atHostTime(untilMs, exportedReplay)
     const json = JSON.stringify(data)
     expect(json.includes('dropHold'), 'hold state in the replay').toBe(false)
     expect(json.includes('lastAnchorOffsetMs'), 'carried anchor offset in the replay').toBe(false)
-    const exported = data.timelines.find((t) => t.callsign === CS)
-    expect(exported?.observations.map((o) => o.source)).toEqual(['vatsim', 'vatsim'])
-    const pilotRecord = exported?.observations[1] as AircraftObservation
+    // The one report of before vNAS started, then vNAS; the pilot record, observed 40.5 s in, is not there
+    expect(outline(data.timelines)).toEqual(['vatsim -4.5', ...vnas.map((o) => outlineOf(o)), 'end 60 stays'])
 
-    useAircraftTimelineStore.getState().loadImportedTimelines(data.timelines)
     useReplayStore.setState({ playbackMode: 'imported' })
+    useAircraftTimelineStore.getState().loadImportedTimelines(data.timelines)
     const store = useAircraftTimelineStore.getState()
-    for (const report of exported?.observations ?? []) {
-      const drawn = store.getInterpolatedState(CS, report.observedAt)
-      expect(drawn ? Math.abs(eastOf(drawn) - eastOf(report)) : Number.NaN, 'metres from the report').toBeLessThan(1)
-    }
-    const first = exported?.observations[0].observedAt ?? Number.NaN
-    const missing: number[] = []
-    for (let t = first; t < T0 + LAST_VNAS_S * 1000; t += 1000) {
-      if (!store.getInterpolatedState(CS, t)) missing.push(t - T0)
-    }
-    expect(missing, 'scrub times before K with nothing drawn').toEqual([])
-    expect(pilotRecord.observedAt, 'the pilot record is older than K').toBeLessThan(T0 + LAST_VNAS_S * 1000)
+    const off = vnas.filter((o) => {
+      const drawn = store.getInterpolatedState(CS, o.observedAt)
+      return !drawn || Math.abs(eastOf(drawn) - eastOf(o)) >= 1
+    })
+    expect(off.map((o) => outlineOf(o)), 'vNAS samples the aircraft is not drawn at').toEqual([])
   })
 
   it('during a drop hold, the phase window holds the hold point, not only the pilot record (R9)', () => {
@@ -1361,5 +1381,188 @@ describe('live updates that arrive during buffer replay', () => {
     }
     expect(removed).not.toHaveBeenCalled()
     expect(useAircraftTimelineStore.getState().timelines).toBe(timelines)
+  })
+})
+
+/** What the files saved at the end of a scenario hold, and what the store holds then. */
+interface Saved {
+  replay: SerializedTimeline[]
+  diagnostic: SerializedTimeline[]
+  isLive: boolean
+  /** Callsigns of the recorded timelines, before and after the store is cleared */
+  recorded: string[]
+  recordedOnceCleared: string[]
+}
+
+/** Saves both files at scenario ms `ms` from the store as it is, then clears it. */
+function savedAt(ms: number): Promise<Saved> {
+  return atHostTime(ms, async () => {
+    const store = useAircraftTimelineStore.getState()
+    const recorded = [...store.getRecordedTimelines().keys()]
+    const isLive = store.timelines.has(CS)
+    // With nothing to save there is no replay file
+    const replay = recorded.length > 0 ? (await exportedReplay()).timelines : []
+    vi.stubGlobal('APP_VERSION', 'test')
+    const diagnostic = exportDiagnostic().timelines
+    vi.unstubAllGlobals()
+    store.clear()
+    return { replay, diagnostic, isLive, recorded, recordedOnceCleared: [...store.getRecordedTimelines().keys()] }
+  })
+}
+
+/** Runs a drop from empty stores and saves both files at its end. */
+function savedAfter(scenario: DropScenario): Promise<Saved> {
+  resetStores()
+  runDrop(scenario)
+  return savedAt(scenario.untilMs)
+}
+
+/** Whether the replay draws the aircraft at each of the scenario seconds, one frame after the other. */
+function drawnAt(replay: SerializedTimeline[], seconds: number[]): boolean[] {
+  useReplayStore.setState({ playbackMode: 'imported' })
+  const store = useAircraftTimelineStore.getState()
+  store.loadImportedTimelines(replay)
+  return seconds.map((s) => store.getInterpolatedStates(T0 + s * 1000, null).has(CS))
+}
+
+const outlined = (samples: AircraftObservation[]) => samples.map((o) => outlineOf(o))
+
+const FLOWN_RUN = vnasSeconds(0, LAST_VNAS_S)
+const SECOND_RUN = vnasSeconds(100, 120)
+const SILENT_SINCE_S = 60
+const SILENT_DROP_MS = 240_000
+
+// Received before the next vNAS sample, so they are stored during the run and are not late
+const REPORTS_IN_RUN = [15.5, 30.5].map((s) => flown('vatsim', s * 1000, 400))
+const twoReportsLater = await savedAfter({
+  vnas: FLOWN_RUN,
+  vatsim: [...REPORTS_IN_RUN, ...lateVatsim(98_000).filter((o) => o.receivedAt > T0 + 40_000)],
+  dropAtMs: DROP_AT_MS,
+  untilMs: 98_000,
+})
+const unlisted = await savedAfter({ vnas: FLOWN_RUN, vatsim: [], dropAtMs: DROP_AT_MS, untilMs: DROP_AT_MS + 2000 })
+const reconnected = await savedAfter({
+  vnas: [...FLOWN_RUN, ...SECOND_RUN],
+  vatsim: lateVatsim(121_000),
+  dropAtMs: DROP_AT_MS,
+  untilMs: 121_000,
+})
+const unlistedReconnected = await savedAfter({
+  vnas: [...FLOWN_RUN, ...SECOND_RUN],
+  vatsim: [],
+  dropAtMs: DROP_AT_MS,
+  untilMs: 121_000,
+})
+// VATSIM's last report is the one received at 97 s, so the prune removes the aircraft 30 s later
+const pruned = await savedAfter({
+  vnas: FLOWN_RUN,
+  vatsim: lateVatsim(98_000),
+  dropAtMs: DROP_AT_MS,
+  untilMs: 130_000,
+})
+const sixMinutesLater = await savedAfter({
+  vnas: FLOWN_RUN,
+  vatsim: lateVatsim(DROP_AT_MS + 360_000),
+  dropAtMs: DROP_AT_MS,
+  untilMs: DROP_AT_MS + 360_000,
+})
+
+/** A parked aircraft vNAS last sent at SILENT_SINCE_S, dropped 3 minutes later without a pilot record. */
+async function savedAfterSilence(): Promise<Saved> {
+  resetStores()
+  admit(eachSecond(0, SILENT_SINCE_S, (s) => parked('vnas', s * 1000, VNAS_LAG_MS)))
+  await atHostTime(SILENT_DROP_MS, () => useAircraftTimelineStore.getState().dropSourceObservations('vnas'))
+  return savedAt(SILENT_DROP_MS + 2000)
+}
+const silent = await savedAfterSilence()
+
+const LIVE_DROP: DropScenario = {
+  vnas: [...FLOWN_RUN, ...SECOND_RUN],
+  vatsim: lateVatsim(121_000),
+  dropAtMs: DROP_AT_MS,
+  untilMs: 121_000,
+}
+resetStores()
+const framesWithDropped = runDrop(LIVE_DROP)
+resetStores()
+const framesWithoutDropped = runDrop({ ...LIVE_DROP, forgetsDropped: true })
+
+describe('files saved after a vNAS drop', () => {
+  beforeEach(resetStores)
+
+  it('two reports after the drop, the replay has the vNAS track, then those reports', () => {
+    expect(outline(twoReportsLater.replay)).toEqual([...outlined(FLOWN_RUN), 'end 60 stays', 'vatsim 70.5', 'vatsim 85.5'])
+    expect(twoReportsLater.replay[0].dynamicDelay, 'the delay of a live aircraft').toBeDefined()
+  })
+
+  it('an aircraft VATSIM does not list is in the replay with its track, and gone at its end when played', () => {
+    expect(unlisted.isLive, 'live at the export').toBe(false)
+    expect(outline(unlisted.replay)).toEqual([...outlined(FLOWN_RUN), 'end 60 gone'])
+    expect(unlisted.replay[0].dynamicDelay, 'the delay of an aircraft no longer live').toBeUndefined()
+    expect(drawnAt(unlisted.replay, [0, 30, 60, 61, 90])).toEqual([true, true, true, false, false])
+  })
+
+  it('a parked aircraft silent for 3 minutes before the drop ends at the drop, not at its last sample', () => {
+    // On the clock of the samples, which are received VNAS_LAG_MS after they are observed
+    const dropS = (SILENT_DROP_MS - VNAS_LAG_MS) / 1000
+    expect(outline(silent.replay).slice(-2)).toEqual([`vnas ${SILENT_SINCE_S}`, `end ${dropS} gone`])
+    expect(drawnAt(silent.replay, [60, 150, 239, 241])).toEqual([true, true, true, false])
+  })
+
+  it('an aircraft that reconnected has both runs in the replay, with the reports between them', () => {
+    expect(outline(reconnected.replay)).toEqual([
+      ...outlined(FLOWN_RUN),
+      'end 60 stays',
+      'vatsim 70.5',
+      'vatsim 85.5',
+      ...outlined(SECOND_RUN),
+    ])
+  })
+
+  it('an aircraft removed with the drop that reconnected has both runs in the replay, and is absent between them', () => {
+    expect(outline(unlistedReconnected.replay)).toEqual([
+      ...outlined(FLOWN_RUN),
+      'end 60 gone',
+      ...outlined(SECOND_RUN),
+    ])
+    expect(drawnAt(unlistedReconnected.replay, [60, 61, 99, 100])).toEqual([true, false, false, true])
+  })
+
+  it('an aircraft dropped, then pruned has its vNAS track and its later reports, and is gone after the last', () => {
+    expect(pruned.isLive, 'live at the export').toBe(false)
+    const reports = ['vatsim 70.5', 'vatsim 85.5', 'end 85.5 gone']
+    expect(outline(pruned.replay)).toEqual([...outlined(FLOWN_RUN), 'end 60 stays', ...reports])
+    expect(drawnAt(pruned.replay, [85, 86])).toEqual([true, false])
+  })
+
+  it('6 minutes after the drop, the replay has VATSIM reports only', () => {
+    const samples = sixMinutesLater.replay.flatMap((t) => t.observations)
+    expect(samples.length, 'exported samples').toBeGreaterThan(10)
+    expect(samples.filter((o) => o.source !== 'vatsim' || o.sourceEnd)).toEqual([])
+  })
+
+  it('a cleared store has nothing left to save', () => {
+    expect(unlisted.recorded).toEqual([CS])
+    expect(unlisted.recordedOnceCleared).toEqual([])
+  })
+
+  it('a diagnostic package has each callsign once: with its removal time when it is gone, else as the replay has it', () => {
+    for (const { diagnostic } of [unlisted, pruned, twoReportsLater, unlistedReconnected]) {
+      expect(diagnostic.map((t) => t.callsign)).toEqual([CS])
+    }
+    expect(unlisted.diagnostic[0].removedAt).toBe(T0 + DROP_AT_MS)
+    expect(outline(unlisted.diagnostic)).toEqual(outline(unlisted.replay))
+    expect(outline(pruned.diagnostic)).toEqual(outline(pruned.replay))
+    expect(twoReportsLater.diagnostic[0].removedAt).toBeUndefined()
+    expect(outline(twoReportsLater.diagnostic)).toEqual(outline(twoReportsLater.replay))
+    expect(JSON.stringify([unlisted, twoReportsLater]), 'worked out on import').not.toContain('drawnWhole')
+  })
+
+  it('live frames are the same with the dropped samples kept and with them forgotten', () => {
+    expect(framesWithDropped.length).toBe(framesWithoutDropped.length)
+    const differing = framesWithDropped.filter(
+      (frame, i) => JSON.stringify(frame) !== JSON.stringify(framesWithoutDropped[i]),
+    )
+    expect(differing.map((f) => f.now - T0)).toEqual([])
   })
 })
