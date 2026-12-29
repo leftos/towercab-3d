@@ -936,6 +936,7 @@ L unless marked.
 | **Dark core**, crossing the slab | u -31.6 to -8.7, v -6.3 to 3.5, its front end a prow at -8.7, -5.0 | **49.4 m**, rim 49.7 m |
 | Lower house beside it | u -25 to -17, v 3.7 to 14 | 46.8 m |
 | Raised strips on the roof | along the middle | 44.6 m |
+| Solar panels | on the slab's deck in seven fields (satellite picture; the same in NAIP, May 2024) | |
 | **Dark podium before the front** | radius 83.68 m, t 221.46 to 243.9; it runs on under the south end of the slab | roof 14.8 m, rim 15.3 m, underside 5.55 m (M) |
 | Podium behind the slab | a strip 5 to 6 m wide along the south back, with a piece at its north end | 14.8 m |
 | Entrance canopy | radius 91.7 m to the front, t 209.25 to 221.46 | 5.55 m |
@@ -952,11 +953,11 @@ M, with five cameras solved again; they and their errors are in the [brief](../b
 - **Eight guest floors, 2.945 m each** (L, M), over a taller base. Counted down from the rim: a closed glass panel to 42.65 m, then windows to 39.98 m, then a pale band 0.6 m and glass 2.35 m, repeated.
 - Panes are **1.31 m** wide, 76 over the front, with thin dark bars standing on the glass.
 - The slab's underside is at 18.55 m at both ends (L, M). Both corners stand free on round columns: the south one over the podium, s 94 to 99, the north one over a low glass block, s 0 to 5.
-- **A framed field** stands out by 0.3 m: s 14.4 to 39.2, 18.55 to 43.85 m high, with a dark upright edge on its south side.
+- **A framed field** stands out by 0.3 m: s 14.4 to 38.2, 18.55 to 43.85 m high, with a dark upright edge on its south side.
 - **A glass box** stands out below it by 0.9 m: s 24.9 to 43.3, 10.1 to 19.45 m high (L), clearer glass.
 - Below both, tall clear panes from 5.86 m; under that grey panel.
 
-**Podium:** dark slate-coloured metal in level courses, from 5.55 to 15.3 m, over an open storey with round columns. A large window toward the terminal, t 223.65 to 236.98; one on the south side and one on the north side, all 5.75 to 12.72 m high; a slot beside each of the last two. All have a pale frame.
+**Podium:** dark slate-coloured metal in level courses, from 5.55 to 15.3 m, over an open storey with round columns. A large window toward the terminal, t 223.65 to 236.98; one on the south side and one on the north side, all 5.75 to 12.72 m high; a slot beside each of the last two. All have a pale frame. Under its south side a pale smooth wall stands flush with the slate from the shaft to r 102.4 (M, July 2019); the wall behind the columns is smooth and warm grey (May 2022).
 
 **North and west sides**, seen in September 2025: green glass with the same floors, cut by two closed grey shafts of ribbed metal; the core is one of them, from the ground to 49 m.
 
@@ -986,7 +987,7 @@ M, with five cameras solved again; they and their errors are in the [brief](../b
 | Part | Read, July 2019 at 15:41, front in shade | Build with (F) |
 |---|---|---|
 | Window glass | `#497E95`; green in September 2025 under cloud | coated blue-green `#1E3034` |
-| Closed bands and top panels | `#45798E`, by eye greener and paler than the panes | `#6F9094`, matt glass |
+| Closed bands and top panels | `#45798E`, by eye greener and paler than the panes | the panes' hue, paler: `#A4D8DE` |
 | Bars | `#284761` | `#39424A` |
 | Core and shafts | `#969EB0` in sun; near `#55555C` in September 2025 | `#777A80` |
 | Podium | `#262C39` in shade | `#3C3D42` |

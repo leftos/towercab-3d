@@ -1,6 +1,6 @@
 # KSFO: what the models taught
 
-Standing in `scenery/KSFO/`: the control tower, the International Terminal, the superbay hangar, Terminal 1 with Boarding Areas B and C, and the two United hangars, the large one and the arched pair.
+Standing in `scenery/KSFO/`: the control tower, the International Terminal, the superbay hangar, Terminal 1 with Boarding Areas B and C, the two United hangars, the large one and the arched pair, and the Grand Hyatt hotel.
 
 Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksfo.md); what holds for every model is in [the guide](README.md).
 
@@ -539,3 +539,106 @@ Built by `scripts/scenery/ksfo/united_arches.py`: 8 materials and four images of
 | **Whole model** | **2,824** |
 
 The GLB is 0.25 MB. Building and measuring take about 6 s on the builder.
+
+## Grand Hyatt
+
+Built by `scripts/scenery/ksfo/grand_hyatt.py` from its [brief](briefs/ksfo-grand-hyatt.md): shape, look and night are done and installed. 18,134 triangles, 1.20 MB, 7 materials, 4 images. A build with its measures takes about 15 s on a builder, and two builds are the same bytes.
+
+### What stands
+
+- **Finished:** the slab with both decks, core and house, both open corners with their columns, the north block, frame and box, fins, the podium on its columns with windows and slots, canopy with mast and stay, the link, the low parts in the west and at the back. Panes, bands, bars, curtains, ribs and slate are on pictures; 33 rooms on the front, 14 on the other walls and the public floors are lit.
+- `--prove` builds the slab's deck level, the front straight, the podium's walls down to the ground, the bands 1.0 m high, the bars with the glass's whole reflection, and every sixth room lit at random. Gates 6 and 7, 3, 12, 8, 10 and 11 fail in turn.
+
+### How it is put together
+
+- **A wall is a path, `Arc` or `Line`, and everything on it is a `Cell`** with a place along it, two heights and a look. Curved and straight walls then share all code.
+- **Slab, north block, core and house are one closed shape** (`Body`). `rimmed` gives back the line in which a roof meets a higher wall, and the wall begins on that line.
+- **What stands out of a wall is a `bump`:** cells with their own depth, closed at the back. Frame and box are one bump, since as two shapes their edges lay in one plane.
+- **Cutting a face along a line of nearly straight points adds slivers outside it,** which show as open edges. `swept` takes them out.
+- **`ROWS`, `FLOORS` and `rows_of` are the one table of panes and bands.** Builder, picture, light and gates 8, 9 and 11 read it. No second copy.
+- **The glass sheet has eight tiles across, each one pane wide, and four storeys, each one floor high.** From its foot they are closed panels, dark panes, lit rooms, public floors. `spot_of` chooses the tile, `light_of` the lit ones from `LIT`.
+
+### Pictures
+
+- **Slate and ribs share one sheet and one relief.** Four images were allowed, and a colour and a relief for each would have made six. Each half repeats along the wall by itself; upward the walls are cut where a half ends (`tiled`). A half holds 3.25 m of slate or 5.89 m of ribs. The whole look added about 1,500 triangles.
+- **Both halves are drawn nearly white and equally light,** and the material's own colour makes the paint (`undertone`). Small copies of the sheet mix the halves, and then no seam shows.
+- **A face without a picture needs a calm spot on the sheet.** The middle of a shared sheet is the seam between its halves. `CALM` names a spot of each half with no joint, groove or tone, colour and relief alike.
+- **A lit tile wants lit neighbours on the sheet.** With one lit tile between dark ones the glass box fell from L\* 33 at 12 degrees to 10 at 60, since the renderer shrinks the sheet and mixes tiles. The public floors now have their tile three times side by side.
+- **Rooms too.** With dark tiles between, their brightest pixel at 60 degrees was L\* 44 where the approved picture had 62. With lit ones it is 52, and three times as many pixels are over 30.
+- **Dark storeys of the sheet belong together.** More lit tiles made unlit panes glow where a wall is seen edge-on, a golden streak down the north-west corner: such a wall takes the smallest copies, in which two storeys run into one. Closed panels and dark panes now share its lower half, in that order: with the dark panes at the foot, their bands took light from the public floors above by night and lost their lightness by day.
+- **A picture stretched over a taller cell thickens its bars.** Bands over 1.2 m high take the tile of the closed panels.
+- **Level edges under 0.15 m belong to the picture.** As geometry those of frame and box were a fifth of a pixel high from the cab and broke into dots. The upright ones stay geometry.
+
+### Measured against the sources
+
+- **The frame ends at s 38.2, not 39.2.** Its dark edge stands on a joint of panes in all three photos of July 2019. The brief is corrected.
+- **Read again in the photos and corrected in the brief:** the slate box in the north corner, the columns there, a sixth column under the podium, the two air slots, a window in the grey wall north of the entrance, dark glass at the foot of the core's west face, a second dark cell in the south-west.
+- **The dark band under the north block is glass, and so is the dark cell beside it.** Enlarged, the July photo shows seven panes with bars, and a window of two panes. Built as dark paint they were the blackest spots in the view from the cab.
+- **The wall beside the entrance is smooth.** The photo of May 2022 shows large sheets with fine joints there, no ribs. It is built plain.
+- **The second mast on the canopy is a reflection.** In the photo of May 2022 it breaks at every pane joint. The one that is built lies within about 0.3 m of both photos.
+- **The panes drift by up to 0.4 m toward both ends** in the long lens photo: 1.32 m each between s 0.9 and 98.3, so the outermost two would be narrower. The other photo does not show the same drift. The brief's 76 equal panes are built.
+- **The lidar goes through the glass.** Half the returns from the front lie within 0.17 m of the built wall, most of them behind it, and the box, end and west walls 0.2 to 0.35 m. The brief hoped for 0.06 m. The outermost tenth of the returns at the rim's height lies within 0.06 m of front and back.
+- **Low roofs lie at 14.75, not 14.95** (median of 3,000 returns). 14.95 is built. House, link, ledge and canopy agree within 0.05 m.
+- **The north photo's camera holds at the foot only:** the slab's top corner lies about 0.7 m beside the model's there. The south and the long lens camera hold within 7 pixels at both ends. In the south photo the shaft's outer corner and the core's top still differ by about half a metre.
+
+### Dashes and specks
+
+- **A rim is seen edge-on where it falls as steeply as the eye looks down.** The brief had all rims fall 0.05 a metre; from the cab the line of sight to podium and link falls 0.049 to 0.051. These rims lean 0.20 a metre inward, and gate 7 looks for rims within 0.01 of edge-on.
+- **A top that falls outward faces a viewer above it.** The sunlit tops of the podium's windows drew dashes over the shaded slate. All such tops fall 0.15 a metre away from the cab.
+- **A roof's far end can stand over the line of sight across the near rim.** The podium's level deck did so in its last metres, by 0.1 to 0.3 m, and drew the pale pixels over the front window. No face was hidden there, so neither the dash gate nor the predictor named it. The deck now falls 0.08 a metre toward the slab.
+- **The top of a box that falls inward uncovers the wall behind it.** The plain wall behind the glass box showed 0.14 m high over its top, as dark dots. The glass now begins where the top meets the wall (`covered`).
+- **Paint the inner sides of rims dark.** The cab sees the far rim's inner side over the near one. In the deck's pale paint it was a bright line along the slab and the podium, and a corner of the ledge's roof was the pale chip beside the north-west shaft. A darker tone cured the chip at plan hour 9 only: at 13 and 17.2 it still shone, L\* 41 and 54 on a shaft of 18. In `dark_gap`, which reflects less, it stays within 7 of the shaft, and stands out dark in the morning sun.
+- **To find what a speck is, send 64 rays through its pixel** and list material, height and place of what they meet. That named the podium's pale row, the chip and the dots over the box.
+- **A level top in frame metal shines white toward a low sun.** The canopy did, L\* 96 from the cab at plan hour 16.2. Its top is matt roof paint in a dark tone now.
+- **A deck that falls away from the cab turns toward a viewer behind.** Look from behind and from the air too. The deck, 0.6 m behind the back, west and north walls, drew dashes through their top panels there. Now it begins 4 m in, behind a strip of roof.
+- **Such a strip has to turn away from every eye at once.** Begun at one height all round it faced the cab in the north-west. It now keeps its height over the falling deck, and behind a slanting wall it ends on a line along v.
+- **A direction without an eye in the gate can get worse unseen.** From the west, at u -220, v 120 and h 61, half a dozen pale dashes now cross the top panels of the north-west and west walls: 47 light pixels, where the deck without a strip drew 9. Gate 7 has no eye there. Take the still from every side again after a change to a deck, and compare it with the one before.
+- **The predictor, given the other cameras, named the same six dashes the still shows,** and none where the gate's simpler rule also warned: on the core and on the low roofs. Gate 7 looks at the slab's own roofs from those two eyes.
+- **The kept dash predictor saw none of these specks:** it looks for hidden faces, and these are in plain sight. It does find the level deck of `--break deck` at 15 degrees, though not at 60. Look at the stills in shade as well, where a pale top stands out.
+- **The slab's front rim passes through edge-on somewhere along its curve,** whatever its slope, because the wall turns away from the cab (worked out, not seen as a fault in the stills).
+
+### Seen in the app
+
+- **A plan's `hour` is mean solar time,** UTC plus the longitude over 15. At San Francisco 10 shows the sun of 11:10 daylight saving time. For a photo's clock time give 1.16 less. The brief's own trials and the first run were taken at plan hours 10 and 14; the last stills at 9 and 13, whose sun stands within 3 degrees of the brief's for 10:00 and 14:00.
+- **The ground is where the brief has it** at all 13 places, to 0.01 m: the origin at -29.48 with flattening on and -28.91 with it off. With it off the ground covers the foot at the south end by up to 1.3 m, as expected.
+- **The four map buildings are gone, the station and the low house stand,** and the link reaches the station with no gap in sight.
+- **No dash from the cab** at 60 and 15 degrees, flattening on and off, also with the eye 0.5 m aside, and none at 12 degrees. The bands do not crawl between the two eyes: each stands as far over its panes in both stills, within 0.3 L\*.
+- **A few pale pixels are left at 12 and 15 degrees,** none at 60. In the shade the sunlit rims of the two north-west walls stand at L\* 61 to 68 on 18, about ten pixels, and the edge of the north block's roof in the open corner at 51 to 60, about four. Both are real edges and stood there before. One pixel in the north end's top panel, 49 on 41 at 15 degrees, is new; its cause was not looked for.
+- **Colours from the cab.** L\*, C\* and hue in degrees:
+
+  | Part | Sun, plan hour 9 | Flat light, plan hour 13 |
+  |---|---|---|
+  | Panes, southern two thirds of the front | 33 to 34, 16, 227 | 31 to 32, 16, 228 to 229 |
+  | Panes, northern third | 34 to 35, 11 to 12, 227 to 231 | 33, 12, 230 to 232 |
+  | Bands at 12 and 15 degrees, southern two thirds | 56 to 58, 10 to 11 | 40, 13 (15 degrees only) |
+  | Bands at 60 degrees, southern two thirds | 44, 13 | 34, 15 |
+  | Core | 42, 4 | 18, 4 |
+  | Podium's front; its north side in shade | 33, 3 to 4; 10, 3 to 4 | 9 to 10, 3 to 4; 9 to 10, 3 to 4 |
+
+  Close up in the sun the slate measures 37 to 40, its lightest sheets 42 to 46, frame metal 41, columns 58 to 60. The slab's deck is 66 from the air and 73 from straight above.
+
+- **Only a pane's share of the reflection tells it from its neighbour, not its paint.** Nine tenths of a pane is reflected sky: paint 3 L\* apart gave a deviation of 0.03 over 17 panes, shares from 0.80 to 1.0 give 0.9 to 1.5. The photo has 1.4 to 1.7.
+- **At 60 degrees and plan hour 13 the bands stand 3.0 L\* over the panes** on the southern two thirds of the front, just what was asked, and 4.5 on the northern third. A band is a pixel high there and its two bars take part of it, so on some floors one pixel column in nine has less than 1. In the sun of the morning they stand 11 over and read as even lines.
+- **At night, 22:00, from the cab at 12 degrees,** night darkening off, then on:
+
+  | Part | Off | On |
+  |---|---|---|
+  | Unlit panes | 9 | 5 |
+  | Bands | 20 | 10 |
+  | Core; podium | 17; 7 | 6; 3 |
+  | Lit rooms, upper quarter | 56 | 55 |
+  | Box and lower row, upper quarter | 45 | 44 |
+  | Entrance, upper quarter | 49 | 49 |
+  | Terminal's hall in the same still | 70 to 78 | 70 to 77 |
+
+  Walls stay at C\* 5 or less. An unlit room beside a lit one is as dark as the others: only the pixels on its very edge are lighter.
+
+- **At 60 degrees the rooms are points of L\* 34 to 45,** the brightest 52, the box 29 and the lower row 30 in the middle.
+- **The sun makes a bright patch on the glass:** from the drive in the morning, up to L\* 91, and on the south end late in the afternoon. The real glass mirrors the sun too.
+
+### Still open
+
+- **The night is chosen, not sourced:** no photo or film shows the hotel lit.
+- **From an eye level with the deck, as in still 9 from behind, faint dashes are left** in the top panel, about half of what there were, and a few dark ones stand beside them. A strip wider than 4 m would cut into the solar fields.
+- **From the west, 16 m over the rim, there are more dashes than before the strip:** see "Dashes and specks".
+- **The window in the grey wall ends where the photo ends,** at s 22.8. How far it really runs is unknown.
