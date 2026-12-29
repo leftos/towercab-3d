@@ -137,7 +137,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Traffic:** None.
 - **What could go wrong:** Fine drops can turn to mush in YouTube's compression: record and upload at 1440p or more. Droplets show only inside the cab, and only at Medium **Weather quality** or higher.
 
-### Shot 8, 0:47 to 0:52 (5 s): "Puddles, reflections and splashes"
+### Shot 8, 0:47 to 0:52 (5 s): "Rain turns the ground dark and shiny"
 
 - **Place:** KSFO, the apron side of Terminal 2, about 360 m north-east of the tower.
 - **Camera:** A low glide of 25 m, from 6 m to 4 m over the ground, along the glass front at 5 m a second, heading 189 and 8 degrees down.
@@ -245,6 +245,7 @@ It opens in the morning at San Francisco, flying in to the tower and then lookin
 
 By the owner:
 
+- **The set of test pictures is approved** for filming.
 - **The list stands as written.** Where a view looks poor in its test pictures, the fallback named with the shot is used: shot 8 stands at San Francisco for Seattle, shot 12 at Los Angeles for San Jose.
 - **It is filmed from a development build of the release's exact code,** since the installed app has no way to set camera path, time and weather. Only shot 13 is filmed in the installed app.
 - **The music is calm and builds slowly,** which suits the long camera moves and the night time lapse.
