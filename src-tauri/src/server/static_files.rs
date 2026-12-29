@@ -11,8 +11,8 @@ use axum::{
     response::IntoResponse,
 };
 
-use super::{ServerState, remote_error, READ_FILE_ERROR};
-use super::paths::{ResolveError, resolve_within_canonical};
+use super::paths::{resolve_within_canonical, ResolveError};
+use super::{remote_error, ServerState, READ_FILE_ERROR};
 
 /// Serve static files from the dist folder
 pub(super) async fn serve_static(
@@ -154,7 +154,7 @@ fn resolve_static_path(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::server::test_support::{TempDir, assert_inside, assert_refused};
+    use crate::server::test_support::{assert_inside, assert_refused, TempDir};
 
     #[test]
     fn static_path_refuses_absolute_drive_path() {

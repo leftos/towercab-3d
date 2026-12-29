@@ -16,9 +16,9 @@ use serde::Serialize;
 use crate::mods::{discover_all_mods, find_mods_root, DiscoveredMod};
 use crate::scenery::{served_file, store_root, ServedFile, OFFICIAL_FOLDER};
 
-use super::{ServerState, remote_error, LIST_MODS_ERROR, READ_FILE_ERROR};
-use super::paths::{ResolveError, resolve_within};
+use super::paths::{resolve_within, ResolveError};
 use super::static_files::serve_file;
+use super::{remote_error, ServerState, LIST_MODS_ERROR, READ_FILE_ERROR};
 
 /// Mod directory info for API response
 #[derive(Serialize)]
@@ -230,7 +230,7 @@ async fn serve_mod_file(
 mod tests {
     use super::*;
     use crate::normalize_path_string;
-    use crate::server::test_support::{TempDir, entry_keys, key_set};
+    use crate::server::test_support::{entry_keys, key_set, TempDir};
     use crate::settings::host_path_walk::{assert_holds_no_host_path, HOST_PATHS};
 
     /// A mod as `discover_all_mods` finds it in `mods_root`, at `parts` under it.
@@ -517,7 +517,11 @@ mod tests {
             assert!(status.success(), "mklink /J failed: {}", status);
         }
         fixture.assert_served_from_store(".official/KSFO/1.3.0/tower.glb");
-        for path in ["KOAK/1.3.0/tower.glb", "KSFO/1.4.0/tower.glb", "KSFO/1.3.0/gates.glb"] {
+        for path in [
+            "KOAK/1.3.0/tower.glb",
+            "KSFO/1.4.0/tower.glb",
+            "KSFO/1.3.0/gates.glb",
+        ] {
             fixture.assert_not_found(&format!(".official/{path}"));
         }
     }

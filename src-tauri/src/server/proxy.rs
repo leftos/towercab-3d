@@ -1,6 +1,11 @@
 //! Proxies requests to other sites and to RealTraffic, so a remote browser is not stopped by CORS.
 
-use axum::{body::Body, extract::Query, http::{header, HeaderValue, Response, StatusCode}, Json};
+use axum::{
+    body::Body,
+    extract::Query,
+    http::{header, HeaderValue, Response, StatusCode},
+    Json,
+};
 use serde::Deserialize;
 use url::Url;
 

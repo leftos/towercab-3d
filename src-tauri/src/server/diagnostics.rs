@@ -10,8 +10,8 @@ use tauri::Manager;
 
 use crate::normalize_path_string;
 
-use super::{ServerState, remote_error, DIAGNOSTIC_ERROR};
-use super::paths::{ResolveError, resolve_within};
+use super::paths::{resolve_within, ResolveError};
+use super::{remote_error, ServerState, DIAGNOSTIC_ERROR};
 
 #[derive(Deserialize)]
 pub(super) struct DiagnosticSaveRequest {
@@ -123,7 +123,7 @@ fn diagnostic_file_path(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::server::test_support::{TempDir, assert_refused, entry_keys, key_set};
+    use crate::server::test_support::{assert_refused, entry_keys, key_set, TempDir};
     use crate::settings::host_path_walk::{assert_holds_no_host_path, HOST_PATHS};
 
     #[test]

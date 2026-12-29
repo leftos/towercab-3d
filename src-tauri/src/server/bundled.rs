@@ -5,11 +5,15 @@ use std::io::Read;
 use std::path::{Path as FsPath, PathBuf};
 use std::sync::Arc;
 
-use axum::{body::Body, extract::State, http::{header, HeaderValue, Response, StatusCode}};
+use axum::{
+    body::Body,
+    extract::State,
+    http::{header, HeaderValue, Response, StatusCode},
+};
 use flate2::read::GzDecoder;
 use tauri::Manager;
 
-use super::{ServerState, remote_error, AIRPORT_SURFACES_ERROR, AERODROMES_ERROR};
+use super::{remote_error, ServerState, AERODROMES_ERROR, AIRPORT_SURFACES_ERROR};
 
 /// GET /api/airport-surfaces - Return airport pavement data (decompressed JSON)
 ///

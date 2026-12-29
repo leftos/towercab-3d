@@ -15,44 +15,42 @@ mod presence;
 mod proxy;
 mod remote_log;
 mod static_files;
-mod tower_positions;
-mod vmr_rules;
 #[cfg(test)]
 mod test_support;
+mod tower_positions;
+mod vmr_rules;
 
 pub use observations::{ObservationData, ObservationMessage};
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 use access::guard;
-use axum::{http::StatusCode, routing::{get, post, put}, Router};
-use bundled::{get_airport_surfaces, get_aerodromes};
+use axum::{
+    http::StatusCode,
+    routing::{get, post, put},
+    Router,
+};
+use bundled::{get_aerodromes, get_airport_surfaces};
 use diagnostics::save_diagnostic_handler;
 use global_settings::{get_global_settings, update_global_settings};
-use mods::{discover_mods, serve_any_mod_file, list_aircraft_mods, serve_aircraft_mod};
+use mods::{discover_mods, list_aircraft_mods, serve_aircraft_mod, serve_any_mod_file};
 use msfs_models::{
-    list_msfs_converted_models,
-    serve_msfs_model,
-    get_msfs_model_index,
-    request_msfs_conversion,
+    get_msfs_model_index, list_msfs_converted_models, request_msfs_conversion, serve_msfs_model,
 };
 use observations::observations_websocket_handler;
 use presence::presence_websocket_handler;
 use proxy::{
-    proxy_request,
-    realtraffic_auth,
+    proxy_request, realtraffic_auth, realtraffic_deauth, realtraffic_parked_traffic,
     realtraffic_traffic,
-    realtraffic_parked_traffic,
-    realtraffic_deauth,
 };
 use remote_log::remote_log;
 use static_files::serve_static;
 use tauri::Manager;
 use tokio::sync::broadcast;
-use tower_positions::{get_tower_positions, get_tower_position_overrides, update_tower_position};
+use tower_positions::{get_tower_position_overrides, get_tower_positions, update_tower_position};
 use vmr_rules::get_vmr_rules;
 
 use crate::scenery::commands::SceneryHost;

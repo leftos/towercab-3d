@@ -259,7 +259,7 @@ mod tests {
     use super::*;
     use std::io::Read;
 
-    use crate::server::test_support::{TempDir, upgrade_request};
+    use crate::server::test_support::{upgrade_request, TempDir};
     use crate::settings::GlobalSettings;
 
     #[test]

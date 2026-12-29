@@ -5,13 +5,10 @@ use std::sync::Arc;
 use axum::{extract::State, http::StatusCode, Json};
 
 use crate::settings::{
-    apply_remote_write,
-    get_global_settings_file,
-    read_remote_view,
-    GlobalSettings,
+    apply_remote_write, get_global_settings_file, read_remote_view, GlobalSettings,
 };
 
-use super::{ServerState, remote_error, run_blocking};
+use super::{remote_error, run_blocking, ServerState};
 
 /// Which settings route an error came from: `GET` reads the settings file, `POST` writes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

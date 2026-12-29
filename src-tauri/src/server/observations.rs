@@ -4,7 +4,10 @@ use std::sync::Arc;
 
 use axum::{
     body::Body,
-    extract::{ws::{Message, WebSocket}, State, WebSocketUpgrade},
+    extract::{
+        ws::{Message, WebSocket},
+        State, WebSocketUpgrade,
+    },
     http::Response,
 };
 use futures_util::{SinkExt, StreamExt};
@@ -237,8 +240,7 @@ async fn handle_client_request(state: &Arc<ServerState>, request: ClientRequest)
                 facility_id
             );
             // The host checks the facility against the held session's list as it claims it
-            if let Err(e) =
-                crate::vnas::subscribe_facility_internal(app_handle, &facility_id).await
+            if let Err(e) = crate::vnas::subscribe_facility_internal(app_handle, &facility_id).await
             {
                 tracing::warn!(
                     "[Observations WS] Failed to subscribe to {}: {}",
@@ -397,9 +399,21 @@ mod tests {
     #[test]
     fn observation_unknown_ground_fields_serialize_as_null() {
         let json = serde_json::to_value(unknown_ground_observation()).unwrap();
-        assert_eq!(json.get("groundTrack"), Some(&serde_json::Value::Null), "{json}");
-        assert_eq!(json.get("verticalRate"), Some(&serde_json::Value::Null), "{json}");
-        assert_eq!(json.get("onGround"), Some(&serde_json::Value::Null), "{json}");
+        assert_eq!(
+            json.get("groundTrack"),
+            Some(&serde_json::Value::Null),
+            "{json}"
+        );
+        assert_eq!(
+            json.get("verticalRate"),
+            Some(&serde_json::Value::Null),
+            "{json}"
+        );
+        assert_eq!(
+            json.get("onGround"),
+            Some(&serde_json::Value::Null),
+            "{json}"
+        );
     }
 
     #[test]

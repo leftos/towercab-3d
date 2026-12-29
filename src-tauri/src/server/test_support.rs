@@ -34,8 +34,7 @@ pub(super) struct TempDir(pub(super) PathBuf);
 
 impl TempDir {
     pub(super) fn new(name: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("tc3d-server-{}-{}", name, std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tc3d-server-{}-{}", name, std::process::id()));
         if dir.exists() {
             fs::remove_dir_all(&dir).expect("clear stale temp dir");
         }

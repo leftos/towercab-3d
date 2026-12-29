@@ -15,19 +15,14 @@ use tauri::Manager;
 
 use crate::conversion::{Caller, ConversionError, ConversionOwner};
 use crate::msfs::{
-    find_index_entry,
-    remote_index,
-    IndexLookup,
-    ModelIndexStore,
-    RemoteCachedModel,
-    RemoteModelIndex,
-    SourceModelInfo,
+    find_index_entry, remote_index, IndexLookup, ModelIndexStore, RemoteCachedModel,
+    RemoteModelIndex, SourceModelInfo,
 };
 use crate::settings::{get_global_settings_file, read_settings_file, MsfsModelSettings};
 
-use super::{ServerState, run_blocking};
-use super::paths::{ResolveError, resolve_within};
+use super::paths::{resolve_within, ResolveError};
 use super::static_files::serve_file;
+use super::{run_blocking, ServerState};
 
 /// GET /api/msfs/models - List converted MSFS models (FSLTL/AIG)
 /// Returns flat list of cached GLB files with their model keys for remote browser clients
@@ -292,8 +287,9 @@ async fn convert_for_remote(
 /// Whether `glb_path` passes the cache scan's check and was written by the current converter version.
 fn is_current_glb(glb_path: &std::path::Path) -> bool {
     crate::msfs::is_accepted_glb(glb_path)
-        && crate::msfs::read_glb_extras(glb_path)
-            .is_some_and(|extras| extras.converter_version == Some(crate::conversion::CONVERTER_VERSION))
+        && crate::msfs::read_glb_extras(glb_path).is_some_and(|extras| {
+            extras.converter_version == Some(crate::conversion::CONVERTER_VERSION)
+        })
 }
 
 /// The reply to a remote conversion: the GLB's name, a 503 asking the client to come back after
@@ -449,7 +445,10 @@ mod tests {
         assert_eq!(body["error"], "Model conversion failed");
         let logged = logs.0.lock().expect("lock logs").clone();
         let logged = String::from_utf8(logged).expect("UTF-8 log");
-        assert!(logged.contains("Model not found: Nowhere"), "logged: {logged}");
+        assert!(
+            logged.contains("Model not found: Nowhere"),
+            "logged: {logged}"
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -495,7 +494,12 @@ mod tests {
                 success: true,
                 write_glb: true,
             };
-            control.next_spawn().await.finish.send(exit).expect("waiting");
+            control
+                .next_spawn()
+                .await
+                .finish
+                .send(exit)
+                .expect("waiting");
         };
         let (answer, ()) = tokio::join!(
             convert_for_remote(&owner, &entry, dir.0.clone(), "1k", ip),

@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use crate::mods::find_mods_root;
 
-use super::{ServerState, remote_error, VMR_RULES_ERROR};
+use super::{remote_error, ServerState, VMR_RULES_ERROR};
 
 /// VMR rule entry for API response
 #[derive(Serialize)]

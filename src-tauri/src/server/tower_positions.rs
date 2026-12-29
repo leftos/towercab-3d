@@ -4,23 +4,21 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use axum::{extract::{Path, State}, http::StatusCode, Json};
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    Json,
+};
 
 use crate::mods::{
-    find_mods_root,
-    get_custom_tower_position_icaos,
-    read_tower_positions,
-    TowerPositionEntry,
+    find_mods_root, get_custom_tower_position_icaos, read_tower_positions, TowerPositionEntry,
 };
 
+use super::paths::{resolve_within, ResolveError};
 use super::{
-    ServerState,
-    remote_error,
-    READ_TOWER_POSITIONS_ERROR,
-    LIST_TOWER_POSITION_OVERRIDES_ERROR,
+    remote_error, ServerState, LIST_TOWER_POSITION_OVERRIDES_ERROR, READ_TOWER_POSITIONS_ERROR,
     SAVE_TOWER_POSITION_ERROR,
 };
-use super::paths::{ResolveError, resolve_within};
 
 /// GET /api/tower-positions - Custom tower positions JSON
 pub(super) async fn get_tower_positions(
@@ -138,7 +136,7 @@ fn tower_position_file_path(dir: &std::path::Path, icao: &str) -> Result<PathBuf
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::server::test_support::{TempDir, assert_refused};
+    use crate::server::test_support::{assert_refused, TempDir};
 
     #[test]
     fn tower_position_refuses_non_icao() {

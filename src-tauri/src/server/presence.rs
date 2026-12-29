@@ -1,11 +1,14 @@
 //! The presence WebSocket, which counts connected remote clients and tells them of scenery changes.
 
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 use axum::{
     body::Body,
-    extract::{ws::{Message, WebSocket}, State, WebSocketUpgrade},
+    extract::{
+        ws::{Message, WebSocket},
+        State, WebSocketUpgrade,
+    },
     http::Response,
 };
 use futures_util::{SinkExt, StreamExt};
@@ -96,7 +99,7 @@ mod tests {
     use super::*;
     use std::net::SocketAddr;
 
-    use axum::{Router};
+    use axum::Router;
 
     use crate::server::test_support::upgrade_request;
 

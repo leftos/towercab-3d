@@ -109,7 +109,7 @@ Desktop App (Tauri + React)
 │        │    ├─ GET /api/global-settings - Get global settings (remote view, no host-only secrets)
 │        │    └─ POST /api/global-settings - Update global settings (host-owned fields kept)
 │        └─ Tower Positions API (/api/tower-positions/*)
-│             └─ PUT /api/tower-positions/{icao} - Get tower position
+│             └─ PUT /api/tower-positions/{icao} - Update tower position
 │
 └─ React Frontend (src/renderer/)
     ├─ Desktop Mode (isTauri() = true)

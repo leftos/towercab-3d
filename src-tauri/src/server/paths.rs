@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Component, PathBuf};
 
-use axum::{http::StatusCode};
+use axum::http::StatusCode;
 
 use crate::scenery::is_missing_entry;
 
@@ -21,7 +21,11 @@ pub(super) enum ResolveError {
 impl ResolveError {
     /// The response for this refusal: `outside` when the path is outside its root, else a 500
     /// with fixed text, the I/O error logged with `operation`.
-    pub(super) fn into_response(self, outside: (StatusCode, String), operation: &str) -> (StatusCode, String) {
+    pub(super) fn into_response(
+        self,
+        outside: (StatusCode, String),
+        operation: &str,
+    ) -> (StatusCode, String) {
         match self {
             Self::Outside => outside,
             Self::Io(e) => remote_error(READ_FILE_ERROR, format!("{} failed: {}", operation, e)),
@@ -45,7 +49,10 @@ impl ResolveError {
 /// Returns:
 ///     The joined path (canonical when the target exists), `ResolveError::Outside` when the path is
 ///     refused, or `ResolveError::Io` when the file system could not be read.
-pub(super) fn resolve_within(root: &std::path::Path, untrusted: &str) -> Result<PathBuf, ResolveError> {
+pub(super) fn resolve_within(
+    root: &std::path::Path,
+    untrusted: &str,
+) -> Result<PathBuf, ResolveError> {
     match root.canonicalize() {
         Ok(canonical_root) => resolve_within_canonical(root, &canonical_root, untrusted),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => join_plain_names(root, untrusted),
@@ -140,7 +147,7 @@ fn is_plain_name(segment: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::server::test_support::{TempDir, assert_inside, assert_refused};
+    use crate::server::test_support::{assert_inside, assert_refused, TempDir};
 
     #[test]
     fn msfs_path_stays_in_cache() {
