@@ -8,6 +8,7 @@
 
 import {
   DROP_HOLD_RELEASE_MS,
+  RAISED_REST_MAX_HEIGHT_METERS,
   REPORT_EASE_FASTEST_TURN_LIMIT_DEG_PER_S,
   REPORT_EASE_MAX_CLIMB_MPS,
   REPORT_EASE_MAX_MS,
@@ -25,6 +26,12 @@ import { angleDifference, normalizeAngle } from '@/utils/geoMath'
 
 /** Metres per degree of latitude, as the timeline's extrapolation has it */
 const METERS_PER_DEGREE = 111_320
+
+/**
+ * The farthest (m) a bracket's later sample may lie for its height and heading to be eased to (`openLaterGap`): as far as
+ * a slow aircraft's report may (REPORT_REDRAW_GAP_MS)
+ */
+const LATER_REDRAW_DISTANCE_M = (REPORT_REDRAW_GAP_MS / 1000) * REPORT_EASE_MIN_SPEED_MPS
 
 /** A position an aircraft is drawn at. */
 export type DrawnPosition = { latitude: number; longitude: number; altitude: number }
@@ -47,9 +54,17 @@ export type HoldGap = DrawnPose & {
   durationMs: number
   /** 0 for a gap with no height part (`hasHeightPart`) */
   heightDurationMs: number
+  /**
+   * How far (m) the drawn height above ground was off what the gap closes on, which closes with the height; only on a gap
+   * `toLater`, or one that took over from a gap with this part, and only with a height part and where the samples give
+   * that height
+   */
+  heightAboveGround?: number
   headingDurationMs: number
   /** See `GapKind.release` */
   release: boolean
+  /** It closes on the bracket's later sample, not on the bracket's own values; waiting while the bracket is held */
+  toLater?: 'waiting' | 'closing'
 }
 
 /**
@@ -232,8 +247,61 @@ const REDRAWN_HEIGHT_MS = 1
  * keeps saying that it has a height part (`hasHeightPart`).
  */
 export function withHeightRedrawn(gap: HoldGap): HoldGap {
-  if (gap.release || Math.abs(gap.altitude) <= REPORT_REDRAW_HEIGHT_M) return gap
+  return withHeightRedrawnOver(gap, REPORT_REDRAW_HEIGHT_M)
+}
+
+/** A height above ground (m), where there is one. */
+type AboveGround = { heightAboveGround?: number }
+
+/** A pose with its height above ground. */
+export type PoseAboveGround = DrawnPose & AboveGround
+
+/** `withHeightRedrawn` with another limit (m) on the height. */
+function withHeightRedrawnOver(gap: HoldGap, limitM: number): HoldGap {
+  if (gap.release || Math.abs(gap.altitude) <= limitM) return gap
   return { ...gap, altitude: 0, heightDurationMs: REDRAWN_HEIGHT_MS }
+}
+
+/**
+ * A gap with what the height above ground is off its target's, closing over the same time as the height, which is long
+ * enough for both. One over RAISED_REST_MAX_HEIGHT_METERS has nothing left to close, but for a release. The
+ * gap as it is without a height part or where either pose has no height above ground.
+ */
+export function withHeightAboveGround(
+  gap: HoldGap,
+  drawn: AboveGround,
+  target: AboveGround,
+  leastMs: number | null,
+): HoldGap {
+  if (leastMs === null || drawn.heightAboveGround === undefined || target.heightAboveGround === undefined) return gap
+  const offM = drawn.heightAboveGround - target.heightAboveGround
+  if (!gap.release && Math.abs(offM) > RAISED_REST_MAX_HEIGHT_METERS) return { ...gap, heightAboveGround: 0 }
+  // A height redrawn at once has no time of its own: this part still takes its least
+  return { ...gap, heightAboveGround: offM, heightDurationMs: Math.max(gap.heightDurationMs, leastMs, climbMs(offM)) }
+}
+
+/**
+ * The gap in heading, height and height above ground to a bracket's later sample, for an aircraft drawn off the bracket's own values. Closing
+ * on the sample itself keeps the drawn turn within its limit, which a gap on top of a bracket still turning would not.
+ *
+ * Args:
+ *   drawn: Where the last frame drew the aircraft, and at what height above ground.
+ *   later: The bracket's later sample, or the one the aircraft parks at.
+ *   terms: As `openPartGap` takes them.
+ *
+ * Returns:
+ *   The gap, with nothing left to close of a height, or height above ground, over RAISED_REST_MAX_HEIGHT_METERS; undefined
+ *   when the sample is over LATER_REDRAW_DISTANCE_M away.
+ */
+export function openLaterGap(drawn: PoseAboveGround, later: PoseAboveGround, terms: PartGapTerms): HoldGap | undefined {
+  if (gapSize(drawn, later, later.heading).distanceM > LATER_REDRAW_DISTANCE_M) return undefined
+  const gap: HoldGap = { ...openPartGap(drawn, later, terms), toLater: 'closing' }
+  return withHeightAboveGround(
+    withHeightRedrawnOver(gap, RAISED_REST_MAX_HEIGHT_METERS),
+    drawn,
+    later,
+    terms.least.heightMs,
+  )
 }
 
 /** Whether a gap has a height part, open or closed: the aircraft is drawn at its target's height plus what is left. */
@@ -284,6 +352,12 @@ export function positionClosingGap(target: DrawnPosition, gap: HoldGap, now: num
 /** The height (m) drawn while a gap closes on `targetM`. */
 export function heightClosingGap(targetM: number, gap: HoldGap, now: number): number {
   return targetM + shareLeft(gap, gap.heightDurationMs, now) * gap.altitude
+}
+
+/** The height above ground (m) drawn while a gap closes on `targetM`; null for a gap that has no part for it. */
+export function heightAboveGroundClosingGap(targetM: number, gap: HoldGap, now: number): number | null {
+  if (gap.heightAboveGround === undefined) return null
+  return targetM + shareLeft(gap, gap.heightDurationMs, now) * gap.heightAboveGround
 }
 
 /** The heading (degrees) drawn while a gap closes, the short way round to the report's; the report's without a gap. */

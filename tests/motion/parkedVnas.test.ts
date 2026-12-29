@@ -19,8 +19,11 @@ import type {
   AircraftMetadata,
   AircraftObservation,
   DynamicDelayState,
+  TimelineInterpolationResult,
 } from '@/types/aircraft-timeline'
+import type { PilotData } from '@/types/vatsim'
 import { knotsToMps } from '@/utils/coordinates'
+import { angleDifference } from '@/utils/geoMath'
 
 const T0 = Date.UTC(2026, 0, 1, 12, 0, 0)
 const FRAME_MS = 1000 / 60
@@ -28,6 +31,7 @@ const CS = 'FDX772'
 const METADATA: AircraftMetadata = { cid: 1, aircraftType: 'B77L', transponder: '1200', departure: null, arrival: null }
 const FT = 0.3048
 const REST_FT = 13.58
+const GROUND_M = 10
 const LAT = 37.72
 const LON = -122.22
 const M_PER_DEG_LON = 111320 * Math.cos((LAT * Math.PI) / 180)
@@ -100,7 +104,7 @@ function sample(source: AircraftDataSource, t: number, eastM = 0, groundspeed = 
   return {
     latitude: LAT,
     longitude: LON + eastM / M_PER_DEG_LON,
-    altitude: 10 + REST_FT * FT,
+    altitude: GROUND_M + REST_FT * FT,
     heading: 90,
     groundspeed,
     groundTrack: source === 'vnas' ? 90 : null,
@@ -150,8 +154,12 @@ interface Frame {
   heading: number
   /** The drawn height above ground (m), NaN without one */
   heightM: number
+  /** The drawn altitude over the flat ground's (m) */
+  altitudeM: number
   /** The drawn ground flag */
   onGround: boolean
+  /** The last two heights the drawn height is settled from, without a resting height of its own */
+  lastTwoHeights: TimelineInterpolationResult['lastTwoHeights']
   /** The drawn groundspeed (kt), ground track (degrees) and vertical rate (fpm) */
   groundspeed: number
   groundTrack: number | null
@@ -160,6 +168,12 @@ interface Frame {
 
 /** Draws the frame at another instant, as a frame of the same loop would. */
 type Redraw = (now: number) => Frame | undefined
+
+/** The store a run feeds, for a scenario that moves its delay or prunes its samples between two frames. */
+type RunStore = typeof import('@/stores/aircraftTimelineStore')['useAircraftTimelineStore']
+
+/** The VATSIM store of a run, whose pilot list a source drop reads. */
+type RunVatsimStore = typeof import('@/stores/vatsimStore')['useVatsimStore']
 
 /** What VATSIM reports every 15 s: nothing, where vNAS last put the aircraft, or the aircraft taxiing away after TAXI_AWAY_AT_S. */
 type VatsimTrack = 'none' | 'inPlace' | 'taxiesAway'
@@ -212,7 +226,7 @@ async function runParked({ stop, silenceS, vatsim: track, resumed }: Scenario): 
   return { frames: await runFeeds(vnas, vatsim, endMs), resumedSamples }
 }
 
-/** The metadata a vNAS sample is fed with, when not METADATA */
+/** The metadata a sample is fed with, when not METADATA */
 const metadataFor = new Map<AircraftObservation, AircraftMetadata>()
 
 /** Feeds vNAS (in receive order) and VATSIM's reports as they are received and interpolates each frame up to `endMs`. */
@@ -220,7 +234,8 @@ async function runFeeds(
   vnas: AircraftObservation[],
   vatsim: AircraftObservation[],
   endMs: number,
-  onFrame?: (frame: Frame, redraw: Redraw) => void,
+  onFrame?: (frame: Frame, redraw: Redraw, store: RunStore, vatsimStore: RunVatsimStore) => void,
+  frameAtMs = (f: number) => f * FRAME_MS,
 ): Promise<Frame[]> {
   vi.resetModules()
   // vnasStore registers a removal listener at module init; loading it first resolves the store import cycle in the
@@ -228,25 +243,27 @@ async function runFeeds(
   await import('@/stores/vnasStore')
   const tl = await import('@/stores/aircraftTimelineStore')
   const store = tl.useAircraftTimelineStore
+  const { useVatsimStore } = await import('@/stores/vatsimStore')
 
   const frames: Frame[] = []
   let nextVnas = 0
   let nextVatsim = 0
-  for (let f = 0; f * FRAME_MS <= endMs; f++) {
-    const now = T0 + f * FRAME_MS
+  for (let f = 0; frameAtMs(f) <= endMs; f++) {
+    const now = T0 + frameAtMs(f)
     while (nextVnas < vnas.length && vnas[nextVnas].receivedAt <= now) {
       const obs = vnas[nextVnas++]
       store.getState().addObservation(CS, obs, metadataFor.get(obs) ?? METADATA)
     }
     const batch = []
     while (nextVatsim < vatsim.length && vatsim[nextVatsim].receivedAt <= now) {
-      batch.push({ callsign: CS, observation: vatsim[nextVatsim++], metadata: METADATA })
+      const observation = vatsim[nextVatsim++]
+      batch.push({ callsign: CS, observation, metadata: metadataFor.get(observation) ?? METADATA })
     }
     if (batch.length > 0) store.getState().addObservationBatch(batch)
     const frame = redraw(now)
     if (!frame) continue
     frames.push(frame)
-    onFrame?.(frame, redraw)
+    onFrame?.(frame, redraw, store, useVatsimStore)
   }
   return frames
 
@@ -261,7 +278,9 @@ async function runFeeds(
       eastM: eastOf(result),
       heading: result.heading,
       heightM: result.heightAboveGround ?? Number.NaN,
+      altitudeM: result.altitude - GROUND_M,
       onGround: result.onGround,
+      lastTwoHeights: result.lastTwoHeights,
       groundspeed: result.groundspeed,
       groundTrack: result.groundTrack,
       verticalRate: result.verticalRate,
@@ -729,6 +748,7 @@ const HELD_TOLERANCE_M = 0.01
 // The resumed sample reads FDX772's first burst height; the stopped one a lagging averaged groundspeed and a stale
 // track opposite its heading
 const RAMP_BURST_FT = 24.5
+const RAMP_BURST = { altitude: GROUND_M + RAMP_BURST_FT * FT, heightAboveGround: RAMP_BURST_FT * FT, heading: RAMP_HEADING }
 const STOPPED_LAGGING_KTS = 2
 const STOPPED_STALE_TRACK = 270
 // VATSIM shows the parked aircraft moving away past the contact hold's arm step (600 m by t = 138 s), then vNAS
@@ -763,8 +783,7 @@ function rampFeeds(): { vnas: AircraftObservation[]; vatsim: AircraftObservation
   const stop = heldStop()
   const lastT = (stop[stop.length - 1].observedAt - T0) / 1000
   stop[stop.length - 1] = { ...stop[stop.length - 1], groundspeed: STOPPED_LAGGING_KTS, groundTrack: STOPPED_STALE_TRACK }
-  const burst = { altitude: 10 + RAMP_BURST_FT * FT, heightAboveGround: RAMP_BURST_FT * FT, heading: RAMP_HEADING }
-  const next = { ...sample('vnas', lastT + RAMP_SILENCE_S, RAMP_STEP_M), ...burst }
+  const next = { ...sample('vnas', lastT + RAMP_SILENCE_S, RAMP_STEP_M), ...RAMP_BURST }
   const endMs = next.receivedAt - T0 + 30_000
   return { vnas: [...stop, next], vatsim: vatsimReports('inPlace', stop, endMs), next, endMs }
 }
@@ -813,6 +832,949 @@ const longBoundaryVnas = [
   ...[1, 2, 3].map((i) => sample('vnas', PARKED_S + (LONG_BOUNDARY_MS / 1000) * i, BOUNDARY_STEP_M * i, 19.4)),
 ]
 const longBoundary = await runFeeds(longBoundaryVnas, [], longBoundaryVnas[longBoundaryVnas.length - 1].receivedAt - T0 + 5000)
+
+// The resumed sample received this late: inside its own ramp, and with less than a frame of it left
+const LATE_MS = 650
+const LATEST_MS = 1210
+const EASE_TURN_DEG_PER_S = 12
+const EASE_CLIMB_MPS = (4000 * FT) / 60
+const EASE_MIN_MS = 1000
+const EASE_MAX_DISTANCE_M = 150
+const EASE_RUN_AFTER_MS = 20_000
+const STILL_RECEIVED_APART_MS = 110
+
+/** The resumed sample's own values in a late run; east in metres, height in feet above ground. */
+interface LateSample {
+  lateMs?: number
+  heading?: number
+  heightFt?: number
+  eastM?: number
+  /** More samples at the same spot, observed this long after the resumed one and received one after another */
+  stillAfterMs?: number[]
+  /** One more sample, observed and received this long after the resumed one, at another heading */
+  turnsOn?: { afterMs: number; receivedAfterMs: number; heading: number }
+  /** VATSIM's reports; none by default */
+  vatsim?: AircraftObservation[]
+  /** How long the run goes on after the resumed sample is received */
+  runAfterMs?: number
+}
+
+interface LateRun {
+  next: AircraftObservation
+  /** The last frame before the resumed sample was received */
+  before: Frame
+  /** The frames from the first one that draws the resumed sample on */
+  eased: Frame[]
+}
+
+/**
+ * The parked stop and its next sample as `rampFeeds` has them, that sample received late. With VATSIM silent the last
+ * frame before it drew the aircraft parked at its stopped sample; else from VATSIM's newest report.
+ */
+async function runLate(
+  sampled: LateSample,
+  onEased?: (elapsedMs: number, frame: Frame, redraw: Redraw, store: RunStore) => void,
+): Promise<LateRun> {
+  const { lateMs = LATE_MS, heading = RAMP_HEADING, heightFt = RAMP_BURST_FT, eastM = RAMP_STEP_M } = sampled
+  const { stillAfterMs = [], turnsOn, vatsim = [], runAfterMs = EASE_RUN_AFTER_MS } = sampled
+  const feeds = rampFeeds()
+  const next: AircraftObservation = {
+    ...feeds.next,
+    longitude: LON + eastM / M_PER_DEG_LON,
+    altitude: GROUND_M + heightFt * FT,
+    heightAboveGround: heightFt * FT,
+    heading,
+    receivedAt: feeds.next.observedAt + lateMs,
+  }
+  const still = stillAfterMs.map((ms, i) => ({
+    ...next,
+    observedAt: next.observedAt + ms,
+    receivedAt: next.receivedAt + STILL_RECEIVED_APART_MS * (i + 1),
+  }))
+  const turned = turnsOn && {
+    ...next,
+    observedAt: next.observedAt + turnsOn.afterMs,
+    receivedAt: next.receivedAt + turnsOn.receivedAfterMs,
+    heading: turnsOn.heading,
+  }
+  let firstNow: number | undefined
+  const frames = await runFeeds(
+    [...feeds.vnas.slice(0, -1), next, ...still, ...(turned ? [turned] : [])],
+    vatsim,
+    next.receivedAt - T0 + runAfterMs,
+    (frame, redraw, store) => {
+      if (frame.now < next.receivedAt) return
+      firstNow ??= frame.now
+      onEased?.(frame.now - firstNow, frame, redraw, store)
+    },
+  )
+  const from = frames.findIndex((f) => f.now >= next.receivedAt)
+  return { next, before: frames[from - 1], eased: frames.slice(from) }
+}
+
+/** The fastest turn between two frames (degrees a second), from `before` on. */
+function fastestTurn(frames: Frame[]): number {
+  const turns = frames.slice(1).map((f, i) => (Math.abs(angleDifference(frames[i].heading, f.heading)) * 1000) / (f.now - frames[i].now))
+  return Math.max(...turns)
+}
+
+/**
+ * Checks each frame against a heading and a height that leave 90 degrees and REST_FT at the first frame and close at a
+ * constant rate over `turnMs` and `climbMs`, within one frame of that rate, and one more per takeover by another sample.
+ */
+function expectEased({ next, before, eased }: LateRun, turnMs: number, climbMs: number, takeovers = 0): void {
+  const slackMs = FRAME_MS * (1 + takeovers)
+  const restM = REST_FT * FT
+  const turnDeg = angleDifference(next.heading, 90) * -1
+  const climbM = (next.heightAboveGround ?? Number.NaN) - restM
+  expect(eased[0].displayTime, 'display time of the first frame, before the late sample').toBeLessThan(next.observedAt)
+  expect(eased[eased.length - 1].displayTime, 'display time of the last frame, past the late sample').toBeGreaterThan(next.observedAt)
+  for (const f of eased) {
+    const elapsedMs = f.now - eased[0].now
+    const at = `+${elapsedMs.toFixed(0)} ms`
+    const turned = turnDeg * Math.min(1, elapsedMs / turnMs)
+    const climbed = restM + climbM * Math.min(1, elapsedMs / climbMs)
+    const climbTolerance = (Math.abs(climbM) * slackMs) / climbMs + 1e-6
+    const offDeg = Math.abs(angleDifference(90 + turned, f.heading))
+    expect(offDeg, `degrees off the ease ${at}`).toBeLessThanOrEqual((Math.abs(turnDeg) * slackMs) / turnMs + 1e-6)
+    expect(Math.abs(f.heightM - climbed), `height off the ease ${at} (m)`).toBeLessThanOrEqual(climbTolerance)
+    expect(Math.abs(f.altitudeM - climbed), `altitude off the ease ${at} (m)`).toBeLessThanOrEqual(climbTolerance)
+  }
+  expect(fastestTurn([before, ...eased]), 'fastest turn (degrees a second)').toBeLessThanOrEqual(EASE_TURN_DEG_PER_S + 1e-6)
+}
+
+/** Checks that a frame draws the own heading and height above ground of a bracket that moves over its last `spanMs`. */
+function expectOwnValues(frame: Frame, next: AircraftObservation, spanMs = VNAS_CADENCE_MS): void {
+  const t = Math.min(1, Math.max(0, 1 - (next.observedAt - frame.displayTime) / spanMs))
+  const restM = REST_FT * FT
+  expect(frame.heading, 'the bracket\'s own heading').toBeCloseTo(90 + t * angleDifference(90, next.heading), 6)
+  expect(frame.heightM, 'the bracket\'s own height above ground').toBeCloseTo(restM + t * ((next.heightAboveGround ?? 0) - restM), 6)
+}
+
+/** The largest change of a drawn value between two frames that follow one another. */
+function largestStep(frames: Frame[], key: 'heading' | 'heightM' | 'altitudeM'): number {
+  return Math.max(...frames.slice(1).map((f, i) => Math.abs(f[key] - frames[i][key])))
+}
+
+const lateRun = await runLate({})
+const latestRun = await runLate({ lateMs: LATEST_MS })
+const lateHeadings = [
+  { ...(await runLate({ heading: 95 })), heading: 95, turnMs: 1000 },
+  { ...(await runLate({ heading: 180 })), heading: 180, turnMs: 7500 },
+  { ...(await runLate({ heading: 270 })), heading: 270, turnMs: 15_000 },
+]
+// Low enough over its resting height to park at the last of two still samples, before the heading has closed
+const PARKS_HEIGHT_FT = 18
+const PARKS_AFTER_MS = 2 * VNAS_CADENCE_MS
+const PARKS_STILL_MS = [VNAS_CADENCE_MS, PARKS_AFTER_MS]
+// Two brackets and the parked sample take the ease over, each from what the frame before drew: a frame later each
+const PARKS_TAKEOVERS = 3
+const lateParks = await runLate({ lateMs: LATEST_MS, heightFt: PARKS_HEIGHT_FT, stillAfterMs: PARKS_STILL_MS })
+const lateHigh = await runLate({ heightFt: REST_FT + 99 })
+const lateTooHigh = await runLate({ heightFt: REST_FT + 101 })
+const lateNear = await runLate({ eastM: EASE_MAX_DISTANCE_M - 1 })
+const lateFar = await runLate({ eastM: EASE_MAX_DISTANCE_M + 1 })
+// The type change again with VATSIM silent, so the last frame before the resumed sample drew the aircraft parked
+const parkedTypeChange = await runFeeds([...ramp.vnas, typeChange], [], ramp.endMs)
+// The frame loop jumps this far inside the ease: well past the 2 s of a frame that follows another
+const LOOP_JUMP_MS = 20_000
+const JUMP_AT_MS = 300
+// Without its hold the bracket's own values change over the whole silence, so a jump back lands in the middle of them
+let jumpedInBracket: Frame | undefined
+await runFeeds([...ramp.vnas, typeChange], [], typeChange.receivedAt - T0 + 2 * JUMP_AT_MS, (frame, redraw) => {
+  if (frame.now >= typeChange.receivedAt + JUMP_AT_MS) jumpedInBracket ??= redraw(frame.now - LOOP_JUMP_MS)
+})
+// Display time steps back this far inside the ease, while host time goes on
+const DISPLAY_STEP_BACK_MS = 1000
+let delayStepped = false
+const lateSteppedBack = await runLate({}, (elapsedMs, _frame, _redraw, store) => {
+  if (delayStepped || elapsedMs < JUMP_AT_MS) return
+  delayStepped = true
+  store.setState((s) => {
+    const state = s.dynamicDelays.get(CS) as DynamicDelayState
+    const stepped = { ...state, currentDelayMs: state.currentDelayMs + DISPLAY_STEP_BACK_MS }
+    return { dynamicDelays: new Map(s.dynamicDelays).set(CS, stepped) }
+  })
+})
+
+/** A late run whose oldest samples are pruned after the first frame at each of `atMs` into the ease. */
+async function runPruned(atMs: number[]): Promise<LateRun> {
+  const left = [...atMs]
+  return runLate({}, (elapsedMs, _frame, _redraw, store) => {
+    if (left.length === 0 || elapsedMs < left[0]) return
+    left.shift()
+    store.setState((s) => {
+      const timeline = s.timelines.get(CS)
+      if (!timeline) throw new Error('no timeline to prune')
+      return { timelines: new Map(s.timelines).set(CS, { ...timeline, observations: timeline.observations.slice(1) }) }
+    })
+  })
+}
+const latePruned = await runPruned([JUMP_AT_MS])
+
+// A taxi VATSIM showed first, so its vNAS samples are stored seconds before display time reaches them: a stop, then a
+// sample 3 s later that another type's name keeps from ramping, until vNAS names the first type again
+const FLIP_VATSIM_S = [3, 18, 33]
+const FLIP_TAXI_S = [36, 37, 38, 39, 40, 41, 42, 43, 44]
+// Three of the first type, enough to learn its resting height, then the one that names the other type
+const FLIP_STOP_S = [45, 46, 47, 48]
+const FLIP_NEXT_S = 51
+const FLIP_TAXI_MPS = 5
+const FLIP_STOP_EAST_M = 222
+const FLIP_DRAWN_HEADING = 100
+const FLIP_RUN_END = T0 + FLIP_NEXT_S * 1000 + EASE_RUN_AFTER_MS
+
+/** The frames of a bracket that starts to ramp once vNAS names the first type again, received at `renamedAt`. */
+async function runRampStarts(renamedAt: number): Promise<Frame[]> {
+  const taxiKts = FLIP_TAXI_MPS * MPS_TO_KT
+  const taxi = FLIP_TAXI_S.map((t) => sample('vnas', t, FLIP_TAXI_MPS * t, taxiKts))
+  const stop = FLIP_STOP_S.map((t) => sample('vnas', t, FLIP_STOP_EAST_M))
+  const next = { ...sample('vnas', FLIP_NEXT_S, FLIP_STOP_EAST_M + BOUNDARY_STEP_M), ...RAMP_BURST }
+  const renamed = { ...next, receivedAt: renamedAt }
+  const swapped = { ...METADATA, aircraftType: SWAPPED_TYPE }
+  metadataFor.set(stop[stop.length - 1], swapped)
+  metadataFor.set(next, swapped)
+  const vatsim = FLIP_VATSIM_S.map((t) => sample('vatsim', t, FLIP_TAXI_MPS * t, taxiKts))
+  return runFeeds([...taxi, ...stop, next, renamed], vatsim, FLIP_RUN_END - T0)
+}
+const withoutRamp = await runRampStarts(FLIP_RUN_END + 1000)
+const rampStartsAt = withoutRamp.find((f) => f.heading >= FLIP_DRAWN_HEADING)?.now ?? Number.NaN
+const rampStarts = await runRampStarts(rampStartsAt)
+
+// VATSIM draws the aircraft 50 m on at another heading, then the last sample of its stop arrives, long after it was taken
+const LATE_STOP_RECEIVED_S = 103
+const lateStop = { ...sample('vnas', PARKED_S + 1), receivedAt: T0 + LATE_STOP_RECEIVED_S * 1000 }
+// A report between two 15 s ones, stored before display time reaches the one before it: no gap opens on the way to it
+const LATE_STOP_EXTRA_REPORT_S = 88
+const turnedVatsim = [...shortMoveVatsim, sample('vatsim', LATE_STOP_EXTRA_REPORT_S, SHORT_MOVE_M)]
+  .sort((a, b) => a.observedAt - b.observedAt)
+  .map((r) => ({ ...r, heading: RAMP_HEADING }))
+const parksOffVatsim = await runFeeds([...heldStop(), lateStop], turnedVatsim, (LATE_STOP_RECEIVED_S + 10) * 1000)
+
+// The same with VATSIM reporting the aircraft in place, which draws it from a report 200 ms later: less of a ramp is left
+const LATEST_ON_VATSIM_MS = LATEST_MS + 200
+const lateOnVatsim = await runLate({ vatsim: ramp.vatsim })
+const latestOnVatsim = await runLate({ lateMs: LATEST_ON_VATSIM_MS, vatsim: ramp.vatsim })
+const VATSIM_HEADING = 100
+// With no report after this the last one is over 15 s old when the sample arrives; one from the second before leaves its
+// own gap open, which the bracket takes over
+const VATSIM_LAST_REPORT_S = 70
+const turnedInPlace = ramp.vatsim.map((r) => ({ ...r, heading: VATSIM_HEADING }))
+const turnedLongAgo = turnedInPlace.filter((r) => r.observedAt < T0 + VATSIM_LAST_REPORT_S * 1000)
+const onTimeOffVatsim = await runLate({ lateMs: VNAS_RECEIVE_LAG_MS, vatsim: turnedLongAgo })
+const onTimeOffNewVatsim = await runLate({ lateMs: VNAS_RECEIVE_LAG_MS, vatsim: turnedInPlace })
+// VATSIM's last report in place comes under a second before the late sample, and display time is still on the way to it
+const NEW_REPORT_S = 78.6
+const reportedJustBefore = [
+  ...ramp.vatsim.filter((r) => r.observedAt < T0 + VATSIM_LAST_REPORT_S * 1000),
+  sample('vatsim', NEW_REPORT_S),
+]
+const lateOnNewVatsim = await runLate({ vatsim: reportedJustBefore })
+// Its last report is behind display time when vNAS resumes, so the aircraft is drawn from that report alone
+const MOVED_LAST_REPORT_S = 130
+const turnedMovedVatsim = movedVatsim
+  .filter((r) => r.observedAt < T0 + MOVED_LAST_REPORT_S * 1000)
+  .map((r) => ({ ...r, heading: VATSIM_HEADING }))
+const movedOnTurnedVatsim = await runFeeds([...movedStop, ...movedResumed], turnedMovedVatsim, movedEndMs)
+
+// A taxi whose samples turn and climb by another amount each second
+const TURNING_S = 20
+const TURNING_CHECK_FROM_S = 10
+const turningTaxi = Array.from({ length: TURNING_S + 1 }, (_, t) => {
+  const riseM = 0.1 * (t % 3)
+  const s = sample('vnas', t, knotsToMps(TAXI_KTS) * t, TAXI_KTS)
+  return { ...s, heading: 90 + 8 * t + (t % 2), altitude: s.altitude + riseM, heightAboveGround: REST_FT * FT + riseM }
+})
+const turning = await runFeeds(turningTaxi, [], TURNING_S * 1000)
+
+// Samples a little over a cadence apart, so the bracket after the stop ramps from a few ms past the stopped sample
+const ON_TIME_APART_MS = 1003
+const ON_TIME_MOVES = 5
+// Each a frame and a twelfth on from the last, so the samples fall elsewhere between frames and on other uneven frames
+const ON_TIME_OFFSETS = 12
+// A frame comes up to this long after its even time, so the ones around a sample are not a whole second apart
+const ON_TIME_FRAME_JITTER_MS = 14
+const unevenFrameAtMs = (f: number) => f * FRAME_MS + ON_TIME_FRAME_JITTER_MS * Math.abs(Math.sin(f * f))
+const HOVERING_TYPE = 'R22'
+const HOVERING_REST_FT = 3
+const HOVERING_CLIMB_FT = 9
+const PUSHBACK_M = 2
+const PUSHBACK_TURN_DEG = 5
+
+/** What an aircraft that leaves its stop does from one sample to the next. */
+interface OnTimeMove {
+  type: string
+  restFt: number
+  eastM: number
+  turnDeg: number
+  climbFt: number
+}
+
+/** The vNAS sample at scenario second `t` of an aircraft `moves` samples on from its stop. */
+function movedSample({ type, restFt, eastM, turnDeg, climbFt }: OnTimeMove, moves: number, t: number): AircraftObservation {
+  const heightM = (restFt + climbFt * moves) * FT
+  const s = sample('vnas', t, eastM * moves, moves > 0 ? eastM * MPS_TO_KT : 0)
+  const moved = { ...s, heading: 90 + turnDeg * moves, altitude: GROUND_M + heightM, heightAboveGround: heightM }
+  metadataFor.set(moved, { ...METADATA, aircraftType: type })
+  return moved
+}
+
+/** A stop and the samples after it, each received on time, and the frames drawn; `offsetMs` shifts samples against frames. */
+async function runOnTimeMove(move: OnTimeMove, offsetMs: number) {
+  const samples = Array.from({ length: PARKED_S + 1 + ON_TIME_MOVES }, (_, i) => {
+    const moves = Math.max(0, i - PARKED_S)
+    return movedSample(move, moves, (offsetMs + (i - moves) * 1000 + moves * ON_TIME_APART_MS) / 1000)
+  })
+  return { samples, frames: await runFeeds(samples, [], samples[samples.length - 1].receivedAt - T0 + 1000, undefined, unevenFrameAtMs) }
+}
+
+const pushback: OnTimeMove = { type: 'B77L', restFt: REST_FT, eastM: PUSHBACK_M, turnDeg: PUSHBACK_TURN_DEG, climbFt: 0 }
+const liftOff: OnTimeMove = { type: HOVERING_TYPE, restFt: HOVERING_REST_FT, eastM: 0, turnDeg: 0, climbFt: HOVERING_CLIMB_FT }
+const onTimeMoves: { name: string; move: OnTimeMove; runs: Awaited<ReturnType<typeof runOnTimeMove>>[] }[] = []
+for (const { name, move } of [
+  { name: 'pushback', move: pushback },
+  { name: 'helicopter lifting off', move: liftOff },
+]) {
+  const runs = []
+  for (let i = 0; i < ON_TIME_OFFSETS; i++) runs.push(await runOnTimeMove(move, i * FRAME_MS * (1 + 1 / ON_TIME_OFFSETS)))
+  onTimeMoves.push({ name, move, runs })
+}
+
+// vNAS names the first type again before the ramp, after the other one
+const TYPE_BACK_AFTER_RESUMED_MS = 150
+const typeBack = { ...ramp.next, receivedAt: ramp.next.receivedAt + TYPE_BACK_AFTER_RESUMED_MS }
+const typeChangeAndBack = await runFeeds([...ramp.vnas, typeChange, typeBack], ramp.vatsim, ramp.endMs)
+
+// The first type again once the ease to the later sample is nearly over, with VATSIM silent
+const LATE_TYPE_BACK_MS = TYPE_CHANGE_AFTER_RESUMED_MS + 900
+const lateTypeBack = { ...ramp.next, receivedAt: ramp.next.receivedAt + LATE_TYPE_BACK_MS }
+const typeBackNearEnd = await runFeeds([...ramp.vnas, typeChange, lateTypeBack], [], ramp.endMs)
+
+// VATSIM's altitude of the parked aircraft, over vNAS's own
+const VATSIM_HIGH_FT = 18
+const highVatsim = ramp.vatsim.map((r) => ({ ...r, altitude: r.altitude + VATSIM_HIGH_FT * FT }))
+const lateOffHighVatsim = await runLate({ vatsim: highVatsim })
+
+/** A parked helicopter whose altitude VATSIM reports high through a silence, and its next sample in place, on time. */
+async function runParkedHelicopter(): Promise<{ frames: Frame[]; next: AircraftObservation }> {
+  const heightM = HOVERING_REST_FT * FT
+  const atRest = (t: number) => ({ ...sample('vnas', t), altitude: GROUND_M + heightM, heightAboveGround: heightM })
+  const vnas = [...heldStop().map((_, t) => atRest(t)), atRest(PARKED_S + RAMP_SILENCE_S)]
+  const high = highVatsim.map((r) => ({ ...r, altitude: GROUND_M + heightM + VATSIM_HIGH_FT * FT }))
+  for (const s of [...vnas, ...high]) metadataFor.set(s, { ...METADATA, aircraftType: HOVERING_TYPE })
+  const next = vnas[vnas.length - 1]
+  return { frames: await runFeeds(vnas, high, next.receivedAt - T0 + 10_000), next }
+}
+const parkedHelicopter = await runParkedHelicopter()
+
+// Parked at the last still sample with most of a turn left, then a sample a cadence later that turns on
+const TURNS_ON_FROM = 180
+const TURNS_ON_TO = 210
+const turnsOnOnceParked = await runLate({
+  lateMs: LATEST_MS,
+  heading: TURNS_ON_FROM,
+  heightFt: PARKS_HEIGHT_FT,
+  stillAfterMs: PARKS_STILL_MS,
+  turnsOn: { afterMs: PARKS_AFTER_MS + VNAS_CADENCE_MS, receivedAfterMs: PARKS_AFTER_MS + 200, heading: TURNS_ON_TO },
+})
+
+// The same moves after a silence, the first sample already one move on from the stop, on as many shifts against the frames
+const RESUMED_MOVES = 4
+const RESUMED_PHASES = 4
+const FIRST_LATE_MS = 500
+const VATSIM_OFF_FT = 2
+const VATSIM_OFF_DEG = 1
+// How much faster than its samples an aircraft may be drawn, or this much over them where that is more
+const FOLLOWS_MAX_SHARE = 1.25
+const FOLLOWS_OVER_FT_PER_S = 0.5
+const FOLLOWS_OVER_DEG_PER_S = 1
+// A sample received 500 ms late leaves about 28% of its move open when display time reaches it, and closing that with the
+// next move takes 1.28 times the samples' rate
+const FOLLOWS_LATE_MAX_SHARE = 1.35
+const STANDS_MAX_MS = 200
+// Drawn under this share of the samples' rate, an aircraft stands still
+const STANDS_SHARE = 0.05
+
+/** What a silence before the moves was like: how far off VATSIM had the aircraft (silent without), and the first sample's lag. */
+interface ResumeCase {
+  vatsimOff?: { ft: number; deg: number }
+  firstLateMs: number
+}
+
+interface ResumedRun {
+  samples: AircraftObservation[]
+  frames: Frame[]
+}
+
+/** A stop, a silence of RAMP_SILENCE_S and the samples of a move after it, and the frames drawn. */
+async function runResumedMove(move: OnTimeMove, { vatsimOff, firstLateMs }: ResumeCase, offsetMs: number): Promise<ResumedRun> {
+  const stop = Array.from({ length: PARKED_S + 1 }, (_, t) => movedSample(move, 0, t))
+  const resumeS = PARKED_S + RAMP_SILENCE_S + offsetMs / 1000
+  const samples = Array.from({ length: RESUMED_MOVES }, (_, i) => movedSample(move, i + 1, resumeS + (i * ON_TIME_APART_MS) / 1000))
+  samples[0].receivedAt = samples[0].observedAt + firstLateMs
+  const parked = stop[PARKED_S]
+  const vatsim = vatsimOff
+    ? vatsimReports('inPlace', stop, resumeS * 1000).map((r) => {
+        const off = { ...r, altitude: parked.altitude + vatsimOff.ft * FT, heading: parked.heading + vatsimOff.deg }
+        metadataFor.set(off, { ...METADATA, aircraftType: move.type })
+        return off
+      })
+    : []
+  const endMs = samples[RESUMED_MOVES - 1].receivedAt - T0 + 2000
+  return { samples, frames: await runFeeds([...stop, ...samples], vatsim, endMs) }
+}
+
+const resumedMoves: { name: string; move: OnTimeMove; maxShare: number; runs: ResumedRun[] }[] = []
+for (const { name, move, resume, maxShare = FOLLOWS_MAX_SHARE } of [
+  {
+    name: 'helicopter VATSIM had 2 ft high',
+    move: liftOff,
+    resume: { vatsimOff: { ft: VATSIM_OFF_FT, deg: 0 }, firstLateMs: VNAS_RECEIVE_LAG_MS },
+  },
+  {
+    name: 'pushback VATSIM had a degree off',
+    move: pushback,
+    resume: { vatsimOff: { ft: 0, deg: VATSIM_OFF_DEG }, firstLateMs: VNAS_RECEIVE_LAG_MS },
+  },
+  {
+    name: 'helicopter whose first sample is late',
+    move: liftOff,
+    resume: { firstLateMs: FIRST_LATE_MS },
+    maxShare: FOLLOWS_LATE_MAX_SHARE,
+  },
+  {
+    name: 'pushback whose first sample is late',
+    move: pushback,
+    resume: { firstLateMs: FIRST_LATE_MS },
+    maxShare: FOLLOWS_LATE_MAX_SHARE,
+  },
+]) {
+  const runs = []
+  for (let i = 0; i < RESUMED_PHASES; i++) runs.push(await runResumedMove(move, resume, (i * FRAME_MS) / RESUMED_PHASES))
+  resumedMoves.push({ name, move, maxShare, runs })
+}
+
+// Parked again with most of a turn left, then a sample a minute later, within a cadence's turn of the drawn heading
+const WAITS_MINUTE_MS = 60_000
+const WAITS_FOR_AFTER_MS = PARKS_AFTER_MS + WAITS_MINUTE_MS
+const WAITS_RECEIVED_AFTER_MS = PARKS_AFTER_MS + 200
+const WAITS_TO = 125
+const waitsForLater = await runLate({
+  lateMs: LATEST_MS,
+  heading: TURNS_ON_FROM,
+  heightFt: PARKS_HEIGHT_FT,
+  stillAfterMs: PARKS_STILL_MS,
+  turnsOn: { afterMs: WAITS_FOR_AFTER_MS, receivedAfterMs: WAITS_RECEIVED_AFTER_MS, heading: WAITS_TO },
+  runAfterMs: WAITS_FOR_AFTER_MS + 5000,
+})
+
+// A parked helicopter's late sample, 11 ft up, and what happens this long into the ease to it
+const LATE_HOVER_FT = 14
+const LATE_HOVER_SILENCE_S = 3
+const INTO_EASE_MS = 300
+const LATE_HOVER_RUN_AFTER_MS = 5000
+// Received this late, display time reaches the sample before INTO_EASE_MS have passed
+const LATE_HOVER_PASSED_MS = 1100
+
+interface HoverRun {
+  /** From the last frame before the change on */
+  frames: Frame[]
+  next: AircraftObservation
+}
+
+/** The late sample of a parked helicopter: the stop's samples, that one, and what `change` does to them or the run. */
+function lateHover(lateMs: number): { stop: AircraftObservation[]; next: AircraftObservation } {
+  const hover: OnTimeMove = { ...liftOff, climbFt: LATE_HOVER_FT - HOVERING_REST_FT }
+  const stop = Array.from({ length: PARKED_S + 1 }, (_, t) => movedSample(hover, 0, t))
+  const next = movedSample(hover, 1, PARKED_S + LATE_HOVER_SILENCE_S)
+  next.receivedAt = next.observedAt + lateMs
+  return { stop, next }
+}
+
+/** Ends the aircraft's vNAS on a frame, VATSIM's pilot list holding a report of it 5 s older than `next`. */
+function dropVnas(next: AircraftObservation, now: number, store: RunStore, vatsimStore: RunVatsimStore): void {
+  const pilot: PilotData = {
+    cid: 1,
+    name: 'Test Pilot',
+    callsign: CS,
+    server: 'USA-WEST',
+    pilot_rating: 0,
+    latitude: LAT,
+    longitude: LON,
+    altitude: (GROUND_M + HOVERING_REST_FT * FT) / FT,
+    groundspeed: 0,
+    transponder: '1200',
+    heading: 90,
+    qnh_i_hg: 29.92,
+    qnh_mb: 1013,
+    flight_plan: null,
+    logon_time: '2026-01-01T00:00:00Z',
+    last_updated: '2026-01-01T00:00:00Z',
+  }
+  vi.useFakeTimers({ toFake: ['Date'], now })
+  try {
+    vatsimStore.setState({
+      allPilots: [pilot],
+      lastVatsimTimestamp: next.observedAt - 5000,
+      isPolling: true,
+      lastUpdate: new Date(now),
+    })
+    store.getState().dropSourceObservations('vnas', [CS])
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
+/** The late helicopter whose vNAS ends INTO_EASE_MS into the ease. */
+async function runHoverDropped(lateMs: number): Promise<HoverRun> {
+  const { stop, next } = lateHover(lateMs)
+  const dropAt = next.receivedAt + INTO_EASE_MS
+  let dropped = false
+  const endMs = next.receivedAt - T0 + LATE_HOVER_RUN_AFTER_MS
+  const frames = await runFeeds([...stop, next], [], endMs, (frame, _redraw, store, vatsimStore) => {
+    if (dropped || frame.now < dropAt) return
+    dropped = true
+    dropVnas(next, frame.now, store, vatsimStore)
+  })
+  return { frames: frames.slice(frames.findIndex((f) => f.now >= dropAt)), next }
+}
+const hoverDroppedPast = await runHoverDropped(LATE_HOVER_PASSED_MS)
+const hoverDroppedBefore = await runHoverDropped(LATE_MS)
+
+const NOT_HOVERING_TYPE = 'C172'
+
+/** The late helicopter that vNAS names a type that does not hover INTO_EASE_MS into the ease, then the samples of `then`. */
+async function runHoverRenamed(then: (next: AircraftObservation) => AircraftObservation[] = () => []): Promise<HoverRun> {
+  const { stop, next } = lateHover(LATE_HOVER_PASSED_MS)
+  const renamed = { ...next, receivedAt: next.receivedAt + INTO_EASE_MS }
+  metadataFor.set(renamed, { ...METADATA, aircraftType: NOT_HOVERING_TYPE })
+  const frames = await runFeeds([...stop, next, renamed, ...then(next)], [], next.receivedAt - T0 + LATE_HOVER_RUN_AFTER_MS)
+  return { frames: frames.slice(frames.findIndex((f) => f.now >= renamed.receivedAt) - 1), next }
+}
+const hoverRenamed = await runHoverRenamed()
+// Named the first type again while the ease from the change is open: parked at the late sample once more
+const hoverRenamedBack = await runHoverRenamed((next) => {
+  const back = { ...next, receivedAt: next.receivedAt + 2 * INTO_EASE_MS }
+  metadataFor.set(back, { ...METADATA, aircraftType: HOVERING_TYPE })
+  return [back]
+})
+
+/** The renamed helicopter with one more sample a cadence on, at `heightFt`, received while the ease from the change is open. */
+async function runHoverRenamedOn(heightFt: number): Promise<{ frames: Frame[]; later: AircraftObservation }> {
+  const later = { ...sample('vnas', PARKED_S + LATE_HOVER_SILENCE_S + 1), altitude: GROUND_M + heightFt * FT, heightAboveGround: heightFt * FT }
+  metadataFor.set(later, { ...METADATA, aircraftType: NOT_HOVERING_TYPE })
+  const { frames } = await runHoverRenamed((next) => {
+    later.receivedAt = next.receivedAt + INTO_EASE_MS + STILL_RECEIVED_APART_MS
+    return [later]
+  })
+  return { frames, later }
+}
+const RENAMED_ON_FT = [LATE_HOVER_FT, LATE_HOVER_FT + 2, LATE_HOVER_FT + 9]
+const hoversRenamedOn: { heightFt: number; frames: Frame[]; later: AircraftObservation }[] = []
+for (const heightFt of RENAMED_ON_FT) hoversRenamedOn.push({ heightFt, ...(await runHoverRenamedOn(heightFt)) })
+
+/** Checks that a value is never drawn faster than `fastest` (a second), and never stands still while its samples move. */
+function expectFollows(checked: Frame[], valueOf: (f: Frame) => number, ratePerS: number, fastest: number): void {
+  let standsMs = 0
+  let longestMs = 0
+  for (const [i, f] of checked.slice(1).entries()) {
+    const spanMs = f.now - checked[i].now
+    const drawnPerS = ((valueOf(f) - valueOf(checked[i])) * 1000) / spanMs
+    expect(drawnPerS, `rate at +${(f.now - checked[0].now).toFixed(0)} ms (a second)`).toBeLessThanOrEqual(fastest + 1e-6)
+    standsMs = drawnPerS < ratePerS * STANDS_SHARE ? standsMs + spanMs : 0
+    longestMs = Math.max(longestMs, standsMs)
+  }
+  expect(longestMs, 'longest stretch standing still (ms)').toBeLessThanOrEqual(STANDS_MAX_MS)
+}
+
+it.each(resumedMoves)('draws a $name after a silence no faster than its samples and without a halt', ({ move, maxShare, runs }) => {
+  for (const { samples, frames } of runs) {
+    const [first] = samples
+    const last = samples[RESUMED_MOVES - 1]
+    const checked = frames.filter(
+      (f) => f.now >= first.receivedAt && f.displayTime >= first.observedAt - VNAS_CADENCE_MS && f.displayTime <= last.observedAt,
+    )
+    expect(checked.length, 'frames checked').toBeGreaterThan(200)
+    const turnPerS = (move.turnDeg * 1000) / ON_TIME_APART_MS
+    const climbPerS = (move.climbFt * 1000) / ON_TIME_APART_MS
+    const fastestTurnPerS = Math.max(turnPerS * maxShare, turnPerS + FOLLOWS_OVER_DEG_PER_S)
+    const fastestClimbPerS = Math.max(climbPerS * maxShare, climbPerS + FOLLOWS_OVER_FT_PER_S)
+    if (turnPerS > 0) expectFollows(checked, (f) => f.heading, turnPerS, fastestTurnPerS)
+    if (climbPerS === 0) continue
+    expectFollows(checked, (f) => f.heightM / FT, climbPerS, fastestClimbPerS)
+    expectFollows(checked, (f) => f.altitudeM / FT, climbPerS, fastestClimbPerS)
+  }
+})
+
+it('waits with an open turn in a hold of a minute and closes it over the last cadence', () => {
+  const { next, eased } = waitsForLater
+  const laterAt = next.observedAt + WAITS_FOR_AFTER_MS
+  const arrived = eased.filter((f) => f.now >= next.receivedAt + WAITS_RECEIVED_AFTER_MS)
+  const held = arrived.filter((f) => f.displayTime <= laterAt - VNAS_CADENCE_MS)
+  expect(held.length, 'frames held').toBeGreaterThan(3000)
+  const heldHeading = held[0].heading
+  expect(heldHeading, 'heading held, short of the later sample\'s').toBeLessThan(WAITS_TO - 3)
+  for (const f of held) expect(f.heading, `heading held at +${(f.now - held[0].now).toFixed(0)} ms`).toBeCloseTo(heldHeading, 6)
+  const frameTurn = ((WAITS_TO - heldHeading) * FRAME_MS) / VNAS_CADENCE_MS
+  const halfway = eastAtDisplayTime(arrived, laterAt - VNAS_CADENCE_MS / 2, 'heading')
+  expect(Math.abs(halfway - (heldHeading + WAITS_TO) / 2), 'degrees off halfway').toBeLessThanOrEqual(frameTurn + 1e-6)
+  const end = arrived.find((f) => f.displayTime >= laterAt + FRAME_MS) as Frame
+  expect(end.heading, 'heading at the later sample').toBeCloseTo(WAITS_TO, 6)
+})
+
+it.each([
+  { name: 'once display time has passed the late sample', run: hoverDroppedPast },
+  { name: 'before display time reaches the late sample', run: hoverDroppedBefore },
+])('keeps a helicopter\'s height above ground with its altitude when vNAS ends in the ease, $name', ({ run }) => {
+  for (const f of run.frames) {
+    const at = `+${(f.now - run.frames[0].now).toFixed(0)} ms`
+    expect(Math.abs(f.heightM - f.altitudeM) / FT, `height above ground off the altitude ${at} (ft)`).toBeLessThanOrEqual(1e-6)
+  }
+})
+
+it('steps no height above ground when vNAS ends in the ease of a helicopter past its late sample', () => {
+  const { frames } = hoverDroppedPast
+  const frameClimbM = ((LATE_HOVER_FT - HOVERING_REST_FT) * FT * FRAME_MS) / EASE_MIN_MS
+  expect(frames[0].heightM / FT, 'height above ground at the drop, inside the ease (ft)').toBeLessThan(LATE_HOVER_FT - 3)
+  expect(largestStep(frames, 'heightM'), 'largest step of the height above ground (m)').toBeLessThanOrEqual(frameClimbM + 1e-6)
+})
+
+it.each(hoversRenamedOn)('steps no height above ground when a sample at $heightFt ft comes in the ease from a type change', (run) => {
+  const { heightFt, frames, later } = run
+  const at = frames.findIndex((f) => f.now >= later.receivedAt)
+  const checked = frames.slice(at - 1)
+  const [before, first] = checked
+  const spanMs = later.observedAt - first.displayTime
+  expect(spanMs, 'time from the first frame to the sample (ms)').toBeGreaterThan(EASE_MIN_MS / 2)
+  // The bracket climbs from the late sample, and what the drawn height is off it closes until display time is at its end
+  const bracketFtPerMs = (heightFt - LATE_HOVER_FT) / VNAS_CADENCE_MS
+  const offFt = heightFt - bracketFtPerMs * spanMs - before.heightM / FT
+  expect(offFt, 'height off the bracket (ft)').toBeGreaterThan(3)
+  for (const [i, f] of checked.slice(1).entries()) {
+    const stepFt = (f.heightM - checked[i].heightM) / FT
+    // The bracket moves with display time, which gains on host time while the delay falls; the gap closes on host time
+    const mostFt = (offFt * (f.now - checked[i].now)) / spanMs + bracketFtPerMs * (f.displayTime - checked[i].displayTime)
+    expect(stepFt, `step at +${(f.now - first.now).toFixed(0)} ms (ft)`).toBeLessThanOrEqual(mostFt + 1e-6)
+  }
+  const last = checked[checked.length - 1]
+  expect(last.heightM / FT, 'height above ground in the end (ft)').toBeCloseTo(heightFt, 6)
+})
+
+it.each([
+  { name: 'a type that does not hover', run: hoverRenamed },
+  { name: 'such a type and then the first again', run: hoverRenamedBack },
+])('steps no height above ground when vNAS names $name in the ease to a late sample', ({ run }) => {
+  const { frames, next } = run
+  const frameClimbM = ((LATE_HOVER_FT - HOVERING_REST_FT) * FT * FRAME_MS) / EASE_MIN_MS
+  expect(frames[0].displayTime, 'display time at the change, past the late sample').toBeGreaterThan(next.observedAt)
+  expect(frames[0].heightM / FT, 'height above ground at the change, inside the ease (ft)').toBeLessThan(LATE_HOVER_FT - 3)
+  expect(largestStep(frames, 'heightM'), 'largest step of the height above ground (m)').toBeLessThanOrEqual(frameClimbM + 1e-6)
+  expect(largestStep(frames, 'altitudeM'), 'largest step of the altitude (m)').toBeLessThanOrEqual(frameClimbM + 1e-6)
+  const last = frames[frames.length - 1]
+  expect(last.heightM / FT, 'height above ground in the end (ft)').toBeCloseTo(LATE_HOVER_FT, 6)
+})
+
+it.each(onTimeMoves)('draws a $name on its brackets\' own heading and height when its samples come on time', ({ move, runs }) => {
+  let startsInRamp = 0
+  for (const { samples, frames } of runs) {
+    const stopped = samples[PARKED_S]
+    const checked = frames.filter((f) => f.displayTime > stopped.observedAt && f.displayTime < samples[samples.length - 1].observedAt)
+    expect(checked.length, 'frames checked').toBeGreaterThan(200)
+    if (checked[0].displayTime > samples[PARKED_S + 1].observedAt - VNAS_CADENCE_MS) startsInRamp++
+    for (const f of checked) {
+      const after = samples.findIndex((s) => s.observedAt > f.displayTime)
+      const moves = after - 1 - PARKED_S + (f.displayTime - samples[after - 1].observedAt) / ON_TIME_APART_MS
+      const at = `+${(f.displayTime - stopped.observedAt).toFixed(0)} ms`
+      const frameShare = FRAME_MS / ON_TIME_APART_MS
+      const offDeg = Math.abs(f.heading - (90 + move.turnDeg * moves))
+      expect(offDeg, `degrees off the samples ${at}`).toBeLessThanOrEqual(move.turnDeg * frameShare + 1e-6)
+      const offFt = Math.abs(f.heightM / FT - (move.restFt + move.climbFt * moves))
+      expect(offFt, `height off the samples ${at} (ft)`).toBeLessThanOrEqual(move.climbFt * frameShare + 1e-6)
+    }
+  }
+  expect(startsInRamp, 'frame offsets whose first frame lands in the ramp').toBeGreaterThanOrEqual(3)
+})
+
+it.each([
+  { name: 'another type', frames: typeChangeInHold },
+  { name: 'another type and then the first again', frames: typeChangeAndBack },
+])('steps nothing when vNAS names $name before the ramp, VATSIM reporting in place', ({ frames }) => {
+  const checked = frames.slice(frames.findIndex((f) => f.now >= typeChange.receivedAt) - 1)
+  const frameClimbM = ((RAMP_BURST_FT - REST_FT) * FT * FRAME_MS) / EASE_MIN_MS
+  expect(largestStep(checked, 'heightM'), 'largest step of the height above ground (m)').toBeLessThanOrEqual(frameClimbM + 1e-6)
+  expect(largestStep(checked, 'altitudeM'), 'largest step of the altitude (m)').toBeLessThanOrEqual(frameClimbM + 1e-6)
+  expect(fastestTurn(checked), 'fastest turn (degrees a second)').toBeLessThanOrEqual(EASE_TURN_DEG_PER_S + 1e-6)
+  const last = checked[checked.length - 1]
+  expect(last.heading, 'heading in the end').toBeCloseTo(RAMP_HEADING, 6)
+  expect(last.heightM, 'height above ground in the end').toBeCloseTo(RAMP_BURST_FT * FT, 6)
+})
+
+it('closes what is left of the height over a second when the first type is named again near the end of the ease', () => {
+  const at = typeBackNearEnd.findIndex((f) => f.now >= lateTypeBack.receivedAt)
+  const before = typeBackNearEnd[at - 1]
+  const leftM = RAMP_BURST_FT * FT - before.heightM
+  expect(leftM, 'height left at the change (m)').toBeGreaterThan(0.1)
+  const step = largestStep(typeBackNearEnd.slice(at - 1), 'heightM')
+  expect(step, 'largest step of the height above ground after it (m)').toBeLessThanOrEqual((leftM * FRAME_MS) / EASE_MIN_MS + 1e-6)
+})
+
+it('keeps a parked helicopter at its height above ground when VATSIM had its altitude 18 ft high and vNAS resumes', () => {
+  const { frames, next } = parkedHelicopter
+  const silent = frames.filter((f) => f.now < next.receivedAt).pop() as Frame
+  const highM = (HOVERING_REST_FT + VATSIM_HIGH_FT) * FT
+  expect(silent.altitudeM, 'altitude VATSIM drew over the ground (m)').toBeCloseTo(highM, 6)
+  for (const f of frames.filter((f) => f.displayTime > T0 + PARKED_S * 1000)) {
+    const at = `+${((f.now - T0) / 1000).toFixed(2)} s`
+    expect(Math.abs(f.heightM / FT - HOVERING_REST_FT), `ft off its height ${at}`).toBeLessThanOrEqual(0.1)
+  }
+})
+
+it('eases the height above ground from the parked one to a late sample when VATSIM had the altitude 18 ft high', () => {
+  const { before, eased } = lateOffHighVatsim
+  const restM = REST_FT * FT
+  const climbM = (RAMP_BURST_FT - REST_FT) * FT
+  const frameClimbM = (climbM * FRAME_MS) / EASE_MIN_MS
+  expect(before.altitudeM, 'altitude on VATSIM over the ground (m)').toBeCloseTo(restM + VATSIM_HIGH_FT * FT, 6)
+  expect(eased[0].heightM, 'height above ground of the first frame (m)').toBeCloseTo(restM, 6)
+  expect(largestStep(eased, 'heightM'), 'largest step of the height above ground (m)').toBeLessThanOrEqual(frameClimbM + 1e-6)
+  expect(largestStep([before, ...eased], 'altitudeM'), 'largest step of the altitude (m)').toBeLessThanOrEqual(frameClimbM + 1e-6)
+})
+
+it('turns on within the limit to a sample that comes while the turn goes on at the parked one', () => {
+  const { next, before, eased } = turnsOnOnceParked
+  const turnedAt = next.receivedAt + PARKS_AFTER_MS + 200
+  const parked = eased.filter((f) => f.now < turnedAt).pop() as Frame
+  expect(parked.displayTime, 'display time before the last sample came').toBeGreaterThan(next.observedAt + PARKS_AFTER_MS)
+  expect(parked.isExtrapolating, 'extrapolated before the last sample came').toBe(false)
+  expect(parked.heading, 'heading before the last sample came').toBeLessThan(TURNS_ON_FROM - 45)
+  expect(fastestTurn([before, ...eased]), 'fastest turn (degrees a second)').toBeLessThanOrEqual(EASE_TURN_DEG_PER_S + 1e-6)
+  expect(eased[eased.length - 1].heading, 'heading in the end').toBeCloseTo(TURNS_ON_TO, 6)
+})
+
+it('eases heading and height from VATSIM\'s report in place to a sample received inside its ramp', () => {
+  expect(lateOnVatsim.before.heightM, 'height above ground on VATSIM').toBeNaN()
+  expectEased(lateOnVatsim, 2500, EASE_MIN_MS)
+})
+
+it('eases them the same way from VATSIM\'s report when less than a frame of the ramp is left', () => {
+  const { next, before, eased } = latestOnVatsim
+  expect(before.heightM, 'height above ground on VATSIM').toBeNaN()
+  expect(next.observedAt - eased[0].displayTime, 'ms of the ramp left at the first frame').toBeLessThanOrEqual(FRAME_MS)
+  expectEased(latestOnVatsim, 2500, EASE_MIN_MS)
+})
+
+it('eases them the same way when VATSIM\'s report came within the last second', () => {
+  const { next, before } = lateOnNewVatsim
+  const report = reportedJustBefore[reportedJustBefore.length - 1]
+  expect(next.receivedAt - report.receivedAt, 'ms from the report to the sample').toBeLessThan(1000)
+  expect(before.displayTime, 'display time before the sample, on the way to the report').toBeLessThan(report.observedAt)
+  expect(before.heightM, 'height above ground on VATSIM').toBeNaN()
+  expectEased(lateOnNewVatsim, 2500, EASE_MIN_MS)
+})
+
+it.each([
+  { name: 'over 15 s old', run: onTimeOffVatsim },
+  { name: 'from the second before', run: onTimeOffNewVatsim },
+])('holds the heading VATSIM drew in place until the ramp starts, then turns on to the later sample, its report $name', ({ run }) => {
+  const { next, before, eased } = run
+  expect(before.heading, 'heading on VATSIM').toBeCloseTo(VATSIM_HEADING, 6)
+  const held = eased.filter((f) => f.displayTime <= next.observedAt - VNAS_CADENCE_MS)
+  expect(held.length, 'frames held before the ramp').toBeGreaterThan(5)
+  for (const f of held) expect(f.heading, 'heading held').toBeCloseTo(VATSIM_HEADING, 6)
+  expect(Math.min(...eased.map((f) => f.heading)), 'the least heading').toBeGreaterThanOrEqual(VATSIM_HEADING - 1e-6)
+  expect(fastestTurn([before, ...eased]), 'fastest turn (degrees a second)').toBeLessThanOrEqual(EASE_TURN_DEG_PER_S + 1e-6)
+  expect(eased[eased.length - 1].heading, 'heading in the end').toBeCloseTo(RAMP_HEADING, 6)
+})
+
+it('steps no heading in the first frame of a bracket over 150 m from where VATSIM drew it, heading 10 degrees off the stop', () => {
+  const from = movedOnTurnedVatsim.findIndex((f) => f.now >= movedResumed[0].receivedAt)
+  const [before, first] = movedOnTurnedVatsim.slice(from - 1)
+  expect(MOVED_RESUME_EAST_M - before.eastM, 'metres to the later sample').toBeGreaterThan(EASE_MAX_DISTANCE_M)
+  expect(before.heading, 'heading on VATSIM').toBeCloseTo(VATSIM_HEADING, 6)
+  expect(first.heading, 'heading of the first frame').toBeCloseTo(before.heading, 6)
+})
+
+it('draws a turning taxi on its brackets\' own heading and height', () => {
+  const checked = turning.filter((f) => f.displayTime >= T0 + TURNING_CHECK_FROM_S * 1000)
+  expect(checked.length, 'frames checked').toBeGreaterThan(300)
+  for (const f of checked) {
+    const after = turningTaxi.find((s) => s.observedAt > f.displayTime) as AircraftObservation
+    const before = turningTaxi[turningTaxi.indexOf(after as (typeof turningTaxi)[number]) - 1]
+    const t = (f.displayTime - before.observedAt) / (after.observedAt - before.observedAt)
+    const heightM = before.heightAboveGround + t * ((after.heightAboveGround ?? 0) - before.heightAboveGround)
+    expect(f.heading, 'heading').toBeCloseTo(before.heading + t * (after.heading - before.heading), 6)
+    expect(f.heightM, 'height above ground').toBeCloseTo(heightM, 6)
+  }
+})
+
+it('eases heading and height from the parked ones to a sample received inside its ramp', () => {
+  expectEased(lateRun, 2500, EASE_MIN_MS)
+})
+
+it('eases heading and height the same way when a hundredth of the ramp is left, the position arriving with it', () => {
+  expectEased(latestRun, 2500, EASE_MIN_MS)
+  const { next, eased } = latestRun
+  expect(next.observedAt - eased[0].displayTime, 'ms of the ramp left at the first frame').toBeLessThanOrEqual(FRAME_MS)
+  const arrived = eased.find((f) => f.displayTime >= next.observedAt) as Frame
+  expect(Math.abs(arrived.eastM - RAMP_STEP_M), 'metres off the late sample at its display time').toBeLessThanOrEqual(HELD_TOLERANCE_M)
+})
+
+it.each(lateHeadings)('turns to a late sample at $heading degrees over $turnMs ms', (run) => {
+  expectEased(run, run.turnMs, EASE_MIN_MS)
+})
+
+it('goes on with the ease through the brackets to more samples and once parked there', () => {
+  expectEased(lateParks, 2500, EASE_MIN_MS, PARKS_TAKEOVERS)
+  const parked = lateParks.eased.find((f) => f.displayTime >= lateParks.next.observedAt + PARKS_AFTER_MS) as Frame
+  expect(parked.now - lateParks.eased[0].now, 'ms into the ease when it parks').toBeLessThan(2500)
+  expect(parked.isExtrapolating, 'extrapolated once parked').toBe(false)
+})
+
+it('climbs 99 ft to a late sample at 4,000 ft/min', () => {
+  expectEased(lateHigh, 2500, (99 * FT * 1000) / EASE_CLIMB_MPS)
+})
+
+it('draws a late sample 101 ft up at its height at once, the heading still eased', () => {
+  const { next, before, eased } = lateTooHigh
+  const heightM = next.heightAboveGround ?? Number.NaN
+  for (const f of eased) {
+    expect(f.heightM, 'height above ground').toBeCloseTo(heightM, 6)
+    expect(f.altitudeM, 'altitude over the ground').toBeCloseTo(heightM, 6)
+  }
+  expect(eased[0].heading, 'heading of the first frame').toBeCloseTo(90, 6)
+  expect(fastestTurn([before, ...eased]), 'fastest turn (degrees a second)').toBeLessThanOrEqual(EASE_TURN_DEG_PER_S + 1e-6)
+})
+
+it('eases to a late sample 149 m away', () => {
+  expectEased(lateNear, 2500, EASE_MIN_MS)
+})
+
+it('draws the bracket\'s own heading and height at once for a late sample 151 m away', () => {
+  const inBracket = lateFar.eased.filter((f) => f.displayTime <= lateFar.next.observedAt)
+  expect(inBracket.length, 'frames in the ramp').toBeGreaterThan(10)
+  for (const f of inBracket) expectOwnValues(f, lateFar.next)
+})
+
+// A climb of the late sample's height over the last cadence, and the most a frame may report
+const RAMP_CLIMB_FPM = (RAMP_BURST_FT - REST_FT) * 60
+const RAMP_MAX_FPM = 700
+// Low enough to park without a resting height, and reported too fast to teach the aircraft one
+const UNLEARNED_FT = 2
+const UNLEARNED_KTS = 10
+
+const unlearnedStop = heldStop().map((s) => ({
+  ...s,
+  heightAboveGround: UNLEARNED_FT * FT,
+  groundspeed: UNLEARNED_KTS,
+}))
+const unlearnedHold = await runFeeds([...unlearnedStop, ramp.next], [], ramp.endMs)
+
+it('reports the climb of a ramp over a whole cadence however late its sample is received', () => {
+  const rates = latestRun.eased.map((f) => Math.abs(f.verticalRate ?? 0))
+  expect(Math.max(...rates), 'fastest vertical rate, received late (fpm)').toBeLessThanOrEqual(RAMP_MAX_FPM)
+  const moving = parkedRamp.filter((f) => f.eastM > 1 && f.displayTime < ramp.next.observedAt)
+  expect(moving.length, 'moving frames of the ramp received on time').toBeGreaterThan(10)
+  for (const f of moving) expect(f.verticalRate, 'vertical rate, received on time (fpm)').toBeCloseTo(RAMP_CLIMB_FPM, 3)
+})
+
+it('moves to a sample received inside its ramp from the parked spot over the rest of the ramp', () => {
+  const { next, eased } = lateRun
+  const start = eased[0].displayTime
+  const inRamp = eased.filter((f) => f.displayTime <= next.observedAt)
+  expect(inRamp.length, 'frames in the ramp').toBeGreaterThan(10)
+  for (const f of inRamp) {
+    const expected = (RAMP_STEP_M * (f.displayTime - start)) / (next.observedAt - start)
+    expect(Math.abs(f.eastM - expected), 'metres off the way from the parked spot').toBeLessThanOrEqual(HELD_TOLERANCE_M)
+  }
+})
+
+it('settles an aircraft without a resting height of its own from its parked samples while its bracket is held', () => {
+  const held = unlearnedHold.filter((f) => f.now >= ramp.next.receivedAt && f.displayTime < ramp.next.observedAt - VNAS_CADENCE_MS)
+  expect(held.length, 'frames held').toBeGreaterThan(5)
+  for (const f of held) {
+    expect(f.groundspeed, 'groundspeed while held').toBe(0)
+    expect(f.lastTwoHeights, 'heights read while held').toEqual({
+      newest: UNLEARNED_FT * FT,
+      previous: UNLEARNED_FT * FT,
+    })
+  }
+})
+
+it('holds the drawn position when a bracket starts to ramp, then moves on to the later sample', () => {
+  const nextAt = T0 + FLIP_NEXT_S * 1000
+  const from = rampStarts.findIndex((f) => f.now >= rampStartsAt)
+  const before = rampStarts[from - 1]
+  for (const f of rampStarts.slice(from).filter((f) => f.displayTime <= nextAt - VNAS_CADENCE_MS)) {
+    expect(Math.abs(f.eastM - before.eastM), 'metres from the spot drawn at the change').toBeLessThanOrEqual(HELD_TOLERANCE_M)
+  }
+  const arrived = rampStarts.find((f) => f.displayTime >= nextAt) as Frame
+  const nextEastM = FLIP_STOP_EAST_M + BOUNDARY_STEP_M
+  expect(Math.abs(arrived.eastM - nextEastM), 'metres off the later sample').toBeLessThanOrEqual(HELD_TOLERANCE_M)
+})
+
+it('steps neither heading nor height when vNAS names another type before the ramp', () => {
+  const from = parkedTypeChange.findIndex((f) => f.now >= typeChange.receivedAt)
+  const frames = parkedTypeChange.slice(from - 1)
+  const climbM = (RAMP_BURST_FT - REST_FT) * FT
+  expect(fastestTurn(frames), 'fastest turn (degrees a second)').toBeLessThanOrEqual(EASE_TURN_DEG_PER_S + 1e-6)
+  for (const key of ['heightM', 'altitudeM'] as const) {
+    expect(largestStep(frames, key), `largest step of ${key} (m)`).toBeLessThanOrEqual((climbM * FRAME_MS) / EASE_MIN_MS + 1e-6)
+    expect(frames[frames.length - 1][key], `${key} in the end`).toBeCloseTo(RAMP_BURST_FT * FT, 6)
+  }
+  expect(frames[frames.length - 1].heading, 'heading in the end').toBeCloseTo(RAMP_HEADING, 6)
+})
+
+it('holds the drawn heading and height when a bracket starts to ramp, then goes on to the later sample', () => {
+  const rampFrom = T0 + FLIP_NEXT_S * 1000 - VNAS_CADENCE_MS
+  const from = rampStarts.findIndex((f) => f.now >= rampStartsAt)
+  const drawn = withoutRamp.find((f) => f.now >= rampStartsAt) as Frame
+  expect(drawn.displayTime, 'display time of the change, before the ramp').toBeLessThan(rampFrom - FRAME_MS)
+  const before = rampStarts[from - 1]
+  const held = rampStarts.slice(from).filter((f) => f.displayTime <= rampFrom)
+  expect(held.length, 'frames held before the ramp').toBeGreaterThan(10)
+  for (const f of held) {
+    expect(f.heading, 'heading held').toBeCloseTo(before.heading, 6)
+    expect(f.altitudeM, 'altitude held').toBeCloseTo(before.altitudeM, 6)
+    expect(f.heightM, 'height above ground held').toBeCloseTo(before.heightM, 6)
+  }
+  const frames = rampStarts.slice(from - 1)
+  expect(Math.min(...frames.map((f) => f.heading)), 'the least heading').toBeGreaterThanOrEqual(before.heading - 1e-6)
+  expect(fastestTurn(frames), 'fastest turn (degrees a second)').toBeLessThanOrEqual(EASE_TURN_DEG_PER_S + 1e-6)
+  const last = frames[frames.length - 1]
+  expect(last.heading, 'heading in the end').toBeCloseTo(RAMP_HEADING, 6)
+  expect(last.heightM, 'height above ground in the end').toBeCloseTo(RAMP_BURST_FT * FT, 6)
+})
+
+it('turns an aircraft VATSIM drew between two reports to the stopped sample it parks at', () => {
+  const from = parksOffVatsim.findIndex((f) => f.now >= lateStop.receivedAt)
+  const before = parksOffVatsim[from - 1]
+  const eased = parksOffVatsim.slice(from)
+  expect(before.isExtrapolating, 'extrapolated from a report').toBe(false)
+  expect(before.heading, 'heading VATSIM drew').toBeCloseTo(RAMP_HEADING, 6)
+  expect(eased[0].isExtrapolating, 'extrapolated once parked').toBe(false)
+  for (const f of eased) {
+    const elapsedMs = f.now - eased[0].now
+    const expected = RAMP_HEADING - (RAMP_HEADING - 90) * Math.min(1, elapsedMs / 2500)
+    expect(Math.abs(f.heading - expected), `degrees off the turn +${elapsedMs.toFixed(0)} ms`).toBeLessThanOrEqual(0.2 + 1e-6)
+  }
+})
+
+it('draws the reports\' own heading and height at once when the frame loop jumps 20 s inside the ease', () => {
+  if (!jumpedInBracket) throw new Error('no frame after the jump in the bracket')
+  expect(jumpedInBracket.heading, 'heading in the middle of the bracket').toBeGreaterThan(100)
+  expectOwnValues(jumpedInBracket, ramp.next, RAMP_SILENCE_S * 1000)
+})
+
+it('never turns or climbs back when display time steps back below the ramp inside the ease', () => {
+  const { next, eased } = lateSteppedBack
+  expect(eased.some((f, i) => i > 0 && f.displayTime < eased[i - 1].displayTime - DISPLAY_STEP_BACK_MS / 2), 'display time stepped back').toBe(true)
+  expect(eased.some((f) => f.displayTime < next.observedAt - VNAS_CADENCE_MS), 'a frame below the ramp').toBe(true)
+  expectEased(lateSteppedBack, 2500, EASE_MIN_MS)
+})
+
+it('goes on with the ease when the samples it is anchored to are pruned', () => {
+  expectEased(latePruned, 2500, EASE_MIN_MS)
+})
 
 /** Each frame from the last one before `resumedAt` on that is drawn closer to the stopped spot than the frame before. */
 function framesPulledBack(frames: Frame[], resumedAt: number): string[] {

@@ -55,6 +55,7 @@ import {
   MAX_OBSERVATIONS_PER_AIRCRAFT,
   MIN_OBSERVATION_INTERVAL,
   PRUNE_INTERVAL,
+  RAISED_REST_MAX_HEIGHT_METERS,
   RAISED_REST_SPAN_MS,
   REPEAT_DELIVERY_MAX_MS,
   REPORT_EASE_MIN_MS,
@@ -79,14 +80,18 @@ import {
   type HoldGap,
   hasHeightPart,
   headingClosingGap,
+  heightAboveGroundClosingGap,
   heightClosingGap,
   isGapClosed,
   isPositionClosed,
+  openLaterGap,
   openPartGap,
   openReportGap,
   type PartTimes,
+  type PoseAboveGround,
   positionClosingGap,
   timesLeft,
+  withHeightAboveGround,
   withHeightRedrawn,
 } from '@/utils/aircraft/reportEase'
 import {
@@ -119,7 +124,7 @@ import { mergeAircraftMetadata } from '../types/aircraft-timeline'
 import type { SerializedTimeline } from '../types/diagnostic'
 import type { VatsimSnapshot } from '../types/replay'
 import { calculateBearing } from '../utils/aircraft/geoMath'
-import { calculateDistanceNM } from '../utils/geoMath'
+import { angleDifference, calculateDistanceNM } from '../utils/geoMath'
 import { notifyAircraftRemoved } from './aircraftRemovalListeners'
 import { useReplayStore } from './replayStore'
 import { useSettingsStore } from './settingsStore'
@@ -851,7 +856,8 @@ function reconciliationFraction(
 /**
  * Groundspeed and vertical rate drawn across a bracket at fraction `t`. While held at the earlier sample, both 0, as
  * the PARKED hold reports. The vertical rate prefers the samples' own (lerped when both carry one); without them it is
- * the altitude change over `spanMs`, the time the drawn aircraft takes to cover it.
+ * the altitude change over `spanMs`: the bracket's interval, or one cadence for a bracket held until its last, however
+ * late its sample was received.
  */
 function bracketRates(
   before: AircraftObservation,
@@ -1764,6 +1770,7 @@ function updateDynamicDelayState(
     lastAnchorOffsetMs: existingState.lastAnchorOffsetMs,
     lastDisplayTime: existingState.lastDisplayTime,
     lastDrawnPosition: existingState.lastDrawnPosition,
+    lastDrawnHeightM: existingState.lastDrawnHeightM,
   }
 }
 
@@ -1809,6 +1816,13 @@ function withoutSource(
   }
 }
 
+/** Where and when the last live frame drew an aircraft, from its delay state. */
+interface LastDrawnFrame {
+  displayTime: number | undefined
+  position: PriorFrameState['lastRenderedPos']
+  heightAboveGround: number | undefined
+}
+
 /**
  * The point a source drop holds an aircraft at (`DropHold`), when its VATSIM pilot record (the seed) is older by
  * observed time than that point: the dropped source's newest sample, and for an aircraft the last frame drew past it,
@@ -1821,7 +1835,7 @@ function dropHoldPoint(
   timeline: AircraftTimeline,
   source: AircraftDataSource,
   vatsimEntry: VatsimTimelineEntry | undefined,
-  lastFrame: { displayTime: number | undefined; position: PriorFrameState['lastRenderedPos'] },
+  lastFrame: LastDrawnFrame,
 ): AircraftObservation | null {
   if (!vatsimEntry) return null
   const newestDropped = lastObservationOfSource(timeline.observations, source)
@@ -1832,16 +1846,14 @@ function dropHoldPoint(
 
 /**
  * The instant a drop holds an aircraft at: the dropped source's newest sample, or for an aircraft the last frame drew
- * past it, that sample at the frame's display time and position.
+ * past it, that sample at the frame's display time and position, and at the height above ground it drew, if any.
  */
-function drawnHoldPoint(
-  newestDropped: AircraftObservation,
-  lastFrame: { displayTime: number | undefined; position: PriorFrameState['lastRenderedPos'] },
-): AircraftObservation {
+function drawnHoldPoint(newestDropped: AircraftObservation, lastFrame: LastDrawnFrame): AircraftObservation {
   const { displayTime, position } = lastFrame
   if (displayTime === undefined || !position || displayTime <= newestDropped.observedAt) return newestDropped
   const { latitude, longitude, altitude } = position
-  return { ...newestDropped, latitude, longitude, altitude, observedAt: displayTime }
+  const heightAboveGround = lastFrame.heightAboveGround ?? newestDropped.heightAboveGround
+  return { ...newestDropped, latitude, longitude, altitude, heightAboveGround, observedAt: displayTime }
 }
 
 /**
@@ -2166,8 +2178,9 @@ type ReconciliationState = {
   startDisplayTime: number // displayTime when we started
   anchorObservedAt: number // Anchor (oldest obs) when this reconciliation was created
   // How far off its report the aircraft is still drawn, while that closes (`reportReconciliation`); on the way to the
-  // target, how far its heading, and its height where the gap has that part, are off the bracket's (`openedBracketGap`);
-  // on the way to a drop hold's point, how far its height is off the point's (`heldHeightGap`)
+  // target, how far its heading, and its height where the gap has that part, are off the bracket's, or off the target's
+  // own (`openedBracketGap`, `HoldGap.toLater`); on the way to a drop hold's point, how far its height is off the
+  // point's, with the height above ground of a gap it took over (`heldHeightGap`)
   holdGap?: HoldGap
   gapBefore?: AircraftObservation // The earlier sample of the bracket whose own height and heading `holdGap` is off
   ramps: boolean // Started on a bracket held until its last cadence (`bracketFraction`)
@@ -2295,6 +2308,14 @@ function drawnInFrameBefore(
 }
 
 /**
+ * The pose the last live frame drew with its height above ground, or, when that frame had none, the height above ground of
+ * `sample`: the one the aircraft stands at.
+ */
+function aboveGround(drawn: DrawnPose, frame: ReportFrame, sample: AircraftObservation): PoseAboveGround {
+  return { ...drawn, heightAboveGround: frame.liveState?.lastDrawnHeightM ?? sample.heightAboveGround }
+}
+
+/**
  * Whether the last frame drew the aircraft from this report, or headed for it, and it waits there now as it did then. An
  * aircraft that reaches the report it headed for starts no new gap: a heading gap open on that way goes on closing.
  */
@@ -2313,6 +2334,15 @@ function openGapOf(last: ReconciliationState | undefined, now: number): HoldGap 
 }
 
 /**
+ * The pose the last live frame drew, with its height above ground where the gap it was closing had a part for that: a gap
+ * that takes over from it closes that height with its own (`withHeightAboveGround`).
+ */
+function takenOverPose(drawn: DrawnPose, frame: ReportFrame, last: ReconciliationState | undefined): PoseAboveGround {
+  if (openGapOf(last, frame.now)?.heightAboveGround === undefined) return drawn
+  return { ...drawn, heightAboveGround: frame.liveState?.lastDrawnHeightM }
+}
+
+/**
  * The gap a frame starts closing: none on a frame that does not follow a live one, on the report the last frame drew from
  * or headed for, or when the gap is too long to close; a drop hold's expiry, and any gap opened while its release is still
  * open, always closes (`openReportGap`).
@@ -2328,7 +2358,10 @@ function newReportGap(
   if (!drawn || (isSameReport(prior.reconciliation, report, motion) && !frame.holdExpired)) return undefined
   const release = opensInRelease(prior.reconciliation, frame)
   const reportMotion = { trackDeg: report.groundTrack ?? report.heading, speedKts: report.groundspeed }
-  return openReportGap(drawn, { ...target, heading: frame.heading }, reportMotion, frame.now, release)
+  const reportPose = { ...target, heading: frame.heading, heightAboveGround: report.heightAboveGround }
+  const gap = openReportGap(drawn, reportPose, reportMotion, frame.now, release)
+  if (!gap) return undefined
+  return withHeightAboveGround(gap, takenOverPose(drawn, frame, prior.reconciliation), reportPose, gap.durationMs)
 }
 
 /** The gap the last frame was closing toward this report, while any of it is left and the frame follows that one. */
@@ -2471,25 +2504,162 @@ function heightInBracket({ before, after, t, altitudeBlend }: BracketPlace): num
   return lerpBlended(before.altitude, after.altitude, t, altitudeBlend)
 }
 
-/**
- * The gap the last frame leaves a new bracket to carry on with the time it has left: one still open, but not one of an
- * aircraft extrapolated from its report, which opens anew. A parked aircraft's is carried on.
- */
-function carriedGap(last: ReconciliationState, now: number): HoldGap | undefined {
-  return !last.report || last.report.held ? openGapOf(last, now) : undefined
+/** The height and heading the bracket itself gives at its place between the samples. */
+function ownInBracket(place: BracketPlace): HeightAndHeading {
+  return {
+    altitude: heightInBracket(place),
+    heading: lerpHeading(place.before.heading, place.after.heading, place.t),
+  }
 }
 
 /**
- * The gap a bracket opens when its reconciliation starts. After a frame that drew the aircraft from one report alone, the
- * heading closes over REPORT_EASE_MIN_MS and the height by the later sample, or longer by their limits; a gap open in the
- * bracket before is carried on. A live seek, or a height gap too high to close (`withHeightRedrawn`), draws the bracket's
- * own height at once. Else none.
+ * The gap the last frame leaves a new bracket to carry on with the time it has left: one still open, but not one of an
+ * aircraft extrapolated from its report, which opens anew unless it closes on a later sample (`HoldGap.toLater`). A
+ * parked aircraft's is carried on.
  */
-function openedBracketGap(place: BracketPlace, frame: ReportFrame, prior: PriorFrameState): HoldGap | undefined {
+function carriedGap(last: ReconciliationState | undefined, now: number): HoldGap | undefined {
+  const open = openGapOf(last, now)
+  return open?.toLater || !last?.report || last.report.held ? open : undefined
+}
+
+/** The least time each part of a new gap to a later sample takes: as long as the ramp of a bracket that is on time. */
+const LATER_GAP_LEAST: PartTimes = { headingMs: VNAS_CADENCE_MS, heightMs: VNAS_CADENCE_MS }
+
+/** How far (degrees, m) the drawn heading or height must be off the bracket's own to be eased to its later sample. */
+const OFF_BRACKET_MIN = 0.01
+
+/** Whether a reconciliation's bracket is still held at its earlier sample (`bracketFraction`). */
+function isHeldBracket(reconciliation: ReconciliationState, place: BracketPlace): boolean {
+  return reconciliation.ramps && place.t === 0
+}
+
+/**
+ * The gap to a bracket's later sample from where the last frame drew the aircraft, waiting while the bracket is `held`.
+ * Undefined on a frame that does not follow a live one, or for a sample too far away (`openLaterGap`).
+ */
+function laterGapFromDrawn(
+  place: BracketPlace,
+  least: PartTimes,
+  held: boolean,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): HoldGap | undefined {
+  const drawn = drawnInFrameBefore(frame, prior)
+  if (!drawn) return undefined
+  const release = opensInRelease(prior.reconciliation, frame)
+  const terms = { startedAt: frame.now, speedKts: place.after.groundspeed, least, release }
+  const gap = openLaterGap(aboveGround(drawn, frame, place.before), place.after, terms)
+  return gap && held ? { ...gap, toLater: 'waiting' } : gap
+}
+
+/**
+ * A gap to a later sample on the next frame of its bracket: restarted on each frame that holds the bracket, so what was
+ * drawn stays until the ramp starts, and closing from then on, also when display time steps back below the ramp. None on
+ * a frame that does not follow a live one: a seek draws the bracket's own values, not the later sample's.
+ */
+function keptLaterGap(gap: HoldGap, held: boolean, frame: ReportFrame, prior: PriorFrameState): HoldGap | undefined {
+  if (!drawnInFrameBefore(frame, prior)) return undefined
+  if (gap.toLater !== 'waiting') return gap
+  return { ...gap, startedAt: frame.now, toLater: held ? 'waiting' : 'closing' }
+}
+
+/**
+ * The least time each part of an open gap takes to close on another later sample: until display time reaches that sample,
+ * so what is left of the gap goes with the way on to it, or over a new gap's least time while the bracket is `held`. The
+ * heading always closes, on the new sample's; a height that had closed has no part.
+ */
+function onwardTimes(gap: HoldGap, place: BracketPlace, held: boolean, frame: ReportFrame): PartTimes {
+  const leastMs = held ? LATER_GAP_LEAST.headingMs : place.after.observedAt - frame.displayTime
+  return { headingMs: leastMs, heightMs: timesLeft(gap, frame.now).heightMs === null ? null : leastMs }
+}
+
+/**
+ * An open gap to a later sample carried on by a reconciliation that restarts: onto another later sample
+ * (`onwardTimes`), or, when only the hold of its bracket has changed, over a new gap's least time. One of an aircraft
+ * drawn at the sample already goes on closing when display time steps back into the bracket.
+ */
+function carriedLaterGap(
+  gap: HoldGap,
+  next: ReconciliationState,
+  place: BracketPlace,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): HoldGap | undefined {
   const last = prior.reconciliation
-  if (!last || !frame.liveState) return undefined
-  const carried = carriedGap(last, frame.now)
-  if (!carried && !last.report) return undefined
+  const held = isHeldBracket(next, place)
+  if (last?.targetObservedAt !== next.targetObservedAt)
+    return laterGapFromDrawn(place, onwardTimes(gap, place, held, frame), held, frame, prior)
+  if (last.report) return laterGapFromDrawn(place, timesLeft(gap, frame.now), false, frame, prior)
+  return laterGapFromDrawn(place, LATER_GAP_LEAST, held, frame, prior)
+}
+
+/**
+ * Whether a bracket's restart may find the aircraft drawn off the bracket's own values: its hold until the last cadence
+ * began or ended, or it has one and the aircraft was not drawn on its way to its earlier sample. One that was is on time,
+ * also when the first frame past that sample lands inside the ramp.
+ */
+function mayStartOffBracket(
+  last: ReconciliationState | undefined,
+  next: ReconciliationState,
+  place: BracketPlace,
+): boolean {
+  if (!last) return next.ramps
+  if (last.targetObservedAt === next.targetObservedAt) return !last.report && last.ramps !== next.ramps
+  const onItsWay = !last.report && last.targetObservedAt === place.before.observedAt
+  return next.ramps && !onItsWay
+}
+
+/** The gap to its later sample a bracket opens for an aircraft drawn off the bracket's own values, or undefined. */
+function startedLaterGap(
+  next: ReconciliationState,
+  place: BracketPlace,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): HoldGap | undefined {
+  const drawn = drawnInFrameBefore(frame, prior)
+  if (!drawn || !mayStartOffBracket(prior.reconciliation, next, place)) return undefined
+  if (isOnBracket(drawn, place)) return undefined
+  return laterGapFromDrawn(place, LATER_GAP_LEAST, isHeldBracket(next, place), frame, prior)
+}
+
+/** Whether the drawn heading and height are the bracket's own, within OFF_BRACKET_MIN. */
+function isOnBracket(drawn: DrawnPose, place: BracketPlace): boolean {
+  const own = ownInBracket(place)
+  const offDeg = Math.abs(angleDifference(own.heading, drawn.heading))
+  return Math.max(offDeg, Math.abs(drawn.altitude - own.altitude)) <= OFF_BRACKET_MIN
+}
+
+/**
+ * The gap to its later sample a bracket that ramps, or whose hold until its last cadence began or ended, opens for an
+ * aircraft a report drew, or was closing on, as after a silence through which VATSIM reported it in place
+ * (`startedLaterGap`). Undefined for a sample over RAISED_REST_MAX_HEIGHT_METERS
+ * off in height or too far away, and for a drop hold's release: those close as in a bracket that does not ramp.
+ */
+function rampGapToLater(
+  next: ReconciliationState,
+  place: BracketPlace,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): HoldGap | undefined {
+  if (openGapOf(prior.reconciliation, frame.now)?.release) return undefined
+  const drawn = drawnInFrameBefore(frame, prior)
+  if (!drawn || Math.abs(drawn.altitude - place.after.altitude) > RAISED_REST_MAX_HEIGHT_METERS) return undefined
+  return startedLaterGap(next, place, frame, prior)
+}
+
+/**
+ * The gap a bracket opens after a frame that drew the aircraft from one report alone, or with a gap `carried` on: to its
+ * later sample where `rampGapToLater` gives one, else to its own values.
+ */
+function reportOrCarriedGap(
+  carried: HoldGap | undefined,
+  next: ReconciliationState,
+  place: BracketPlace,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): HoldGap | undefined {
+  const later = rampGapToLater(next, place, frame, prior)
+  if (later) return later
   const least = carried
     ? timesLeft(carried, frame.now)
     : { headingMs: REPORT_EASE_MIN_MS, heightMs: place.after.observedAt - frame.displayTime }
@@ -2497,25 +2667,56 @@ function openedBracketGap(place: BracketPlace, frame: ReportFrame, prior: PriorF
 }
 
 /**
+ * The gap a bracket opens when its reconciliation starts. After a frame that drew the aircraft from one report alone, the
+ * heading closes over REPORT_EASE_MIN_MS and the height by the later sample, or longer by their limits; a gap open in the
+ * bracket before is carried on; either closes on the later sample where `rampGapToLater` gives one. A live
+ * seek, or a height gap too high to close (`withHeightRedrawn`), draws the bracket's own height at once. A gap to a later
+ * sample stays as it is while the bracket and its hold do, closed or not, as when only the anchor moved, and is carried on
+ * otherwise. Else none, or one to the later sample (`startedLaterGap`).
+ */
+function openedBracketGap(
+  next: ReconciliationState,
+  place: BracketPlace,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): HoldGap | undefined {
+  const last = prior.reconciliation
+  if (!frame.liveState) return undefined
+  if (last?.holdGap?.toLater && isSameBracket(last, next))
+    return keptLaterGap(last.holdGap, isHeldBracket(next, place), frame, prior)
+  const carried = carriedGap(last, frame.now)
+  if (carried?.toLater) return carriedLaterGap(carried, next, place, frame, prior)
+  if (!carried && !last?.report) return startedLaterGap(next, place, frame, prior)
+  return reportOrCarriedGap(carried, next, place, frame, prior)
+}
+
+/** Whether two reconciliations head for the same later sample with the same hold until its last cadence. */
+function isSameBracket(last: ReconciliationState, next: ReconciliationState): boolean {
+  return last.targetObservedAt === next.targetObservedAt && last.ramps === next.ramps
+}
+
+/**
  * The gap from what a bracket itself gives to where the last frame drew the aircraft: closed on a live seek, and with no
- * height left where that is too high to close (`withHeightRedrawn`).
+ * height left where that is too high to close (`withHeightRedrawn`). Its height above ground, where the gap it takes over
+ * had a part for that, is off the bracket's own too.
  */
 function bracketGap(place: BracketPlace, least: PartTimes, frame: ReportFrame, prior: PriorFrameState): HoldGap {
-  const { before, after, t } = place
-  const own: HeightAndHeading = {
-    altitude: heightInBracket(place),
-    heading: lerpHeading(before.heading, after.heading, t),
-  }
+  const own = ownInBracket(place)
   const release = opensInRelease(prior.reconciliation, frame)
   const drawn = drawnInFrameBefore(frame, prior)
-  const gap = openPartGap(drawn ?? own, own, { startedAt: frame.now, speedKts: after.groundspeed, least, release })
-  return drawn ? withHeightRedrawn(gap) : closedGap(gap)
+  const speedKts = place.after.groundspeed
+  const gap = openPartGap(drawn ?? own, own, { startedAt: frame.now, speedKts, least, release })
+  if (!drawn) return closedGap(gap)
+  const ownAboveGround = { heightAboveGround: bracketHeight(place) ?? undefined }
+  const from = takenOverPose(drawn, frame, prior.reconciliation)
+  return withHeightAboveGround(withHeightRedrawn(gap), from, ownAboveGround, least.heightMs)
 }
 
 /**
  * A bracket's reconciliation with the gap this frame closes: the kept one as it is while its bracket lasts, its gap closed
  * at once on a frame that does not follow a live one, or opened anew when its earlier sample is another
- * (`reopenedBracketGap`); a new one (`next` is not the last frame's) with `openedBracketGap`.
+ * (`reopenedBracketGap`); a new one (`next` is not the last frame's) with `openedBracketGap`. A gap to the later sample
+ * does not depend on the earlier one (`keptLaterGap`).
  */
 function withBracketGap(
   next: ReconciliationState,
@@ -2525,10 +2726,14 @@ function withBracketGap(
 ): ReconciliationState {
   const gapBefore = place.before
   if (next !== prior.reconciliation) {
-    const holdGap = openedBracketGap(place, frame, prior)
+    const holdGap = openedBracketGap(next, place, frame, prior)
     return holdGap ? { ...next, holdGap, gapBefore } : next
   }
   const { holdGap } = next
+  if (holdGap?.toLater) {
+    const kept = keptLaterGap(holdGap, isHeldBracket(next, place), frame, prior)
+    return kept === holdGap ? next : { ...next, holdGap: kept }
+  }
   if (!holdGap || !hasHeightPart(holdGap) || next.gapBefore === gapBefore) return keptWithGap(next, frame, prior)
   return { ...next, holdGap: reopenedBracketGap(holdGap, place, frame, prior), gapBefore }
 }
@@ -2552,36 +2757,140 @@ function keptWithGap(last: ReconciliationState, frame: ReportFrame, prior: Prior
 }
 
 /**
- * The height drawn between two samples: the bracket's own plus what is left of the gap when the reconciliation's gap has
- * a height part, also once that has closed; else on the way from the height the reconciliation started at.
+ * The height drawn between two samples: the bracket's own, or the later sample's for a gap that closes on it, plus what is
+ * left of the gap when the reconciliation's gap has a height part, also once that has closed; else on the way from the
+ * height the reconciliation started at.
  */
 function bracketAltitude(reconciliation: ReconciliationState, place: BracketPlace, now: number): number {
   const { holdGap, startAlt } = reconciliation
-  if (holdGap && hasHeightPart(holdGap)) return heightClosingGap(heightInBracket(place), holdGap, now)
+  if (holdGap && hasHeightPart(holdGap)) {
+    const target = holdGap.toLater ? place.after.altitude : heightInBracket(place)
+    return heightClosingGap(target, holdGap, now)
+  }
   return lerpBlended(startAlt, place.after.altitude, place.reconT, place.altitudeBlend)
+}
+
+/**
+ * The heading a frame draws: the later sample's while a gap closes on it, else the bracket's own, or `reportHeading`
+ * without a bracket, plus what is left of the gap.
+ */
+function drawnHeading(
+  { before, after, t }: DrawnBracket,
+  reportHeading: number,
+  gap: HoldGap | undefined,
+  now: number,
+): number {
+  if (!before || !after) return headingClosingGap(reportHeading, gap, now)
+  const target = gap?.toLater ? after.heading : lerpHeading(before.heading, after.heading, t)
+  return headingClosingGap(target, gap, now)
+}
+
+/** Whether a gap closes on what a bracket itself gives at its place, not on a sample's own values. */
+function closesOnBracket({ before, after }: DrawnBracket, gap: HoldGap): boolean {
+  return before !== null && after !== null && !gap.toLater
+}
+
+/**
+ * The height above ground a frame draws: what its samples give (`heightAboveGroundAt`), or, with a gap that has a part for
+ * it, what the gap closes on plus what is left of that. A gap `toLater` closes on the later sample's; one to a parked
+ * sample, a report or a drop hold's point on that sample's; any other gap of a bracket on the bracket's own at its place.
+ * Null where the samples give none.
+ */
+function drawnHeightAboveGround(
+  observations: AircraftObservation[],
+  bracket: DrawnBracket,
+  now: number,
+  hovers: boolean,
+  gap: HoldGap | undefined,
+): number | null {
+  const reportedM = heightAboveGroundAt(observations, bracket, now, hovers)
+  const laterM = (bracket.after ?? bracket.before)?.heightAboveGround
+  if (reportedM === null || laterM === undefined || !gap) return reportedM
+  const targetM = closesOnBracket(bracket, gap) ? reportedM : laterM
+  return heightAboveGroundClosingGap(targetM, gap, now) ?? reportedM
+}
+
+/**
+ * Whether a gap's height leaves a stop: a gap to a later sample, which starts from a stopped one only, or one with a part
+ * for the height above ground, which only that gap and those that took over from it have.
+ */
+function leavesStop(gap: HoldGap | undefined): gap is HoldGap {
+  return gap !== undefined && (gap.toLater !== undefined || gap.heightAboveGround !== undefined)
+}
+
+/**
+ * Whether a height that leaves a stop (`leavesStop`), still closing at the last live frame, may have closed on this one,
+ * which follows it (`drawnInFrameBefore`): the height the gap ends on is first drawn on this frame.
+ */
+function heightClosingLastFrame(frame: ReportFrame, prior: PriorFrameState): boolean {
+  const last = prior.reconciliation?.holdGap
+  if (!leavesStop(last) || !frame.liveState || !drawnInFrameBefore(frame, prior)) return false
+  return !isPositionClosed(last, frame.liveState.lastUpdateTime)
+}
+
+/**
+ * Whether the aircraft moves on from a stop: its bracket starts at a stopped sample (`bracketStartsStopped`), or its height
+ * still closes in a gap that leaves a stop (`leavesStop`): on a later sample, also once the bracket has ended, or on what
+ * took over from that, as a drop hold's point. The frame on which that height closes counts as still closing
+ * (`heightClosingLastFrame`).
+ */
+function movesFromStop(
+  observations: AircraftObservation[],
+  { before, after }: DrawnBracket,
+  gap: HoldGap | undefined,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): boolean {
+  if (leavesStop(gap) && !isPositionClosed(gap, frame.now)) return true
+  return heightClosingLastFrame(frame, prior) || bracketStartsStopped(observations, before, after)
 }
 
 /**
  * What a frame that parks an aircraft at its stopped sample leaves for the next: the gap in heading and height to the
  * sample's, each part closing with the time it had left, or longer by its limit, a height too high to close at once
- * (`withHeightRedrawn`). After a frame that drew the aircraft from one report alone it opens anew, also with no gap open.
- * Null when nothing is left of it. The aircraft waits at the sample, held there.
+ * (`withHeightRedrawn`). After a frame that drew the aircraft from one report alone it opens anew, also with no gap open,
+ * as after one that drew it on its way to another sample (`gapToParkedSample`). Null when nothing is left of it. The
+ * aircraft waits at the sample, held there.
  */
 function parkedReconciliation(
   sample: AircraftObservation,
   frame: ReportFrame,
   prior: PriorFrameState,
 ): ReconciliationState | null {
-  const { now, heading } = frame
   const last = prior.reconciliation
   const drawn = drawnInFrameBefore(frame, prior)
   if (!last || !drawn) return null
+  if (isParkedAt(sample, last)) return openGapOf(last, frame.now) ? last : null
+  const gap = gapToParkedSample(sample, drawn, last, frame)
+  if (!gap || isGapClosed(gap, frame.now)) return null
+  return reportState(sample, sample, frame, { waits: true, held: true }, gap)
+}
+
+/**
+ * The gap an aircraft that parks closes on its stopped sample from where it was `drawn`: the last frame's with the time it
+ * has left, one from a height of its own (`hasOwnHeight`), or, when it was on its way to another sample, as VATSIM draws
+ * it between two reports, one as to a bracket's later sample. Undefined when it was on its way to this one.
+ */
+function gapToParkedSample(
+  sample: AircraftObservation,
+  drawn: DrawnPose,
+  last: ReconciliationState,
+  frame: ReportFrame,
+): HoldGap | undefined {
+  const { now, heading } = frame
+  const { latitude, longitude, altitude, heightAboveGround } = sample
+  const target: PoseAboveGround = { latitude, longitude, altitude, heading, heightAboveGround }
+  const from = aboveGround(drawn, frame, sample)
   const open = openGapOf(last, now)
-  if (isParkedAt(sample, last)) return open ? last : null
-  if (!open && !hasOwnHeight(last)) return null
-  const terms = { startedAt: now, speedKts: 0, least: leastTimes(last, now), release: opensInRelease(last, frame) }
-  const gap = withHeightRedrawn(openPartGap(drawn, { altitude: sample.altitude, heading }, terms))
-  return isGapClosed(gap, now) ? null : reportState(sample, sample, frame, { waits: true, held: true }, gap)
+  const terms = { startedAt: now, speedKts: 0, release: opensInRelease(last, frame) }
+  if (open?.toLater) return openLaterGap(from, target, { ...terms, least: leastTimes(last, now) })
+  if (open || hasOwnHeight(last)) {
+    const least = leastTimes(last, now)
+    const gap = withHeightRedrawn(openPartGap(drawn, target, { ...terms, least }))
+    return withHeightAboveGround(gap, takenOverPose(drawn, frame, last), target, least.heightMs)
+  }
+  if (last.targetObservedAt === sample.observedAt) return undefined
+  return openLaterGap(from, target, { ...terms, least: LATER_GAP_LEAST })
 }
 
 /** The height a parked aircraft is drawn at: its sample's, plus what is left of the gap (`parkedReconciliation`). */
@@ -2603,11 +2912,12 @@ interface DrawnFrame {
   hold: DropHold | null
   displayTime: number
   position: DrawnPose
+  heightAboveGround: number | null
 }
 
 /**
  * The delay state a frame leaves. A live frame moves the delay (`applyDelayTransition`) and writes its drop hold,
- * anchor offset, display time and drawn position. A non-live frame (buffer replay) leaves the whole state untouched,
+ * anchor offset, display time, drawn position and height above ground. A non-live frame (buffer replay) leaves the whole state untouched,
  * so replay draws with the delay frozen at its live value and live resumes on its own clock and delay; a hold still
  * expires on the host clock.
  */
@@ -2624,13 +2934,15 @@ function delayAfterFrame(
     lastAnchorOffsetMs: frame.displayTime - frame.now + updatedState.currentDelayMs,
     lastDisplayTime: frame.displayTime,
     lastDrawnPosition: frame.position,
+    lastDrawnHeightM: frame.heightAboveGround ?? undefined,
   }
 }
 
 /**
  * Whether a live frame is the first after a non-live one: a buffer-replay frame drew the aircraft elsewhere, or a replay
- * step cleared where it was drawn, so the last rendered position is no longer the last live frame's. For a drop hold
- * that is a seek: the aircraft is drawn at the hold's point and an expired hold's release snaps.
+ * step or the return to live cleared where it was drawn, so the last rendered position is no longer the last live
+ * frame's. That is a seek for every aircraft: it is drawn at its reports at once, or at a drop hold's point, and an
+ * expired hold's release snaps.
  */
 function resumesLive(liveState: DynamicDelayState | null, lastRenderedPos: DrawnPosition | undefined): boolean {
   const drawn = liveState?.lastDrawnPosition
@@ -2662,7 +2974,8 @@ function heldHeightGap(
   const least = { headingMs: 0, heightMs: point.observedAt - frame.displayTime }
   const terms = { startedAt: now, speedKts: point.groundspeed, least, release: opensInRelease(last, frame) }
   const gap = openPartGap({ altitude: drawn?.altitude ?? point.altitude, heading }, target, terms)
-  return drawn ? withHeightRedrawn(gap) : closedGap(gap)
+  if (!drawn) return closedGap(gap)
+  return withHeightAboveGround(withHeightRedrawn(gap), takenOverPose(drawn, frame, last), point, least.heightMs)
 }
 
 /**
@@ -2687,17 +3000,15 @@ function holdEaseFrom(point: AircraftObservation, frame: ReportFrame, prior: Pri
 }
 
 /**
- * The prior frame an interpolation between two drawn points starts from. For an aircraft with a drop hold stored in its
- * delay state, active or expired during buffer replay (the first live frame back clears an expired one), the first live
- * frame after a non-live one (`resumesLive`) is a seek: no reconciliation and no rendered position, so it starts at
- * the bracket's `before` at its observed time, never where buffer replay drew the aircraft.
+ * The prior frame an interpolation between two drawn points starts from. The first live frame after a non-live one
+ * (`resumesLive`) is a seek: no reconciliation and no rendered position, so it starts at the bracket's `before` at its
+ * observed time, never where buffer replay drew the aircraft.
  */
 function bracketPriorFrame(
   liveState: DynamicDelayState | null,
   prior: PriorFrameState,
 ): Pick<PriorFrameState, 'reconciliation' | 'lastRenderedPos'> {
-  if (liveState?.dropHold && resumesLive(liveState, prior.lastRenderedPos))
-    return { reconciliation: undefined, lastRenderedPos: undefined }
+  if (resumesLive(liveState, prior.lastRenderedPos)) return { reconciliation: undefined, lastRenderedPos: undefined }
   return prior
 }
 
@@ -2779,6 +3090,7 @@ function settledDelay(state: DynamicDelayState): DynamicDelayState {
     lastAnchorOffsetMs: undefined,
     lastDisplayTime: undefined,
     lastDrawnPosition: undefined,
+    lastDrawnHeightM: undefined,
   }
 }
 
@@ -3054,7 +3366,7 @@ function interpolateTimeline(
   const reportFrame = { timeline, observations, liveState, now, displayTime, anchorObservedAt, holdExpired, heading }
 
   if (before && after) {
-    // INTERPOLATION: displayTime is between two observations; back from buffer replay inside a hold, from the bracket
+    // INTERPOLATION: displayTime is between two observations; back from buffer replay, from the bracket
     const { reconciliation, lastRenderedPos } = bracketPriorFrame(liveState, prior)
     const interval = after.observedAt - before.observedAt
 
@@ -3175,8 +3487,8 @@ function interpolateTimeline(
       before.pitch !== null && after.pitch !== null ? lerp(before.pitch, after.pitch, t) : (after.pitch ?? before.pitch)
     roll = before.roll !== null && after.roll !== null ? lerp(before.roll, after.roll, t) : (after.roll ?? before.roll)
 
-    // Speed and vertical rate use the bracket fraction; a held bracket's rate spans its ramp
-    const rateSpanMs = ramps ? after.observedAt - newReconciliation.startDisplayTime : interval
+    // Speed and vertical rate use the bracket fraction; the rate of a bracket held until its last cadence spans that
+    const rateSpanMs = ramps ? VNAS_CADENCE_MS : interval
     ;({ groundspeed, verticalRate } = bracketRates(before, after, t, held, rateSpanMs))
   } else if (hold && (before ?? after) === hold.point) {
     // HELD AT A DROP: the hold's point with nothing on its other side, drawn as the aircraft last moved there: its
@@ -3286,8 +3598,8 @@ function interpolateTimeline(
   // (e.g., RealTraffic derived from track). This prevents jarring yaw snaps on ground.
   // The "unreliable" flag is for choosing which heading to trust, not for skipping interpolation.
   // What is left of a heading gap (to a new report, or to the bracket) is drawn on top
-  const targetHeading = before && after ? lerpHeading(before.heading, after.heading, t) : heading
-  const finalHeading = headingClosingGap(targetHeading, newReconciliation?.holdGap, now)
+  const holdGap = newReconciliation?.holdGap
+  const finalHeading = drawnHeading({ before, after, t }, heading, holdGap, now)
 
   // Update lastKnownHeading if this heading is reliable
   const newLastKnownHeading = isReliable ? finalHeading : (lastKnownHeading ?? finalHeading)
@@ -3316,6 +3628,7 @@ function interpolateTimeline(
   }
 
   const hovers = isHoveringType(metadata.aircraftType)
+  const heightAboveGround = drawnHeightAboveGround(observations, { before, after, t }, now, hovers, holdGap)
 
   // Update dynamic delay state if enabled.
   // This applies smooth transitions and handles extrapolation bumps.
@@ -3333,10 +3646,10 @@ function interpolateTimeline(
       hold: releasesHold ? null : hold,
       displayTime,
       position: { latitude, longitude, altitude, heading: finalHeading },
+      heightAboveGround,
     })
   }
 
-  const heightAboveGround = heightAboveGroundAt(observations, { before, after, t }, now, hovers)
   // The run and the last two heights read samples up to the bracket's `after`, never beyond; while extrapolating or
   // held, up to `before`. Only an aircraft without a resting height of its own reads them: lane B reads the run, and
   // the pair confirms a resting height learned only from its type
@@ -3365,7 +3678,7 @@ function interpolateTimeline(
       settleRun,
       lastTwoHeights,
       raisedRestInput,
-      bracketStartStopped: bracketStartsStopped(observations, before, after),
+      bracketStartStopped: movesFromStop(observations, { before, after, t }, holdGap, reportFrame, prior),
       displayAnchorOffsetMs: displayTime - now,
       heldAtDrop: hold !== null,
       pitch,
@@ -3763,6 +4076,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
         const holdPoint = dropHoldPoint(timeline, source, vatsimEntry, {
           displayTime: lastDelay?.lastDisplayTime,
           position: lastDelay?.lastDrawnPosition,
+          heightAboveGround: lastDelay?.lastDrawnHeightM,
         })
         updatedDelays.set(callsign, {
           ...delay,

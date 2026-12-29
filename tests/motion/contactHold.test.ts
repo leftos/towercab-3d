@@ -145,6 +145,8 @@ interface Sample {
   gs: number
   /** A vNAS sample without a height above ground */
   noHeight?: true
+  /** How long after it is observed it is received (ms); VNAS_RECEIVE_LAG_MS by default */
+  receivedAfterMs?: number
 }
 
 /** The vNAS observation of a sample. */
@@ -163,7 +165,7 @@ function observation(s: Sample): AircraftObservation {
     roll: null,
     verticalRate: null,
     observedAt,
-    receivedAt: observedAt + VNAS_RECEIVE_LAG_MS,
+    receivedAt: observedAt + (s.receivedAfterMs ?? VNAS_RECEIVE_LAG_MS),
     source: 'vnas',
     displayDelay: SOURCE_DISPLAY_DELAYS.vnas,
     ...(s.noHeight ? {} : { heightAboveGround: s.ft * FT }),
@@ -520,6 +522,50 @@ const afterLongSilenceWithVatsim = await run({
 })
 const oneRestSample = await run(recorded('FDX772F', RECORDED_SILENCE_S, 1, [0, 0, 0, 0]))
 const twoRestSamples = await run(recorded('FDX772G', RECORDED_SILENCE_S, 2, [0, 0, 0, 0]))
+// One sample over the exit height, received inside its bracket's last second after a silence, and nothing after it
+const LATE_BURST_S = PARKED_S - 1 + 60
+const LATE_BURST_AFTER_S = 15
+const lateBursts: { receivedAfterMs: number; frames: Frame[] }[] = []
+for (const receivedAfterMs of [800, 1000, 1210]) {
+  const burst: Sample = { t: LATE_BURST_S, ft: SUSTAINED_FT, eastM: 0, gs: 0, receivedAfterMs }
+  const frames = await run({
+    callsign: `LATE${receivedAfterMs}`,
+    type: 'B77L',
+    samples: [...steady(0, repeat(REST_FT, PARKED_S)), burst],
+    endMs: (LATE_BURST_S + LATE_BURST_AFTER_S) * 1000,
+  })
+  lateBursts.push({ receivedAfterMs, frames })
+}
+// Bursts just over the exit height, so the height first passes it as the ease onto the sample closes
+const barelyOverBursts: { overRestFt: number; frames: Frame[] }[] = []
+for (const overRestFt of [5.02, 5.04, 5.06]) {
+  const burst: Sample = { t: LATE_BURST_S, ft: REST_FT + overRestFt, eastM: 0, gs: 0, receivedAfterMs: 1000 }
+  const frames = await run({
+    callsign: `EDGE${Math.round(overRestFt * 100)}`,
+    type: 'B77L',
+    samples: [...steady(0, repeat(REST_FT, PARKED_S)), burst],
+    endMs: (LATE_BURST_S + LATE_BURST_AFTER_S) * 1000,
+  })
+  barelyOverBursts.push({ overRestFt, frames })
+}
+// A burst whose vNAS ends inside the ease onto it, VATSIM's pilot list holding a report older than the burst: the drop
+// hold's point is the burst's sample, on which the height goes on closing
+const DROPPED_LATE_MS = 500
+const DROPPED_INTO_EASE_MS = 300
+const DROPPED_VATSIM_BEFORE_MS = 5000
+const droppedBursts: { overRestFt: number; frames: Frame[] }[] = []
+for (const overRestFt of [11, 6]) {
+  const burst: Sample = { t: LATE_BURST_S, ft: REST_FT + overRestFt, eastM: 0, gs: 0, receivedAfterMs: DROPPED_LATE_MS }
+  const frames = await run({
+    callsign: `DROP${overRestFt}`,
+    type: 'B77L',
+    samples: [...steady(0, repeat(REST_FT, PARKED_S)), burst],
+    vatsimReceivedMs: [LATE_BURST_S * 1000 - DROPPED_VATSIM_BEFORE_MS],
+    vnasDisconnectMs: LATE_BURST_S * 1000 + DROPPED_LATE_MS + DROPPED_INTO_EASE_MS,
+    endMs: LATE_BURST_S * 1000,
+  })
+  droppedBursts.push({ overRestFt, frames })
+}
 const repositioned = await run({
   callsign: 'MOVE1',
   type: 'B77L',
@@ -772,6 +818,29 @@ it('a parked B77L keeps contact through a burst two samples after a 40 s vNAS si
 
 it('a parked B77L keeps contact through a burst that ends a 60 s vNAS silence with VATSIM reports every 15 s', () => {
   expectBurstHeld(afterLongSilenceWithVatsim, recordedResumeMs(60))
+})
+
+it.each(lateBursts)('a parked B77L keeps contact through a height burst received $receivedAfterMs ms late', ({ frames }) => {
+  const settled = frames.filter((f) => f.ms >= SETTLED_MS && f.ft !== null)
+  const over = settled.filter((f) => f.ft !== null && f.ft - REST_FT > EXIT_FT)
+  expect(over.length, 'frames whose displayed height is over the exit height').toBeGreaterThan(300)
+  expect(over[0].ms, 'display time of the first of them, once the bracket has ended').toBeGreaterThan(LATE_BURST_S * 1000)
+  expect(outOfContact(settled).length, 'frames out of contact').toBe(0)
+})
+
+it.each(barelyOverBursts)('a parked B77L keeps contact through a late height burst $overRestFt ft over rest', ({ frames }) => {
+  const settled = frames.filter((f) => f.ms >= SETTLED_MS && f.ft !== null)
+  const over = settled.filter((f) => f.ft !== null && f.ft - REST_FT > EXIT_FT)
+  expect(over.length, 'frames whose displayed height is over the exit height').toBeGreaterThan(300)
+  expect(over[0].ms, 'display time of the first of them, once the bracket has ended').toBeGreaterThan(LATE_BURST_S * 1000)
+  expect(outOfContact(settled).length, 'frames out of contact').toBe(0)
+})
+
+it.each(droppedBursts)('a parked B77L keeps contact when vNAS ends in the ease onto a height burst $overRestFt ft over rest', ({ frames }) => {
+  const settled = frames.filter((f) => f.ms >= SETTLED_MS && f.ft !== null)
+  const over = settled.filter((f) => f.ft !== null && f.ft - REST_FT > EXIT_FT)
+  expect(over.length, 'frames whose displayed height is over the exit height').toBeGreaterThan(300)
+  expect(outOfContact(settled).length, 'frames out of contact').toBe(0)
 })
 
 it('a parked aircraft repositioned 2 km away into the air is not held', () => {

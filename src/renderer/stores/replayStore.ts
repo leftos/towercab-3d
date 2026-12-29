@@ -201,6 +201,9 @@ export const useReplayStore = create<ReplayStore>((set, get) => ({
   },
 
   goLive: () => {
+    // Clear interpolation state so aircraft jump to where live has them, unless they are live already
+    if (get().playbackMode !== 'live') useAircraftTimelineStore.getState().clearInterpolationState()
+
     set({
       playbackMode: 'live',
       isPlaying: false,

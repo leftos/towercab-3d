@@ -12,8 +12,10 @@ import {
   easeDurationMs,
   gapSize,
   headingClosingGap,
+  heightAboveGroundClosingGap,
   isGapClosed,
   openGap,
+  openLaterGap,
   openReportGap,
   positionClosingGap,
   turnLimitDegPerS,
@@ -96,6 +98,40 @@ describe('the arithmetic of the ease', () => {
     expect(positionClosingGap(target, gap, 29_400).altitude, 'height at 29.4 s').toBeGreaterThan(1001)
     expect(positionClosingGap(target, gap, 29_600).altitude, 'height at 29.6 s').toBe(1000)
     expect(seconds[3].latitude, 'position at 3 s').toBe(target.latitude)
+  })
+
+  it('a gap to a later sample closes height and heading on it, and is none over 150 m', () => {
+    const terms = { startedAt: 0, speedKts: 0, least: { headingMs: 1000, heightMs: 1000 }, release: false }
+    const later = { ...at(0, 0), heading: 120 }
+    const gap = openLaterGap({ ...at(-149, 0), altitude: 1000 - 30.4, heading: 90 }, later, terms)
+    expect(gap, '149 m away, 30.4 m up').toMatchObject({ toLater: 'closing', heading: -30, headingDurationMs: 2500 })
+    expect(gap?.altitude, 'height to close (m)').toBeCloseTo(-30.4, 6)
+    expect(openLaterGap({ ...at(-151, 0), heading: 90 }, later, terms), '151 m away').toBeUndefined()
+    const high = openLaterGap({ ...at(0, 0), altitude: 1000 - 30.6, heading: 90 }, later, terms)
+    expect(high?.altitude, '30.6 m up: no height left to close').toBe(0)
+    expect(high?.heading, '30.6 m up: heading to close').toBe(-30)
+  })
+
+  it('a gap to a later sample closes the height above ground with the height, over a time long enough for both', () => {
+    const terms = { startedAt: 0, speedKts: 0, least: { headingMs: 1000, heightMs: 1000 }, release: false }
+    const later = { ...at(0, 0), heading: 90, heightAboveGround: 40 }
+    const off = (altitudeM: number, aboveGroundM: number) => {
+      const drawn = { ...later, altitude: later.altitude + altitudeM, heightAboveGround: 40 + aboveGroundM }
+      const gap = openLaterGap(drawn, later, terms)
+      if (!gap) throw new Error('no gap to a sample in place')
+      return gap
+    }
+    const higher = off(-5, -30)
+    expect(higher.heightDurationMs, '30 m above ground, 5 m of height (ms)').toBeCloseTo(30_000 / 20.32, 6)
+    expect(heightAboveGroundClosingGap(40, higher, 0), 'at the start').toBe(10)
+    expect(heightAboveGroundClosingGap(40, higher, 15_000 / 20.32), 'halfway').toBeCloseTo(25, 6)
+    expect(heightAboveGroundClosingGap(40, off(-5, -30.6), 0), 'over 100 ft above ground').toBe(40)
+    const redrawn = off(-30.6, -5)
+    expect(redrawn.altitude, 'over 100 ft of height').toBe(0)
+    expect(heightAboveGroundClosingGap(40, redrawn, 500), '5 m above ground after half a second').toBe(37.5)
+    const { heightAboveGround: _none, ...withoutHeight } = later
+    const none = openLaterGap({ ...later, altitude: 990 }, withoutHeight, terms)
+    expect(none && heightAboveGroundClosingGap(40, none, 0), 'a sample without a height above ground').toBeNull()
   })
 
   it.each([
@@ -608,7 +644,8 @@ describe('leaving vNAS coverage (TC3D-455)', () => {
     expect(parked?.heading, 'heading as it parks').toBeGreaterThan(105)
     expect(fastestTurn(frames), 'degrees a second').toBeLessThanOrEqual(12 + TURN_TOLERANCE_DEG_PER_S)
     const turned = frames.find((f) => Math.abs(f.heading - 90) < 0.01)
-    expect(((turned?.ms ?? Number.NaN) - 65_080) / 1000, 'seconds to close').toBeLessThan(6.8)
+    // 6.5 s of turn, which waits for the ramp: the last second before the first sample back
+    expect(((turned?.ms ?? Number.NaN) - 65_080) / 1000, 'seconds to close').toBeLessThan(6.9)
     expect(frames[frames.length - 1].heading, 'heading once closed').toBe(90)
   })
 
@@ -1343,6 +1380,28 @@ describe('one report left after a vNAS drop (TC3D-408)', () => {
       expect(off(entered[0]), 'height gap at the entry (m)').toBeGreaterThan(2900)
       expect(Math.abs(entered[0].altitude - frames[0].altitude), 'height step at the entry (m)').toBeLessThan(0.7)
       expect(fastestClosing(entered, off), 'closing (m/s)').toBeLessThanOrEqual(20.33)
+    })
+
+    it('a stop and a later sample of vNAS that come back during it close the heading at once, also before the ramp', () => {
+      const standing = eastbound(0, true)
+      const seed: Sample = { ...standing[0], source: 'vatsim', heading: 120 }
+      const released = (back: Sample[], pausedMs?: [number, number]) => {
+        const actions = [{ atMs: DROP_MS, run: dropWith(seed, 15) }]
+        return storeFrames([...standing, ...back], { untilMs: 70_000, actions, pausedMs })
+      }
+      const probe = from(released([]), EXPIRY_MS + 3000)[0]
+      useAircraftTimelineStore.getState().clear()
+      // Received far enough apart to be stored, with no frame between them, so the next one draws the bracket; the stop ends
+      // the long display delay, so that frame is 16 s on
+      const back = [-2.2, -1.2, -0.2, 19.2].map((s, i): Sample => {
+        return { ...standing[0], observedS: probe.displayS + s, receivedS: probe.ms / 1000 + 0.11 * (i + 1) }
+      })
+      const frames = from(released(back, [probe.ms, probe.ms + 450]), probe.ms)
+      const rampFromS = back[3].observedS - 1
+      const held = frames.slice(1).filter((f) => f.displayS < rampFromS)
+      expect(frames[0].heading, 'heading drawn as the samples come back').toBeGreaterThan(95)
+      expect(held.length, 'frames before the ramp').toBeGreaterThan(60)
+      expect(held[60].heading, 'heading a second later').toBeLessThan(frames[0].heading - 1)
     })
 
     it('one more report during that ease is not redrawn at either', () => {

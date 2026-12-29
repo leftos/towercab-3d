@@ -893,6 +893,61 @@ function replayThenLive(replayAt: number, liveAt: number): TimelineInterpolation
   return liveFrameAt(liveAt)
 }
 
+/** Buffer-replay frames at `replayAts`, drawn from where live left the aircraft: nothing is cleared before them. */
+function replayWithoutClearing(replayAts: number[]): (TimelineInterpolationResult | undefined)[] {
+  useReplayStore.setState({ playbackMode: 'replay' })
+  return replayAts.map((at) => useAircraftTimelineStore.getState().getInterpolatedStates(at, null).get(CS))
+}
+
+describe('back in live from buffer replay without a drop hold', () => {
+  beforeEach(resetStores)
+
+  it('a taxiing vNAS aircraft is drawn on its bracket at its display time at once and does not slide', () => {
+    const TAXI_KTS = 15
+    const taxiMps = TAXI_KTS * KT_TO_MPS
+    const vnas = Array.from({ length: 21 }, (_, s) => ({
+      ...flown('vnas', s * 1000, VNAS_LAG_MS),
+      longitude: -122.2 + (taxiMps * s) / M_PER_DEG_LON,
+      groundspeed: TAXI_KTS,
+    }))
+    runDrop({ vnas, vatsim: [], untilMs: 20_100 })
+    // Enough frames for the replay itself to slide from the live spot to its own
+    const replayed = replayWithoutClearing(Array.from({ length: 30 }, (_, i) => T0 + 5000 + i * DROP_FRAME_MS)).pop()
+    expect(eastOf(replayed as TimelineInterpolationResult), 'drawn in replay (m)').toBeLessThan(taxiMps * 8)
+    for (const ms of [20_200, 20_300, 20_400, 20_500, 20_600]) {
+      const live = liveFrameAt(T0 + ms) as TimelineInterpolationResult
+      const onBracket = (taxiMps * (live.displayTime - T0)) / 1000
+      expect(live.displayTime, `display time at ${ms} ms, before the newest sample`).toBeLessThan(T0 + 20_000)
+      expect(Math.abs(eastOf(live) - onBracket), `off the bracket at ${ms} ms (m)`).toBeLessThan(1)
+    }
+  })
+
+  it('a parked aircraft that a short replay drew at the same spot has its live heading at once after goLive', () => {
+    const turned = { ...parked('vnas', 20_000, VNAS_LAG_MS), heading: 90 }
+    const still = Array.from({ length: 11 }, (_, s) => ({ ...parked('vnas', s * 1000, VNAS_LAG_MS), heading: 40 }))
+    const frames = runDrop({ vnas: still, vatsim: [], untilMs: 20_000 })
+    expect(frames[frames.length - 1].result?.heading, 'heading before the replay').toBeCloseTo(40, 6)
+    useAircraftTimelineStore.getState().addObservation(CS, turned, METADATA)
+    const [replayed] = replayWithoutClearing([T0 + 5000])
+    expect(replayed?.heading, 'heading in replay').toBeCloseTo(40, 6)
+    expect(replayed?.latitude, 'latitude in replay').toBe(turned.latitude)
+    expect(replayed?.longitude, 'longitude in replay').toBe(turned.longitude)
+    useReplayStore.getState().goLive()
+    // Within the 2 s after the last live frame in which a frame follows it, display time past the new sample
+    const live = liveFrameAt(T0 + 21_800) as TimelineInterpolationResult
+    expect(live.displayTime, 'display time back in live').toBeGreaterThanOrEqual(turned.observedAt)
+    expect(live.heading, 'heading back in live').toBeCloseTo(90, 6)
+  })
+
+  it('goLive pressed in live leaves where the aircraft were drawn', () => {
+    runDrop({ vnas: vnasSeconds(0, 20), vatsim: [], untilMs: 20_000 })
+    const drawn = useAircraftTimelineStore.getState().lastRenderedPositions
+    expect(drawn.has(CS), 'a drawn position').toBe(true)
+    useReplayStore.getState().goLive()
+    expect(useAircraftTimelineStore.getState().lastRenderedPositions, 'the drawn positions').toBe(drawn)
+  })
+})
+
 describe('vNAS drop hold, round 5 (TC3D-396)', () => {
   beforeEach(resetStores)
 
@@ -1028,8 +1083,11 @@ describe('vNAS drop hold, round 5 (TC3D-396)', () => {
   })
 
   it('F4: a diagnostic package built during a hold carries none of the live-only delay fields', () => {
-    runDrop({ vnas: vnasSeconds(0, LAST_VNAS_S), vatsim: lateVatsim(62_900), dropAtMs: DROP_AT_MS, untilMs: 62_900 })
-    expect(useAircraftTimelineStore.getState().dynamicDelays.get(CS)?.dropHold, 'the hold').toBeDefined()
+    const vnas = vnasSeconds(0, LAST_VNAS_S).map((o) => ({ ...o, heightAboveGround: o.altitude }))
+    runDrop({ vnas, vatsim: lateVatsim(62_900), dropAtMs: DROP_AT_MS, untilMs: 62_900 })
+    const live = useAircraftTimelineStore.getState().dynamicDelays.get(CS)
+    expect(live?.dropHold, 'the hold').toBeDefined()
+    expect(live?.lastDrawnHeightM, 'the drawn height above ground').toBeDefined()
     vi.stubGlobal('APP_VERSION', 'test')
     let pkg: ReturnType<typeof exportDiagnostic>
     try {
@@ -1040,7 +1098,7 @@ describe('vNAS drop hold, round 5 (TC3D-396)', () => {
     const delay = pkg.timelines.find((t) => t.callsign === CS)?.dynamicDelay
     expect(delay, 'the exported delay state').toBeDefined()
     const keys = Object.keys(delay ?? {})
-    for (const field of ['dropHold', 'lastAnchorOffsetMs', 'lastDisplayTime', 'lastDrawnPosition']) {
+    for (const field of ['dropHold', 'lastAnchorOffsetMs', 'lastDisplayTime', 'lastDrawnPosition', 'lastDrawnHeightM']) {
       expect(keys, `exported ${field}`).not.toContain(field)
     }
   })

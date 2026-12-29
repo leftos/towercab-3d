@@ -206,6 +206,11 @@ export interface DynamicDelayState {
    * leaves it untouched. Never written to an export.
    */
   lastDrawnPosition?: { latitude: number; longitude: number; altitude: number; heading: number }
+  /**
+   * The height above ground (m) the last live frame drew the aircraft at, set and cleared with `lastDrawnPosition`; absent
+   * when that frame had none. Never written to an export.
+   */
+  lastDrawnHeightM?: number
 }
 
 /**
@@ -382,7 +387,8 @@ export interface TimelineInterpolationResult {
    * before it or its speed over the 3 s stop window, or when its step from the previous vNAS sample (however long
    * before) is under STOPPED_SPEED_KTS and that sample is itself stopped; it must still be stored, so the limits are
    * MAX_OBSERVATION_AGE_MS and MAX_OBSERVATIONS_PER_AIRCRAFT. False while extrapolating or held, and for a sample from
-   * another source.
+   * another source. Always true while the drawn height still eases from a stopped sample to a later one, also once that
+   * bracket has ended.
    */
   bracketStartStopped: boolean
 
