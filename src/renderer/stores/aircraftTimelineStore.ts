@@ -126,6 +126,7 @@ import type { VatsimSnapshot } from '../types/replay'
 import { calculateBearing } from '../utils/aircraft/geoMath'
 import { angleDifference, calculateDistanceNM } from '../utils/geoMath'
 import { notifyAircraftRemoved } from './aircraftRemovalListeners'
+import { clearHeldUpdates, forgetHeldUpdates, type HeldUpdate, holdUpdates, takeHeldUpdates } from './heldUpdates'
 import { useReplayStore } from './replayStore'
 import { useSettingsStore } from './settingsStore'
 import { pilotToTimelineEntry, useVatsimStore, type VatsimTimelineEntry } from './vatsimStore'
@@ -160,6 +161,20 @@ export function registerBroadcastCallbacks(
 ): void {
   observationBroadcastCallback = onObservations
   removalBroadcastCallback = onRemovals
+}
+
+/**
+ * Whether live updates stay out of the timelines for now, which they do outside live playback. In buffer replay they
+ * are held and broadcast as they arrive; while an imported file's timelines are loaded they are dropped.
+ */
+function keptForLater(batch: HeldUpdate[]): boolean {
+  const { playbackMode } = useReplayStore.getState()
+  if (playbackMode === 'live') return false
+  if (playbackMode === 'replay' && batch.length > 0) {
+    holdUpdates(batch)
+    observationBroadcastCallback?.(batch)
+  }
+  return true
 }
 
 /** A removed timeline kept for diagnostic export */
@@ -210,6 +225,13 @@ interface AircraftTimelineStore {
       metadata: AircraftMetadata
     }>,
   ) => void
+
+  /**
+   * Admit the live updates held during a buffer replay, without broadcasting them again, then prune the aircraft that
+   * are stale by now, so no frame draws one that left during the replay (their removals are broadcast). For live
+   * playback.
+   */
+  releaseHeldUpdates: () => void
 
   removeAircraft: (callsign: string) => void
 
@@ -503,12 +525,16 @@ function calculateObservationIntervals(
 }
 
 /**
- * Whether two consecutive observations are vNAS samples the aircraft stood still across: under STOPPED_SPEED_KTS and,
- * for a type that hovers, with its height still too, since one climbing straight up is moving.
+ * Whether two consecutive observations are vNAS samples the aircraft stood still across: less far apart than
+ * STOPPED_SPEED_KTS covers in the time between them or in VNAS_STOP_WINDOW_MS, whichever is shorter, and, for a type
+ * that hovers, with its height still too, since one climbing straight up is moving. The distance is capped because a
+ * slow taxi across a long gap would otherwise read as parked.
  */
 function isStillVnasInterval(previous: AircraftObservation, next: AircraftObservation, hovers: boolean): boolean {
   if (previous.source !== 'vnas' || next.source !== 'vnas') return false
-  return stepSpeedKts(previous, next) < STOPPED_SPEED_KTS && (!hovers || isHeightStill(previous, next))
+  const stillWithinMs = Math.min(next.observedAt - previous.observedAt, VNAS_STOP_WINDOW_MS)
+  const stillWithinM = (knotsToMps(STOPPED_SPEED_KTS) * stillWithinMs) / 1000
+  return stepMeters(previous, next) < stillWithinM && (!hovers || isHeightStill(previous, next))
 }
 
 /** Whether the height above ground held from one sample to the next (`isLevelStep`), or one of them carries none. */
@@ -3717,8 +3743,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
    * Add a single observation for an aircraft
    */
   addObservation: (callsign, observation, metadata) => {
-    // Don't accept live data while viewing replay/imported
-    if (useReplayStore.getState().playbackMode !== 'live') return
+    if (keptForLater([{ callsign, observation, metadata }])) return
 
     const { timelines } = get()
     const existing = timelines.get(callsign)
@@ -3840,7 +3865,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
    * Add a batch of observations (more efficient for snapshots)
    */
   addObservationBatch: (batch) => {
-    if (useReplayStore.getState().playbackMode !== 'live') return
+    if (keptForLater(batch)) return
     const { timelines, dynamicDelays } = get()
     const updated = new Map(timelines)
     const updatedDelays = new Map(dynamicDelays)
@@ -3968,10 +3993,26 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     }
   },
 
+  releaseHeldUpdates: () => {
+    const batch = takeHeldUpdates()
+    if (batch.length > 0) {
+      // They were broadcast when they arrived
+      const broadcast = observationBroadcastCallback
+      observationBroadcastCallback = null
+      try {
+        get().addObservationBatch(batch)
+      } finally {
+        observationBroadcastCallback = broadcast
+      }
+    }
+    get().pruneStaleAircraft()
+  },
+
   /**
    * Remove an aircraft from the timeline
    */
   removeAircraft: (callsign) => {
+    forgetHeldUpdates(callsign)
     const {
       timelines,
       recentlyRemoved,
@@ -4210,6 +4251,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
    * Clear all timelines
    */
   clear: () => {
+    clearHeldUpdates()
     for (const callsign of get().timelines.keys()) forgetAircraftRest(callsign)
     set({
       timelines: new Map(),

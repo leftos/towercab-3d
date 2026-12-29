@@ -34,7 +34,7 @@ import type { ReplayExportDataV2 } from '../src/renderer/types/replay'
 import type { PilotData } from '../src/renderer/types/vatsim'
 import { STOPPED_SPEED_KTS } from '../src/renderer/constants/flightPhase'
 import { exportDiagnostic } from '../src/renderer/services/DiagnosticService'
-import { useAircraftTimelineStore } from '../src/renderer/stores/aircraftTimelineStore'
+import { registerBroadcastCallbacks, useAircraftTimelineStore } from '../src/renderer/stores/aircraftTimelineStore'
 import { useReplayStore } from '../src/renderer/stores/replayStore'
 import { useVatsimStore } from '../src/renderer/stores/vatsimStore'
 import { useVnasStore } from '../src/renderer/stores/vnasStore'
@@ -932,7 +932,7 @@ describe('back in live from buffer replay without a drop hold', () => {
     expect(replayed?.heading, 'heading in replay').toBeCloseTo(40, 6)
     expect(replayed?.latitude, 'latitude in replay').toBe(turned.latitude)
     expect(replayed?.longitude, 'longitude in replay').toBe(turned.longitude)
-    useReplayStore.getState().goLive()
+    goLiveAt(T0 + 20_100)
     // Within the 2 s after the last live frame in which a frame follows it, display time past the new sample
     const live = liveFrameAt(T0 + 21_800) as TimelineInterpolationResult
     expect(live.displayTime, 'display time back in live').toBeGreaterThanOrEqual(turned.observedAt)
@@ -1101,5 +1101,265 @@ describe('vNAS drop hold, round 5 (TC3D-396)', () => {
     for (const field of ['dropHold', 'lastAnchorOffsetMs', 'lastDisplayTime', 'lastDrawnPosition', 'lastDrawnHeightM']) {
       expect(keys, `exported ${field}`).not.toContain(field)
     }
+  })
+})
+
+const TAXIING_KTS = 15
+const TAXIING_MPS = TAXIING_KTS * KT_TO_MPS
+// A speed only the samples that arrive during the replay can tell, which no extrapolation of the earlier ones reaches
+const SLOWED_KTS = 8
+/** Where `taxiing`'s aircraft is after 10 s (m east of the origin). */
+const PARKED_AT_EAST_M = TAXIING_MPS * 10
+
+/** A 1 Hz vNAS sample at scenario second `s` of an aircraft taxiing east from the origin. */
+function taxiing(s: number): AircraftObservation {
+  return {
+    ...flown('vnas', s * 1000, VNAS_LAG_MS),
+    longitude: -122.2 + (TAXIING_MPS * s) / M_PER_DEG_LON,
+    groundspeed: TAXIING_KTS,
+  }
+}
+
+/** A 1 Hz vNAS sample at scenario second `s`, past 20 s, of `taxiing`'s aircraft slowed to SLOWED_KTS at 20 s. */
+function slowed(s: number): AircraftObservation {
+  const eastM = TAXIING_MPS * 20 + SLOWED_KTS * KT_TO_MPS * (s - 20)
+  return { ...taxiing(s), longitude: -122.2 + eastM / M_PER_DEG_LON, groundspeed: SLOWED_KTS }
+}
+
+/** A 1 Hz vNAS sample at scenario second `s` of the aircraft parked where its taxi ended, after 10 s. */
+function parkedAfterTaxi(s: number): AircraftObservation {
+  return { ...parked('vnas', s * 1000, VNAS_LAG_MS), longitude: -122.2 + PARKED_AT_EAST_M / M_PER_DEG_LON }
+}
+
+/** The whole seconds from `fromS` to `toS`, both included, as samples. */
+function eachSecond(fromS: number, toS: number, sampleAt: (s: number) => AircraftObservation): AircraftObservation[] {
+  return Array.from({ length: toS - fromS + 1 }, (_, i) => sampleAt(fromS + i))
+}
+
+function admit(samples: AircraftObservation[]): void {
+  for (const sample of samples) useAircraftTimelineStore.getState().addObservation(CS, sample, METADATA)
+}
+
+/** What a buffer-replay frame at `at` draws of the aircraft, with nothing left of earlier frames. */
+function replayFrameAt(at: number) {
+  useReplayStore.setState({ playbackMode: 'replay' })
+  useAircraftTimelineStore.getState().clearInterpolationState()
+  const state = useAircraftTimelineStore.getState().getInterpolatedStates(at, null).get(CS)
+  if (!state) return null
+  const { latitude, longitude, altitude, displayTime, displayDelay } = state
+  return { latitude, longitude, altitude, displayTime, displayDelay }
+}
+
+/** What a replay frame at `at` draws, before and after `samples` arrive during the replay. */
+function replayFramesAround(at: number, samples: AircraftObservation[]) {
+  const before = replayFrameAt(at)
+  admit(samples)
+  return { before, after: replayFrameAt(at) }
+}
+
+/** A VATSIM report at scenario second `s` of `taxiing`'s aircraft, received `lagMs` after it. */
+function vatsimTaxiing(s: number, lagMs: number): AircraftObservation {
+  return { ...taxiing(s), ...flown('vatsim', s * 1000, lagMs), longitude: taxiing(s).longitude, groundspeed: TAXIING_KTS }
+}
+
+/** Returns to live with the host clock at `now`. */
+function goLiveAt(now: number): void {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(now)
+    useReplayStore.getState().goLive()
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
+/** The stored (callsign, source) pairs. */
+function storedPairs(): [string, AircraftDataSource][] {
+  return [...useAircraftTimelineStore.getState().timelines].flatMap(([callsign, timeline]) =>
+    timeline.observations.map((obs): [string, AircraftDataSource] => [callsign, obs.source]),
+  )
+}
+
+/**
+ * Admits a vNAS and a VATSIM update singly and one of each in a batch while playback is in `mode`, then returns to
+ * live: the store's maps before and after the admissions, and what was stored and broadcast after the return.
+ */
+function admitBothWays(mode: 'replay' | 'imported') {
+  const sent: [string, AircraftDataSource][] = []
+  registerBroadcastCallbacks(
+    (batch) => sent.push(...batch.map((b): [string, AircraftDataSource] => [b.callsign, b.observation.source])),
+    () => {},
+  )
+  const maps = () => {
+    const { timelines, dynamicDelays } = useAircraftTimelineStore.getState()
+    return { timelines, dynamicDelays }
+  }
+  try {
+    useReplayStore.setState({ playbackMode: mode })
+    const now = Date.now()
+    const vnas = observation('vnas', now - 1000, now - 900)
+    const vatsim = observation('vatsim', now - 16_000, now - 15_900)
+    const before = maps()
+    const store = useAircraftTimelineStore.getState()
+    store.addObservation('ONE', vnas, METADATA)
+    store.addObservation('TWO', vatsim, METADATA)
+    store.addObservationBatch([
+      { callsign: 'THREE', observation: vnas, metadata: METADATA },
+      { callsign: 'FOUR', observation: vatsim, metadata: METADATA },
+    ])
+    const during = maps()
+    const sentOnArrival = [...sent]
+    useReplayStore.getState().goLive()
+    return { before, during, sentOnArrival, sent, stored: storedPairs() }
+  } finally {
+    registerBroadcastCallbacks(
+      () => {},
+      () => {},
+    )
+  }
+}
+
+const ADMITTED: [string, AircraftDataSource][] = [
+  ['ONE', 'vnas'],
+  ['TWO', 'vatsim'],
+  ['THREE', 'vnas'],
+  ['FOUR', 'vatsim'],
+]
+
+describe('live updates that arrive during buffer replay', () => {
+  beforeEach(resetStores)
+
+  it('single and batched updates of vNAS and VATSIM leave the timelines alone and are there back in live', () => {
+    const { before, during, stored } = admitBothWays('replay')
+    expect(during.timelines).toBe(before.timelines)
+    expect(during.dynamicDelays).toBe(before.dynamicDelays)
+    expect(stored).toEqual(ADMITTED)
+  })
+
+  it('an imported file takes no live update, broadcasts none and holds none', () => {
+    const { stored, sent } = admitBothWays('imported')
+    expect({ stored, sent }).toEqual({ stored: [], sent: [] })
+  })
+
+  it('updates that arrive during a replay are broadcast once, as they arrive', () => {
+    const { sentOnArrival, sent } = admitBothWays('replay')
+    expect(sentOnArrival).toEqual(ADMITTED)
+    expect(sent).toEqual(ADMITTED)
+  })
+
+  it('back in live, a taxiing vNAS aircraft is drawn on the samples that arrived during the replay', () => {
+    runDrop({ vnas: eachSecond(0, 20, taxiing), vatsim: [], untilMs: 20_100 })
+    replayFrameAt(T0 + 10_000)
+    admit(eachSecond(21, 30, slowed))
+    goLiveAt(T0 + 30_100)
+    for (const ms of [30_100, 30_200, 30_300, 30_400, 30_500]) {
+      const live = liveFrameAt(T0 + ms) as TimelineInterpolationResult
+      const onBracket = TAXIING_MPS * 20 + SLOWED_KTS * KT_TO_MPS * ((live.displayTime - T0) / 1000 - 20)
+      expect(live.displayTime, `display time at ${ms} ms`).toBeGreaterThan(T0 + 25_000)
+      expect(Math.abs(eastOf(live) - onBracket), `off the bracket at ${ms} ms (m)`).toBeLessThan(1)
+    }
+  })
+
+  it('a replay frame of a VATSIM-only aircraft is the same after its first vNAS samples arrive', () => {
+    admit([0, 15, 30].map((s) => vatsimTaxiing(s, 4000)))
+    const { before, after } = replayFramesAround(T0 + 20_000, eachSecond(31, 32, taxiing))
+    expect(before).not.toBeNull()
+    expect(after).toEqual(before)
+  })
+
+  it('a replay frame does not show an aircraft first seen during the replay', () => {
+    const { before, after } = replayFramesAround(T0 + 10_000, eachSecond(21, 22, taxiing))
+    expect(before).toBeNull()
+    expect(after).toEqual(before)
+  })
+
+  it('a replay frame is the same after a report arrives that prunes the oldest of 5 minutes of history', () => {
+    // The oldest report arrived 4 s after it was observed and the next one 14 s after
+    admit(Array.from({ length: 20 }, (_, i) => vatsimTaxiing(i * 15, i === 1 ? 14_000 : 4000)))
+    const { before, after } = replayFramesAround(T0 + 200_000, [vatsimTaxiing(300, 4000)])
+    expect(before).not.toBeNull()
+    expect(after).toEqual(before)
+  })
+
+  it('a replay keeps the delay of an aircraft that parked while still at VATSIM\'s, and live then snaps it to its target', () => {
+    // VATSIM's first report puts a new aircraft at its source's display delay
+    admit([parked('vatsim', 0, VNAS_LAG_MS), ...eachSecond(1, 10, taxiing), ...eachSecond(11, 20, parkedAfterTaxi)])
+    const delay = () => useAircraftTimelineStore.getState().dynamicDelays.get(CS)
+    expect(delay()?.currentDelayMs, 'the delay as the replay starts').toBe(SOURCE_DISPLAY_DELAYS.vatsim)
+    const { before, after } = replayFramesAround(T0 + 20_000, eachSecond(21, 35, parkedAfterTaxi))
+    expect(after).toEqual(before)
+    expect(delay()?.currentDelayMs, 'the delay during the replay').toBe(SOURCE_DISPLAY_DELAYS.vatsim)
+    goLiveAt(T0 + 35_100)
+    expect(delay()?.targetDelayMs, 'the target delay').toBeLessThan(SOURCE_DISPLAY_DELAYS.vatsim)
+    expect(delay()?.currentDelayMs, 'the delay back in live').toBe(delay()?.targetDelayMs)
+  })
+
+  it('an aircraft removed during a replay is not back in live, with a timeline or without', () => {
+    admit(eachSecond(0, 5, taxiing))
+    useReplayStore.setState({ playbackMode: 'replay' })
+    const store = useAircraftTimelineStore.getState()
+    admit([taxiing(6)])
+    store.addObservation('NEW', taxiing(6), METADATA)
+    store.removeAircraft(CS)
+    store.removeAircraft('NEW')
+    goLiveAt(T0 + 7000)
+    expect(storedPairs()).toEqual([])
+  })
+
+  it('a store cleared during a replay takes nothing back in live', () => {
+    useReplayStore.setState({ playbackMode: 'replay' })
+    admit([taxiing(0)])
+    useAircraftTimelineStore.getState().clear()
+    goLiveAt(T0 + 1000)
+    expect(storedPairs()).toEqual([])
+  })
+
+  it('an aircraft that reported for a while during a long replay and then left is not there back in live', () => {
+    useAircraftTimelineStore.getState().addObservation('STAYS', taxiing(0), METADATA)
+    useReplayStore.setState({ playbackMode: 'replay' })
+    for (let s = 10; s <= 40 * 60; s += 10) {
+      const store = useAircraftTimelineStore.getState()
+      store.addObservation('STAYS', taxiing(s), METADATA)
+      if (s >= 5 * 60 && s <= 10 * 60) store.addObservation('LEFT', taxiing(s), METADATA)
+    }
+    goLiveAt(T0 + 40 * 60_000 + 1000)
+    expect([...useAircraftTimelineStore.getState().timelines.keys()]).toEqual(['STAYS'])
+  })
+
+  it('an aircraft of before the replay that reported nothing during it is not there back in live', () => {
+    admit(eachSecond(0, 5, taxiing))
+    useReplayStore.setState({ playbackMode: 'replay' })
+    goLiveAt(T0 + 40 * 60_000)
+    expect([...useAircraftTimelineStore.getState().timelines.keys()]).toEqual([])
+  })
+
+  it('a sample delivered three times within 100 ms keeps 5 minutes of a replay', () => {
+    useReplayStore.setState({ playbackMode: 'replay' })
+    for (let s = 0; s <= 300; s++) {
+      const delivered = taxiing(s)
+      admit([0, 30, 60].map((laterMs) => ({ ...delivered, receivedAt: delivered.receivedAt + laterMs })))
+    }
+    goLiveAt(T0 + 301_000)
+    const observations = useAircraftTimelineStore.getState().timelines.get(CS)?.observations ?? []
+    const spanMs = (observations.at(-1)?.observedAt ?? 0) - (observations[0]?.observedAt ?? 0)
+    expect(spanMs).toBeGreaterThanOrEqual(290_000)
+  })
+
+  it('leaving an imported file for live announces no removal and leaves its timelines to the mode change', () => {
+    admit(eachSecond(0, 5, taxiing))
+    const { timelines } = useAircraftTimelineStore.getState()
+    const removed = vi.fn()
+    registerBroadcastCallbacks(() => {}, removed)
+    try {
+      useReplayStore.setState({ playbackMode: 'imported' })
+      goLiveAt(T0 + 40 * 60_000)
+    } finally {
+      registerBroadcastCallbacks(
+        () => {},
+        () => {},
+      )
+    }
+    expect(removed).not.toHaveBeenCalled()
+    expect(useAircraftTimelineStore.getState().timelines).toBe(timelines)
   })
 })

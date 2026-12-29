@@ -117,6 +117,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Skybridges and other raised building parts no longer glow along their underside at night.
 - vNAS aircraft that go around after skimming the runway are no longer drawn a few metres too low for the rest of the climb.
 - Stepping a replay back during a takeoff or landing no longer leaves the aircraft hanging at the height it had.
+- Traffic updates that arrive while you watch an instant replay are no longer lost, and insets and other devices keep moving meanwhile.
 - Arriving vNAS aircraft no longer flare about 4 feet too high or low when parked aircraft of their type report two different heights.
 - Older 747s, the Dreamlifter, the An-225 and C-5s on vNAS now rest on their wheels instead of hovering while parked.
 - The keyboard shortcuts sheet now says what Q, E and the zoom keys really do, and no longer lists keys that do nothing.

@@ -463,6 +463,33 @@ it('an aircraft first seen parked, its still samples 5 s apart, is stopped from 
   expect(stoppedAfterEach(stillAt([0, 5, 10, 15]))).toEqual([false, true, true, true])
 })
 
+/**
+ * Two vNAS samples `gapS` apart and `distanceM` apart, and whether the aircraft stood still across them: under 2 kt and
+ * less than 3.09 m, the distance 2 kt covers in the stop window.
+ */
+const STILL_STEPS = [
+  { gapS: 1, distanceM: 1.0, still: true },
+  { gapS: 1, distanceM: 1.1, still: false },
+  { gapS: 3, distanceM: 3.0, still: true },
+  { gapS: 3, distanceM: 3.2, still: false },
+  { gapS: 5, distanceM: 3.0, still: true },
+  { gapS: 5, distanceM: 3.2, still: false },
+  { gapS: 120, distanceM: 3.0, still: true },
+  { gapS: 120, distanceM: 3.2, still: false },
+  { gapS: 120, distanceM: 100, still: false },
+]
+
+it.each(STILL_STEPS)('a $distanceM m step over $gapS s between vNAS samples is a standstill: $still', ({ gapS, distanceM, still }) => {
+  const samples = [sample('vnas', 0, 0, 0), sample('vnas', gapS, distanceM, 0)]
+  const expected = still ? Number.NEGATIVE_INFINITY : samples[1].observedAt
+  expect(tl.stillRunStartAt(samples, false)).toBe(expected)
+})
+
+it('a parked aircraft whose samples 5 s apart wander by at most 1 m stays stopped', () => {
+  const samples = [0, 1, 0.2, 1, 0].map((eastM, i) => sample('vnas', i * 5, eastM, 0))
+  expect(stoppedAfterEach(samples)).toEqual([false, true, true, true, true])
+})
+
 it('an aircraft with one vNAS sample is not stopped', () => {
   expect(stoppedAfterEach(stillAt([0]))).toEqual([false])
 })

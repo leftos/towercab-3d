@@ -273,6 +273,8 @@ There is no bearer token or other credential: access is decided by the network r
 
 All data sources (VATSIM, vNAS, RealTraffic) are unified into a single broadcast channel.
 
+A main window watching a buffer replay still broadcasts each live update as it arrives, so insets and remote browsers stay live; with an imported file open it broadcasts none (`docs/architecture.md`, "Live updates during a buffer replay").
+
 ### Unified Observation Format
 
 ```rust

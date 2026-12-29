@@ -17,7 +17,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | A vNAS aircraft's bracket and the parked-silence hold | `stores/aircraftTimelineStore.ts` (`filterObservationsForSource`, `findBracketingObservations`, `interpolateTimeline`, `bracketFraction`, `heightAboveGroundAt`) → `utils/aircraft/reportEase.ts` → `hooks/useAircraftInterpolation.ts` (`isSeek`, `contactHoldAt`) → `tests/motion/contactHold.test.ts` → `tests/motion/parkedVnas.test.ts` → `tests/motion/reportEase.test.ts` | "Aircraft Data Flow" below |
 | A sample from arrival to the timeline (clocks, drops, ordering), and drawing past the last sample | `src-tauri/src/vnas.rs` (`From<&TowerCabAircraftDto>`) → `stores/vnasStore.ts` (`handleAircraftUpdate`, `nextGroundspeed`) → `stores/aircraftTimelineStore.ts` (`addObservation`, `addObservationBatch`, `admitObservation`, `filterObservationsForSource`, `motionPastSample`, `extrapolatePosition`, `interpolateTimeline`, `survivesPrune`) → `utils/aircraft/samplesEnd.ts` → `utils/aircraft/reportEase.ts` → `hooks/useAircraftInterpolation.ts` (the draw gate) → `tests/motion/samplesEnd.test.ts` → `tests/motion/reportEase.test.ts` → `tests/motion/vnasSilence.test.ts` → `tests/motion/clockStep.test.ts` → `tests/vnasSessionEnd.test.ts`, `tests/vnasStore.groundspeed.test.ts` at the repo root | "Aircraft Data Flow" below |
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/useAircraftInterpolation.ts` (`typeRestConfirmed`, `contactRestFor`, `restOffsetTarget`) → `stores/aircraftTimelineStore.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` → `tests/motion/laneB.test.ts` | "Aircraft Data Flow" below |
-| Change what buffer replay or return to live does to a drawn aircraft | `stores/replayStore.ts` (`goLive`, `seekTo`, `stepForward`) → `stores/aircraftTimelineStore.ts` (`delayAfterFrame`, `resumesLive`, `followsLiveFrame`, `bracketPriorFrame`, `clearInterpolationState`) → `hooks/useAircraftInterpolation.ts` (`handlePlaybackModeChange`) → `tests/vnasSessionEnd.test.ts` at the repo root → `tests/motion/reportEase.test.ts` | "Aircraft Data Flow" below |
+| Change what buffer replay or return to live does to a drawn aircraft | `stores/replayStore.ts` (`goLive`, `seekTo`, `stepForward`) → `stores/heldUpdates.ts` → `stores/aircraftTimelineStore.ts` (`keptForLater`, `releaseHeldUpdates`, `delayAfterFrame`, `resumesLive`, `followsLiveFrame`, `bracketPriorFrame`, `clearInterpolationState`) → `hooks/useAircraftInterpolation.ts` (`handlePlaybackModeChange`) → `tests/vnasSessionEnd.test.ts` at the repo root → `tests/motion/reportEase.test.ts` | "Aircraft Data Flow" below |
 | Change when VATSIM reads touchdown and Roll Out | `utils/aircraft/flightPhaseDetector.ts` (`isTouchedDown`) → `utils/aircraft/phaseStabilization.ts` (`readGround`) → `utils/aircraft/drawnContact.ts` (`isDrawnOnTerrain`) → `utils/aircraft/phaseStabilization.ts` (`reportedMotion`) → `hooks/useAircraftInterpolation.ts` (`groundBlendWeight`) → `tests/motion/harness.ts` → `tests/motion/vatsimTouchdown.test.ts` → `tests/motion/motion.test.ts` → `tests/motion/phase.test.ts` | "State Management" below |
 | Change a runway label (Lined Up, Rolling, Roll Out) | `utils/aircraft/runwayStay.ts` → `utils/aircraft/phaseStabilization.ts` → `tests/motion/rollLabels.test.ts` | "State Management" below |
 | How a helicopter or other hovering type is drawn (contact, height over terrain, terrain sampling) | `utils/aircraft/restingHeight.ts` (`isHoveringType`) → `utils/aircraft/hoverContact.ts` → `stores/aircraftTimelineStore.ts` (`silenceAround`, `silentHoverHeight`) → `utils/aircraft/terrainSampling.ts` → `hooks/useGroundAircraftTerrain.ts` → `hooks/useAircraftInterpolation.ts` (`trackHoverType`, `hoverContact`, `hoverRestOffset`, `terrainSampleFor`) → `tests/motion/helicopter.test.ts` | "Aircraft Data Flow" below |
@@ -213,7 +213,7 @@ Display time that goes back before the start of the timed ease starts it anew fr
 
 Contact hold (`contactHoldAt`, `startsHold`, `heldOrRuledContact`, `startsInContact` in `useAircraftInterpolation.ts`, for an aircraft with a height, learned R or not): when an aircraft in contact first has its height go over the contact exit height, it stays in contact if the bracket's earlier sample is a still vNAS sample and the bracket moved under 500 m (`CONTACT_HOLD_MAX_ARM_STEP_M`; `TimelineInterpolationResult.bracketStartStopped`, `bracketStartsStopped` in `aircraftTimelineStore.ts`).
 
-A sample is still when its last step and the 3 s before it are under `STOPPED_SPEED_KTS`, or when its step from the previous vNAS sample is under that speed over any gap and that sample was still, so stillness carries across a vNAS silence while that earlier sample is still stored.
+A sample is still when its last step and the 3 s before it are under `STOPPED_SPEED_KTS`, or when its average speed from the previous stored vNAS sample is under it, however long the gap between them, and that sample was still, so stillness carries across a vNAS silence while that earlier sample is still stored (`isStillVnasSample`).
 
 A burst of high vNAS heights (a simulator reposition or reload) then does not lift a parked aircraft, with or without VATSIM reports during a long silence, since the bracket holds the stopped sample until the last cadence.
 
@@ -307,7 +307,9 @@ An interval between two sources never counts, and only the still intervals below
 
 While the newest sample of the drawn list is stopped (`isNewestStill`), an interval between two vNAS samples it stood still across, up to 30 s, counts as `VNAS_CADENCE_MS` (1 s) whatever its length, since a parked aircraft's samples come at irregular gaps, and the measured target floors at that plus `DYNAMIC_DELAY_JITTER_BUFFER_MS` (about 1.15 s).
 
-Stopped here means a stopped sample, or on the ground with a trailing run of still vNAS steps, of any length each, spanning at least `VNAS_STOP_WINDOW_MS`. A hovering type's height must be level too, since climbing straight up is moving.
+It stood still across two vNAS samples when they are less far apart than `STOPPED_SPEED_KTS` covers in the time between them or in `VNAS_STOP_WINDOW_MS`, whichever is shorter (`isStillVnasInterval`), so about 3 m at most: a slow taxi across a long gap does not read as parked. A hovering type's height must be level too, since climbing straight up is moving.
+
+Stopped here means a stopped sample, or on the ground with a trailing run of still vNAS steps, however far apart in time, spanning at least `VNAS_STOP_WINDOW_MS`.
 
 Once display time has reached where the aircraft came to rest (`stillRunStartAt`), the delay falls at `DYNAMIC_DELAY_STOPPED_DECREASE_RATE` instead of `DYNAMIC_DELAY_MAX_DECREASE_RATE` (100 ms/s), and at once when every counted interval was a still one. With no interval counting, the target delay stays at its last value, or at the source delay from first sight.
 
@@ -342,6 +344,10 @@ In live playback a backward change of the offset (a vNAS drop, the silence switc
 Buffer replay draws with the live delay state untouched (frozen delay, carried offset, hold, last drawn position and height above ground). The first live frame after it is a seek for every aircraft (`resumesLive`): each is drawn at its live position and heading, or a drop hold's point, at once.
 
 The LIVE button (`goLive`) clears drawn positions and reconciliation, as a replay seek or step does; pressed in live it changes nothing. Replay and diagnostic exports carry only the delay, its target, interval history and bump, none of the live-only fields.
+
+**Live updates during a buffer replay.** The timelines do not change while a buffer replay is watched: `addObservation` and `addObservationBatch` broadcast each update to insets and remote browsers as it arrives and hold it in `stores/heldUpdates.ts` (`keptForLater`). Each aircraft's held updates stay within `MAX_OBSERVATION_AGE_MS` of its newest, except that two stay whatever their age.
+
+When `goLive` leaves a buffer replay, `releaseHeldUpdates` admits them in one batch, without broadcasting them again, and prunes stale aircraft at once. `removeAircraft` and `clear` discard held updates. While an imported file is open, live updates are refused: neither held nor broadcast.
 
 **vNAS drop hold.** When the vNAS feed is dropped for an aircraft whose VATSIM pilot record is older (by observed time) than where it is drawn, the aircraft is held there instead of moving back to the record (`DropHold` in `DynamicDelayState`, from `dropHoldPoint`; `TimelineInterpolationResult.heldAtDrop`): the point is drawn first, display time freezes at the last drawn time while nothing newer is drawn, and the hold ends when a VATSIM report newer than the point is reached or 30 s (`VNAS_PREFERENCE_THRESHOLD_MS`) after the drop. A hold is never stored in the timeline and does not bump the delay.
 
@@ -1812,6 +1818,7 @@ src/renderer/
 │   ├─ airportStore.ts
 │   ├─ datablockPositionStore.ts
 │   ├─ globalSettingsStore.ts (shared across devices)
+│   ├─ heldUpdates.ts (live updates held during a buffer replay; imports no store)
 │   ├─ indexingStore.ts (MSFS model indexing progress)
 │   ├─ insetSceneryStore.ts (the airport scenery an inset received)
 │   ├─ measureStore.ts

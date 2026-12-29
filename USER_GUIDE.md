@@ -686,7 +686,7 @@ TowerCab 3D continuously records VATSIM traffic data, allowing you to scrub back
    - **Play/Pause**: Start or pause automatic playback
    - **Timeline Scrubber**: Drag to seek to any point
    - **Speed Selector**: Choose 0.5x, 1x, 2x, or 4x speed
-3. Click **LIVE** to return to real-time data
+3. Click **LIVE** to return to real-time data. Traffic updates that arrived while you watched the replay are applied at once, and aircraft that have left in the meantime are removed
 
 ### Keyboard Shortcuts (Replay Mode)
 

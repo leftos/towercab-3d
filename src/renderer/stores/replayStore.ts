@@ -201,8 +201,9 @@ export const useReplayStore = create<ReplayStore>((set, get) => ({
   },
 
   goLive: () => {
+    const { playbackMode } = get()
     // Clear interpolation state so aircraft jump to where live has them, unless they are live already
-    if (get().playbackMode !== 'live') useAircraftTimelineStore.getState().clearInterpolationState()
+    if (playbackMode !== 'live') useAircraftTimelineStore.getState().clearInterpolationState()
 
     set({
       playbackMode: 'live',
@@ -212,6 +213,10 @@ export const useReplayStore = create<ReplayStore>((set, get) => ({
       importedAppState: null,
       importedTimeRange: null,
     })
+
+    // After the mode is live: the timeline store admits nothing outside it. Only a buffer replay holds updates, and an
+    // imported file's timelines, which the next frame clears, are not to be pruned and announced as removed
+    if (playbackMode === 'replay') useAircraftTimelineStore.getState().releaseHeldUpdates()
   },
 
   seekTo: (index) => {
