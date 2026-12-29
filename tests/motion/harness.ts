@@ -112,6 +112,8 @@ export interface ScenarioOptions {
   goAroundFt?: number
   /** GA1's glide ends at this height (ft), held level at 128 kt for this long (s) before its go-around; none when omitted. */
   levelPass?: LevelPass
+  /** Seconds added to every VATSIM report time, to move the reports against the flight; 0 when omitted */
+  vatsimShiftS?: number
 }
 
 /** GA1's go-around height (ft) when a scenario names none. */
@@ -228,12 +230,12 @@ export function buildFlights(
 }
 
 /** Scenario seconds at which the 15 s VATSIM feed reports this flight. */
-function vatsimTimes(f: Flight, durationS: number): number[] {
+function vatsimTimes(f: Flight, durationS: number, shiftS: number): number[] {
   const end = f.samples[f.samples.length - 1].t
   const times: number[] = []
-  for (let n = 0; 3 + 15 * n <= durationS; n++) {
-    const tg = 3 + 15 * n
-    if (tg >= f.offset && tg - f.offset <= end) times.push(tg)
+  for (let n = 0; 3 + shiftS + 15 * n <= durationS; n++) {
+    const tg = 3 + shiftS + 15 * n
+    if (tg - f.offset >= f.samples[0].t && tg - f.offset <= end) times.push(tg)
   }
   return times
 }
@@ -357,7 +359,7 @@ function buildObservations(flights: Flight[], opts: ScenarioOptions, groundEllip
       out.push(...realtrafficObservations(f, opts, groundEllip, report))
       continue
     }
-    const times = vatsimTimes(f, opts.durationS)
+    const times = vatsimTimes(f, opts.durationS, opts.vatsimShiftS ?? 0)
     const vnasFirstStart = opts.useVnas && opts.vnasFirst ? f.offset + 5 : 0
     const vatsimStart = Math.max(vnasFirstStart, opts.vatsimFromS?.[f.callsign] ?? 0)
     out.push(

@@ -893,12 +893,12 @@ export const SURFACE_TOUCH_AND_GO_SPEEDUP_KTS = 10
 export const SURFACE_DECELERATION_WINDOW_SECONDS = 0.5
 
 /**
- * For a source without a height above ground (VATSIM, RealTraffic) being drawn down by the landing blend, the ground
- * blend weight at or above which the spoilers, reversers and wheels count the aircraft in contact: drawn fully onto
- * the terrain. The gear's contact is the looser "more than halfway" of `inContact`, which also stands for the surfaces
- * in the departure blend and the ground cases.
+ * The ground blend weight from which a source without a height above ground (VATSIM, RealTraffic) counts as drawn
+ * fully on the terrain. The spoilers, reversers and wheels read it while the landing blend draws the aircraft down, and
+ * the phase detector reads it for a source that reports no ground contact. The gear's contact is the looser "more than
+ * halfway" of `inContact`, which also stands for the surfaces in the departure blend and the ground cases.
  */
-export const SURFACE_HEIGHTLESS_CONTACT_BLEND_WEIGHT = 0.99
+export const DRAWN_ON_TERRAIN_BLEND_WEIGHT = 0.99
 
 /** Wheel radius of regional types (wingspan up to WHEEL_RADIUS_REGIONAL_MAX_WINGSPAN_M), meters */
 export const WHEEL_RADIUS_REGIONAL_M = 0.45

@@ -12,7 +12,7 @@ import {
   GO_AROUND_DISTANCE_NM,
   GROUND_ALTITUDE_AGL_FT,
   HOLDING_SHORT_DISTANCE_FT,
-  LEVEL_TOUCHDOWN_MAX_AGL_FT,
+  LEVEL_TOUCHDOWN_MAX_DESCENT_FPM,
   LONG_FINAL_NM,
   METERS_TO_FEET,
   MIN_RUNWAY_LENGTH_FT,
@@ -25,6 +25,7 @@ import {
   STOPPED_SPEED_KTS,
   TOUCHDOWN_AGL_FT,
 } from '@/constants/flightPhase'
+import { isDrawnOnTerrain } from '@/utils/aircraft/drawnContact'
 import { isPushingBack } from '@/utils/aircraft/pushback'
 import { fieldElevationFt } from '@/utils/fieldElevation'
 import { geoidService } from '../../services/GeoidService'
@@ -32,7 +33,14 @@ import type { AircraftObservation } from '../../types/aircraft-timeline'
 import type { Runway } from '../../types/airport'
 import type { InterpolatedAircraftState } from '../../types/vatsim'
 import { calculateBearing, haversineDistanceFt, haversineDistanceNm, headingDifference } from './geoMath'
-import { cleanupStabilizationStates, clearStabilizationStates, phaseClock, stabilizePhase } from './phaseStabilization'
+import {
+  cleanupStabilizationStates,
+  clearStabilizationStates,
+  isRollPhase,
+  phaseClock,
+  reportedMotion,
+  stabilizePhase,
+} from './phaseStabilization'
 import type { RunwaySurface } from './runwayStay'
 import type { FlightPhase, PhaseDetectionResult, RunwayProximity, SmartSortContext } from './types'
 
@@ -106,10 +114,14 @@ function wasRecentlyOnApproach(callsign: string, displayTime: number): boolean {
 
 /**
  * Whether an aircraft is on the ground: its source's ground contact says so when the source reports a height above
- * ground (vNAS), its ground flag when the source carries one (RealTraffic), else its height above the field (VATSIM).
+ * ground (vNAS), its ground flag when the source carries one (RealTraffic), else its contact as drawn (VATSIM).
  */
-function isTouchedDown(aircraft: InterpolatedAircraftState, aglFt: number): boolean {
-  return reportedContact(aircraft) ?? hasTouchedDownByHeight(aircraft, aglFt)
+function isTouchedDown(
+  aircraft: InterpolatedAircraftState,
+  aglFt: number,
+  shown: AircraftObservation[] | undefined,
+): boolean {
+  return reportedContact(aircraft) ?? hasTouchedDownAsDrawn(aircraft, aglFt, shown)
 }
 
 /** What the source itself says of ground contact, or null for one that says nothing (VATSIM) */
@@ -119,25 +131,60 @@ function reportedContact(aircraft: InterpolatedAircraftState): boolean | null {
 }
 
 /** Whether an aircraft over the runway after an approach is still in the air */
-function isFloatingAfterApproach(aircraft: InterpolatedAircraftState, aglFt: number): boolean {
-  return !isTouchedDown(aircraft, aglFt) && wasRecentlyOnApproach(aircraft.callsign, aircraft.displayTime)
+function isFloatingAfterApproach(
+  aircraft: InterpolatedAircraftState,
+  aglFt: number,
+  shown: AircraftObservation[] | undefined,
+): boolean {
+  return !isTouchedDown(aircraft, aglFt, shown) && wasRecentlyOnApproach(aircraft.callsign, aircraft.displayTime)
 }
 
 /**
- * Touchdown for a source with neither a height above ground nor a ground flag (VATSIM): a height above the field
- * under TOUCHDOWN_AGL_FT, or running level (between DESCENDING_THRESHOLD_FPM and CLIMBING_THRESHOLD_FPM) under
- * LEVEL_TOUCHDOWN_MAX_AGL_FT, which catches an altitude reported above the field without reading a low approach
- * flown level over the runway as landed.
+ * Touchdown for a source with neither a height above ground nor a ground flag (VATSIM). An aircraft drawn fully on the
+ * terrain is touched down. One whose reports read too high is never drawn there, so one running level, low (the shared
+ * contact) and slowing or slow counts too. One already shown rolling is let go later than it was taken, at a drawn
+ * TOUCHDOWN_AGL_FT in a climb, so the label does not flicker.
  */
-function hasTouchedDownByHeight(aircraft: InterpolatedAircraftState, aglFt: number): boolean {
+function hasTouchedDownAsDrawn(
+  aircraft: InterpolatedAircraftState,
+  aglFt: number,
+  shown: AircraftObservation[] | undefined,
+): boolean {
+  if (isDrawnOnTerrain(aircraft.groundBlendWeight)) return true
+  const lastPhase = lastRecordedPhase(aircraft.callsign)
+  const isShownRolling = lastPhase !== null && isRollPhase(lastPhase)
+  if (isShownRolling && aglFt < TOUCHDOWN_AGL_FT) return true
   const verticalRateFpm = aircraft.verticalRate * METERS_TO_FEET
-  const isLevel = verticalRateFpm > DESCENDING_THRESHOLD_FPM && verticalRateFpm < CLIMBING_THRESHOLD_FPM
-  return aglFt < TOUCHDOWN_AGL_FT || (isLevel && aglFt < LEVEL_TOUCHDOWN_MAX_AGL_FT)
+  if (aircraft.inContact !== true || verticalRateFpm > CLIMBING_THRESHOLD_FPM) return false
+  return isShownRolling || isRunningLevel(aircraft, shown)
+}
+
+/**
+ * Whether a low aircraft runs level while slowing or slow, which a low pass at speed does not. Level and slowing are
+ * read from the reports the drawn position lies between, because a frame's own rates are not measured on slow frames
+ * and fast replay. Without such reports, only a slow aircraft counts, level by the frame's rate.
+ */
+function isRunningLevel(aircraft: InterpolatedAircraftState, shown: AircraftObservation[] | undefined): boolean {
+  const motion = reportedMotion(shown, aircraft.displayTime)
+  const isSlow = aircraft.interpolatedGroundspeed < GROUND_MAX_SPEED_KTS
+  if (!motion) return isSlow && isShallowOrClimbing(aircraft.verticalRate * METERS_TO_FEET)
+  const isSlowingOrSlow = motion.accelerationKtsPerS < -ROLL_ACCEL_THRESHOLD || isSlow
+  return isShallowOrClimbing(motion.climbFpm) && isSlowingOrSlow
+}
+
+/** Whether a vertical rate (ft/min) is no steeper a descent than a level run allows */
+function isShallowOrClimbing(verticalRateFpm: number): boolean {
+  return verticalRateFpm > -LEVEL_TOUCHDOWN_MAX_DESCENT_FPM
 }
 
 /** Whether an aircraft still in the air over the runway after an approach climbs away (a go-around, read airborne) */
-function isClimbingAfterApproach(aircraft: InterpolatedAircraftState, aglFt: number): boolean {
-  return aircraft.verticalRate * METERS_TO_FEET > CLIMBING_THRESHOLD_FPM && isFloatingAfterApproach(aircraft, aglFt)
+function isClimbingAfterApproach(
+  aircraft: InterpolatedAircraftState,
+  aglFt: number,
+  shown: AircraftObservation[] | undefined,
+): boolean {
+  const isClimbing = aircraft.verticalRate * METERS_TO_FEET > CLIMBING_THRESHOLD_FPM
+  return isClimbing && isFloatingAfterApproach(aircraft, aglFt, shown)
 }
 
 /** Short final, for an aircraft still in the air over the runway after an approach */
@@ -581,6 +628,8 @@ interface RawDetectionInputs {
   arrivalIcao: string
   isArrivingHere: boolean
   isDepartingHere: boolean
+  /** The aircraft's shown observations (`getShownObservations`), or undefined when the caller has none */
+  shown: AircraftObservation[] | undefined
 }
 
 /** What only an airborne aircraft is judged by */
@@ -604,7 +653,11 @@ function readFlightPlan(aircraft: InterpolatedAircraftState, context: SmartSortC
   }
 }
 
-function readDetectionInputs(aircraft: InterpolatedAircraftState, context: SmartSortContext): RawDetectionInputs {
+function readDetectionInputs(
+  aircraft: InterpolatedAircraftState,
+  context: SmartSortContext,
+  shown: AircraftObservation[] | undefined,
+): RawDetectionInputs {
   const lat = aircraft.interpolatedLatitude
   const lon = aircraft.interpolatedLongitude
 
@@ -617,6 +670,7 @@ function readDetectionInputs(aircraft: InterpolatedAircraftState, context: Smart
   return {
     aircraft,
     context,
+    shown,
     lat,
     lon,
     altitudeFt,
@@ -665,7 +719,7 @@ function isRunwaySurfaceFrame(inputs: RawDetectionInputs): boolean {
   return (
     isOverRunwaySurface(inputs) &&
     inputs.aglFt < GROUND_ALTITUDE_AGL_FT &&
-    !isClimbingAfterApproach(inputs.aircraft, inputs.aglFt)
+    !isClimbingAfterApproach(inputs.aircraft, inputs.aglFt, inputs.shown)
   )
 }
 
@@ -822,15 +876,19 @@ function detectAirbornePhase(inputs: RawDetectionInputs): DetectedPhase {
  * Detect the flight phase of an aircraft (raw, without stabilization).
  * This is the internal detection logic - use detectFlightPhase for stable results.
  */
-function detectRawFlightPhase(aircraft: InterpolatedAircraftState, context: SmartSortContext): RawPhaseDetectionResult {
-  const inputs = readDetectionInputs(aircraft, context)
+function detectRawFlightPhase(
+  aircraft: InterpolatedAircraftState,
+  context: SmartSortContext,
+  shown: AircraftObservation[] | undefined,
+): RawPhaseDetectionResult {
+  const inputs = readDetectionInputs(aircraft, context, shown)
   // Runway surface phases come FIRST regardless of speed - a takeoff roll can exceed 80+ kts before liftoff
   if (isRunwaySurfaceFrame(inputs)) {
-    if (isFloatingAfterApproach(aircraft, inputs.aglFt)) {
+    if (isFloatingAfterApproach(aircraft, inputs.aglFt, shown)) {
       return { ...shortFinalOverRunway(inputs.nearestRwy), runwaySurface: null }
     }
     const aligned = inputs.nearestRwy?.isAligned ?? false
-    const runwaySurface = { aligned, onGround: isTouchedDown(aircraft, inputs.aglFt) }
+    const runwaySurface = { aligned, onGround: isTouchedDown(aircraft, inputs.aglFt, shown) }
     return { ...detectRunwaySurfacePhase(inputs), runwaySurface }
   }
   // Off the runway, a speed under 40 kts is the ground indicator: aircraft rarely taxi faster
@@ -868,7 +926,7 @@ export function detectFlightPhase(
   if (isRestarted) phaseHistory.delete(aircraft.callsign)
 
   // Get raw detection (instantaneous, may oscillate)
-  const raw = detectRawFlightPhase(aircraft, context)
+  const raw = detectRawFlightPhase(aircraft, context, shown)
 
   // Apply stabilization (state machine, hysteresis, dwell times)
   const stabilizedPhase = stabilizePhase(aircraft.callsign, raw, aircraft, context, shown, raw.nearestRunway)

@@ -97,20 +97,18 @@ export const LANDING_ROLL_MIN_EXIT_SPEED_KTS = 35
 export const FIRST_REPORT_MAX_STEP_KTS_PER_S = 10
 
 /**
- * Height above the field (feet) below which an aircraft over the runway counts as touched down when its source
- * reports no height above ground (VATSIM): the interpolated altitude against the field elevation, with room for the
- * error in the reported altitude.
+ * Drawn height above the field (feet) under which an aircraft already shown rolling is still on the runway while it
+ * climbs away, for a source that reports no ground contact (VATSIM).
  */
 export const TOUCHDOWN_AGL_FT = 10
 
 /**
- * Height above the field (feet), on the same height TOUCHDOWN_AGL_FT reads, below which an aircraft over the runway
- * after an approach that runs level counts as touched down when its source reports neither a height above ground nor
- * a ground flag (VATSIM). It absorbs a reported altitude that sits above the field (the datum above the wheels, a
- * scenery or geoid offset, about 10-30 ft) while a low approach or a go-around flown level higher over the runway
- * still reads airborne.
+ * Rate of descent (ft/min) under which an aircraft low over the runway counts as running level when its source reports
+ * no ground contact (VATSIM). Over the 15 s between two reports it is 15 ft, under the 5 m at which the departure blend
+ * already draws the aircraft on the ground, so a line down to a correct ground report is either steeper than this or
+ * already drawn there.
  */
-export const LEVEL_TOUCHDOWN_MAX_AGL_FT = 50
+export const LEVEL_TOUCHDOWN_MAX_DESCENT_FPM = 60
 
 // ============================================================================
 // ALIGNMENT THRESHOLDS (degrees)

@@ -36,7 +36,6 @@ import {
   SPOILER_STOW_SECONDS,
   SURFACE_DECELERATION_WINDOW_SECONDS,
   SURFACE_DEPLOY_MIN_GROUNDSPEED_KTS,
-  SURFACE_HEIGHTLESS_CONTACT_BLEND_WEIGHT,
   SURFACE_SEEK_SECONDS,
   SURFACE_TOUCH_AND_GO_SPEEDUP_KTS,
   SURFACE_TOUCHDOWN_ARM_SECONDS,
@@ -49,6 +48,7 @@ import {
 } from '@/constants/rendering'
 import { KNOTS_TO_MS } from '@/constants/units'
 import type { InterpolatedAircraftState } from '@/types/vatsim'
+import { isDrawnOnTerrain } from '@/utils/aircraft/drawnContact'
 import { isPushingBack } from '@/utils/aircraft/pushback'
 
 /** One frame of aircraft state for the spoilers, reversers and wheels */
@@ -62,7 +62,7 @@ export interface SurfaceFrameInput {
   sourceAirborne: boolean
   /**
    * Ground blend weight (0..1) for a source without a height above ground, which in the landing blend is in contact
-   * for the surfaces only at SURFACE_HEIGHTLESS_CONTACT_BLEND_WEIGHT; null for a source with that height, whose shared
+   * for the surfaces only at DRAWN_ON_TERRAIN_BLEND_WEIGHT; null for a source with that height, whose shared
    * contact stands
    */
   groundBlendWeight: number | null
@@ -211,7 +211,7 @@ function surfaceContactOf(frame: SurfaceFrameInput): boolean {
   if (!frame.inContact) return false
   if (frame.sourceAirborne && frame.groundspeedKts > SURFACE_DEPLOY_MIN_GROUNDSPEED_KTS) return false
   if (frame.groundBlendWeight === null || !frame.groundBlendDescending) return true
-  return frame.groundBlendWeight >= SURFACE_HEIGHTLESS_CONTACT_BLEND_WEIGHT
+  return isDrawnOnTerrain(frame.groundBlendWeight)
 }
 
 /**

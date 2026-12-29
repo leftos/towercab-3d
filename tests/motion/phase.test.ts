@@ -447,6 +447,41 @@ it('7.6 an observation newer than the display time is left out of the accelerati
   }
 })
 
+it('reportedMotion reads the change of speed and the climb between the two reports around the display time', async () => {
+  const { reportedMotion } = await import('@/utils/aircraft/phaseStabilization')
+  const t0 = Date.UTC(2026, 0, 1, 12)
+  /** Reports of [ms after t0, knots, feet], altitudes in metres as observations carry them */
+  const reports = (...points: Array<[number, number, number]>) =>
+    // biome-ignore lint/suspicious/noExplicitAny: partial observations are enough for the pair
+    points.map(([ms, groundspeed, ft]) => ({ observedAt: t0 + ms, groundspeed, altitude: ft * 0.3048 })) as any
+  // 1 Hz: 100 ft/s of climb and 2 kt/s of braking over the window, other motion before it and after the display time
+  const dense = reports(
+    [0, 200, 900],
+    [2000, 100, 100],
+    [3000, 98, 90],
+    [4000, 96, 80],
+    [5000, 94, 70],
+    [6000, 92, 60],
+    [7000, 150, 500],
+  )
+  const windowed = reportedMotion(dense, t0 + 6000)
+  expect(windowed?.accelerationKtsPerS).toBeCloseTo(-2, 5)
+  expect(windowed?.climbFpm).toBeCloseTo(-600, 1)
+  // The two reports the display time lies between, however far apart
+  for (const spanMs of [15000, 30000]) {
+    const motion = reportedMotion(reports([0, 100, 145], [spanMs, 70, 45]), t0 + 7000)
+    expect(motion?.accelerationKtsPerS).toBeCloseTo(-30000 / spanMs, 5)
+    expect(motion?.climbFpm).toBeCloseTo(-6000000 / spanMs, 1)
+  }
+  // No pair wholly in the past counts, nor a lone report on either side, nor a pair under 500 ms apart
+  expect(reportedMotion(reports([0, 100, 145], [15000, 70, 45]), t0 + 20000)).toBeNull()
+  expect(reportedMotion(reports([0, 100, 145]), t0 + 7000)).toBeNull()
+  expect(reportedMotion(reports([10000, 100, 145]), t0 + 7000)).toBeNull()
+  expect(reportedMotion(reports([0, 100, 145], [400, 99, 144]), t0 + 200)).toBeNull()
+  expect(reportedMotion(reports(), t0)).toBeNull()
+  expect(reportedMotion(undefined, t0)).toBeNull()
+})
+
 it('7.4 a VATSIM arrival flying level at 80 ft over the runway after an approach, then climbing away, never reads landing_roll', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   try {

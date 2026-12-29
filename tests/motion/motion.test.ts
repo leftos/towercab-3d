@@ -85,9 +85,9 @@ const ROLL_LABEL_LEAD_MAX_S = 1.5
 // The departure roll ends at the climb label: 100 ft of climb, the 2 s departing climb dwell and the 1 s phase tick
 // after the truth initial climb (measured 6.57 s worst, vNAS; 5.92 s VATSIM).
 const ROLL_END_LAG_MAX_S = 9
-// VATSIM reads the touchdown from the interpolated 15 s chord crossing the touchdown height (measured 3.79 s before
-// the truth touchdown); the old 100 ft gate showed the landing roll 9-10 s early.
-const VATSIM_ROLLOUT_LEAD_MAX_S = 5
+// VATSIM draws the touchdown from 15 s reports, so the drawn wheels may touch this far from the truth touchdown (the
+// owner's bound), and the roll label follows the drawn wheels.
+const VATSIM_TOUCHDOWN_MAX_OFFSET_S = 7
 
 const ROOT = resolve(__dirname, '../..')
 const REPORT_PATH = resolve(ROOT, '.tmp/motion/report.txt')
@@ -645,34 +645,21 @@ describe('findings the review measured that are still bugs today', () => {
       }
     }
   })
-  it(`7.4 a VATSIM landing roll is shown at most ${VATSIM_ROLLOUT_LEAD_MAX_S} s before touchdown, not from the 100 ft gate`, () => {
-    const flight = vatsim.flights.find((f) => f.callsign === 'ARR1')
-    expect(flight).toBeDefined()
-    if (!flight) return
-    const rolls = (vatsim.phases.get('ARR1') ?? []).filter((p) => p.phase === 'landing_roll')
-    expect(rolls.length, 'ARR1 shows a landing roll').toBeGreaterThan(0)
-    for (const p of rolls) {
-      expect(p.tLocal, `landing roll shown at ${p.tLocal.toFixed(1)} s`).toBeGreaterThanOrEqual(
-        flight.events.rollout - VATSIM_ROLLOUT_LEAD_MAX_S,
-      )
-    }
-  })
-  // The interpolated VATSIM altitude crosses the 10 ft touchdown height before the truth touchdown.
-  it.todo('7.4 VATSIM touchdown read about 3.8 s early from the interpolated height')
-  it(`7.6 the roll labels follow the display from at most their lead before it allows them to ${ROLL_LABEL_LAG_MAX_S} s after`, () => {
+  it(`7.6 the roll labels follow the display from at most their lead before it allows them to their lag after`, () => {
+    const vatsimLagMaxS = VATSIM_TOUCHDOWN_MAX_OFFSET_S + ROLL_LABEL_LAG_MAX_S
     const cases = [
-      ['VATSIM only', vatsim, 'DEP1', ROLL_LABEL_LEAD_MAX_S],
-      ['vNAS, VATSIM seen first', vnas, 'DEP1', ROLL_LABEL_LEAD_MAX_S],
-      ['vNAS seen first', vnasFirst, 'DEP1', ROLL_LABEL_LEAD_MAX_S],
-      ['VATSIM only', vatsim, 'ARR1', VATSIM_ROLLOUT_LEAD_MAX_S],
-      ['vNAS, VATSIM seen first', vnas, 'ARR1', ROLL_LABEL_LEAD_MAX_S],
-      ['vNAS seen first', vnasFirst, 'ARR1', ROLL_LABEL_LEAD_MAX_S],
+      ['VATSIM only', vatsim, 'DEP1', ROLL_LABEL_LEAD_MAX_S, ROLL_LABEL_LAG_MAX_S],
+      ['vNAS, VATSIM seen first', vnas, 'DEP1', ROLL_LABEL_LEAD_MAX_S, ROLL_LABEL_LAG_MAX_S],
+      ['vNAS seen first', vnasFirst, 'DEP1', ROLL_LABEL_LEAD_MAX_S, ROLL_LABEL_LAG_MAX_S],
+      ['VATSIM only', vatsim, 'ARR1', VATSIM_TOUCHDOWN_MAX_OFFSET_S, vatsimLagMaxS],
+      ['vNAS, VATSIM seen first', vnas, 'ARR1', ROLL_LABEL_LEAD_MAX_S, ROLL_LABEL_LAG_MAX_S],
+      ['vNAS seen first', vnasFirst, 'ARR1', ROLL_LABEL_LEAD_MAX_S, ROLL_LABEL_LAG_MAX_S],
     ] as const
-    for (const [label, res, callsign, leadMaxS] of cases) {
+    for (const [label, res, callsign, leadMaxS, lagMaxS] of cases) {
       const lagS = rollLabelLagS(res, callsign)
       const message = `${label}: ${callsign} roll label shown ${lagS.toFixed(2)} s after the display allows it`
       expect(lagS, message).toBeGreaterThanOrEqual(-leadMaxS)
-      expect(lagS, message).toBeLessThanOrEqual(ROLL_LABEL_LAG_MAX_S)
+      expect(lagS, message).toBeLessThanOrEqual(lagMaxS)
     }
   })
 })

@@ -76,6 +76,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - vNAS updates for your airport no longer stay missing after the CRC or YAAT session changes.
 - When only the airport's vNAS updates fail to start, the app no longer says the sign-in failed.
 - A departure slowing onto the runway no longer reads **Roll Out** in the Nearby Aircraft list with vNAS or RealTraffic; it reads **Lined Up**, then **Rolling**.
+- With VATSIM data alone, **Roll Out** now appears just after the wheels touch down, no longer up to 8 seconds early or on a low pass.
 - An aircraft still on the runway no longer reads **Climbing** or **Go Around** in the Nearby Aircraft list.
 - An old or foreign sign-in link no longer breaks a vNAS sign-in in progress; the app says so and keeps waiting for the right one.
 - An aircraft you follow stays in view when it flies beyond the Aircraft Data Radius.

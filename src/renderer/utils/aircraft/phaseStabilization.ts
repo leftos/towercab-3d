@@ -225,6 +225,34 @@ export function computeWindowedAcceleration(
   return { acceleration, confidence, dense: densityScore > 0.5 }
 }
 
+/**
+ * The change of speed and the rate of climb of the motion the drawn position is in: over the window when it holds two
+ * or more reports (a feed that reports often), else between the two reports the display time lies between, however far
+ * apart, since the drawn position lies on the line between them. A pair wholly in the past is motion already over (past
+ * the last report of a landing, the finished descent), so it counts as none. Unlike a frame's own rates, these are
+ * measured however far apart in data time the frames are.
+ *
+ * @param shown The aircraft's shown observations, oldest first (`getShownObservations`)
+ * @param displayTime The displayed instant, in the observations' `observedAt` domain (ms)
+ * @returns Acceleration in knots/second and climb in ft/min, or null without such a pair at least 500 ms apart
+ */
+export function reportedMotion(
+  shown: AircraftObservation[] | undefined,
+  displayTime: number,
+): { accelerationKtsPerS: number; climbFpm: number } | null {
+  if (!shown) return null
+  const chord = windowChord(shown, displayTime) ?? straddlingChord(shown, displayTime)
+  if (!chord) return null
+  const spanMs = chord.newest.observedAt - chord.oldest.observedAt
+  // Under 500 ms the change is too small against the noise of the reports
+  if (spanMs < 500) return null
+  const seconds = spanMs / 1000
+  return {
+    accelerationKtsPerS: (chord.newest.groundspeed - chord.oldest.groundspeed) / seconds,
+    climbFpm: ((chord.newest.altitude - chord.oldest.altitude) * METERS_TO_FEET * 60) / seconds,
+  }
+}
+
 /** The pair of observations the acceleration is measured over, and how many observations it holds. */
 interface AccelerationChord {
   oldest: AircraftObservation
@@ -233,28 +261,36 @@ interface AccelerationChord {
 }
 
 /**
- * The observations computeWindowedAcceleration measures over: the oldest and newest in the ACCEL_WINDOW_MS before
- * `displayTime` when it holds two or more, else the pair the drawn position lies between (newest at or before
- * `displayTime` to the next one after it, within ACCEL_WINDOW_MAX_SPAN_MS), else the two newest at or before it. Null
- * when no observation is at or before `displayTime`, or fewer than two are usable.
+ * The observations computeWindowedAcceleration measures over: the window's pair, else the pair the drawn position lies
+ * between when it spans at most ACCEL_WINDOW_MAX_SPAN_MS, else the two newest at or before `displayTime`. Null when no
+ * observation is at or before `displayTime`, or fewer than two are usable.
  */
 function accelerationChord(shown: AircraftObservation[], displayTime: number): AccelerationChord | null {
+  const inWindow = windowChord(shown, displayTime)
+  if (inWindow) return inWindow
+
+  const straddling = straddlingChord(shown, displayTime)
+  if (straddling && straddling.newest.observedAt - straddling.oldest.observedAt <= ACCEL_WINDOW_MAX_SPAN_MS) {
+    return straddling
+  }
   const reached = shown.filter((obs) => obs.observedAt <= displayTime)
-  if (reached.length === 0) return null
-
-  const windowStart = displayTime - ACCEL_WINDOW_MS
-  const inWindow = reached.filter((obs) => obs.observedAt >= windowStart)
-  if (inWindow.length >= 2) {
-    return { oldest: inWindow[0], newest: inWindow[inWindow.length - 1], count: inWindow.length }
-  }
-
-  const newestReached = reached[reached.length - 1]
-  const later = shown.find((obs) => obs.observedAt > displayTime)
-  if (later && later.observedAt - newestReached.observedAt <= ACCEL_WINDOW_MAX_SPAN_MS) {
-    return { oldest: newestReached, newest: later, count: 2 }
-  }
   if (reached.length < 2) return null
-  return { oldest: reached[reached.length - 2], newest: newestReached, count: 2 }
+  return { oldest: reached[reached.length - 2], newest: reached[reached.length - 1], count: 2 }
+}
+
+/** The oldest and newest observations in the ACCEL_WINDOW_MS before `displayTime`, or null when it holds under two */
+function windowChord(shown: AircraftObservation[], displayTime: number): AccelerationChord | null {
+  const windowStart = displayTime - ACCEL_WINDOW_MS
+  const inWindow = shown.filter((obs) => obs.observedAt >= windowStart && obs.observedAt <= displayTime)
+  if (inWindow.length < 2) return null
+  return { oldest: inWindow[0], newest: inWindow[inWindow.length - 1], count: inWindow.length }
+}
+
+/** The newest observation at or before `displayTime` and the next one after it, or null when either is missing */
+function straddlingChord(shown: AircraftObservation[], displayTime: number): AccelerationChord | null {
+  const oldest = shown.findLast((obs) => obs.observedAt <= displayTime)
+  const newest = shown.find((obs) => obs.observedAt > displayTime)
+  return oldest && newest ? { oldest, newest, count: 2 } : null
 }
 
 // ============================================================================
@@ -451,7 +487,8 @@ function endSustainedApproach(state: PhaseStabilizationState): void {
   state.approachLastSeenTime = null
 }
 
-function isRollPhase(phase: FlightPhase): boolean {
+/** Whether a phase is a roll on the runway, landing or departure */
+export function isRollPhase(phase: FlightPhase): boolean {
   return phase === 'departure_roll' || phase === 'landing_roll'
 }
 
