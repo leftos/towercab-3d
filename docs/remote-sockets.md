@@ -1,0 +1,274 @@
+# Remote Sockets
+
+This document covers what travels between the host and remote browsers over WebSockets: observations, vNAS subscriptions, connection status and presence. It is part of [Remote Browser Access Architecture](./remote-access-architecture.md).
+
+## Observations Broadcasting
+
+All data sources (VATSIM, vNAS, RealTraffic) are unified into a single broadcast channel.
+
+A main window watching a buffer replay still broadcasts each live update as it arrives, so insets and remote browsers stay live; with an imported file open it broadcasts none (`docs/architecture.md`, "Live updates during a buffer replay").
+
+### Unified Observation Format
+
+```rust
+#[derive(Serialize, Deserialize)]
+pub struct ObservationData {
+    pub callsign: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub altitude: f64,
+    pub heading: f64,
+    pub groundspeed: f64,
+    // The groundspeed is a seed; "groundspeedIsSeed" on the wire, absent when None
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groundspeed_is_seed: Option<bool>,
+    // null on the wire when the source does not report them
+    pub ground_track: Option<f64>,
+    pub vertical_rate: Option<f64>,
+    pub on_ground: Option<bool>,
+    // Height above ground in metres (vNAS); "heightAboveGround" on the wire, absent when None
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_above_ground: Option<f64>,
+    pub pitch: Option<f64>,
+    pub roll: Option<f64>,
+    pub source: String,       // "vatsim" | "vnas" | "realtraffic"
+    pub observed_at: u64,     // Unix timestamp (ms)
+    pub received_at: u64,
+    pub type_code: Option<String>,
+    pub origin: Option<String>,
+    pub destination: Option<String>,
+    pub flight_rules: Option<String>,
+}
+```
+
+`groundTrack`, `verticalRate` and `onGround` are `null` when the source gives none (VATSIM all three, vNAS the vertical rate). They are never filled with a stand-in: the remote timeline derives them from positions as the host does, so both screens draw the aircraft alike. `toRemoteObservation` in `SettingsSharedWorkerService.ts` builds the message, and a missing key reads as `null`.
+
+`heightAboveGround` carries vNAS's height above ground (metres) so a remote screen decides ground contact by the same rule the host runs (`docs/architecture.md`, "Ground contact and gear"). VATSIM and RealTraffic observations omit the key, and a remote browser treats a missing key (also what an older host sends) as no height. `SettingsSharedWorkerService.ts` puts the field on the batch it hands the host, and `toTimelineObservation` in `useRemoteObservations.ts` (typed by `RemoteObservationData` in `types/remote.ts`) copies it onto the timeline observation.
+
+`groundspeedIsSeed` is `true` when the groundspeed is a seed (`docs/architecture.md`, "Aircraft Data Flow") and absent when it is measured. A remote screen learns no resting height from such a sample, as the host does. An older host sends no key, which reads as measured. It travels the same path as `heightAboveGround`.
+
+### WebSocket Message Types
+
+```rust
+pub enum ObservationMessage {
+    Observations { data: Vec<ObservationData> },
+    Removals { callsigns: Vec<String> },
+    SourceDrops { drops: Vec<SourceDropData>, sent_at: u64 },
+    Subscriptions { facilities: Vec<String> },
+    Init { session_facilities: Vec<String>, subscribed_facilities: Vec<String> },
+    AirportSync { icao: Option<String>, realtraffic_active: bool },
+}
+```
+
+### Source Drops
+
+A remote browser hears of a vNAS drop when it happens on the host, live or while the host watches a buffer replay. The return to live sends no drop again.
+
+The `source_drops` message is `{ drops: [{ callsign, source, seed, at }], sent_at }`, built from `SourceDropData`. `seed` is `null` or an observation in the unified format above.
+
+`toSourceDrops` in `useRemoteObservations.ts` moves each drop's time and its seed's receive time to the browser's clock, so that each keeps its age. The browser's `applySourceDrops` then strips, holds or removes the aircraft as the host does (`docs/architecture.md`, "vNAS drop hold"), and passes the drop on to its own insets.
+
+After a lost or overtaken message, the browser keeps preferring the last vNAS data until the preference for recent vNAS (`VNAS_PREFERENCE_THRESHOLD_MS`) ends.
+
+### Data Flow
+
+```
+Host Frontend                  Rust Backend               Remote Client
+      │                             │                          │
+      │ VATSIM/vNAS/RealTraffic    │                          │
+      │ data received              │                          │
+      │                             │                          │
+      │ broadcast_observations() ──>│                          │
+      │ (Tauri command)            │                          │
+      │                             │                          │
+      │                    ┌────────▼────────┐                 │
+      │                    │ OBSERVATIONS_TX │                 │
+      │                    │ (256 msg buffer)│                 │
+      │                    └────────┬────────┘                 │
+      │                             │                          │
+      │                             │<── /api/observations/ws  │
+      │                             │    (WebSocket connect)   │
+      │                             │                          │
+      │                             │───── init ──────────────>│
+      │                             │  (session_facilities,    │
+      │                             │   subscribed_facilities) │
+      │                             │                          │
+      │                             │───── observations ──────>│
+      │                             │  (batch of aircraft)     │
+      │                             │                          │
+      │                             │───── removals ──────────>│
+      │                             │  (disconnected aircraft) │
+      │                             │                          │
+      │ broadcast_source_drops() ──>│                          │
+      │ (Tauri command)            │───── source_drops ──────>│
+      │                             │  (ended sources, seeds)  │
+      │                             │                          │
+      │                             │<──── subscribe ──────────│
+      │                             │  (facilityId: "JFK")     │
+      │                             │                          │
+```
+
+### Client-Side Reception
+
+```typescript
+// src/renderer/hooks/useRemoteObservations.ts
+
+export function useRemoteObservations(): void {
+  useEffect(() => {
+    if (!isRemoteMode()) return
+
+    const wsUrl = getApiBaseUrl().replace(/^http/, 'ws') + '/api/observations/ws'
+    const ws = new WebSocket(wsUrl)
+
+    ws.onmessage = (event) => {
+      const message = JSON.parse(event.data)
+
+      switch (message.type) {
+        case 'init':
+          setSessionFacilities(message.session_facilities)
+          setSubscribedFacilities(message.subscribed_facilities)
+          break
+
+        case 'observations':
+          // Convert to AircraftObservation format, add to timeline store
+          addObservationBatch(message.data.map((obs) => toTimelineObservation(obs, Date.now())))
+          break
+
+        case 'removals':
+          message.callsigns.forEach(removeAircraft)
+          break
+
+        case 'source_drops':
+          applySourceDrops(toSourceDrops(message, Date.now()))
+          break
+
+        case 'subscriptions':
+          setSubscribedFacilities(message.facilities)
+          break
+
+        case 'airport_sync':
+          setAirportSync(message.icao, message.realtraffic_active)
+          break
+      }
+    }
+  }, [])
+}
+```
+
+## vNAS Subscription Management
+
+Remote clients can request vNAS facility subscriptions. A remote browser names no session: the host checks the facility against the held session's airport list and claims it under one lock (`claim_remote_subscribe` in `src-tauri/src/vnas.rs`), and refuses it with a log line otherwise.
+
+```typescript
+// src/renderer/hooks/useRemoteVnasSubscription.ts
+
+// Auto-subscribe when user selects an airport
+useEffect(() => {
+  if (!isRemoteMode()) return
+  if (!currentAirport) return
+
+  const facilityId = normalizeIcao(currentAirport)  // "KJFK" → "JFK"
+
+  if (sessionFacilities.includes(facilityId) && !subscribedFacilities.includes(facilityId)) {
+    requestRemoteSubscription(facilityId)
+  }
+}, [currentAirport, sessionFacilities, subscribedFacilities])
+
+function normalizeIcao(icao: string): string {
+  // vNAS uses ICAO codes without K-prefix for US airports
+  if (icao.length === 4 && icao.startsWith('K')) {
+    return icao.slice(1)  // "KJFK" → "JFK"
+  }
+  return icao
+}
+```
+
+## Remote Status Indicator
+
+A compact status indicator shows connection health in the TopBar:
+
+```typescript
+// src/renderer/components/UI/RemoteStatusIndicator.tsx
+
+function RemoteStatusIndicator() {
+  const wsConnected = useRemoteStatusStore(state => state.wsConnected)
+  const lastObservationTime = useRemoteStatusStore(state => state.lastObservationTime)
+  const lastSource = useRemoteStatusStore(state => state.lastSource)
+
+  // Don't render in Tauri mode
+  if (!isRemoteMode()) return null
+
+  // Use source-specific stale threshold
+  const threshold = lastSource
+    ? SOURCE_STALE_THRESHOLDS[lastSource]
+    : SOURCE_STALE_THRESHOLDS.vatsim
+
+  // Determine status
+  let status: 'connected' | 'stale' | 'disconnected'
+
+  if (!wsConnected) {
+    status = 'disconnected'  // Red dot, "Disconnected"
+  } else if (Date.now() - lastObservationTime > threshold) {
+    status = 'stale'         // Yellow dot, "No data", "Xs ago"
+  } else {
+    status = 'connected'     // Green dot, "Live"
+  }
+}
+```
+
+### Source-Aware Stale Thresholds
+
+Different data sources have different expected update intervals:
+
+| Source | Update Interval | Stale Threshold |
+|--------|-----------------|-----------------|
+| vNAS | 1 second | 5 seconds |
+| RealTraffic | ~3 seconds | 8 seconds |
+| VATSIM | 15 seconds | 25 seconds |
+
+The indicator tracks the most recent data source and applies the appropriate threshold.
+
+### Status Store
+
+```typescript
+// src/renderer/stores/remoteStatusStore.ts
+
+interface RemoteStatusState {
+  wsConnected: boolean
+  lastObservationTime: number
+  observationCount: number        // For rate calculation
+  countStartTime: number          // Reset every 10s
+  lastSource: 'vatsim' | 'vnas' | 'realtraffic' | null
+  realtrafficActive: boolean      // RealTraffic mode on host
+  syncedAirport: string | null    // Current synced airport
+}
+```
+
+## Presence Tracking
+
+The host tracks connected remote clients via a separate WebSocket, which also tells them when official scenery changes:
+
+```
+Remote Client                    Host Server
+      │                              │
+      │──── /api/presence WS ────────>│
+      │                              │ connected_clients++
+      │                              │ emit 'remote-clients-changed'
+      │                              │
+      │                              │ (displayed in settings UI:
+      │                              │  "2 remote clients connected")
+      │                              │
+      │<──── scenery_changed ────────│
+      │                              │
+      │<──── (disconnect) ───────────│
+                                     │ connected_clients--
+                                     │ emit 'remote-clients-changed'
+```
+
+**Scenery notices:** when an install or a removal changes an airport's official scenery, the host sends each connected browser one text frame, `{"type":"scenery_changed","code":"KSFO"}`. The browser re-reads that airport's scenery and then follows its default camera, as the desktop window does on `scenery-changed`. Messages the browser sends are ignored.
+
+**Missed notices:** the host subscribes a socket to changes and to server stop before it answers the upgrade, so none falls between connecting and listening. It closes the socket when the socket's change receiver lags or the server stops.
+
+On every open the browser compares the official scenery it holds with the host's list (`staleOfficialScenery` in `ModService.ts`) and re-reads only the airports that differ.
+
+The browser reconnects after a close (`openPresence` in `usePresenceWebSocket.ts`). It also replaces the socket whenever the page becomes visible, since a device that slept may never see its socket close.

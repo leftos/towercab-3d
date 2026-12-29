@@ -71,7 +71,7 @@ The orchestration rules (agents, reviewers, gate commands, app checks, landing) 
 | An app-driving lesson (the `window.__tc3d` hook, driving through the Playwright MCP servers) | the rule in `docs/DRIVING_CONVENTIONS.md` |
 | A store, hook, data flow or rendering stage | `docs/architecture.md`, its Task Index for a new kind of change (and `docs/coordinate-systems.md` for transforms) |
 | A mod manifest field or model requirement | `MODDING.md` |
-| Remote-browser behaviour or an HTTP endpoint | `docs/remote-access-architecture.md` |
+| Remote-browser behaviour or an HTTP endpoint | `docs/remote-access-architecture.md` (overview, startup, diagrams), `docs/remote-server.md` (endpoints, access, settings sync, proxy), `docs/remote-sockets.md` (WebSockets), `docs/remote-browser.md` (browser side) |
 | A vNAS environment, URL or connection step | the crate's `.claude/rules/environments.md` and `docs/ARCHITECTURE.md` |
 | A term used in a project-specific sense | the glossary in `docs/README.md` once it exists (an open issue); until then, a comment on that issue |
 | An item finished | its issue **land**ed after the commit |
