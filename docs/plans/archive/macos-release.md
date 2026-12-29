@@ -1,6 +1,6 @@
 # macOS Redistributable — Remaining Checks
 
-Apple Silicon only (`aarch64-apple-darwin`): Intel, Rosetta and universal binaries are out of scope. How the signed build works is in [macos-code-signing.md](../macos-code-signing.md).
+Apple Silicon only (`aarch64-apple-darwin`): Intel, Rosetta and universal binaries are out of scope. How the signed build works is in [macos-code-signing.md](../../macos-code-signing.md).
 
 ## After the first signed release
 
