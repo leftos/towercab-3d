@@ -26,10 +26,16 @@ interface SpeedSample {
   lon: number
 }
 
-/** An aircraft's recent vNAS position samples and its current groundspeed (kt). */
-interface SpeedRecord {
-  samples: SpeedSample[]
+/** A groundspeed (kt) and how it came about. */
+interface SpeedReading {
   groundspeed: number
+  /** Whether the groundspeed is a seed, not measured from this record's samples. */
+  seeded: boolean
+}
+
+/** An aircraft's recent vNAS position samples and its current groundspeed reading. */
+interface SpeedRecord extends SpeedReading {
+  samples: SpeedSample[]
 }
 
 /**
@@ -126,6 +132,11 @@ function seedGroundspeedFromTimeline(callsign: string): number {
   return Number.isFinite(newest.groundspeed) ? newest.groundspeed : 0
 }
 
+/** The reading of a record that starts without a measurement: the timeline's speed, or 0, flagged as a seed. */
+function seededReading(callsign: string): SpeedReading {
+  return { groundspeed: seedGroundspeedFromTimeline(callsign), seeded: true }
+}
+
 /**
  * Whether the delivery repeats a recorded sample: the newest sample's exact position or its exact time, or (within
  * REPEAT_DELIVERY_MAX_MS of the newest) an older sample's exact position.
@@ -144,11 +155,11 @@ function repeatsRecordedSample(record: SpeedRecord, sample: SpeedSample): boolea
 }
 
 /**
- * Groundspeed (kt) for one vNAS delivery, from the aircraft's recorded position samples.
+ * Groundspeed (kt) for one vNAS delivery, from the aircraft's recorded position samples, and whether it is a seed.
  *
  * vNAS sends no groundspeed, and overlapping subscriptions deliver each sample several times, some copies late
  * (about a second after the first and past the next sample). A delivery that repeats a recorded sample
- * (`repeatsRecordedSample`) changes nothing and keeps the record and groundspeed as they were. A delivery earlier
+ * (`repeatsRecordedSample`) changes nothing and keeps the record, groundspeed and flag as they were. A delivery earlier
  * than the newest sample's time restarts the record, seeded from the timeline; a gap of SPEED_GAP_MS or more
  * restarts it too, reading 0 at the newest sample's exact position and seeding from the timeline otherwise. Any
  * other delivery is measured over the last SPEED_SPAN_MS: the previous groundspeed stays for a span under
@@ -156,41 +167,45 @@ function repeatsRecordedSample(record: SpeedRecord, sample: SpeedSample): boolea
  * STILL_SPEED_MAX_KTS reads 0, and otherwise the measured speed is the groundspeed. The timeline seed is the newest
  * unified-timeline observation's groundspeed (typically VATSIM-reported), so the first vNAS sample of an airliner
  * does not read 0.
+ *
+ * `seeded` says the groundspeed is not measured from the record's samples: a record that starts from a single sample
+ * carries a seed (the timeline's speed, or 0), except a gap restart at the newest sample's exact position, whose 0 is
+ * measured. A delivery that keeps the previous groundspeed keeps its flag, and a measured or still speed clears it.
  */
-function nextGroundspeed(aircraft: VnasAircraft): number {
+function nextGroundspeed(aircraft: VnasAircraft): SpeedReading {
   const sample: SpeedSample = { time: aircraft.timestamp, lat: aircraft.lat, lon: aircraft.lon }
   const record = speedHistory.get(aircraft.callsign)
   if (!record) {
-    return startSpeedRecord(aircraft.callsign, sample, seedGroundspeedFromTimeline(aircraft.callsign))
+    return startSpeedRecord(aircraft.callsign, sample, seededReading(aircraft.callsign))
   }
   if (repeatsRecordedSample(record, sample)) {
-    return record.groundspeed
+    return { groundspeed: record.groundspeed, seeded: record.seeded }
   }
 
   const newest = record.samples[record.samples.length - 1]
   const dt = sample.time - newest.time
   if (dt < 0) {
-    return startSpeedRecord(aircraft.callsign, sample, seedGroundspeedFromTimeline(aircraft.callsign))
+    return startSpeedRecord(aircraft.callsign, sample, seededReading(aircraft.callsign))
   }
   if (dt >= SPEED_GAP_MS) {
     const atNewest = sample.lat === newest.lat && sample.lon === newest.lon
-    const groundspeed = atNewest ? 0 : seedGroundspeedFromTimeline(aircraft.callsign)
-    return startSpeedRecord(aircraft.callsign, sample, groundspeed)
+    const reading = atNewest ? { groundspeed: 0, seeded: false } : seededReading(aircraft.callsign)
+    return startSpeedRecord(aircraft.callsign, sample, reading)
   }
   return extendSpeedRecord(record, sample)
 }
 
-/** Restart the callsign's record with this sample and groundspeed, and return the groundspeed. */
-function startSpeedRecord(callsign: string, sample: SpeedSample, groundspeed: number): number {
-  speedHistory.set(callsign, { samples: [sample], groundspeed })
-  return groundspeed
+/** Restart the callsign's record with this sample and reading, and return the reading. */
+function startSpeedRecord(callsign: string, sample: SpeedSample, reading: SpeedReading): SpeedReading {
+  speedHistory.set(callsign, { samples: [sample], ...reading })
+  return reading
 }
 
 /**
  * Add a distinct sample to the record, dropping samples from the front while the second one is at least
- * SPEED_SPAN_MS older than the sample, and return the groundspeed.
+ * SPEED_SPAN_MS older than the sample, and return the reading.
  */
-function extendSpeedRecord(record: SpeedRecord, sample: SpeedSample): number {
+function extendSpeedRecord(record: SpeedRecord, sample: SpeedSample): SpeedReading {
   const newest = record.samples[record.samples.length - 1]
   const samples = [...record.samples, sample]
   while (samples.length >= 2 && sample.time - samples[1].time >= SPEED_SPAN_MS) {
@@ -204,20 +219,19 @@ function extendSpeedRecord(record: SpeedRecord, sample: SpeedSample): number {
   )
   const atNewest = sample.lat === newest.lat && sample.lon === newest.lon
 
-  let groundspeed: number
-  if (spanMs < REPEAT_DELIVERY_MAX_MS) {
-    groundspeed = record.groundspeed
-  } else if (speed > SPEED_MAX_KTS) {
-    groundspeed = record.groundspeed
+  let reading: SpeedReading
+  if (spanMs < REPEAT_DELIVERY_MAX_MS || speed > SPEED_MAX_KTS) {
+    reading = { groundspeed: record.groundspeed, seeded: record.seeded }
   } else if (atNewest && speed < STILL_SPEED_MAX_KTS) {
-    groundspeed = 0
+    reading = { groundspeed: 0, seeded: false }
   } else {
-    groundspeed = speed
+    reading = { groundspeed: speed, seeded: false }
   }
 
   record.samples = samples
-  record.groundspeed = groundspeed
-  return groundspeed
+  record.groundspeed = reading.groundspeed
+  record.seeded = reading.seeded
+  return reading
 }
 
 /**
@@ -968,7 +982,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
     // Use the Rust-side receive timestamp (more accurate than JS Date.now())
     // This is when the UDP packet was received on the backend
     const observationTime = aircraft.timestamp
-    const calculatedGroundspeed = nextGroundspeed(aircraft)
+    const { groundspeed: calculatedGroundspeed, seeded } = nextGroundspeed(aircraft)
 
     // Convert vNAS altitude from feet MSL to meters ellipsoidal (WGS84)
     // This matches how VATSIM and RealTraffic altitudes are processed
@@ -1015,6 +1029,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
       altitude: altitudeMetersEllipsoidal, // Meters ellipsoidal (WGS84)
       heading: aircraft.trueHeading,
       groundspeed: calculatedGroundspeed, // Calculated from position changes
+      ...(seeded && { groundspeedIsSeed: true as const }),
       groundTrack: aircraft.trueGroundTrack ?? null,
       headingIsTrue: true, // vNAS heading is always reliable (from simulator)
       // vNAS provides AGL directly from the simulator: the height for ground contact, plus the label flag

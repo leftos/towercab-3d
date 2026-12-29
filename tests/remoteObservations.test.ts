@@ -26,6 +26,7 @@ const { settingsSharedWorkerService, toRemoteObservation }: ServiceModule = awai
   '@/services/SettingsSharedWorkerService'
 )
 const { useAircraftTimelineStore }: TimelineModule = await import('@/stores/aircraftTimelineStore')
+const { restingHeightFor } = await import('@/utils/aircraft/restingHeight')
 
 const METADATA: AircraftMetadata = {
   cid: 1234567,
@@ -126,6 +127,14 @@ describe('toRemoteObservation', () => {
     expect(remote.onGround).toBe(true)
     expect(remote.heightAboveGround).toBe(1.25)
   })
+
+  it('relays the flag of a seeded groundspeed', () => {
+    expect(relay(hostObservation('vnas', { groundspeedIsSeed: true })).groundspeedIsSeed).toBe(true)
+  })
+
+  it('leaves the flag undefined for a measured groundspeed', () => {
+    expect(relay(hostObservation('vnas')).groundspeedIsSeed).toBeUndefined()
+  })
 })
 
 describe('toTimelineObservation', () => {
@@ -139,6 +148,21 @@ describe('toTimelineObservation', () => {
     const { observation } = toTimelineObservation(wireObservation(), NOW)
     expect(observation.heightAboveGround).toBeUndefined()
     expect(observation.receivedAt).toBe(NOW)
+  })
+
+  it('carries groundspeedIsSeed into the observation', () => {
+    const { observation } = toTimelineObservation(wireObservation({ groundspeedIsSeed: true }), NOW)
+    expect(observation.groundspeedIsSeed).toBe(true)
+  })
+
+  it('leaves groundspeedIsSeed absent when the message has no such key', () => {
+    const { observation } = toTimelineObservation(wireObservation(), NOW)
+    expect(observation.groundspeedIsSeed).toBeUndefined()
+  })
+
+  it('leaves groundspeedIsSeed absent when the message has it null', () => {
+    const { observation } = toTimelineObservation(wireObservation({ groundspeedIsSeed: null }), NOW)
+    expect(observation.groundspeedIsSeed).toBeUndefined()
   })
 
   it('keeps the three unknown values null', () => {
@@ -174,6 +198,16 @@ describe('host to remote round trip', () => {
       }),
     },
     {
+      name: 'vNAS with a seeded groundspeed',
+      observation: hostObservation('vnas', {
+        groundTrack: 90,
+        verticalRate: null,
+        onGround: true,
+        heightAboveGround: 1.25,
+        groundspeedIsSeed: true,
+      }),
+    },
+    {
       name: 'RealTraffic',
       observation: hostObservation('realtraffic', {
         groundTrack: 87,
@@ -193,10 +227,41 @@ describe('host to remote round trip', () => {
       expect(roundTripped.verticalRate).toBe(observation.verticalRate)
       expect(roundTripped.onGround).toBe(observation.onGround)
       expect(roundTripped.heightAboveGround).toBe(observation.heightAboveGround)
+      expect(roundTripped.groundspeedIsSeed).toBe(observation.groundspeedIsSeed)
       expect(roundTripped.pitch).toBe(observation.pitch)
       expect(roundTripped.roll).toBe(observation.roll)
     })
   }
+})
+
+describe('resting heights a remote screen learns from relayed samples', () => {
+  const type = 'AT76'
+  const restFt = 9
+  const metres = restFt * 0.3048
+
+  /** Relay three stopped vNAS samples from second `fromS` to the timeline store, as a remote browser files them. */
+  function relayStopped(callsign: string, fromS: number, extra: Partial<AircraftObservation> = {}): void {
+    for (let t = fromS; t < fromS + 3; t++) {
+      const observation = hostObservation('vnas', {
+        groundspeed: 0,
+        onGround: true,
+        heightAboveGround: metres,
+        observedAt: NOW + t * 1000,
+        ...extra,
+      })
+      const remote = toRemoteObservation({ callsign, observation, metadata: { ...METADATA, aircraftType: type } })
+      useAircraftTimelineStore.getState().addObservationBatch([toTimelineObservation(remote, NOW + t * 1000)])
+    }
+  }
+
+  it('learns nothing from seeded samples and learns from measured ones', () => {
+    useAircraftTimelineStore.getState().clear()
+    relayStopped('SEED753', 0, { groundspeedIsSeed: true })
+    expect(restingHeightFor('SEED753', type)).toBeNull()
+
+    relayStopped('SEED753', 3)
+    expect(restingHeightFor('SEED753', type)).toBeCloseTo(metres, 9)
+  })
 })
 
 describe('broadcastObservations', () => {

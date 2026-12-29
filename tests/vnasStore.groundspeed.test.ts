@@ -20,6 +20,7 @@ import { useReplayStore } from '../src/renderer/stores/replayStore'
 import { useVnasStore } from '../src/renderer/stores/vnasStore'
 import type { AircraftMetadata, AircraftObservation } from '../src/renderer/types/aircraft-timeline'
 import type { VnasAircraft } from '../src/renderer/types/vnas'
+import { restingHeightFor } from '../src/renderer/utils/aircraft/restingHeight'
 
 const T0 = 1_700_000_000_000
 const LAT0 = 37.7
@@ -154,6 +155,8 @@ interface RecordedDelivery {
 }
 
 let recordedDeliveries: RecordedDelivery[] = []
+/** The groundspeedIsSeed of each recorded delivery, in the same order. */
+let recordedSeedFlags: (true | undefined)[] = []
 
 function seedTimelineVatsim(callsign: string, groundspeed: number, observedAt: number): void {
   const observation: AircraftObservation = {
@@ -188,9 +191,11 @@ beforeEach(() => {
   invokeMock.mockReset()
   invokeMock.mockImplementation(async () => null)
   recordedDeliveries = []
+  recordedSeedFlags = []
   useAircraftTimelineStore.setState({
     addObservation: (callsign, observation, metadata) => {
       recordedDeliveries.push({ callsign, observedAt: observation.observedAt })
+      recordedSeedFlags.push(observation.groundspeedIsSeed)
       originalAddObservation(callsign, observation, metadata)
     },
   })
@@ -610,5 +615,149 @@ describe('vNAS groundspeed', () => {
     deliver(aircraftAt(callsign, northOf(northLine(4), 10 * KT_TO_MPS), T0 + 5000))
 
     expectBoth(callsign, (speed) => expect(speed).toBe(seed))
+  })
+})
+
+describe('a groundspeed that is only a seed', () => {
+  const start: Position = { lat: LAT0, lon: LON0 }
+
+  /** The flag on the observation the newest delivery handed to the timeline store. */
+  function newestSeedFlag(): true | undefined {
+    if (recordedSeedFlags.length === 0) throw new Error('no delivery was recorded')
+    return recordedSeedFlags.at(-1)
+  }
+
+  /** Deliver two samples 1 s apart along the north line, so the record's speed is measured. */
+  function deliverMeasured(callsign: string): void {
+    for (const delivery of deliveriesAlong(callsign, northPositions(2), 1)) deliver(delivery)
+  }
+
+  it('flags the first delivery of an aircraft with no timeline, reading 0', () => {
+    deliver(aircraftAt('SEEDFIRST', start, T0))
+
+    expect(groundspeedOf('SEEDFIRST')).toBe(0)
+    expect(newestSeedFlag()).toBe(true)
+  })
+
+  it('flags the first delivery of an aircraft seeded from the timeline', () => {
+    seedTimelineVatsim('SEEDTIMELINE', 250, T0 - 1000)
+
+    deliver(aircraftAt('SEEDTIMELINE', start, T0))
+
+    expect(groundspeedOf('SEEDTIMELINE')).toBe(250)
+    expect(newestSeedFlag()).toBe(true)
+  })
+
+  it('keeps the flag of a seeded record on a repeated sample', () => {
+    deliver(aircraftAt('SEEDREPEAT', start, T0))
+    deliver(aircraftAt('SEEDREPEAT', start, T0 + 1))
+
+    expect(newestSeedFlag()).toBe(true)
+  })
+
+  it('leaves a repeated sample of a measured record unflagged', () => {
+    deliverMeasured('MEASUREDREPEAT')
+    deliver(aircraftAt('MEASUREDREPEAT', northLine(1), T0 + 1001))
+
+    expect(newestSeedFlag()).toBe(undefined)
+  })
+
+  it('flags a delivery earlier than the newest sample', () => {
+    deliverMeasured('SEEDEARLIER')
+    deliver(aircraftAt('SEEDEARLIER', northLine(2), T0 - 2000))
+
+    expect(newestSeedFlag()).toBe(true)
+  })
+
+  it('flags a restart after a gap at a new position', () => {
+    deliverMeasured('SEEDGAP')
+    deliver(aircraftAt('SEEDGAP', northLine(9), T0 + 9000))
+
+    expect(newestSeedFlag()).toBe(true)
+  })
+
+  it('leaves a restart after a gap at the same position unflagged, reading 0', () => {
+    deliverMeasured('STILLGAP')
+    deliver(aircraftAt('STILLGAP', northLine(1), T0 + 9000))
+
+    expect(groundspeedOf('STILLGAP')).toBe(0)
+    expect(newestSeedFlag()).toBe(undefined)
+  })
+
+  it('keeps the flag of a seeded record for a span under the repeat window', () => {
+    deliver(aircraftAt('SEEDSHORT', start, T0))
+    deliver(aircraftAt('SEEDSHORT', northLine(0.5), T0 + 500))
+
+    expect(newestSeedFlag()).toBe(true)
+  })
+
+  it('keeps a measured record unflagged for a span under the repeat window', () => {
+    deliverMeasured('MEASUREDSHORT')
+    deliver(aircraftAt('MEASUREDSHORT', northLine(1), T0 + 9000))
+    deliver(aircraftAt('MEASUREDSHORT', northLine(1.5), T0 + 9500))
+
+    expect(newestSeedFlag()).toBe(undefined)
+  })
+
+  it('keeps the flag of a seeded record for a speed over the maximum', () => {
+    deliver(aircraftAt('SEEDJUMP', start, T0))
+    deliver(aircraftAt('SEEDJUMP', northOf(start, 5000), T0 + 1000))
+
+    expect(newestSeedFlag()).toBe(true)
+  })
+
+  it('keeps a measured record unflagged for a speed over the maximum', () => {
+    deliverMeasured('MEASUREDJUMP')
+    deliver(aircraftAt('MEASUREDJUMP', northOf(start, 5000), T0 + 2000))
+
+    expect(newestSeedFlag()).toBe(undefined)
+  })
+
+  it('leaves a measured speed unflagged', () => {
+    deliverMeasured('MEASURED')
+
+    expect(newestSeedFlag()).toBe(undefined)
+  })
+
+  it('leaves a still sample unflagged', () => {
+    deliver(aircraftAt('STILL', start, T0))
+    deliver(aircraftAt('STILL', start, T0 + 1000))
+
+    expect(groundspeedOf('STILL')).toBe(0)
+    expect(newestSeedFlag()).toBe(undefined)
+  })
+
+  it('teaches nothing from a restart after a gap one grid step away, and learns from the samples after it', () => {
+    const type = 'B190'
+    const restMetres = 9 * 0.3048
+    const stepped: Position = { lat: LAT0 + 0.00001, lon: LON0 }
+    const deliverLow = (position: Position, afterMs: number): void => {
+      deliver({ ...aircraftAt('GRIDSTEP', position, T0 + afterMs), typeCode: type, altitudeAgl: 9 })
+    }
+    deliverLow(start, 0)
+    deliverLow(start, 1000)
+
+    deliverLow(stepped, 10_000)
+    // Soft, so a restart that loses its flag also reports what that sample goes on to teach
+    expect.soft(newestSeedFlag(), 'the flag of the restart').toBe(true)
+    expect(groundspeedOf('GRIDSTEP')).toBe(0)
+    expect(restingHeightFor('GRIDSTEP', type), 'after the restart').toBeNull()
+
+    deliverLow(stepped, 11_000)
+    expect(newestSeedFlag()).toBeUndefined()
+    expect(restingHeightFor('GRIDSTEP', type), 'after two measured samples').toBeNull()
+
+    deliverLow(stepped, 12_000)
+    for (const callsign of ['GRIDSTEP', 'GRIDOTHER']) {
+      expect(restingHeightFor(callsign, type), callsign).toBeCloseTo(restMetres, 9)
+    }
+  })
+
+  it('teaches no resting height from aircraft seen once each, low and with no timeline', () => {
+    const type = 'AT72'
+    const callsigns = ['LOWFINAL1', 'LOWFINAL2', 'LOWFINAL3']
+    for (const callsign of callsigns) deliver({ ...aircraftAt(callsign, start, T0), typeCode: type, altitudeAgl: 10 })
+
+    for (const callsign of [...callsigns, 'LOWFINAL4']) expect(restingHeightFor(callsign, type), callsign).toBeNull()
   })
 })

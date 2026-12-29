@@ -48,6 +48,7 @@ export function toTimelineObservation(
     altitude: obs.altitude,
     heading: obs.heading,
     groundspeed: obs.groundspeed,
+    groundspeedIsSeed: obs.groundspeedIsSeed ?? undefined,
     groundTrack: obs.groundTrack ?? null,
     verticalRate: obs.verticalRate ?? null,
     onGround: obs.onGround ?? null,

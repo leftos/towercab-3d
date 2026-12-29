@@ -1376,3 +1376,54 @@ describe('the ease when display time goes back inside it (TC3D-362)', () => {
     expect(Math.abs(first.height - before.height), 'jump at the restart (m)').toBeLessThanOrEqual(EASE_JOIN_MAX_M)
   })
 })
+
+/** A stopped vNAS sample at second `t` and 9 ft whose groundspeed is a seed. */
+const seededSample = (t: number): AircraftObservation => ({ ...stoppedSample('vnas', t, 9), groundspeedIsSeed: true })
+
+describe('a sample whose groundspeed is only a seed', () => {
+  /** Neither the aircraft nor another of its type has learned a resting height. */
+  async function expectNothingLearned(callsign: string, type: string): Promise<void> {
+    expect(await restOf(callsign, type), 'the aircraft').toBeNull()
+    expect(await restOf('NONE753', type), 'its type').toBeNull()
+  }
+
+  async function expectNineFeetLearned(callsign: string, type: string): Promise<void> {
+    expect(await learnedRestOf(callsign, type), 'the aircraft').toBeCloseTo(9 * FT, 9)
+    expect(await learnedRestOf('NONE753', type), 'its type').toBeCloseTo(9 * FT, 9)
+  }
+
+  it('teaches nothing through addObservation', async () => {
+    const store = await timelineStore()
+    for (let t = 0; t < 3; t++) store.getState().addObservation('SEED753', seededSample(t), typed('BE20'))
+    await expectNothingLearned('SEED753', 'BE20')
+
+    for (let t = 3; t < 6; t++) store.getState().addObservation('SEED753', stoppedSample('vnas', t, 9), typed('BE20'))
+    await expectNineFeetLearned('SEED753', 'BE20')
+  })
+
+  it('teaches nothing through addObservationBatch', async () => {
+    const store = await timelineStore()
+    const file753 = (observation: AircraftObservation) => {
+      store.getState().addObservationBatch([{ callsign: 'BATCH753', observation, metadata: typed('GLF6') }])
+    }
+    for (let t = 0; t < 3; t++) file753(seededSample(t))
+    await expectNothingLearned('BATCH753', 'GLF6')
+
+    for (let t = 3; t < 6; t++) file753(stoppedSample('vnas', t, 9))
+    await expectNineFeetLearned('BATCH753', 'GLF6')
+  })
+
+  it('teaches nothing through loadImportedTimelines', async () => {
+    const store = await timelineStore()
+    const load = (observations: AircraftObservation[]) => {
+      const lastReceivedAt = observations[observations.length - 1].receivedAt
+      const entry = { callsign: 'LOAD753', observations, metadata: typed('CL60'), lastSource: 'vnas' as const }
+      store.getState().loadImportedTimelines([{ ...entry, lastReceivedAt }])
+    }
+    load([0, 1, 2].map(seededSample))
+    await expectNothingLearned('LOAD753', 'CL60')
+
+    load([3, 4, 5].map((t) => stoppedSample('vnas', t, 9)))
+    await expectNineFeetLearned('LOAD753', 'CL60')
+  })
+})

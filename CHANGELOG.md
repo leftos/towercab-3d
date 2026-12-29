@@ -119,6 +119,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Stepping a replay back during a takeoff or landing no longer leaves the aircraft hanging at the height it had.
 - Traffic updates that arrive while you watch an instant replay are no longer lost, and insets and other devices keep moving meanwhile.
 - Arriving vNAS aircraft no longer flare about 4 feet too high or low when parked aircraft of their type report two different heights.
+- An aircraft first seen by vNAS low over the ground no longer teaches others of its type a wrong height for landing.
 - Older 747s, the Dreamlifter, the An-225 and C-5s on vNAS now rest on their wheels instead of hovering while parked.
 - The keyboard shortcuts sheet now says what Q, E and the zoom keys really do, and no longer lists keys that do nothing.
 - Insets now choose their cloud and fog detail by their share of the view, so a large inset no longer drops to a coarser level too early.

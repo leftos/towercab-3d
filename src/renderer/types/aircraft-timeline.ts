@@ -24,6 +24,11 @@ export interface AircraftObservation {
   // Movement
   heading: number // degrees, nose direction
   groundspeed: number // knots
+  /**
+   * Set when `groundspeed` is a seed, not measured from the source's position samples (vNAS sends no speed); absent
+   * when it is measured. It says only how the speed came about.
+   */
+  groundspeedIsSeed?: true
   groundTrack: number | null // degrees, direction of travel (for extrapolation)
 
   /**
@@ -48,9 +53,10 @@ export interface AircraftObservation {
    * aircraft's reference point, so an aircraft at rest reads its resting height, which varies by type and simulator).
    * Absent for VATSIM and RealTraffic; replay carries what was recorded. Slow vNAS samples from -3 to 16 ft (25 ft for
    * a very tall type, `VERY_TALL_TYPES`) of a type that is not a hovering type teach the aircraft's own resting height and
-   * its type's. The parked test and the flare use the height over the aircraft's own, else its type's
-   * (`heightOverRest`), and the raw height while it has neither. Ground contact and the drawn height use its own, else
-   * its type's once two consecutive samples of its own sit within 1 ft of it; until then lane B decides contact.
+   * its type's; a sample with `groundspeedIsSeed` set teaches neither. The parked test and the flare use the height
+   * over the aircraft's own, else its type's (`heightOverRest`), and the raw height while it has neither. Ground contact
+   * and the drawn height use its own, else its type's once two consecutive samples of its own sit within 1 ft of it;
+   * until then lane B decides contact.
    */
   heightAboveGround?: number
 

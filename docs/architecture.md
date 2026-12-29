@@ -177,6 +177,8 @@ vNAS reports the height of a reference point, not of the wheels, so an aircraft 
 
 `utils/aircraft/restingHeight.ts` learns R per aircraft (by normalized callsign) and per normalized aircraft type, each as the middle one of the last 9 vNAS samples of a fixed-wing type (a hovering type, below, never learns one) under 5 kt and from -3 to 16 ft, or to 25 ft for a very tall type (`VERY_TALL_TYPES`: MD11, B742, B743, B744, B748, B74S, BLCF, A388, A124, A225, C5, C5M; `RESTING_HEIGHT_MAX_TALL_SAMPLE_METERS`), 3 samples to learn.
 
+A sample whose groundspeed is a seed (`groundspeedIsSeed`, **vNAS groundspeed** below) teaches neither the aircraft's R nor its type's.
+
 R is always a real sample, never a mean, since one type can rest at two heights, by simulator. An even count has two middle samples: the aircraft's own window takes the one on its newest sample's side, the type's window the one nearer the type's value in force, so two parked aircraft that report in turn do not flip it. One callsign holds at most `RESTING_HEIGHT_MAX_SAMPLES_PER_CALLSIGN` of its type's samples, so one parked aircraft cannot fill that window.
 
 An aircraft's R is its own, else its type's until it has learned its own (`restingHeightSourceFor` says which).
@@ -289,7 +291,11 @@ A drop hold's point does not move. Two really late vNAS samples with equal offse
 
 `REPEAT_DELIVERY_MAX_MS` and `SPEED_GAP_MS` are in `constants/aircraft-timeline.ts`, read by `vnasStore.ts` and `aircraftTimelineStore.ts`. Overlapping subscriptions deliver a sample several times, some copies late, so a delivery that repeats a recorded position within `REPEAT_DELIVERY_MAX_MS` (0.9 s), or carries the newest sample's timestamp, changes nothing.
 
-A still sample reads 0 under `STILL_SPEED_MAX_KTS`. A gap of `SPEED_GAP_MS` (5 s) or a step back in time restarts the record from the timeline's last known speed, so a first sample after a silence carries a seed, not a measurement. Every delivery still reaches the timeline with its own time.
+A still sample reads 0 under `STILL_SPEED_MAX_KTS`. Every delivery still reaches the timeline with its own time.
+
+A gap of `SPEED_GAP_MS` (5 s) or a step back in time restarts the record from the timeline's last known speed, or 0, as a new record starts. A gap restart at exactly the last position reads 0 instead, which is measured.
+
+A speed not measured from positions is a seed, and its observation carries `groundspeedIsSeed`: a new record's first sample, one earlier than the newest, a gap restart anywhere but the last position, and each delivery that keeps such a speed.
 
 **Stopped vNAS aircraft.** vNAS sends nothing for an aircraft that stands still, so `aircraftTimelineStore.ts` treats the silence after a stopped vNAS sample as parking (`isStoppedVnasSample`).
 

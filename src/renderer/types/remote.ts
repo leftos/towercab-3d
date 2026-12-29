@@ -11,6 +11,8 @@ export interface RemoteObservationData {
   altitude: number
   heading: number
   groundspeed: number
+  /** Set when `groundspeed` is a seed, not measured; absent when it is measured and from hosts that predate the field */
+  groundspeedIsSeed?: true | null
   groundTrack: number | null
   verticalRate: number | null
   onGround: boolean | null

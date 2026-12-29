@@ -286,6 +286,9 @@ pub struct ObservationData {
     pub altitude: f64,
     pub heading: f64,
     pub groundspeed: f64,
+    // The groundspeed is a seed; "groundspeedIsSeed" on the wire, absent when None
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groundspeed_is_seed: Option<bool>,
     // null on the wire when the source does not report them
     pub ground_track: Option<f64>,
     pub vertical_rate: Option<f64>,
@@ -308,6 +311,8 @@ pub struct ObservationData {
 `groundTrack`, `verticalRate` and `onGround` are `null` when the source gives none (VATSIM all three, vNAS the vertical rate). They are never filled with a stand-in: the remote timeline derives them from positions as the host does, so both screens draw the aircraft alike. `toRemoteObservation` in `SettingsSharedWorkerService.ts` builds the message, and a missing key reads as `null`.
 
 `heightAboveGround` carries vNAS's height above ground (metres) so a remote screen decides ground contact by the same rule the host runs (`docs/architecture.md`, "Ground contact and gear"). VATSIM and RealTraffic observations omit the key, and a remote browser treats a missing key (also what an older host sends) as no height. `SettingsSharedWorkerService.ts` puts the field on the batch it hands the host, and `toTimelineObservation` in `useRemoteObservations.ts` (typed by `RemoteObservationData` in `types/remote.ts`) copies it onto the timeline observation.
+
+`groundspeedIsSeed` is `true` when the groundspeed is a seed (`docs/architecture.md`, "Aircraft Data Flow") and absent when it is measured. A remote screen learns no resting height from such a sample, as the host does. An older host sends no key, which reads as measured. It travels the same path as `heightAboveGround`.
 
 ### WebSocket Message Types
 

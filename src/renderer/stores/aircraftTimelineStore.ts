@@ -1064,8 +1064,12 @@ function ratesPastSample(
   return { groundspeed: motion.drawnSpeedKts, groundTrack, verticalRate }
 }
 
-/** Offer a stored observation to its aircraft's resting height and to that of the type it is filed under. */
+/**
+ * Offer a stored observation to its aircraft's resting height and to that of the type it is filed under. One whose
+ * groundspeed is a seed teaches neither, since it can read as standing while the aircraft flies low.
+ */
 function recordObservationRest(callsign: string, observation: AircraftObservation, type: string | null): void {
+  if (observation.groundspeedIsSeed) return
   recordRestingSample(callsign, type, observation.heightAboveGround, observation.groundspeed, observation.source)
 }
 

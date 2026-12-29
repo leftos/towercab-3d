@@ -68,6 +68,10 @@ pub struct ObservationData {
     pub altitude: f64,
     pub heading: f64,
     pub groundspeed: f64,
+    /// The groundspeed is a seed, not measured, so a remote screen learns no resting height from the sample;
+    /// absent on the wire when it is measured
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groundspeed_is_seed: Option<bool>,
     pub ground_track: Option<f64>,
     pub vertical_rate: Option<f64>,
     pub on_ground: Option<bool>,
@@ -3886,6 +3890,7 @@ mod tests {
             vertical_rate: Some(0.0),
             on_ground: Some(false),
             height_above_ground,
+            groundspeed_is_seed: None,
             pitch: None,
             roll: None,
             source: "vnas".to_string(),
@@ -3917,6 +3922,31 @@ mod tests {
         json.as_object_mut().unwrap().remove("heightAboveGround");
         let parsed: ObservationData = serde_json::from_value(json).unwrap();
         assert_eq!(parsed.height_above_ground, None);
+    }
+
+    #[test]
+    fn observation_groundspeed_is_seed_is_camel_case_when_present() {
+        let mut obs = observation(None);
+        obs.groundspeed_is_seed = Some(true);
+        let json = serde_json::to_value(obs).unwrap();
+        assert_eq!(json["groundspeedIsSeed"], serde_json::json!(true));
+    }
+
+    #[test]
+    fn observation_without_groundspeed_is_seed_omits_the_key() {
+        let json = serde_json::to_value(observation(None)).unwrap();
+        assert!(json.get("groundspeedIsSeed").is_none(), "{json}");
+        assert!(json.get("groundspeed_is_seed").is_none(), "{json}");
+    }
+
+    #[test]
+    fn observation_from_a_payload_without_groundspeed_is_seed_has_none() {
+        let mut obs = observation(None);
+        obs.groundspeed_is_seed = Some(true);
+        let mut json = serde_json::to_value(obs).unwrap();
+        json.as_object_mut().unwrap().remove("groundspeedIsSeed");
+        let parsed: ObservationData = serde_json::from_value(json).unwrap();
+        assert_eq!(parsed.groundspeed_is_seed, None);
     }
 
     fn unknown_ground_observation() -> ObservationData {
