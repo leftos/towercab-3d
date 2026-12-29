@@ -109,7 +109,7 @@ Cues carry whatever the script does not know (visibility, `window.__tc3d.lightni
 
 `--port` attaches to a running development build and never starts, resizes or closes it; its window must be at the plan's `size`. The run then gives the app back as it was, which takes about 10 to 15 s. What could not be given back is named on stderr, and a second Ctrl+C skips the put-back. What a cue changes beyond settings, weather, views, the camera hold and the wet ground (a replay, the lightning clock) is the cue's own to put back.
 
-On the Windows gate builder it runs through the launcher named for stills (app-stills-script), by a small wrapper script under `.tmp/routed/` that starts `film.ts`, since the gate's routes name no `scripts/dev/film/` command.
+On the Windows gate builder it runs through the same launcher as stills (app-stills-script), with this command after the `--`.
 Source: scripts/dev/film/film.ts; scripts/dev/film/filmPlan.ts; scripts/dev/film/filmApp.ts; scripts/dev/film/filmPage.ts; scripts/dev/film/filmTake.ts. Seen: documented.
 
 ### Trial a CesiumJS shader change from a stills plan
