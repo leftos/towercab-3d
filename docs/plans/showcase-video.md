@@ -227,13 +227,13 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 **Recording**
 
 - **A small camera script.** The repo has a tool for stills, none for video. The script moves the camera along a path, runs the clock and marks the start and end of each take.
-- **One trial first,** shot 7 or 10, at 60 frames a second. The window recorder on this PC cannot see a hidden window, so the app stands on the owner's screen while it films. Rain runs on real time, so frames cannot simply be drawn slowly one by one.
+- **One trial first,** shot 7 or 10, at 60 frames a second. Nobody has measured whether the window recorder on this PC can record a hidden window, so the app stands on the owner's screen while it films. Rain runs on real time, so frames cannot simply be drawn slowly one by one.
 - **Test stills of every start and end picture,** with the stills tool, before any filming. Shots 8, 10 and 12 need them most.
 
 **Edit and publishing**
 
 - Licensed music, and the licence kept with the project.
-- Credits in the end title or the description: "Tower cab by DN", OpenStreetMap contributors, Cesium, and the imagery provider. The map credits are hidden together with the panels, so they must come back here. Read the imagery provider's terms for published video first; this draft has not checked them.
+- Credits in the end title or the description: "Tower cab by DN", OpenStreetMap contributors, Cesium, and the imagery provider. The map credits are hidden together with the panels, so they must come back here. The lines to print are in [showcase-video-terms.md](showcase-video-terms.md), "Credits to print".
 
 The comparison pictures of TC3D-652 (Compare each release in screenshots with the one before and with v0.2.0) share views with shots 1, 6 and 11. Good new views from this list can join that plan.
 
@@ -248,8 +248,9 @@ By the owner:
 - **The list stands as written.** Where a view nobody has looked at yet (shots 8, 10 and 12) looks poor in its test stills, the fallback named with the shot is used.
 - **It is filmed from a development build of the release's exact code,** since the installed app has no way to set camera path, time and weather. Only shot 13 is filmed in the installed app.
 - **The music is calm and builds slowly,** which suits the long camera moves and the night time lapse.
-- **FSLTL aircraft are shown, with credit in the description.** Their terms for published video are read first; if those do not allow it, the models that come with the app are used.
+- **FSLTL aircraft are shown, with credit in the description.** The owner has the FSLTL team's OK, which their public terms ask for.
+- **The map imagery is Bing,** as the app starts with, so that viewers see what they get. The owner decided this knowing that no Microsoft page read allows or forbids it ([showcase-video-terms.md](showcase-video-terms.md)).
 
 By the orchestrator, open to the owner:
 
-- **The map imagery is Bing,** as the app starts with, so that viewers see what they get. Its terms for published video are read before filming.
+- **The music is a track by Scott Buckley** (free with credit, CC BY 4.0), whose licence travels with the file; the owner hears the choice before the edit.
