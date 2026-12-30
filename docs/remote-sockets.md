@@ -6,7 +6,7 @@ This document covers what travels between the host and remote browsers over WebS
 
 All data sources (VATSIM, vNAS, RealTraffic) are unified into a single broadcast channel.
 
-A main window watching a buffer replay still broadcasts each live update as it arrives, so insets and remote browsers stay live; with an imported file open it broadcasts none (`docs/architecture.md`, "Live updates during a buffer replay").
+A main window watching a buffer replay still broadcasts each live update as it arrives, so insets and remote browsers stay live; with an imported file open it broadcasts none (`docs/architecture/aircraft-replay.md`, "Live updates during a buffer replay").
 
 ### Unified Observation Format
 
@@ -43,9 +43,9 @@ pub struct ObservationData {
 
 `groundTrack`, `verticalRate` and `onGround` are `null` when the source gives none (VATSIM all three, vNAS the vertical rate). They are never filled with a stand-in: the remote timeline derives them from positions as the host does, so both screens draw the aircraft alike. `toRemoteObservation` in `SettingsSharedWorkerService.ts` builds the message, and a missing key reads as `null`.
 
-`heightAboveGround` carries vNAS's height above ground (metres) so a remote screen decides ground contact by the same rule the host runs (`docs/architecture.md`, "Ground contact and gear"). VATSIM and RealTraffic observations omit the key, and a remote browser treats a missing key (also what an older host sends) as no height. `SettingsSharedWorkerService.ts` puts the field on the batch it hands the host, and `toTimelineObservation` in `useRemoteObservations.ts` (typed by `RemoteObservationData` in `types/remote.ts`) copies it onto the timeline observation.
+`heightAboveGround` carries vNAS's height above ground (metres) so a remote screen decides ground contact by the same rule the host runs (`docs/architecture/aircraft-contact.md`, "Ground contact and gear"). VATSIM and RealTraffic observations omit the key, and a remote browser treats a missing key (also what an older host sends) as no height. `SettingsSharedWorkerService.ts` puts the field on the batch it hands the host, and `toTimelineObservation` in `useRemoteObservations.ts` (typed by `RemoteObservationData` in `types/remote.ts`) copies it onto the timeline observation.
 
-`groundspeedIsSeed` is `true` when the groundspeed is a seed (`docs/architecture.md`, "Aircraft Data Flow") and absent when it is measured. A remote screen learns no resting height from such a sample, as the host does. An older host sends no key, which reads as measured. It travels the same path as `heightAboveGround`.
+`groundspeedIsSeed` is `true` when the groundspeed is a seed (`docs/architecture/aircraft-timeline.md`, "vNAS groundspeed") and absent when it is measured. A remote screen learns no resting height from such a sample, as the host does. An older host sends no key, which reads as measured. It travels the same path as `heightAboveGround`.
 
 ### WebSocket Message Types
 
@@ -62,7 +62,7 @@ pub enum ObservationMessage {
 
 ### Removals
 
-The host announces a removed aircraft in a `removals` message. A removal that comes to a window watching a buffer replay, a remote browser included, is held and applied on its return to live (`docs/architecture.md`, "Live updates during a buffer replay"); the host announces its own held removals then.
+The host announces a removed aircraft in a `removals` message. A removal that comes to a window watching a buffer replay, a remote browser included, is held and applied on its return to live (`docs/architecture/aircraft-replay.md`, "Live updates during a buffer replay"); the host announces its own held removals then.
 
 ### Source Drops
 
@@ -70,7 +70,7 @@ A remote browser hears of a vNAS drop when it happens on the host, live or while
 
 The `source_drops` message is `{ drops: [{ callsign, source, seed, at }], sent_at }`, built from `SourceDropData`. `seed` is `null` or an observation in the unified format above.
 
-`toSourceDrops` in `useRemoteObservations.ts` moves each drop's time and its seed's receive time to the browser's clock, so that each keeps its age. The browser's `applySourceDrops` then strips, holds or removes the aircraft as the host does (`docs/architecture.md`, "vNAS drop hold"), and passes the drop on to its own insets.
+`toSourceDrops` in `useRemoteObservations.ts` moves each drop's time and its seed's receive time to the browser's clock, so that each keeps its age. The browser's `applySourceDrops` then strips, holds or removes the aircraft as the host does (`docs/architecture/aircraft-timeline.md`, "vNAS drop hold"), and passes the drop on to its own insets.
 
 After a lost or overtaken message, the browser keeps preferring the last vNAS data until the preference for recent vNAS (`VNAS_PREFERENCE_THRESHOLD_MS`) ends.
 

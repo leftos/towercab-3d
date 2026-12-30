@@ -1,0 +1,106 @@
+# Terrain and imagery
+
+The globe: terrain quality and tile caches, flattening the ground of an airport, where runway heights come from, the imagery provider and the map credits. What stands on the ground samples it again when it changes: scenery ([scenery-and-cab.md](scenery-and-cab.md)) and the camera ([camera-and-viewports.md](camera-and-viewports.md)). Back to the [index](../architecture.md).
+
+## Tasks
+
+Files are in the order to read them, under `src/renderer/` except `tests/`, `scripts/`, `src-tauri/`, `docs/` and `USER_GUIDE.md`, which are at the repo root.
+
+| Task | Files, in order | Deep doc |
+|---|---|---|
+| Terrain flattening, reloading the ground, what stands on it following | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` (`reloadGlobeTiles`, `announceGroundChange`) → `utils/groundedModel.ts` → `utils/cameraGround.ts` → `tests/useTerrainFlattening.test.ts` | "Step 2a" below |
+| Imagery provider, its fallback and its colours | `components/UI/settings/registry/connections.ts` → `stores/globalSettingsStore.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useImageryProvider.ts` → `utils/imagerySwitch.ts` → `hooks/useInsetStoreSync.ts` → `tests/imagerySwitch.test.ts`, `tests/googleCredits.test.ts` | "Imagery Provider" below |
+| Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/settings/registry/about.ts` → `components/UI/settings/panels/AboutPanel.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `utils/googleCredits.ts` → `hooks/useMapCreditBand.ts` → `assets/styles/global.css` → `components/UI/TouchControls.css` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
+| Change how runways and pavement are flattened, or what clears the terrain | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `services/AirportSurfacesService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` → `components/CesiumViewer/CesiumViewer.tsx` (Clear Terrain Cache) → `terrain/FlatteningTerrainProvider.test.ts` | [plans/terrain-flattening-review.md](../plans/terrain-flattening-review.md) |
+| Change where runway end heights come from | `services/RunwayService.ts` → `utils/fieldElevation.ts` → `services/AirportPolygonService.ts` → `public/runway-elevations.json` → `scripts/shipping/data-generation/build-runway-elevations.py` → `services/RunwayService.test.ts`, `services/AirportPolygonService.test.ts` | "Runway Heights" |
+
+## Tile caches
+
+```
+Tile Caching Strategy
+    ├─ In-memory: 50-5000 tiles (user configurable)
+    ├─ Service Worker: 0.1-10 GB disk cache
+    └─ Terrain quality changes: Evict cache before loading new tiles
+```
+
+## Runway Heights
+
+A runway end's `elevationFt` is null when unknown; 0 is a height at sea level. The first of these that answers gives the height an end is flattened to:
+
+1. The runway file (the live OurAirports file, or the bundled `runways.csv`).
+2. `public/runway-elevations.json`, served with the page to the desktop app and remote browsers alike; `RunwayService` fills only ends without a height, and logs an error if the table cannot be read.
+3. The other end's height.
+4. The airport's field elevation (`fieldElevationFt` in `utils/fieldElevation.ts`, where 0 means unknown).
+
+With none of these, `AirportPolygonService` does not flatten the runway and logs one warning that names it.
+
+`scripts/shipping/data-generation/build-runway-elevations.py` builds the table from FAA NASR, USGS, Copernicus GLO-30, the other end and the field elevation, and refuses terrain readings of the sea; its docstring holds the run command. Its test needs no geodata package: `uv run --no-project --python 3.12 python -m unittest discover -s scripts/shipping/data-generation -p "test_build_runway_elevations.py" -v`.
+
+## Imagery Provider
+
+`useImageryProvider` hands the Bing or Google choice to `utils/imagerySwitch.ts`. The old base layer stays until the new one is ready, a chosen provider and credential get one attempt, and a missing key or token swaps no layer. A failed Google load falls back to Bing where there is an ion token, with a main-view message once per key until that key loads. A failed load logs the provider and status code, never the error or the key.
+
+## Map Provider Credits
+
+The main viewer shows Cesium's own credit display as a strip above the controls bar, one line at the bottom right where it fits and wrapped between credits where it does not (on touch screens it starts at the bottom left and stops short of the touch button).
+
+It holds the ion logo, ion's on-screen notices, "© OpenStreetMap contributors" (the OSM Buildings tileset is created with `showCreditsOnScreen`), the Google logo and copyright line with Google imagery, and a "Data attribution" link to Cesium's lightbox.
+
+`attachGoogleCopyright` (`utils/googleCredits.ts`, attached by `useImageryProvider.ts`, never for an inset) asks `tile.googleapis.com/tile/v1/viewport` for that line: the visible rectangle top-down, else a 20 km box around the camera, when the camera settles and every 10 km of travel, at most every 30 s. The request URL holds the key, so never log it.
+
+`creditContainerFor` in `utils/mapCredits.ts` gives an inset (and `ModelPreviewModal.tsx`) a detached div, so only the main view shows a strip. The strip is styled in `CesiumViewer.css`; `openMapCreditLink` (wired in `CesiumViewer.tsx`) sends its links through `shellApi.openExternal` and stops the click there, since the shell plugin's own click listener on the page body would open the link a second time, and `guardCreditLightbox` keeps the lightbox's Escape from reaching the camera.
+
+The About page reads the same display through `readCesiumCreditHtml`; the main viewer registers it with `setMapCreditSource`.
+
+Any other new-window request from the page (a middle-click, `window.open`) reaches `handle_new_window` in `src-tauri/src/lib.rs`: web and mail links go to the system browser, every other scheme is refused, and no second app window opens. `build_configured_windows` builds the main window in `.setup` with that handler, so the config's windows carry `create = false` at run time.
+
+## Contracts
+
+### Hook steps
+
+Where each step stands in the order is in the [index](../architecture.md), "Hook Call Order".
+
+#### Step 2: useTerrainQuality
+
+useTerrainQuality(viewer, terrainScreenSpaceError, tileCacheSize), both from resolveViewportGraphics (utils/viewportGraphics.ts)
+
+- Keeps maximumScreenSpaceError and tileCacheSize at this viewport's values
+- Evicts tiles before a changed error takes effect; a change arriving meanwhile is applied when eviction ends
+
+#### Step 2a: useTerrainFlattening
+
+useTerrainFlattening({ viewer, currentAirportIcao, runways, enabled, blendDistance })
+
+- Wraps each terrain provider once, when it arrives (getFlatteningTerrainProvider), and levels the vertices inside the airport's polygons as tiles arrive
+- A levelled tile keeps its water mask ("The Sea" in [sky-and-light.md](sky-and-light.md))
+- Builds the polygons again when the runways or the airport surface data arrive late
+- Reloads the globe's tiles in place (reloadGlobeTiles) when the globe may hold tiles of another shape: the ground blinks out once and comes back; the disk cache is kept, and only the Clear Terrain Cache button empties it
+- Announces a changed ground by raising terrainProviderChanged with the same provider (announceGroundChange), so what stands on the ground samples it again
+
+### When something is missing
+
+```
+Cesium Ion Token Missing
+    └─ Shows error in TopBar, viewer still functions with default imagery
+```
+
+```
+Terrain Sampling Failure
+    ├─ Falls back to geoidOffset = 0
+    └─ Aircraft positioning slightly off (~30m) but functional
+```
+
+## File map
+
+- `services/RunwayService.ts`: runway data for flight phase
+
+## Footguns
+
+- The `--map-credits-h` token in `global.css` is the band above the controls bar kept clear for the strip. `useMapCreditBand` sets it at run time to the strip's measured height plus a margin and sends the window event `map-credit-band`, so code that reads a token in JavaScript must listen for it.
+
+  Any bottom-anchored overlay in the main view must clear the band, or `--bottom-clear` where it can also meet the touch button; the joystick tokens (`--joystick-bottom`, `--joystick-size`, `--joystick-reach`) place what must clear the joystick. The fourth default inset position in `getNextInsetPosition` is a fixed fraction, so it does not follow a wrapped strip.
+
+## Tests
+
+- `tests/useTerrainFlattening.test.ts`, `terrain/FlatteningTerrainProvider.test.ts`, `services/RunwayService.test.ts` and `services/AirportPolygonService.test.ts`: the ground.
+- `tests/imagerySwitch.test.ts`, `tests/googleCredits.test.ts`, `tests/mapCredits.test.ts` and `tests/useMapCreditBand.test.ts`: imagery and credits.

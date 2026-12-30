@@ -4,7 +4,7 @@ Read by the user-level `orchestrator` skill before the first brief in this repo.
 
 ## Agents and reviewers
 
-- Explore starts from `docs/architecture.md` (its Task Index), then the crate's `docs/ARCHITECTURE.md` for vNAS work. A Rust second opinion is `rust-engineer`.
+- Explore starts from `docs/architecture.md` (its Areas table), then the doc of the area it names (its Tasks table), then the crate's `docs/ARCHITECTURE.md` for vNAS work. A Rust second opinion is `rust-engineer`.
 - `aviation-sim-expert` may run on Fable under `~/.claude/skills/orchestrator/model-escalation.md`, on the same triggers and budget check as the user-level agents: after an Opus run comes back unresolved or shown wrong, or up front for a costly-to-undo decision about how aircraft motion is drawn.
 - Reviewers beside `code-review`: `tauri-settings-bridge-reviewer` whenever `GlobalSettings` in `src/renderer/types/settings.ts` or `src-tauri/src/settings.rs` changes, and `css-token-auditor` whenever a `.css` file or a `.tsx` with styling changes.
 - A new setting follows the project skill `add-setting`; a release follows `prepare-release`.

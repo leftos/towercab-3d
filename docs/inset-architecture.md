@@ -122,7 +122,7 @@ useCesiumLabels (postRender callback)
 
 ### Source Drops
 
-An inset hears of a vNAS drop when it happens on the main window, live or while the main window watches a buffer replay. The return to live sends no drop again. The inset's `applySourceDrops` strips the dropped source's observations, then keeps the aircraft, holds it where the inset last drew it, or removes it (`docs/architecture.md`, "vNAS drop hold"). After a lost message, the inset keeps preferring the last vNAS data until the preference for recent vNAS (`VNAS_PREFERENCE_THRESHOLD_MS`) ends.
+An inset hears of a vNAS drop when it happens on the main window, live or while the main window watches a buffer replay. The return to live sends no drop again. The inset's `applySourceDrops` strips the dropped source's observations, then keeps the aircraft, holds it where the inset last drew it, or removes it (`docs/architecture/aircraft-timeline.md`, "vNAS drop hold"). After a lost message, the inset keeps preferring the last vNAS data until the preference for recent vNAS (`VNAS_PREFERENCE_THRESHOLD_MS`) ends.
 
 ### Interpolation in Insets
 

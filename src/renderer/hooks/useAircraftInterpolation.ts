@@ -241,7 +241,7 @@ function runInterpolationFrame() {
  *   console.log(aircraft.interpolatedLatitude, aircraft.interpolatedLongitude, aircraft.interpolatedAltitude)
  * }
  *
- * @see docs/architecture.md - data flow diagram
+ * @see docs/architecture/aircraft-timeline.md - data flow diagram
  */
 export function useAircraftInterpolation(): Map<string, InterpolatedAircraftState> {
   // Version counter to trigger re-renders when data changes

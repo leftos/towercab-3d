@@ -25,8 +25,8 @@ You are often launched inside a git worktree whose path ends in `towercab-3d` (f
 
 Read these before ruling, in this order:
 
-- `docs/architecture.md`, Task Index row "Aircraft rendering", and `.claude/rules/motion-tests.md`: the files and the motion regression suite.
-- `docs/architecture.md`, "Aircraft Data Flow (VATSIM & RealTraffic)": the interpolation, the display delay, the resting height R and ground contact, as built.
+- `docs/architecture/aircraft-drawing.md`, Tasks row "Aircraft rendering", and `.claude/rules/motion-tests.md`: the files and the motion regression suite.
+- `docs/architecture/aircraft-timeline.md`, "Aircraft Data Flow (VATSIM & RealTraffic)", and `docs/architecture/aircraft-contact.md`, "Ground contact and gear": the interpolation, the display delay, the resting height R and ground contact, as built.
 - `docs/plans/aircraft-motion-review.md` (on `feat/aircraft-motion`): the review findings the motion work answers.
 - The code the question touches:
   - `src/renderer/hooks/useAircraftInterpolation.ts`: per-frame interpolation and extrapolation; `src/renderer/hooks/interpolation/groundContact.ts`: contact (`updateContact`); `src/renderer/hooks/interpolation/restOffset.ts`: the drawn resting offset.

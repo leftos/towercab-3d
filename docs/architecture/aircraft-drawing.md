@@ -1,0 +1,202 @@
+# Aircraft drawing
+
+How the interpolated aircraft are drawn: which of them a window works out, their models, their datablocks and leader lines, and the flight phase shown for them. The interpolated state comes from [aircraft-timeline.md](aircraft-timeline.md), their height, contact and gear from [aircraft-contact.md](aircraft-contact.md), and their light is in [sky-and-light.md](sky-and-light.md). Back to the [index](../architecture.md).
+
+## Tasks
+
+Files are in the order to read them, under `src/renderer/` except `tests/`, `scripts/`, `src-tauri/`, `docs/` and `USER_GUIDE.md`, which are at the repo root.
+
+| Task | Files, in order | Deep doc |
+|---|---|---|
+| Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/aircraft/modelPool.ts` (slot choice, release, load bookkeeping, hidden-model updates) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useCesiumLabels.ts` → `tests/modelPool.test.ts` → `tests/motion/` | "The model pool" and "Step 5" below; [aircraft-timeline.md](aircraft-timeline.md); [aircraft-contact.md](aircraft-contact.md) |
+| Which aircraft a window processes and draws (range and distance filters) | `hooks/useAircraftInterpolation.ts` → `stores/aircraftTimelineStore.ts` (`getInterpolatedStates`) → `stores/vatsimStore.ts` (`setReferencePosition`, `refilterPilots`) → `components/CesiumViewer/CesiumViewer.tsx` (`setRefPosIfChanged`) → `stores/viewportStore.ts` (`followAircraft`) → `hooks/useRenderCulling.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumLabels.ts` → `tests/motion/interpolationRange.test.ts` | "Which aircraft are drawn" below |
+| Change when VATSIM reads touchdown and Roll Out | `utils/aircraft/flightPhaseDetector.ts` (`isTouchedDown`) → `utils/aircraft/phaseStabilization.ts` (`readGround`) → `utils/aircraft/drawnContact.ts` (`isDrawnOnTerrain`) → `utils/aircraft/phaseStabilization.ts` (`reportedMotion`) → `hooks/interpolation/groundBlend.ts` (`groundBlendWeightFor`) → `tests/motion/harness.ts` → `tests/motion/vatsimTouchdown.test.ts` → `tests/motion/motion.test.ts` → `tests/motion/phase.test.ts` | "Flight phases and runway labels" below |
+| Change a runway label (Lined Up, Rolling, Roll Out) | `utils/aircraft/runwayStay.ts` → `utils/aircraft/phaseStabilization.ts` → `tests/motion/rollLabels.test.ts` | "Flight phases and runway labels" below |
+| Datablocks and leader lines (draw, layout, click, weather culling, hiding behind buildings) | `hooks/useCesiumLabels.ts` → `hooks/labelWingspan.ts` (leader line wingspan) → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `hooks/useLabelOcclusion.ts` → `hooks/labelOcclusion.glsl.ts` → `utils/labelOcclusion.ts` → `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts`, `hooks/labelWingspan.test.ts`, `hooks/useLabelOcclusion.test.ts`, `utils/labelOcclusion.test.ts` | "Step 7" below |
+
+## Which aircraft are drawn
+
+**Draw range.** Each frame `useAircraftInterpolation.ts` passes `getInterpolatedStates` a `DrawRange`: the reference position, the data radius (`aircraftDataRadiusNM`) and the callsigns any viewport follows, which are kept at any distance. With no reference position nothing is worked out.
+
+The store leaves out an aircraft more than `DRAW_RANGE_MARGIN_NM` past the radius before working out its position (`isBeyondDrawRange`: the newest stored observation in live playback, else the position at display time), and the hook then drops what it did work out beyond the exact radius (`isOutsideDrawRadius`).
+
+A skipped aircraft loses its last rendered position and reconciliation and, in live playback, has its display delay settled at its target (`skipAircraft`), so it comes back at its true place; its timeline, last known heading and learned resting height stay.
+
+```
+Distance-Based Filtering
+    ├─ VATSIM store filters pilots by distance from reference position
+    ├─ Interpolation works out only the draw range (the data radius plus a margin, and followed aircraft)
+    ├─ Render culling (hooks/useRenderCulling.ts) picks the closest aircraft within the data radius and camera frustum, up to the maximum count; the followed one is always among them
+    │    ├─ labelAircraft: all of those picked, whatever their size on screen
+    │    └─ filteredAircraft (models): leaves out those too small on screen (MIN_SCREEN_PERCENTAGE), never the followed one
+    ├─ Labels filtered by labelVisibilityDistance setting
+    ├─ A label without a model sizes its leader line from aircraftDimensionsService (hooks/labelWingspan.ts), so it starts no model conversion
+    └─ Weather visibility culling hides labels beyond the drawn fog (utils/drawnFog.ts)
+```
+
+## Flight phases and runway labels
+
+Flight phase detection (`utils/aircraft/flightPhaseDetector.ts` raw phase, `phaseStabilization.ts` dwell and sticky exits) runs on the aircraft's displayed time (`InterpolatedAircraftState.displayTime`), not the wall clock, so a label follows the drawn aircraft live and in replay.
+
+The phase clock holds through the small backward steps of live display time; a step back larger than `DISPLAY_TIME_REGRESSION_TOLERANCE_MS` (a replay scrubbed back), or a jump forward of more than 30 s, drops the aircraft's phase state and history. An airport change drops every aircraft's in `calculateSmartSort`, before the first detection against the new runways, and so does deselecting the airport (`resetPhases` in `airportStore.ts`).
+
+Touchdown is read from the source: vNAS ground contact (`inContact`, when it reports a height above ground) or the ground flag (RealTraffic). Over the runway after an approach an aircraft reads Short Final until then.
+
+A source that says nothing of ground contact (VATSIM, and vNAS recordings with neither field) is read from the picture (`hasTouchedDownAsDrawn`): the aircraft has touched down when it is drawn fully on the terrain (`isDrawnOnTerrain`).
+
+One whose reports read too high is never drawn there, so it also counts when the shared `inContact` holds and it is running level while slowing or slow (under `GROUND_MAX_SPEED_KTS`). Level means descending less than `LEVEL_TOUCHDOWN_MAX_DESCENT_FPM`, and no frame that climbs faster than `CLIMBING_THRESHOLD_FPM` counts.
+
+Level and slowing are read from the reports the drawn position lies between (`reportedMotion`), since a frame's own rates are not measured on slow frames and in fast replay. Without such reports only a slow aircraft counts, level by the frame's rate.
+
+Once shown rolling an aircraft is let go later than it was taken, so the label does not flicker: it stays down while the shared contact holds and it is not climbing, and in a climb while drawn under `TOUCHDOWN_AGL_FT`.
+
+Two limits: a touch and go that reads about 30 ft high shows Go Around and never Roll Out, and a landing that reads high on a falling runway shows Roll Out only once it slows.
+
+While the newest report shown is from vNAS or RealTraffic (`isReportedOften`), an aligned aircraft on the runway is labelled from its stay there (`utils/aircraft/runwayStay.ts`): evidence of a landing, whether it was called Rolling, the lowest speed since the landing, a stop since, and how it was first seen.
+
+A landing is evidenced by an approach, or for an aircraft first seen on the runway by its speed, a steady or falling speed and its flight plan (`isFirstSeenLanding`); speed gained on the runway never is. It reads Roll Out until it takes off again (`takesOffAgain`): well above its lowest speed at `ROLL_CERTAIN_SPEED_KTS` or more, or accelerating away from a stop.
+
+With no landing it reads Lined Up below `ROLL_MIN_SPEED_KTS`; above that it reads Rolling once accelerating, at `ROLL_CERTAIN_SPEED_KTS` or more, or if already called Rolling, and Lined Up otherwise. The labels still wait out their dwell, except on an aircraft's first frame.
+
+VATSIM keeps the scored rule: an aligned aircraft below `ROLL_MIN_SPEED_KTS` reads Lined Up, and above it a roll is told from a landing by scores (`classifyRollPhase`). A confirmed landing roll keeps Roll Out at low speed until the aircraft turns off or taxis.
+
+The measured acceleration (`computeWindowedAcceleration`) scores only at `ROLL_ACCELERATION_MIN_SPEED_KTS` or more, since a VATSIM aircraft below that may be taxiing or slowing into a line-up.
+
+No source reads Climbing or Go Around on the ground. A Go Around needs a sustained approach behind it and, from vNAS or RealTraffic, `GO_AROUND_MIN_GAIN_FT` gained over the lowest recent height, and after a touchdown a new approach counts only once `NEW_APPROACH_MIN_HEIGHT_FT` above it.
+
+## The model pool
+
+The aircraft model pool preloads its `Cesium.Model` primitives (`AIRCRAFT_POOL_SIZE`), and `utils/aircraft/modelPool.ts` holds its bookkeeping: each slot's URL and FSLTL flag describe the model in it or on its way into it (an empty URL names none). A released slot is hidden and keeps both, and an aircraft first gets a free slot that already holds its file. A hidden model whose textures are ready is updated only every `HIDDEN_MODEL_UPDATE_INTERVAL` frames, spread over the pool.
+
+```
+Model Loading Failure
+    ├─ Logs error to console
+    ├─ Restores the slot's record of the model it still holds (an emptied URL stays empty)
+    └─ Retries on the next frame
+```
+
+## Coordinate Transform Pipeline
+
+```
+VATSIM Data (Geographic)
+    lat/lon (degrees), altitude (feet MSL)
+         ↓
+         ├──→ Cesium Rendering Path
+         │      ↓
+         │   Cartesian3.fromDegrees(lon, lat, alt)
+         │      ↓
+         │   Cesium Cartesian3 (ECEF)
+         │      ↓
+         │   Aircraft model/Camera positioning in Cesium
+         │
+         └──→ Datablock Screen Space Path
+                ↓
+             viewer.scene.cartesianToCanvasCoordinates()
+                ↓
+             Screen Coordinates {x, y} (CSS pixels)
+                ↓
+             Label/leader line positioning on the 2D canvas
+
+See: docs/coordinate-systems.md for detailed explanation
+```
+
+## Contracts
+
+### Stores
+
+The [index](../architecture.md) lists every store with its area.
+
+```
+aircraftFilterStore
+├─ searchQuery: string
+├─ filterAirportTraffic: boolean
+└─ Used by:
+     ├─ useCesiumLabels (label filtering)
+     ├─ useAircraftFiltering (list filtering for UI)
+     └─ AircraftPanel (filter controls)
+```
+
+```
+datablockPositionStore
+├─ globalPosition: number (1-9 numpad-style, default 9 = top-right)
+├─ perAircraftPositions: Map<callsign, number>
+├─ autoRearrange: boolean
+├─ Per-aircraft positions now in globalSettingsStore (shared across devices)
+└─ Used by:
+     ├─ useDatablockLayer (publishes each frame's label click areas)
+     ├─ useCesiumLabels (label positioning)
+     ├─ useLabelFollowClick, CesiumViewer (click hit-testing, label moving)
+     ├─ useInsetLabelClickGuard (tells insets a direction is pending)
+     └─ CommandInput (numpad position commands)
+```
+
+```
+runwayStore
+├─ runways: Runway[]
+├─ currentAirport: string | null
+└─ Used by:
+     └─ AircraftPanel (smart sort via calculateSmartSort, which runs detectFlightPhase; runway badges)
+```
+
+### Hook steps
+
+Where each step stands in the order is in the [index](../architecture.md), "Hook Call Order".
+
+#### Step 5: useAircraftModels
+
+useAircraftModels(viewer, modelPoolRefs, interpolatedAircraft, ...)
+
+- Assigns aircraft to model pool slots
+- Updates model positions/rotations every frame
+- Dynamically loads aircraft-specific models
+- Applies non-uniform scaling per aircraft type
+- Darkens each model with the ground: `aircraftLight` (utils/surfaceLight.ts) for its light, and its colour by the same share, since CesiumJS mixes the colour in after lighting
+
+#### Step 7: useDatablockLayer and useDatablockWeather
+
+useDatablockLayer(viewer, isTopDownView) and useDatablockWeather()
+
+- The layer adds a 2D canvas over Cesium, above the Babylon canvas; each draw replaces the whole picture and every label click area, in CSS pixels
+- The weather check culls labels hidden by the drawn fog or a ceiling
+
+#### After step 7: useLabelOcclusion
+
+useLabelOcclusion(viewer, interpolatedAircraft, isTopDownView), returning the check of which labels buildings or terrain hide
+
+- Each frame it tests the aircraft asked after: points on each (utils/labelOcclusion.ts) are drawn in the overlay pass against the globe depth copy (hooks/labelOcclusion.glsl.ts) and the pixels read back without waiting, one to three frames late
+- Nothing nearer than 40 m hides a point, or than the far side of the cab the camera is in; the tower, the cab and aircraft are not in that depth
+- A seen aircraft's label goes after half a second of hidden answers and returns at the first seen one; a new aircraft's label waits briefly for its first answer (`HiddenLabels`)
+- A change between 3D and top-down, another airport, a replay jump or mode change, or a resized canvas shows every label and starts again; top-down hides none
+- Off with `aircraft.hideOccludedLabels` off. Uses private Cesium renderer classes and fields: a missing one, no WebGL2, no log depth or a shader error hides nothing and logs once
+
+#### Step 8: useCesiumLabels
+
+useCesiumLabels({ viewer, layer, isDatablockVisibleByWeather, isLabelHidden, interpolatedAircraft, ... })
+
+- Generates datablock text (callsign, type, alt, speed)
+- Filters labels by distance/weather/search, then drops those behind buildings or terrain (never the followed one's) before the layout, so they take no room
+- Calculates label positions with overlap detection, from each label's measured size
+- In its own postRender listener, hands the frame's labels to the layer; with no reference position it clears them
+
+#### After the hooks above: useLabelFollowClick
+
+useLabelFollowClick(viewer, areClicksTaken)
+
+- A click or one-finger tap on a label follows its aircraft, except while measuring or waiting for a label direction
+
+## File map
+
+- `hooks/`: Aircraft hooks (useAircraftInterpolation, useAircraftModels, etc.)
+- `stores/aircraftFilterStore.ts`
+- `stores/datablockPositionStore.ts`
+- `stores/runwayStore.ts`
+- `services/AircraftModelService.ts`: model lookup and matching
+- `services/MSFSModelConversionService.ts`: FSLTL/AIG model conversion
+- `services/AircraftDimensionsService.ts`: aircraft size data for scaling
+- `types/fsltl.ts`: MSFS model types, MSFSModelSettings
+- `constants/rendering.ts`: model pool, shadows, colors
+
+## Tests
+
+- `tests/motion/`: which aircraft are worked out, phases and runway labels; `.claude/rules/motion-tests.md` has its rules.
+- `tests/modelPool.test.ts`, `tests/labelLayout.bounds.test.ts` and the `*.test.ts` files beside the hooks and utils: the pool, label layout and label occlusion.

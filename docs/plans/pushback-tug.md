@@ -267,7 +267,7 @@ Tool calls are a rough guess per implementer run.
 | 5 | The relay carries `headingIsTrue` | `src-tauri/src/server.rs`, `types/remote.ts`, `SettingsSharedWorkerService.ts`, `useRemoteObservations.ts`, their tests | 25 |
 | 6 | The two tug models, by the modeller, then an art review | `scripts/ground-vehicles/`, `src/renderer/public/`, `CREDITS.md` | 120 |
 | 7 | Night lights and beacon | `hooks/usePushbackTugs.ts`, `utils/sceneryLight.ts` | 25 |
-| 8 | The setting, the user guide, the changelog, a Task Index row | `types/settings.ts`, `settingsStore.ts`, `registry/models.ts`, `USER_GUIDE.md`, `CHANGELOG.md`, `docs/architecture.md` | 30 |
+| 8 | The setting, the user guide, the changelog, a Task Index row | `types/settings.ts`, `settingsStore.ts`, `registry/models.ts`, `USER_GUIDE.md`, `CHANGELOG.md`, `docs/architecture/aircraft-drawing.md` | 30 |
 
 - 2 and 3 can run side by side; 4 needs both. 5 stands alone.
 - 6 and 7 need `feat/custom-scenery` on `main`: the Blender helpers and the light shader live there. 8 is best after `feat/settings-drawer`.

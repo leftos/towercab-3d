@@ -10,6 +10,16 @@ This document gives the overview of how TowerCab 3D serves the React app to remo
 | [remote-sockets.md](./remote-sockets.md) | The WebSocket side: observations, vNAS subscriptions, the status indicator and presence |
 | [remote-browser.md](./remote-browser.md) | The browser side: mode detection, the API layer, touch input and device presets |
 
+## Tasks
+
+Files are in the order to read them, under `src/renderer/` except `src-tauri/`, `scripts/` and `tests/`, which are at the repo root.
+
+| Task | Files, in order | Deep doc |
+|---|---|---|
+| How insets and remote browsers hear that an aircraft was removed or a source's data ended | `stores/aircraftTimelineStore.ts` → `stores/aircraftRemovalListeners.ts` → `services/SettingsSharedWorkerService.ts` (`broadcastRemovals`, `broadcastSourceDrops`) → `src-tauri/src/lib.rs` (`broadcast_source_drops`) → `src-tauri/src/server/observations.rs` (`Removals`, `SourceDrops`) → `hooks/useSharedWorkerConsumer.ts` → `hooks/useRemoteObservations.ts` (`toSourceDrops`) | [remote-sockets.md](remote-sockets.md) |
+| What a remote browser receives for each aircraft | `services/SettingsSharedWorkerService.ts` (`toRemoteObservation`) → `src-tauri/src/server/observations.rs` (`ObservationData`) → `types/remote.ts` (`RemoteObservationData`) → `hooks/useRemoteObservations.ts` (`toTimelineObservation`) → `stores/aircraftTimelineStore.ts` → `tests/remoteObservations.test.ts` | [remote-sockets.md](remote-sockets.md) |
+| Add or change an endpoint of the remote server, or its access checks | `src-tauri/src/server/mod.rs` (`create_router`) → `src-tauri/src/server/access.rs` → the endpoint group's module in `src-tauri/src/server/` → `src-tauri/src/server/paths.rs` → `utils/tauriApi.ts` | [remote-server.md](remote-server.md), "API Endpoints" |
+
 ## Overview
 
 The Tauri desktop app runs an **HTTP server** (axum, port 8765) that serves the compiled React frontend and REST APIs to browsers on the local network. This enables multi-device scenarios where a controller can use an iPad at a remote location while the host PC handles all data fetching, model conversion, and settings storage.
@@ -65,6 +75,46 @@ The Tauri desktop app runs an **HTTP server** (axum, port 8765) that serves the 
 │ DeviceOptimizationPrompt      │       │                               │
 │                               │       │                               │
 └───────────────────────────────┘       └───────────────────────────────┘
+```
+
+## Remote Mode Architecture
+
+```
+Desktop App (Tauri + React)
+├─ Rust Backend (src-tauri/src/)
+│   ├─ main.rs - App initialization, Tauri commands
+│   └─ server/ - axum HTTP server (port 8765)
+│        ├─ Static file serving (/assets/, /index.html)
+│        ├─ Mods API (/api/mods/*)
+│        │    ├─ GET /api/mods/discover - List mod folders (relative path + id)
+│        │    ├─ GET /api/mods/aircraft - List aircraft mods
+│        │    └─ GET /api/mods/file/* - Serve mod files, and installed official scenery under .official/
+│        ├─ Settings API (/api/global-settings)
+│        │    ├─ GET /api/global-settings - Get global settings (remote view, no host-only secrets)
+│        │    └─ POST /api/global-settings - Update global settings (host-owned fields kept)
+│        └─ Tower Positions API (/api/tower-positions/*)
+│             └─ PUT /api/tower-positions/{icao} - Update tower position
+│
+└─ React Frontend (src/renderer/)
+    ├─ Desktop Mode (isTauri() = true)
+    │   ├─ Direct Tauri command invocations
+    │   ├─ File system access via Tauri
+    │   └─ Local settings in localStorage
+    │
+    └─ Remote Mode (isRemoteMode() = true)
+        ├─ HTTP API calls to host PC
+        ├─ Touch controls (useTouchInput.ts)
+        │    ├─ Single-finger drag: rotate camera
+        │    ├─ Two-finger pinch: zoom
+        │    ├─ Two-finger rotate: heading
+        │    └─ Virtual joystick: WASD movement
+        ├─ DeviceOptimizationPrompt (suggest optimized settings)
+        └─ RemoteIndicator (show connection status)
+
+Detection: remoteMode.ts
+├─ isRemoteMode(): !('__TAURI__' in window)
+├─ getApiBaseUrl(): window.location.origin in remote mode
+└─ getHostname(): window.location.hostname in remote mode
 ```
 
 ## Key Files

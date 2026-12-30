@@ -69,7 +69,7 @@ The orchestration rules (agents, reviewers, gate commands, app checks, landing) 
 | A keyboard shortcut | `src/renderer/components/UI/KeyboardCheatsheet.tsx`, `USER_GUIDE.md` shortcuts section |
 | A dev command, workflow, convention or trap | `CLAUDE.md` when every session needs it, else the `.claude/rules/` file whose `paths:` cover it |
 | An app-driving lesson (the `window.__tc3d` hook, driving through the Playwright MCP servers) | the rule in `docs/DRIVING_CONVENTIONS.md` |
-| A store, hook, data flow or rendering stage | `docs/architecture.md`, its Task Index for a new kind of change (and `docs/coordinate-systems.md` for transforms) |
+| A store, hook, data flow or rendering stage | the area's doc in `docs/architecture/`, its Tasks table for a new kind of change; `docs/architecture.md`, the index, for what crosses areas (hook order, the list of stores, a new area); `docs/coordinate-systems.md` for transforms |
 | A mod manifest field or model requirement | `MODDING.md` |
 | Remote-browser behaviour or an HTTP endpoint | `docs/remote-access-architecture.md` (overview, startup, diagrams), `docs/remote-server.md` (endpoints, access, settings sync, proxy), `docs/remote-sockets.md` (WebSockets), `docs/remote-browser.md` (browser side) |
 | A vNAS environment, URL or connection step | the crate's `.claude/rules/environments.md` and `docs/ARCHITECTURE.md` |

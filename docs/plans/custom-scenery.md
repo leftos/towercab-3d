@@ -98,7 +98,7 @@ Linear: one parent, "Custom scenery for iconic airports", in `vNext`, with the i
 **6. Modder kit**
 - `MODDING.md`: a Scenery section (format, finding OSM ids, scale, origin and axes, single-sided towers, night lights, budgets, testing, sharing), using KSFO as the walkthrough.
 - `check_scenery.py`: standard-library Python, so it also runs in Blender's own Python. It checks manifest, files, triangles, textures, scale and double-sided towers, and is bundled beside `update-mods.ps1`. The airports listed on TC3D-461 must pass it.
-- `USER_GUIDE.md`, `docs/architecture.md` (Task Index row), `docs/remote-access-architecture.md`, changelog.
+- `USER_GUIDE.md`, `docs/architecture/scenery-and-cab.md` (Tasks row), `docs/remote-access-architecture.md`, changelog.
 
 ## Verification
 

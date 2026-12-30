@@ -10,7 +10,7 @@
  *
  * @see viewportStore - Main store for viewport management
  * @see ViewportManager - React component that renders all viewports
- * @see docs/architecture.md - Multi-viewport architecture documentation
+ * @see docs/architecture/camera-and-viewports.md - Multi-viewport architecture documentation
  */
 
 import type { ViewportCameraState } from './camera'

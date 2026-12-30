@@ -114,7 +114,7 @@ import { useBabylonScene } from './useBabylonScene'
  * @see useBabylonRootNode - ENU coordinate system hook
  * @see useBabylonCameraSync - Camera synchronization hook
  * @see docs/coordinate-systems.md - Coordinate system explanation
- * @see docs/architecture.md - Architecture overview
+ * @see docs/architecture/camera-and-viewports.md - Babylon.js Hook Decomposition
  */
 export function useBabylonOverlay({ cesiumViewer, canvas }: BabylonOverlayOptions) {
   // 1. Initialize scene (engine, scene, camera, lighting)
