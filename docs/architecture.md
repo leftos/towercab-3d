@@ -1435,6 +1435,8 @@ Each target keeps one coefficient array from the first write and it is edited in
 
 A CesiumJS without those private parts makes `holdSkyAt` throw, naming its version; `tests/buildingSkyFrame.test.ts` pins the CesiumJS lines relied on.
 
+**A model's sky never lies below the ellipsoid.** CesiumJS makes a model's map at the model's centre, and its radiance shader puts a place below the ellipsoid on it, where rays to the sky count as hitting the ground: at KSFO, 29 m below, models came out too dark. `keepSkyAboveEllipsoid` (`utils/environmentMap.ts`) lifts such a place to 5 m above it, on every grounded model and pooled aircraft as it loads. A new kind of model in the main scene needs the call too.
+
 Aircraft take the map as it is; a scenery cab gets the scenery copy with the stronger ground bounce of `CAB_DAY_BOUNCE`, brightened by `CAB_SKY_GAIN` (`applyCabLight`), and darkens faster than the ground (`cabShare`).
 
 **In a scenery cab, shadow takes the sun's light alone.** CesiumJS darkens the whole colour of a pixel in shadow, the sky's light and the light of a screen included. `utils/cabShadow.ts` wraps CesiumJS's private `ShadowMapShader.createShadowReceiveFragmentShader` before the first viewer is made, and in a shader that carries `CAB_SHADOW_MARKER` it moves the shadow onto the sun's part. Every other shader stays as CesiumJS made it.

@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const cesiumState = vi.hoisted(() => ({ viewerOptions: [] as Array<Record<string, unknown>> }))
+const cesiumState = vi.hoisted(() => ({
+  viewerOptions: [] as Array<Record<string, unknown>>,
+  poolSize: 0,
+  fromGltfAsync: vi.fn(),
+  addPrimitive: vi.fn(),
+  keepSkyAboveEllipsoid: vi.fn(),
+}))
 const reactState = vi.hoisted(() => ({ cleanups: [] as Array<() => void> }))
 
 // Run the hook's effects at once: the repo has no React renderer for tests.
@@ -36,9 +42,14 @@ vi.mock('@/utils/viewportGraphics', () => ({
 }))
 vi.mock('@/utils/cesiumToneMapping', () => ({}))
 vi.mock('@/utils/cesiumDebugPatch', () => ({ applyCesiumDebugPatch: () => {} }))
-vi.mock('@/utils/environmentMap', () => ({ neutralEnvironmentMapOptions: () => ({}) }))
+vi.mock('@/utils/environmentMap', () => ({
+  keepSkyAboveEllipsoid: cesiumState.keepSkyAboveEllipsoid,
+  neutralEnvironmentMapOptions: () => ({}),
+}))
 vi.mock('../constants/rendering', () => ({
-  AIRCRAFT_POOL_SIZE: 0,
+  get AIRCRAFT_POOL_SIZE() {
+    return cesiumState.poolSize
+  },
   getModelColorRgb: () => [1, 1, 1],
   getModelColorBlendAmount: () => 0,
 }))
@@ -55,7 +66,7 @@ vi.mock('cesium', () => {
       fog: {},
       screenSpaceCameraController: {},
       postProcessStages: { fxaa: {}, ambientOcclusion: {} },
-      primitives: { add: () => {} },
+      primitives: { add: cesiumState.addPrimitive },
     }
     screenSpaceEventHandler = { removeInputAction: () => {} }
     shadowMap = {}
@@ -77,7 +88,7 @@ vi.mock('cesium', () => {
     ShadowMode: { DISABLED: 0, ENABLED: 1, RECEIVE_ONLY: 3 },
     ColorBlendMode: { MIX: 0 },
     Matrix4: { IDENTITY: {} },
-    Model: { fromGltfAsync: () => new Promise(() => {}) },
+    Model: { fromGltfAsync: cesiumState.fromGltfAsync },
   }
 })
 
@@ -105,6 +116,10 @@ function viewerSettings(isInset: boolean): CesiumViewerSettings {
 beforeEach(() => {
   cesiumState.viewerOptions.length = 0
   reactState.cleanups.length = 0
+  cesiumState.poolSize = 0
+  cesiumState.fromGltfAsync.mockReset()
+  cesiumState.addPrimitive.mockReset()
+  cesiumState.keepSkyAboveEllipsoid.mockReset()
   vi.stubGlobal('document', {})
 })
 
@@ -129,6 +144,20 @@ describe('useCesiumViewer render loop option', () => {
 })
 
 describe('useCesiumViewer model pool refs', () => {
+  it('sets up the sky light of a pool model before the scene gets it', async () => {
+    const loaded = { update: () => {}, ready: true, show: false }
+    cesiumState.poolSize = 1
+    cesiumState.fromGltfAsync.mockResolvedValue(loaded)
+
+    useCesiumViewer({ current: {} as HTMLDivElement }, 'main', viewerSettings(false))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    const { keepSkyAboveEllipsoid, addPrimitive } = cesiumState
+    expect(keepSkyAboveEllipsoid).toHaveBeenCalledExactlyOnceWith(loaded)
+    expect(addPrimitive).toHaveBeenCalledExactlyOnceWith(loaded)
+    expect(keepSkyAboveEllipsoid.mock.invocationCallOrder[0]).toBeLessThan(addPrimitive.mock.invocationCallOrder[0])
+  })
+
   it('owns the FSLTL flags with the other pool maps and clears them on cleanup', () => {
     const { modelPoolRefs } = useCesiumViewer({ current: {} as HTMLDivElement }, 'main', viewerSettings(false))
     modelPoolRefs.modelPoolIsFsltl.current.set(0, true)

@@ -11,7 +11,7 @@ import { resolveViewportGraphics } from '@/utils/viewportGraphics'
 import { AIRCRAFT_POOL_SIZE, getModelColorBlendAmount, getModelColorRgb } from '../constants/rendering'
 import type { InsetGraphicsSettings } from '../types/settings'
 import { applyCesiumDebugPatch } from '../utils/cesiumDebugPatch'
-import { neutralEnvironmentMapOptions } from '../utils/environmentMap'
+import { keepSkyAboveEllipsoid, neutralEnvironmentMapOptions } from '../utils/environmentMap'
 
 export interface CesiumViewerSettings {
   /** Cesium Ion access token for terrain/imagery */
@@ -367,6 +367,7 @@ export function useCesiumViewer(
         .then((model) => {
           if (newViewer.isDestroyed()) return
           skipUpdateWhileHidden(model, i)
+          keepSkyAboveEllipsoid(model)
           newViewer.scene.primitives.add(model)
           modelPoolRef.current.set(i, model)
           modelsLoaded++

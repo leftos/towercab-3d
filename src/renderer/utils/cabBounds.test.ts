@@ -237,7 +237,7 @@ function fakeModel() {
     show: true,
     ready: false,
     imageBasedLighting: { imageBasedLightingFactor: new Cesium.Cartesian2(1, 1) },
-    environmentMapManager: { sphericalHarmonicCoefficients: undefined },
+    environmentMapManager: new Cesium.DynamicEnvironmentMapManager(),
     /** Cesium throws when this is read before the model is ready. */
     get boundingSphere(): Cesium.BoundingSphere {
       if (!this.ready) throw new Error('The model is not loaded')

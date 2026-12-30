@@ -7,7 +7,8 @@
  * luminance removes the tint without changing how bright the scene is lit.
  *
  * The sky light of a tileset is also held at one place here (`holdSkyAt`), since CesiumJS would
- * generate it at the tileset's centre and look it up in the frame of the Earth's axes.
+ * generate it at the tileset's centre and look it up in the frame of the Earth's axes. That of a model
+ * follows the model, but never below the ellipsoid (`keepSkyAboveEllipsoid`).
  */
 
 import * as Cesium from 'cesium'
@@ -45,6 +46,18 @@ interface OriginMatrixTileset {
   _initialClippingPlanesOriginMatrix?: Cesium.Matrix4
 }
 
+/** The private parts of an environment map manager's `position`, taken from its prototype. */
+interface PositionAccessor {
+  get: () => Cesium.Cartesian3 | undefined
+  set: (value: Cesium.Cartesian3) => void
+}
+
+/** The `position` accessor of CesiumJS's environment map manager, or undefined when this CesiumJS has none. */
+function positionAccessor(manager: object): PositionAccessor | undefined {
+  const { get, set } = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(manager), 'position') ?? {}
+  return get && set ? { get, set } : undefined
+}
+
 /**
  * Holds a tileset's environment-map sky light at one place: the map is generated there, and normals
  * are looked up in that place's east-north-up frame.
@@ -61,10 +74,9 @@ interface OriginMatrixTileset {
  */
 export function holdSkyAt(tileset: Cesium.Cesium3DTileset, position: Cesium.Cartesian3): void {
   const manager = tileset.environmentMapManager
-  const accessor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(manager), 'position')
+  const accessor = positionAccessor(manager)
   const framed = tileset as unknown as OriginMatrixTileset
-  const { get, set } = accessor ?? {}
-  if (!get || !set || !framed._initialClippingPlanesOriginMatrix) {
+  if (!accessor || !framed._initialClippingPlanesOriginMatrix) {
     throw new Error(
       `Cannot hold a tileset's sky light: CesiumJS ${VERSION ?? '(unknown version)'} lacks DynamicEnvironmentMapManager's ` +
         "position accessor or Cesium3DTileset's _initialClippingPlanesOriginMatrix",
@@ -72,11 +84,67 @@ export function holdSkyAt(tileset: Cesium.Cesium3DTileset, position: Cesium.Cart
   }
   Object.defineProperty(manager, 'position', {
     configurable: true,
-    get: () => get.call(manager),
+    get: () => accessor.get.call(manager),
     set: () => {
       // CesiumJS writes the tileset's centre here before every render
     },
   })
-  set.call(manager, position)
+  accessor.set.call(manager, position)
   framed._initialClippingPlanesOriginMatrix = Cesium.Transforms.eastNorthUpToFixedFrame(position)
+}
+
+/**
+ * Lowest height in meters above the ellipsoid a model's sky light is generated at: CesiumJS's radiance shader puts a
+ * point below the ellipsoid on it, where rays to the sky count as hitting the ground.
+ */
+const LOWEST_SKY_HEIGHT_M = 5
+
+const scratchCartographic = new Cesium.Cartographic()
+const scratchLifted = new Cesium.Cartesian3()
+
+/** The place itself, or the one straight above it at the lowest sky height when it lies lower. */
+function liftedAboveEllipsoid(place: Cesium.Cartesian3): Cesium.Cartesian3 {
+  const at = Cesium.Cartographic.fromCartesian(place, Cesium.Ellipsoid.WGS84, scratchCartographic)
+  // Exactly at the Earth's centre there is no height, and the place is passed on
+  if (!at || at.height >= LOWEST_SKY_HEIGHT_M) return place
+  return Cesium.Cartesian3.fromRadians(
+    at.longitude,
+    at.latitude,
+    LOWEST_SKY_HEIGHT_M,
+    Cesium.Ellipsoid.WGS84,
+    scratchLifted,
+  )
+}
+
+let warnedNoPositionAccessor = false
+
+function warnNoPositionAccessor(): void {
+  if (warnedNoPositionAccessor) return
+  warnedNoPositionAccessor = true
+  console.warn(
+    `Cannot keep a model's sky light above the ellipsoid: CesiumJS ${VERSION ?? '(unknown version)'} lacks ` +
+      "DynamicEnvironmentMapManager's position accessor",
+  )
+}
+
+/**
+ * Keeps a model's environment-map sky light above the ellipsoid, where the ground at an airport may lie below it.
+ *
+ * CesiumJS writes the model's centre into its environment map manager before every update, so the manager is given a
+ * `position` of its own that lifts a low place straight up. Call it once for a loaded model.
+ *
+ * @param model - Model whose sky light to keep above the ellipsoid
+ */
+export function keepSkyAboveEllipsoid(model: Pick<Cesium.Model, 'environmentMapManager'>): void {
+  const manager = model.environmentMapManager
+  const accessor = positionAccessor(manager)
+  if (!accessor) {
+    warnNoPositionAccessor()
+    return
+  }
+  Object.defineProperty(manager, 'position', {
+    configurable: true,
+    get: () => accessor.get.call(manager),
+    set: (value: Cesium.Cartesian3) => accessor.set.call(manager, liftedAboveEllipsoid(value)),
+  })
 }

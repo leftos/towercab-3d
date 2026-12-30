@@ -31,7 +31,8 @@ function fakeModel() {
     if (destroyed) throw new Error('This object was destroyed')
     destroyed = true
   })
-  return { modelMatrix: Cesium.Matrix4.IDENTITY, destroy, isDestroyed: () => destroyed }
+  const environmentMapManager = new Cesium.DynamicEnvironmentMapManager()
+  return { modelMatrix: Cesium.Matrix4.IDENTITY, environmentMapManager, destroy, isDestroyed: () => destroyed }
 }
 type FakeModel = ReturnType<typeof fakeModel>
 
@@ -146,6 +147,18 @@ describe('addGroundedModel', () => {
     expect(onLoaded).toHaveBeenCalledExactlyOnceWith(model, TERRAIN)
     expect(heightOf(model)).toBe(TERRAIN)
     expect(handle.groundHeight()).toBe(TERRAIN)
+  })
+
+  it('keeps the sky light of a landed model above the ellipsoid', async () => {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    start(fakeViewer({}))
+    await flush()
+
+    model.environmentMapManager.position = Cesium.Cartesian3.fromDegrees(position.lon, position.lat, -29)
+
+    const held = Cesium.Cartographic.fromCartesian(model.environmentMapManager.position as Cesium.Cartesian3)
+    expect(held.height).toBeCloseTo(5, 6)
   })
 
   it('lands a load in flight on terrain that arrived meanwhile', async () => {

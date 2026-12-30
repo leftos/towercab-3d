@@ -137,6 +137,13 @@ function daySide(own: Cesium.Cartesian3, bounce = SCENERY_DAY_BOUNCE): Cesium.Ca
 /** The glass nodes the tower's glTF holds. */
 let towerNodes: string[]
 
+/** CesiumJS's own environment map manager, holding the harmonics the test gives it. */
+function skyManager(own: Cesium.Cartesian3[] | undefined) {
+  const manager = new Cesium.DynamicEnvironmentMapManager()
+  Object.defineProperty(manager, 'sphericalHarmonicCoefficients', { value: own, writable: true })
+  return manager as unknown as { sphericalHarmonicCoefficients: Cesium.Cartesian3[] | undefined }
+}
+
 function fakeModel(options: LoadOptions) {
   const held = options.url === 'asset:tower.glb' ? towerNodes : []
   const nodes: Record<string, { show: boolean } | undefined> = Object.fromEntries(held.map((name) => [name, { show: true }]))
@@ -147,7 +154,7 @@ function fakeModel(options: LoadOptions) {
       imageBasedLightingFactor: new Cesium.Cartesian2(1, 1),
       sphericalHarmonicCoefficients: undefined as Cesium.Cartesian3[] | undefined,
     },
-    environmentMapManager: { sphericalHarmonicCoefficients: daySky() },
+    environmentMapManager: skyManager(daySky()),
     show: true,
     ready: false,
     nodes,

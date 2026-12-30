@@ -13,7 +13,7 @@
 
 import * as Cesium from 'cesium'
 import { geoidService } from '@/services/GeoidService'
-import { neutralEnvironmentMapOptions } from '@/utils/environmentMap'
+import { keepSkyAboveEllipsoid, neutralEnvironmentMapOptions } from '@/utils/environmentMap'
 import { feetToMeters, resolveGroundHeight } from '@/utils/towerHeight'
 
 /**
@@ -209,6 +209,7 @@ export function addGroundedModel(options: GroundedModelOptions): GroundedModel {
       return
     }
     loaded.modelMatrix = matrixAt(ground)
+    keepSkyAboveEllipsoid(loaded)
     viewer.scene.primitives.add(loaded)
     model = loaded
     options.onLoaded(loaded, ground)

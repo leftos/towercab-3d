@@ -31,7 +31,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 import type { ViewMode } from '../types'
 import type { SerializedModelInfo } from '../types/shared-worker'
 import type { InterpolatedAircraftState } from '../types/vatsim'
-import { neutralEnvironmentMapOptions } from '../utils/environmentMap'
+import { keepSkyAboveEllipsoid, neutralEnvironmentMapOptions } from '../utils/environmentMap'
 import {
   applyGearAnimation,
   applySurfaceAnimation,
@@ -453,6 +453,7 @@ export function useAircraftModels(
 
                 // Add new model to scene and update pool
                 skipUpdateWhileHidden(newModel, poolIndex)
+                keepSkyAboveEllipsoid(newModel)
                 viewer.scene.primitives.add(newModel)
                 modelPool.current.set(poolIndex, newModel)
                 modelPoolLoading.current.delete(poolIndex)

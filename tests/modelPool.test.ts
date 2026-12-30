@@ -22,6 +22,7 @@ const hookState = vi.hoisted(() => ({
   destroyed: false,
   preRender: undefined as (() => void) | undefined,
   fromGltfAsync: vi.fn(),
+  keepSkyAboveEllipsoid: vi.fn(),
   modelUrl: './a320.glb',
 }))
 
@@ -110,7 +111,10 @@ vi.mock('@/utils/gltfAnimationParser', () => ({
   parseGroundDataFromUrl: async () => null,
 }))
 vi.mock('@/utils/modelOrientation', () => ({ aircraftModelHeading: (heading: number) => heading }))
-vi.mock('@/utils/environmentMap', () => ({ neutralEnvironmentMapOptions: () => ({}) }))
+vi.mock('@/utils/environmentMap', () => ({
+  keepSkyAboveEllipsoid: hookState.keepSkyAboveEllipsoid,
+  neutralEnvironmentMapOptions: () => ({}),
+}))
 vi.mock('@/utils/performanceMonitor', () => ({
   performanceMonitor: {
     startTimer: () => {},
@@ -468,6 +472,7 @@ describe('useAircraftModels failed load', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     hookState.fromGltfAsync.mockReset()
+    hookState.keepSkyAboveEllipsoid.mockReset()
     hookState.destroyed = false
     hookState.preRender = undefined
     hookState.modelUrl = './a320.glb'
@@ -487,7 +492,9 @@ describe('useAircraftModels failed load', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const refs = fakePoolRefs()
     refs.modelPoolReady.current = false
-    useAircraftModels(fakeViewer(), refs, new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, { sunHeight: null, cloudCover: 0 })
+    const viewer = fakeViewer()
+    const add = vi.spyOn(viewer.scene.primitives, 'add')
+    useAircraftModels(viewer, refs, new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, { sunHeight: null, cloudCover: 0 })
     hookState.preRender?.()
     expect([isAircraftModelPoolReady(), aircraftModelLoads.count()]).toEqual([false, 0])
 
@@ -500,11 +507,16 @@ describe('useAircraftModels failed load', () => {
     expect(aircraftModelLoads.retries().sort()).toEqual(['ground ./a320.glb', 'model ./a320.glb'])
 
     // The next load comes through, so that the files count as any other again.
-    hookState.fromGltfAsync.mockResolvedValue({ update: () => {}, ready: true, show: false })
+    const loaded = { update: () => {}, ready: true, show: false }
+    hookState.fromGltfAsync.mockResolvedValue(loaded)
     await new Promise((resolve) => setTimeout(resolve, 0))
     hookState.preRender?.()
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(aircraftModelLoads.retries()).toEqual([])
+    // The sky light is set up on the new model before the scene draws it.
+    expect(hookState.keepSkyAboveEllipsoid).toHaveBeenCalledExactlyOnceWith(loaded)
+    expect(add).toHaveBeenCalledExactlyOnceWith(loaded)
+    expect(hookState.keepSkyAboveEllipsoid.mock.invocationCallOrder[0]).toBeLessThan(add.mock.invocationCallOrder[0])
   })
 
   it('leaves the bookkeeping as it is when a load fails after its viewer was destroyed', async () => {
