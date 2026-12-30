@@ -91,7 +91,7 @@ import { modService } from '@/services/ModService'
 import { positionedCabKey, useTowerPositioningStore } from '@/stores/towerPositioningStore'
 import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
 import { createBuildingStyle } from '@/utils/buildingStyle'
-import { CAB_SHADOW_MARKER } from '@/utils/cabShadow'
+import { CAB_SHADOW_DARKNESS_UNIFORM, CAB_SHADOW_MARKER } from '@/utils/cabShadow'
 import { facadeNightAt } from '@/utils/facadeNight'
 import { towerModelMatrix } from '@/utils/modelOrientation'
 import { groundTint, type OutsideLight } from '@/utils/naturalLight'
@@ -323,6 +323,7 @@ beforeEach(() => {
     buildingsTileset: tileset as unknown as Cesium.Cesium3DTileset,
     light: clear(30),
     castShadows: true,
+    cabShadowDarkness: 0.5,
     cabFromOutside: false,
     positionedCab: null,
   }
@@ -1065,6 +1066,22 @@ describe('useSceneryModels', () => {
     const shader = receiveShader(cab)
     expect(shader).not.toMatch(whole)
     expect(shader).toMatch(/lightColorHdr \*= \w+; vec3 directColor = lightColorHdr \* directLighting;/)
+    const fromShadowMap = /shadowParameters\.darkness = shadowMap_normalOffsetScaleDistanceMaxDistanceAndDarkness\.w;/
+    expect(receiveShader(tower)).toMatch(fromShadowMap)
+    expect(shader).toContain(`shadowParameters.darkness = ${CAB_SHADOW_DARKNESS_UNIFORM};`)
+    expect(shader).not.toMatch(fromShadowMap)
+  })
+
+  it('gives a drawn cab the new shadow darkness, and asks for a frame', async () => {
+    render({ scenery: WITH_CAB })
+    await flush()
+    const [, , cab] = landed(WITH_CAB)
+    const darkness = () => cab.customShader.uniforms[CAB_SHADOW_DARKNESS_UNIFORM]?.value
+    expect(darkness()).toBe(0.5)
+    viewer.scene.requestRender.mockClear()
+    render({ cabShadowDarkness: 0.3 })
+    expect(darkness()).toBe(0.3)
+    expect(viewer.scene.requestRender).toHaveBeenCalled()
   })
 
   it('gives new harmonics of the cab its light and the tower’s the scenery light', async () => {

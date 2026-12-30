@@ -6,7 +6,7 @@ import {
   SCENERY_WINDOW_GLOW,
   SCENERY_WINDOW_MIN_GREEN,
 } from '@/constants'
-import { CAB_SHADOW_MARKER } from '@/utils/cabShadow'
+import { CAB_SHADOW_DARKNESS_UNIFORM, CAB_SHADOW_MARKER } from '@/utils/cabShadow'
 import { facadeNightAt } from '@/utils/facadeNight'
 import { groundTint, type OutsideLight } from '@/utils/naturalLight'
 import {
@@ -84,7 +84,7 @@ describe('createSceneryShader', () => {
 
 describe('SceneryShaders', () => {
   it('shares one steady shader and one per rate', () => {
-    const shaders = new SceneryShaders(0.5)
+    const shaders = new SceneryShaders(0.5, 0.4)
     const steady = shaders.shaderFor(null)
     expect(shaders.shaderFor(null)).toBe(steady)
     const thirty = shaders.shaderFor(30)
@@ -97,7 +97,7 @@ describe('SceneryShaders', () => {
   })
 
   it('steps the lamps only on a change, and asks for a frame only while the glow is on', () => {
-    const shaders = new SceneryShaders(1)
+    const shaders = new SceneryShaders(1, 0.4)
     const shader = shaders.shaderFor(30)
     const lamp = () => shader.uniforms[LAMP_ON_UNIFORM].value
     expect(shaders.stepLamps(0)).toBe(false)
@@ -117,7 +117,7 @@ describe('SceneryShaders', () => {
   })
 
   it('gives a rate added at night the glow that holds', () => {
-    const shaders = new SceneryShaders(0)
+    const shaders = new SceneryShaders(0, 0.4)
     const steady = shaders.shaderFor(null)
     shaders.setNightGlow(1)
     expect(steady.uniforms[NIGHT_GLOW_UNIFORM].value).toBe(1)
@@ -138,7 +138,7 @@ describe('the windows of a scenery model', () => {
   ].join('\n')
 
   it.each([null, 30])('come down on a model of rate %s, where its light is not red', (rate) => {
-    const shaders = new SceneryShaders(0.5)
+    const shaders = new SceneryShaders(0.5, 0.4)
     expect(shaders.shaderFor(rate).fragmentShaderText).toContain(windows)
     shaders.destroy()
   })
@@ -153,7 +153,7 @@ describe('the windows of a scenery model', () => {
   })
 
   it('keep their strength in a tower cab', () => {
-    const shaders = new SceneryShaders(0.5)
+    const shaders = new SceneryShaders(0.5, 0.4)
     expect(shaders.cabShaderFor(30).fragmentShaderText).not.toContain('material.emissive.g')
     shaders.destroy()
   })
@@ -161,7 +161,7 @@ describe('the windows of a scenery model', () => {
 
 describe('the shaders of a tower cab', () => {
   it('marks the cab’s shaders alone, and never shares them with another model of the same rate', () => {
-    const shaders = new SceneryShaders(0.5)
+    const shaders = new SceneryShaders(0.5, 0.4)
     for (const rate of [null, 30]) {
       const cab = shaders.cabShaderFor(rate)
       expect(shaders.cabShaderFor(rate)).toBe(cab)
@@ -171,12 +171,27 @@ describe('the shaders of a tower cab', () => {
     shaders.destroy()
   })
 
+  it('sets the shadow darkness on every cab shader, made before or after, and on no other', () => {
+    const shaders = new SceneryShaders(0.5, 0.4)
+    const darkness = (shader: Cesium.CustomShader) => shader.uniforms[CAB_SHADOW_DARKNESS_UNIFORM]?.value
+    const before = [shaders.cabShaderFor(null), shaders.cabShaderFor(30)]
+    const scenery = [shaders.shaderFor(null), shaders.shaderFor(30)]
+    expect(before.map(darkness)).toEqual([0.4, 0.4])
+    shaders.setCabShadow(0.7)
+    expect(before.map(darkness)).toEqual([0.7, 0.7])
+    expect(darkness(shaders.cabShaderFor(20))).toBe(0.7)
+    expect(scenery.map(darkness)).toEqual([undefined, undefined])
+    shaders.destroy()
+  })
+
   it('leaves the light of a steady cab as it is, and flashes and fades that of a flashing one', () => {
-    const shaders = new SceneryShaders(0)
+    const shaders = new SceneryShaders(0, 0.4)
     const steady = shaders.cabShaderFor(null)
     const flashing = shaders.cabShaderFor(30)
     shaders.setNightGlow(1)
-    expect(steady.uniforms).toEqual({})
+    expect(steady.uniforms).toEqual({
+      [CAB_SHADOW_DARKNESS_UNIFORM]: { type: Cesium.UniformType.FLOAT, value: 0.4 },
+    })
     expect(steady.fragmentShaderText).not.toContain('emissive')
     expect(flashing.uniforms[NIGHT_GLOW_UNIFORM].value).toBe(1)
     expect(shaders.stepLamps(1000)).toBe(true)

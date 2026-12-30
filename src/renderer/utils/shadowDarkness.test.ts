@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sunShadowDarkness, toCesiumShadowDarkness } from '@/utils/shadowDarkness'
+import { cabShadowDarkness, sunShadowDarkness, toCesiumShadowDarkness } from '@/utils/shadowDarkness'
 
 describe('toCesiumShadowDarkness', () => {
   it('turns an invisible shadow setting into no Cesium darkening', () => {
@@ -84,5 +84,57 @@ describe('sunShadowDarkness', () => {
 
   it('draws no shadow under a full overcast', () => {
     expect(darknessAt(30, 0.5, false, 1)).toBeCloseTo(1, 12)
+  })
+})
+
+/** Cesium's darkness inside a tower cab with the setting at 0.5, with Globe Lighting on or off. */
+function cabDarknessAt(height: number | null, isGlobeLit: boolean, cloudCover = 0, isFading = false): number {
+  return cabShadowDarkness({
+    sunElevationDeg: height,
+    light: { sunHeight: isGlobeLit ? height : null, cloudCover, nightFloor: 0.16 },
+    shadowDarkness: 0.5,
+    isFading,
+  })
+}
+
+describe('cabShadowDarkness', () => {
+  it.each([
+    [30, 0],
+    [10, 0],
+    [3, 0],
+    [0, 0],
+    [30, 0.75],
+    [30, 1],
+  ])('is the setting with Globe Lighting on, at %s degrees and cloud cover %s', (height, cloudCover) => {
+    expect(cabDarknessAt(height, true, cloudCover)).toBe(0.5)
+  })
+
+  it.each([
+    [30, 0, 0.5],
+    [10, 0, 0.6],
+    [5, 0, 1 - (0.5 * 0.4) / 0.75],
+    [0, 0, 1],
+    [30, 1, 1],
+  ])('with Globe Lighting off, at %s degrees and cloud cover %s is %s', (height, cloudCover, darkness) => {
+    expect(cabDarknessAt(height, false, cloudCover)).toBeCloseTo(darkness, 9)
+  })
+
+  it('takes the setting as it is while the sun is unknown', () => {
+    expect(cabDarknessAt(null, false)).toBe(0.5)
+    expect(cabDarknessAt(null, false, 0, true)).toBe(0.5)
+  })
+
+  it.each([
+    [30, 0.5],
+    [10, 0.5],
+    [3, 1 - (0.5 * Math.sin((3 * Math.PI) / 180)) / 0.1],
+    [0, 1],
+  ])('with shadow fading and Globe Lighting on, at %s degrees is %s', (height, darkness) => {
+    expect(cabDarknessAt(height, true, 0, true)).toBeCloseTo(darkness, 9)
+  })
+
+  it('with shadow fading and Globe Lighting off, takes both the fade and the sun’s share off the shadow', () => {
+    const darkness = 1 - (0.5 * (0.2 / 0.75) * Math.sin((3 * Math.PI) / 180)) / 0.1
+    expect(cabDarknessAt(3, false, 0, true)).toBeCloseTo(darkness, 9)
   })
 })

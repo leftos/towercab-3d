@@ -22,6 +22,7 @@ import { createFacadeShader } from '@/utils/facadeShader'
 import { createInsetTurnsClient, startInsetRenderLoop } from '@/utils/insetRenderLoop'
 import { openMapCreditLink } from '@/utils/mapCredits'
 import { greatestCover, type OutsideLight } from '@/utils/naturalLight'
+import { cabShadowDarkness } from '@/utils/shadowDarkness'
 import { shellApi } from '@/utils/tauriApi'
 import { resolveViewportGraphics } from '@/utils/viewportGraphics'
 import { useAgentHarness } from '../../hooks/useAgentHarness'
@@ -71,8 +72,6 @@ import { feetToMeters, getTowerPosition, metersToFeet } from '../../utils/towerH
 import { isOrbitFollowing, isOrbitWithoutAirport } from '../../utils/viewingContext'
 import DebugCoordinateOverlay from '../UI/DebugCoordinateOverlay'
 import './CesiumViewer.css'
-
-// Import Cesium CSS
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 
 interface CesiumViewerProps {
@@ -354,6 +353,7 @@ function CesiumViewer({
     [enableLighting, sunElevation, cloudCover, nightBrightness],
   )
 
+  const sunShadow = { sunElevationDeg: sunElevation, light: outsideLight, shadowDarkness }
   useCesiumLighting(viewer, {
     isInset,
     insetGraphics,
@@ -361,17 +361,15 @@ function CesiumViewer({
     enableLighting,
     enableGroundAtmosphere,
     enableShadows,
-    sunElevationDeg: sunElevation,
+    ...sunShadow,
     shadowMapSize,
     shadowMaxDistance,
-    shadowDarkness,
     shadowSoftness,
     shadowFadingEnabled,
     shadowNormalOffset,
     shadowDepthBias,
     shadowPolygonOffsetFactor,
     shadowPolygonOffsetUnits,
-    light: outsideLight,
     hdr,
   })
 
@@ -529,6 +527,7 @@ function CesiumViewer({
     buildingsTileset,
     light: outsideLight,
     castShadows: buildingsCastShadows,
+    cabShadowDarkness: cabShadowDarkness({ ...sunShadow, isFading: shadowFadingEnabled }),
     // An inset's scenery has no cab, so its tower keeps the dark glass.
     cabFromOutside: !isInset && showCabFromOutside,
     positionedCab: isInset ? null : positionedCab,

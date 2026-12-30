@@ -17,7 +17,7 @@ import {
   SCENERY_WINDOW_GLOW,
   SCENERY_WINDOW_MIN_GREEN,
 } from '@/constants'
-import { CAB_SHADOW_MARKER } from '@/utils/cabShadow'
+import { CAB_SHADOW_DARKNESS_UNIFORM, CAB_SHADOW_MARKER } from '@/utils/cabShadow'
 import { facadeNightAt } from '@/utils/facadeNight'
 import { lampLit } from '@/utils/lampFlash'
 import { cabShare, groundShare, type LinearRgb, lightFactors, type OutsideLight } from '@/utils/naturalLight'
@@ -60,7 +60,7 @@ export function sceneryNightGlow(sunHeight: number | null): number {
  * @returns A new shader
  */
 export function createSceneryShader(nightGlow: number): Cesium.CustomShader {
-  return emissiveShader(nightGlow, '', SCENERY_WINDOW_GLOW)
+  return emissiveShader(nightGlow, '', SCENERY_WINDOW_GLOW, {})
 }
 
 /**
@@ -74,10 +74,19 @@ function windowBranch(windowGlow: number | null): string {
   }`
 }
 
-/** The shader of `createSceneryShader`, with lines before its main function and a share for its windows. */
-function emissiveShader(nightGlow: number, header: string, windowGlow: number | null): Cesium.CustomShader {
+/**
+ * The shader of `createSceneryShader`, with lines before its main function, a share for its windows and uniforms
+ * beside its own.
+ */
+function emissiveShader(
+  nightGlow: number,
+  header: string,
+  windowGlow: number | null,
+  uniforms: Record<string, Cesium.UniformSpecifier>,
+): Cesium.CustomShader {
   return new Cesium.CustomShader({
     uniforms: {
+      ...uniforms,
       [NIGHT_GLOW_UNIFORM]: { type: Cesium.UniformType.FLOAT, value: nightGlow },
       [LAMP_ON_UNIFORM]: { type: Cesium.UniformType.FLOAT, value: 1 },
     },
@@ -94,17 +103,23 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
 /** The line that marks a shader as a cab's for `cabShadow`. */
 const CAB_HEADER = `#define ${CAB_SHADOW_MARKER}`
 
+/** The uniform every cab's shader holds: Cesium's darkness for the shadows inside it. */
+function cabShadowUniforms(darkness: number): Record<string, Cesium.UniformSpecifier> {
+  return { [CAB_SHADOW_DARKNESS_UNIFORM]: { type: Cesium.UniformType.FLOAT, value: darkness } }
+}
+
 /** Creates the shader of a cab without a flashing light: it changes nothing, so the emissive light shows day and night. */
-function createCabShader(): Cesium.CustomShader {
+function createCabShader(cabShadow: number): Cesium.CustomShader {
   return new Cesium.CustomShader({
+    uniforms: cabShadowUniforms(cabShadow),
     fragmentShaderText: `${CAB_HEADER}
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {}`,
   })
 }
 
 /** Creates the shader of a cab with a flashing light: the cab's windows keep their strength. */
-function createFlashingCabShader(nightGlow: number): Cesium.CustomShader {
-  return emissiveShader(nightGlow, CAB_HEADER, null)
+function createFlashingCabShader(nightGlow: number, cabShadow: number): Cesium.CustomShader {
+  return emissiveShader(nightGlow, CAB_HEADER, null, cabShadowUniforms(cabShadow))
 }
 
 /**
@@ -113,13 +128,15 @@ function createFlashingCabShader(nightGlow: number): Cesium.CustomShader {
  */
 export class SceneryShaders {
   private glow: number
+  private cabShadow: number
   private steady: Cesium.CustomShader | null = null
   private cabSteady: Cesium.CustomShader | null = null
   private readonly timed = new Map<number, Cesium.CustomShader>()
   private readonly cabTimed = new Map<number, Cesium.CustomShader>()
 
-  constructor(nightGlow: number) {
+  constructor(nightGlow: number, cabShadow: number) {
     this.glow = nightGlow
+    this.cabShadow = cabShadow
   }
 
   /**
@@ -144,10 +161,22 @@ export class SceneryShaders {
    */
   cabShaderFor(flashesPerMinute: number | null): Cesium.CustomShader {
     if (flashesPerMinute === null) {
-      this.cabSteady ??= createCabShader()
+      this.cabSteady ??= createCabShader(this.cabShadow)
       return this.cabSteady
     }
-    return this.timedShader(this.cabTimed, flashesPerMinute, createFlashingCabShader)
+    return this.timedShader(this.cabTimed, flashesPerMinute, (glow) => createFlashingCabShader(glow, this.cabShadow))
+  }
+
+  /**
+   * Sets the darkness of the shadows inside a cab on every cab shader and keeps it for shaders created later.
+   *
+   * @param darkness - Cesium's darkness, from `cabShadowDarkness`
+   */
+  setCabShadow(darkness: number): void {
+    this.cabShadow = darkness
+    for (const shader of [...(this.cabSteady ? [this.cabSteady] : []), ...this.cabTimed.values()]) {
+      shader.setUniform(CAB_SHADOW_DARKNESS_UNIFORM, darkness)
+    }
   }
 
   /**

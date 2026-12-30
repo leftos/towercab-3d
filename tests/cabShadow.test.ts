@@ -1,12 +1,14 @@
 import * as Cesium from 'cesium'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CAB_SHADOW_MARKER, wrapShadowReceiveShader } from '@/utils/cabShadow'
+import { CAB_SHADOW_DARKNESS_UNIFORM, CAB_SHADOW_MARKER, wrapShadowReceiveShader } from '@/utils/cabShadow'
 
 const SUN_LINE = 'vec3 directColor = lightColorHdr * directLighting;'
 const BODY = `vec3 light() { ${SUN_LINE} return directColor; }`
+const DARKNESS_LINE = 'shadowParameters.darkness = shadowMap_normalOffsetScaleDistanceMaxDistanceAndDarkness.w;'
 const WRAPPER = `void main() 
 { 
     czm_shadow_receive_main(); 
+    ${DARKNESS_LINE} 
     if (depth > maxDepth) 
     { 
         return; 
@@ -57,6 +59,8 @@ describe('wrapShadowReceiveShader', () => {
     expect(wrapper).not.toMatch(/return; |out_FragColor/)
     expect(wrapper).toMatch(/^float cab_visibility\(\)/)
     expect(wrapper).toContain('return visibility;')
+    expect(wrapper).toContain(`shadowParameters.darkness = ${CAB_SHADOW_DARKNESS_UNIFORM};`)
+    expect(wrapper).not.toContain(DARKNESS_LINE)
     expect(wrapper).toMatch(/void main\(\) \{ cab_sun = cab_visibility\(\); czm_shadow_receive_main\(\); \}\n$/)
     expect(console.error).not.toHaveBeenCalled()
   })
@@ -76,6 +80,7 @@ describe('wrapShadowReceiveShader', () => {
     'void main()',
     'return; ',
     'out_FragColor.rgb *= visibility;',
+    DARKNESS_LINE,
   ])('leaves a marked shader without "%s" as CesiumJS made it, and logs that once', (text) => {
     const sources = [BODY, WRAPPER].map((source) => source.replaceAll(text, ''))
     const maker = makerOf(sources)

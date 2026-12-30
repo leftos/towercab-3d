@@ -52,6 +52,8 @@ export interface UseSceneryModelsOptions {
   light: OutsideLight
   /** Whether the models cast shadows, as the OSM buildings do; only a tower cab receives them, whatever this says */
   castShadows: boolean
+  /** Cesium's darkness for the shadows inside the tower cab, from `cabShadowDarkness` */
+  cabShadowDarkness: number
   /** Whether the tower cab is drawn when seen from outside, through the tower's windows */
   cabFromOutside: boolean
   /** Key of the cab the positioning wizard moves, or null; it is drawn from everywhere, also with 3D buildings off */
@@ -410,7 +412,10 @@ function modelLoadContext(
   fieldElevationFt: number,
   { drawnRef, hiddenRef, shaderRef, latestRef }: SceneryRefs,
 ): ModelLoadContext {
-  if (!shaderRef.current) shaderRef.current = new SceneryShaders(sceneryNightGlow(latestRef.current.light.sunHeight))
+  if (!shaderRef.current) {
+    const { light, cabShadowDarkness } = latestRef.current
+    shaderRef.current = new SceneryShaders(sceneryNightGlow(light.sunHeight), cabShadowDarkness)
+  }
   return {
     viewer,
     scenery: current.scenery,
@@ -454,7 +459,7 @@ function loadModels(context: ModelLoadContext, models: readonly LoadedSceneryMod
  * @returns Getter for the scenery's state, for the dev harness
  */
 export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseSceneryModelsOptions): () => SceneryHandle {
-  const { scenery, buildings, fieldElevationFt, light, castShadows } = options
+  const { scenery, buildings, fieldElevationFt, light, castShadows, cabShadowDarkness } = options
 
   // Loads land long after the render that started them, so they read the inputs that hold by then.
   const latestRef = useRef(options)
@@ -506,6 +511,7 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
   }, [viewer, light])
 
   useEffect(() => {
+    shaderRef.current?.setCabShadow(cabShadowDarkness)
     if (!viewer || viewer.isDestroyed()) {
       return
     }
@@ -514,7 +520,7 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
       setShadows(entry, entry.model, castShadows)
       requestFrame(viewer)
     }
-  }, [viewer, castShadows])
+  }, [viewer, castShadows, cabShadowDarkness])
 
   const flashing =
     scenery?.models.some((model) => model.flashingLight !== undefined && isDrawnIn(buildings, model)) ?? false

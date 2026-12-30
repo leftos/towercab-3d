@@ -1,13 +1,17 @@
 /**
  * The shadow a tower cab receives, taken from the sun alone. CesiumJS darkens the whole colour of a pixel in shadow,
  * the sky's light and a screen's own light included, which leaves a room too dark by day. For a shader that carries
- * `CAB_SHADOW_MARKER` this multiplies the sun's part by the shadow instead; every other shader stays CesiumJS's own.
+ * `CAB_SHADOW_MARKER` this multiplies the sun's part by the shadow instead, with the darkness of the uniform
+ * `CAB_SHADOW_DARKNESS_UNIFORM` in place of the shadow map's; every other shader stays CesiumJS's own.
  */
 
 import * as Cesium from 'cesium'
 
 /** Stands in the text of a shader whose shadows darken the sun's light alone. */
 export const CAB_SHADOW_MARKER = 'TC3D_CAB_SUN_SHADOW'
+
+/** The float uniform of a marked shader that holds Cesium's darkness for the cab's shadows. */
+export const CAB_SHADOW_DARKNESS_UNIFORM = 'u_cabShadowDarkness'
 
 const FUNCTION_NAME = 'createShadowReceiveFragmentShader'
 
@@ -29,6 +33,10 @@ const VISIBILITY_EDITS = [
   ['czm_shadow_receive_main();', ''],
   ['void main()', 'float cab_visibility()'],
   ['out_FragColor.rgb *= visibility;', 'return visibility;'],
+  [
+    'shadowParameters.darkness = shadowMap_normalOffsetScaleDistanceMaxDistanceAndDarkness.w;',
+    `shadowParameters.darkness = ${CAB_SHADOW_DARKNESS_UNIFORM};`,
+  ],
 ] as const
 
 interface ShaderSource {
