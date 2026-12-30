@@ -26,6 +26,7 @@
  * Models from Flightradar24/fr24-3d-models (GPL-2.0, originally from FlightGear)
  */
 
+import { closestMatchScale } from '@/utils/aircraft/closestScale'
 import { convertToAssetUrlSync } from '../utils/tauriApi'
 import { type AircraftDimensions, aircraftDimensionsService } from './AircraftDimensionsService'
 import { customVMRService } from './CustomVMRService'
@@ -396,15 +397,7 @@ function findClosestModel(
       bestDistance = distance
       bestModel = model
 
-      // Calculate non-uniform scale factors
-      // X = wingspan (left-right), Z = length (fuselage), Y = average (height)
-      const wingspanScale = targetWingspan / dims.wingspan
-      const lengthScale = targetLength / dims.length
-      bestScale = {
-        x: wingspanScale,
-        y: (wingspanScale + lengthScale) / 2, // Average for proportional height
-        z: lengthScale,
-      }
+      bestScale = closestMatchScale({ wingspan: targetWingspan, length: targetLength }, dims)
     }
   }
 
@@ -413,7 +406,7 @@ function findClosestModel(
 
 export interface ModelInfo {
   modelUrl: string
-  scale: { x: number; y: number; z: number } // Non-uniform scale factors
+  scale: { x: number; y: number; z: number } // Per axis: x fuselage, y wings, z height
   matchType: 'exact' | 'closest' | 'fallback' | 'pending'
   matchedModel?: string // For debugging: which model was matched
   dimensions: AircraftDimensions // Dimensions of the actual model being used

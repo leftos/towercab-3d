@@ -51,6 +51,35 @@ export function skipUpdateWhileHidden(model: UpdatableModel, slot = 0): void {
   }
 }
 
+/** How a model is drawn: its own yaw offset in degrees and its scale per model-frame axis. */
+export interface ModelPlacement {
+  rotationOffset: number
+  scale: { x: number; y: number; z: number }
+}
+
+/** The placement of the model every slot of the pool starts with. */
+export const POOL_START_PLACEMENT: ModelPlacement = { rotationOffset: 0, scale: { x: 1, y: 1, z: 1 } }
+
+/**
+ * The placement to draw a slot's model with. The slot keeps the model it has while the wanted one is
+ * being converted or loaded, or after its load failed, and that model is drawn as it was last drawn.
+ *
+ * @param slot - The wanted model's placement and URL ('' while it is being converted), the slot's URL
+ *   and whether it is loading, and as recorded what the model in the slot was last drawn with, or else loaded for
+ * @returns The wanted placement once the slot holds the wanted model, else the recorded one, or
+ *   POOL_START_PLACEMENT when none is recorded
+ */
+export function drawnPlacement(slot: {
+  wanted: ModelPlacement
+  wantedUrl: string
+  slotUrl: string | undefined
+  loading: boolean
+  recorded: ModelPlacement | undefined
+}): ModelPlacement {
+  const holdsWanted = slot.wantedUrl !== '' && slot.slotUrl === slot.wantedUrl && !slot.loading
+  return holdsWanted ? slot.wanted : (slot.recorded ?? POOL_START_PLACEMENT)
+}
+
 /** What a slot holds or is loading: the model URL and whether it is a FSLTL/custom VMR model. */
 export interface SlotModel {
   url: string | undefined

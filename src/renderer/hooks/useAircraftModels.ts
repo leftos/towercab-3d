@@ -4,6 +4,8 @@ import { aircraftDimensionsService } from '@/services/AircraftDimensionsService'
 import {
   beginSlotLoad,
   choosePoolSlot,
+  drawnPlacement,
+  type ModelPlacement,
   type PoolBookkeeping,
   releasePoolSlot,
   restoreSlotAfterFailedLoad,
@@ -206,6 +208,8 @@ export function useAircraftModels(
 
   // The loaded models CesiumJS draws unlit. Held by model, since a slot shows its old one until the new one lands.
   const unlitModelsRef = useRef(new WeakSet<Cesium.Model>())
+  // How each model was last drawn, or else loaded for. A stand-in keeps it, so this is held by model too.
+  const placementsRef = useRef(new WeakMap<Cesium.Model, ModelPlacement>())
 
   // Track URLs that have failed to load (avoid repeated error logging)
   const failedModelUrlsRef = useRef<Set<string>>(new Set())
@@ -386,9 +390,9 @@ export function useAircraftModels(
         const gearProgress = getCurrentGearProgress(aircraft.callsign)
         const minY = groundData.gearUpMinY + (groundData.gearDownMinY - groundData.gearUpMinY) * gearProgress
         // Negate minY to get offset: if model extends below origin (minY=-2), raise by +2m
-        // Multiply by model Y scale since ground data is in model space
+        // Multiply by the vertical scale, z, since ground data is in model space
         // Note: For glTF 1.0 (FR24) models, gltfAnimationParser uses Z as vertical axis
-        heightOffset = -minY * modelInfo.scale.y
+        heightOffset = -minY * modelInfo.scale.z
       } else {
         // Fallback to static offset if ground data not yet computed
         // Use conservative offset until we can parse the actual model bounds
@@ -430,6 +434,7 @@ export function useAircraftModels(
         const model = modelPool.current.get(poolIndex)
         if (model) {
           const currentModelUrl = modelPoolUrls.current.get(poolIndex)
+          const wantedPlacement = { rotationOffset: modelInfo.rotationOffset ?? 0, scale: modelInfo.scale }
 
           // If model URL changed, load the new model asynchronously
           // Skip empty URLs (pending conversions) - keep using current model until conversion completes
@@ -485,6 +490,7 @@ export function useAircraftModels(
                 viewer.scene.primitives.add(newModel)
                 modelPool.current.set(poolIndex, newModel)
                 if (isUnlit) unlitModelsRef.current.add(newModel)
+                placementsRef.current.set(newModel, wantedPlacement)
                 modelPoolLoading.current.delete(poolIndex)
                 return true
               })
@@ -527,12 +533,20 @@ export function useAircraftModels(
             prevModelPositionsRef.current.set(aircraft.callsign, Cesium.Cartesian3.clone(position))
           }
 
+          const drawn = drawnPlacement({
+            wanted: wantedPlacement,
+            wantedUrl: modelInfo.modelUrl,
+            slotUrl: modelPoolUrls.current.get(poolIndex),
+            loading: modelPoolLoading.current.has(poolIndex),
+            recorded: placementsRef.current.get(model),
+          })
+          placementsRef.current.set(model, drawn)
+
           // Heading through the shared model convention (utils/modelOrientation.ts), with the
           // aircraft's +180 flip and the model's own rotationOffset (e.g. FSLTL = 180°).
           // Pitch/Roll: Use values directly - positive pitch = nose up, positive roll = right bank
-          const rotationOffset = modelInfo.rotationOffset ?? 0
           const hpr = new Cesium.HeadingPitchRoll(
-            aircraftModelHeading(aircraft.interpolatedHeading, rotationOffset),
+            aircraftModelHeading(aircraft.interpolatedHeading, drawn.rotationOffset),
             Cesium.Math.toRadians(aircraft.interpolatedPitch),
             Cesium.Math.toRadians(aircraft.interpolatedRoll),
           )
@@ -540,10 +554,10 @@ export function useAircraftModels(
           // Create base transformation matrix (translation + rotation)
           const modelMatrix = Cesium.Transforms.headingPitchRollToFixedFrame(position, hpr)
 
-          // Apply non-uniform scale (viewModeScale is uniform, modelInfo.scale is per-axis)
-          const totalScaleX = viewModeScale * modelInfo.scale.x
-          const totalScaleY = viewModeScale * modelInfo.scale.y
-          const totalScaleZ = viewModeScale * modelInfo.scale.z
+          // Apply non-uniform scale (viewModeScale is uniform, the placement's scale is per-axis)
+          const totalScaleX = viewModeScale * drawn.scale.x
+          const totalScaleY = viewModeScale * drawn.scale.y
+          const totalScaleZ = viewModeScale * drawn.scale.z
           const scaleMatrix = Cesium.Matrix4.fromScale(new Cesium.Cartesian3(totalScaleX, totalScaleY, totalScaleZ))
           Cesium.Matrix4.multiply(modelMatrix, scaleMatrix, modelMatrix)
 

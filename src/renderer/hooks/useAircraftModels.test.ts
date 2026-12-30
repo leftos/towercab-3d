@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Drives the hook without a DOM: it is rendered once, its effects run at once and every frame is a call of `frame.draw`.
 const frame = vi.hoisted(() => ({ draw: () => {} }))
-const wanted = vi.hoisted(() => ({ modelUrl: './b738.glb' }))
+const wanted = vi.hoisted(() => ({ modelUrl: './b738.glb', rotationOffset: 0, scale: { x: 1, y: 1, z: 1 } }))
+/** The lowest point of every model, gear up or down, in model space. */
+const ground = vi.hoisted(() => ({ minY: 0 }))
 
 vi.mock('react', () => ({
   useRef: <T>(initial: T) => ({ current: initial }),
@@ -17,7 +19,7 @@ vi.mock('@/services/AircraftDimensionsService', () => ({
 }))
 vi.mock('@/services/AircraftModelService', () => ({
   aircraftModelService: {
-    getModelInfo: () => ({ modelUrl: wanted.modelUrl, scale: { x: 1, y: 1, z: 1 }, rotationOffset: 0, isFsltl: false }),
+    getModelInfo: () => ({ ...wanted, isFsltl: false }),
   },
 }))
 vi.mock('@/services/MSFSModelConversionService', () => ({
@@ -50,7 +52,7 @@ vi.mock('@/utils/gearAnimationController', () => ({
   updateGearAnimation: () => 0,
 }))
 vi.mock('@/utils/gltfAnimationParser', () => ({
-  getModelGroundData: () => ({ gearUpMinY: 0, gearDownMinY: 0 }),
+  getModelGroundData: () => ({ gearUpMinY: ground.minY, gearDownMinY: ground.minY }),
   parseGroundDataFromUrl: async () => null,
 }))
 
@@ -269,5 +271,89 @@ describe('a model CesiumJS draws unlit', () => {
     const lit = await loads[1](WITH_NORMALS)
     frame.draw()
     expectLitPaint(day, lit, DUSK_SHARE)
+  })
+})
+
+/** The compass bearing, in degrees, of a model-frame direction as the model's matrix draws it. */
+function bearingOf(model: ReturnType<typeof fakeModel>, direction: Cesium.Cartesian3) {
+  const position = Cesium.Matrix4.getTranslation(model.modelMatrix, new Cesium.Cartesian3())
+  const toLocal = Cesium.Matrix4.inverseTransformation(
+    Cesium.Transforms.eastNorthUpToFixedFrame(position),
+    new Cesium.Matrix4(),
+  )
+  const fixed = Cesium.Matrix4.multiplyByPointAsVector(model.modelMatrix, direction, new Cesium.Cartesian3())
+  const local = Cesium.Matrix4.multiplyByPointAsVector(toLocal, fixed, new Cesium.Cartesian3())
+  return (Cesium.Math.toDegrees(Math.atan2(local.x, local.y)) + 360) % 360
+}
+
+/** Where the nose lies in the model frame, by the model's own rotation offset (utils/modelOrientation.ts). */
+const NOSE_OF_BUILT_IN = new Cesium.Cartesian3(-1, 0, 0)
+const NOSE_OF_CONVERTED = new Cesium.Cartesian3(1, 0, 0)
+
+/** How far a bearing is from the aircraft's heading of north. */
+const offNorth = (bearing: number) => Math.min(bearing, 360 - bearing)
+
+describe('where an aircraft model is drawn', () => {
+  beforeEach(() => {
+    vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} })
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    Object.assign(wanted, { modelUrl: './b738.glb', rotationOffset: 0, scale: { x: 1, y: 1, z: 1 } })
+    ground.minY = 0
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('points a stand-in nose first while the match converts and loads, and the match once it lands', async () => {
+    const loads = holdLoads()
+    Object.assign(wanted, { modelUrl: '', rotationOffset: 180 })
+    const { model: standIn } = useOneAircraft('3d', DAY, true)
+    expect(offNorth(bearingOf(standIn, NOSE_OF_BUILT_IN))).toBeCloseTo(0, 5)
+
+    wanted.modelUrl = './livery.glb'
+    frame.draw()
+    expect(offNorth(bearingOf(standIn, NOSE_OF_BUILT_IN))).toBeCloseTo(0, 5)
+
+    const livery = await loads[0](WITH_NORMALS)
+    frame.draw()
+    expect(offNorth(bearingOf(livery, NOSE_OF_CONVERTED))).toBeCloseTo(0, 5)
+  })
+
+  it('raises a model by its lowest point times the vertical scale, z', () => {
+    ground.minY = -2
+    wanted.scale = { x: 2, y: 3, z: 5 }
+    const { model } = useOneAircraft('3d', DAY, true)
+    const position = Cesium.Matrix4.getTranslation(model.modelMatrix, new Cesium.Cartesian3())
+    expect(Cesium.Cartographic.fromCartesian(position).height).toBeCloseTo(AIRCRAFT.interpolatedAltitude + 10, 3)
+  })
+
+  /** Draws a frame for an aircraft wanting a model at one uniform scale, and tells the scale the model is drawn at. */
+  function drawAt(model: ReturnType<typeof fakeModel>, modelUrl: string, scale: number) {
+    Object.assign(wanted, { modelUrl, scale: { x: scale, y: scale, z: scale } })
+    frame.draw()
+    return Cesium.Cartesian3.magnitude(
+      Cesium.Matrix4.multiplyByPointAsVector(model.modelMatrix, Cesium.Cartesian3.UNIT_X, new Cesium.Cartesian3()),
+    )
+  }
+
+  it('keeps the scale the first model of the pool was drawn at once it stands in', () => {
+    wanted.scale = { x: 1.3, y: 1.3, z: 1.3 }
+    const { model } = useOneAircraft('3d', DAY, true)
+
+    expect(drawAt(model, './b738.glb', 1.3)).toBeCloseTo(1.3, 5)
+    expect(drawAt(model, '', 1)).toBeCloseTo(1.3, 5)
+  })
+
+  it('stands a model in at the scale it was last drawn at, not the one it was loaded for', async () => {
+    const loads = holdLoads()
+    Object.assign(wanted, { modelUrl: './c172.glb', scale: { x: 1.3, y: 1.3, z: 1.3 } })
+    useOneAircraft('3d', DAY, true)
+    const landed = await loads[0](WITH_NORMALS)
+
+    expect(drawAt(landed, './c172.glb', 1.3)).toBeCloseTo(1.3, 5)
+    expect(drawAt(landed, './c172.glb', 1)).toBeCloseTo(1, 5)
+    expect(drawAt(landed, '', 1.7)).toBeCloseTo(1, 5)
   })
 })

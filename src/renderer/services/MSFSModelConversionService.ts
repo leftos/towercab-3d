@@ -22,6 +22,7 @@
 
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import type { MSFSModelSettings, MSFSModelSource } from '@/types'
+import { closestMatchScale } from '@/utils/aircraft/closestScale'
 import { isTauri } from '@/utils/tauriApi'
 import { aircraftDimensionsService } from './AircraftDimensionsService'
 
@@ -999,14 +1000,7 @@ class MSFSModelConversionServiceClass {
           bestDistance = distance
           bestMatch = model
 
-          // Calculate non-uniform scale factors
-          const wingspanScale = targetDims.wingspan / modelDims.wingspan
-          const lengthScale = targetDims.length / modelDims.length
-          bestScale = {
-            x: wingspanScale,
-            y: (wingspanScale + lengthScale) / 2,
-            z: lengthScale,
-          }
+          bestScale = closestMatchScale(targetDims, modelDims)
         }
       }
     }
@@ -1112,14 +1106,7 @@ class MSFSModelConversionServiceClass {
           bestDistance = distance
           bestMatch = model
 
-          // Calculate non-uniform scale factors
-          const wingspanScale = targetDims.wingspan / modelDims.wingspan
-          const lengthScale = targetDims.length / modelDims.length
-          bestScale = {
-            x: wingspanScale,
-            y: (wingspanScale + lengthScale) / 2,
-            z: lengthScale,
-          }
+          bestScale = closestMatchScale(targetDims, modelDims)
         }
       }
     }

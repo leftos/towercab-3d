@@ -10,7 +10,10 @@ import type { InterpolatedAircraftState } from '@/types/vatsim'
 import {
   beginSlotLoad,
   choosePoolSlot,
+  drawnPlacement,
   HIDDEN_MODEL_UPDATE_INTERVAL,
+  type ModelPlacement,
+  POOL_START_PLACEMENT,
   type PoolBookkeeping,
   releasePoolSlot,
   restoreSlotAfterFailedLoad,
@@ -545,5 +548,41 @@ describe('useAircraftModels failed load', () => {
     expect(refs.modelPoolUrls.current.get(0)).toBe('./a320.glb')
     expect(refs.modelPoolIsFsltl.current.get(0)).toBe(false)
     expect(refs.modelPoolLoading.current.has(0)).toBe(true)
+  })
+})
+
+describe('drawnPlacement', () => {
+  const MATCH: ModelPlacement = { rotationOffset: 180, scale: { x: 1.3, y: 1.7, z: 1.5 } }
+  const LIVERY: ModelPlacement = { rotationOffset: 180, scale: { x: 0.9, y: 0.8, z: 0.85 } }
+
+  it("draws the first model at the pool's placement while the match is being converted", () => {
+    const drawn = drawnPlacement({ wanted: MATCH, wantedUrl: '', slotUrl: './b738.glb', loading: false, recorded: undefined })
+    expect(drawn).toEqual(POOL_START_PLACEMENT)
+  })
+
+  it("draws the first model at the pool's placement while the match loads", () => {
+    const drawn = drawnPlacement({ wanted: MATCH, wantedUrl: './a.glb', slotUrl: './a.glb', loading: true, recorded: undefined })
+    expect(drawn).toEqual(POOL_START_PLACEMENT)
+  })
+
+  it("draws the first model at the pool's placement after the match failed to load", () => {
+    const drawn = drawnPlacement({ wanted: MATCH, wantedUrl: './a.glb', slotUrl: './b738.glb', loading: false, recorded: undefined })
+    expect(drawn).toEqual(POOL_START_PLACEMENT)
+  })
+
+  it('draws a livery left from another aircraft as it was loaded while the match is being converted', () => {
+    const drawn = drawnPlacement({ wanted: MATCH, wantedUrl: '', slotUrl: './old.glb', loading: false, recorded: LIVERY })
+    expect(drawn).toEqual(LIVERY)
+  })
+
+  it('draws a livery left from another aircraft as it was loaded while a built-in model loads', () => {
+    const wanted = POOL_START_PLACEMENT
+    const drawn = drawnPlacement({ wanted, wantedUrl: './a320.glb', slotUrl: './a320.glb', loading: true, recorded: LIVERY })
+    expect(drawn).toEqual(LIVERY)
+  })
+
+  it("takes the wanted placement once the slot holds that model, whatever another aircraft's load recorded", () => {
+    const drawn = drawnPlacement({ wanted: MATCH, wantedUrl: './a.glb', slotUrl: './a.glb', loading: false, recorded: LIVERY })
+    expect(drawn).toEqual(MATCH)
   })
 })
