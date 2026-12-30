@@ -89,10 +89,10 @@ void main() {
   vec3 normal = normalize(vec3(v_corner * 0.8 + bump, sqrt(1.0 - r2) + 0.25));
   // Snow in the air lets the light through, so its thin parts glow when the sun is behind them.
   float through = pow(max(dot(normalize(v_eye), u_sunEye), 0.0), 1.5) * (1.0 - 0.45 * dense);
-  float lit = min(smoothstep(-0.45, 0.9, dot(normal, u_sunEye)) + 1.1 * through, 1.0);
-  // Light scattered about inside the cloud keeps all of it bright; only its foot lies in its own shade.
-  lit = mix(0.42, 1.0, lit);
-  float foot = mix(0.76, 1.0, smoothstep(0.0, 1.2, v_height.x / v_puff.z));
+  float lit = min(smoothstep(-0.3, 0.9, dot(normal, u_sunEye)) + 0.8 * through, 1.0);
+  // Light scattered about inside the cloud keeps its side away from the sun a grey-blue little darker than the snow.
+  lit = mix(0.2, 1.0, lit);
+  float foot = mix(0.78, 1.0, smoothstep(0.0, 1.2, v_height.x / v_puff.z));
   vec3 color = (u_ambient * (0.88 + 0.24 * grain.r) + u_sunColor * lit) * v_puff.w * foot;
   float clear = exp(-u_fogPerM * length(v_eye));
   color = mix(u_fogColor, min(color, vec3(1.0)), clear);

@@ -355,9 +355,14 @@ class GroundPlumePrimitive {
     const high = ramp(0, 0.3, sunSine)
     const white = this.snowWhite(sunSine, cover)
     // Without the sun the sky lights the cloud from all sides.
-    const shade = white * (0.8 + 0.28 * (1 - sun))
-    Cesium.Cartesian3.fromElements(0.95 * shade, 0.995 * shade, (1.05 - 0.02 * cover) * shade, this.ambient)
-    const warm = white * sun
+    const shade = white * (0.78 + 0.3 * (1 - sun))
+    Cesium.Cartesian3.fromElements(
+      (0.92 + 0.03 * (1 - sun)) * shade,
+      0.985 * shade,
+      (1.07 - 0.04 * cover) * shade,
+      this.ambient,
+    )
+    const warm = 0.85 * white * sun
     Cesium.Cartesian3.fromElements(
       (0.42 - 0.06 * high) * warm,
       (0.28 + 0.08 * high) * warm,
