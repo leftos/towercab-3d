@@ -68,7 +68,14 @@
 - [ ] TC3D-659 Give an inset the main view's cloud drift when it opens · release vNext+1
 - [ ] TC3D-688 Remove the still speckle in low clouds at High weather quality · release vNext+1
 - [ ] TC3D-786 Build up rain and snow on the ground, and let taxiing and departing aircraft kick it up · release vNext+1
-  - [ ] TC3D-787 Design snow and water on the ground and what aircraft throw up, with a rendered mock · ships when ready
+  - [ ] TC3D-795 Work out how much snow and water lies from the last day's weather reports · release vNext+1
+  - [ ] TC3D-796 Draw snow lying on the ground and on roofs · release vNext+1
+  - [ ] TC3D-797 Clear runways and taxiways of snow, with traces and banks · release vNext+1
+  - [ ] TC3D-798 Let puddles grow with the rain of the last hours · release vNext+1
+  - [ ] TC3D-799 Throw sheets of water from the wheels in standing water · release vNext+1
+  - [ ] TC3D-800 Draw snow clouds and mist behind aircraft that take off, land and taxi · release vNext+1
+- [ ] TC3D-791 Stop copying the camera state before every frame for crash logs
+- [ ] TC3D-809 Draw no rain above the clouds · release vNext+1
 
 ## OSM buildings
 
@@ -167,7 +174,6 @@
 - [ ] TC3D-457 Tell a slow light aircraft in strong wind from one taxiing at a wrong height
 - [ ] TC3D-523 Set the traffic range back to the tower after following a far aircraft · release vNext+1
 - [ ] TC3D-524 Lower a followed aircraft's gear by the ground under it, not the selected airport's elevation · release vNext+1
-- [ ] TC3D-588 Drawn aircraft stand still for one frame at each new report · release vNext
 - [ ] TC3D-651 Order vNAS samples across a clock step in the three cases left over
 - [ ] TC3D-654 Bound how far a fast roll on the ground goes on without vNAS data · release vNext+1
 - [ ] TC3D-661 Ease an aircraft's position when it goes from extrapolation, or a wait, into a bracket
@@ -187,6 +193,11 @@
 - [ ] TC3D-765 Clear an inset's aircraft when the main window clears its own · release vNext+1
 - [ ] TC3D-770 Keep aircraft that left in saved replays · release vNext+1
 - [ ] TC3D-775 Keep a remote browser's aircraft history when its clock runs minutes ahead of the host · release vNext+1
+- [ ] TC3D-793 Stop aircraft flipping over when a replay is scrubbed back
+- [ ] TC3D-794 Draw aircraft in place at once after a gap in live drawing
+- [ ] TC3D-802 Close the lag evenly when the display time steps just before a report · release vNext+1
+- [ ] TC3D-807 Draw live VATSIM aircraft at an even speed when report delays change · release vNext+1
+- [ ] TC3D-810 Name the right runway end in the Roll Out label · release vNext+1
 
 ## Remote server hardening
 
@@ -245,10 +256,9 @@
 - [ ] TC3D-109 Fix architecture.md's stale camera, store and inset sections
 - [ ] TC3D-261 Boil settled decision mocks down to a decision record and a rebuild recipe
 - [ ] TC3D-439 Add an Integration Footguns section to docs/architecture.md
-- [ ] TC3D-495 Make a showcase video for the next release: buildings, weather and scenery · release vNext
+- [/] TC3D-495 Make a showcase video for the next release: buildings, weather and scenery · release vNext
 - [ ] TC3D-573 Write the art director's overlay for this repo
 - [ ] TC3D-658 Correct the Tab order in docs/testing/keyboard-nav.md
-- [ ] TC3D-776 Split docs/remote-access-architecture.md by subject · ships when ready
 
 ## Tooling and CI
 
@@ -369,6 +379,13 @@
 - [ ] TC3D-757 Let a bookmark or Back to Cab win over a follow that has just begun · release vNext+1
 - [ ] TC3D-783 Export Replay saves only the last 5 minutes, not the whole replay buffer · release vNext+1
 - [ ] TC3D-789 Check that the measuring line is not painted on scenery walls · release vNext+1
+- [ ] TC3D-801 Correct runway ends that lie beside the drawn runway · release vNext+1
+- [ ] TC3D-803 Find out whether opening insets makes the app stutter while models are relit · release vNext+1
+- [ ] TC3D-804 Draw whole aircraft shadows at every distance, and darker · release vNext
+- [ ] TC3D-805 Draw aircraft even when one pooled model fails to load · release vNext+1
+- [ ] TC3D-806 Let buildings cast shadows on the ground · release vNext
+- [ ] TC3D-808 Show the top-down view height in feet, not metres labelled ft · release vNext+1
+- [ ] TC3D-811 Tidy the aircraft panel and where the second inset opens · release vNext+1
 
 ## Design files
 
@@ -376,9 +393,10 @@
 - [aircraft-orientation-yaat-data.md](aircraft-orientation-yaat-data.md) — TC3D-52
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
+- [canvases/tc3d-787-ground-snow/RECIPE.md](canvases/tc3d-787-ground-snow/RECIPE.md) — TC3D-795, TC3D-796, TC3D-797, TC3D-798, TC3D-799, TC3D-800
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, Cinematic camera
 - [custom-scenery.md](custom-scenery.md) — TC3D-469, TC3D-470, TC3D-515, TC3D-634, Custom scenery
-- [ground-snow-and-water.md](ground-snow-and-water.md) — TC3D-786, TC3D-787
+- [ground-snow-and-water.md](ground-snow-and-water.md) — TC3D-786, TC3D-795, TC3D-796, TC3D-797, TC3D-798, TC3D-799, TC3D-800
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
