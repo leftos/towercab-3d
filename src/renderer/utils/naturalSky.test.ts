@@ -79,13 +79,26 @@ let original: ReturnType<typeof fakeOriginal>
 let isSunKnown: boolean
 let isSunShown: boolean
 let isHdr: boolean
+let isEngineSunShown: boolean
+let airportElevationM: number | null
 let errors: ReturnType<typeof vi.spyOn>
+
+interface SunCase {
+  isKnown?: boolean
+  isShown?: boolean
+  heightM?: number
+  shadersFail?: boolean
+}
 
 function createSky(): NaturalSky {
   return new NaturalSky(original as unknown as Cesium.SkyAtmosphere, {
     isSunKnown: () => isSunKnown,
     isSunShown: () => isSunShown,
     isHdr: () => isHdr,
+    airportElevationM: () => airportElevationM,
+    showEngineSun: (shown) => {
+      isEngineSunShown = shown
+    },
   })
 }
 
@@ -93,6 +106,9 @@ interface FrameOptions {
   sunDeg?: number
   heightM?: number
   isRender?: boolean
+  /** Vertical field of view */
+  fovDeg?: number
+  lines?: number
 }
 
 /** A frame at latitude and longitude 0, where up is the x axis */
@@ -100,6 +116,8 @@ function frame({
   sunDeg = 20,
   heightM = 100,
   isRender = true,
+  fovDeg = 60,
+  lines = 1080,
 }: FrameOptions = {}): Parameters<NaturalSky['update']>[0] {
   const sun = Cesium.Math.toRadians(sunDeg)
   return {
@@ -108,8 +126,12 @@ function frame({
     camera: {
       positionWC: Cesium.Cartesian3.fromDegrees(0, 0, heightM),
       positionCartographic: Cesium.Cartographic.fromDegrees(0, 0, heightM),
-    } as Cesium.Camera,
-    context: { uniformState: { sunDirectionWC: new Cesium.Cartesian3(Math.sin(sun), Math.cos(sun), 0) } },
+      frustum: { fovy: Cesium.Math.toRadians(fovDeg) },
+    } as unknown as Cesium.Camera,
+    context: {
+      uniformState: { sunDirectionWC: new Cesium.Cartesian3(Math.sin(sun), Math.cos(sun), 0) },
+      drawingBufferHeight: lines,
+    },
   }
 }
 
@@ -134,6 +156,8 @@ beforeEach(() => {
   isSunKnown = true
   isSunShown = true
   isHdr = false
+  isEngineSunShown = true
+  airportElevationM = 0
   gpu.shadersFail = false
   gpu.pass = { ENVIRONMENT: 0 }
   gpu.made.length = 0
@@ -266,6 +290,141 @@ describe('NaturalSky', () => {
     sky.release()
     expect(original.destroy).not.toHaveBeenCalled()
     expect(gpu.made.map((resource) => resource.destroyed)).toEqual([1, 1])
+  })
+
+  it('draws the disc with a radius of 0.65 degrees', () => {
+    const command = draw(createSky(), { fovDeg: 60, lines: 1080 })
+    expect(uniform<number>(command, 'u_discRadius')).toBeCloseTo(Cesium.Math.toRadians(0.65), 9)
+  })
+
+  it('never draws the disc under 2.5 pixels of radius in a small picture', () => {
+    const command = draw(createSky(), { fovDeg: 60, lines: 200 })
+    const pixel = (2 * Math.tan(Cesium.Math.toRadians(30))) / 200
+    expect(uniform<number>(command, 'u_discRadius')).toBeCloseTo(2.5 * pixel, 9)
+  })
+
+  it('draws the disc whole down to the horizon and not at all under an overcast', () => {
+    const sky = createSky()
+    const alpha = () => uniform<Cesium.Cartesian4>(draw(sky, { sunDeg: -0.5 }), 'u_disc').w
+    expect(alpha()).toBe(1)
+    isSunShown = false
+    expect(alpha()).toBe(0)
+  })
+
+  it.each([
+    [0, [1, 0.97, 0.82]],
+    [10, [1, 1, 0.98]],
+  ])('colours the disc for the sun at %s degrees', (sunDeg, expected) => {
+    const disc = uniform<Cesium.Cartesian4>(draw(createSky(), { sunDeg }), 'u_disc')
+    for (const [channel, value] of [disc.x, disc.y, disc.z].entries()) {
+      expect(value, `channel ${channel}`).toBeCloseTo(expected[channel], 3)
+    }
+  })
+
+  it.each([
+    ['our sky and no overcast', {}, [true, false]],
+    ['our sky and an overcast', { isShown: false }, [false, false]],
+    ["CesiumJS's sky and no overcast, the sun's height unknown", { isKnown: false }, [false, true]],
+    ["CesiumJS's sky and an overcast, the sun's height unknown", { isKnown: false, isShown: false }, [false, false]],
+    ["CesiumJS's sky above 60 km", { heightM: 70_000 }, [false, true]],
+    ["CesiumJS's sky with a shader that does not link", { shadersFail: true }, [false, true]],
+  ])('draws as many suns as it should with %s', (_name, state: SunCase, [ours, engine]) => {
+    isSunKnown = state.isKnown ?? true
+    isSunShown = state.isShown ?? true
+    gpu.shadersFail = state.shadersFail ?? false
+    // The engine's sun starts wrong, so that the frame has to set it.
+    isEngineSunShown = !engine
+    const command = draw(createSky(), { heightM: state.heightM })
+    const hasDisc = command !== ORIGINAL_COMMAND && uniform<Cesium.Cartesian4>(command, 'u_disc').w > 0
+    expect({ ours: hasDisc, engine: isEngineSunShown }).toEqual({ ours, engine })
+  })
+
+  const sunSeen = (sky: NaturalSky, heightM: number, sunDeg: number) => {
+    const command = draw(sky, { heightM, sunDeg })
+    return {
+      glow: uniform<Cesium.Cartesian4>(command, 'u_halo').w,
+      disc: uniform<Cesium.Cartesian4>(command, 'u_disc').w,
+    }
+  }
+
+  // The horizon lies 0.32 degrees below the level from 100 m and 3.21 degrees from 10 km.
+  it.each([
+    [100, 1, 0.8, 1],
+    [100, 0, 0.4, 1],
+    [100, -0.5, 0.125, 1],
+    [100, -1.5, 0, 0],
+    [100, -3, 0, 0],
+    [100, -5, 0, 0],
+    [10_000, 1, 0.8, 1],
+    [10_000, 0, 0.8, 1],
+    [10_000, -0.5, 0.8, 1],
+    [10_000, -1.5, 0.8, 1],
+    [10_000, -3, 0.285287, 1],
+    [10_000, -5, 0, 0],
+  ])('from %s m with the sun at %s degrees draws the glow at %s and the disc at %s', (heightM, sunDeg, glow, disc) => {
+    const seen = sunSeen(createSky(), heightM, sunDeg)
+    expect(seen.glow).toBeCloseTo(glow, heightM === 100 ? 12 : 3)
+    expect(seen.disc).toBeCloseTo(disc, 12)
+    isSunShown = false
+    expect(sunSeen(createSky(), heightM, sunDeg)).toEqual({ glow: 0, disc: 0 })
+  })
+
+  it('takes the disc out over the tenth of a degree after its last edge has set', () => {
+    const dipDeg = Cesium.Math.toDegrees(Math.acos(6_378_137 / 6_378_237))
+    const disc = (belowDeg: number) => sunSeen(createSky(), 100, -dipDeg - belowDeg).disc
+    expect(disc(0.84)).toBe(1)
+    expect(disc(0.9)).toBeCloseTo(0.5, 6)
+    expect(disc(0.96)).toBe(0)
+  })
+
+  it('keeps a disc held at its least radius until that disc has set', () => {
+    const dipDeg = Cesium.Math.toDegrees(Math.acos(6_378_137 / 6_378_237))
+    const radiusDeg = Cesium.Math.toDegrees((2.5 * 2 * Math.tan(Cesium.Math.toRadians(60))) / 150)
+    const disc = (belowDeg: number) =>
+      uniform<Cesium.Cartesian4>(draw(createSky(), { sunDeg: -dipDeg - belowDeg, fovDeg: 120, lines: 150 }), 'u_disc').w
+    expect(disc(radiusDeg + 0.19)).toBe(1)
+    expect(disc(radiusDeg + 0.31)).toBe(0)
+  })
+
+  const seenOver = (sky: NaturalSky, options: FrameOptions) => {
+    const command = draw(sky, options)
+    return {
+      glow: uniform<Cesium.Cartesian4>(command, 'u_halo').w,
+      disc: uniform<Cesium.Cartesian4>(command, 'u_disc').w,
+      dip: uniform<number>(command, 'u_horizonDip'),
+    }
+  }
+
+  it.each([1, 0, -0.5, -1, -1.5])(
+    "counts the glow's horizon from the airport's elevation, with the sun at %s degrees",
+    (sunDeg) => {
+      const tower = seenOver(createSky(), { sunDeg, heightM: 60 })
+      airportElevationM = 1640
+      const seen = seenOver(createSky(), { sunDeg, heightM: 1700 })
+      expect(seen.glow).toBeCloseTo(tower.glow, 12)
+      expect(seen.dip).toBe(tower.dip)
+    },
+  )
+
+  it('counts from the ellipsoid without an airport', () => {
+    const seaLevel = seenOver(createSky(), { sunDeg: -1, heightM: 1700 })
+    airportElevationM = null
+    const seen = seenOver(createSky(), { sunDeg: -1, heightM: 1700 })
+    expect(seen).toEqual(seaLevel)
+    expect(seen.dip).toBeGreaterThan(0)
+  })
+
+  it('takes the new airport in the next frame while the camera stands', () => {
+    const sky = createSky()
+    const look = () => seenOver(sky, { sunDeg: -1, heightM: 1700 })
+    expect(look().glow).toBeGreaterThan(0)
+    airportElevationM = 1640
+    expect(look()).toMatchObject({ glow: 0, dip: 0 })
+  })
+
+  it("keeps the disc whole by the ellipsoid's horizon, however high the airport lies", () => {
+    airportElevationM = 2440
+    expect(seenOver(createSky(), { sunDeg: -1.2, heightM: 2500 }).disc).toBe(1)
   })
 
   it('lets no star through before the table does', () => {

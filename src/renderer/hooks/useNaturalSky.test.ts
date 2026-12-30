@@ -60,14 +60,20 @@ import { useNaturalSky } from '@/hooks/useNaturalSky'
 function fakeViewer() {
   const original = { name: "CesiumJS's sky" }
   const state = { destroyed: false }
-  const viewer = { isDestroyed: () => state.destroyed, scene: { skyAtmosphere: original as unknown } }
-  return { original, state, viewer }
+  const sun = { show: true }
+  const viewer = { isDestroyed: () => state.destroyed, scene: { skyAtmosphere: original as unknown, sun } }
+  return { original, state, sun, viewer }
 }
 
-function render(viewer: object | null, sunElevation: number | null): void {
+function render(
+  viewer: object | null,
+  sunElevation: number | null,
+  isOvercast = false,
+  elevationM: number | null = null,
+): void {
   hooks.begin()
   // biome-ignore lint/correctness/useHookAtTopLevel: driven by the minimal renderer above, one render per call
-  useNaturalSky(viewer as Cesium.Viewer | null, sunElevation)
+  useNaturalSky(viewer as Cesium.Viewer | null, sunElevation, isOvercast, elevationM)
 }
 
 beforeEach(() => {
@@ -94,19 +100,46 @@ describe('useNaturalSky', () => {
     expect(skies[0].source.isSunKnown()).toBe(true)
   })
 
-  it("follows the scene's sun as the weather hides and shows it", () => {
+  it('hides the sun under an overcast that comes and goes', () => {
     const { viewer } = fakeViewer()
-    const sun = { show: true }
-    const scene: { skyAtmosphere: unknown; sun?: { show: boolean } } = viewer.scene
     render(viewer, 12)
     const { source } = skies[0]
     expect(source.isSunShown()).toBe(true)
-    scene.sun = sun
-    expect(source.isSunShown()).toBe(true)
-    sun.show = false
+    render(viewer, 12, true)
     expect(source.isSunShown()).toBe(false)
-    sun.show = true
+    render(viewer, 12, false)
     expect(source.isSunShown()).toBe(true)
+  })
+
+  it("shows and hides CesiumJS's sun as the sky asks", () => {
+    const { sun, viewer } = fakeViewer()
+    render(viewer, 12)
+    const { source } = skies[0]
+    source.showEngineSun(false)
+    expect(sun.show).toBe(false)
+    source.showEngineSun(true)
+    expect(sun.show).toBe(true)
+  })
+
+  it.each([
+    ['shown with a clear sky', false, true],
+    ['hidden under an overcast', true, false],
+  ])("leaves CesiumJS's sun %s when it ends", (_name, isOvercast, shown) => {
+    const { sun, viewer } = fakeViewer()
+    render(viewer, 12, isOvercast)
+    skies[0].source.showEngineSun(!shown)
+    hooks.unmount()
+    expect(sun.show).toBe(shown)
+  })
+
+  it("tells the sky the airport's elevation as the airport is switched", () => {
+    const { viewer } = fakeViewer()
+    render(viewer, 12, false, 1640)
+    const { source } = skies[0]
+    expect(source.airportElevationM()).toBe(1640)
+    render(viewer, 12, false, 4)
+    expect(source.airportElevationM()).toBe(4)
+    expect(skies).toHaveLength(1)
   })
 
   it('follows high dynamic range as it is switched in a running view', () => {

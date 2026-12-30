@@ -923,7 +923,7 @@ CesiumViewer Component Mount
     │      ├─ Darkens and tints the ground through scene.light, which CesiumJS multiplies globe pixels by; with HDR on the factor makes up for the tone mapping
     │      └─ The moon's material cancels the scene light's colour (utils/moonLight.ts), so it does not dim with the ground
     │
-    ├─ 3c. useNaturalSky(viewer, sunElevation) (hooks/useNaturalSky.ts)
+    ├─ 3c. useNaturalSky(viewer, sunElevation, isOvercast, airportElevationM) (hooks/useNaturalSky.ts)
     │      └─ Stands a NaturalSky in scene.skyAtmosphere and puts CesiumJS's sky back when it ends ("The Sky")
     │
     ├─ 4. useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset, insetAreaShare }), returning its gates
@@ -1398,13 +1398,15 @@ requestAnimationFrame
 
 ### The Sky
 
-The app draws its own sky in place of CesiumJS's. `useNaturalSky` puts a `NaturalSky` (`utils/naturalSky.ts`) in `scene.skyAtmosphere`, whose `update` returns its own draw command, with the shaders in `utils/naturalSky.glsl.ts`. It is drawn after the stars and before the sun, the moon, the ground and the weather.
+The app draws its own sky in place of CesiumJS's. `useNaturalSky` puts a `NaturalSky` (`utils/naturalSky.ts`) in `scene.skyAtmosphere`, whose `update` returns its own draw command, with the shaders in `utils/naturalSky.glsl.ts`. The sun's disc is part of it. It is drawn after the stars and before the moon, the ground and the weather.
 
 `SKY_ROWS` (`utils/naturalSkyColours.ts`), colours by sun height, is the one home of the sky's colour and of how many stars show through; the stars are let through only well above the horizon.
 
-With Globe Lighting off the sky of `DAY_SKY_SUN_DEG` is drawn at every hour. The light round the sun's disc goes when `scene.sun` is hidden, as under an overcast. With HDR on, the brightest colours near the sun are dimmed below the table on purpose (`beforeTonemapping`), so that orange does not turn yellow.
+With Globe Lighting off the sky of `DAY_SKY_SUN_DEG` is drawn at every hour. An overcast, with clouds drawn or switched off, takes away the sun's disc and the light round it. With HDR on, the brightest colours near the sun are dimmed below the table on purpose (`beforeTonemapping`), so that orange does not turn yellow.
 
-CesiumJS's own sky is drawn while the sun's height is unknown, outside the 3D scene mode, above `MAX_CAMERA_HEIGHT_M`, and when ours cannot be built, which logs "[NaturalSky] The sky could not be built, so CesiumJS's own is drawn". The renderer classes it needs are private to CesiumJS.
+From high up the horizon lies lower. The glow and the sky's colours count it from the camera's height over the selected airport's elevation, so that a tower at a high airport sees the sky of one at sea level; the disc's setting counts it from the height over the ellipsoid. The terrain's height is not read: `globe.tilesLoaded` is always true inside the sky's update, so a coarse tile's height would stay.
+
+CesiumJS's own sky is drawn while the sun's height is unknown, outside the 3D scene mode, above `MAX_CAMERA_HEIGHT_M`, and when ours cannot be built, which logs "[NaturalSky] The sky could not be built, so CesiumJS's own is drawn". CesiumJS's sun (`scene.sun`) is shown only in the frames that draw that sky, and never under an overcast; `NaturalSky.update` decides it once a frame. The renderer classes it needs are private to CesiumJS.
 
 ### Reading the Frame's Depth
 

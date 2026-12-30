@@ -1,5 +1,5 @@
 import * as Cesium from 'cesium'
-import { NATURAL_SKY_FS, NATURAL_SKY_VS } from '@/utils/naturalSky.glsl'
+import { DISC_EDGE_DEG, NATURAL_SKY_FS, NATURAL_SKY_VS } from '@/utils/naturalSky.glsl'
 import { createSkyColours, DAY_SKY_SUN_DEG, writeSkyColours } from '@/utils/naturalSkyColours'
 
 interface GpuResource {
@@ -40,7 +40,7 @@ interface PrivateFrameState {
   mode: Cesium.SceneMode
   passes: { render: boolean }
   camera: Cesium.Camera
-  context: { uniformState: { sunDirectionWC: Cesium.Cartesian3 } }
+  context: { uniformState: { sunDirectionWC: Cesium.Cartesian3 }; drawingBufferHeight: number }
 }
 
 /** What a sky asks its viewer in every frame, so that a change shows in the next one */
@@ -49,6 +49,10 @@ export interface SkySource {
   isSunKnown(): boolean
   /** Whether the sun's disc is drawn; without it there is no light round it either */
   isSunShown(): boolean
+  /** The selected airport's elevation above mean sea level, metres, or null without an airport */
+  airportElevationM(): number | null
+  /** Shows or hides CesiumJS's own sun, which goes with CesiumJS's own sky */
+  showEngineSun(shown: boolean): void
   /** Whether the frame is drawn in high dynamic range */
   isHdr(): boolean
 }
@@ -82,8 +86,22 @@ const GLOW_POWER_DUSK = 3.5
 const GLOW_DAY_SUN_DEG = 10
 const GLOW_DUSK_SUN_DEG = -6
 
-/** Strength of the light round the sun's disc, and the sun heights it comes in between, degrees */
-const HALO_STRENGTH = 0.85
+/**
+ * The sun's disc: its radius, degrees, and the least radius it is drawn with, pixels at the middle of the view. The
+ * radius is larger than the real sun's, which is only a dot in a normal view.
+ */
+const DISC_RADIUS_DEG = 0.65
+const DISC_MIN_RADIUS_PX = 2.5
+
+/** How far the sun sinks, after the last of its disc has set, until the disc is no longer drawn, degrees */
+const DISC_GONE_OVER_DEG = 0.1
+
+/** Screen colour of the disc with the sun on the horizon, and once it is up */
+const DISC_LOW = new Cesium.Cartesian3(1, 0.97, 0.82)
+const DISC_HIGH = new Cesium.Cartesian3(1, 1, 0.98)
+
+/** Strength of the light round the sun's disc, and the sun heights over a tower's horizon it comes in between, degrees */
+const HALO_STRENGTH = 0.8
 const HALO_FROM_SUN_DEG = -1
 const HALO_FULL_SUN_DEG = 1
 
@@ -140,9 +158,10 @@ function createShaderProgram(context: object): ShaderProgram {
 /**
  * A clear sky drawn from a table of colours by the sun's height, in the place of CesiumJS's own.
  *
- * It stands in `scene.skyAtmosphere`, so the scene draws it after the stars and before the sun, the moon, the ground
- * and the weather. The sky it replaces is kept: it is drawn while the sun's height is unknown, above
- * `MAX_CAMERA_HEIGHT_M` and when this one cannot be built, and is destroyed with this one by the scene.
+ * It stands in `scene.skyAtmosphere`, so the scene draws it after the stars and before the moon, the ground and the
+ * weather. The sun's disc is part of it. The sky it replaces is kept: it is drawn while the sun's height is unknown,
+ * above `MAX_CAMERA_HEIGHT_M` and when this one cannot be built, and is destroyed with this one by the scene. CesiumJS's
+ * sun is shown only with that sky.
  */
 export class NaturalSky implements SceneSky {
   private readonly original: SceneSky
@@ -159,6 +178,9 @@ export class NaturalSky implements SceneSky {
   private readonly halo = new Cesium.Cartesian4()
   private readonly haloWide = new Cesium.Cartesian2()
   private readonly haloColour = new Cesium.Cartesian3()
+  private readonly disc = new Cesium.Cartesian4()
+  private readonly discColour = new Cesium.Cartesian3()
+  private discRadius = 0
   private glowPower = GLOW_POWER_DAY
   private dipDeg = 0
 
@@ -185,10 +207,14 @@ export class NaturalSky implements SceneSky {
 
   /** Called by the scene once a frame; what it returns is drawn as the sky */
   update(frame: PrivateFrameState, globe: Cesium.Globe | undefined): object | undefined {
-    if (!this.isDrawn(frame)) return this.original.update(frame, globe)
-    if (!this.show || !frame.passes.render) return undefined
-    const command = this.build(frame.context)
-    if (!command) return this.original.update(frame, globe)
+    const isOwnSky = this.isDrawn(frame)
+    const command = isOwnSky && this.show && frame.passes.render ? this.build(frame.context) : null
+    // A build that has just failed hands this very frame to CesiumJS's sky.
+    const isEngineSky = !isOwnSky || this.hasFailed
+    // The scene asks its sky before its sun, so no frame shows two suns or none.
+    this.source.showEngineSun(isEngineSky && this.source.isSunShown())
+    if (isEngineSky) return this.original.update(frame, globe)
+    if (!command) return undefined
     this.prepare(frame, globe?.enableLighting ?? true)
     return command
   }
@@ -269,6 +295,8 @@ export class NaturalSky implements SceneSky {
       u_glowPower: () => this.glowPower,
       u_halo: () => this.halo,
       u_haloWide: () => this.haloWide,
+      u_disc: () => this.disc,
+      u_discRadius: () => this.discRadius,
       u_starShare: () => STAR_SHARE * this.sky.stars,
       u_horizonDip: () => this.dipDeg,
       u_isHdr: () => this.source.isHdr(),
@@ -279,7 +307,11 @@ export class NaturalSky implements SceneSky {
     const { camera, context } = frame
     const sun = context.uniformState.sunDirectionWC
     Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(camera.positionWC, this.up)
-    this.dipDeg = Math.max(0, horizonDipDeg(camera.positionCartographic.height) - TOWER_DIP_DEG)
+    const heightM = camera.positionCartographic.height
+    // The elevation is above mean sea level and the camera's height over the ellipsoid: at KSFO the two differ by about
+    // 30 m, which moves the dip by under 0.1 degrees.
+    const overAirportM = heightM - (this.source.airportElevationM() ?? 0)
+    this.dipDeg = Math.max(0, horizonDipDeg(overAirportM) - TOWER_DIP_DEG)
 
     const sine = Cesium.Math.clamp(Cesium.Cartesian3.dot(sun, this.up), -1, 1)
     const sunDeg = Cesium.Math.toDegrees(Math.asin(sine))
@@ -292,6 +324,7 @@ export class NaturalSky implements SceneSky {
 
     const skySunDeg = isLit ? sunDeg : DAY_SKY_SUN_DEG
     this.placeHalo(sunDeg, skySunDeg)
+    this.placeDisc(frame, sunDeg, skySunDeg, heightM)
     const dusk = 1 - smoothstep(GLOW_DUSK_SUN_DEG, GLOW_DAY_SUN_DEG, skySunDeg)
     this.glowPower = Cesium.Math.lerp(GLOW_POWER_DAY, GLOW_POWER_DUSK, dusk)
     if (Math.abs(skySunDeg - this.writtenSunDeg) < SUN_STEP_DEG) return
@@ -306,8 +339,26 @@ export class NaturalSky implements SceneSky {
     const reach = Cesium.Math.toRadians(Cesium.Math.lerp(HALO_WIDE_LOW.reachDeg, HALO_WIDE_DAY.reachDeg, day))
     this.haloWide.x = -0.5 / (reach * reach)
     this.haloWide.y = Cesium.Math.lerp(HALO_WIDE_LOW.share, HALO_WIDE_DAY.share, day)
-    const rise = smoothstep(HALO_FROM_SUN_DEG, HALO_FULL_SUN_DEG, sunDeg)
+    // A high camera sees further down than a tower, and the light stays with the sun that far.
+    const rise = smoothstep(HALO_FROM_SUN_DEG, HALO_FULL_SUN_DEG, sunDeg + this.dipDeg)
     const strength = this.source.isSunShown() ? HALO_STRENGTH * rise : 0
     Cesium.Cartesian4.fromElements(this.haloColour.x, this.haloColour.y, this.haloColour.z, strength, this.halo)
+  }
+
+  /**
+   * The ground hides the disc as it sets. Once all of it is below the camera's horizon it is no longer drawn, since
+   * terrain is not drawn everywhere in front of it.
+   */
+  private placeDisc({ camera, context }: PrivateFrameState, sunDeg: number, skySunDeg: number, heightM: number): void {
+    Cesium.Cartesian3.lerp(DISC_LOW, DISC_HIGH, smoothstep(0, HALO_HIGH_SUN_DEG, skySunDeg), this.discColour)
+    const overHorizonDeg = sunDeg + horizonDipDeg(heightM)
+    // Every view of the app is a perspective one.
+    const { fovy } = camera.frustum as Cesium.PerspectiveFrustum & { fovy: number }
+    const pixel = (2 * Math.tan(fovy / 2)) / context.drawingBufferHeight
+    this.discRadius = Math.max(Cesium.Math.toRadians(DISC_RADIUS_DEG), DISC_MIN_RADIUS_PX * pixel)
+    const setDeg = -(Cesium.Math.toDegrees(this.discRadius) + DISC_EDGE_DEG)
+    const up = smoothstep(setDeg - DISC_GONE_OVER_DEG, setDeg, overHorizonDeg)
+    const alpha = this.source.isSunShown() ? up : 0
+    Cesium.Cartesian4.fromElements(this.discColour.x, this.discColour.y, this.discColour.z, alpha, this.disc)
   }
 }

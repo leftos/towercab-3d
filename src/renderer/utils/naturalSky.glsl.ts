@@ -2,6 +2,9 @@ import { HEIGHT_OFFSET_DEG, SKY_KNOT_HEIGHTS, SKY_KNOTS } from '@/utils/naturalS
 
 const float = (value: number) => value.toFixed(6)
 
+/** Half the width of the soft edge of the sun's disc, degrees */
+export const DISC_EDGE_DEG = 0.2
+
 /** One triangle over the whole view, with the direction each pixel looks in */
 export const NATURAL_SKY_VS = `
 in vec2 corner;
@@ -30,6 +33,10 @@ uniform float u_glowPower;
 uniform vec4 u_halo;
 // How fast that light falls off in its faint outer part, per squared radian, and that part's share
 uniform vec2 u_haloWide;
+// Colour of the sun's disc, and how much of it is drawn
+uniform vec4 u_disc;
+// Its radius, radians
+uniform float u_discRadius;
 // Share of the star picture let through high up
 uniform float u_starShare;
 // Degrees the horizon lies below the level, beyond what a tower sees
@@ -41,7 +48,7 @@ uniform bool u_isHdr;
 const float KNOTS[${SKY_KNOTS}] = float[${SKY_KNOTS}](${SKY_KNOT_HEIGHTS.map(float).join(', ')});
 const int LAST_SPAN = ${SKY_KNOTS - 2};
 
-const float HALO_CORE = 2.4 * czm_radiansPerDegree;
+const float HALO_CORE = 1.5 * czm_radiansPerDegree;
 const float HALO_CORE_FALLOFF = -0.5 / (HALO_CORE * HALO_CORE);
 
 // The colour at a height on the knots' scale, from the side away from the sun (0) to the side toward it (1)
@@ -65,10 +72,9 @@ vec3 skyAt(float height, float toward)
     return mix(awayColour, towardColour, toward);
 }
 
-float haloAt(vec3 direction)
+float haloAt(float fromSun)
 {
-    vec3 apart = direction - czm_sunDirectionWC;
-    float angle2 = dot(apart, apart);
+    float angle2 = fromSun * fromSun;
     float core = exp(HALO_CORE_FALLOFF * angle2);
     float wide = exp(u_haloWide.x * angle2);
     return mix(core, wide, u_haloWide.y);
@@ -111,7 +117,11 @@ void main()
     vec3 around = direction - u_up * rise;
     float facing = clamp(0.5 + 0.5 * dot(around, u_sunAround) / max(length(around), 1.0e-4), 0.0, 1.0);
     vec3 color = skyAt(height, pow(facing, u_glowPower));
-    if (u_halo.a > 0.0) color = mix(color, u_halo.rgb, u_halo.a * haloAt(direction));
+    float fromSun = length(direction - czm_sunDirectionWC);
+    if (u_halo.a > 0.0) color = mix(color, u_halo.rgb, u_halo.a * haloAt(fromSun));
+    // Taken outside any branch, since it compares neighbouring pixels.
+    float soft = max(fwidth(fromSun), radians(${float(DISC_EDGE_DEG)}));
+    color = mix(color, u_disc.rgb, u_disc.a * (1.0 - smoothstep(u_discRadius - soft, u_discRadius + soft, fromSun)));
     color = clamp(color + ditherAt(gl_FragCoord.xy), 0.0, 1.0);
 
     if (u_isHdr) color = beforeTonemapping(pow(color, vec3(czm_gamma)));

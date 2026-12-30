@@ -379,29 +379,19 @@ function CesiumViewer({
   // =========================================================================
   // 3c. Hide Stars When OVC Cloud Layer Present
   // =========================================================================
-  // Babylon.js clouds render on a transparent canvas overlay, so they can't
-  // truly block Cesium's stars. Instead, we hide Cesium's skyBox when there's
-  // an OVC (overcast) cloud layer that would obscure the sky. The moon is also
-  // hidden when the user turns it off in settings.
+  // An overcast hides the stars, the sun and the moon, with cloud drawing off too. The moon also has its own setting.
+  const isOvercast = cloudLayers.some((layer) => layer.coverage >= 0.95)
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return
 
-    // Check if any cloud layer is OVC (coverage >= 0.95)
-    const hasOvcLayer = cloudLayers.some((layer) => layer.coverage >= 0.95)
-
-    // Toggle Cesium's star rendering
     if (viewer.scene.skyBox) {
-      viewer.scene.skyBox.show = !hasOvcLayer
-    }
-    // Also toggle sun/moon for consistency
-    if (viewer.scene.sun) {
-      viewer.scene.sun.show = !hasOvcLayer
+      viewer.scene.skyBox.show = !isOvercast
     }
     if (viewer.scene.moon) {
-      viewer.scene.moon.show = showMoon && !hasOvcLayer
+      viewer.scene.moon.show = showMoon && !isOvercast
     }
-  }, [viewer, cloudLayers, showMoon])
-  useNaturalSky(viewer, sunElevation)
+  }, [viewer, isOvercast, showMoon])
+  useNaturalSky(viewer, sunElevation, isOvercast, currentAirport ? groundElevationMeters : null)
 
   // =========================================================================
   // 4. Weather Effects (Fog)
