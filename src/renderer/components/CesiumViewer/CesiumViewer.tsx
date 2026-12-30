@@ -29,6 +29,7 @@ import { useBabylonOverlay } from '../../hooks/useBabylonOverlay'
 import { useBuildingEffects } from '../../hooks/useBuildingEffects'
 import { useBuildingLitHour } from '../../hooks/useBuildingLitHour'
 import { useBuildingNightLight } from '../../hooks/useBuildingNightLight'
+import { useBuildingShadowMode, useBuildingSky } from '../../hooks/useBuildingSky'
 import { useCesiumCamera } from '../../hooks/useCesiumCamera'
 import { useCesiumLabels } from '../../hooks/useCesiumLabels'
 import { useCesiumLighting } from '../../hooks/useCesiumLighting'
@@ -754,11 +755,8 @@ function CesiumViewer({
     }
   }, [viewer, isOsmDrawn, buildingQuality])
 
-  // Buildings cast shadows on the ground and take none on their walls
-  useEffect(() => {
-    if (!buildingsTileset) return
-    buildingsTileset.shadows = buildingsCastShadows ? Cesium.ShadowMode.CAST_ONLY : Cesium.ShadowMode.DISABLED
-  }, [buildingsTileset, buildingsCastShadows])
+  useBuildingShadowMode(buildingsTileset, buildingsCastShadows)
+  useBuildingSky(viewer, buildingsTileset, currentAirport)
 
   useBuildingNightLight(viewer, buildingsTileset, {
     sunElevation,

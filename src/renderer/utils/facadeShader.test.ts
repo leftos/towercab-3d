@@ -4,6 +4,8 @@ import {
   FACADE_BASE_BAND_M,
   FACADE_PARAPET_M,
   FACADE_PIER_M,
+  FACADE_ROOF_COS,
+  FACADE_ROOF_SHADE,
   FACADE_WINDOW_LO,
   FACE_GATE_COS,
   FACE_PLANE_TOL_M,
@@ -467,6 +469,15 @@ describe('wall palette', () => {
 })
 
 describe('createFacadeShader', () => {
+  it('shades the diffuse colour of a roof and of no wall', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const roofTest = `if (dot(site.normalWC, site.upWC) > ${FACADE_ROOF_COS}) {`
+    const shade = `material.diffuse *= ${FACADE_ROOF_SHADE.toFixed(FACADE_ROOF_SHADE % 1 === 0 ? 1 : 2)};`
+
+    expect(text).toContain([roofTest, `    ${shade}`, '    return;', '  }'].join('\n'))
+    expect(text.split('material.diffuse *=')).toHaveLength(2)
+  })
+
   it('starts with the fade off and the default fade range', () => {
     const { uniforms } = createFacadeShader()
 

@@ -75,7 +75,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Change the building shape fallback (hangar, garage, house), the aerodrome fences, or when buildings restyle | `utils/buildingStyle.ts` → `utils/airportBuildingTyping.ts` → `services/AerodromeService.ts` → `utils/buildingBaseLookup.ts` (the drain) → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingStyle.test.ts` → `utils/airportBuildingTyping.test.ts` | "OSM Buildings Facades" below; `docs/building-type-lookup.md` |
 | Change the building floor-line lookup (read-back, skip rules, lookup texture) | `utils/buildingBaseLookup.ts` → `utils/buildingFaces.ts` → `utils/facadeShader.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingBaseLookup.test.ts` → `utils/buildingLookupFakes.test-support.ts` | "OSM Buildings Facades" below |
 | Change how wall faces link into runs, or what closed, longest or the run band do to the look | `utils/buildingFaces.ts` → `constants/rendering.ts` → `utils/facadeFit.ts` → `utils/facadeShader.ts` → `utils/buildingFaces.test.ts` → `utils/facadeFit.test.ts` → `utils/facadeShader.test.ts` | "OSM Buildings Facades" below |
-| How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` → `hooks/useCesiumLighting.ts` → `utils/sceneryLight.ts` (`applyNightFactor`, `applyCabLight`) → `utils/environmentMap.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
+| How the scene is lit at night (buildings, cab, aircraft, imagery), or where the OSM buildings' sky light is taken from | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` → `hooks/useCesiumLighting.ts` → `utils/sceneryLight.ts` (`applySceneryLight`, `watchSkyMap`, `applyCabLight`) → `hooks/useBuildingSky.ts` → `utils/environmentMap.ts` (`holdSkyAt`) → `tests/buildingSkyFrame.test.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
 | The light and shadow inside a scenery tower cab | `utils/sceneryLight.ts` (`applyCabLight`, `SceneryShaders.cabShaderFor`) → `utils/cabShadow.ts` → `hooks/useSceneryModels.ts` (`shadowMode`, `lightModel`, `applyCabs`) → `utils/cabView.ts` → `constants/lighting.ts` → `hooks/useCesiumLighting.ts` → `utils/shadowDarkness.ts` → `utils/nightBrightness.ts` → `utils/sceneryLight.test.ts` → `tests/cabShadow.test.ts` → `tests/useSceneryModels.test.ts` | "Environment-Map Lighting" and "Hook Call Order" below, step 4c |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
 | What a device gets by default (quality levels and the Graphics Quality choice, Custom, device presets and prompt) | `utils/deviceDetection.ts` → `constants/qualityLevels.ts` → `utils/qualityLevel.ts` → `utils/devicePreset.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/settings/GraphicsQualitySelect.tsx` → `components/UI/settings/registry/scene.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
@@ -1039,8 +1039,11 @@ CesiumViewer Component Mount
            ├─ Turns off Cesium's own lift of a camera below the terrain
            └─ Makes up once, after the flight, for a placement that a running flight drops
 
-    (after the buildings effects) useBuildingNightLight(viewer, buildingsTileset, { sunElevation, lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity })
-           └─ Scales the OSM Buildings tileset's direct and ambient light (see "OSM Buildings Facades")
+    (after the buildings effects) useBuildingShadowMode(buildingsTileset, buildingsCastShadows), then useBuildingSky(viewer, buildingsTileset, currentAirport) (hooks/useBuildingSky.ts)
+           └─ Holds the tileset's sky light at the airport's ground, else below the camera ("Environment-Map Lighting")
+
+    (then) useBuildingNightLight(viewer, buildingsTileset, { sunElevation, lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity })
+           └─ Lights the OSM Buildings tileset as scenery models are lit, again whenever CesiumJS rebuilds its environment map (see "OSM Buildings Facades")
 
     (then) useBuildingLitHour(viewer, buildingsTileset, { airport, fixedHour })
            └─ Sets the facade shader's local hour, which decides how many windows are lit (see "OSM Buildings Facades")
@@ -1393,9 +1396,19 @@ Two depth pictures of a frame are read, and they differ in what they hold.
 
 Cesium lights OSM buildings and aircraft models from a dynamic environment map whose ground hemisphere defaults to an olive. TowerCab 3D passes a neutral grey instead, as `environmentMapOptions` at creation (setting `groundColor` afterwards does not rebuild a computed map).
 
-That environment map is a day sky at every hour, and its blue light leaves shaded walls dark. A scenery model is instead given a copy of its own map's harmonics as its sky light (`utils/sceneryLight.ts`), greyed by `SCENERY_SKY_GREY` with a neutral ground bounce of `SCENERY_DAY_BOUNCE`: full on undersides, half on walls, none on roofs.
+That environment map is a day sky at every hour, and its blue light leaves shaded walls dark. A scenery model and the OSM buildings tileset are instead given a copy of their own map's harmonics as their sky light (`applySceneryLight`, `utils/sceneryLight.ts`), greyed by `SCENERY_SKY_GREY` with a neutral ground bounce of `SCENERY_DAY_BOUNCE`: full on undersides, half on walls, none on roofs.
 
-The copy blends into a grey night sky as the lamps come on. `watchHarmonics` in `hooks/useSceneryModels.ts` writes it again each time CesiumJS rebuilds the model's environment map, and a model whose map is not built yet keeps CesiumJS's plain sky by day. Reflections keep CesiumJS's sky, so glass stays blue.
+The copy blends into a grey night sky as the lamps come on, and reflections are cut toward `SCENERY_NIGHT_REFLECTION`. By day reflections keep CesiumJS's sky, so glass stays blue, and a model or tileset whose map is not built yet is given a plain copy of CesiumJS's default harmonics.
+
+`watchSkyMap` (`utils/sceneryLight.ts`) writes the light again each time CesiumJS rebuilds a map, for scenery models (`watchHarmonics` in `hooks/useSceneryModels.ts`) and for the tileset (`useBuildingNightLight`).
+
+Each target keeps one coefficient array from the first write and it is edited in place, never set back to undefined: a tile captures the array when its draw commands are built.
+
+**The buildings' sky is held at the airport.** CesiumJS writes the tileset's centre into its environment map manager before every render, and for a tileset whose centre lies below the ground it looks the map up in Earth-centred axes. `holdSkyAt` (`utils/environmentMap.ts`) gives the manager a `position` accessor of its own that ignores those writes, and sets the tileset's private `_initialClippingPlanesOriginMatrix` to the east-north-up frame of the place.
+
+`useBuildingSky` (`hooks/useBuildingSky.ts`) holds it at the airport's ground. Without an airport it is the ground below the camera, checked after each rendered frame and moved once the camera is `CAMERA_SKY_STEP_METERS` (50 km) from where it was made.
+
+A CesiumJS without those private parts makes `holdSkyAt` throw, naming its version; `tests/buildingSkyFrame.test.ts` pins the CesiumJS lines relied on.
 
 Aircraft take the map as it is; a scenery cab gets the scenery copy with the stronger ground bounce of `CAB_DAY_BOUNCE`, lifted by day (`applyCabLight`). At night its ambient light is dimmed by `cabNightFactor` and raised again (`cabAmbient`), the more the darker it is and by three quarters from the default darkening on, so it falls steadily with the setting and keeps 0.26 at full darkening.
 
@@ -1450,7 +1463,7 @@ To change how a building is typed, read `utils/buildingStyle.ts` (`classify`, `s
 
 Where the viewport draws all 3D buildings (`buildingsInView`, `utils/buildings3D.ts`), the buildings effect in `CesiumViewer.tsx` creates the OSM Buildings tileset (`createOsmBuildingsAsync`) and sets both `tileset.customShader = createFacadeShader()` and the building style through `applyBuildingStyle(tileset)`. The facades have no on/off setting of their own; they ride the tileset. OSM `building:colour` tints (Cesium's default `cesium#color` style) no longer show.
 
-A separate effect sets `tileset.shadows`, cast only or off (Building Shadows, off in the top-down view), so a change of the setting loads no building again.
+`useBuildingShadowMode` (`hooks/useBuildingSky.ts`) sets `tileset.shadows`, cast only or off (Building Shadows, off in the top-down view), so a change of the setting loads no building again.
 
 `utils/buildingStyle.ts` builds a `Cesium3DTileStyle` whose colour (a `StyleExpression` subclass reading each tag once per feature) packs the building's facade class (from `building`, `amenity`, `aeroway`, `service`, `tower:type` and the other tags in `CLASS_RULES`; red holds the class alone), storeys and a wall-height bucket into the RGB channels, each 228-255 with alpha 1 (near white, so no feature turns translucent). Styled content with no feature evaluates to white. `utils/facadeShader.ts` reads the colour back in the custom shader through `selectedFeatureIdStage()` and decodes it. `applyBuildingStyle` sets the tileset's colour blend to MIX at amount 0, so the packed colour itself is not multiplied into the lit result. The class picks the facade grammar and a wall palette; the hash (`featureHash`, a fraction of the building's latitude and longitude) is not packed but read from the tile's lookup texture (below) and picks one of four palette entries, so neighbours differ. A tile with no lookup yet draws its buildings in colour variant 0.
 
@@ -1499,6 +1512,8 @@ Classes come from `CLASS_RULES` in `buildingStyle.ts`, in priority order; the ea
 
 Each class has its own look in `facadeShader.ts`, drawn on the fitted grid: framed, recessed windows with sills and mullions, glass, grime and contact darkening on grounded parts only (a part standing `RAISED_PART_M` above the building's ground gets none), and a per-building tint jitter (`tintFactor`, a second hash of the lookup hash) on the wall tone.
 
+A roof (a normal within `FACADE_ROOF_COS` of up) gets no facade: it keeps the tiles' diffuse colour times `FACADE_ROOF_SHADE`.
+
 Fire stations draw apparatus doors on their longest run and on an open run facing away from it (`doorRun`, `DOOR_OPPOSITE_COS`, `DOOR_OPPOSITE_SHARE`). House walls blank some whole bays and always keep one (`houseBayBlank`). Wall tones and brick are lightened (`WALL_LIGHTEN`). Static caravans get a day fill (`CARAVAN_DAY_FILL`): Cesium with HDR off applies a tonemap whose toe crushes a shaded white wall, so without the fill a shaded caravan reads grey.
 
 At night each class lights a share of its windows that follows the local hour: `FACADE_LIGHTS` holds the share at each of `LIT_KNOT_HOURS`, and `litShareAt` (`utils/facadeFit.ts`, mirrored by the shader's `facadeLitShare`) runs linearly between them.
@@ -1513,9 +1528,11 @@ When tags name two classes, the earlier rule in `CLASS_RULES` wins. Live shader 
 
 Building detail (`cesium.buildingEffects`, `full` or `reduced`) sets `u_fade` through `useBuildingEffects`. At `reduced`, distant walls fade to the flat tint without windows by day; the fade eases out as night comes on (`facadeNight`), so nights look the same at both.
 
-Night light on the tileset: `useBuildingNightLight` applies `surfaceLight` (`utils/nightBrightness.ts`) through `applySurfaceLight` (`utils/surfaceLight.ts`). The sun's direct light is off at and below the horizon and fades in to full at a sine of elevation of `FACADE_NIGHT_START_SIN` (about 3 degrees), so it cannot light walls through the earth. The image-based lighting factor follows `cabNightFactor`, so buildings dim by as much as the imagery only when night darkening is on.
+Night light on the tileset: `useBuildingNightLight` calls `applySceneryLight`, which also gives the sky and reflections of "Environment-Map Lighting", and applies `surfaceLight` (`utils/nightBrightness.ts`) through `applySurfaceLight` (`utils/surfaceLight.ts`).
 
-With sun lighting off, or before the sun elevation is known, both factors are 1. Emissive lit windows are not scaled. `applySurfaceLight` always assigns `lightColor`, even at full light, because flipping it between defined and undefined rebuilds the draw commands of every drawn tile.
+The sun's direct light is off at and below the horizon and fades in to full at a sine of elevation of `FACADE_NIGHT_START_SIN` (about 3 degrees), so it cannot light walls through the earth. The image-based lighting factor follows `cabNightFactor`, so buildings dim by as much as the imagery only when night darkening is on.
+
+With sun lighting off, or before the sun elevation is known, both `surfaceLight` factors are 1; the night sky and the reflection cut follow the sun's elevation alone. Emissive lit windows are not scaled. `applySurfaceLight` always assigns `lightColor`, even at full light, because flipping it between defined and undefined rebuilds the draw commands of every drawn tile.
 
 Grid and fade constants are `FACADE_*` in `constants/rendering.ts`, lit-window constants `LIT_*` in `utils/facadeFit.ts` and the per-class shares `FACADE_LIGHTS` in `utils/facadeShader.ts`.
 

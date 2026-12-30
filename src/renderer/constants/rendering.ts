@@ -63,6 +63,12 @@ export const BUILDING_LOOKUP_BUILD_BUDGET_MS = 4
 /** A face whose normal is within this cosine of up is a roof: the facade shader's roof test. */
 export const FACADE_ROOF_COS = 0.6
 
+/**
+ * The share of the tiles' diffuse colour a roof of an OSM building keeps. The tiles draw roofs in a pale
+ * grey; this holds the big roofs at about L* 71 at noon under the airport's greyed sky.
+ */
+export const FACADE_ROOF_SHADE = 0.75
+
 /** A wall face whose normal is within this cosine of horizontal is vertical, and only vertical faces join runs. */
 export const FACE_VERTICAL_COS = 0.2
 

@@ -1,6 +1,7 @@
 /**
- * Light on scenery models: the buildings' day sky greyed with ground bounce, their night light,
- * dimmer reflections at night, and the glTF emissive channel as the lights that come on after dusk.
+ * Light on scenery models and the OSM buildings tileset: their day sky greyed with ground bounce,
+ * their night light, dimmer reflections at night, and, on scenery models, the glTF emissive channel
+ * as the lights that come on after dusk.
  * A tower cab is lit for the eye inside it: the same sky with more ground bounce, lifted by day, and dimmed at night
  * less than the imagery outside.
  */
@@ -188,7 +189,7 @@ export class SceneryShaders {
   }
 }
 
-/** The parts of a Cesium model that scenery light touches. */
+/** The parts of a Cesium model or tileset that scenery light touches. */
 type SceneryLightModel = Pick<Cesium.Model, 'lightColor' | 'imageBasedLighting'> & {
   environmentMapManager?: unknown
 }
@@ -216,6 +217,32 @@ function stillOnDefaultHarmonics(model: { environmentMapManager?: unknown }): bo
   const first = manager?.sphericalHarmonicCoefficients?.[0]
   const fallback = Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS[0]
   return first === undefined || Cesium.Cartesian3.equalsEpsilon(first, fallback, Cesium.Math.EPSILON14)
+}
+
+/**
+ * Rewrites a model's or tileset's light whenever CesiumJS builds its environment map: after it lands
+ * and again when the sky box, the hour or the place changes. The light copies the map, so it is
+ * written again each time.
+ *
+ * @param scene - Cesium scene whose rendered frames are watched
+ * @param lit - Model or tileset whose environment map to watch
+ * @param rewrite - Writes the light from the map that holds
+ * @returns Stops the watching
+ */
+export function watchSkyMap(
+  scene: Cesium.Scene,
+  lit: SceneryLightModel,
+  rewrite: () => void,
+): Cesium.Event.RemoveCallback {
+  const firstHarmonic = () =>
+    (lit.environmentMapManager as EnvironmentMapManager | undefined)?.sphericalHarmonicCoefficients?.[0]
+  let seen = firstHarmonic()
+  return scene.postRender.addEventListener(() => {
+    const current = firstHarmonic()
+    if (current === seen) return
+    seen = current
+    rewrite()
+  })
 }
 
 /** A harmonic coefficient channel, 0 where the model has none. */
@@ -265,30 +292,35 @@ function writeSky(
 }
 
 /**
- * Applies the sky on a scenery model, editing one coefficient array per model because Cesium ignores
- * a replacement array once it has been given one: its own day sky by day, greyed and lifted by
- * ground bounce, and the grey night sky as the glow rises. A model on Cesium's default harmonics is
- * left alone by day, since its own map is not built yet.
+ * Applies the sky on a scenery model or tileset: its own day sky by day, greyed and lifted by ground
+ * bounce, and the grey night sky as the glow rises. By day, a target whose map is not built gets a
+ * plain copy of Cesium's default harmonics, which is what Cesium draws without an array of its own.
+ *
+ * Each target keeps one coefficient array, set on the first call and edited in place from then on: a
+ * tile's draw commands hold the array they were built with, and only tiles updated in the frame where
+ * it appears or goes are rebuilt. It is never set back to undefined.
  *
  * @param dayBounce - Neutral light from the ground by day
  * @returns Whether it wrote the model's coefficients afresh
  */
 function applySky(model: SceneryLightModel, glow: number, dayBounce: number): boolean {
   const lighting = model.imageBasedLighting as unknown as SceneryLighting
-  if (glow <= 0 && stillOnDefaultHarmonics(model)) {
-    // Cesium's setter shifts the current array into the field its frame compares against, so a
-    // second write before that frame hides the change it has already taken.
-    if (lighting.sphericalHarmonicCoefficients !== undefined) lighting.sphericalHarmonicCoefficients = undefined
-    return false
-  }
   const manager = model.environmentMapManager as EnvironmentMapManager | undefined
   if (!manager) return false
-  const own = manager.sphericalHarmonicCoefficients
-  const weight = stillOnDefaultHarmonics(model) ? 1 : glow
+  const own =
+    manager.sphericalHarmonicCoefficients ?? Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS
+  const isUnbuilt = stillOnDefaultHarmonics(model)
+  // Cesium's setter shifts the current array into the field its frame compares against, so assigning
+  // it a second time before that frame would hide the change it has already taken.
   if (!lighting.sphericalHarmonicCoefficients) {
     lighting.sphericalHarmonicCoefficients = Array.from({ length: 9 }, () => new Cesium.Cartesian3())
   }
-  writeSky(lighting.sphericalHarmonicCoefficients, own, weight, dayBounce)
+  const target = lighting.sphericalHarmonicCoefficients
+  if (isUnbuilt && glow <= 0) {
+    for (let i = 0; i < target.length; i++) Cesium.Cartesian3.clone(own[i], target[i])
+    return false
+  }
+  writeSky(target, own, isUnbuilt ? 1 : glow, dayBounce)
   return true
 }
 
@@ -298,9 +330,10 @@ function reflectionShare(glow: number): number {
 }
 
 /**
- * Lights a scenery model like the buildings around it, with its reflections cut further at night.
+ * Lights a scenery model or the OSM buildings tileset: the night factors, reflections cut further at
+ * night, and its own sky greyed and lifted by day.
  *
- * @param model - Scenery model to light
+ * @param model - Scenery model or tileset to light
  * @param scene - Cesium scene holding the light to scale
  * @param sunElevation - Sun elevation in degrees, or null before it is known
  * @param settings - Lighting and night darkening settings, as `surfaceLight` takes them

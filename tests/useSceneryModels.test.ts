@@ -785,7 +785,9 @@ describe('useSceneryModels', () => {
     render({ scenery: sceneryAt('KFIU', [sceneryModel('tower', ['w1'])]), sunElevation: 30 })
     await flush()
     const [model] = added()
-    expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toBeUndefined()
+    expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toEqual(
+      Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS,
+    )
     expect(viewer.scene.postRender.numberOfListeners).toBe(1)
     model.environmentMapManager.sphericalHarmonicCoefficients = daySky()
     viewer.scene.postRender.raiseEvent()

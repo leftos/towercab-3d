@@ -184,7 +184,7 @@ Ranked by value for cost, prototype top down:
 8. **Horizontal fitting and corner piers** (2.1, 2.5): near zero per fragment, but needs face extents in the lookup, more CPU at tile load and more texture memory per tile, on private Cesium paths (`buildingBaseLookup.ts` footgun). Most build risk; needed before any door is placed on one face.
 9. **Noise-based stains or texture variation**: a value-noise call is 30 to 60 ALU and shimmers in motion; avoid, or Tier A only and box-filtered.
 
-Avoid: extra texture fetches beyond the lookup, loops over bays, Cesium's bloom stage for window glow (a full-screen pass), and any detail drawn on roofs, which the tiles draw and this guide does not cover.
+Avoid: extra texture fetches beyond the lookup, loops over bays, Cesium's bloom stage for window glow (a full-screen pass), and any detail drawn on roofs: they keep the tiles' colour darkened by `FACADE_ROOF_SHADE`, and this guide does not otherwise cover them.
 
 ## 6. References
 

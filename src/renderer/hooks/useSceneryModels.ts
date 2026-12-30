@@ -35,7 +35,7 @@ import { addGroundedModel, type GroundedModel, type GroundedModelOptions } from 
 import { markFlashingMaterial } from '@/utils/lampFlash'
 import { towerModelMatrix } from '@/utils/modelOrientation'
 import { hiddenBuildingKeys } from '@/utils/sceneryHiding'
-import { applyCabLight, applySceneryLight, SceneryShaders, sceneryNightGlow } from '@/utils/sceneryLight'
+import { applyCabLight, applySceneryLight, SceneryShaders, sceneryNightGlow, watchSkyMap } from '@/utils/sceneryLight'
 import { convertToAssetUrlSync } from '@/utils/tauriApi'
 
 export interface UseSceneryModelsOptions {
@@ -191,30 +191,10 @@ function reportModelError(context: ModelLoadContext, entry: SceneryEntry, error:
   if (isDrawn(context, entry)) modService.reportSceneryModelError(entry.modId, entry.id, error)
 }
 
-/** A model's environment-map harmonics, which Cesium leaves out of its type file. */
-type EnvironmentMapManager = {
-  sphericalHarmonicCoefficients?: Cesium.Cartesian3[]
-}
-
-/** The first coefficient of a model's environment-map sky, or undefined before the map exists. */
-function firstHarmonic(model: Cesium.Model): Cesium.Cartesian3 | undefined {
-  const manager = (model as unknown as { environmentMapManager?: EnvironmentMapManager }).environmentMapManager
-  return manager?.sphericalHarmonicCoefficients?.[0]
-}
-
-/**
- * Reapplies a landed model's light whenever CesiumJS builds its environment map: after the model
- * lands and again when the sky box, the hour or the place changes. The light copies the map, so it
- * is applied again each time.
- */
+/** Reapplies a landed model's light whenever CesiumJS builds its environment map. */
 function watchHarmonics(context: ModelLoadContext, landed: LandedModel): void {
   const { viewer } = context
-  const { model } = landed
-  let seen = firstHarmonic(model)
-  const remove = viewer.scene.postRender.addEventListener(() => {
-    const current = firstHarmonic(model)
-    if (current === seen) return
-    seen = current
+  const remove = watchSkyMap(viewer.scene, landed.model, () => {
     const latest = context.latestRef.current
     lightModel(landed, viewer.scene, latest.sunElevation, latest)
     requestFrame(viewer)

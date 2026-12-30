@@ -15,7 +15,7 @@
  * differ. Where a grid cell shrinks under a pixel, the grid can fade to a flat tint, the area-weighted
  * mean of wall and opening in linear light. At night a class's share of the windows, following the
  * local hour, glow in clusters of varied colour and brightness, and the flat tint glows by that share
- * and the mean lit colour. Roofs are left as the tiles draw them.
+ * and the mean lit colour. Roofs keep the tiles' colour, darkened by one constant share.
  */
 
 import * as Cesium from 'cesium'
@@ -30,6 +30,7 @@ import {
   FACADE_PARAPET_M,
   FACADE_PIER_M,
   FACADE_ROOF_COS,
+  FACADE_ROOF_SHADE,
   FACADE_WINDOW_HI,
   FACADE_WINDOW_LO,
   FACE_GATE_COS,
@@ -1697,6 +1698,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   float ribDetail = 1.0 - smoothstep(0.25, 0.6, site.ribAa);
 
   if (dot(site.normalWC, site.upWC) > ${glslFloat(FACADE_ROOF_COS)}) {
+    material.diffuse *= ${glslFloat(FACADE_ROOF_SHADE)};
     return;
   }
 
@@ -1748,8 +1750,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   draw.coping = matched * step(0.2, look.bands.y);
   draw.grime = 1.0;
   if (matched > 0.5) facadeLook(building.x, look, draw);
-  // A raised part (a skybridge, a part on a podium, a raised canopy) has no foot: no base band, grime
-  // or contact shade.
+  // A raised part (a skybridge, a part on a podium, a raised canopy) has no foot: no base band, grime or contact shade.
   float grounded = 1.0 - step(${glslFloat(RAISED_PART_M)}, ground.w);
   draw.base *= grounded;
   draw.grime *= grounded;
