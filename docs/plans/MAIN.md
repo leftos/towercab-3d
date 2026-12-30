@@ -4,12 +4,7 @@
 
 ## Natural light
 
-- [/] TC3D-185 Design night and dusk lighting that follows natural light across the whole scene · release vNext
-  - [ ] TC3D-819 Merge feat/natural-light to main (#284) · release vNext
-  - [ ] TC3D-822 Let clouds, haze, rain, far hills and the sea follow the evening sky · release vNext
-    - [/] TC3D-834 Light clouds, fog, rain and wet ground from the evening sky · release vNext
-    - [ ] TC3D-835 Let the sea mirror the evening sky · release vNext
-  - [ ] TC3D-827 Replace the Night-Time Darkening settings with one Night Brightness slider · release vNext
+- [ ] TC3D-841 Darken shadows inside the tower cab as the setting says when the sun is low or behind cloud · release vNext
 
 ## Custom scenery
 
@@ -43,6 +38,7 @@
 - [ ] TC3D-777 Remove the short black dash on the desks' backs in Los Angeles' tower cab · release vNext+1
 - [ ] TC3D-779 Stand a scenery package's cab on the ground under its tower · release vNext+1
 - [ ] TC3D-785 Wait for GitHub to list a new draft before the scenery publish gives up · release vNext+1
+- [ ] TC3D-840 Measure the scenery night brightness targets again under the new evening light · release vNext+1
 
 ## Babylon to Cesium migration
 
@@ -206,7 +202,6 @@
 - [ ] TC3D-817 Move an aircraft smoothly when its data changes between VATSIM and vNAS, without a jump and a stand · release vNext+1
 - [ ] TC3D-828 Let the replay bar offer only what can be played, also during a replay and after opening a file · release vNext+1
 - [ ] TC3D-829 Spread the jump of all aircraft about 5 minutes into an instant replay · release vNext+1
-- [ ] TC3D-836 Split useAircraftInterpolation.ts along its responsibilities · ships when ready
 
 ## Remote server hardening
 
@@ -317,7 +312,6 @@
 - [ ] TC3D-56 Native glTF gear animation (E1)
 - [ ] TC3D-57 Spike: do converted models keep nav and strobe light meshes (E2-c)
 - [ ] TC3D-58 Aircraft custom shaders for tint and night boost (E2)
-- [ ] TC3D-59 Cesium's own night lighting (E3)
 - [ ] TC3D-69 Design a binoculars key for a quick zoom on the selected aircraft
 - [ ] TC3D-70 Design METAR-accurate visibility: RVR, vertical visibility and calibrated fog
 - [ ] TC3D-71 Design airport lighting: runway, approach and taxiway lights and stop bars · release vNext+2
@@ -333,7 +327,6 @@
 
 ## Cleanup singles
 
-- [ ] TC3D-509 Light tower cabs and aircraft with a night sky instead of a blue day sky at night · release vNext+1
 - [ ] TC3D-107 Reconcile the orbit camera defaults and fix wrong camera comments
 - [ ] TC3D-615 Send model details to an inset opened later, so its aircraft are not all B738s · release vNext+1
 - [ ] TC3D-616 Merge the pieces of the built-in aircraft models to cut draw commands · release vNext+1
@@ -391,13 +384,14 @@
 - [ ] TC3D-813 Open very large replay files, or warn when saving one · release vNext+1
 - [ ] TC3D-814 End an aircraft's track where it left while a replay was open · release vNext+1
 - [ ] TC3D-815 Record instant replays with RealTraffic traffic too · release vNext+1
+- [ ] TC3D-838 Keep the sky when the terrain reloads under a still camera · release vNext+1
+- [ ] TC3D-839 Look at the aircraft, not where it first appeared, when leaving orbit view · release vNext+1
 
 ## Design files
 
 - [aircraft-motion-review.md](aircraft-motion-review.md) — TC3D-52, TC3D-53, TC3D-181, Aircraft motion model
 - [aircraft-orientation-yaat-data.md](aircraft-orientation-yaat-data.md) — TC3D-52
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, Babylon to Cesium migration
-- [canvases/tc3d-185-natural-light/light-map.md](canvases/tc3d-185-natural-light/light-map.md) — TC3D-822
 - [canvases/tc3d-185-natural-light/target.md](canvases/tc3d-185-natural-light/target.md) — Natural light
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [canvases/tc3d-787-ground-snow/RECIPE.md](canvases/tc3d-787-ground-snow/RECIPE.md) — TC3D-795, TC3D-796, TC3D-797, TC3D-798, TC3D-799, TC3D-800
@@ -405,14 +399,14 @@
 - [custom-scenery.md](custom-scenery.md) — TC3D-469, TC3D-470, TC3D-515, TC3D-634, Custom scenery
 - [ground-snow-and-water.md](ground-snow-and-water.md) — TC3D-786, TC3D-795, TC3D-796, TC3D-797, TC3D-798, TC3D-799, TC3D-800
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
-- [natural-light.md](natural-light.md) — TC3D-185, Natural light
+- [natural-light.md](natural-light.md) — Natural light
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
 - [pushback-tug.md](pushback-tug.md) — TC3D-363
 - [releases.md](releases.md) — Babylon to Cesium migration
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
-- [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58, TC3D-59
+- [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58
 - [showcase-video-terms.md](showcase-video-terms.md) — TC3D-495
 - [showcase-video.md](showcase-video.md) — TC3D-495
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
