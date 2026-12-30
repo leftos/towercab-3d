@@ -60,7 +60,7 @@ function SceneryCard({ card, picture, onAction, onPictureError }: SceneryCardPro
           {size !== null && `${size} · `}
           <span className="scenery-status">{status}</span>
         </div>
-        {note !== null && <div className="scenery-line scenery-note">{note}</div>}
+        {note !== null && <div className="scenery-line scenery-credit">{note}</div>}
         <SceneryProgressBar name={name} progress={progress} />
         <div className="scenery-buttons">
           {buttons.map(({ action, label: text, isPrimary, isDisabled }) => (

@@ -344,6 +344,12 @@ describe('the Official scenery page', () => {
     expect(page).not.toContain('No official scenery')
   })
 
+  it('shows the tower cab credit as its own line, not as a warning', () => {
+    const page = officialPage([airport('KSFO', { cab: { author: 'DN' } })])
+    expect(page).toContain('scenery-credit')
+    expect(page).not.toContain('scenery-note')
+  })
+
   it('says that nothing is published, or that the list could not be fetched', () => {
     expect(officialPage([])).toContain('No official scenery is published yet')
     const failed = { refreshState: { phase: 'failed', error: { kind: 'unavailable', message: 'x' } } } as const
