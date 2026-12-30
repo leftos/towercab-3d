@@ -1,6 +1,6 @@
 # Showcase video for the next release: shot list
 
-For TC3D-495 (Make a showcase video for the next release: buildings, weather and scenery). 14 shots, 90 seconds, approved by the owner. Nothing has been filmed yet; every shot but 13 has test pictures and stands in `scripts/dev/film/plans/showcase.json`.
+For TC3D-495 (Make a showcase video for the next release: buildings, weather and scenery). 14 shots, 90 seconds, approved by the owner. The final takes are not filmed yet. Every shot but 13 stands in `scripts/dev/film/plans/showcase.json`, shot 13 is three stills of the desktop app, and the edit is built by a script ("The cut", below).
 
 ## 1. What is filmed and what is not
 
@@ -95,11 +95,11 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 ### Shot 3, 0:16 to 0:21 (5 s): "KLAX's Theme Building, day and night"
 
 - **Place:** KLAX, the Theme Building, from bearing 190, 110 m away, aimed at 18 m up.
-- **Camera:** Two pictures from the same place, day 2.5 s and night 2.5 s, with a short dissolve. Both drift sideways by the same 3 m.
+- **Camera:** One drift of 3 m sideways over the 5 s, filmed as two takes of 2.75 s: day covers its first part, night its last, and both cover the 0.5 s in the middle where they dissolve.
 - **Local time:** 11:00, then 19:30.
 - **Weather:** Clear. Forced.
 - **Traffic:** None.
-- **What could go wrong:** The night picture known to look good is from bearing 320, 120 m. If the violet light is weak from bearing 190, shoot both from 320. The two paths must match exactly or the dissolve jumps.
+- **What could go wrong:** The night picture known to look good is from bearing 320, 120 m. If the violet light is weak from bearing 190, shoot both from 320. The two takes must stand at the same places during the dissolve, or it jumps: change both paths together.
 
 ### Shot 4, 0:21 to 0:29 (8 s): "The tower cab, drawn around you"
 
@@ -110,14 +110,15 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Traffic:** None needed.
 - **What could go wrong:** KSMF is still being built. Four cabs in 8 s may look alike; if so, let the last one tilt down to the desk. Turn the same way in all four.
 
-### Shot 5, 0:29 to 0:35 (6 s): "Click a label to follow it"
+### Shot 5, 0:29 to 0:35 (6 s): "Click a datablock to follow it"
 
-- **Place:** KLAX, from 30 m south of the tower, outside the cab, at the height of the cab's eye, looking east-south-east (heading 115).
-- **Camera:** 18 degrees wide, 2.4 degrees down, turning 1.5 degrees to the left over the 6 s. A pointer clicks the label, then the app's own follow camera holds the aircraft through its takeoff. The take in the shot list holds only the wide picture: it has no cue for the click or the follow.
+- **Place:** KLAX, from 30 m south of the tower, outside the cab, at the height of the cab's eye, looking south-east. From the click on, 140 m from the aircraft.
+- **Camera:** 14 degrees wide, 3.6 degrees down, turning right by a degree a second from heading 122.5, which brings the aircraft to the middle. After 1.5 s a cue does what a click on the datablock does, and the picture jumps to the app's own follow camera.
+- **Follow camera:** Orbit mode, 8 degrees up, on the aircraft's left and 67 degrees round from straight behind. The sun is on that side, and the tower and the Theme Building pass behind the aircraft.
 - **Local time:** 15:30.
 - **Weather:** Clear. Forced.
-- **Traffic:** The Los Angeles replay with a departure from the south runways.
-- **What could go wrong:** Labels must show here, but no panels or buttons. The window recorder leaves the mouse pointer out, so the pointer is drawn in the edit. Rehearse the click against the replay time.
+- **Traffic:** The Los Angeles replay from second 68: CPA881 rolls on runway 25R and lifts off 4 s into the shot. Parked aircraft show no datablock.
+- **What could go wrong:** Datablocks must show here, but no panels or buttons. The pointer is drawn in the edit, at a place written in the cut list: when the path, the start second or the datablock's size changes, read the place anew from the clip, 1.4 s into the take.
 
 ### Shot 6, 0:35 to 0:41 (6 s): "Fog as thick as reported"
 
@@ -184,19 +185,20 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 
 ### Shot 13, 1:19 to 1:23 (4 s): "Official scenery, in Mods and Scenery"
 
-- **Place:** The app window at KSMF, on the **Official scenery** page.
-- **Camera:** Still picture of the window, zoomed in the edit to the airport cards. The pointer presses the download button.
+- **Place:** The desktop app, on the **Official scenery** page, with KSMF in the picture.
+- **Camera:** Three stills of the page, before the download, during it and after it. The edit zooms to the airport cards, and the pointer presses KSMF's download button.
 - **Local time:** Any.
 - **Weather:** Any.
 - **Traffic:** None.
-- **What could go wrong:** The page exists only in the desktop app, not in a browser. The airport must not be downloaded yet, and the packages must be published. Show no other settings page, since keys are kept there. Cut out the waiting.
+- **What could go wrong:** The page exists only in the desktop app: a browser does not show it. The airport must not be downloaded yet, and the packages must be published. Show no other settings page, since keys are kept there.
+- **How to take it:** "Stills of shot 13", below.
 
 ### Shot 14, 1:23 to 1:30 (7 s): "San Francisco, lit at night"
 
 - **Place:** KSFO, over the airfield on bearing 118 from the tower, looking back at it with the lit terminals behind.
 - **Camera:** One pull back and up, slow at both ends: from 250 m away and 60 m high to 400 m and 75 m, in 5 s, about 30 m a second on average, aimed at 45 m up the tower. Then hold 2 s for the end title.
 - **Local time:** 19:30.
-- **Weather:** Clear with a few clouds, 10 miles. Forced. Night darkening at 0.45.
+- **Weather:** Clear with a few clouds, 10 miles. Forced.
 - **Traffic:** The San Francisco replay, with one landing in the picture if it can be timed.
 - **What could go wrong:** The red lamps burn steadily at KSFO, as far as any source shows, so do not wait for them to flash. The cab is meant to be dark. Dark blue areas turn blocky on YouTube: upload at high quality.
 
@@ -221,8 +223,8 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 **Settings**
 
 - **Graphics Quality** Ultra, or High if Ultra drops frames. **Weather quality** High. **3D Buildings** on for everything. **Tower Cab From Outside** and **Droplets on the glass** on.
-- Night darkening is off when the app is new. Turn it on for shots 3, 9, 11, 12 and 14, or the ground stays as bright as by day.
-- Panels hidden in every shot but 13. Labels hidden in every shot but 5.
+- Nights are as dark as the app makes them when it is new (**Night Brightness**, 16%). No take changes that.
+- Panels hidden in every shot but 13. Datablocks hidden in every shot but 5.
 
 **Recording**
 
@@ -236,6 +238,31 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - Credits in the end title or the description: "Tower cab by DN", OpenStreetMap contributors, Cesium, and the imagery provider. The map credits are hidden together with the panels, so they must come back here. The lines to print are in [showcase-video-terms.md](showcase-video-terms.md), "Credits to print".
 
 The comparison pictures of TC3D-652 (Compare each release in screenshots with the one before and with v0.2.0) share views with shots 1, 6 and 11. Good new views from this list can join that plan.
+
+**Stills of shot 13**
+
+The tools and the pictures lie in `X:/dev/towercab-3d.wt/_kept/showcase/`, in `shot-13-tools/` and `cut/shot-13/`.
+
+1. Copy `film.conf.json` to `.tmp/routed/film-app/`. It gives the app the identifier `com.towercab.viewer.film`, a hidden window and no model converter.
+2. Build it through the gate: `pnpm exec tauri build --debug --no-bundle --config src-tauri/tauri.dev.conf.json --config src-tauri/tauri.agent.conf.json --config .tmp/routed/film-app/film.conf.json`.
+3. Save the registry key `HKCU\Software\Classes\tc3d` with `reg export`: every start of the app points the `tc3d:` links at itself.
+4. Start it with `start.ps1 -Exe <tree>\src-tauri\target\debug\towercab-3d.exe -Port 9333`, which prints its process id.
+5. Run `node drive.mjs 9333 steps.json` in the folder the pictures shall go to. It presses **Skip for now** (the copy gets no Cesium token), opens the page and downloads KSMF into the copy's own store.
+6. Stop the app with the gate's `stop-tree <pid>`, bring the key back with `reg import`, and move the two folders named `com.towercab.viewer.film` under `%APPDATA%` and `%LOCALAPPDATA%` to the Recycle Bin.
+7. Copy the three pictures to `.tmp/routed/film/showcase/`.
+
+**The cut**
+
+`scripts/dev/film/cut/cut.ts` builds the video from the takes. Every word and time stands in `scripts/dev/film/cut/showcase.json` beside it. A take whose clip is missing is filled with a slow push over its test picture, and the run names it.
+
+The converted models, the replays and the music lie outside git: they go to `.tmp/routed/fsltl/`, `.tmp/routed/replays/` and `.tmp/routed/music/resolutions.mp3`. Film all takes, or some with `--only`, then build the cut:
+
+```
+pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log .tmp/film.log --timeout 14400 --slot heavy --env TC3D_MSFS_DIR=.tmp/routed/fsltl -- pnpm exec node scripts/dev/film/film.ts scripts/dev/film/plans/showcase.json --render 60
+pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/cut.log --timeout 3000 --slot heavy --os windows -- pnpm exec node scripts/dev/film/cut/cut.ts scripts/dev/film/cut/showcase.json
+```
+
+The video, a contact sheet and a report come to `.tmp/routed/film/showcase-cut/`.
 
 ## 4. The arc
 
@@ -254,5 +281,5 @@ By the owner:
 
 By the orchestrator, open to the owner:
 
-- **Shot 13 is filmed in the same build as the others,** not in the installed app.
+- **Shot 13 is taken in a copy of the desktop app with an identifier of its own,** so that its scenery store is empty and nobody's own store is touched.
 - **Airlines whose type FSLTL lacks are drawn as the closest type of the same airline** (a United 737-800 for a 737 MAX 8). The owner sees them in the first renders.

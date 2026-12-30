@@ -207,10 +207,10 @@
       },
       "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
       "hideUi": true,
-      "seconds": 2.5,
+      "seconds": 2.75,
       "path": {
-        "from": { "lat": 33.943165, "lon": -118.402686, "heightM": 4.12 },
-        "to": { "lat": 33.94316, "lon": -118.402654, "heightM": 4.12 },
+        "from": { "lat": 33.94316500, "lon": -118.40268600, "heightM": 4.12 },
+        "to": { "lat": 33.94316225, "lon": -118.40266840, "heightM": 4.12 },
         "ease": "linear",
         "aim": { "lat": 33.944139, "lon": -118.402479, "heightM": 16.19 }
       }
@@ -255,10 +255,10 @@
       },
       "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')",
       "hideUi": true,
-      "seconds": 2.5,
+      "seconds": 2.75,
       "path": {
-        "from": { "lat": 33.943165, "lon": -118.402686, "heightM": 4.12 },
-        "to": { "lat": 33.94316, "lon": -118.402654, "heightM": 4.12 },
+        "from": { "lat": 33.94316275, "lon": -118.40267160, "heightM": 4.12 },
+        "to": { "lat": 33.94316000, "lon": -118.40265400, "heightM": 4.12 },
         "ease": "linear",
         "aim": { "lat": 33.944139, "lon": -118.402479, "heightM": 16.19 }
       }
@@ -502,18 +502,25 @@
           "buildingEffects": "full"
         },
         "weather": { "stageQuality": "high", "showGlassDroplets": true },
-        "memory": { "inMemoryTileCacheSize": 4000 }
+        "memory": { "inMemoryTileCacheSize": 4000 },
+        "aircraft": { "datablockFontSize": 20 }
       },
-      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'full')\nelse document.getElementById('showcase-no-labels')?.remove()",
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'full')\nelse document.getElementById('showcase-no-labels')?.remove()\nconst { globalSettings, viewport } = window.__tc3d.stores\nglobalSettings.setState((state) => ({ display: { ...state.display, groundLabelMode: 'activeOnly' } }))\nconst views = viewport.getState()\nviews.setFollowMode('orbit')\nviews.setOrbitHeading(67)\nviews.setOrbitPitch(8)\nviews.setOrbitDistance(140)",
       "hideUi": true,
       "seconds": 6,
       "waitMs": 12000,
-      "replay": { "file": ".tmp/routed/replays/klax.json", "fromSeconds": 62 },
+      "replay": { "file": ".tmp/routed/replays/klax.json", "fromSeconds": 68 },
       "path": {
-        "from": { "lat": 33.943731, "lon": -118.403819, "heightM": 77.2, "heading": 115, "pitch": -2.4, "fov": 18 },
-        "to": { "lat": 33.943731, "lon": -118.403819, "heightM": 77.2, "heading": 113.5, "pitch": -2.4, "fov": 18 },
+        "from": { "lat": 33.943731, "lon": -118.403819, "heightM": 77.2, "heading": 122.5, "pitch": -3.6, "fov": 14 },
+        "to": { "lat": 33.943731, "lon": -118.403819, "heightM": 77.2, "heading": 128.5, "pitch": -3.6, "fov": 14 },
         "ease": "linear"
-      }
+      },
+      "cues": [
+        {
+          "at": 1.5,
+          "run": "window.__film.releaseCamera()\nwindow.__tc3d.stores.viewport.getState().followAircraft('CPA881')"
+        }
+      ]
     },
     {
       "name": "s06-fog",

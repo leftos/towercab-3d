@@ -1,0 +1,141 @@
+{
+  "size": [2560, 1440],
+  "fps": 60,
+  "seconds": 90,
+  "clipLeadSeconds": 2,
+  "clipTailSeconds": 2,
+  "music": {
+    "file": ".tmp/routed/music/resolutions.mp3",
+    "fromSeconds": 11.4,
+    "fadeInSeconds": 0.3,
+    "fadeOutSeconds": 2.5,
+    "loudnessLufs": -14,
+    "peakDb": -1.2
+  },
+  "shots": [
+    {
+      "name": "1 fly in",
+      "airport": "KSFO",
+      "caption": "Airports as they stand today",
+      "parts": [{ "take": "s01-fly-in", "seconds": 8 }]
+    },
+    {
+      "name": "2 cab",
+      "airport": "KSFO",
+      "caption": "Inside the tower cab, by DN",
+      "parts": [{ "take": "s02-outside", "seconds": 3 }, { "take": "s02-inside", "seconds": 5 }]
+    },
+    {
+      "name": "3 Theme Building",
+      "airport": "KLAX",
+      "caption": "KLAX's Theme Building, day and night",
+      "parts": [{ "take": "s03-day", "seconds": 2.75 }, { "take": "s03-night", "seconds": 2.75, "dissolve": 0.5 }]
+    },
+    {
+      "name": "4 four cabs",
+      "airport": "KOAK",
+      "caption": "The tower cab, drawn around you",
+      "parts": [
+        { "take": "s04-koak", "seconds": 2 },
+        { "take": "s04-ksjc", "seconds": 2, "airport": "KSJC" },
+        { "take": "s04-kmry", "seconds": 2, "airport": "KMRY" },
+        { "take": "s04-ksmf", "seconds": 2, "airport": "KSMF" }
+      ]
+    },
+    {
+      "name": "5 follow",
+      "airport": "KLAX",
+      "caption": "Click a datablock to follow it",
+      "parts": [{ "take": "s05-follow", "seconds": 6 }],
+      "pointer": { "from": [1760, 1060], "to": [1205, 653], "appears": 0.3, "clicks": 1.4, "leaves": 1.65 }
+    },
+    {
+      "name": "6 fog",
+      "airport": "KSFO",
+      "caption": "Fog as thick as reported",
+      "parts": [{ "take": "s06-fog", "seconds": 6 }]
+    },
+    {
+      "name": "7 rain on glass",
+      "airport": "KSMF",
+      "caption": "Rain streaks the tower cab windows",
+      "parts": [{ "take": "s07-rain", "seconds": 6 }]
+    },
+    {
+      "name": "8 wet ground",
+      "airport": "KSFO",
+      "caption": "Rain turns the ground dark and shiny",
+      "parts": [{ "take": "s08-puddles", "seconds": 5 }]
+    },
+    {
+      "name": "9 snow",
+      "airport": "KRNO",
+      "caption": "Snow now falls behind buildings",
+      "parts": [{ "take": "s09-snow", "seconds": 6 }]
+    },
+    {
+      "name": "10 sunset",
+      "airport": "KMRY",
+      "caption": "Clouds turn orange at sunset",
+      "parts": [{ "take": "s10-sunset", "seconds": 6 }]
+    },
+    {
+      "name": "11 storm",
+      "airport": "KDEN",
+      "caption": "Lightning lights the clouds from inside",
+      "parts": [{ "take": "s11-storm", "seconds": 6 }]
+    },
+    {
+      "name": "12 windows",
+      "airport": "KLAX",
+      "caption": "Windows go dark late at night",
+      "parts": [{ "take": "s12-windows", "seconds": 8, "hold": 1 }],
+      "clock": { "fromHour": 16.9, "toHour": 27, "seconds": 8 }
+    },
+    {
+      "name": "13 scenery page",
+      "airport": "KSMF",
+      "caption": "Official scenery, in Mods and Scenery",
+      "parts": [
+        {
+          "still": "s13-scenery-ready.png",
+          "seconds": 1.1,
+          "push": { "from": { "x": 0, "y": 0, "width": 2560 }, "to": { "x": 900, "y": 420, "width": 1500 } }
+        },
+        {
+          "still": "s13-scenery-ready.png",
+          "seconds": 0.7,
+          "push": { "from": { "x": 900, "y": 420, "width": 1500 }, "to": { "x": 900, "y": 420, "width": 1500 } }
+        },
+        {
+          "still": "s13-scenery-loading.png",
+          "seconds": 0.9,
+          "push": { "from": { "x": 900, "y": 420, "width": 1500 }, "to": { "x": 900, "y": 420, "width": 1500 } }
+        },
+        {
+          "still": "s13-scenery-installed.png",
+          "seconds": 1.3,
+          "push": { "from": { "x": 900, "y": 420, "width": 1500 }, "to": { "x": 900, "y": 420, "width": 1500 } }
+        }
+      ],
+      "pointer": { "from": [1500, 640], "to": [1974, 1087], "appears": 0.6, "clicks": 1.7, "leaves": 2.4 }
+    },
+    {
+      "name": "14 pull back",
+      "airport": "KSFO",
+      "caption": "San Francisco, lit at night",
+      "captionLeaves": 3.2,
+      "parts": [{ "take": "s14-pullback", "seconds": 5, "hold": 2 }]
+    }
+  ],
+  "end": {
+    "seconds": 3.5,
+    "title": "TowerCab 3D",
+    "subtitle": "github.com/leftos/towercab-3d",
+    "credits": [
+      "Imagery: © Microsoft Bing Maps    Terrain and buildings: Cesium ion, © OpenStreetMap contributors",
+      "Aircraft: FSLTL    Tower cabs: DN",
+      "Music: 'Resolutions' by Scott Buckley, CC BY 4.0"
+    ]
+  }
+}

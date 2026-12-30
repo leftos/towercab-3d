@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import examplePlan from '../scripts/dev/film/plans/example.json'
 import { createInterrupt, sizeProblem, warnReplayLoss, withPutBack } from '../scripts/dev/film/filmApp'
-import { filmPack, filmParts, filmRunParts, filmUnpack } from '../scripts/dev/film/filmPage'
+import { filmAccept, filmKeep, filmPack, filmParts, filmRunParts, filmUnpack } from '../scripts/dev/film/filmPage'
 import { filmLoadReplay, filmReplayProgress, filmSetReplay, readReplays } from '../scripts/dev/film/filmReplay'
 import { filmHoldProblem, filmStartPlay, filmState, filmStep, filmTakeProblems } from '../scripts/dev/film/filmTake'
 import type { PageCue, PageTake } from '../scripts/dev/film/filmTake'
@@ -626,5 +626,53 @@ describe('film replay in the app', () => {
     useReplayStore.getState().importReplay(replayOf(0, 60))
     expect(await filmRunParts(replayParts(film))).toEqual([])
     expect(useReplayStore.getState().playbackMode).toBe('imported')
+  })
+})
+
+describe('film put-back of the datablock settings', () => {
+  const storeOf = <State extends object>(state: State) => ({
+    getState: () => state,
+    setState: (next: Partial<State> | ((now: State) => Partial<State>)) => {
+      Object.assign(state, typeof next === 'function' ? next(state) : next)
+    },
+  })
+
+  const keptFilm = (saved: unknown[]) => {
+    const globalSettings = storeOf({
+      display: { datablockMode: 'full', groundLabelMode: 'all' },
+      airports: { recentAirports: ['KSFO'] },
+      updateAirports: async () => {
+        saved.push({ ...globalSettings.getState().display })
+      },
+    })
+    const viewport = { ...storeOf({}), persist: { getOptions: () => ({ partialize: () => ({}) }) } }
+    const rt = {
+      setters: {},
+      settings: storeOf({}),
+      weather: storeOf({ refreshIntervalId: null }),
+      state: { weatherBaseline: {} },
+      viewport,
+      airports: storeOf({ currentAirport: null, isAirportSelectorOpen: false }),
+      app: {
+        stores: { globalSettings, weatherStage: storeOf({ cameraOverride: null, testAircraft: null }) },
+        wetGround: { state: () => ({ held: null }) },
+        viewer: { camera: { frustum: { fov: 1 } } },
+      },
+    }
+    return { rt, io: { read: () => ({}) }, kept: null }
+  }
+
+  it('gives them back before the airport is saved, also in a page loaded anew', async () => {
+    const saved: unknown[] = []
+    const film = keptFilm(saved)
+    const packed = JSON.stringify(await filmKeep(film))
+    const { globalSettings } = film.rt.app.stores
+    globalSettings.setState((state) => ({ display: { ...state.display, groundLabelMode: 'activeOnly' } }))
+    filmAccept(film, JSON.parse(packed))
+    const names = ['the datablock settings', 'the airport and its views']
+    expect(await filmRunParts(filmParts(film).filter(({ name }) => names.includes(name)))).toEqual([])
+    const before = { datablockMode: 'full', groundLabelMode: 'all' }
+    expect(globalSettings.getState().display).toEqual(before)
+    expect(saved).toEqual([before])
   })
 })

@@ -133,12 +133,28 @@ Code in a plan (`prepare`, `cues`) reaches the app through `window.__tc3d.stores
 
 Cues carry whatever the script does not know (visibility, `window.__tc3d.lightning.trigger`, following), and one calls `window.__film.releaseCamera()` when the app's own camera takes over.
 
-`--port` attaches to a running development build and never starts, resizes or closes it; its window must be at the plan's `size`. The run then gives the app back as it was, which takes about 10 to 15 s. What could not be given back is named on stderr, and a second Ctrl+C skips the put-back. What a cue changes beyond settings, weather, views, the camera hold and the wet ground (a replay the cue itself opens, the lightning clock) is the cue's own to put back.
+`--port` attaches to a running development build and never starts, resizes or closes it; its window must be at the plan's `size`. The run then gives the app back as it was, which takes about 10 to 15 s. What could not be given back is named on stderr, and a second Ctrl+C skips the put-back. What a cue changes beyond settings (the datablock settings included), weather, views, the camera hold and the wet ground (a replay the cue itself opens, the lightning clock) is the cue's own to put back.
 
 A take with `replay` clears the traffic an attached app has recorded and any replay open in it, which cannot be given back; the run says so before it starts.
 
 On the Windows gate builder it runs through the same launcher as stills (app-stills-script), with this command after the `--`.
 Source: scripts/dev/film/film.ts; scripts/dev/film/filmPlan.ts; scripts/dev/film/filmApp.ts; scripts/dev/film/filmPage.ts; scripts/dev/film/filmTake.ts; scripts/dev/film/filmReplay.ts; scripts/dev/film/filmClock.ts; scripts/dev/film/filmRender.ts; scripts/dev/film/filmBuild.ts; scripts/dev/devTools.ts. Seen: documented.
+
+### Cut the showcase video with the tracked script
+<!-- rule: app-cut-script scope: project -->
+
+The video made from filmed takes comes from `scripts/dev/film/cut/cut.ts`, which reads a JSON cut list (`scripts/dev/film/cut/showcase.json`; the fields are in `scripts/dev/film/cut/cutPlan.ts`) holding every text and time, and joins the takes with `ffmpeg` into one video with captions, a pointer, a clock, an end card and music:
+
+`pnpm exec node scripts/dev/film/cut/cut.ts <cut.json> [--takes <folder>] [--out <folder>]`
+
+On the Windows gate builder it runs as `pwsh -NoProfile -File tools/gate.ps1 run --log <log> --timeout 3000 --slot heavy --os windows -- <command>`, so every input, the music included, lies under `.tmp/routed/`.
+
+The takes folder, `.tmp/routed/film/showcase/` unless `--takes` names another, holds what `film.ts` wrote. A take with no clip is filled with a slow push over its `--pictures` test picture and is named on the console and in the report.
+
+A clip must be as long as `clipLeadSeconds`, the part's `seconds` and `clipTailSeconds` together, less `SHORT_FRAMES` (`cutPlan.ts`), or the cut refuses it as an older, shorter take. A part's `hold` may run into the tail, and raises the need only where it is longer than the tail.
+
+The output folder, `.tmp/routed/film/showcase-cut/` unless `--out` names another, gets `showcase.mp4`, the contact sheet `showcase-sheet.jpg`, `titles.ass` and `cut-report.json`.
+Source: scripts/dev/film/cut/cut.ts; scripts/dev/film/cut/cutPlan.ts; scripts/dev/film/cut/cutGraph.ts; scripts/dev/film/cut/cutTitles.ts; scripts/dev/film/cut/cutSound.ts. Seen: documented.
 
 ### Trial a CesiumJS shader change from a stills plan
 <!-- rule: shader-trial-in-page scope: project -->

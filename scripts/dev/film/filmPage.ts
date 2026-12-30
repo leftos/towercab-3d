@@ -108,6 +108,7 @@ export async function filmKeep(film: any): Promise<any> {
     airport: currentAirport?.icao ?? null,
     isAirportSelectorOpen,
     recentAirports: globalSettings.getState().airports.recentAirports,
+    display: { ...globalSettings.getState().display },
   }
   return filmPack(film.kept, '')
 }
@@ -263,6 +264,7 @@ export function filmParts(film: any): { name: string; run: () => unknown }[] {
     { name: 'the replay shown before', run: () => filmCheckReplay(film) },
     { name: 'the camera hold', run: () => rt.app.weatherStage.set(kept.hold) },
     { name: 'the settings', run: () => filmRestoreSettings(film) },
+    { name: 'the datablock settings', run: () => rt.app.stores.globalSettings.setState({ display: kept.display }) },
     { name: 'the airport and its views', run: () => filmRestoreAirport(film) },
     { name: 'the weather', run: () => filmRestoreWeather(film) },
     { name: 'the wet-ground hold', run: () => rt.app.wetGround.hold(kept.wetness) },
