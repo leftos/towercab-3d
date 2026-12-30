@@ -10,13 +10,14 @@ import {
   skipUpdateWhileHidden,
   slotNeedsLoad,
 } from '@/utils/aircraft/modelPool'
+import { displayCode, groundShare, lightFactors } from '@/utils/naturalLight'
 import {
   clearSurfaceState,
   surfaceFrameFor,
   updateSurfaceAnimation,
   wheelRadiusForWingspan,
 } from '@/utils/surfaceAnimationController'
-import { SUN_ELEVATION_DAY, SUN_ELEVATION_NIGHT } from '../constants/lighting'
+import { AIRCRAFT_DAY_LIGHT, applySurfaceLight } from '@/utils/surfaceLight'
 import {
   FSLTL_MODEL_HEIGHT_OFFSET,
   getFsltlModelColorBlendAmount,
@@ -47,6 +48,9 @@ import type { ModelPoolRefs, SilhouetteRefs } from './useCesiumViewer'
 import { isInsetContext } from './useInsetStoreSync'
 import { filterAircraftForRendering } from './useRenderCulling'
 import { getModelInfoForCallsign, insetLog } from './useSharedWorkerConsumer'
+
+/** An aircraft's ambient light over its direct light, on a flat white surface with the sun at 30 degrees. */
+const AIRCRAFT_AMBIENT_RATIO = 1.73
 
 /**
  * Counts loads under way. A load of what failed before is told apart, since the app asks for it again on every frame and
@@ -132,7 +136,7 @@ export const isAircraftModelPoolReady = (): boolean => isPoolReady
  * @param followingCallsign - Callsign of followed aircraft (for diagnostic logging)
  * @param groundElevationMeters - Ground elevation in meters MSL (for gear AGL calculation)
  * @param silhouetteRefs - Silhouette stage refs for outline rendering (null for inset viewports)
- * @param sunElevation - Sun elevation angle in degrees (for night visibility boost)
+ * @param sunElevation - Sun elevation in degrees, or null for the light of day (aircraft darken with the ground)
  *
  * @example
  * ```tsx
@@ -169,8 +173,6 @@ export function useAircraftModels(
   const builtinModelBrightness = useSettingsStore((state) => state.graphics.builtinModelBrightness) ?? 1.7
   const fsltlModelBrightness = useSettingsStore((state) => state.graphics.fsltlModelBrightness) ?? 1.0
   const builtinModelTintColor = useSettingsStore((state) => state.graphics.builtinModelTintColor) ?? 'lightBlue'
-  const enableNightDarkening = useSettingsStore((state) => state.graphics.enableNightDarkening) ?? true
-  const aircraftNightVisibility = useSettingsStore((state) => state.graphics.aircraftNightVisibility) ?? 1.5
 
   // Track previous positions for diagnostic logging
   const prevModelPositionsRef = useRef<Map<string, Cesium.Cartesian3>>(new Map())
@@ -299,19 +301,9 @@ export function useAircraftModels(
     // View mode scale - keep at full size in both modes for visibility
     const viewModeScale = 1.0
 
-    // Calculate night visibility light boost
-    // When night darkening is enabled and sun is below horizon, boost aircraft brightness
-    // using model.lightColor to make them more visible against darkened imagery
-    let nightLightBoost: number | null = null
-    if (enableNightDarkening && viewMode === '3d' && sunElevation !== null && sunElevation < SUN_ELEVATION_DAY) {
-      // Interpolate from 1.0 (at horizon) to full boost (at full night)
-      const nightProgress = Math.min(
-        1.0,
-        (SUN_ELEVATION_DAY - sunElevation) / (SUN_ELEVATION_DAY - SUN_ELEVATION_NIGHT),
-      )
-      // Apply boost: 1.0 at day, aircraftNightVisibility at night
-      nightLightBoost = 1.0 + (aircraftNightVisibility - 1.0) * nightProgress
-    }
+    const light = lightFactors(sunElevation, groundShare, AIRCRAFT_AMBIENT_RATIO)
+    // CesiumJS mixes a model's colour in after lighting it, so the colour has to darken by itself.
+    const colorShare = sunElevation === null ? 1 : displayCode(groundShare(sunElevation))
 
     // Update each aircraft model (using filtered list after culling)
     for (const aircraft of filteredAircraft.values()) {
@@ -536,7 +528,7 @@ export function useAircraftModels(
           const isFsltlOrVmr = modelInfo.isFsltl === true
           if (viewMode === 'topdown') {
             // Always white in top-down view for visibility (both FSLTL and built-in)
-            model.color = Cesium.Color.WHITE
+            model.color = new Cesium.Color(colorShare, colorShare, colorShare, 1.0)
             model.colorBlendAmount = 1.0
           } else {
             // In 3D mode: FSLTL/VMR models show liveries, built-in models get configurable tint
@@ -546,21 +538,15 @@ export function useAircraftModels(
             const blendAmount = isFsltlOrVmr
               ? getFsltlModelColorBlendAmount(effectiveBrightness)
               : getModelColorBlendAmount(effectiveBrightness, tintColor)
-            model.color = new Cesium.Color(...modelColorRgb, 1.0)
+            const [red, green, blue] = modelColorRgb
+            model.color = new Cesium.Color(red * colorShare, green * colorShare, blue * colorShare, 1.0)
             model.colorBlendAmount = blendAmount
           }
 
           // Show the model
           model.show = true
 
-          // Apply night visibility boost via lightColor
-          // This makes aircraft brighter than the darkened scene without washing out textures
-          if (nightLightBoost !== null && nightLightBoost > 1.0) {
-            model.lightColor = new Cesium.Cartesian3(nightLightBoost, nightLightBoost, nightLightBoost)
-          } else {
-            // Reset to normal scene lighting (1.0, 1.0, 1.0 = white light, normal intensity)
-            model.lightColor = new Cesium.Cartesian3(1.0, 1.0, 1.0)
-          }
+          applySurfaceLight(model, light, AIRCRAFT_DAY_LIGHT)
 
           // Apply landing gear animation for FSLTL models
           // We check for isFsltl flag instead of hasAnimations flag because:
@@ -668,8 +654,6 @@ export function useAircraftModels(
     builtinModelTintColor,
     groundElevationMeters,
     silhouetteRefs,
-    enableNightDarkening,
-    aircraftNightVisibility,
     sunElevation,
     isInset,
   ])

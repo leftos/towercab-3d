@@ -1,9 +1,6 @@
 /**
- * The sun-elevation brightness curve shared by the imagery night darkening, the tower cab and buildings.
- *
- * One curve keeps the cab as dark as the ground around it: `useCesiumNightDarkening` writes it into
- * the base imagery layer's brightness, `applyCabLight` into the cab model's light colour and
- * image-based lighting factor, and `useBuildingNightLight` scales buildings' direct and ambient light.
+ * The facade shader's night curve, the light factors of the OSM buildings, and the night darkening curve, which no
+ * layer reads.
  */
 
 import {
@@ -17,6 +14,7 @@ import {
   SUN_ELEVATION_NAUTICAL_TWILIGHT,
   SUN_ELEVATION_NIGHT,
 } from '@/constants'
+import { groundShare, type LightFactors, lightFactors } from '@/utils/naturalLight'
 
 /**
  * Smooth interpolation between 0 and 1 as x moves from edge0 to edge1.
@@ -103,25 +101,21 @@ export function facadeNightAt(sunElevationDeg: number): number {
 }
 
 /**
- * Direct and ambient light factors for a building surface at a sun elevation.
- *
- * Direct light is 0 at and below the horizon, so the sun cannot light walls through the earth, and
- * rises to 1 just above it. Ambient image-based light follows `cabNightFactor`, so buildings dim only
- * when night darkening dims the ground, and by as much.
+ * An OSM building's ambient light over its direct light, on a flat roof with the sun at 30 degrees. Measured on white
+ * roofs at KSFO at noon, drawn with and without the direct light, and on KLAX roofs at noon and with the sun down.
+ */
+const BUILDING_AMBIENT_RATIO = 0.44
+
+/**
+ * Light factors for the OSM buildings at a sun elevation, from the light curve of the whole scene.
  *
  * @param sunElevationDeg - Sun elevation in degrees, or null before it is known
- * @param options - Lighting and night darkening settings
- * @returns Direct and ambient light factors, both 1 when lighting is off or the sun is unknown
+ * @param options - Lighting settings; the night darkening ones are not read
+ * @returns The factors, all 1 when lighting is off or the sun is unknown
  */
 export function surfaceLight(
   sunElevationDeg: number | null,
   options: { lightingEnabled: boolean; nightDarkeningEnabled: boolean; nightDarkeningIntensity: number },
-): { direct: number; ambient: number } {
-  if (!options.lightingEnabled || sunElevationDeg === null) {
-    return { direct: 1, ambient: 1 }
-  }
-  const sunUp = Math.sin((sunElevationDeg * Math.PI) / 180)
-  const direct = smoothstep(0, FACADE_NIGHT_START_SIN, sunUp)
-  const ambient = cabNightFactor(sunElevationDeg, options.nightDarkeningIntensity, options.nightDarkeningEnabled)
-  return { direct, ambient }
+): LightFactors {
+  return lightFactors(options.lightingEnabled ? sunElevationDeg : null, groundShare, BUILDING_AMBIENT_RATIO)
 }
