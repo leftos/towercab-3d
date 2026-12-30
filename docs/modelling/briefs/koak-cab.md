@@ -317,7 +317,7 @@ This model is built for these six points. If TC3D-718 does otherwise, only the l
 3. At night the cab follows `cabNightFactor`, with up to three quarters more of the sky's light than that leaves, never above full light: 0.26 of the light at full darkening.
 4. The tower stays drawn; its posts, header and dark ceiling edge are what the controller sees of the shell.
 5. With the setting for the view from outside switched on, it shows our `cab_glass_clear` in place of `cab_glass` and draws the cab.
-6. A shadow in the cab takes away the sun's light alone, at the strength the user sets. The cab casts shadows while the camera is inside it; seen from outside it follows "Aircraft Shadows Only".
+6. A shadow in the cab takes away the sun's light alone, at the strength the user sets. The cab casts shadows while the camera is inside it; seen from outside it casts only with **Building Shadows** on.
 
 **In the app, with TC3D-718's light** (C). Medians over a patch; change the base only when the others of its row pass.
 

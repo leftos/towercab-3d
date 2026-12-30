@@ -349,7 +349,7 @@ At an airport with official scenery, a package of your own like this replaces th
 - After dusk that light gives way to a neutral grey night sky, eased in with the lamps
 - Direct sun and ambient light follow the same rule as on 3D buildings, except on a `"cab"`
 - A `"cab"` is lit for the eye inside it: it gets more light from below than other scenery models, and from 0 to 10 degrees of sun its sky light rises to 2.2 times theirs. At night it dims with night darkening while lighting is on, down to about a quarter of its light at full darkening. Direct sun ends at the horizon, and reflections are cut as on other scenery models
-- While shadows are enabled, models cast and receive them unless **Aircraft Shadows Only** is on; a `"cab"` always receives them, and with that setting on casts them only while the camera is inside it. A shadow in a `"cab"` takes away the sun's light alone: the light of the sky and of its screens stays
+- While shadows are enabled and **Building Shadows** is on, models cast shadows on the ground outside the top-down view. They take none, so no shadow of their own or a neighbour's lies on them. A `"cab"` is the exception: it always receives shadows, and casts them while the camera is inside it, whatever that setting says. A shadow in a `"cab"` takes away the sun's light alone: the light of the sky and of its screens stays
 
 ### Precedence
 
@@ -449,11 +449,11 @@ For example, in the `.gltf` JSON, leaving out what else the file holds:
 }
 ```
 
-The app shows the clear node only while it draws the cab seen from outside, and the dark node otherwise, inset windows included. A tower without these nodes keeps its opaque glass.
+The app shows the clear node only while it draws the cab seen from outside, and the dark node otherwise, inset windows included. While the camera is inside the cab it shows neither, so the sun comes in through the windows. A tower without a `cab_glass` node keeps its opaque glass, and casts no shadow while the camera is inside the cab.
 
 In Blender, turn on **Backface Culling** in each material's settings, or it is exported double-sided. A face turned inside out hangs in front of the controller's eye. The checker does not look for those, so check the view from the cab in the app. A double-sided or see-through material on the tower it does report, as an **ERROR**. The one see-through material it accepts is `cab_glass_clear`, with alpha mode `BLEND`, still single-sided.
 
-It also reports as an **ERROR** that material on a node of another name, a `cab_glass_clear` node without a `cab_glass` node, either of the two inside the other, and, where there is a clear node, more than one node of either name.
+It also reports as an **ERROR** that material on a node of another name, a `cab_glass_clear` node without a `cab_glass` node, either of the two inside the other, and more than one node of either name.
 
 #### 6. Export tangents and keep within the budgets
 

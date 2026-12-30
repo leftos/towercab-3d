@@ -80,8 +80,6 @@ The app now gives shaded walls more light. Every surface below was read again an
 | Fascia over the glass, south, noon | 14 to 30 | 25.4 | 24.6 |
 | Strong line, largest drop, 300 m | 3 | 2.98 | 2.96 |
 
-In full shade with building shadows on, the shaft stands at L* 20 to 24, and the fascia and corner panels at 5 to 6. No limit covers those: the targets above are for sun.
-
 ## Second round
 
 Judged in the new light from the cab, 40 to 90 m, 300 m and 1 km.

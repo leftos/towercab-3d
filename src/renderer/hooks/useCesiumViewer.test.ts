@@ -74,7 +74,7 @@ vi.mock('cesium', () => {
     Terrain: { fromWorldTerrain: () => ({}) },
     Color: FakeColor,
     ScreenSpaceEventType: { LEFT_CLICK: 0, LEFT_DOUBLE_CLICK: 1 },
-    ShadowMode: { DISABLED: 0, ENABLED: 1 },
+    ShadowMode: { DISABLED: 0, ENABLED: 1, RECEIVE_ONLY: 3 },
     ColorBlendMode: { MIX: 0 },
     Matrix4: { IDENTITY: {} },
     Model: { fromGltfAsync: () => new Promise(() => {}) },

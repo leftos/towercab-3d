@@ -97,7 +97,7 @@ Finished after its [brief](briefs/klax-cab.md) and installed as `cab.glb`, with 
 - **The slats read in both views.** From the eye there is a dark line under each; from steeply above the line is hidden, and one sees the pale hood itself.
 - **The thresholds of 25R and 24L are free,** the first between the information screen and the clock, the second to the left of the radar on 13. That radar stands 0.27 m to the right of DN's place, where it hid the threshold. The voice screen on 8 still hides the middle of 24L at 50 and 60 m and its near edge at 60 m.
 - **What the radar on 13 pays for it:** from the eye the surface screen on 20 covers a hundredth of its picture, from 0.8 m before its keyboard a twentieth, and from 0.6 m straight before it half.
-- **The cab throws no shadow of its own on the ground,** with "Aircraft Shadows Only" on or off, and no bright line shows at sill, posts or ceiling. The sill's bevel holds steady in two stills 0.02 m apart.
+- **The cab throws no shadow of its own on the ground,** with **Building Shadows** off or on, and no bright line shows at sill, posts or ceiling. The sill's bevel holds steady in two stills 0.02 m apart.
 - **A joint on the counter's end beside the stair, 0.76 m up, is drawn in dashes.** It shows from beside the stair, 3 m from the controller's place.
 
 Medians of patches at 12:00 and 22:00 in late December under a clear sky, night darkening at 0.7 and off:

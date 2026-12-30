@@ -524,6 +524,8 @@ A new or reset install takes `defaultSettingsPreset` (desktop in the desktop app
 
 `importSettings`, which brings in the Electron version's settings (`MigrationService`), does the same for an imported weather quality. An older `show3DBuildings` switch, stored, kept for Custom or imported, is turned into `cesium.buildings3D` by `withBuildings3D` (`utils/buildings3D.ts`).
 
+The older `aircraftShadowsOnly` switch becomes its opposite, `graphics.buildingShadows`, through `utils/buildingShadows.ts` (`withBuildingShadows`; an imported value that is neither on nor off takes the default). A stored state whose switch was on gets `buildingShadows` on only where a quality level then matches.
+
 **Settings files:** `ExportImportService` writes a version 3 file holding only what was ticked: device settings in `localSettings`, shared ones in `globalSettings`, per-airport data in `airports`. The version stays 3 because the registry decides only which paths are written, not the layout, so version 3 files already saved keep importing. `settingsFileContents.ts` reads versions 1 to 3 into the current stores' paths.
 
 The export and import trees come from `settingsGroups` (`settingsFileLeaves.ts`): each drawer category's sections, from the registry's `fileKeys`, then the values with no row (`unregisteredSettings.ts`). A file holds the ticked settings shared with remote browsers as well as the device's own, so a backup carries what the user set.
@@ -908,7 +910,8 @@ CesiumViewer Component Mount
     │      ├─ Sun elevation is computed first and passed in as lightingSettings.sunElevationDeg (null until known)
     │      ├─ Configures sun position and lighting
     │      ├─ Sets up shadow maps (size, distance, darkness)
-    │      ├─ Ground that only receives shadows takes no depth bias: CesiumJS scales the bias with distance, which would cut the lower parts of far aircraft shadows away
+    │      ├─ The ground only receives shadows, casting none, and takes no depth bias: CesiumJS scales the bias with distance, which would cut the lower parts of far shadows away
+    │      ├─ Shadow darkness is weakened by sunShadowStrength (utils/shadowDarkness.ts), whole from SUN_SHADOW_FADE_DEG of sun and none at the horizon, in an effect of its own that rebuilds nothing
     │      ├─ Sun shadows are off while sunElevationDeg is below the horizon (null keeps them on)
     │      └─ Updates runtime when settings change
     │
@@ -983,7 +986,7 @@ CesiumViewer Component Mount
     │      │  It reports the terrain under the cab to the store, samples it again on leaving Step 1 and on closing, and puts a cancelled cab back on its old ground
     │      ├─ A save (services/cabPlacementSave.ts) writes the manifest through utils/cabPlacementEdit.ts, or a copy under temp-manifests in the app data folder when the package's folder cannot be written
     │      │  After a save into the package, modService.reloadUserScenery reads it again and airportStore.followDefaultCamera takes its camera without turning the view
-    │      ├─ cabParts (utils/cabView.ts) also picks the tower's glass: the preRender listener shows its cab_glass_clear node while the cab is drawn from outside, else its cab_glass node, with no reload; an inset passes the setting as off
+    │      ├─ cabParts (utils/cabView.ts) also picks the tower's glass: the preRender listener shows its cab_glass_clear node while the cab is drawn from outside, else its cab_glass node, and neither while the camera is inside, so the sun comes in through the windows, with no reload; an inset passes the setting as off
     │      ├─ getScenery adds the cab of a user package holding only a cab to the user's other scenery without one, else to the official; getInsetScenery leaves every cab out
     │      ├─ Scenery is loaded on demand. At start the app reads one manifest per installed airport and no model. Only the shown airport's models are requested, and a switch destroys them, one still loading when it lands
     │      │  So the number of airports must change neither the start by more than its manifests nor the memory in use. Code that keeps a reference to a scenery model past its airport breaks this rule
@@ -997,7 +1000,7 @@ CesiumViewer Component Mount
     │      ├─ Lit by surfaceLight with its own greyed day sky and ground bounce blended into a neutral night sky as the lamps come on ("Environment-Map Lighting"), reflections dimmed further at night, and shared CustomShaders (one steady, one per flashing rate) fade in the glTF emissive channel after dusk (utils/sceneryLight.ts)
     │      ├─ A cab is lit by applyCabLight instead: that sky with more ground bounce (CAB_DAY_BOUNCE) and lifted by day, dimmed with night darkening (cabAmbient raises it again), the sun's direct light out at the horizon and reflections cut at night. Its CustomShaders are its own (SceneryShaders.cabShaderFor) and carry CAB_SHADOW_MARKER; without a flashingLight the shader changes nothing, so the emissive light shows day and night
     │      ├─ A flashingLight material is marked in the glTF as it loads (utils/lampFlash.ts), and useLampFlash switches it by the wall clock on postUpdate, asking for a frame when a lamp changes at night
-    │      └─ Shadows are off under aircraftShadowsOnly, except a cab's: it always receives them, and casts them while the camera is inside it or the setting is off (shadowMode, applied each frame by applyCabs where it differs); a failed model (modService.reportSceneryModelError) or a flashing material that gives no light (reportSceneryFlashingLightMissing) is listed under Errors on the Mods and Scenery screen
+    │      └─ Models only cast shadows, while Building Shadows is on outside the top-down view (castShadows); a cab always receives them too, and also casts while the camera is inside it (shadowMode, applied each frame by applyCabs where it differs); a failed model (modService.reportSceneryModelError) or a flashing material that gives no light (reportSceneryFlashingLightMissing) is listed under Errors on the Mods and Scenery screen
     │
     ├─ 5. useAircraftModels(viewer, modelPoolRefs, interpolatedAircraft, ...)
     │      ├─ Assigns aircraft to model pool slots
@@ -1446,6 +1449,8 @@ With none of these, `AirportPolygonService` does not flatten the runway and logs
 To change how a building is typed, read `utils/buildingStyle.ts` (`classify`, `storeysAndWall`, the shape rules), `utils/buildingTags.ts`, `utils/buildingBaseLookup.ts` (`getTileFeatureStats`, the drain), `utils/buildingFaces.ts` (the face table), the tileset and airport effects in `CesiumViewer.tsx`, `utils/airportBuildingTyping.ts` (the airport effect's settle logic and `fenceArea`), `services/BuildingTypeService.ts` (the lookup), `services/AerodromeService.ts`, and the tests `utils/buildingStyle.test.ts`, `utils/buildingBaseLookup.test.ts`, `utils/buildingFaces.test.ts`, `utils/airportBuildingTyping.test.ts` and `services/BuildingTypeService.test.ts`; the lookup's data and build are in `scripts/shipping/data-generation/build-building-types.py` and `docs/building-type-lookup.md`; for how windows are fitted to a wall, `utils/facadeFit.ts` and `utils/facadeShader.ts`.
 
 Where the viewport draws all 3D buildings (`buildingsInView`, `utils/buildings3D.ts`), the buildings effect in `CesiumViewer.tsx` creates the OSM Buildings tileset (`createOsmBuildingsAsync`) and sets both `tileset.customShader = createFacadeShader()` and the building style through `applyBuildingStyle(tileset)`. The facades have no on/off setting of their own; they ride the tileset. OSM `building:colour` tints (Cesium's default `cesium#color` style) no longer show.
+
+A separate effect sets `tileset.shadows`, cast only or off (Building Shadows, off in the top-down view), so a change of the setting loads no building again.
 
 `utils/buildingStyle.ts` builds a `Cesium3DTileStyle` whose colour (a `StyleExpression` subclass reading each tag once per feature) packs the building's facade class (from `building`, `amenity`, `aeroway`, `service`, `tower:type` and the other tags in `CLASS_RULES`; red holds the class alone), storeys and a wall-height bucket into the RGB channels, each 228-255 with alpha 1 (near white, so no feature turns translucent). Styled content with no feature evaluates to white. `utils/facadeShader.ts` reads the colour back in the custom shader through `selectedFeatureIdStage()` and decodes it. `applyBuildingStyle` sets the tileset's colour blend to MIX at amount 0, so the packed colour itself is not multiplied into the lit result. The class picks the facade grammar and a wall palette; the hash (`featureHash`, a fraction of the building's latitude and longitude) is not packed but read from the tile's lookup texture (below) and picks one of four palette entries, so neighbours differ. A tile with no lookup yet draws its buildings in colour variant 0.
 

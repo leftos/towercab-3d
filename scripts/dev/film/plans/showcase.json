@@ -22,7 +22,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -80,7 +80,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -137,7 +137,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -189,7 +189,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -239,7 +239,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -289,7 +289,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -343,7 +343,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -397,7 +397,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -451,7 +451,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -500,7 +500,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -556,7 +556,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -616,7 +616,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -671,7 +671,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -726,7 +726,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -781,7 +781,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -843,7 +843,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -893,7 +893,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",
@@ -948,7 +948,7 @@
           "shadowMapSize": 4096,
           "shadowMaxDistance": 10000,
           "shadowSoftness": true,
-          "aircraftShadowsOnly": true,
+          "buildingShadows": true,
           "insetGraphics": {
             "msaa": "medium",
             "terrain": "match",

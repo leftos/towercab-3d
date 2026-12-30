@@ -366,7 +366,7 @@ Built by `scripts/scenery/koak/cab_cut.py` and `scripts/scenery/koak/cab.py` aft
 - **The thin bright lines beside the fridge were an effect of the stills.** In the app only the fridge's own rounded side shows there, a narrow strip no lighter than its top.
 - **The sink reads hollow and the shelves of the centre desk read deep,** by the sun's shadow and the baked shading together. Neither got a darker paint or a lower limit.
 - **In the cab the app's shadow takes the sun's light alone,** down to 0.7 of it by default. The sky's light and the screens' own light stay, so a screen in shadow is as light as one in the sun. The price is weak shadows: on the carpet they are 0.4 L\* deep, on the desks up to 7.
-- **The cab casts shadows only while the camera is inside it,** or with "Aircraft Shadows Only" off, when its shadow falls inside the tower's. So from outside no lone ellipse lies on the ground. From inside, under a sun lower than about 12 degrees, the cab's shadow shows on the pond to the north-east.
+- **The cab casts shadows only while the camera is inside it,** or with **Building Shadows** on, when its shadow falls inside the tower's. So from outside no lone ellipse lies on the ground. From inside, under a sun lower than about 12 degrees, the cab's shadow shows on the pond to the north-east.
 - **To look at one thing from close by,** give the stills script a camera with `lat`, `lon` and `heightM` inside the cab. The eye stands at 38.48 m on the ellipsoid; a point's height is that plus its Z less 1.76. `window.__tc3d.camera.set({ fov })` in `prepare` narrows the view.
 
 Medians of patches at 12:00 and 22:00 in late December, the sun 29 degrees high at noon, with night darkening on at its default strength:

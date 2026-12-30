@@ -41,7 +41,6 @@ The app has since given the shaded sides of models more light. Every L\* and C\*
 - **Whips 0.06 m thick come and go at 1 km.** At the default 60 degree view they are a tenth of a pixel wide: with the camera moved 1 m, they show in one still and not in the other. The review keeps them so: thick enough to hold, they would look wrong at 40 m. The antenna frames, 0.06 to 0.10 m thick, do the same, and the second review exempts them too.
 - **The mast of each frame shows from the cab** when the controller looks about 24 degrees or more down to the east or west. The real collar hides it, but the model's is not drawn from inside. The review accepts it: an inner face on the collar would hide the gates as well.
 - **The roof hatches can glint white,** but only from more than 50 degrees above them, by the review's angles. That is the sun in sloped glass, not paint.
-- **Shadows on small parts are ragged at 40 m.** Those of whips and lamps on the radome and the penthouse have stepped edges. That is the app's shadow map, not the mesh.
 
 ### Still open
 

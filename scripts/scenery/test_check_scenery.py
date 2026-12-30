@@ -1464,6 +1464,7 @@ class ModelMaterials(CheckerCase):
             ("clear deeper inside dark", [dark, ("frame", "frame", {}), clear], {0: 1, 1: 2}, nested),
             ("two clear", [dark, clear, clear], {}, twice.format("cab_glass_clear")),
             ("two dark beside a clear", [dark, dark, clear], {}, twice.format("cab_glass")),
+            ("two dark without a clear", [dark, dark], {}, twice.format("cab_glass")),
         ]
         for name, parts, children, error in cases:
             with self.subTest(name):
@@ -1471,11 +1472,6 @@ class ModelMaterials(CheckerCase):
                 folder, result = self.check(data, model_updates={"role": "tower"}, sub=name)
                 lines = [model_line("tower", 10, 30, 20, len(parts), size_bytes=len(data)), f'  ERROR Model "tower": {error}']
                 self.assertLines(result, folder, lines, 1)
-
-    def test_tower_may_have_two_dark_glass_nodes_without_a_clear_one(self):
-        data = glass_glb([("cab_glass", "cab_glass", {}), ("cab_glass", "cab_glass", {})])
-        folder, result = self.check(data, model_updates={"role": "tower"})
-        self.assertLines(result, folder, [model_line("tower", 10, 30, 20, 2, size_bytes=len(data)), "  OK"], 0)
 
     def test_cab_may_be_double_sided_and_see_through(self):
         cases = [("double", {"doubleSided": True}), ("blend", {"alphaMode": "BLEND"})]

@@ -470,7 +470,7 @@ Built. These came first, before any texture: the fabric's sheet runs by share of
 **To look at again, beside the measured checks:**
 
 1. **The four corner drums** in stills 3, 4, 19 and 23: each reads as held between the fabric and its tie. No dark gap shows between fabric and drum, and no tie ends in the air.
-2. **The end caps' necks** in still 20: no pale streak more than 2 L\* lighter than the fabric beside it. The sharp darker patch under each hood in stills 3 and 4 is the hood's own shadow and stays.
+2. **The end caps' necks** in still 20: no pale streak more than 2 L\* lighter than the fabric beside it. No sharp darker patch shows under the hoods either, since the app draws no shadow on a scenery model.
 3. **The pits beside the kerb** in still 3, now shallower: the floor stays dark, L\* 30 at most, and no light band shows through from choice 3.
 4. **The kerb's struts** in stills 14 and 15: none comes through the top of the fabric.
 5. **The glass** in stills 3 and 23: black bands darker than the clear ones, bars at the same pitch on both sides of a corner, none cut in half at a wall's end.

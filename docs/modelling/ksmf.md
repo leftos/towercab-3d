@@ -167,7 +167,7 @@ Finished after its [brief](briefs/ksmf-cab.md) and installed as `cab.glb`, with 
 - **The third was the stair's floor,** which ended 3 cm behind our wall. It ends at a half width of 2.40 now, and rays down the stair still meet it.
 - **Before a hidden face goes, ask which else lies at its height.** The rail of the iron gate lies at the height of the middle desk's foot and went with it, until the rule asked for wood.
 - **A strip over a seam wants the plane and the grain of its neighbour.** Laid slanting from the higher console to the lower, its grain broke and its edge showed as dashes from the eye.
-- **No stray shadow lies on the ground** with "Aircraft Shadows Only" on; with it off the tower casts its own.
+- **No stray shadow lies on the ground** with **Building Shadows** off; with it on the tower casts its own.
 - **Sill, posts, ceiling and the screens' rims hold steady** in two stills 0.02 m apart: no dashes. The surface radar, 1 m under the eye, shows whole.
 
 Medians of patches at 12:00 and 22:00 in late December under a clear sky, night darkening at 0.7 and off:

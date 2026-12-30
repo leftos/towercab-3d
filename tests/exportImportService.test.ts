@@ -13,6 +13,7 @@ import { useViewportStore } from '@/stores/viewportStore'
 import type { AirportViewportConfig, DataSourceType } from '@/types'
 import type { ExportData, SelectiveExportData } from '@/types/exportImport'
 import { DEFAULT_GLOBAL_SETTINGS } from '@/types/settings'
+import { withBuildingShadows } from '@/utils/buildingShadows'
 import { withBuildings3D } from '@/utils/buildings3D'
 import { globalSettingsApi } from '@/utils/tauriApi'
 import oldFixture from './fixtures/settings-export-old-v3.json'
@@ -385,7 +386,8 @@ describe('older files', () => {
     expect(result).toMatchObject({ success: true, message: 'Successfully imported settings and 1 airport(s)' })
     const after = exportableValues()
     const local = OLD_FILE.localSettings
-    const heldLocal = { ...local, cesium: withBuildings3D(local?.cesium) }
+    const graphics = withBuildingShadows(local?.graphics)
+    const heldLocal = { ...local, cesium: withBuildings3D(local?.cesium), graphics }
     for (const [key, value] of Object.entries(before)) {
       const [scope, path] = key.split(':')
       const held = at(scope === 'device' ? heldLocal : OLD_FILE.globalSettings, path)

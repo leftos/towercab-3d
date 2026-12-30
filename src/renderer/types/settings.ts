@@ -155,7 +155,7 @@ export interface QualityValues {
     | 'shadowMapSize'
     | 'shadowMaxDistance'
     | 'shadowSoftness'
-    | 'aircraftShadowsOnly'
+    | 'buildingShadows'
   > & {
     insetGraphics: Pick<
       InsetGraphicsSettings,
@@ -597,7 +597,7 @@ export interface GraphicsSettings {
   enableAircraftSilhouettes: boolean
 
   // Shadows
-  /** Enable terrain and model shadows (default: true) */
+  /** Aircraft and buildings cast shadows on the ground (default: true) */
   enableShadows: boolean
 
   /** Shadow map resolution: 1024, 2048, 4096, or 8192 (default: 2048) */
@@ -612,19 +612,18 @@ export interface GraphicsSettings {
   /** Enable soft shadows vs hard shadows (PCF filtering, default: true) */
   shadowSoftness: boolean
 
-  /** Enable shadow fading at cascade boundaries (can show banding, default: false) */
+  /** Start fading shadows earlier before sunset, over the sun's last 6 degrees instead of 3 (default: false) */
   shadowFadingEnabled: boolean
 
   /** Use normal offset to reduce shadow acne artifacts (default: true) */
   shadowNormalOffset: boolean
 
-  /** Only render shadows from aircraft models, not terrain self-shadowing (default: true) */
-  aircraftShadowsOnly: boolean
+  /** Buildings and airport scenery cast shadows on the ground; when off, only aircraft do (default: true) */
+  buildingShadows: boolean
 
   // Advanced shadow bias settings (for reducing shadow banding)
   /**
-   * Shadow depth bias for terrain (default: 0.0004)
-   * The ground takes no bias while aircraftShadowsOnly is on
+   * Shadow depth bias for models (default: 0.0004)
    * Increase to reduce shadow banding artifacts (try 0.001 or higher)
    */
   shadowDepthBias: number
@@ -2026,7 +2025,7 @@ export const DEFAULT_SETTINGS: Omit<
     shadowSoftness: true,
     shadowFadingEnabled: false,
     shadowNormalOffset: true,
-    aircraftShadowsOnly: true,
+    buildingShadows: true,
     shadowDepthBias: 0.0004,
     shadowPolygonOffsetFactor: 1.1,
     shadowPolygonOffsetUnits: 4.0,

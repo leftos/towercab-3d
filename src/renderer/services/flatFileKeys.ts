@@ -43,7 +43,7 @@ export const FLAT_KEY_PATHS: Readonly<Record<string, readonly string[]>> = {
   shadowSoftness: ['graphics.shadowSoftness'],
   shadowFadingEnabled: ['graphics.shadowFadingEnabled'],
   shadowNormalOffset: ['graphics.shadowNormalOffset'],
-  aircraftShadowsOnly: ['graphics.aircraftShadowsOnly'],
+  aircraftShadowsOnly: ['graphics.buildingShadows'],
   shadowDepthBias: ['graphics.shadowDepthBias'],
   shadowPolygonOffsetFactor: ['graphics.shadowPolygonOffsetFactor'],
   shadowPolygonOffsetUnits: ['graphics.shadowPolygonOffsetUnits'],

@@ -1,4 +1,4 @@
-import type * as Cesium from 'cesium'
+import * as Cesium from 'cesium'
 import { describe, expect, it, vi } from 'vitest'
 import { type CesiumLightingSettings, useCesiumLighting } from '@/hooks/useCesiumLighting'
 import { DEFAULT_SETTINGS } from '@/types/settings'
@@ -77,7 +77,6 @@ function settings(
     shadowSoftness: g.shadowSoftness,
     shadowFadingEnabled: g.shadowFadingEnabled,
     shadowNormalOffset: g.shadowNormalOffset,
-    aircraftShadowsOnly: false,
     shadowDepthBias: g.shadowDepthBias,
     shadowPolygonOffsetFactor: g.shadowPolygonOffsetFactor,
     shadowPolygonOffsetUnits: g.shadowPolygonOffsetUnits,
@@ -139,6 +138,21 @@ describe('useCesiumLighting sun shadows', () => {
   })
 })
 
+describe('useCesiumLighting shadow strength near the horizon', () => {
+  it.each([
+    ['the 3D view', '3d', undefined],
+    ['the top-down view', 'topdown', undefined],
+    ['an inset with shadows', '3d', true],
+  ] as const)('halves the shadows of %s at 1.5 degrees and keeps them whole at 30', (_name, viewMode, insetShadows) => {
+    const { shadowDarkness } = DEFAULT_SETTINGS.graphics
+    const viewer = fakeViewer({ ...DEFAULT_FAKE_SHADOW_MAP })
+    useCesiumLighting(viewer, settings(1.5, viewMode, insetShadows))
+    expect(viewer.shadowMap.darkness).toBe(toCesiumShadowDarkness(shadowDarkness / 2))
+    useCesiumLighting(viewer, settings(30, viewMode, insetShadows))
+    expect(viewer.shadowMap.darkness).toBe(toCesiumShadowDarkness(shadowDarkness))
+  })
+})
+
 /**
  * Height in meters below which a part of an aircraft casts nothing on the ground: the bias CesiumJS's receive
  * shader takes off a terrain pixel's depth (ShadowMapShader.js), over a light volume `lightRangeM` deep.
@@ -153,13 +167,16 @@ describe('useCesiumLighting ground shadow bias', () => {
 
   it.each(['3d', 'topdown'] as const)('keeps the ground shadow of an aircraft 1000 m away (%s)', (viewMode) => {
     const viewer = fakeViewer(cesiumDefault())
-    useCesiumLighting(viewer, { ...settings(16, viewMode), aircraftShadowsOnly: true })
+    useCesiumLighting(viewer, settings(16, viewMode))
     expect(lostShadowHeightM(viewer, 1000, 12_700, 16)).toBeLessThan(1)
   })
 
-  it('keeps the depth bias setting on ground that shadows itself', () => {
+  it.each([0.0004, 0.01])('lets the ground only receive, without a bias, at a depth bias of %d', (shadowDepthBias) => {
     const shadowMap = cesiumDefault()
-    useCesiumLighting(fakeViewer(shadowMap), { ...settings(16), aircraftShadowsOnly: false })
-    expect(shadowMap._terrainBias.depthBias).toBe(DEFAULT_SETTINGS.graphics.shadowDepthBias)
+    const viewer = fakeViewer(shadowMap)
+    useCesiumLighting(viewer, { ...settings(16), shadowDepthBias })
+    expect(viewer.terrainShadows).toBe(Cesium.ShadowMode.RECEIVE_ONLY)
+    expect(shadowMap._terrainBias.depthBias).toBe(0)
+    expect(shadowMap._primitiveBias).toMatchObject({ depthBias: shadowDepthBias / 5 })
   })
 })

@@ -95,7 +95,9 @@ Each view stands alone: settings and weather go back to the start-up state befor
 
 The field of view does carry over: a camera given by its place (`lat`, `lon`, `heightM`) takes no `fov` and keeps that of the view before it, so put a view with the wanted `fov` ahead of it, in the same run.
 
-`--cost` reads what a view costs in graphics time. It is a timing run, so it runs on this PC (`--slot critical --alone --local` with a `--reason`) through `tools/gate.ps1 run`, not the token launcher: the script refuses `--cost` on a builder or with `TC3D_ION_TOKEN` set.
+`weatherStage.set({ camera: null })` releases a held camera but does not move it back. A check that returns to the cab sets the viewport store's position offsets.
+
+`--cost` reads what a view costs in graphics time. It is a timing run that needs this PC, so it runs here (`--slot critical --alone --local` with a `--reason`) through `tools/gate.ps1 run`, not the token launcher: the script refuses `--cost` on a builder or with `TC3D_ION_TOKEN` set.
 
 The token reaches only the script and its dev server, never the browser, git, a log, the report or a picture. Any other child process that the script or the dev server starts takes its environment from `withoutIonToken` (`scripts/dev/childEnv.ts`).
 Source: scripts/dev/stills/shoot.ts; scripts/dev/stills/plan.ts; scripts/dev/stills/session.ts; scripts/dev/stills/page.ts; scripts/dev/childEnv.ts; scripts/dev/gate-with-ion-token.ps1. Seen: documented.
@@ -450,10 +452,12 @@ With three or more insets, read `window.__tc3d.insetTurns()` in the main window 
 
 The page thread's time a frame shows a gain that the 60 fps limit hides. It comes from a trace with the category `disabled-by-default-devtools.timeline` (its `RunTask` events) and a `performance.mark` at each main frame.
 
+A timing run may also hold the Windows gate builder alone: `tools/gate.ps1 run --log <log> --slot critical --alone --os windows --reason "<why>" --timeout <at most 600> -- pnpm exec node .tmp/routed/<name>/<script>`. In a shared slot there the same view read twice as slow.
+
 Record the processor load of other programs with every reading: in a scene of 20 ms a frame, each percent of it added about 0.3 ms. Let the two builds alternate within one run, and take the spread between two readings of the same build as the noise.
 
 Two traps for a script that wraps the app: `scene.render` is already replaced on the instance (`utils/cesiumDebugPatch.ts`), so do not skip a scene that has its own; and a count of shown `Cesium.Model`s includes scenery and cab, so count aircraft among the pooled ones (`skipUpdateWhileHidden`).
-Source: the inset timings in TC3D-498; the before-and-after timing in TC3D-790; `AgentHarness.insetTurns` in src/renderer/types/harness.ts; `InsetTurnsState` in src/renderer/utils/insetTurns.ts. Seen: 2.
+Source: the inset timings in TC3D-498; the before-and-after timing in TC3D-790; the builder timings in TC3D-806; `AgentHarness.insetTurns` in src/renderer/types/harness.ts; `InsetTurnsState` in src/renderer/utils/insetTurns.ts. Seen: 2.
 
 ### Build the hook from a real run's friction list
 <!-- rule: friction-log-per-session -->

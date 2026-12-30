@@ -27,7 +27,9 @@ Each runs as `pwsh -NoProfile -File tools/gate.ps1 run --log <log> --timeout <n>
 
   The one exception: a scratch script that needs this PC's logins or tools (`gh`, a browser sign-in, a local app) goes under `.tmp/<name>/`, outside `.tmp/routed/`, since the builder has none of them. A read-only `gh` probe of a few seconds runs bare, without the gate.
 
-  Profiling and timing runs stay on this PC, never on a builder: `--slot critical --alone --local` with a `--reason`, 5 to 10 minutes at a time (owner). Build before, in a heavy slot, so the critical slot holds measuring alone, and cut the cases until a run fits.
+  A profiling or timing run holds a builder alone in a critical slot when it can run there (owner): `--slot critical --alone --os windows --reason "<why>" --timeout <at most 600> -- pnpm exec node .tmp/routed/<name>/<script>`; gate allows the pattern `pnpm exec node .tmp/routed/*` for it. Only what needs this PC stays on it: `--slot critical --alone --local` with a `--reason`.
+
+  Either way a run takes 5 to 10 minutes. Build before, in a heavy slot, so the critical slot holds measuring alone, and cut the cases until a run fits.
 
   A measuring series that may run on a builder (memory, counts) passes `--os windows` on every call, so that no run falls back to this PC unseen, and starts each run after the one before it has ended.
 

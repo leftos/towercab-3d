@@ -31,10 +31,9 @@ export interface CabParts {
  *
  * @param view - Whether the camera is inside the cab, and whether the cab is drawn from outside
  * @returns The cab inside it, and outside it when drawn from there, through the see-through glass
- *   instead of the dark one. The dark glass stays shown inside, where its back faces are not seen, so
- *   that it goes on casting its shadow.
+ *   instead of the dark one. Inside, neither of the tower's panes is drawn: one looks through the cab's
+ *   own glass, and a shown pane would cast as a solid wall and keep the sun out of the cab.
  */
 export function cabParts({ isInside, fromOutside }: { isInside: boolean; fromOutside: boolean }): CabParts {
-  const isSeenThrough = !isInside && fromOutside
-  return { cab: isInside || fromOutside, darkGlass: !isSeenThrough, clearGlass: isSeenThrough }
+  return { cab: isInside || fromOutside, darkGlass: !isInside && !fromOutside, clearGlass: !isInside && fromOutside }
 }

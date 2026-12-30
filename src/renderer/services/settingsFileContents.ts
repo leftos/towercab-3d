@@ -4,6 +4,7 @@ import { FLAT_KEY_PATHS } from '@/services/flatFileKeys'
 import { isRecord, type Values, valueAt, withValueAt } from '@/services/settingsFileValues'
 import { migrateOldSettings } from '@/stores/settingsStore'
 import type { AirportParts, ExportData, ExportedAirportData, SelectiveExportData } from '@/types/exportImport'
+import { withBuildingShadows } from '@/utils/buildingShadows'
 import { withBuildings3D } from '@/utils/buildings3D'
 
 /** What a settings file holds, whatever its version */
@@ -33,9 +34,14 @@ function flatDeviceValues(settings: Values): Values {
   return given.reduce((values, path) => withValueAt(values, path, valueAt(migrated, path)), refused)
 }
 
-/** The device store's values of a file that holds them in groups, with an older 3D buildings switch as today's setting */
+/** The device store's values of a file that holds them in groups, with older building switches as today's settings */
 function groupedDeviceValues(settings: Values): Values {
-  return isRecord(settings.cesium) ? { ...settings, cesium: withBuildings3D(settings.cesium) } : settings
+  const { cesium, graphics } = settings
+  return {
+    ...settings,
+    ...(isRecord(cesium) && { cesium: withBuildings3D(cesium) }),
+    ...(isRecord(graphics) && { graphics: withBuildingShadows(graphics) }),
+  }
 }
 
 /** The device store's values of a version 1 or 2 file, which held them flat before the settings had groups */

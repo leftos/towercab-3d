@@ -393,8 +393,8 @@ Settings are a drawer at the right edge of the window, with these categories: Ge
 | Building Quality | LOD for 3D buildings | Low/Medium/High |
 | Building Detail | With 3D Buildings at All: Reduced draws distant walls without windows in daylight; nights look the same | Full/Reduced |
 | Time of Day | Real-time or fixed local hour | Real/0-24h |
-| Enable Shadows | Render terrain and aircraft shadows | On/Off |
-| Aircraft Shadows Only | Only aircraft cast shadows, not the terrain | On/Off |
+| Enable Shadows | Aircraft and buildings cast shadows on the ground | On/Off |
+| Building Shadows | Buildings cast shadows on the ground; when off, only aircraft do | On/Off |
 
 ### Weather Tab
 | Setting | Description | Options |

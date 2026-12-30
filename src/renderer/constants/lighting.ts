@@ -15,6 +15,9 @@
  */
 export const SUN_ELEVATION_DAY = 0
 
+/** Degrees above the horizon over which sun shadows fade: whole at this elevation, gone when the sun is down */
+export const SUN_SHADOW_FADE_DEG = 3
+
 /**
  * Civil twilight threshold (-6 degrees)
  * Enough light for outdoor activities without artificial lighting

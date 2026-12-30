@@ -1460,10 +1460,8 @@ def _glass_nesting_errors(model_id, tree, nodes):
 
 
 def _glass_count_errors(model_id, nodes):
-    """The app finds one node of a name; a tower without see-through glass never hides its dark glass."""
+    """The app finds one node of a name, and hides either glass at times: the dark one also from a camera in the cab."""
     names = [node.get("name") for node in nodes]
-    if CLEAR_GLASS not in names:
-        return []
     return [
         f'Model "{model_id}": {names.count(name)} nodes are named "{name}", and the app can hide only one'
         for name in (DARK_GLASS, CLEAR_GLASS)

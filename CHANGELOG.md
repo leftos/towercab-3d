@@ -34,6 +34,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Fog, haze and smoke now each have their own colour, no longer turn nearly black at sunrise, and glow softly toward a low sun.
 - The app runs much smoother, most of all with insets open and while you turn the camera, because undrawn aircraft no longer take up time.
 - With three or more insets open, they now take turns drawing when the main view cannot keep up, which keeps the main view smoother.
+- Buildings now cast shadows on the ground at High and Ultra **Graphics Quality**; the new **Building Shadows** switch replaces **Aircraft Shadows Only**.
+- Shadows now fade out shortly before sunset and fade in after sunrise, instead of going and coming all at once.
 - New installs and **Reset** now draw darker shadows (50%); a **Shadow Darkness** you already have stays as it is.
 - New installs and **Reset** now start with settings that suit the device, with 3D buildings on for computers and iPads; your own settings stay as they are.
 - Edge smoothing, ambient occlusion, HDR and aircraft outlines now take effect at once, without restarting the app.

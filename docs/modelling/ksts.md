@@ -182,7 +182,7 @@ Built by `scripts/scenery/ksts/vine_jet_hangar.py`: 2,996 triangles, 0.19 MB, 11
 
 ### Seen in the app
 
-- **Steps between door leaves do not show from the north or from the front.** They face south, and buildings cast no shadow by default: in the first stills the door could not be told from the wall. A dark line down each leaf's southern edge, leaves at 0.93 and soft shade under the head brought it back from the cab, at 300 m and at 1 km.
+- **Steps between door leaves do not show from the north or from the front.** They face south, and the app draws no shadow on a scenery model: in the first stills the door could not be told from the wall. A dark line down each leaf's southern edge, leaves at 0.93 and soft shade under the head brought it back from the cab, at 300 m and at 1 km.
 - **Ground at the origin:** 35.36 m with terrain flattening on and 34.54 m with it off, as in the brief. No gap shows on any side either way, and nothing pale shows under the door.
 - **The satellite picture's own roof shows as a pale strip** 3 to 5 m wide before the door. It stays.
 - **Half-lit panes scattered over all rows read as a chessboard;** dim whole bays.
@@ -248,7 +248,7 @@ Built by `scripts/scenery/ksts/butler_hangar.py` and installed: 16,752 triangles
 
 ### The light inside
 
-- **The app lights an upward face from the sky even in shadow.** With building shadows on, the floor's middle measures L\* 18, where the brief had worked out 5 or 6. Work such a tone out from one still, not from the factors of upright walls.
+- **The app lights an upward face strongly from the sky.** The floor measures far lighter than the brief's sum for shade. Work such a tone out from one still, not from the factors of upright walls.
 - **The sunny row went down once,** from 0.37 and 0.27 to 0.29 and 0.20 at 6 and 12 m. Floor and north side fell from L\* 31 and 32 to 26.
 - **Deep steel is darker than the lining in every photo; only the first two trusses stand out light.** At the lining's own tone of 0.62 it stood 7 to 8 L\* over the lining from the cab, at 0.37 it was 1 to 2.5 under it, and at 0.29 it is 3 to 5 under it. The eighth truss is as light as the lining, since the east end lights it.
 - **A kerb that slopes away from the sun is no sunny face,** though it looks up. Counted as one it drew a black band along the south wall. The tone now takes the lean to the north off the lean upward.
@@ -287,7 +287,6 @@ The app draws a face through a skin that stands close before it, most of all one
 | End truss; the hall behind it | 38; 24 | at least 8 lighter |
 | Ridge line; the blue beside it | 55 to 58, C\* 26 to 29; 44 to 50, C\* 26 to 30 | 7 to 13 lighter |
 | Floor: middle; 3 m in; edge | 26 to 28; 36; 47 | 14 to 30; edge 42 to 52 |
-| The same floor with building shadows on | 18; 25; 47 | darker |
 | Blue at night, darkening off and on | 20 to 21, C\* 19 to 21; 12, C\* 15 | on: 6 to 12, C\* under 16 |
 | Hall at night, darkening off and on | 14; 5 | dark, nothing glows |
 

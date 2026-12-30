@@ -411,7 +411,7 @@ Built by `scripts/scenery/ksjc/rental_garage.py`: 38,200 triangles, 1.68 MB, 12 
 - **At night, darkening off and on:** gaps L\* 53 and 52 with C\* 34, decks 60 and 59, beside Terminal B's ribbon at 61; screens 37 and 28, lower sheets 31 and 24, the plain band 29 and 24, rails 44 and 32. With darkening off an unlit white wall measures 25 to 30 by itself, so each setting has a target of its own.
 - **A light under 0.08 must be nearly grey.** The screens' first light, (0.10, 0.092, 0.080), turned khaki and measured 34 to 42.
 - **Light the whole front that the apron lamps reach.** Unlit, the band over the screens and the rails turned into dark lines.
-- **Paint what lies under a roof dark.** The app draws no building shadows by default, so covered decks and the strips behind the screens came out as bright as walls in sun.
+- **Paint what lies under a roof dark.** The app draws no shadow on a scenery model, so covered decks and the strips behind the screens came out as bright as walls in sun.
 - **Ask with rays what an opening shows before painting its inside.** From the cab the ramp's openings show mostly the well side of the far inner wall, not the deck. Painted on the deck side alone, they stayed dark at night. The inner wall is `deck_open` on both sides from the second turn down; the top turn stays concrete, or a dark ring stands on the ramp.
 - **A lip that stands over a dark floor needs the floor's paint.** The links end 4 cm over the ramp's deck, and in concrete that end drew a pale crooked line across it.
 - **No old outline shows.** With the model switched off, way/189013556 is not drawn and the bus shelters are.

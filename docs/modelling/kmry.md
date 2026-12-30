@@ -108,7 +108,7 @@ Finished after its [brief](briefs/kmry-cab.md) and installed as `cab.glb`, with 
 - **A level face hidden under a sloped one shows as dashes along their common edge.** DN's desk runs on in white under the consoles, 0.6 mm behind the edge of the slope. `build_room` gives it the wood's paint. Blender's stills showed nothing.
 - **What ran on behind the board showed through the tower's wall from outside.** The sides of the casings ended 4 cm behind that wall and less, and drew upright lines on the salmon at 40 m. They end at the board now, 6 cm behind it. From bearing 20 a few faint ticks stay on that wall, up to 0.25 m long in a view 20 degrees wide and about 0.2 m in one of 60: the desk and one casing end 6 cm behind it, and that is still too near.
 - **The shared `build_chairs` opens a slit at the lower corners of a chair's back:** it takes what of the shell lies under 0.71 m for the seat and rounds it, so it no longer meets the rest. `shell_corners` tells those faces by how far behind the middle they lie, since seat and shell have one paint here. They are kept as DN made them. In the blue chair they had been painted blue with the seat.
-- **No stray shadow lies on the ground** with "Aircraft Shadows Only" on. With it off the tower casts its own.
+- **No stray shadow lies on the ground** with **Building Shadows** off. With it on the tower casts its own.
 - **The sill's bevel and the rim of the lights screen hold steady** in two stills 0.02 m apart: thin lines, no dashes.
 - **The bands on the stair's wall by day are the sun's shadow** through posts and rails; at night the wall is even.
 - **To look at one thing from close by,** a point's `heightM` is 34.87 plus its Z with flattening on.
@@ -562,7 +562,7 @@ Built by `scripts/scenery/kmry/north_hangars.py`, one GLB for each hangar. A has
 
 ### Still open
 
-- **C's leaves carry a soft darkening under the hood,** since building shadows are off by default.
+- **C's leaves carry a soft darkening under the hood,** since the app draws no shadow on a scenery model.
 - **How far apart C's tracks stand** is chosen, 0.35 m, to fit between the hood's edge and the wall.
 - **B's low dark opening** is seen in one film alone, over a fence.
 - **Left out on C and D:** the poles on C's hood and the lamps inside it, the small vent on D's roof, the lamp under its gable, the masts on its low roof, the fences and the brown planting along the office.

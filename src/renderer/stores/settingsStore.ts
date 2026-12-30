@@ -9,6 +9,7 @@ import type {
   ShownQualityLevel,
   WeatherQualityPreset,
 } from '@/types'
+import { checkedBuildingShadows, flatBuildingShadows, withBuildingShadows } from '@/utils/buildingShadows'
 import { isBuildings3D, withBuildings3D } from '@/utils/buildings3D'
 import { defaultSettingsPreset, presetApplied } from '@/utils/devicePreset'
 import { matchQualityLevel, type QualitySettingsGroups, qualityValuesOf, withQualityValues } from '@/utils/qualityLevel'
@@ -166,6 +167,7 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
   [47, dropCameraNearPlane],
   [48, addShowAdvancedSettings],
   [49, migrateBuildings3D],
+  [52, migrateBuildingShadows],
 ]
 
 /**
@@ -409,7 +411,8 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
           if ('cesiumIonToken' in imported && !('cesium' in imported)) {
             const migrated = migrateOldSettings(imported)
             const ui = keepingSceneryAnswers(migrated.ui, get().ui)
-            set(withImportedLevel(get(), { ...migrated, cesium: checkedBuildings3D(migrated.cesium), ui }))
+            const graphics = checkedBuildingShadows(migrated.graphics)
+            set(withImportedLevel(get(), { ...migrated, cesium: checkedBuildings3D(migrated.cesium), graphics, ui }))
             return true
           }
 
@@ -420,7 +423,8 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
             updates.cesium = checkedBuildings3D({ ...DEFAULT_SETTINGS.cesium, ...withBuildings3D(imported.cesium) })
           }
           if (imported.graphics && typeof imported.graphics === 'object') {
-            updates.graphics = { ...DEFAULT_SETTINGS.graphics, ...withoutCameraNearPlane(imported.graphics) }
+            const graphics = withoutCameraNearPlane(withBuildingShadows(imported.graphics))
+            updates.graphics = checkedBuildingShadows({ ...DEFAULT_SETTINGS.graphics, ...graphics })
           }
           if (imported.camera && typeof imported.camera === 'object') {
             updates.camera = { ...DEFAULT_SETTINGS.camera, ...imported.camera }
@@ -499,7 +503,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 51,
+      version: 52,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -691,8 +695,9 @@ function migrateInsetTerrainAndCache(state: any): any {
  */
 // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
 function migrateChosenQualityLevel(state: any): any {
-  // The levels name the 3D buildings as today's setting has them, which this older state gets only at a later step
-  const shown = matchQualityLevel(repairSettings({ ...state, cesium: withBuildings3D(state.cesium) }))
+  // The levels name the 3D buildings and their shadows as today's settings do, which this state gets at later steps
+  const today = stateWithBuildingShadows({ ...state, cesium: withBuildings3D(state.cesium) })
+  const shown = matchQualityLevel(repairSettings(today))
   const chosenQualityLevel = shown === 'custom' ? defaultQualityLevel() : shown
   console.log(`[Settings] Migrating v44 to v45: chosen quality level ${chosenQualityLevel}`)
   return { ...state, chosenQualityLevel }
@@ -748,6 +753,25 @@ function migrateBuildings3D(state: any): any {
   return 'customQuality' in state
     ? { ...migrated, customQuality: keptSetWithBuildings3D(state.customQuality) }
     : migrated
+}
+
+/** A state with its older switch as building shadows: on where it was off or where a quality level then matches */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function stateWithBuildingShadows(state: any): any {
+  if (!('aircraftShadowsOnly' in (state.graphics ?? {}))) return state
+  const { aircraftShadowsOnly, ...graphics } = state.graphics
+  const on = { ...state, graphics: { ...graphics, buildingShadows: true } }
+  if (aircraftShadowsOnly === false || matchQualityLevel(repairSettings(on)) !== 'custom') return on
+  return { ...state, graphics: { ...graphics, buildingShadows: false } }
+}
+
+/** v51 → v52: Aircraft Shadows Only became Building Shadows; the set kept for Custom takes the opposite of its switch */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function migrateBuildingShadows(state: any): any {
+  console.log('[Settings] Migrating v51 to v52: building shadows replace aircraft shadows only')
+  const { customQuality: kept } = state
+  const customQuality = kept && { ...kept, graphics: withBuildingShadows(kept.graphics) }
+  return { ...stateWithBuildingShadows(state), ...(kept && { customQuality }) }
 }
 
 // ============================================================================
@@ -843,7 +867,7 @@ export function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       shadowSoftness: oldSettings.shadowSoftness ?? DEFAULT_SETTINGS.graphics.shadowSoftness,
       shadowFadingEnabled: oldSettings.shadowFadingEnabled ?? DEFAULT_SETTINGS.graphics.shadowFadingEnabled,
       shadowNormalOffset: oldSettings.shadowNormalOffset ?? DEFAULT_SETTINGS.graphics.shadowNormalOffset,
-      aircraftShadowsOnly: oldSettings.aircraftShadowsOnly ?? DEFAULT_SETTINGS.graphics.aircraftShadowsOnly,
+      buildingShadows: flatBuildingShadows(oldSettings.aircraftShadowsOnly),
       shadowDepthBias: oldSettings.shadowDepthBias ?? DEFAULT_SETTINGS.graphics.shadowDepthBias,
       shadowPolygonOffsetFactor:
         oldSettings.shadowPolygonOffsetFactor ?? DEFAULT_SETTINGS.graphics.shadowPolygonOffsetFactor,

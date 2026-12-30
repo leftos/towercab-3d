@@ -1054,8 +1054,8 @@ A level sets **3D Buildings** (Off at Low, All at the others) and turns aircraft
 | **Building Quality** | LOD for 3D buildings | Low |
 | **Building Detail** | With 3D Buildings at All: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
 | **Time of Day** | Real-time or fixed local hour | Real |
-| **Enable Shadows** | Render terrain and aircraft shadows (automatically off at night, while the sun is below the horizon) | On (iPad and phone Off) |
-| **Aircraft Shadows Only** | Only aircraft cast shadows, not the terrain | On |
+| **Enable Shadows** | Aircraft and buildings cast shadows on the ground. They fade out over the sun's last 3 degrees, and there are none below the horizon | On (iPad and phone Off) |
+| **Building Shadows** | Buildings and airport scenery cast shadows on the ground; when off, only aircraft do. Their outer walls take no shadows, and the top-down view shows aircraft shadows only | On (Low and Medium levels Off) |
 
 In the Default column here and on the Weather and Storage & Replay tabs, "iPad" means iPads and other wide touch screens in a browser, and "phone" means phones, Android tablets and low-end touch devices other than iPads.
 
@@ -1162,7 +1162,7 @@ The main view takes 50 to 5000 tiles. Insets take Match Main, 50 tiles or 200 ti
 - Disable 3D buildings if experiencing frame drops
 - Reduce visibility range to show fewer labels
 - Close unused inset viewports
-- Turn on Aircraft Shadows Only for better performance
+- Turn off Building Shadows for better performance
 
 ### Developer Tab
 

@@ -172,7 +172,7 @@ function CesiumViewer({
   const shadowSoftness = useSettingsStore((state) => state.graphics.shadowSoftness)
   const shadowFadingEnabled = useSettingsStore((state) => state.graphics.shadowFadingEnabled)
   const shadowNormalOffset = useSettingsStore((state) => state.graphics.shadowNormalOffset)
-  const aircraftShadowsOnly = useSettingsStore((state) => state.graphics.aircraftShadowsOnly)
+  const buildingShadows = useSettingsStore((state) => state.graphics.buildingShadows)
   const enableAmbientOcclusion = useSettingsStore((state) => state.graphics.enableAmbientOcclusion)
   const enableAircraftSilhouettes = useSettingsStore((state) => state.graphics.enableAircraftSilhouettes)
   const insetGraphics = useSettingsStore((state) => state.graphics.insetGraphics)
@@ -222,6 +222,7 @@ function CesiumViewer({
   const followingCallsign = cameraState?.followingCallsign ?? null
   const followMode = cameraState?.followMode ?? 'tower'
   const viewMode = cameraState?.viewMode ?? '3d'
+  const buildingsCastShadows = buildingShadows && viewMode !== 'topdown'
 
   // VATSIM store for setting reference position
   const setReferencePosition = useVatsimStore((state) => state.setReferencePosition)
@@ -358,7 +359,6 @@ function CesiumViewer({
     shadowSoftness,
     shadowFadingEnabled,
     shadowNormalOffset,
-    aircraftShadowsOnly,
     shadowDepthBias,
     shadowPolygonOffsetFactor,
     shadowPolygonOffsetUnits,
@@ -538,7 +538,7 @@ function CesiumViewer({
     lightingEnabled: enableLighting,
     nightDarkeningEnabled: enableNightDarkening,
     nightDarkeningIntensity,
-    castShadows: !aircraftShadowsOnly,
+    castShadows: buildingsCastShadows,
     // An inset's scenery has no cab, so its tower keeps the dark glass.
     cabFromOutside: !isInset && showCabFromOutside,
     positionedCab: isInset ? null : positionedCab,
@@ -725,8 +725,8 @@ function CesiumViewer({
         tileset.cacheBytes = settings.cacheBytes
         tileset.maximumScreenSpaceError = settings.maxError
 
-        // Disable building shadows when aircraftShadowsOnly is enabled
-        tileset.shadows = aircraftShadowsOnly ? Cesium.ShadowMode.DISABLED : Cesium.ShadowMode.ENABLED
+        // The effect below sets the mode, so that a change of the setting loads no building again
+        tileset.shadows = Cesium.ShadowMode.DISABLED
 
         tileset.customShader = createFacadeShader()
         applyBuildingStyle(tileset)
@@ -752,13 +752,13 @@ function CesiumViewer({
         setBuildingsTileset(null)
       }
     }
-  }, [viewer, isOsmDrawn, buildingQuality, aircraftShadowsOnly])
+  }, [viewer, isOsmDrawn, buildingQuality])
 
-  // Update building shadows when aircraftShadowsOnly changes
+  // Buildings cast shadows on the ground and take none on their walls
   useEffect(() => {
     if (!buildingsTileset) return
-    buildingsTileset.shadows = aircraftShadowsOnly ? Cesium.ShadowMode.DISABLED : Cesium.ShadowMode.ENABLED
-  }, [buildingsTileset, aircraftShadowsOnly])
+    buildingsTileset.shadows = buildingsCastShadows ? Cesium.ShadowMode.CAST_ONLY : Cesium.ShadowMode.DISABLED
+  }, [buildingsTileset, buildingsCastShadows])
 
   useBuildingNightLight(viewer, buildingsTileset, {
     sunElevation,

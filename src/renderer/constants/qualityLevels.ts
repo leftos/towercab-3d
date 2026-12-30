@@ -18,7 +18,7 @@ export const QUALITY_LEVELS: Record<QualityLevel, QualityValues> = {
       shadowMapSize: 1024,
       shadowMaxDistance: 10000,
       shadowSoftness: true,
-      aircraftShadowsOnly: true,
+      buildingShadows: false,
       insetGraphics: {
         msaa: 'match',
         terrain: 'match',
@@ -52,7 +52,7 @@ export const QUALITY_LEVELS: Record<QualityLevel, QualityValues> = {
       shadowMapSize: 1024,
       shadowMaxDistance: 10000,
       shadowSoftness: true,
-      aircraftShadowsOnly: true,
+      buildingShadows: false,
       insetGraphics: {
         msaa: 'low',
         terrain: 'match',
@@ -86,7 +86,7 @@ export const QUALITY_LEVELS: Record<QualityLevel, QualityValues> = {
       shadowMapSize: 2048,
       shadowMaxDistance: 10000,
       shadowSoftness: true,
-      aircraftShadowsOnly: true,
+      buildingShadows: true,
       insetGraphics: {
         msaa: 'low',
         terrain: 'match',
@@ -120,7 +120,7 @@ export const QUALITY_LEVELS: Record<QualityLevel, QualityValues> = {
       shadowMapSize: 4096,
       shadowMaxDistance: 10000,
       shadowSoftness: true,
-      aircraftShadowsOnly: true,
+      buildingShadows: true,
       insetGraphics: {
         msaa: 'medium',
         terrain: 'match',

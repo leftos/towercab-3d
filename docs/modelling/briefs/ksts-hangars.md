@@ -287,7 +287,7 @@ Length u **-25.3 to 25.3** (L). One closed shape: outer skin, inner skin 0.12 m 
 
 ## The light inside
 
-- **The app does not darken the inside by itself.** By default buildings cast no shadow, so by day the sun shines through the roof onto the floor and onto the north side's inner face.
+- **The app does not darken the inside by itself.** A scenery model takes no shadow, so by day the sun lights the floor and the north side's inner face as if there were no roof.
 - So the shade is in the paint, as vertex colour, by the distance **d** from the nearer open end and by which way a face looks:
 
 | d | 0 m | 3 m | 6 m | 12 m and more |
@@ -302,8 +302,7 @@ Length u **-25.3 to 25.3** (L). One closed shape: outer skin, inner skin 0.12 m 
 - **Cut lining, floor and purlins at these distances,** so that the tone can change there. Each truss has the tone of its own place.
 - **Why two rows:** the app gives a sunny face 0.54 of its light and a shaded one about 0.20, and its tone curve crushes what is dark. One tone of 0.30 for all would put the shaded lining at L\* 7 beside a floor at 23. With the table floor and lining measure L\* 22 to 30 deep inside, steel 17 to 19 and the floor 47 at the ends, on a clear noon in December.
 - **The measure:** deep inside, the photo of 15 December 2025 has lining, floor and steel at 0.09 to 0.12 of the light of the ground outside. The drawn apron measures L\* 61, and a tenth of its light is L\* 20.
-- This goes under the look guide's limit of 0.60 for shade in recesses. It is the tone of the paint, as at the leaf steps in KSJC. With building shadows switched on the floor's middle measures L\* 18.
-- Neither light nor a sun patch is painted on the floor.
+- This goes under the look guide's limit of 0.60 for shade in recesses. It is the tone of the paint, as at the leaf steps in KSJC.- Neither light nor a sun patch is painted on the floor.
 
 # Footprint, OSM ids and the manifest
 
@@ -523,7 +522,7 @@ If a count disagrees with the tables above, the tables win: report it and correc
 1. **Ground first, and a gate.** Vine Jet's origin 35.36 with flattening on and 34.54 with it off; Butler's 35.71 with it on, and with it off 35.71 from the cab and 35.89 from above. Each within 0.10. A larger miss is reported before any height is changed.
 2. A camera's `heightM` in a plan for `shoot.ts` is h + 4.94 for Vine Jet and h + 5.29 for Butler, with flattening on.
 3. **Order:** the cab at 60 and 15 degrees at noon, with the sun under 10 degrees, at dusk, and at night with darkening on and off; then 40 m, 300 m, 1 km and 3 km; then straight down with the model off and on.
-4. **Butler by day, twice:** with building shadows off, as by default, and on. Off: inside L\* 14 to 30, no sunlit patch on the lining or the floor's middle. On: darker still inside is right.
+4. **Butler by day, twice:** with **Building Shadows** off and on. Both: inside L\* 14 to 30, no sunlit patch on the lining or the floor's middle, since the model takes no shadow either way.
 5. Daylight shows through Butler's arch from the lane of still B7, and the bars are seen before it. From the cab no line of sight passes both openings.
 6. Sun: the ranges under "Materials". `roof_white` never over 80, low sun included. Cream walls at most 8 L\* over the lightest OSM wall facing the same way; the shaded OSM walls here measure 30 to 34.
 7. **White and blue in one still:** neither is over its range because the other stands beside it. From 1 km the outline comes first, then the blue.

@@ -281,7 +281,7 @@ export function useCesiumViewer(
         newViewer.shadowMap.darkness = toCesiumShadowDarkness(shadowDarkness)
         newViewer.shadowMap.fadingEnabled = shadowFadingEnabled
         newViewer.shadowMap.normalOffset = shadowNormalOffset
-        newViewer.terrainShadows = Cesium.ShadowMode.ENABLED
+        newViewer.terrainShadows = Cesium.ShadowMode.RECEIVE_ONLY
       } else {
         newViewer.terrainShadows = Cesium.ShadowMode.DISABLED
       }

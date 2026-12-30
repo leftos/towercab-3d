@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toCesiumShadowDarkness } from '@/utils/shadowDarkness'
+import { sunShadowStrength, toCesiumShadowDarkness } from '@/utils/shadowDarkness'
 
 describe('toCesiumShadowDarkness', () => {
   it('turns an invisible shadow setting into no Cesium darkening', () => {
@@ -21,5 +21,18 @@ describe('toCesiumShadowDarkness', () => {
 
   it('clamps a setting above 1 to full darkening', () => {
     expect(toCesiumShadowDarkness(1.5)).toBe(0)
+  })
+})
+
+describe('sunShadowStrength', () => {
+  it.each([
+    [null, 1],
+    [10, 1],
+    [3, 1],
+    [1.5, 0.5],
+    [0, 0],
+    [-5, 0],
+  ])('at a sun elevation of %s degrees is %d', (sunElevationDeg, expected) => {
+    expect(sunShadowStrength(sunElevationDeg)).toBe(expected)
   })
 })

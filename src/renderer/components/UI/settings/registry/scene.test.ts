@@ -20,7 +20,7 @@ const BUILDING_SECTION = ['scene.buildings.show', BUILDING_ROWS[0], CAB_OUTSIDE,
 const NIGHT_ROWS = ['scene.light.darkeningIntensity', 'scene.light.aircraftNightVisibility']
 const SHADOW_ROWS = [
   'scene.shadows.darkness',
-  'scene.shadows.aircraftOnly',
+  'scene.shadows.buildings',
   'scene.shadows.soft',
   'scene.shadows.mapSize',
   'scene.shadows.maxDistance',

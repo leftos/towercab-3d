@@ -2,7 +2,7 @@ import * as Cesium from 'cesium'
 import { useEffect } from 'react'
 import { SUN_ELEVATION_DAY } from '@/constants'
 import type { InsetGraphicsSettings, ViewMode } from '@/types'
-import { toCesiumShadowDarkness } from '@/utils/shadowDarkness'
+import { sunShadowStrength, toCesiumShadowDarkness } from '@/utils/shadowDarkness'
 
 export interface CesiumLightingSettings {
   /** Whether this is an inset viewport (disables shadows for performance) */
@@ -23,7 +23,7 @@ export interface CesiumLightingSettings {
   shadowMapSize: number
   /** Maximum distance for shadow rendering (meters) */
   shadowMaxDistance: number
-  /** Shadow darkness (0-1, where 0 is invisible and 1 is black) */
+  /** Shadow darkness (0-1, where 0 is invisible and 1 is black), weakened as the sun nears the horizon */
   shadowDarkness: number
   /** Enable soft shadow edges (PCF filtering) */
   shadowSoftness: boolean
@@ -31,9 +31,7 @@ export interface CesiumLightingSettings {
   shadowFadingEnabled: boolean
   /** Normal offset to prevent shadow acne */
   shadowNormalOffset: boolean
-  /** Only render shadows from aircraft models (terrain won't self-shadow) */
-  aircraftShadowsOnly: boolean
-  /** Shadow depth bias for terrain (reduces banding artifacts) */
+  /** Shadow depth bias for models (reduces banding artifacts) */
   shadowDepthBias: number
   /** Shadow polygon offset factor (slope-based depth offset) */
   shadowPolygonOffsetFactor: number
@@ -50,7 +48,8 @@ export interface CesiumLightingSettings {
  * - Handle inset viewport optimizations (shadows disabled)
  *
  * ## Shadow System
- * Cesium uses cascaded shadow maps for high-quality terrain shadows:
+ * The ground only receives shadows: it casts none and takes no depth bias. Whether buildings cast is the mode of
+ * their own tileset and models, not set here. Cesium draws the shadows with cascaded shadow maps:
  * - **Cascades**: Fixed at 1 or 4 (not configurable via API)
  * - **Map size**: 512-4096px (higher = better quality, more VRAM)
  * - **Max distance**: How far from camera shadows render
@@ -97,7 +96,6 @@ export function useCesiumLighting(viewer: Cesium.Viewer | null, settings: Cesium
     shadowSoftness,
     shadowFadingEnabled,
     shadowNormalOffset,
-    aircraftShadowsOnly,
     shadowDepthBias,
     shadowPolygonOffsetFactor,
     shadowPolygonOffsetUnits,
@@ -106,8 +104,16 @@ export function useCesiumLighting(viewer: Cesium.Viewer | null, settings: Cesium
 
   // Below the horizon Cesium stops drawing the sun shadow map but receivers keep sampling the stale daytime
   // texture, dimming every wall (and its lit windows). Turning the map off there loses nothing real: nothing casts.
-  // Depend on this boolean, not the degrees: the effect below resizes the map and rebuilds every shadow command.
+  // Depend on this boolean, not the degrees: the big effect below resizes the map and rebuilds every shadow command.
   const sunAboveHorizon = sunElevationDeg === null || sunElevationDeg >= SUN_ELEVATION_DAY
+
+  // The strength changes with every sun update near the horizon, so it has an effect of its own: Cesium reads the
+  // darkness each frame, and writing it rebuilds nothing.
+  const shadowStrength = sunShadowStrength(sunElevationDeg)
+  useEffect(() => {
+    if (!viewer || viewer.isDestroyed()) return
+    viewer.shadowMap.darkness = toCesiumShadowDarkness(shadowDarkness * shadowStrength)
+  }, [viewer, shadowDarkness, shadowStrength])
 
   // Update lighting and shadows when settings change
   useEffect(() => {
@@ -119,7 +125,7 @@ export function useCesiumLighting(viewer: Cesium.Viewer | null, settings: Cesium
     // Update lighting
     viewer.scene.globe.enableLighting = enableLighting
 
-    // Update shadows - disabled for insets by default, aircraft-only for topdown, configurable for main 3D viewport
+    // Update shadows - disabled for insets by default; wherever they are drawn, the ground only receives them
     const isTopDown = viewMode === 'topdown'
     const insetShadowsEnabled = isInset && insetGraphics.shadows
     const sunShadowsEnabled = enableShadows && sunAboveHorizon
@@ -127,16 +133,13 @@ export function useCesiumLighting(viewer: Cesium.Viewer | null, settings: Cesium
       viewer.shadows = false
       viewer.terrainShadows = Cesium.ShadowMode.DISABLED
     } else if (isTopDown) {
-      // In top-down view: show aircraft shadows only (terrain receives but doesn't cast)
       viewer.shadows = sunShadowsEnabled
       if (enableShadows) {
         viewer.shadowMap.softShadows = shadowSoftness
         viewer.shadowMap.size = shadowMapSize
         viewer.shadowMap.maximumDistance = shadowMaxDistance
-        viewer.shadowMap.darkness = toCesiumShadowDarkness(shadowDarkness)
         viewer.shadowMap.fadingEnabled = shadowFadingEnabled
         viewer.shadowMap.normalOffset = shadowNormalOffset
-        // RECEIVE_ONLY: terrain receives shadows from aircraft but doesn't self-shadow
         viewer.terrainShadows = Cesium.ShadowMode.RECEIVE_ONLY
         // No ground bias: the ground only receives, and Cesium scales it with distance, cutting far shadows' lower parts
         const shadowMap = viewer.shadowMap as unknown as { dirty: boolean; _terrainBias?: { depthBias: number } }
@@ -154,28 +157,24 @@ export function useCesiumLighting(viewer: Cesium.Viewer | null, settings: Cesium
         viewer.shadowMap.size = shadowMapSize
         // Note: numberOfCascades is not configurable in Cesium API (only 1 or 4 cascades supported internally)
         viewer.shadowMap.maximumDistance = shadowMaxDistance
-        viewer.shadowMap.darkness = toCesiumShadowDarkness(shadowDarkness)
         viewer.shadowMap.fadingEnabled = shadowFadingEnabled
         viewer.shadowMap.normalOffset = shadowNormalOffset
-        // RECEIVE_ONLY: terrain receives shadows from aircraft but doesn't cast shadows on itself
-        viewer.terrainShadows = aircraftShadowsOnly ? Cesium.ShadowMode.RECEIVE_ONLY : Cesium.ShadowMode.ENABLED
+        viewer.terrainShadows = Cesium.ShadowMode.RECEIVE_ONLY
 
         // Configure internal shadow bias settings (undocumented but stable API)
         // These help reduce shadow banding artifacts
         // biome-ignore lint/suspicious/noExplicitAny: undocumented Cesium shadow API
         const shadowMap = viewer.shadowMap as any
 
-        // Update terrain bias (affects terrain self-shadowing)
         if (shadowMap._terrainBias) {
-          // 0 on ground that only receives: Cesium scales the bias with distance, cutting far shadows' lower parts
-          shadowMap._terrainBias.depthBias = aircraftShadowsOnly ? 0 : shadowDepthBias
+          // No ground bias: the ground only receives, and Cesium scales it with distance, cutting far shadows' lower parts
+          shadowMap._terrainBias.depthBias = 0
           shadowMap._terrainBias.polygonOffsetFactor = shadowPolygonOffsetFactor
           shadowMap._terrainBias.polygonOffsetUnits = shadowPolygonOffsetUnits
         }
 
-        // Update primitive bias (affects aircraft model shadows)
+        // Update primitive bias (affects the shadows on aircraft and other models)
         if (shadowMap._primitiveBias) {
-          // Use smaller bias for primitives (models are smaller than terrain)
           shadowMap._primitiveBias.depthBias = shadowDepthBias / 5
           shadowMap._primitiveBias.polygonOffsetFactor = shadowPolygonOffsetFactor
           shadowMap._primitiveBias.polygonOffsetUnits = shadowPolygonOffsetUnits
@@ -200,11 +199,9 @@ export function useCesiumLighting(viewer: Cesium.Viewer | null, settings: Cesium
     enableShadows,
     shadowMapSize,
     shadowMaxDistance,
-    shadowDarkness,
     shadowSoftness,
     shadowFadingEnabled,
     shadowNormalOffset,
-    aircraftShadowsOnly,
     shadowDepthBias,
     shadowPolygonOffsetFactor,
     shadowPolygonOffsetUnits,

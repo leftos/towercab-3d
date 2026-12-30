@@ -55,7 +55,7 @@ export interface UseSceneryModelsOptions {
   nightDarkeningEnabled: boolean
   /** Night darkening intensity setting (0.0-1.0) */
   nightDarkeningIntensity: number
-  /** Whether the models cast and receive shadows, as the OSM buildings do */
+  /** Whether the models cast shadows, as the OSM buildings do; only a tower cab receives them, whatever this says */
   castShadows: boolean
   /** Whether the tower cab is drawn when seen from outside, through the tower's windows */
   cabFromOutside: boolean
@@ -75,6 +75,8 @@ interface SceneryEntry {
   isCab: boolean
   /** Whether the camera was inside this cab in the last frame; false for other models and before the cab can draw */
   isInside: boolean
+  /** Whether this tower has no dark panes to hide and the camera was inside the cab in the last frame */
+  keepsSunOut: boolean
   model: Cesium.Model | null
   ready: boolean
   failed: boolean
@@ -106,15 +108,18 @@ type SceneryModelOptions = Pick<
 >
 
 /**
- * The shadow mode of a model: that of the setting, but a cab always receives shadows, and casts them on
- * itself while the camera is inside it. Every place that sets a mode takes it from here.
+ * The shadow mode of a model: it casts as the setting says and receives none, but a cab always receives shadows, and
+ * casts them on itself while the camera is inside it. A tower whose panes cannot be hidden casts nothing then, or its
+ * windows would keep the sun out of the cab as a solid wall. Every place that sets a mode takes it from here.
  */
 function shadowMode(
-  { isCab, isInside }: Pick<SceneryEntry, 'isCab' | 'isInside'>,
+  { isCab, isInside, keepsSunOut }: Pick<SceneryEntry, 'isCab' | 'isInside' | 'keepsSunOut'>,
   castShadows: boolean,
 ): Cesium.ShadowMode {
-  if (castShadows || isInside) return Cesium.ShadowMode.ENABLED
-  return isCab ? Cesium.ShadowMode.RECEIVE_ONLY : Cesium.ShadowMode.DISABLED
+  if (keepsSunOut) return Cesium.ShadowMode.DISABLED
+  if (isInside) return Cesium.ShadowMode.ENABLED
+  if (isCab) return castShadows ? Cesium.ShadowMode.ENABLED : Cesium.ShadowMode.RECEIVE_ONLY
+  return castShadows ? Cesium.ShadowMode.CAST_ONLY : Cesium.ShadowMode.DISABLED
 }
 
 /** Lights a landed model by the rule of its kind. */
@@ -226,6 +231,12 @@ function setShown(part: Cesium.Model | Cesium.ModelNode | undefined, show: boole
   if (part && part.show !== show) part.show = show
 }
 
+/** Writes the shadow mode of an entry's model where it changes. */
+function setShadows(entry: SceneryEntry, model: Cesium.Model, castShadows: boolean): void {
+  const shadows = shadowMode(entry, castShadows)
+  if (model.shadows !== shadows) model.shadows = shadows
+}
+
 /** What decides, beside the camera, how the cabs are drawn. */
 interface CabView {
   /** Whether every cab is drawn from outside */
@@ -256,19 +267,30 @@ function applyCabs(
     entry.isInside = isInsideCab(camera, bounds)
     glass = cabParts({ isInside: entry.isInside, fromOutside: fromOutside || entry.key === positionedCab })
     setShown(model, glass.cab)
-    const shadows = shadowMode(entry, castShadows)
-    if (model.shadows !== shadows) model.shadows = shadows
+    setShadows(entry, model, castShadows)
   }
   return { glass, bounds }
 }
 
-/** Shows one of the two panes of each ready tower's glass. */
-function applyGlass(towers: readonly SceneryEntry[], { darkGlass, clearGlass }: CabParts): void {
-  for (const { model, ready } of towers) {
+/** What the towers of a group follow in a frame. */
+interface TowerView {
+  glass: CabParts
+  /** Whether the camera is inside the group's cab */
+  isInside: boolean
+  castShadows: boolean
+}
+
+/** Shows the panes of each ready tower's glass that `glass` names, and lets it cast shadows as `shadowMode` says. */
+function applyTowers(towers: readonly SceneryEntry[], { glass, isInside, castShadows }: TowerView): void {
+  for (const entry of towers) {
+    const { model, ready } = entry
     // Cesium throws on the nodes of a model that is not ready.
     if (!model || !ready) continue
-    setShown(model.getNode(DARK_GLASS_NODE), darkGlass)
-    setShown(model.getNode(CLEAR_GLASS_NODE), clearGlass)
+    const darkPanes = model.getNode(DARK_GLASS_NODE)
+    setShown(darkPanes, glass.darkGlass)
+    setShown(model.getNode(CLEAR_GLASS_NODE), glass.clearGlass)
+    entry.keepsSunOut = isInside && !darkPanes
+    setShadows(entry, model, castShadows)
   }
 }
 
@@ -278,7 +300,7 @@ function canSeeInto(towers: readonly SceneryEntry[]): boolean {
 }
 
 /**
- * Applies `cabParts` to the group's ready cab and tower glass in every frame, with the setting that holds
+ * Applies `cabParts` and `shadowMode` to the group's ready cab and towers in every frame, with the settings that hold
  * by then, and gives the viewer that cab's bounds (`setCabBounds`) until the group is removed. It runs
  * before a frame renders, after the camera listeners added before it, so the frame in which the camera
  * enters a cab already draws it. A camera listener added again later runs after this one, and then the
@@ -293,7 +315,7 @@ function watchCabView(context: ModelLoadContext, entries: readonly SceneryEntry[
     const { cabFromOutside, positionedCab, castShadows } = context.latestRef.current
     const view = { fromOutside: cabFromOutside && canSeeInto(towers), positionedCab, castShadows }
     const { glass, bounds } = applyCabs(cabs, camera.positionWC, view)
-    applyGlass(towers, glass)
+    applyTowers(towers, { glass, isInside: cabs.some((cab) => cab.isInside), castShadows })
     setCabBounds(context.viewer, bounds)
   })
   context.removeListeners.push(remove, () => setCabBounds(context.viewer, null))
@@ -305,7 +327,7 @@ function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Ce
   entry.model = model
   const landed: LandedModel = { model, isCab: entry.isCab }
   if (entry.isCab) model.show = false
-  model.shadows = shadowMode(entry, latest.castShadows)
+  setShadows(entry, model, latest.castShadows)
   lightModel(landed, context.viewer.scene, latest.sunElevation, latest)
   const onReady = () => {
     if (!isDrawn(context, entry)) return
@@ -341,6 +363,7 @@ function modelLoadOptions(context: ModelLoadContext, model: LoadedSceneryModel):
     isTower,
     isCab,
     isInside: false,
+    keepsSunOut: false,
     model: null,
     ready: false,
     failed: false,
@@ -520,7 +543,7 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
     }
     for (const entry of drawnRef.current?.entries ?? []) {
       if (!entry.model) continue
-      entry.model.shadows = shadowMode(entry, castShadows)
+      setShadows(entry, entry.model, castShadows)
       requestFrame(viewer)
     }
   }, [viewer, castShadows])

@@ -15,11 +15,16 @@ describe('isInsideCab', () => {
 
 describe('cabParts', () => {
   it.each([
-    [true, false, { cab: true, darkGlass: true, clearGlass: false }],
-    [true, true, { cab: true, darkGlass: true, clearGlass: false }],
     [false, false, { cab: false, darkGlass: true, clearGlass: false }],
     [false, true, { cab: true, darkGlass: false, clearGlass: true }],
   ])('with the camera inside %s and the setting %s', (isInside, fromOutside, parts) => {
     expect(cabParts({ isInside, fromOutside })).toEqual(parts)
+  })
+})
+
+describe('cabParts, the sun through the windows', () => {
+  it.each([true, false])('hides the dark glass from a camera inside the cab, with the setting at %s', (fromOutside) => {
+    // A shown pane casts as a solid wall, so the sun would never come in through the windows.
+    expect(cabParts({ isInside: true, fromOutside })).toEqual({ cab: true, darkGlass: false, clearGlass: false })
   })
 })

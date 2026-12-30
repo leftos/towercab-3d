@@ -597,11 +597,11 @@ describe('useSceneryModels', () => {
     render()
     await flush()
     const shadows = () => added().map((model) => model.shadows)
-    expect(shadows()).toEqual([Cesium.ShadowMode.ENABLED, Cesium.ShadowMode.ENABLED])
+    expect(shadows()).toEqual([Cesium.ShadowMode.CAST_ONLY, Cesium.ShadowMode.CAST_ONLY])
     render({ castShadows: false })
     expect(shadows()).toEqual([Cesium.ShadowMode.DISABLED, Cesium.ShadowMode.DISABLED])
     render({ castShadows: true })
-    expect(shadows()).toEqual([Cesium.ShadowMode.ENABLED, Cesium.ShadowMode.ENABLED])
+    expect(shadows()).toEqual([Cesium.ShadowMode.CAST_ONLY, Cesium.ShadowMode.CAST_ONLY])
     expect(loadSpy).toHaveBeenCalledTimes(2)
   })
 
@@ -979,12 +979,12 @@ describe('useSceneryModels', () => {
     render({ scenery: WITH_CAB, castShadows: false })
     await flush()
     const shadows = () => landed(WITH_CAB).map((model) => model.shadows)
-    const { ENABLED, DISABLED, RECEIVE_ONLY } = Cesium.ShadowMode
+    const { ENABLED, DISABLED, CAST_ONLY, RECEIVE_ONLY } = Cesium.ShadowMode
     const loadedCab = loadSpy.mock.calls.map(([load]) => load).find(({ url }) => url === 'asset:cab.glb')
     expect(loadedCab?.shadows).toBe(RECEIVE_ONLY)
     expect(shadows()).toEqual([DISABLED, DISABLED, RECEIVE_ONLY])
     render({ castShadows: true })
-    expect(shadows()).toEqual([ENABLED, ENABLED, ENABLED])
+    expect(shadows()).toEqual([CAST_ONLY, CAST_ONLY, ENABLED])
     render({ castShadows: false })
     expect(shadows()).toEqual([DISABLED, DISABLED, RECEIVE_ONLY])
   })
@@ -1204,7 +1204,7 @@ describe('useSceneryModels and the glass of the tower', () => {
 
   const OUTSIDE_OFF = { cab: false, dark: true, clear: false }
   const OUTSIDE_ON = { cab: true, dark: false, clear: true }
-  const FROM_INSIDE = { cab: true, dark: true, clear: false }
+  const FROM_INSIDE = { cab: true, dark: false, clear: false }
 
   beforeEach(() => {
     towerNodes = ['cab_glass', 'cab_glass_clear']
@@ -1303,6 +1303,69 @@ describe('useSceneryModels and the glass of the tower', () => {
     await flush()
     expect(() => frameFrom(OUTSIDE)).not.toThrow()
     expect(landed(GLASS)[1].show).toBe(true)
+  })
+
+  const { CAST_ONLY, DISABLED } = Cesium.ShadowMode
+  const towerShadows = () => landed(GLASS)[0].shadows
+
+  it.each([
+    ['with the dark node', true, 'inside', true, CAST_ONLY],
+    ['with the dark node', true, 'outside', true, CAST_ONLY],
+    ['with the dark node', false, 'inside', true, DISABLED],
+    ['with the dark node', false, 'outside', true, DISABLED],
+    ['without it', true, 'inside', false, DISABLED],
+    ['without it', true, 'outside', false, CAST_ONLY],
+    ['without it', false, 'inside', false, DISABLED],
+    ['without it', false, 'outside', false, DISABLED],
+  ] as const)('sets the shadows of a tower %s, the setting at %s and the camera %s', async (_node, castShadows, place, hasNode, mode) => {
+    if (!hasNode) towerNodes = []
+    render({ scenery: GLASS, castShadows })
+    await flush()
+    frameFrom(place === 'inside' ? INSIDE : OUTSIDE)
+    expect(towerShadows()).toBe(mode)
+  })
+
+  it('keeps a tower without the dark node from casting when the setting changes with the camera in the cab', async () => {
+    towerNodes = []
+    render({ scenery: GLASS, castShadows: false })
+    await flush()
+    frameFrom(INSIDE)
+    render({ castShadows: true })
+    expect(towerShadows()).toBe(DISABLED)
+    frameFrom(INSIDE)
+    expect(towerShadows()).toBe(DISABLED)
+    frameFrom(OUTSIDE)
+    expect(towerShadows()).toBe(CAST_ONLY)
+  })
+
+  it('keeps a tower without the dark node from casting when it lands with the camera in the cab', async () => {
+    towerNodes = []
+    const load = holdLoad('tower')
+    render({ scenery: GLASS })
+    await flush()
+    frameFrom(INSIDE)
+    load.land()
+    await flush()
+    frameFrom(INSIDE)
+    expect(towerShadows()).toBe(DISABLED)
+  })
+
+  it('writes the shadow mode of a tower without the dark node only in the frames that change it', async () => {
+    towerNodes = []
+    render({ scenery: GLASS })
+    await flush()
+    const [towerModel] = landed(GLASS)
+    const written: Cesium.ShadowMode[] = []
+    let held = towerModel.shadows
+    Object.defineProperty(towerModel, 'shadows', {
+      get: () => held,
+      set: (mode: Cesium.ShadowMode) => {
+        held = mode
+        written.push(mode)
+      },
+    })
+    for (const place of [OUTSIDE, INSIDE, INSIDE, OUTSIDE, OUTSIDE]) frameFrom(place)
+    expect(written).toEqual([DISABLED, CAST_ONLY])
   })
 
   it('asks a tower for its nodes only once it is ready, and sets the glass on the first frame after', async () => {

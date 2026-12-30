@@ -242,7 +242,7 @@ Judge stills from the running app, not from Blender: its lighting and tone diffe
 
 **Stills to take**, each with OSM buildings in frame: close (40 m), same field (300 m and 1 km), across the field (3 km), and 1 km zoomed to 15°. Take each at noon, with the sun under 10° high, and at full night with night darkening on and off. For a tower, add a full turn from its own cab at noon and at night.
 
-Measure L*, b* and C* as medians over a patch of one surface, never over a whole still. Compare shaded walls with building shadows off (**Aircraft Shadows Only**, on by default), since shadows darken them more.
+Measure L*, b* and C* as medians over a patch of one surface, never over a whole still. A scenery model takes no shadow (only a tower cab does), so **Building Shadows** does not change its walls.
 
 | # | Check | Pass |
 |---|---|---|
