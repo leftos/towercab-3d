@@ -149,6 +149,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - An aircraft drawn with the closest model of another type now has the right length and wingspan.
 - AIG 787s and A380s and several FSLTL light aircraft now show their own livery instead of scrambled paint.
 - Propellers of FSLTL and AIG aircraft are no longer solid black squares or discs.
+- The camera that follows an aircraft no longer shakes when the app drops frames, which showed most behind a climbing departure.
 
 ### Removed
 - The Theme, Cloud Opacity, Default FOV, Camera Speed, Disk Cache Size and Camera Near Plane settings are gone, since none of them changed anything.

@@ -17,8 +17,9 @@ import {
   feetToMeters,
 } from '../utils/cameraGeometry'
 import { type CameraGround, createCameraGround } from '../utils/cameraGround'
-import { lerp, lerpAngle } from '../utils/geoMath'
+import { type OrbitLagState, orbitLag } from '../utils/orbitLag'
 import { fineGroundHeight } from '../utils/terrainCache'
+import { interpolationFrameMs } from './interpolation/interpolationClock'
 import { useCameraInput } from './useCameraInput'
 
 interface CameraControls {
@@ -230,8 +231,7 @@ export function useCesiumCamera(
   // Orbit camera lag state for cinematic effect
   // Tracks smoothed absolute orbit angle (camera's position around the aircraft)
   // and smoothed altitude for vertical lag
-  const smoothedOrbitAngleRef = useRef<number | null>(null)
-  const smoothedAltitudeRef = useRef<number | null>(null)
+  const orbitLagRef = useRef<OrbitLagState | null>(null)
   const lastFollowedCallsignRef = useRef<string | null>(null)
 
   // Ground reads for the camera clamps, holding the last fine height while tiles reload
@@ -560,38 +560,14 @@ export function useCesiumCamera(
 
             // Reset smoothed values when the followed aircraft changes
             if (lastFollowedCallsignRef.current !== state.followingCallsign) {
-              smoothedOrbitAngleRef.current = null
-              smoothedAltitudeRef.current = null
+              orbitLagRef.current = null
               lastFollowedCallsignRef.current = state.followingCallsign
             }
 
-            // Initialize smoothed values on first frame
-            if (smoothedOrbitAngleRef.current === null || Number.isNaN(smoothedOrbitAngleRef.current)) {
-              smoothedOrbitAngleRef.current = targetOrbitAngle
-            }
-            if (smoothedAltitudeRef.current === null || Number.isNaN(smoothedAltitudeRef.current)) {
-              smoothedAltitudeRef.current = altitudeMeters
-            }
-
-            // Calculate smoothing factor from lag setting
-            // lag=0 → 1.0 (instant response)
-            // lag=100 → 0.01 (very slow catch-up, dramatic cinematic effect)
-            const lagNormalized = orbitCameraLag / 100
-            const smoothingFactor = 1.0 - lagNormalized * 0.99
-
-            // Interpolate smoothed orbit angle toward target
-            const smoothedOrbitAngle = lerpAngle(smoothedOrbitAngleRef.current, targetOrbitAngle, smoothingFactor)
-
-            // Interpolate smoothed altitude toward actual altitude
-            const smoothedAltitude = lerp(smoothedAltitudeRef.current, altitudeMeters, smoothingFactor)
-
-            // Update refs for next frame (only if valid)
-            if (!Number.isNaN(smoothedOrbitAngle)) {
-              smoothedOrbitAngleRef.current = smoothedOrbitAngle
-            }
-            if (!Number.isNaN(smoothedAltitude)) {
-              smoothedAltitudeRef.current = smoothedAltitude
-            }
+            const draw = { time: interpolationFrameMs(), angle: targetOrbitAngle, altitude: altitudeMeters }
+            const lagState = orbitLag(orbitLagRef.current, draw, orbitCameraLag)
+            orbitLagRef.current = lagState
+            const { angle: smoothedOrbitAngle, altitude: smoothedAltitude } = lagState
 
             // Calculate effective orbit heading from smoothed absolute angle
             // smoothedOrbitAngle = heading + 180 + orbitHeading

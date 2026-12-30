@@ -125,6 +125,8 @@ A take with `replay` (`{"file": "<path from the repo's root>", "fromSeconds": <0
 
 **`--render` makes the clip itself, frame by frame,** at 30 or 60 frames a second on any machine, however slow. The page gets a clock of its own (`filmClock.ts`: `performance.now`, `Date`, frames, timers, CSS animations), held and stepped once a frame; a frame counts only once terrain, tiles, models and their textures have loaded. The result is an H.264 `<take>.mp4` beside `takes.json`.
 
+`--render` can draw one frame several times at one clock time, until what it shows has loaded, so whatever advances per draw and not by time jumps in the clip.
+
 Network answers, workers, GIFs and videos still run on real time. The size must be even in both directions, and no inset may be open. Before every take the script has CesiumJS work out the light on models anew, since one early render had a darker cab than the others.
 
 Without `--render` the camera and the clock are driven inside the page on each drawn frame, in real time. A magenta slate then comes up before and after each take, `takes.json` holds the marks, and the script records nothing; recording is a separate tool.

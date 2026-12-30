@@ -7,12 +7,14 @@ import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import { isLoneMovingReport } from '@/stores/recordedObservations'
 import type { DrawRange, TimelineInterpolationResult } from '@/types/aircraft-timeline'
 import { noteInterpolationWork } from '@/utils/interpolationWork'
+import { useReplayStore } from '../stores/replayStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useVatsimStore } from '../stores/vatsimStore'
 import { useViewportStore } from '../stores/viewportStore'
 import type { InterpolatedAircraftState } from '../types/vatsim'
 import { calculateDistanceNM } from '../utils/geoMath'
 import { performanceMonitor } from '../utils/performanceMonitor'
+import { noteInterpolationFrame } from './interpolation/interpolationClock'
 import { getAircraftDataSource } from './useAircraftDataSource'
 
 // SINGLETON: Shared animation loop
@@ -180,11 +182,18 @@ function notifyCountChange(): void {
   }
 }
 
+/** The playback speed while a replay is playing, null live or paused */
+function playingSpeed(): number | null {
+  const { isPlaying, playbackMode, playbackSpeed } = useReplayStore.getState()
+  return isPlaying && playbackMode !== 'live' ? playbackSpeed : null
+}
+
 function runInterpolationFrame() {
   performanceMonitor.startTimer('interpolation')
 
   // Get timing and mode info from unified source (handles live vs replay mode)
   const source = getAircraftDataSource()
+  noteInterpolationFrame({ time: source.timestamp, replaySpeed: playingSpeed() })
 
   // Use source timestamp as "now" - for live mode this is Date.now(),
   // for replay mode this is calculated based on segment progress
