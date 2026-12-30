@@ -95,6 +95,12 @@ Each view stands alone: settings and weather go back to the start-up state befor
 
 The field of view does carry over: a camera given by its place (`lat`, `lon`, `heightM`) takes no `fov` and keeps that of the view before it, so put a view with the wanted `fov` ahead of it, in the same run.
 
+The first view of a run can be taken with CesiumJS's default sky light still on the models. When the light on models is what is judged, put a view ahead of the ones that count.
+
+Loading an airport sets the clock back, so a `prepare` script or a driven check sets the time after the airport has loaded.
+
+Edit no file of the tree while a routed run of it is going: wait until the run has ended.
+
 `weatherStage.set({ camera: null })` releases a held camera but does not move it back. A check that returns to the cab sets the viewport store's position offsets.
 
 `--cost` reads what a view costs in graphics time. It is a timing run that needs this PC, so it runs here (`--slot critical --alone --local` with a `--reason`) through `tools/gate.ps1 run`, not the token launcher: the script refuses `--cost` on a builder or with `TC3D_ION_TOKEN` set.
@@ -154,6 +160,8 @@ Source: scripts/dev/stills/shoot.ts; ShaderSource.getCacheKey in @cesium/engine.
 A view's `since` names the first build in `--builds` that has it, and earlier builds do not take it. A `since` that names no listed build refuses the plan.
 
 The output folder is `.tmp/routed/release-stills/`, or `.tmp/routed/release-stills/<label>/` with `--take`, unless `--out` names another. It holds `<view>--<label>.png` per picture, `report.json` and, once joined, `<view>.png`. A run first removes the old report and the selected views' old pictures; a full run also removes each build's `<label>/report.json`.
+
+A view here takes no `prepare`, `wetness` or any other field of `plan.ts` that `compare.ts` does not name (the run refuses it as an unknown field), and it is always drawn in the 3D view. Take such views, and top-down ones, with `shoot.ts`.
 
 Every build is served with its own Vite and this repo's dev API, so each tree needs `pnpm install`. Live traffic and weather are blocked, the page's date comes from the plan, and a build's dev server with no Cesium ion token stops that build.
 
