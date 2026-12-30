@@ -17,7 +17,7 @@ const ITEMS = SCENE_SECTIONS.flatMap((section) => section.items)
 const BUILDING_ROWS = ['scene.buildings.insets', 'scene.buildings.quality', 'scene.buildings.detail']
 const CAB_OUTSIDE = 'scene.buildings.cabOutside'
 const BUILDING_SECTION = ['scene.buildings.show', BUILDING_ROWS[0], CAB_OUTSIDE, ...BUILDING_ROWS.slice(1)]
-const NIGHT_ROWS = ['scene.light.darkeningIntensity', 'scene.light.aircraftNightVisibility']
+const NIGHT_BRIGHTNESS_ROW = 'scene.light.nightBrightness'
 const SHADOW_ROWS = [
   'scene.shadows.darkness',
   'scene.shadows.buildings',
@@ -104,8 +104,7 @@ describe('the Scene page', () => {
           'scene.light.globe',
           'scene.light.groundAtmosphere',
           'scene.light.moon',
-          'scene.light.nightDarkening',
-          ...NIGHT_ROWS,
+          NIGHT_BRIGHTNESS_ROW,
         ],
       ],
       ['Shadows', ['scene.shadows.show', ...SHADOW_ROWS]],
@@ -151,17 +150,12 @@ describe('the rows of the Scene page that depend on another', () => {
       ...BUILDING_SECTION.slice(1),
       'scene.terrain.blendDistance',
       'scene.light.localTime',
-      'scene.light.nightDarkening',
-      ...NIGHT_ROWS,
+      NIGHT_BRIGHTNESS_ROW,
       ...SHADOW_ROWS,
     ])
   })
 
   const insets = (on: boolean) => ({ ...DEFAULT_SETTINGS.graphics.insetGraphics, buildings: on, shadows: on })
-  const night = (lighting: boolean, darkening: boolean): SceneChange => ({
-    cesium: { enableLighting: lighting },
-    graphics: { enableNightDarkening: darkening },
-  })
   const buildings = (buildings3D: Buildings3D, inInsets: boolean): SceneChange => ({
     cesium: { buildings3D },
     graphics: { insetGraphics: insets(inInsets) },
@@ -184,12 +178,8 @@ describe('the rows of the Scene page that depend on another', () => {
     ],
     ['a fixed time', ['scene.light.localTime'], { cesium: { timeMode: 'fixed' } }, null],
     ['the real time', ['scene.light.localTime'], { cesium: { timeMode: 'real' } }, 'Used only with Fixed Time'],
-    ['lighting on', ['scene.light.nightDarkening'], night(true, false), null],
-    ['lighting off', ['scene.light.nightDarkening'], night(false, true), 'Needs Globe Lighting'],
-    ['lighting and darkening on', NIGHT_ROWS, night(true, true), null],
-    ['lighting on and darkening off', NIGHT_ROWS, night(true, false), 'Needs Night-Time Darkening'],
-    ['lighting off and darkening on', NIGHT_ROWS, night(false, true), 'Needs Globe Lighting'],
-    ['lighting and darkening off', NIGHT_ROWS, night(false, false), 'Needs Globe Lighting'],
+    ['lighting on', [NIGHT_BRIGHTNESS_ROW], { cesium: { enableLighting: true } }, null],
+    ['lighting off', [NIGHT_BRIGHTNESS_ROW], { cesium: { enableLighting: false } }, 'Needs Globe Lighting'],
     ['shadows on', SHADOW_ROWS, shadows(true, true), null],
     ['shadows in the main view only', SHADOW_ROWS, shadows(true, false), null],
     ['shadows off', SHADOW_ROWS, shadows(false, false), 'Needs Enable Shadows'],

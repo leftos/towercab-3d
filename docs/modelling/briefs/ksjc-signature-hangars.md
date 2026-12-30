@@ -398,7 +398,7 @@ If a count in 11 disagrees with the tables above, the tables win: report the cou
 | L\* and C\* of each paint in the app | "Worked out for the app's sun" |
 | Swing of the ribs from the cab and at 300 m | At most 3 L\* |
 | Fronts from the cab, stills 0.5 m and 1 m apart | No leaf step or window that crawls |
-| Night: L\* of lamps, terminal glass and walls, darkening on and off | Terminal glass under Terminal B's ribbon |
+| Night: L\* of lamps, terminal glass and walls | Terminal glass under Terminal B's ribbon |
 | Triangles by part, GLB size, build time | Recorded |
 
 ## In the app
@@ -419,7 +419,7 @@ If a count in 11 disagrees with the tables above, the tables win: report the cou
 The origin's two figures are read between the points at u 10 and 87. Read them again: 13.35 within 0.10 with flattening on, and every other point within 0.25 m of the model's h 0. Then `height` stays 0. A larger miss is reported before any height is changed. These points lie on the apron; at the doors the drawn ground is higher, up to 0.42 m over h 0 at hangar 7's far jamb.
 
 20. Trust a load only when two readings some seconds apart agree. On the street side the drawn ground lies 0.3 to 0.7 m over h 0, so feet there are buried a little. That is accepted.
-21. Order: the cab's own view, 60 and 15 degrees, at noon, with the sun under 10 degrees, and at night with darkening on and off. Then 300 m, 1 km and 3 km on bearing 49, 40 m at hangar 8, and straight down with the model off and on. OSM buildings in frame.
+21. Order: the cab's own view, 60 and 15 degrees, at noon, with the sun under 10 degrees, and at night. Then 300 m, 1 km and 3 km on bearing 49, 40 m at hangar 8, and straight down with the model off and on. OSM buildings in frame.
 22. In sun: `band_white`, `plain_white` and `end_pale` at most 8 L\* over the lightest OSM wall facing the same way; `roof_white` never over 80 at any hour, the low sun included; every paint under C\* 8.
 23. None of the seven OSM buildings shows. The satellite picture holds the real roofs, and they lie almost under the model's: the floors cover them before the doors. Report any white strip elsewhere with a still, and add no other plate.
 24. Ground line all round with flattening on and off: no gap, nothing floating.

@@ -300,7 +300,7 @@ These are calibrations. Write the figures into [the KSMF lessons](../ksmf.md). A
 23. In sun: `frame_white` at most 8 L* over the lightest OSM wall facing the same way; `panel` 4 to 12 L* under the frame; deck L* 38 to 52; no level face over L* 80. Change only the base that misses.
 24. Yellow stubs from the cab: C* at most 5 over the photo's, measured in the same way on P-74.
 25. Movement: at 300 m and 1 km, stills 0.5 m and 1 m apart. Panels and stubs do not crawl; the 0.06 m rails may break into pieces from 300 m on. If the holes show as a moving pattern, bring them from 0.90 to 0.95.
-26. Night, darkening on and off: panels darker than the lift towers' glass, that no brighter than Terminal B's front.
+26. Night: panels darker than the lift towers' glass, that no brighter than Terminal B's front.
 27. Ground line all the way round, straight down with the model off and on, and Terminal B's west side with the bridge: no gap, no floating column, no OSM garage showing.
 28. The tower's own view test and Terminal B's tests still pass, since the airport is published as one.
 

@@ -157,7 +157,7 @@ describe('hazeColour', () => {
     const clear = colourAt(0, 0, facing)
     const overcast = colourAt(0, 1, facing)
     expect(Math.max(...overcast) - Math.min(...overcast)).toBeLessThan(0.01)
-    const ratio = groundShare(0, 1) / groundShare(0, 0)
+    const ratio = groundShare(0, 1, 0.16) / groundShare(0, 0, 0.16)
     expect(ratio).toBeLessThan(1)
     expect(luminance(overcast) / luminance(clear)).toBeCloseTo(ratio, 2)
   })

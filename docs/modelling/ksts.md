@@ -44,7 +44,7 @@ Built by `scripts/scenery/ksts/tower.py`: 6,900 triangles, 0.6 MB, 11 materials,
 - **The colours came out as worked out.** Facing the noon sun the walls measure L\* 71 to 73, 0 to 1 over the lightest OSM wall that faces the same way, and the blue band 42 and C\* 15. In low sun they measure 73 and 48. In shade the wall is at 34 to 38 and the band at 21.
 - **At noon in winter the airfield face lies in raking sun.** Its wall measures L\* 56 and its band 26, under the 38 the brief expects of a sunny band. The faces turned to the sun meet the range, so the paint stays.
 - **The beacon follows the light the same way:** L\* 44 and C\* 18 in sun, 28 and 15 in raking sun.
-- **At night the walls measure L\* 13 with night darkening on and 31 with it off,** the cab 9 to 12 and the blue band 7. The band keeps C\* 10. Both lamps show red at 1 km from four sides.
+- **At night** the blue band keeps C\* 10, and both lamps show red at 1 km from four sides.
 - **Glass seen at a slant turns pale.** From bearing 172 the panes of the airfield side mirror the sky, as the photo of July 2025 shows on the same kind of face.
 - **An air conditioner shows by its dark front, not by its case.** Case and pale light have nearly one tone. With the front at 0.25 of the case's light it stands 21 to 25 L\* under the pane beside it, and it is seen from 300 m.
 - **Grey fittings are the pale paint, shaded.** Louvres, duct and fan at 0.70 of its light stand 10 to 16 L\* under the wall beside them, in sun and in shade. The cooler at 0.35 stands 21 under it. In `dark_gap` a louvre stood 43 under a sunlit wall and read as a hole.
@@ -122,7 +122,7 @@ Built by `scripts/scenery/ksts/terminal.py`: 4,874 triangles, 0.36 MB, 12 materi
 | Glass, gable; north hall's shaded east row; its airfield row | 18; 10 to 14; 20 | 12 to 35, the east row from 10 |
 
 - **Three paints were changed once after stills:** `roof_dark` to `#848584`, since the sky made it too blue, `wall_plain` to `#B3AB9C`, which was too warm at night, and `slat_brown`'s reflection to 0.5.
-- **At night with darkening on:** white roofs L\* 17, plain walls 8 to 10 with C\* 6 to 7, ribbed walls 9 with C\* 7.6, skylight 28, unlit panes 2. Lit panes measure 53 to 60 from the cab and the apron and the pavilion 67; lit OSM windows reach 84 to 90.
+- **At night** lit panes measure 53 to 60 from the cab and the apron and the pavilion 67; lit OSM windows reach 84 to 90.
 
 ### Still open
 
@@ -207,7 +207,7 @@ Built by `scripts/scenery/ksts/vine_jet_hangar.py`: 2,996 triangles, 0.19 MB, 11
 - **The darkening at the ground takes a low front with it.** A front 0.3 m high at tone 0.45 measured 22 from 300 m, at 0.55 it measures 25.
 - **Lines on a small roof can be strips of the roof itself:** 24 lines cost 288 triangles, no image and no relief. They read from the cab and make no dots at 1 km. At a flat angle, from 300 m or from beside the shed, they melt into a faint fine grain.
 - **In low sun the front stands 7 L\* over the lightest OSM wall that faces the same way.** No roof passes L\* 72.
-- **At night the cream walls measure L\* 27 with night darkening off and 13 with it on,** C\* 5.4 to 5.8, the leaves 5.9 to 6.0; the roof 38 and 17, the grey band 10 and 4. Lit panes measure 58 at most, those of the nearest OSM building 64 to 92.
+- **At night** lit panes measure 58 at most, those of the nearest OSM building 64 to 92.
 - **Dusk is short.** At the end of December the glass glows at 17:00 already, under a black sky.
 
 ### Still open
@@ -287,8 +287,6 @@ The app draws a face through a skin that stands close before it, most of all one
 | End truss; the hall behind it | 38; 24 | at least 8 lighter |
 | Ridge line; the blue beside it | 55 to 58, C\* 26 to 29; 44 to 50, C\* 26 to 30 | 7 to 13 lighter |
 | Floor: middle; 3 m in; edge | 26 to 28; 36; 47 | 14 to 30; edge 42 to 52 |
-| Blue at night, darkening off and on | 20 to 21, C\* 19 to 21; 12, C\* 15 | on: 6 to 12, C\* under 16 |
-| Hall at night, darkening off and on | 14; 5 | dark, nothing glows |
 
 - **The sunny flank is as light as in the photo,** L\* 55 and C\* 31 against 55 and 32. The brief had asked for less, 40 to 50; darker paint would have dimmed the shaded flank, which is the side the controller sees.
 

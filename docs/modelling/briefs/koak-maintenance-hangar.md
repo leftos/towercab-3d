@@ -468,7 +468,7 @@ Each stage is judged on its stills before the next begins.
 | Office front | 37.717244, -122.208718 | 0.2 |
 | Annex, north-west end | 37.718391, -122.210000 | 0.5 |
 
-2. Order: the cab's own view at the manifest's eye, 60 and 15 degrees, at noon, with the sun under 10 degrees, and at night with darkening on and off. Then across the field at 3 km, then 1 km, 300 m and 40 m on bearing 318. Then straight down with the model off and on. OSM buildings in frame where there are any.
+2. Order: the cab's own view at the manifest's eye, 60 and 15 degrees, at noon, with the sun under 10 degrees, and at night. Then across the field at 3 km, then 1 km, 300 m and 40 m on bearing 318. Then straight down with the model off and on. OSM buildings in frame where there are any.
 3. In sun: `wall_white` and `plain_white` at most 8 L\* over the lightest OSM wall facing the same way; `roof_white` L\* 60 to 78, no level surface over 80 at any hour; `skirt_blue` C\* at most 12; canopy C\* at most 23.
 4. **Trusses:** at 1 km and 300 m, stills 0.5 m and 1 m apart. No crawling, no bar that breaks into dashes at 300 m.
 5. No line or dash through the gables, the eaves or the core's north wall at 300 m and 1 km.

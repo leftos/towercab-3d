@@ -12,6 +12,8 @@ export interface OutsideLight {
   sunHeight: number | null
   /** The part of the sky the clouds cover, 0 to 1. */
   cloudCover: number
+  /** The ground's share that stays when there is no light at all, 0 to 1. */
+  nightFloor: number
 }
 
 export type LinearRgb = readonly [number, number, number]
@@ -55,9 +57,6 @@ export const CLOUD_POWER = 3.4
 
 /** Light in lux from which the ground looks fully lit. */
 const FULL_DAY_LUX = 15000
-
-/** The share that stays when there is no light at all. */
-const SHARE_FLOOR = 0.16
 
 /** The sun's part of the light on flat ground. */
 const SUN_SHARE: Curve = [
@@ -171,14 +170,26 @@ export function lightOutside(height: number, cloudCover: number): number {
 }
 
 /**
- * The ground's share of its light of day: the fourth root of the light outside, as the eye adapts, over a floor.
+ * How much daylight there is, for what looks one way by day and another by night: the fourth root of the light outside,
+ * as the eye adapts.
+ *
+ * @param light - The sun's height and the cloud cover of the light outside
+ * @returns 0 without any light, 1 by day
+ */
+export function lightLevel({ sunHeight, cloudCover }: Pick<OutsideLight, 'sunHeight' | 'cloudCover'>): number {
+  return sunHeight === null ? 1 : Math.min(1, (lightOutside(sunHeight, cloudCover) / FULL_DAY_LUX) ** 0.25)
+}
+
+/**
+ * The ground's share of its light of day: the level of the light outside, over a floor.
  *
  * @param height - The sun's height in degrees
  * @param cloudCover - The part of the sky the clouds cover, 0 to 1
+ * @param nightFloor - The share that stays when there is no light at all, 0 to 1
  * @returns Share of linear light, from the night floor to 1
  */
-export function groundShare(height: number, cloudCover: number): number {
-  return SHARE_FLOOR + (1 - SHARE_FLOOR) * Math.min(1, (lightOutside(height, cloudCover) / FULL_DAY_LUX) ** 0.25)
+export function groundShare(height: number, cloudCover: number, nightFloor: number): number {
+  return nightFloor + (1 - nightFloor) * lightLevel({ sunHeight: height, cloudCover })
 }
 
 /**
@@ -187,18 +198,8 @@ export function groundShare(height: number, cloudCover: number): number {
  * @param light - The light outside
  * @returns Share of linear light, 1 for the light of day
  */
-export function groundShareIn({ sunHeight, cloudCover }: OutsideLight): number {
-  return sunHeight === null ? 1 : groundShare(sunHeight, cloudCover)
-}
-
-/**
- * How much daylight there is, for what looks one way by day and another by night.
- *
- * @param light - The light outside
- * @returns 0 without any light, 1 by day
- */
-export function lightLevel(light: OutsideLight): number {
-  return (groundShareIn(light) - SHARE_FLOOR) / (1 - SHARE_FLOOR)
+export function groundShareIn({ sunHeight, cloudCover, nightFloor }: OutsideLight): number {
+  return sunHeight === null ? 1 : groundShare(sunHeight, cloudCover, nightFloor)
 }
 
 /**
@@ -273,11 +274,14 @@ export function undoHdrFactor(factor: number): number {
  *
  * @param height - The sun's height in degrees
  * @param cloudCover - The part of the sky the clouds cover, 0 to 1
- * @returns Share of linear light, from the cab's night level to 1
+ * @param nightFloor - The ground's share that stays when there is no light at all, 0 to 1
+ * @returns Share of linear light, ending at the cab's own night level whatever the floor, to 1 by day
  */
-export function cabShare(height: number, cloudCover: number): number {
+export function cabShare(height: number, cloudCover: number, nightFloor: number): number {
   const night = Math.min(1, Math.max(0, (CAB_NIGHT_START - height) / (CAB_NIGHT_START - NIGHT_HEIGHT)))
-  return lerp(groundShare(height, cloudCover) ** CAB_POWER, CAB_NIGHT_SHARE, night)
+  // Under a low floor the ground's power alone falls below the cab's night level before the night has come.
+  const evening = Math.max(CAB_NIGHT_SHARE, groundShare(height, cloudCover, nightFloor) ** CAB_POWER)
+  return lerp(evening, CAB_NIGHT_SHARE, night)
 }
 
 /**
@@ -336,17 +340,17 @@ function flatSun(height: number): number {
  * part, and the ambient light makes up the rest.
  *
  * @param light - The light outside
- * @param shareAt - The layer's share by the sun's height and the cloud cover: `groundShare` or `cabShare`
+ * @param shareAt - The layer's share by the sun's height, the cloud cover and the floor: `groundShare` or `cabShare`
  * @param ambientRatio - The layer's ambient light over its direct light, on a flat surface with the sun at 30 degrees
  * @returns The factors, all 1 in the light of day
  */
 export function lightFactors(
-  { sunHeight, cloudCover }: OutsideLight,
-  shareAt: (height: number, cloudCover: number) => number,
+  { sunHeight, cloudCover, nightFloor }: OutsideLight,
+  shareAt: (height: number, cloudCover: number, nightFloor: number) => number,
   ambientRatio: number,
 ): LightFactors {
   if (sunHeight === null) return { direct: 1, ambient: 1, tint: WHITE }
-  const share = lerp(shareAt(sunHeight, cloudCover), 1, TONE_MAPPING_LOSS)
+  const share = lerp(shareAt(sunHeight, cloudCover, nightFloor), 1, TONE_MAPPING_LOSS)
   const direct = (share * sunShare(sunHeight, cloudCover)) / FULL_SUN_SHARE
   const ambient = share + (share - direct * flatSun(sunHeight)) / ambientRatio
   return { direct, ambient, tint: groundTint(sunHeight) }

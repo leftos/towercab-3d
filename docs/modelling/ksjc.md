@@ -38,7 +38,6 @@ Built by `scripts/scenery/ksjc/tower.py`: 3,200 triangles, 0.3 MB, 12 materials,
 - **White paint comes out lighter than the look guide's factor of 0.58 says.** The brief's `#E4E5E3` was worked out as L\* 70 in sun and measured 74 to 80, about 10 over the OSM walls. `#D3D4D2` measures 68 to 74.
 - **The south strip followed the white.** `#A6958B` measured L\* 49 to 54 in sun and `#9C8C82` measures 45 to 51, against a limit of 52.
 - **Dark paint did as worked out.** In noon sun the fascia measures L\* 25 and the band 25 to 29. Seen at a slant from the airfield, on bearing 110, the same fascia reaches 33. Facing a low sun squarely, the fascia reaches 31 and the band 34 to 35.
-- **The shaft's night value holds with night darkening on only.** It measures L\* 12 to 13 with it and 31 without, against a limit of 17. The [KOAK brief](briefs/koak-tower-and-run-up-enclosure.md) leaves the same difference to the app's light.
 - **Brick needs little red.** `#6E5F5D` measures C\* 6 in sun and in shade, but at L\* 7 in shade it reads as dark maroon.
 
 ### Images
@@ -143,17 +142,17 @@ Finished and installed after its [brief](briefs/ksjc-cab.md): 69,141 triangles, 
 - **To put the camera into San Jose's cab:** the eye stands at 8.41 m on the ellipsoid with flattening on, 8.96 m without. A point's height is that plus its Z less 1.76.
 - **A probe in a stills plan must not throw.** One error in `prepare` fails the run, and a failed run on the builder brings no picture back. Some models have no place on the globe, so test a place before reading it.
 
-Medians of patches at 12:00 and 22:00 in late December, at night with darkening on at its default strength and with it off:
+Medians of patches at 12:00 in late December:
 
-| Surface | Noon, L\* | Asked | Night, L\* | Asked | Night, darkening off |
-|---|---|---|---|---|---|
-| Desk tops | 45 to 46 on bearings 340 and 80, 49 by the kitchen, 50 on the supervisor's desk | 34 to 50 | 7.4 to 8.5 | 5 to 14 | 11 |
-| Consoles, trough, sill | 27 in the trough, 30 to 39 on the fronts, 41 on one in the sun; sill 38, and 44 on bearing 184 | 24 to 45 | 3.8 to 6.0, trough 2.9 | 2.5 to 12 | 5.3 to 9.0, trough 3.8 |
-| Carpet | 13 to 15 | 12 to 26 | 2.9 | 2 to 8 | 3.8 |
-| Stair walls | 62 to 63, top of the parapet 72 | 55 to 75 | 17, top of the parapet 21 | 8 to 20 | not taken |
-| Ceiling | 17 | 8 to 22 | 2.0 | 2 to 8 | not taken |
-| Lightest part of a screen | 67 to 68 | 60 to 70 | 66 | 60 to 70 | not taken |
-| Cupboards and shelves | 42 to 43 in shadow, 47 to 56 in the sun | 32 to 58 | 7.4 to 8.5 | 5 to 14 | 12 |
+| Surface | Noon, L\* | Asked |
+|---|---|---|
+| Desk tops | 45 to 46 on bearings 340 and 80, 49 by the kitchen, 50 on the supervisor's desk | 34 to 50 |
+| Consoles, trough, sill | 27 in the trough, 30 to 39 on the fronts, 41 on one in the sun; sill 38, and 44 on bearing 184 | 24 to 45 |
+| Carpet | 13 to 15 | 12 to 26 |
+| Stair walls | 62 to 63, top of the parapet 72 | 55 to 75 |
+| Ceiling | 17 | 8 to 22 |
+| Lightest part of a screen | 67 to 68 | 60 to 70 |
+| Cupboards and shelves | 42 to 43 in shadow, 47 to 56 in the sun | 32 to 58 |
 
 - **Fronts, trough and sill spread wider than Oakland's,** and their range is wider for it, 24 to 45 and 2.5 to 12. No paint narrows them: a lighter one for the night takes more fronts up by day. `SILL_PAINT` at `#525558` brought the sunlit sill only to 42 and the night to 4.2.
 - **A door joint drawn in dashes is half hidden.** One lay behind the slanting panel that starts at its edge, one in the same plane as the wall behind the doors. Rays from the eye, a fifth of a millimetre apart, told which face is met; a strip 1 mm before that face drew both whole.
@@ -196,7 +195,6 @@ Built by `scripts/scenery/ksjc/terminal_b.py`: 30,100 triangles, 1.2 MB, 12 mate
 - **An even glow of low light must be nearly grey.** The skylights' (0.080, 0.067, 0.051) came out khaki at night, C\* 8. (0.072, 0.068, 0.062) measures C\* 4 at the same L\* 26.
 - **Low sun turns strongly reflecting glass white.** With a reflection of 5.5 the ribbon mirrored the sky at L\* 79 to 87 in the north and 49 in the south. With 2.3, as built, it measures 53 to 59 and 30. At noon it then falls from L\* 28 to 14.9, 0.1 under the brief's lower limit.
 - **Ribs finer than two pixels draw false stripes.** At 850 m those of the interim walls lie 1.9 pixels apart. At a depth factor of 0.025 in `draw_panels` they swing 5 to 6 L\*, at 0.010 2.3 to 2.8 from the cab, and at 0.009, as built, 2.1 to 2.4 there and 1.6 to 1.8 at 300 m.
-- **The night limits hold with night darkening on only.** White roofs measure L\* 17 with it and 38 without, glazed bays 26 and 32.
 - **A white line on the ground runs along the front wall.** It is in the satellite picture and lies outside the low roof's edge. A dark strip under the overhang did not cover it and read as a plinth, so it was taken out.
 - **Match a map outline by its coordinates, never by eye in a slanted view.** The slabs that line up with the entrance canopies from the street are way/366017866 to 366017868, the bus shelters on the traffic island 20 m beyond them. They stay.
 - **Read the ground before trusting a load.** The origin read 14.07 m in all loads with terrain flattening on but one, taken 4 s after the start and before the tiles were there, and 13.56 m with it off.
@@ -246,7 +244,6 @@ Built by `scripts/scenery/ksjc/signature_hangars.py`: 13,600 triangles, 0.61 MB,
 - **Weaken a relief for the zoomed view.** At the brief's strength of 0.25 the ribs swung by up to 9 L\* from the cab at a 15 degree field of view. At 0.08 they swing by 2.7 at most there and 0.4 at 300 m. At 60 degrees they were flat at either strength.
 - **A dark line thinner than a pixel breaks into dashes; a wider, paler one holds.** The roof's line, 0.12 m of `dark_gap`, and the line between the middle leaves, 0.08 m of it, both broke up. Built 0.40 m wide at 0.80 of the roof's paint and 0.16 m at 0.60 of the leaves', they stay whole from the cab.
 - **The paints come out 1 to 3 L\* under the brief's range where the sun stands 45 degrees or more off the wall:** band 66, leaves 68, end walls 56 to 63. Roofs measure 68 to 71, the front round the doors 43, the street wall 48. Leaves stand 6 L\* over the lightest OSM wall that faces the same way.
-- **At night the walls hold with night darkening on:** band, leaves and roofs L\* 12 to 16, end walls 12 with C\* 4, the front round the doors 5. The terminal's glass measures 54 to 56, Terminal B's ribbon 55 to 61.
 - **Read the drawn ground where the part stands, not on the apron before it.** At the doors it lies up to 0.26 m over the zero, and at hangar 7 it climbs from 0.14 m at the near jamb to 0.39 to 0.42 m at the far one. Hangar 7's floor therefore lies at 0.50 m, falling to 0.45; at the others' 0.30 its far half was buried and the white strip still showed. `viewer.scene.globe.getHeight` in a still's `prepare` step reads it.
 - **With flattening off hangar 7's floor shows a front face of about 0.7 m.** It measures L\* 16 beside asphalt of 17 and reads as a dark door foot.
 - **A floor in the shade of a recess is not shaded in the app,** since a building throws no shadow on itself. `roof_white` at vertex tone 0.18 measured L\* 33 to 36 in June sun, and 0.10 measures 25 to 30. At noon it stays under the leaves.
@@ -327,7 +324,7 @@ Built by `scripts/scenery/ksjc/terminal_a.py`: 17,700 triangles, 0.9 MB, 12 mate
 - **At the joint both terminals measure the same,** L\* 63.9 in sun, 33.0 in shade and 11.8 at night.
 - **Glass that leans out reads darkest.** The front hall's lower pane measures L\* 12 to 13 at noon, even with a paler foot; the brief allows it.
 - **Seen along the wall, glass turns white unless its `specularFactor` is low.** The colour of the reflection does not help: the app raises every pane to 0.85 at a grazing view. A factor of 0.3 with a colour of 7.667 keeps 2.3 head-on. The front hall's north-west cut fell from L\* 58 to 34 from the cab at noon and from 52 to 38 in low sun, the pier's back window from 65 to 33, the far end of the street bulge from 51 to 36. Glass seen squarely moved by 2 at most.
-- **Floodlit walls measure L\* 29 at the top and 26 at the foot** with night darkening on, where a light of 0.07 at the foot gave 20. The glass wall measures 69, its weaker bays 57, lit map windows up to 88.
+- **At night the glass wall measures** L\* 69, its weaker bays 57, lit map windows up to 88.
 - **At 3 km on bearing 229 the brief's eye, e 22, lies under the drawn terrain.** From e 60 hangar 8 hides the pier's south end and part of the front hall. From e 90 the three pieces can be told apart.
 - **Nothing crawls.** In stills 0.5 and 1 m apart from the cab at 15 degrees the stripes and bars stay whole, judged by eye.
 - **Dusk is short in the app.** At 16.9 hours in late December the ground is speckled yellow, and at 17.05 the sky is black.
@@ -408,7 +405,6 @@ Built by `scripts/scenery/ksjc/rental_garage.py`: 38,200 triangles, 1.68 MB, 12 
 - **Do not run one wall behind another of the same paint.** The ramp's outer wall ran on 3 cm behind the closed stretch, and its foot drew two rows of dashes on it at night. It now ends just inside, and a few faint dots are left.
 - **The bays read as deep** once they are dark. They were not deepened.
 - **The joints of the plain band stay.** They can just be seen at 300 m and a field of view of 15 degrees, and not at all from the cab. In stills 0.5 and 1 m apart nothing crawls: ribs, braces, joints and rim keep their place, judged by eye.
-- **At night, darkening off and on:** gaps L\* 53 and 52 with C\* 34, decks 60 and 59, beside Terminal B's ribbon at 61; screens 37 and 28, lower sheets 31 and 24, the plain band 29 and 24, rails 44 and 32. With darkening off an unlit white wall measures 25 to 30 by itself, so each setting has a target of its own.
 - **A light under 0.08 must be nearly grey.** The screens' first light, (0.10, 0.092, 0.080), turned khaki and measured 34 to 42.
 - **Light the whole front that the apron lamps reach.** Unlit, the band over the screens and the rails turned into dark lines.
 - **Paint what lies under a roof dark.** The app draws no shadow on a scenery model, so covered decks and the strips behind the screens came out as bright as walls in sun.

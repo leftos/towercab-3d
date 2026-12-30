@@ -1,4 +1,5 @@
 import * as Cesium from 'cesium'
+import { NIGHT_BRIGHTNESS } from '@/constants/lighting'
 import { lerp } from '@/utils/geoMath'
 import { createHazeLight, type HazeLight, hazeColour, writeHazeLight } from '@/utils/haze'
 import { LUMINANCE } from '@/utils/hazeStage.glsl'
@@ -73,9 +74,10 @@ function writeFogColour(
   result.z = encode((decode(tint[2]) * now.z) / day.z)
 }
 
-/** The share of its light under a clear sky that the ground keeps under a cover */
+/** The share of its light under a clear sky that the sky keeps under a cover, whatever the Night Brightness setting */
 function coverShare(sunDeg: number, cloudCover: number): number {
-  return groundShare(sunDeg, cloudCover) / groundShare(sunDeg, 0)
+  const floor = NIGHT_BRIGHTNESS.default
+  return groundShare(sunDeg, cloudCover, floor) / groundShare(sunDeg, 0, floor)
 }
 
 /** How much daylight a clear sky gives, 0 to 1, with a sun above a day's counted as that */

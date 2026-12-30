@@ -288,17 +288,15 @@ Twelve, the guide's limit. All opaque, single-sided, metallic 0. Reflection is `
 
 Emissive means lit after dusk; values are linear. Sources: [night film of May 2025](https://www.youtube.com/watch?v=Lp67Ag3VSes), seconds 140 to 156; a [dusk film](https://www.youtube.com/watch?v=j_pMzvOY3X0) put online in April 2021, seconds 400 to 430, which shows the same violet-blue in three gaps. So two films four years apart agree.
 
-The app comes with night darkening off, so that column is judged first.
-
-| Part | Level | L\* with darkening off | L\* with it on |
-|---|---|---|---|
-| Gap panels | (0.25, 0.225, 0.50) at the openings, 0.35 of it at the bands, soft over 0.6 m: five steps, one a storey, foot to top; hue of `#7E77B5`, C\* 30 to 40 | 50 to 55 | 50 to 55 |
-| Screens, upper | (0.066, 0.062, 0.057) | 34 to 40 | 25 to 31 |
-| Screens, lower | the same | 28 to 34 | 21 to 27 |
-| Rails, tubes, braces | the same | 0 to 8 over the upper sheet | the same |
-| Plain band, road side and nose to v 100 | the same | 24 to 33 | 18 to 27 |
-| South end, notch, ramps under a roof: `deck_open` | Ceiling glow (0.50, 0.43, 0.34), fading to half at the parapet, a lamp spot 0.4 m across at (1.0, 0.88, 0.73) every 5.5 m. The ramps take one even spot of it; openings of double height have no lamp | 58 to 64; ramps 55 to 64 | the same |
-| Dotted mesh, brown wall, river band, roof, plant, canopies | 0 | unlit white under 31 | unlit white under 17 |
+| Part | Level |
+|---|---|
+| Gap panels | (0.25, 0.225, 0.50) at the openings, 0.35 of it at the bands, soft over 0.6 m: five steps, one a storey, foot to top; hue of `#7E77B5`, C\* 30 to 40 |
+| Screens, upper | (0.066, 0.062, 0.057) |
+| Screens, lower | the same |
+| Rails, tubes, braces | the same |
+| Plain band, road side and nose to v 100 | the same |
+| South end, notch, ramps under a roof: `deck_open` | Ceiling glow (0.50, 0.43, 0.34), fading to half at the parapet, a lamp spot 0.4 m across at (1.0, 0.88, 0.73) every 5.5 m. The ramps take one even spot of it; openings of double height have no lamp |
+| Dotted mesh, brown wall, river band, roof, plant, canopies | 0 |
 
 - The violet is the only accent. **Its chroma is no higher than the photo's plus 5, so at most 40.** It lies on `gap_mesh` alone; no violet falls on screens or concrete.
 - **Five obstruction lights,** steady, lenses 0.5 m across on posts 0.12 m thick: (202.0, 86.4) at e 41.75 (day photo, October 2025); (284.2, 98.8) and (298.3, 98.8) at 47.0 on the plant boxes; **(383.9, 86.4) at 42.4 and (402.0, 172.6) at 42.4** (L: posts on both corners; F: lit in May 2025).
@@ -376,7 +374,7 @@ If a count or a height here disagrees with the tables above, the tables win: rep
 18. Stills 2, 3, 4 and 4b over their pictures: rim, screen corners, rails, plant boxes, expected within 8 pixels in 3 and 4, 4 in 2. Record the misses.
 19. Triangles by part, build time, GLB size.
 20. In the app, sun and shade: the targets under "Materials", each within 4 L\*. The screens at most 8 L\* over the lightest OSM wall that faces the same way.
-21. Night with darkening on and off: L\* and C\* of gaps, screens and decks beside Terminal B's ribbon.
+21. Night: L\* and C\* of gaps, screens and decks beside Terminal B's ribbon.
 22. **Movement:** from the cab at 15 degrees, stills 0.5 m and 1 m apart; the same at 300 m. Note any rib, brace or dash on the rim that crawls.
 
 ## In the app
@@ -398,7 +396,7 @@ If a count or a height here disagrees with the tables above, the tables win: rep
 - Put a view first that is thrown away, one again after flattening is switched off, and read with the camera over the garage. Trust a load only when both origins are near these figures. `height` stays 0. A miss over 0.10 m is reported before any height is changed.
 - With flattening on, the drawn pavement covers up to 0.8 m of the road side's foot. That is right.
 
-24. Order: cab at noon, sun under 10 degrees, dusk, night with darkening on and off; then the stills above; straight down with the model off and on.
+24. Order: cab at noon, sun under 10 degrees, dusk, night; then the stills above; straight down with the model off and on.
 25. Ground line all round with flattening on and off: no gap, nothing floating, no bright roof picture in the bays, and the painted ramps covered by the drums.
 26. The outline way/189013556 does not show; the five shelters do.
 27. The tower still passes its own view from the cab, since the airport is published as one.

@@ -13,6 +13,16 @@
 export const SUN_ELEVATION_DAY = 0
 
 // =============================================================================
+// Night Brightness
+// =============================================================================
+
+/**
+ * The range of the Night Brightness setting: the ground's share of its daylight that stays with no light at all. Below
+ * the minimum asphalt goes black, above the maximum the ground outshines even the glow of dusk toward the sun
+ */
+export const NIGHT_BRIGHTNESS = { default: 0.16, min: 0.08, max: 0.3 }
+
+// =============================================================================
 // Facade Night Curve and Scenery Light
 // =============================================================================
 

@@ -1,4 +1,5 @@
 import * as Cesium from 'cesium'
+import { NIGHT_BRIGHTNESS } from '@/constants/lighting'
 import type { ViewMode } from '@/types'
 import { lerp, smoothstep } from '@/utils/geoMath'
 import { HAZE_STAGE_FS, LUMINANCE } from '@/utils/hazeStage.glsl'
@@ -53,7 +54,9 @@ export function writeHazeLight(sunDeg: number, cloudCover: number, result: HazeL
   writeSkyColours(sunDeg, result.sky)
   result.glowPower = glowPowerAt(sunDeg)
   const clear = lerp(DUSK_SHARE, DAY_SHARE, smoothstep(sunDeg / DAY_SHARE_SUN_DEG))
-  result.share = (clear * groundShare(sunDeg, cloudCover)) / groundShare(sunDeg, 0)
+  // The sky keeps its light whatever the Night Brightness setting
+  const floor = NIGHT_BRIGHTNESS.default
+  result.share = (clear * groundShare(sunDeg, cloudCover, floor)) / groundShare(sunDeg, 0, floor)
   result.greyness = cloudCover ** CLOUD_POWER
 }
 

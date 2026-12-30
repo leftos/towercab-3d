@@ -379,7 +379,7 @@ Order: stills 1 to 4; the tower at 40 m, 300 m, 1 km and 3 km on bearing 247; st
 - The ground at the axis: 35.59 m with flattening on, 35.13 m with it off.
 - The colours of the table under "Materials", in sun and in shade, in one load of the app.
 - White wall beside the lightest sunlit OSM wall facing the same way: at most 8 L* lighter.
-- Night: white walls L* 11 to 17 with night darkening on; cab L* 5 to 13, C* under 8; blue bands no lighter than the wall.
+- Night: cab L* 5 to 13, C* under 8; blue bands no lighter than the wall.
 - Half the lidar returns on walls, deck and roof within 0.05 m of the model. The cut is `.tmp/dossier/lidar/b22.npz`, the dossier's USGS survey.
 - Outline against stills 5 to 8: the largest miss in pixels, and where.
 

@@ -153,7 +153,7 @@ Built by `scripts/scenery/koak/maintenance_hangar.py`.
 
 - **The ground meets the model.** With flattening on it lies within 0.03 m of the origin at every point measured. With it off the northern corner is 0.55 m lower than the origin and the southern one 0.72 m; the skirt covers both, so the height stays 0.
 - **The paints come out as worked out in the brief.** In sun: gables L\* 70, piers 69, doors 65, roofs 60 to 65, skirt 50 with C\* 7, canopy C\* 18. The gables are 7 L\* over the lightest OSM wall that faces the same way.
-- **The skirt is the bluest thing at night,** C\* 6 where the brief expected under 3. The tone curve strengthens a dark tint. Walls and roofs are at L\* 13 to 16 with night darkening on, and 31 to 36 with it off.
+- **The skirt is the bluest thing at night,** C\* 6 where the brief expected under 3. The tone curve strengthens a dark tint.
 - **The trusses keep their tone.** Moved by 0.5 and 1 m, the truss field changes by less than 0.1 L\* at 300 m and at 1 km. No bar breaks up at 300 m. Enlarged three times, single pale pixels show along the shaded sides of the chords, and on thin struts at 1 km.
 - **Trusses in line with the viewer read as one bar.** Straight from the apron the planes stand behind one another; the tangle of bars shows from the cab, which looks at them on the slant.
 - **Frame time did not change measurably:** 5.76 ms of graphics time with the model and 5.79 without it, in one view at 300 m on the builder.
@@ -236,7 +236,7 @@ Where the sources differed plainly from the brief's first numbers, the model fol
 - **One tone step moves less than expected.** On a level roof in `shell`, 0.87 to 1.0 is 4 L\* in the app. The strip needed 0.94 where 0.87 had been worked out, and the back wall 0.85 for 0.93.
 - **The first view of a stills run is in the darker of the two sky colours.** Straight down, the main roof is L\* 69.8 in the first view and 77.5 in the last, and all differences shrink with it. Take the plan first and last, and give both.
 - **The sloping panels are 16 L\* over the glass** at 100 m at noon.
-- **At night no lit band outshines the windows beside it:** L\* 49 on the wing, 52 on the main block and 56 on the concourse, against 62 on the lit OSM windows of Terminal 2. With night darkening the walls are at L\* 9 to 13, C\* up to 5.1.
+- **At night no lit band outshines the windows beside it:** L\* 49 on the wing, 52 on the main block and 56 on the concourse, against 62 on the lit OSM windows of Terminal 2.
 - **A pale roof hidden behind a parapet draws dashes through the wall, also from more than 0.6 m behind it.** From 1 km and 40 m up one dash stood on the wing's north-west wall, 16 pixels long and paler than the wall. The roof began 0.85 m behind the wall and 1.8 m under its top.
 
   The likely cause: the app writes a depth for each pixel from its middle, and at the edge of a face seen almost edge-on that is metres too near. With `msaaSamples` at 1 the specks on the vaults, which look the same, were gone.
@@ -369,16 +369,16 @@ Built by `scripts/scenery/koak/cab_cut.py` and `scripts/scenery/koak/cab.py` aft
 - **The cab casts shadows only while the camera is inside it,** or with **Building Shadows** on, when its shadow falls inside the tower's. So from outside no lone ellipse lies on the ground. From inside, under a sun lower than about 12 degrees, the cab's shadow shows on the pond to the north-east.
 - **To look at one thing from close by,** give the stills script a camera with `lat`, `lon` and `heightM` inside the cab. The eye stands at 38.48 m on the ellipsoid; a point's height is that plus its Z less 1.76. `window.__tc3d.camera.set({ fov })` in `prepare` narrows the view.
 
-Medians of patches at 12:00 and 22:00 in late December, the sun 29 degrees high at noon, with night darkening on at its default strength:
+Medians of patches at 12:00 in late December, the sun 29 degrees high:
 
-| Surface | Noon, L\* | Asked | Night, L\* | Asked |
-|---|---|---|---|---|
-| Desk tops | 40 to 41 in the sun, 34 to 38 in shadow; 55 by the south window | 34 to 50 | 5.0 to 7.1 | 5 to 14 |
-| Console fronts, lining | 39 in the sun, 24 to 28 on the south side | 24 to 40 | 3.6 to 4.2 | 4 to 12 |
-| Carpet | 17 to 18 in the sun, 17 in shadow | 12 to 26 | 3.3 | 2 to 8 |
-| Stair walls | 71 in the sun, 66 in shadow, 56 on bearing 270 | 55 to 75 | 15 to 17 | 8 to 20 |
-| Ceiling | 17 | 8 to 22 | 2.0 | 2 to 8 |
-| Lightest part of a screen | 67, and 62 on bearing 270 | 60 to 70 | 66, and 58 on bearing 270 | 60 to 70 |
+| Surface | Noon, L\* | Asked |
+|---|---|---|
+| Desk tops | 40 to 41 in the sun, 34 to 38 in shadow; 55 by the south window | 34 to 50 |
+| Console fronts, lining | 39 in the sun, 24 to 28 on the south side | 24 to 40 |
+| Carpet | 17 to 18 in the sun, 17 in shadow | 12 to 26 |
+| Stair walls | 71 in the sun, 66 in shadow, 56 on bearing 270 | 55 to 75 |
+| Ceiling | 17 | 8 to 22 |
+| Lightest part of a screen | 67, and 62 on bearing 270 | 60 to 70 |
 
 - **The stair's walls and its parapet beside the kitchen have a paint of their own,** `STAIR_PAINT`, the room's white times 0.64 in linear light. In plain white they had 85 in the sun and 26 at night, and no light mends that, since the desks need all they get. `build_room` gives it to all of the room's white beyond `STAIR_FROM`; the front of the centre desk, paper and small parts stay white.
 - **The ceiling, its lines and the closing strip are 1.31 times as light as the look guide's dark grey** in linear light. The 1.18 worked out from the first measure gave 1.8 at night, not 2.0. So dark, one step of the picture's 255 is 0.2 L\*, so aim past the limit and measure again.
@@ -471,8 +471,6 @@ Built by `scripts/scenery/koak/north_field_hangar.py`, which makes **a GLB for e
 | B's grey roofs from the air, runway side; its other roofs | 59 to 63; 64 to 68 | about 5 L\* darker |
 | B: walls of the box in sun, in low sun; shelter's dark field in sun | 64, 75; 18 | 60 to 73; 14 to 24 |
 | B's double door in shade; the flat windows beside it | 11 to 12; 5 to 7 | 7 to 13, not under the windows |
-| Night: walls, roofs, red door | 29, 35, 12.5; walls C\* under 1 | 31 to 36 |
-| Night, darkening on: the same | 12, 16, 6 | 11 to 17, under 18, 3 to 8 |
 | Night: lenses | 66, C\* 5 | under the lit OSM windows, 91 |
 
 - **The app's sun shines through the building,** since its shadows are those of aircraft only.
@@ -588,17 +586,17 @@ Half the lidar's returns lie within 0.02 m of the model on the roof light, east 
 - **Lay an app still over a photo by turning the camera, not by eye.** Taken from the solved place with a wide view, a still can be drawn again in the photo's own frame, since only the direction differs. Roll and shift then need no setting in the app.
 - **At 3 km the control tower stands before the museum on bearing 209.** Bearing 202 is clear.
 
-| Paint | Sun, L\* | Shade, L\* | Night, darkening off; on |
-|---|---|---|---|
-| `gable_metal` | 53 to 55 west gable, 58 south wall | 47 in low sun | 26; 10 |
-| `roof_metal` | 57 to 58 | 43 in low sun | 23; 10 |
-| `roof_white` | 66, west walls 58 | 50 in low sun | 28; 12 |
-| `light_teal` | 50 south, 42 to 45 west end, C\* 10 | | 19; 10 |
-| `solent_white` | 66 on the wings, 73 to 75 at the bow | 37 | 29; 13 |
-| `solent_blue` | 30, C\* 20 | 19, C\* 15 | |
-| `tip_red` | 32, C\* 26 | | |
-| `trim_dark` | 34 | | |
-| `glass`, `engine_dark`, `dark_gap` | 10 to 14, 10, 9 | | |
+| Paint | Sun, L\* | Shade, L\* |
+|---|---|---|
+| `gable_metal` | 53 to 55 west gable, 58 south wall | 47 in low sun |
+| `roof_metal` | 57 to 58 | 43 in low sun |
+| `roof_white` | 66, west walls 58 | 50 in low sun |
+| `light_teal` | 50 south, 42 to 45 west end, C\* 10 | |
+| `solent_white` | 66 on the wings, 73 to 75 at the bow | 37 |
+| `solent_blue` | 30, C\* 20 | 19, C\* 15 |
+| `tip_red` | 32, C\* 26 | |
+| `trim_dark` | 34 | |
+| `glass`, `engine_dark`, `dark_gap` | 10 to 14, 10, 9 | |
 
 In low sun the west walls reach L\* 71 beside OSM walls at 73 to 76, and no roof passes 57. White walls are at most 8 L\* over the lightest OSM wall facing the same way, 66.0 to 58.3 and 58.6. At night no part passes C\* 3 but the roof light's blue-green, C\* 9 at most, and nothing gives light.
 

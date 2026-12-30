@@ -421,28 +421,26 @@ Eleven. All opaque, single-sided, metallic 0. "Also" gives the finished colour o
 
 # Night
 
-Emissive means lit after dusk; values are linear. **Judge night darkening off first, the app's default, then on.** Source: the [night film](https://www.youtube.com/watch?v=7EQkIXEqOmU) of August 2026 passes the south side from 21:27 to 21:32; frame 21:30 is solved. The dossier had no night picture.
+Emissive means lit after dusk; values are linear. Source: the [night film](https://www.youtube.com/watch?v=7EQkIXEqOmU) of August 2026 passes the south side from 21:27 to 21:32; frame 21:30 is solved. The dossier had no night picture.
 
 **In it this building is much darker inside than Terminal 1.** Its walls are lit by the apron masts as Terminal 1's are (L\* 56 to 62 in both), but the head's glass is darker than the walls round it: L\* 48 in the middle, 64 at its brightest spots. Only the walkway's band by the tower is as bright as Terminal 1's panes. **For head, pier and airfield block the owner decided otherwise:** see "Rulings of the owner".
 
-| Part | Level and colour | On screen, L\*, off; on | Basis |
-|---|---|---|---|
-| **Head's glass,** all sides | **0.40** neutral, in runs of three to five whole bays; every fourth run **0.35 warm** | 60; 60 and 52; 52 | owner's ruling: Terminal 1's rule |
-| Pier's and neck's band | **0.45** neutral, every fourth run 0.35 warm | 64 from the taxiway | the same |
-| **Long box, outer slot, south;** the other slots | 0.30; 0.16 | 54; 38 | film; S |
-| **Walkway and corridors** | **0.35** neutral, unbroken | 58; 58 | film |
-| Strip by the tower: lower storey; upper storey | 0.35; 0.08 nearly neutral | 58; 26 | film |
-| Airfield block: window strip; dark strip; terrace room | **0.45** neutral, every fourth run 0.35 warm; 0; 0.16 nearly neutral, (1.0, 0.94, 0.87) | 60 from the taxiway; under 12; 43 | the same; S |
-| **Letters behind the front glass** | 0.20 neutral | | S: no film shows them at night |
-| Glass under the folded roof | 0.12 nearly neutral: warm, it came out orange | 30 | S |
-| Kerb: four rows of panes; shop glass; wings | 0.30; 0.45; 0.30 neutral, whole bays | 54; 66; 54 | S |
-| Canopy, underside; from above | 0.60 neutral; 0.04 nearly neutral | 78; 34 | S |
-| **Pale walls and drums toward the airfield** (normal within 80 degrees of +v; the low corners' fronts and the stubs' doors less, as their paint is darker), end part's and small box's sides, folded roof's upright edge | floodlit by the apron masts: **0.045** of (1.0, 0.95, 0.86), even | **33 to 36; 22 to 25**, C\* under 3 | film |
-| Pier's, neck's and box's long walls; walkway, corridors, strip | 0.015; 0.030 of the same | 29, 25; 13, 15 | film |
-| Airfield block's metal | 0.02 | 17; 10 | S |
-| Roofs, plant, louvres, undercrofts, kerb panel, slate, wood | 0 | white roofs 31; 12, grey 14; 4 | |
-
-**Beside its neighbours,** measured in the app with darkening off and on: the International Terminal's terrace panes stand at L\* 62 to 67, its unlit white walls at 34 and 15; Terminal 1's lit panes are meant for 62, its floodlit walls for 35 and 24. The walls match.
+| Part | Level and colour | Basis |
+|---|---|---|
+| **Head's glass,** all sides | **0.40** neutral, in runs of three to five whole bays; every fourth run **0.35 warm** | owner's ruling: Terminal 1's rule |
+| Pier's and neck's band | **0.45** neutral, every fourth run 0.35 warm | the same |
+| **Long box, outer slot, south;** the other slots | 0.30; 0.16 | film; S |
+| **Walkway and corridors** | **0.35** neutral, unbroken | film |
+| Strip by the tower: lower storey; upper storey | 0.35; 0.08 nearly neutral | film |
+| Airfield block: window strip; dark strip; terrace room | **0.45** neutral, every fourth run 0.35 warm; 0; 0.16 nearly neutral, (1.0, 0.94, 0.87) | the same; S |
+| **Letters behind the front glass** | 0.20 neutral | S: no film shows them at night |
+| Glass under the folded roof | 0.12 nearly neutral: warm, it came out orange | S |
+| Kerb: four rows of panes; shop glass; wings | 0.30; 0.45; 0.30 neutral, whole bays | S |
+| Canopy, underside; from above | 0.60 neutral; 0.04 nearly neutral | S |
+| **Pale walls and drums toward the airfield** (normal within 80 degrees of +v; the low corners' fronts and the stubs' doors less, as their paint is darker), end part's and small box's sides, folded roof's upright edge | floodlit by the apron masts: **0.045** of (1.0, 0.95, 0.86), even | film |
+| Pier's, neck's and box's long walls; walkway, corridors, strip | 0.015; 0.030 of the same | film |
+| Airfield block's metal | 0.02 | S |
+| Roofs, plant, louvres, undercrofts, kerb panel, slate, wood | 0 | |
 
 - **A wall the controller looks at stays under C\* 7.** The film's walls are C\* 10 to 16, yellow-green: that is the camera.
 - Lit glass comes in the runs given above. No single dark pane inside a run; panes vary by a tenth. Within a pane 1.0 at the head to 0.65 at the sill. Bars and posts stay dark.
@@ -561,12 +559,12 @@ These are gates, after installing:
 | 139, -44, low end | -29.34 | -29.02 | | 55, 75, highest | -29.39 | -28.12 |
 | -105, -9, corridor's end | -29.53 | -28.92 | | 40, 85, lowest | -29.40 | -30.65 |
 
-2. **Order:** the cab at bearing 50, 60 and 15 degrees, at 14:00, with the sun under 10 degrees, at dusk, at night with darkening off, then on; bearing 50 with flattening off; stills 2 to 6, 7b, 10 to 14; straight down with the model off and on.
+2. **Order:** the cab at bearing 50, 60 and 15 degrees, at 14:00, with the sun under 10 degrees, at dusk, at night; bearing 50 with flattening off; stills 2 to 6, 7b, 10 to 14; straight down with the model off and on.
 3. **No line, dash or crawl** on rims, drums, folded roof, bars and ribs from the cab at 60 and 15 degrees and in still 13, two stills 0.5 m apart, flattening on and off. If the drums' ribs crawl from the cab, bring their tone halfway to the metal's.
 4. **The joints** (still 11) with flattening on **and off**: wing and strip against the tower, low end against Terminal 1, wing and corridor against the office block. No gap over 0.03 m, no step that is not in this brief, no flicker while the camera moves.
 5. No map block shows under or in the model, flattening on and off: no slab at the north corner, no walkway 20 m high. The station bridge and the office block stand as before.
 6. No level surface over L\* 80, low sun included; pale walls at most 8 L\* over the lightest sunlit map wall; every paint within its range under "Materials". A paint outside it is changed once and measured again.
-7. **Night:** head, pier and window strip as bright as Terminal 1's main windows in the same still, within 4 L\*; floodlit walls 33 to 36 with darkening off and 22 to 25 with it on, C\* under 7.
+7. **Night:** head, pier and window strip as bright as Terminal 1's main windows in the same still, within 4 L\*; floodlit walls C\* under 7.
 8. Ground line all round with flattening on: no gap, nothing floating, no bright picture under the storeys or the kerb slab. With it off, name each place where the ground stands over a floor.
 9. **The tower still passes its own view from the cab** and its stills 1 to 4, since the airport is published as one and its file changed.
 

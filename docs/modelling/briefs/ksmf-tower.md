@@ -413,7 +413,7 @@ Order: stills 3 to 6; the tower at 40 m, 300 m, 1 km and 3 km on bearing 215; st
 28. Shaft beside the lightest sunlit OSM wall facing the same way: at most 8 L* lighter.
 29. Bands and beam at 300 m and 1 km, from 5 and from 40 m up: no lines or dashes.
 30. **Bank, all the way round, flattening on and off:** no gap, no floating edge, no flicker with the ground, no cliff, no piece of a second bank.
-31. Night: shaft L* 6 to 17 with night darkening on; cab L* 5 to 13, C* under 8; bank no lighter than the ground beside it by more than 5; at least one lamp seen, red, at 1 km from four sides.
+31. Night: cab L* 5 to 13, C* under 8; bank no lighter than the ground beside it by more than 5; at least one lamp seen, red, at 1 km from four sides.
 32. Neither OSM building shows; no bare patch, no white strip of the old roof beside the walls.
 
 # UNCONFIRMED, and what is built meanwhile

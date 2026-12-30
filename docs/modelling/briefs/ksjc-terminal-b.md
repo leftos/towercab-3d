@@ -400,7 +400,7 @@ If a count in 11 or 12 disagrees with the tables above, the tables win: report t
 - **One load did not flatten:** a later run with the setting on gave the figures of the right column. So read several points, and trust a load only when u 0, v 0 lies near 14.07 and not in the pit.
 - With flattening on, that is the model's own climb within 0.13 m, 0.37 m over the real ground throughout, and `height` stays 0. Measure the origin again after installing: 14.07 within 0.10 with it on. With it off the model must stand within 0.5 m of the apron at u 0; the skirt covers the pits elsewhere. A larger miss is reported before any height is changed.
 
-23. Order: cab at noon, sun under 10 degrees, dusk, night with darkening on and off; 40 m, 300 m, 1 km, 3 km on bearing 229; straight down with the model off and on. OSM buildings in frame.
+23. Order: cab at noon, sun under 10 degrees, dusk, night; 40 m, 300 m, 1 km, 3 km on bearing 229; straight down with the model off and on. OSM buildings in frame.
 24. Ground line all round with flattening on and off: no gap, nothing floating.
 25. The OSM building does not show. The link meets the international building without a slit.
 26. The tower still passes its own view from the cab, since the airport is published as one.

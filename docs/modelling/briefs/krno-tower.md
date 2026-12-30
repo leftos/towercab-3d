@@ -436,7 +436,7 @@ Order: stills 1 to 4; the tower at 40 m, 300 m, 1 km and 3 km on bearing 262; st
 - The ground at the axis: 1342.61 m with flattening on, 1341.46 m with it off.
 - The colours of the table under "Materials", in sun and in shade, in one load of the app.
 - Shaft beside the lightest sunlit OSM wall facing the same way: at most 8 L* lighter.
-- Night: tan L* 8 to 17 with night darkening on; cab L* 5 to 13, C* under 8.
+- Night: cab L* 5 to 13, C* under 8.
 - Half the laser returns on walls, decks and roofs within 0.10 m of the model, the shelf apart. The cuts are `lidar/twr.npz` and `twr23.npz` in the kept dossier folder.
 - Outline against stills 5 and 6: the largest miss in pixels, and where.
 - What the satellite picture shows round the foot with the OSM buildings hidden.

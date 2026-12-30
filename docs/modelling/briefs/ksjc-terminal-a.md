@@ -399,7 +399,7 @@ If a count or a height here disagrees with the tables above, the tables win: rep
 19. Triangles by part, build time, GLB size.
 20. In the app, sun: the targets under "Materials", each within 4 L*; `roof_white` at most 8 L* over the lightest OSM wall and never over 80.
 21. **At the joint, sun and shade:** this wall and Terminal B's link differ by at most 2 L* and 2 C*.
-22. Glass from the cab at noon L* 14 to 45, the front hall's lower pane 11 to 45 since it leans out, in low sun never over 65. At night no pane is brighter than a lit OSM window; pier walls L* 25 to 40 and under every lit pane; unlit white roofs under L* 17 with night darkening on.
+22. Glass from the cab at noon L* 14 to 45, the front hall's lower pane 11 to 45 since it leans out, in low sun never over 65. At night no pane is brighter than a lit OSM window; pier walls L* 25 to 40 and under every lit pane.
 23. **Movement:** from the cab at 15 degrees, stills 0.5 m and 1 m apart. Note any stripe that crawls.
 
 ## In the app
@@ -418,7 +418,7 @@ If a count or a height here disagrees with the tables above, the tables win: rep
 - Read both origins on every load, and trust the load only when both are near these figures. `height` stays 0. A miss over 0.10 m is reported before any height is changed.
 - With flattening off the street side stands free down to its skirt. That is right.
 
-25. Order: cab at noon, sun under 10 degrees, dusk, night with darkening on and off; 40 m, 300 m, 1 km, 3 km on bearing 229; straight down with the model off and on.
+25. Order: cab at noon, sun under 10 degrees, dusk, night; 40 m, 300 m, 1 km, 3 km on bearing 229; straight down with the model off and on.
 26. Ground line all round with flattening on and off: no gap, nothing floating, no bright roof picture in the undercroft, under the link or under the canopies.
 27. None of the six OSM buildings shows. The car park still does, and the bridge meets it without a gap.
 28. The tower still passes its own view from the cab, since the airport is published as one.

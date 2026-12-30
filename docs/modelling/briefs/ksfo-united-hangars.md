@@ -294,16 +294,16 @@ Nine materials for the large hangar, eight for the arches.
 
 **Targets in the app,** medians over one surface:
 
-| Surface | In sun, L\* | C\* | In shade, L\* | At night, darkening on; off, L\* |
-|---|---|---|---|---|
-| `wall_white` | 62 to 72; to 79 with the sun under 20 degrees | under 5 | 36 to 47 | 11 to 17; 30 to 37 |
-| `leaf_cream` | 3 to 6 under the fascia beside it | 5 to 9 | 33 to 45 | 10 to 16; 28 to 36 |
-| `roof_grey` | 54 to 70; on a June noon to 76 | 1 to 3; on a June noon to 4 | 30 to 44 | 9 to 16; 27 to 37 |
-| `foot_blue` | 36 to 47 | under 7 | 12 to 24 | 5 to 11 |
-| `arch_cream` | 62 to 71; to 79 with the sun under 20 degrees | 5 to 10 | 35 to 46 | 11 to 17; 30 to 37 |
-| `arch_tan` | 52 to 66; north-west half 45 to 52 | 10 to 17 | 28 to 42 | 9 to 16; C\* to 11 |
-| `arch_pale` | 55 to 68 | 6 to 11 | 31 to 44 | 10 to 17 |
-| Bays, back wall; floor | under 20 in shade, 30 in sun; 25 to 42 | under 5; under 8 | | under 6; under 12 |
+| Surface | In sun, L\* | C\* | In shade, L\* |
+|---|---|---|---|
+| `wall_white` | 62 to 72; to 79 with the sun under 20 degrees | under 5 | 36 to 47 |
+| `leaf_cream` | 3 to 6 under the fascia beside it | 5 to 9 | 33 to 45 |
+| `roof_grey` | 54 to 70; on a June noon to 76 | 1 to 3; on a June noon to 4 | 30 to 44 |
+| `foot_blue` | 36 to 47 | under 7 | 12 to 24 |
+| `arch_cream` | 62 to 71; to 79 with the sun under 20 degrees | 5 to 10 | 35 to 46 |
+| `arch_tan` | 52 to 66; north-west half 45 to 52 | 10 to 17 | 28 to 42 |
+| `arch_pale` | 55 to 68 | 6 to 11 | 31 to 44 |
+| Bays, back wall; floor | under 20 in shade, 30 in sun; 25 to 42 | under 5; under 8 | |
 
 - **No level surface over L\* 80 at any hour.** No sunlit wall more than 8 L\* over the lightest sunlit OSM wall that faces the same way: for the fronts, the south-west side of the long cargo building.
 - **A pale wall stays under C\* 7 at night from the cab.** `leaf_cream` is the one to watch. The exception is arch 1's roof, a small piece of a sourced accent: 1.3 m of it shows over arch 2, darker than what is beside it.
@@ -516,7 +516,7 @@ Each at most about 100 modeller calls. A run that reaches 80 with a part still o
 Gates, after runs 2 and 4:
 
 1. **Ground at both origins** within 0.12 m of the bold figures, flattening on and off, from the cab at 15 degrees. A larger miss is reported before any height is changed.
-2. **Order:** the cab at 60 and 15 degrees at 10:00, 14:00, with the sun under 10 degrees, and at night with darkening off and on; then 300 m and 1 km on bearings 157 and 247, 3 km on 157 from 90 m up; then straight down with the models off and on; then flattening off, cab and one close view.
+2. **Order:** the cab at 60 and 15 degrees at 10:00, 14:00, with the sun under 10 degrees, and at night; then 300 m and 1 km on bearings 157 and 247, 3 km on 157 from 90 m up; then straight down with the models off and on; then flattening off, cab and one close view.
 3. **No line, dash or crawl** on the tower end's fascia, its doors, the beam or the arches' skin, from the cab at 60 and 15 degrees, two stills 0.5 m apart with the tower hidden, flattening on and off. **The fascia first:** it is where the roof behind it would show.
 4. The dark line over the two leaves and the open doorway read from the cab at 15 degrees, and at 60 the block's outline comes first.
 5. The ranges under "Targets in the app". The roof and the arches' crowns in low sun first.

@@ -356,7 +356,7 @@ All opaque, single-sided, metallic 0. Seven materials. Targets are the app's, la
 - **Level:** warm **0.46**, neutral **0.42** of the look guide's colours. **Lit tiles stand beside lit ones on the sheet:** between dark ones the rooms nearly vanished at 60 degrees (D). One pane of each room is at half that, for a drawn curtain: pane (7 x room + 5 x (floor - 1)) mod 3.
 - **Public floors:** neutral **0.27**, all panes of the box and of the row 6.66 to 10.20, one bay in eight dark. **Entrance:** neutral 0.30.
 - **Dark:** all bands, bars, the podium with its windows, link, voids, shafts, core, canopy.
-- **Measured from the cab at 12 degrees** (D, tried): brightest room L\* 60, unlit pane 7 to 8 with night darkening off and 4 to 5 with it on, bands 13 to 19 and 6 to 8, core 17 and 6. The box and the lower row stand at 42 to 46. Beside them the terminal's hall stands at 71 to 73 with its brightest pane at 80, the map's brightest windows at 60 to 86.
+- **Measured from the cab at 12 degrees** (D, tried): brightest room L\* 60. The box and the lower row stand at 42 to 46. Beside them the terminal's hall stands at 71 to 73 with its brightest pane at 80, the map's brightest windows at 60 to 86.
 - **The look at night is shown to the owner** before the model counts as done.
 
 # Geometry, image, or left out
@@ -438,7 +438,7 @@ Aim for 12,000 triangles and 0.9 MB. Each run is meant for about 100 calls at mo
 # In the app
 
 1. **Ground at the origin** within 0.10 m of -29.48 with flattening on and -28.91 with it off, from the cab at 12 or 15 degrees. A larger miss is reported before any height is changed.
-2. **Order:** a view that is thrown away; the cab at 60, 15 and 12 degrees at 10:00, 14:00, low sun, dusk, and at night with darkening off and on; stills 8 to 10; flattening off, cab and one close view; straight down with the model on, then off, last.
+2. **Order:** a view that is thrown away; the cab at 60, 15 and 12 degrees at 10:00, 14:00, low sun, dusk, and at night; stills 8 to 10; flattening off, cab and one close view; straight down with the model on, then off, last.
 3. **No line, dash or crawl** along the top panel, the core, the house, the podium: from the cab at 60 and 15 degrees, two stills 0.5 m apart, flattening on and off. The top panel first: that is where the trial drew them.
 4. **None of the four ways shows; the station and the low house stand.** The link meets the station's wall with no gap.
 5. **Ground line all round,** flattening on and off: no gap, no buried door at the entrance. With it off the south end stands up to 1.3 m deeper: report it with a still, change nothing.

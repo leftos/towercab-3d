@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   cabShare,
   displayFactor,
@@ -23,6 +23,12 @@ const ROW_EDGES = [-18, -12, -5, -0.8, 5, 20]
 
 /** Covers of a clear, a scattered, a broken and an overcast sky, as the app reads them from a METAR. */
 const COVERS = [0, 0.4375, 0.6875, 1]
+
+/** The part of its light of day the ground keeps with no light at all, by default. */
+const FLOOR = 0.16
+
+/** The least, the default and the most the Night Brightness setting takes. */
+const FLOORS = [0.08, FLOOR, 0.3]
 
 describe('lightOutside', () => {
   it.each([
@@ -88,13 +94,13 @@ describe('groundShare', () => {
     [-12, 0.18],
     [-18, 0.17],
   ])('at %s degrees keeps %s of the light of day', (height, share) => {
-    expect(Math.abs(groundShare(height, 0) - share)).toBeLessThan(0.01)
+    expect(Math.abs(groundShare(height, 0, FLOOR) - share)).toBeLessThan(0.01)
   })
 
   it('is whole by day', () => {
-    expect(groundShare(30, 0)).toBe(1)
-    expect(groundShare(90, 0)).toBe(1)
-    expect(groundShare(60, 1)).toBe(1)
+    expect(groundShare(30, 0, FLOOR)).toBe(1)
+    expect(groundShare(90, 0, FLOOR)).toBe(1)
+    expect(groundShare(60, 1, FLOOR)).toBe(1)
   })
 
   it.each([
@@ -104,12 +110,30 @@ describe('groundShare', () => {
     [-6, 0.23635],
     [-18, 0.171313],
   ])('at %s degrees keeps %s under a full overcast', (height, share) => {
-    expect(groundShare(height, 1)).toBeCloseTo(share, 5)
+    expect(groundShare(height, 1, FLOOR)).toBeCloseTo(share, 5)
+  })
+
+  // The fourth root of 0.001645 lux over 15,000 is 0.018198: floor + (1 - floor) * 0.018198.
+  it.each([
+    [0.08, 0.096742],
+    [0.16, 0.175286],
+    [0.3, 0.312739],
+  ])('over a floor of %s keeps %s at full night', (floor, share) => {
+    expect(groundShare(-18, 0, floor)).toBeCloseTo(share, 5)
+  })
+
+  it.each(FLOORS)('is whole by day over a floor of %s', (floor) => {
+    for (const height of [30, 60, 90]) expect(groundShare(height, 0, floor)).toBe(1)
+  })
+
+  it.each(FLOORS)('takes the floor of %s from the light', (nightFloor) => {
+    expect(groundShareIn({ sunHeight: -18, cloudCover: 0, nightFloor })).toBe(groundShare(-18, 0, nightFloor))
+    expect(groundShareIn({ sunHeight: null, cloudCover: 0, nightFloor })).toBe(1)
   })
 
   it('is whole in the light of day, whatever the clouds', () => {
-    expect(groundShareIn({ sunHeight: null, cloudCover: 1 })).toBe(1)
-    expect(groundShareIn({ sunHeight: -6, cloudCover: 1 })).toBe(groundShare(-6, 1))
+    expect(groundShareIn({ sunHeight: null, cloudCover: 1, nightFloor: FLOOR })).toBe(1)
+    expect(groundShareIn({ sunHeight: -6, cloudCover: 1, nightFloor: FLOOR })).toBe(groundShare(-6, 1, FLOOR))
   })
 })
 
@@ -131,8 +155,8 @@ describe('lightLevel', () => {
 })
 
 describe.each([
-  ['groundShare', groundShare],
-  ['cabShare', cabShare],
+  ['groundShare', (height: number, cover: number) => groundShare(height, cover, FLOOR)],
+  ['cabShare', (height: number, cover: number) => cabShare(height, cover, FLOOR)],
   ['sunShare', sunShare],
 ])('%s', (_name, share) => {
   it.each(COVERS)('never falls as the sun rises, and never steps, under a cover of %s', (cover) => {
@@ -184,10 +208,25 @@ describe.each([
 
 describe('cabShare', () => {
   it('follows the ground by day and dusk, and ends at its own night level', () => {
-    expect(cabShare(30, 0)).toBe(1)
-    expect(cabShare(0, 0)).toBeCloseTo(groundShare(0, 0) ** 1.3, 9)
-    expect(cabShare(-18, 0)).toBeCloseTo(0.07, 9)
-    expect(cabShare(-40, 1)).toBeCloseTo(0.07, 9)
+    expect(cabShare(30, 0, FLOOR)).toBe(1)
+    expect(cabShare(0, 0, FLOOR)).toBeCloseTo(groundShare(0, 0, FLOOR) ** 1.3, 9)
+    expect(cabShare(-18, 0, FLOOR)).toBeCloseTo(0.07, 9)
+    expect(cabShare(-40, 1, FLOOR)).toBeCloseTo(0.07, 9)
+  })
+
+  it.each(FLOORS)('ends at the same night level over a floor of %s', (floor) => {
+    expect(cabShare(-18, 0, floor)).toBeCloseTo(0.07, 9)
+  })
+
+  it.each(FLOORS)('never gets lighter as the sun sinks over a floor of %s', (floor) => {
+    for (const cover of [0, 1]) {
+      let before = 1
+      for (let height = 30; height >= -20; height -= 0.5) {
+        const share = cabShare(height, cover, floor)
+        expect(share).toBeLessThanOrEqual(before + 1e-12)
+        before = share
+      }
+    }
   })
 })
 
@@ -210,12 +249,12 @@ describe('groundTint', () => {
 
 describe('lightFactors', () => {
   it('changes nothing with the sun high or unknown', () => {
-    expect(lightFactors({ sunHeight: 45, cloudCover: 0 }, groundShare, 0.9)).toEqual({
+    expect(lightFactors({ sunHeight: 45, cloudCover: 0, nightFloor: FLOOR }, groundShare, 0.9)).toEqual({
       direct: 1,
       ambient: 1,
       tint: [1, 1, 1],
     })
-    expect(lightFactors({ sunHeight: null, cloudCover: 1 }, groundShare, 0.9)).toEqual({
+    expect(lightFactors({ sunHeight: null, cloudCover: 1, nightFloor: FLOOR }, groundShare, 0.9)).toEqual({
       direct: 1,
       ambient: 1,
       tint: [1, 1, 1],
@@ -224,10 +263,22 @@ describe('lightFactors', () => {
 
   it('takes the sun away at sunset and never asks for less than no light', () => {
     for (const height of HEIGHTS) {
-      const { direct, ambient } = lightFactors({ sunHeight: height, cloudCover: 0 }, groundShare, 0.9)
+      const { direct, ambient } = lightFactors(
+        { sunHeight: height, cloudCover: 0, nightFloor: FLOOR },
+        groundShare,
+        0.9,
+      )
       expect(ambient).toBeGreaterThan(0)
       if (height <= 0) expect(direct).toBe(0)
     }
+  })
+})
+
+describe('lightFactors over a floor', () => {
+  it.each([groundShare, cabShare])('asks the layer for its share over the floor of the light', (shareAt) => {
+    const asked = vi.fn(shareAt)
+    lightFactors({ sunHeight: -9, cloudCover: 0.5, nightFloor: 0.3 }, asked, 0.9)
+    expect(asked).toHaveBeenCalledWith(-9, 0.5, 0.3)
   })
 })
 
@@ -240,7 +291,7 @@ describe('hdrFactor', () => {
     [0, 0.662262],
     [-6, 0.435209],
   ])('at %s degrees is %s, which the tone mapping turns into the ground’s share', (height, factor) => {
-    expect(hdrFactor(groundShare(height, 0))).toBeCloseTo(factor, 4)
+    expect(hdrFactor(groundShare(height, 0, FLOOR))).toBeCloseTo(factor, 4)
   })
 
   it('rises steadily with the share, without a step', () => {

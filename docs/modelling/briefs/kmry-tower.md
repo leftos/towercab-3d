@@ -419,7 +419,7 @@ Order: stills 1 to 4; the tower at 40 m, 300 m, 1 km and 3 km on bearing 22.6; s
 25. Colours as in the pass column of "Materials".
 26. Shaft beside the lightest sunlit OSM wall facing the same way: at most 8 L* lighter.
 27. Glass bars and piers at 300 m and 1 km: no dashes, no flicker with the camera moved 0.5 and 1 m.
-28. Night: salmon L* 6 to 17 with night darkening on; cab L* 5 to 13, C* under 8, and darker than the lit storey; the lamp seen, red, at 1 km from four sides; the beacon on and off twice within 4 s, and dark at noon.
+28. Night: cab L* 5 to 13, C* under 8, and darker than the lit storey; the lamp seen, red, at 1 km from four sides; the beacon on and off twice within 4 s, and dark at noon.
 29. No outline of way/151707945 or of the fourteen shows.
 30. Ground line, all the way round, flattening on and off: no gap, nothing floating.
 

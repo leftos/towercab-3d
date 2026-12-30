@@ -36,7 +36,7 @@ describe('applySurfaceLight', () => {
 })
 
 describe('aircraftColorShare', () => {
-  const DUSK: OutsideLight = { sunHeight: -6, cloudCover: 0 }
+  const DUSK: OutsideLight = { sunHeight: -6, cloudCover: 0, nightFloor: 0.16 }
 
   it('is a share of linear light in HDR and its display code without', () => {
     expect(aircraftColorShare(DUSK, true)).toBeCloseTo(0.263164, 5)
@@ -44,7 +44,7 @@ describe('aircraftColorShare', () => {
   })
 
   it.each([true, false])('is 1 in the light of day, linear %s', (isLinear) => {
-    expect(aircraftColorShare({ sunHeight: null, cloudCover: 1 }, isLinear)).toBeCloseTo(1, 12)
+    expect(aircraftColorShare({ sunHeight: null, cloudCover: 1, nightFloor: 0.16 }, isLinear)).toBeCloseTo(1, 12)
   })
 })
 
@@ -82,8 +82,8 @@ describe('the layers at one sun height', () => {
   ])(
     'draw buildings, scenery and aircraft at the ground’s share at %s degrees under a cover of %s',
     (sunHeight, cloudCover) => {
-      const outside: OutsideLight = { sunHeight, cloudCover }
-      const share = withToneMapping(groundShare(sunHeight, cloudCover))
+      const outside: OutsideLight = { sunHeight, cloudCover, nightFloor: 0.16 }
+      const share = withToneMapping(groundShare(sunHeight, cloudCover, 0.16))
       // The buildings’ tileset and the scenery models go through the same call.
       const building = newModel()
       applySceneryLight(building, outside)
@@ -97,7 +97,7 @@ describe('the layers at one sun height', () => {
 
   it.each(Object.entries(CAB_SHARES))('draw the cab at its own share at %s degrees', (sunHeight, share) => {
     const cab = newModel()
-    applyCabLight(cab, { sunHeight: Number(sunHeight), cloudCover: 0 })
+    applyCabLight(cab, { sunHeight: Number(sunHeight), cloudCover: 0, nightFloor: 0.16 })
     expect(drawnShare(cab, Number(sunHeight), DAY_LIGHT, 0.92 * 2.2)).toBeCloseTo(withToneMapping(share), 5)
   })
 })

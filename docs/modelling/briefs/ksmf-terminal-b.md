@@ -452,11 +452,11 @@ On the GLB read back from disk, beside `measure.standard` (limit 150,000) and `h
 | Station, north end | 38.692668, -121.591450 |
 | Plaza | 38.691209, -121.591472 |
 
-25. Order: the cab's own view at the manifest's eye, noon, sun under 10 degrees, night with darkening on and off; 40 m, 300 m, 1 km and 3 km on bearing 215; straight down with the model off and on. OSM buildings in frame.
+25. Order: the cab's own view at the manifest's eye, noon, sun under 10 degrees, night; 40 m, 300 m, 1 km and 3 km on bearing 215; straight down with the model off and on. OSM buildings in frame.
 26. In sun: `roof_metal` L* 55 to 72, `white_panel` at most 8 L* over the lightest OSM wall facing the same way, `louvre` 50 to 66 and at least 6 under the edge band. No level roof over L* 80 at any hour.
 27. Glass of the south front from the cab at noon L* 15 to 32; from 1 km 25 to 40 with b* -4 to -12. Spine roof C* at most 15.
 28. **Movement:** at 300 m and 1 km, stills 0.5 m and 1 m apart. Louvres, spine grid and ribs do not crawl.
-29. Night: the brightest pane no brighter than lit OSM windows beside it; louvres and posts dark; with night darkening on, roofs L* under 17 and spine roof under 30, darker than the glass front; with it off, no roof lighter than the OSM roofs in the same still.
+29. Night: the brightest pane no brighter than lit OSM windows beside it; louvres and posts dark; the spine roof darker than the glass front; no roof lighter than the OSM roofs in the same still.
 30. Ground line all the way round: no gap, no floating column, no edge of the floor under the deck showing as a pale line.
 31. **Cut ends of the road,** from the cab and from 300 m: a clean concrete end. Take a still of each for the owner.
 32. **In front of the glass,** v -47 to -40, the satellite picture may show the roof's own image on the plaza. Report it with a still. Add no plate.

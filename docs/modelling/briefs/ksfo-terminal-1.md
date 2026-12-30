@@ -463,34 +463,32 @@ The louvres' blades are left out: their cells share the panel's tile, which has 
 
 # Night
 
-Emissive means lit after dusk; values are linear. **Judge night darkening off first, the app's default, then on.** Sources: the [night film](https://www.youtube.com/watch?v=7EQkIXEqOmU) published on 17 August 2026, from 19:40 to 21:25, passes the whole airfield side; the kerb front in [RDH's dusk photo](https://www.rdh.com/our-case-studies/san-francisco-international-airport-harvey-milk-terminal-1-boarding-area-b/).
+Emissive means lit after dusk; values are linear. Sources: the [night film](https://www.youtube.com/watch?v=7EQkIXEqOmU) published on 17 August 2026, from 19:40 to 21:25, passes the whole airfield side; the kerb front in [RDH's dusk photo](https://www.rdh.com/our-case-studies/san-francisco-international-airport-harvey-milk-terminal-1-boarding-area-b/).
 
-| Part | Level and colour | On screen, L\*, off; on | Basis |
-|---|---|---|---|
-| **Front, lower row** | **0.50** of (1.0, 0.74, 0.36), even | 70; 67, C\* 26 to 28 | photo `#C7AD72`, C\* 34: warm behind green glass |
-| **Front, upper row** | 0.50 at its foot falling evenly to **0.09** at the head | 70 down to 37 | photo: L\* 71 at the foot, 61, 48, 35 at the head |
-| Its joints | 0 | | photo |
-| Shop glass and door openings; the glass at v -23 | 0.40 neutral, whole bays | 60 to 65 | photo; the architects' dusk photo |
-| **Open bays** beside the doors | 0.30 neutral | 48 to 58 | RDH's photo |
-| Their counters | 0.045, as the pale walls | 26 to 38 with darkening off | RDH's photo |
-| **Pavement**, top | 0.045 of (1.0, 0.95, 0.86); its edge 0 | 24 to 31; 17 to 24 | RDH's photo has 60: kept under it on purpose, so that the front stays the brightest thing there |
-| Light bars under the canopy | 0.80 warm | | photo |
-| Canopy, from above | 0.06 warm | 30 to 38 | F |
-| **Lower storey glass**, airfield side, slant, pier's end | **0.40** neutral; one opening in four warm 0.35 | 62; 62 | film. Warm are every fourth opening, counted from the pier's end: that hits both warm ones the film shows, u 488 to 499 and 362 to 375 |
-| **Upper storey glass**, both runs, and the strip under the box | 0.45 neutral, unbroken | 66; 66 | film: the brightest glass on this side |
-| Main, v 199.4, u 80 to 139 | 0.45 neutral | 66; 66 | film |
-| Low strip, v 208.5, u -4 to 71, and the recess at u 101 to 120 | **0** | under 12 | film: dark. The two windows beside them, u 71 to 90 and 98 to 101, are lit as the lower storey; a post at u 101.2 parts window and recess |
-| Sawteeth | **0** | under 12 | S |
-| West and south-west glass | as the airfield side | | S |
-| Raised block's glass | 0.30 cool, two bays of three | 50 to 56 | S |
-| Boarding Area C, slots | 0.30 neutral | 50 to 56 | S |
-| **Pale walls toward the airfield** (normal within 80 degrees of +v), Boarding Area C, the box's long wall and the pier's west side | floodlit by the apron masts: **0.045** of (1.0, 0.95, 0.86), even | **34 to 38; 22 to 26**, C\* under 4 | film: these walls are 0.4 to 0.5 as light as the panes |
-| Raised block, metal | 0.035 of the same | 17 to 21; 10 to 14 | film: L\* 36 beside walls of 58 to 62, a third of their light |
-| North block, kerb side panels, roofs, solar panels, louvres, undercrofts | 0 | | film; S |
+| Part | Level and colour | Basis |
+|---|---|---|
+| **Front, lower row** | **0.50** of (1.0, 0.74, 0.36), even | photo `#C7AD72`, C\* 34: warm behind green glass |
+| **Front, upper row** | 0.50 at its foot falling evenly to **0.09** at the head | photo: L\* 71 at the foot, 61, 48, 35 at the head |
+| Its joints | 0 | photo |
+| Shop glass and door openings; the glass at v -23 | 0.40 neutral, whole bays | photo; the architects' dusk photo |
+| **Open bays** beside the doors | 0.30 neutral | RDH's photo |
+| Their counters | 0.045, as the pale walls | RDH's photo |
+| **Pavement**, top | 0.045 of (1.0, 0.95, 0.86); its edge 0 | RDH's photo has 60: kept under it on purpose, so that the front stays the brightest thing there |
+| Light bars under the canopy | 0.80 warm | photo |
+| Canopy, from above | 0.06 warm | F |
+| **Lower storey glass**, airfield side, slant, pier's end | **0.40** neutral; one opening in four warm 0.35 | film. Warm are every fourth opening, counted from the pier's end: that hits both warm ones the film shows, u 488 to 499 and 362 to 375 |
+| **Upper storey glass**, both runs, and the strip under the box | 0.45 neutral, unbroken | film: the brightest glass on this side |
+| Main, v 199.4, u 80 to 139 | 0.45 neutral | film |
+| Low strip, v 208.5, u -4 to 71, and the recess at u 101 to 120 | **0** | film: dark. The two windows beside them, u 71 to 90 and 98 to 101, are lit as the lower storey; a post at u 101.2 parts window and recess |
+| Sawteeth | **0** | S |
+| West and south-west glass | as the airfield side | S |
+| Raised block's glass | 0.30 cool, two bays of three | S |
+| Boarding Area C, slots | 0.30 neutral | S |
+| **Pale walls toward the airfield** (normal within 80 degrees of +v), Boarding Area C, the box's long wall and the pier's west side | floodlit by the apron masts: **0.045** of (1.0, 0.95, 0.86), even | film: these walls are 0.4 to 0.5 as light as the panes |
+| Raised block, metal | 0.035 of the same | film: L\* 36 beside walls of 58 to 62, a third of their light |
+| North block, kerb side panels, roofs, solar panels, louvres, undercrofts | 0 | film; S |
 
-**Beside its neighbours,** measured in the app with darkening off and on: the International Terminal's hall glass stands at L\* 74 and 73, its terrace panes at 62 to 67, its unlit white walls at **34 and 15**. A lit map window reaches 53 to 73.
-
-- So the front stays **3 to 7 under the hall glass**, every other pane under 68, and the floodlit walls come out as light as the International Terminal's plain ones with darkening off.
+- So the front stays **3 to 7 under the hall glass**, every other pane under 68, and the floodlit walls come out as light as the International Terminal's plain ones.
 - **A wall the controller looks at stays under C\* 7.** The film's walls are C\* 14 to 20, yellow-green: that is the camera.
 - Lit glass comes in the runs given above. No single dark pane inside a run; panes vary by a tenth. Within a pane 1.0 at the head to 0.65 at the sill, the level counted at its middle, but on the front, which is lit from below.
 - By day nothing glows. The still at noon proves it.
@@ -618,12 +616,12 @@ These are gates, after installing:
 | -29, 364, Boarding Area C's end | -29.24 | -29.12 | | 212, -45 | -29.37 | -29.61 |
 
    `height` stays 0. With flattening off the pier's floors stand up to 0.9 m over the ground: the skirt covers that, and nothing is changed.
-2. **Order:** the cab at bearings 200 and 240, 60 and 15 degrees, at 14:00, with the sun under 10 degrees, at dusk, at night with darkening off, then on; bearing 200 with flattening off; stills 2 to 4, 6, 6b, 8, 8b, 10 to 14; straight down with the model off and on.
+2. **Order:** the cab at bearings 200 and 240, 60 and 15 degrees, at 14:00, with the sun under 10 degrees, at dusk, at night; bearing 200 with flattening off; stills 2 to 4, 6, 6b, 8, 8b, 10 to 14; straight down with the model off and on.
 3. **No line, dash or crawl** on rims, bands, lattice, solar rows and wings from the cab at 60 and 15 degrees and in still 12, two stills 0.5 m apart, flattening on and off. If the solar rows crawl from the cab, bring the gap's tone halfway to the panel's.
 4. **Beside the tower:** the slit between base and north block is closed, seen from 20 m up on both sides; no flicker there while the camera moves.
 5. No map block shows under or in the model, flattening on and off. The walkway, station bridge, connector and Boarding Area A stand as before, and link and connector meet without a gap.
 6. No level surface over L\* 80, low sun included; pale walls at most 8 L\* over the lightest sunlit map wall; every paint within its range under "Materials". A paint outside it is changed once and measured again.
-7. **Night:** the front 3 to 7 L\* under the International Terminal's hall glass in the same still; no pane over the brightest map window; floodlit walls 34 to 38 with darkening off and 22 to 26 with it on, C\* under 7.
+7. **Night:** the front 3 to 7 L\* under the International Terminal's hall glass in the same still; no pane over the brightest map window; floodlit walls as light as the International Terminal's plain ones, C\* under 7.
 8. Ground line all round with flattening on and off: no gap, nothing floating, no bright picture under the storeys or the kerb slab.
 9. The tower still passes its own view from the cab, since the airport is published as one.
 

@@ -516,7 +516,7 @@ No night photo of any of the six was found. **Lamps are built where a film shows
 | A: office bands | cool, one pane in four | 0.30 |
 | C, D, every opening | none | 0 |
 
-- No pool of light on any wall or on the ground. At night, with darkening on, unlit walls measure L\* 8 to 17, dark openings 0 to 5. B's front may reach C\* 7.8 from the cab with darkening off; with it on it is neutral, C\* at most 1.3.
+- No pool of light on any wall or on the ground. At night B's front may reach C\* 7.8 from the cab.
 
 # OpenStreetMap
 
@@ -641,7 +641,7 @@ Each run is meant for 100 calls at most. A run that reaches 80 with a building s
 These are gates, after each installing run:
 
 1. **Ground at the origins** within 0.12 m of the bold figures under "The drawn ground", flattening on and off. A larger miss is reported before any height is changed.
-2. **Order:** the cab at 60, 25 and 15 degrees at 13:00, with the sun under 10 degrees, at dusk, at night with darkening on and off; then D5 to D9 or N8 to N10; straight down with the model off and on; then flattening off, cab and one close view.
+2. **Order:** the cab at 60, 25 and 15 degrees at 13:00, with the sun under 10 degrees, at dusk, at night; then D5 to D9 or N8 to N10; straight down with the model off and on; then flattening off, cab and one close view.
 3. **No line, dash or crawl** on roofs, screens, beam, piers, crown and tiles from the cab at 60 and 15 degrees and from D7, D9 and N9, two stills 0.5 m apart, flattening on and off. Except the Del Monte hangar's crown and front top in D7 from 1 km, accepted.
 4. No gap, no floating edge, no pale picture inside an opening, all the way round, flattening on and off.
 5. No level surface over L\* 80, low sun included. **The hangar's white roof is the first to check.** By day nothing glows. At night no pane is brighter than the brightest lit OSM window.

@@ -169,6 +169,7 @@ function CesiumViewer({
   const enableLogDepth = useSettingsStore((state) => state.graphics.enableLogDepth)
   const enableGroundAtmosphere = useSettingsStore((state) => state.graphics.enableGroundAtmosphere)
   const showMoon = useSettingsStore((state) => state.graphics.showMoon)
+  const nightBrightness = useSettingsStore((state) => state.graphics.nightBrightness)
   const enableLighting = useSettingsStore((state) => state.cesium.enableLighting)
   const enableShadows = useSettingsStore((state) => state.graphics.enableShadows)
   const shadowMapSize = useSettingsStore((state) => state.graphics.shadowMapSize)
@@ -344,13 +345,12 @@ function CesiumViewer({
   // =========================================================================
   // 3. Lighting and Shadow Configuration
   // =========================================================================
-  // Sun elevation at camera position, from Cesium's clock: sun shadows are off below the horizon, and the scene darkens
+  // Sun elevation at camera position, from Cesium's clock: it and the clouds drawn light every layer, shadows included
   const sunElevation = useSunElevation(viewer)
-  // One light for the ground, buildings, scenery, aircraft and cab, by the sun's height and the clouds drawn
   const cloudCover = greatestCover(cloudLayers, showWeatherEffects && showClouds)
   const outsideLight = useMemo<OutsideLight>(
-    () => ({ sunHeight: enableLighting ? sunElevation : null, cloudCover }),
-    [enableLighting, sunElevation, cloudCover],
+    () => ({ sunHeight: enableLighting ? sunElevation : null, cloudCover, nightFloor: nightBrightness }),
+    [enableLighting, sunElevation, cloudCover, nightBrightness],
   )
 
   useCesiumLighting(viewer, {

@@ -2,13 +2,13 @@ import GraphicsQualitySelect from '@/components/UI/settings/GraphicsQualitySelec
 import { ActiveRendererPanel } from '@/components/UI/settings/panels/ActiveRendererPanel'
 import { deviceInsetValue, deviceSetting, sharedSetting } from '@/components/UI/settings/registry/defineSetting'
 import type {
-  AllSettings,
   ChoiceSpec,
   DeviceSettings,
   DeviceStore,
   SettingDependency,
   SettingSection,
 } from '@/components/UI/settings/registry/types'
+import { NIGHT_BRIGHTNESS } from '@/constants'
 import type { Buildings3D, InsetGraphicsSettings } from '@/types/settings'
 import { formatTimeHour } from '@/utils/formatting'
 
@@ -42,7 +42,6 @@ const FRAME_RATES = [
 ] as const
 
 const NEEDS_LIGHTING = 'Needs Globe Lighting'
-const NEEDS_DARKENING = 'Needs Night-Time Darkening'
 
 function viewScope(main: boolean, insets: boolean): ViewScope {
   if (!main) return 'off'
@@ -77,12 +76,6 @@ const needsDrawnCab: SettingDependency = {
 const needsLighting: SettingDependency = {
   met: ({ device }) => device.cesium.enableLighting,
   reason: NEEDS_LIGHTING,
-}
-
-/** Darkening works only under globe lighting: while both are off, the row names lighting, the outer condition */
-const needsDarkening: SettingDependency = {
-  met: ({ device }) => device.cesium.enableLighting && device.graphics.enableNightDarkening,
-  reason: ({ device }: AllSettings) => (device.cesium.enableLighting ? NEEDS_DARKENING : NEEDS_LIGHTING),
 }
 
 const needsShadows: SettingDependency = {
@@ -417,35 +410,22 @@ const LIGHTING: SettingSection = {
       control: { kind: 'toggle' },
     }),
     deviceSetting({
-      id: 'scene.light.nightDarkening',
-      fileKeys: ['graphics.enableNightDarkening'],
-      label: 'Night-Time Darkening',
-      hint: 'Darkens satellite imagery at night based on sun position.',
+      id: 'scene.light.nightBrightness',
+      fileKeys: ['graphics.nightBrightness'],
+      label: 'Night Brightness',
+      hint: 'How bright the ground, buildings and aircraft stay at night. Lower is darker.',
+      keywords: ['dark', 'darkening', 'dusk', 'plane'],
       dependsOn: needsLighting,
-      get: (settings) => settings.graphics.enableNightDarkening,
-      set: (store, enableNightDarkening) => store.updateGraphicsSettings({ enableNightDarkening }),
-      control: { kind: 'toggle' },
-    }),
-    deviceSetting({
-      id: 'scene.light.darkeningIntensity',
-      fileKeys: ['graphics.nightDarkeningIntensity'],
-      label: 'Darkening Intensity',
-      hint: 'Higher values make nights darker.',
-      dependsOn: needsDarkening,
-      get: (settings) => settings.graphics.nightDarkeningIntensity,
-      set: (store, nightDarkeningIntensity) => store.updateGraphicsSettings({ nightDarkeningIntensity }),
-      control: { kind: 'slider', min: 0, max: 1, step: 0.1, scale: 100, unit: '%' },
-    }),
-    deviceSetting({
-      id: 'scene.light.aircraftNightVisibility',
-      fileKeys: ['graphics.aircraftNightVisibility'],
-      label: 'Aircraft Night Visibility',
-      hint: 'Boosts aircraft brightness at night. 1.0 = no boost, 1.5 = moderate, 2.0+ = bright.',
-      keywords: ['plane', 'dark'],
-      dependsOn: needsDarkening,
-      get: (settings) => settings.graphics.aircraftNightVisibility,
-      set: (store, aircraftNightVisibility) => store.updateGraphicsSettings({ aircraftNightVisibility }),
-      control: { kind: 'slider', min: 1, max: 3, step: 0.1, unit: 'x' },
+      get: (settings) => settings.graphics.nightBrightness,
+      set: (store, nightBrightness) => store.updateGraphicsSettings({ nightBrightness }),
+      control: {
+        kind: 'slider',
+        min: NIGHT_BRIGHTNESS.min,
+        max: NIGHT_BRIGHTNESS.max,
+        step: 0.01,
+        scale: 100,
+        unit: '%',
+      },
     }),
   ],
 }

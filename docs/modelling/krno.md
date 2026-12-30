@@ -53,7 +53,7 @@ Built by `scripts/scenery/krno/tower.py`: 3,900 triangles, 0.3 MB, 12 materials,
 
 - **In shade** the tan stands at L\* 27 to 30 and the brown at 12 to 18.
 - **The tan is 3 to 5 L\* lighter than the sunlit OSM walls beside it,** against a limit of 8.
-- **At night, with night darkening on,** tan is at L\* 12 to 13, brown at 6 and the cab at 11, C\* 4. The parapet's inner face is at L\* 12, C\* 6 to 7; by day in shade at L\* 38, C\* 2.
+- **The parapet's inner face** by day in shade is at L\* 38, C\* 2.
 - **Warm paint stays warm at night.** The tan keeps C\* 10 to 11, over the look guide's 7 for a warm wall. The paint is right by day. The outside is left so, since the frame of November 2026 shows C\* 6 to 7. The parapet's inner face, which has no source, has a greyer paint.
 - **Work a night colour out for the 8-bit pixel, and leave a margin.** `#C0B8A8` was worked out at C\* 6 for that face and measured 7.5. `#C0B9AC`, two steps greyer, measures 6.2 to 6.7: on so dark a wall one step of one channel moves C\* by about 1.
 - **The beacon keeps its time.** Read from the lamp's value in the running app about 30 times a second, it goes on every 2.48 to 2.52 s and is lit for 1.23 to 1.27 s.
@@ -160,7 +160,7 @@ Built by `scripts/scenery/krno/main_terminal.py` from its [brief](briefs/krno-ma
   | Ten windows from the cab at noon | L\* 14.5, 13.6 at the foot | 14 to 45 |
 
 - **Grey stands 3 L\* over the tan** in low sun, in morning sun and in shade.
-- **At night the front was brighter than its own windows** at their foot, with darkening off: a floodlight of 0.071 gave L\* 39 beside 34. At 0.05 the grey is at 35 and the tan at 33, and with darkening on both are at 24. The windows go from 34 to 41.
+- **At night the front was brighter than its own windows** at their foot with a floodlight of 0.071; it is 0.05 now.
 - **No pane outshines the map's:** its brightest measure L\* 84, the lift tower's glass the same, bridge 70, frosted panes 68, baggage hall 56.
 - **At dusk, with the sun on the horizon, the app paints far terrain yellow.** That is the app's, not the model's.
 
@@ -265,20 +265,7 @@ Built by `scripts/scenery/krno/concourses.py` from their [brief](briefs/krno-con
   | Gate box roof | L\* 40 to 42, C\* 12 to 14 | 38 to 48, at most 25 |
 
 - **With the sun at 6 degrees:** walls L\* 51 to 57, roofs 45 to 49, doors 22 to 23, panes 14 to 17.
-- **At night,** the sun 60 degrees down:
-
-  | Part | Darkening off | On |
-  |---|---|---|
-  | Walls from the cab | L\* 33 to 34, C\* 6.7 to 7.3 | 24, 5.6 to 6.3 |
-  | Bands facing the cab at 15 degrees, middle; brightest | L\* 37 to 40; 46 | 37 to 40; 45 |
-  | The same at 60 degrees, beside a wall of 33 to 34 | L\* 34, C\* 20 | not taken |
-  | The terminal's ten windows, middle; brightest | L\* 38 to 39; 49 | 38; 48 |
-  | Slots facing the cab | L\* 43 to 45 | 42 to 44 |
-  | Northern bands, middle; brightest | L\* 50 to 51; 56 | 50; 56 |
-  | Passage walls | L\* 39, C\* 5 | 34, 4 |
-  | Doors | L\* 8 | 4 |
-
-- **The walls' C\* of 7.2 to 7.3 with darkening off is the terminal's own,** a little over the 7 asked for. Neck and link are equal to 0.1 in every light, so a change has to be made on both.
+- **Neck and link are equal to 0.1 in every light,** so a change to the walls' colour has to be made on both.
 - **At dusk,** the sun on the horizon, the bands read L\* 18 to 26 in walls of 27 to 28.
 - **The town's lit windows** behind reach L\* 92 from the cab.
 
@@ -361,7 +348,7 @@ Built by `scripts/scenery/krno/grand_sierra.py` from its [brief](briefs/krno-gra
 
   The nearest map wall that faces the same way stands at L\* 72 from the cab and 74 beside the tower, so the wall is 3 to 4 over it and keeps its paint.
 - **Compare a face with a photo at an hour when the sun is on it.** At 13:00 the east side is in shade and its glass looked too brown beside the film; at 10:00 the two agree.
-- **At night** the walls stand at L\* 34 with night darkening off and 15 with it on, the unlit glass at 4 to 7. The brightest room measures 51 from the cab at 15 degrees and 58 close by, the map's brightest windows 58 to 87. The rooms read as short dashes at 15 degrees and as faint points at 60. All three lamps show at 15 degrees, about one pixel each: the two on the east wall from the set eye, the one on the south wing from 2 m to the right.
+- **At night** the brightest room measures 51 from the cab at 15 degrees and 58 close by, the map's brightest windows 58 to 87. The rooms read as short dashes at 15 degrees and as faint points at 60. All three lamps show at 15 degrees, about one pixel each: the two on the east wall from the set eye, the one on the south wing from 2 m to the right.
 - **The sun makes a round bright spot on the glass** seen from the ground at noon, white in its middle. The real glass mirrors the sun too; its photos show the sky's clouds instead.
 - **The low building in the east stands clear** of the end wall, by about 1 m. No gap at the foot on the sides seen.
 - **The solved place of the second ground photo lies under the drawn ground.** Its still is taken 5.9 m higher, so it does not lie on the photo; the edges were compared with the solved camera itself.

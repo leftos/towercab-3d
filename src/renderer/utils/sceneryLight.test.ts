@@ -24,7 +24,7 @@ const NIGHT = -30
 const DUSK = -2
 
 /** The light under a clear sky with the sun at a height. */
-const clear = (sunHeight: number | null): OutsideLight => ({ sunHeight, cloudCover: 0 })
+const clear = (sunHeight: number | null): OutsideLight => ({ sunHeight, cloudCover: 0, nightFloor: 0.16 })
 
 /** The sky CesiumJS lights models with at every hour, measured at KSFO: blue above, grey below. */
 const daySky = () =>
@@ -189,7 +189,7 @@ describe('the shaders of a tower cab', () => {
 describe('applySceneryLight', () => {
   it('leaves full light by day and while the sun is unknown', () => {
     expect(lit(clear(DAY))).toEqual({ direct: 2, diffuse: 1, reflection: 1 })
-    expect(lit({ sunHeight: null, cloudCover: 1 })).toEqual({ direct: 2, diffuse: 1, reflection: 1 })
+    expect(lit({ sunHeight: null, cloudCover: 1, nightFloor: 0.16 })).toEqual({ direct: 2, diffuse: 1, reflection: 1 })
   })
 
   it.each([
@@ -203,7 +203,7 @@ describe('applySceneryLight', () => {
   ])(
     'at a sun of %s degrees and a cover of %s keeps %s of the sun and %s of the sky',
     (sunHeight, cloudCover, direct, ambient) => {
-      const { diffuse, ...model } = lit({ sunHeight, cloudCover })
+      const { diffuse, ...model } = lit({ sunHeight, cloudCover, nightFloor: 0.16 })
       expect(diffuse).toBeCloseTo(ambient, 5)
       // The red of the light's tint is taken out again, since the table is of its strength.
       expect(model.direct).toBeCloseTo(2 * direct * groundTint(sunHeight)[0], 5)
@@ -470,7 +470,9 @@ describe('applyCabLight', () => {
     for (const cloudCover of [0, 0.6875, 1]) {
       for (let sunHeight = -20; sunHeight <= 40; sunHeight += 0.5) {
         const model = { ...modelUnder(daySky()), imageBasedLighting: new Cesium.ImageBasedLighting() }
-        expect(() => applyCabLight(model as unknown as Cesium.Model, { sunHeight, cloudCover })).not.toThrow()
+        expect(() =>
+          applyCabLight(model as unknown as Cesium.Model, { sunHeight, cloudCover, nightFloor: 0.16 }),
+        ).not.toThrow()
       }
     }
   })
@@ -489,7 +491,7 @@ describe('applyCabLight', () => {
   })
 
   it('keeps the light of day without a sun height, whatever the clouds', () => {
-    const model = cab({ sunHeight: null, cloudCover: 1 })
+    const model = cab({ sunHeight: null, cloudCover: 1, nightFloor: 0.16 })
     expect(model.lightColor.x).toBe(2)
     expect(model.imageBasedLighting.imageBasedLightingFactor).toMatchObject({ x: 1, y: 1 })
   })

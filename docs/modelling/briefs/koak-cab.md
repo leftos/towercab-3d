@@ -321,14 +321,14 @@ This model is built for these six points. If TC3D-718 does otherwise, only the l
 
 **In the app, with TC3D-718's light** (C). Medians over a patch; change the base only when the others of its row pass.
 
-| Surface | Noon, L\* | Night, darkening on, L\* |
-|---|---|---|
-| Desk tops | 34 to 50 | 5 to 14 |
-| Console fronts and lining | 24 to 40 | 4 to 12 |
-| Carpet | 12 to 26 | 2 to 8 |
-| Stair walls | 55 to 75 | 8 to 20 |
-| Ceiling | 8 to 22 | 2 to 8 |
-| Lightest part of any screen | 60 to 70 | 60 to 70 |
+| Surface | Noon, L\* |
+|---|---|
+| Desk tops | 34 to 50 |
+| Console fronts and lining | 24 to 40 |
+| Carpet | 12 to 26 |
+| Stair walls | 55 to 75 |
+| Ceiling | 8 to 22 |
+| Lightest part of any screen | 60 to 70 |
 
 - By day the sunlit ground outside is at least 15 L\* lighter than the console fronts, so that the eye goes out of the window. At night no neutral surface passes C\* 8.
 

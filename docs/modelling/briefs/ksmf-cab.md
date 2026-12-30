@@ -513,16 +513,16 @@ Twenty-two materials, all opaque, single-sided, metallic 0, reflection 1: `cab_p
 - Corner shading as Oakland's: reaching 0.6 m, spread from 0.60 to 1.0, in the vertex colour.
 - **What glows:** the fifteen monitors and `screens`, by day and by night. The fans' bowls are unlit. The lit keys of 94, 134, 137 and 360 are paint.
 
-**In the app,** medians over a patch, at noon and at night with darkening on. Oakland's ranges but for the row marked (C):
+**In the app,** medians over a patch, at noon. Oakland's ranges but for the row marked (C):
 
-| Surface | Noon, L\* | Night, L\* |
-|---|---|---|
-| Desk tops, consoles, fronts: wood (C) | 16 to 34, C\* at most 28; the counter by the south window up to 40 from still 9's place and up to 68 from the eye, a sheen | 2 to 10, C\* at most 12 |
-| Board and sill | 24 to 40 | 3 to 12, as Monterey's |
-| Carpet | 12 to 26 | 2 to 8 |
-| Stair walls | 55 to 75 | 8 to 20 |
-| Ceiling | 8 to 22 | 2 to 8 |
-| Lightest part of any screen | 60 to 70 | 60 to 70 |
+| Surface | Noon, L\* |
+|---|---|
+| Desk tops, consoles, fronts: wood (C) | 16 to 34, C\* at most 28; the counter by the south window up to 40 from still 9's place and up to 68 from the eye, a sheen |
+| Board and sill | 24 to 40 |
+| Carpet | 12 to 26 |
+| Stair walls | 55 to 75 |
+| Ceiling | 8 to 22 |
+| Lightest part of any screen | 60 to 70 |
 
 By day the sunlit ground outside is at least 15 L\* lighter than the consoles; the counter by the south window, with its sheen at noon, is left out. At night no neutral surface passes C\* 8; the wood is not neutral.
 

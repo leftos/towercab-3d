@@ -29,9 +29,9 @@ vi.mock('react', async (importOriginal) => ({
 import { useNaturalLight } from '@/hooks/useNaturalLight'
 import { groundTint, type OutsideLight } from '@/utils/naturalLight'
 
-const DAY: OutsideLight = { sunHeight: null, cloudCover: 1 }
-const DUSK: OutsideLight = { sunHeight: -6, cloudCover: 0 }
-const NIGHT: OutsideLight = { sunHeight: -18, cloudCover: 0 }
+const DAY: OutsideLight = { sunHeight: null, cloudCover: 1, nightFloor: 0.16 }
+const DUSK: OutsideLight = { sunHeight: -6, cloudCover: 0, nightFloor: 0.16 }
+const NIGHT: OutsideLight = { sunHeight: -18, cloudCover: 0, nightFloor: 0.16 }
 
 /** The ground's share of its linear light at DUSK. */
 const DUSK_SHARE = 0.263164

@@ -39,7 +39,6 @@ Built by `scripts/scenery/kmry/tower.py`: about 7,000 triangles, 0.6 MB, 12 mate
 - **The pale line was the hidden end of the west block's walls.** At 1 km, 10 m up and 10 degrees wide it showed in two of three stills, taken 0.5 m apart. With only that end changed, the same three cameras show none, nor do two more places and a view in afternoon sun.
 - **Colours in noon sun came out as worked out.** On the south side salmon measures L\* 54 and C\* 18, the piers L\* 67 and C\* 6, the cab glass 10 and the corner glass 18 to 21. The deck's rail measures 31 in shade before salmon of 22, and its air conditioners 11. The fascia's two greys measure 57 and 44, the west roof 73 and the east roof 63. The lightest OSM wall facing the same way measures 60, so the piers stand 7 over it.
 - **The runway sees the shaded side.** At noon and in low sun of a winter day the north side has no sun on it. At noon salmon measures L\* 22 there and C\* 11, the piers 31, the corner glass 13, the cab glass 7.
-- **Night holds with night darkening on.** Salmon measures L\* 11, the cab glass 11 to 12 at C\* 3 to 4, the lit top storey 65 and the one below 57. With darkening off the salmon is 20 and the cab glass 12.
 - **Read a flashing lamp's rhythm from the shader, not from pixels.** `u_lampOn`, which `sceneryLight.ts` sets on the model's `customShader`, changed every 1.0 s over 16 s: 30 flashes a minute, lit half the time. A still only shows one moment of it.
 - **All fifteen outlines are hidden,** the tower's own and the fourteen of buildings that are gone.
 - **From the cab the removed hangars leave a tan, graded field** behind the old terminal, with rows of parked cars before it. It reads as a building site, which it is.
@@ -113,17 +112,17 @@ Finished after its [brief](briefs/kmry-cab.md) and installed as `cab.glb`, with 
 - **The bands on the stair's wall by day are the sun's shadow** through posts and rails; at night the wall is even.
 - **To look at one thing from close by,** a point's `heightM` is 34.87 plus its Z with flattening on.
 
-Medians of patches at 12:00 and 22:00 in late December under a clear sky, night darkening at 0.7 and off:
+Medians of patches at 12:00 in late December under a clear sky:
 
-| Surface | Noon, L\* | Asked | Night, L\* | Asked | Darkening off |
-|---|---|---|---|---|---|
-| Wood: desks, slopes, fronts | 30 to 36 on the north and west side, 23 to 26 on the south and east side; C\* 13 to 22. The counter by the south window 47, C\* 8 | 22 to 36, C\* at most 34; that counter up to 48 | 7.9 to 9.6, C\* 11 to 13 | 3 to 11, C\* at most 14 | 9.8 to 12.0 |
-| Board | 37 to 38 on the north side, 31 on bearing 68, 22 to 27 on the south and east side | 20 to 40 | 3.3 to 4.2 | 3 to 12 | not measured |
-| Casings; sill's top | 29 in shade, 39 in the sun; 30 | 20 to 40 | 4.6; 10.6 | 3 to 12 | not measured; 26.9 |
-| Carpet | 14 | 12 to 26 | 2.9 | 2 to 8 | 3.5 |
-| Stair walls, parapets | 70 in the sun, 51 in shade | 50 to 70 | 14 | 7 to 18 | 19 |
-| Ceiling | 18 | 8 to 22 | 2.0 | 2 to 8 | 2.6 |
-| Lightest part of a screen | 68 | 60 to 70 | 66 | 60 to 70 | 66 |
+| Surface | Noon, L\* | Asked |
+|---|---|---|
+| Wood: desks, slopes, fronts | 30 to 36 on the north and west side, 23 to 26 on the south and east side; C\* 13 to 22. The counter by the south window 47, C\* 8 | 22 to 36, C\* at most 34; that counter up to 48 |
+| Board | 37 to 38 on the north side, 31 on bearing 68, 22 to 27 on the south and east side | 20 to 40 |
+| Casings; sill's top | 29 in shade, 39 in the sun; 30 | 20 to 40 |
+| Carpet | 14 | 12 to 26 |
+| Stair walls, parapets | 70 in the sun, 51 in shade | 50 to 70 |
+| Ceiling | 18 | 8 to 22 |
+| Lightest part of a screen | 68 | 60 to 70 |
 
 - **Wood and stair walls got darker paints after the first look,** `#70533D` for `#7A5A42` and `#9CA9B5` for `#A9B7C4`. In the sun they had measured 39.5 and 75. To foretell such a change, take the screen's colour back through the look guide's curve, multiply it by the ratio of both paints in linear light, and send it forward again: it came out within 1 L\*.
 - **Board and casings have a paint of their own,** `BOARD_PAINT` `#707276`, since the owner wanted the board a little lighter and `CONSOLE` also paints housings. In the corner on bearing 338 it stays 4 L\* under the radar monitor's frame; much lighter, the two would run together.
@@ -241,7 +240,7 @@ Built by `scripts/scenery/kmry/old_terminal.py`: about 10,000 triangles, 0.7 MB,
 
 - **One paint at two slants measures 4 L\* apart.** The awning reads 23 from the street and 27 from the cab, so `#544A4B`, worked out for both, came out at 28.2 from the cab and `#514748` took its place.
 - **Four wall paints were darkened once after stills:** the first figures of the brief came out 3 to 10 L\* too light in sun. From the cab the hall now stands 23 under the pale walls. The lightest OSM wall facing the same way measures 68, so the pale walls do not stand out.
-- **At night with darkening on:** pale walls L\* 11, roofs 14, the hall 4, under the 5 to 12 asked for, and unlit glass 2, under the look guide's 3 to 12. Lit panes measure 42 to 67, and the brightest lit OSM window in the same still 79.
+- **At night** the lit panes measure 42 to 67, and the brightest lit OSM window in the same still 79.
 
 ### Images
 
@@ -302,7 +301,6 @@ Built by `scripts/scenery/kmry/new_terminal.py`: about 4,500 triangles, 0.3 MB, 
 | Pale metal, sun | 63 | 58 to 63 |
 | Roofs | 68 | 67 to 73 |
 | Glass; undercroft | 13; 6 | 12 to 45; under 30 |
-| Night, darkening on: white; roofs; glass | 13; 15 to 17; 2 | 11 to 17; 11 to 17; 2 to 12 |
 
 - **Four paints were darkened once after stills:** `black_panel` to `#606365`, `white_panel` to `#D4D5D3`, `concrete` to `#A7A39B`, `pale_metal` to `#B6B8B9`.
 
@@ -354,8 +352,6 @@ Built by `scripts/scenery/kmry/del_monte_hangar.py`: about 2,200 triangles, 0.2 
 | Box lamps, shade | 13 to 22 | under the wall's 30 |
 | Roof, sun; low sun; flattening off | 68; 55; 72 | 64 to 72, never over 80 |
 | Roof edge, sun; red lamp, sun | 38; 44 | 30 to 38; 30 to 45 |
-| Night: back wall; front's back; roof | 22, 6; 25, 16; 37 | under C\* 7 from the cab |
-| Night, darkening on: the same | 10, 6; 14, 14; 17 | 8 to 17 |
 | Night: flood lamp; box lamps | 79; 60 | under the lit OSM windows, 87 to 91 |
 
 - **The metal walls were changed once,** from `#C8B3A2` to `#C2B5A9`: the first measured C\* 9.6 at night from the cab.
@@ -451,9 +447,6 @@ Built by `scripts/scenery/kmry/del_monte_terminal.py`: about 10,200 triangles, 0
 | Panes, front; south; east and west | 30; 32; 15 to 16 | 15 to 32 within 300 m; 12 to 20 |
 | Lanterns by day, sun; shade | 62; 29 | 55 to 65 |
 | Night: lanterns; lit panes; half lit | 69; 54; 37 | under the lit OSM windows, 87 to 89 |
-| Night: front; south wall from the cab; tiles | 24, 16; 25, 16; 28, 20 | 8 to 17 |
-| Night, darkening on: front; south wall from the cab; tiles | 13, 14; 14, 14; 16, 17 | 8 to 17 |
-| Unlit side panes at night, darkening off; on | 4; 2 | 2 to 12 |
 
 - **Loaded from a stills plan, without installing it.** A view's `prepare` imports `/utils/groundedModel.ts` and hands `addGroundedModel` the GLB as a data URL. Such stills run about 10 L\* darker in the shade than the installed model, whose fronts measured 28 to 30 without a change of paint: judge tones only after the install.
 
@@ -518,9 +511,9 @@ Built by `scripts/scenery/kmry/north_hangars.py`, one GLB for each hangar. A has
 - **The hangars stand 1.16 to 1.56 m apart in height, each from the next, with flattening on,** so one still cannot be laid over the film for both. Take the film's camera once in each hangar's own frame.
 - **The ground is where the brief has it:** 17.25, 18.81, 20.15 and 21.31 m at the four origins with flattening on, 15.36, 15.13, 14.83 and 14.50 with it off, and within 0.03 at sixteen more points.
 - **The bars between panes read once they lose the glass's reflection.** The alpha of the pane's picture keeps a tenth of it on them (`dull_bars()`); before, A's bars were there and could not be seen.
-- **A warm wall turns brown at night through the tone curve, and a trace of the missing colour cures it.** The curve takes the lowest channel off all three. A's and B's walls give off (0, 0.004, 0.010) and (0, 0.012, 0.020), which the app keeps off by day: C\* fell from 11 to 6 and from 16 to 8, and by day both read the same as before. At (0, 0.014, 0.022) B had the right C\* and was blue-green with darkening on.
+- **A warm wall turns brown at night through the tone curve, and a trace of the missing colour cures it.** The curve takes the lowest channel off all three. A's and B's walls give off (0, 0.004, 0.010) and (0, 0.012, 0.020), which the app keeps off by day: C\* fell from 11 to 6 and from 16 to 8, and by day both read the same as before. At (0, 0.014, 0.022) B had the right C\* and was blue-green.
 
-  Blue alone reached the same C\* and made B plum-coloured, violet with darkening on. Work the tint out with the curve's own formula for darkening on and off, and look at the hue as well as at C\*.
+  Blue alone reached the same C\* and made B plum-coloured. Work the tint out with the curve's own formula, and look at the hue as well as at C\*.
 - **All four outlines of OpenStreetMap are gone,** with flattening on and off, and the small hangars before them stand as before.
 
 | Part | L\* measured, C\* | Brief |
@@ -542,8 +535,6 @@ Built by `scripts/scenery/kmry/north_hangars.py`, one GLB for each hangar. A has
 | D: shingles, front; west; office panes | 35, 3; 31, 2; 28, 6 | 25 to 37; 15 to 32 |
 | C and D: openings | 11, 4 | 4 to 16 |
 | Lamp heads of A and B | 19 to 21, 3 | near black in the films |
-| Night, from the cab: A; B; C; D | 21, 6; 23, 8; 24, 3; 25, 5 | at most C\* 7 in the look guide, 7.8 for B |
-| Night, darkening on: A; B; C; D; openings | 8, 1; 11, 1; 10, 3; 11, 5; 2 | 8 to 17; 0 to 5 |
 | Night: lamps; lit panes | 76; 54 | under the lit OSM windows, up to 91 |
 
 ### Measuring them

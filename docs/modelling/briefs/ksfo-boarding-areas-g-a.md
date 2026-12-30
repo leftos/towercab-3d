@@ -443,41 +443,23 @@ Nine. All opaque, single-sided, metallic 0. L\* targets are the app's, late Sept
 
 **The only picture is old:** an [aerial of November 2005](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_at_night.jpg). Roofs and ovals are black, the bays glow faintly, the apron on both sides is floodlit and the pier ends are the brightest walls. White lamps stand along G's roof edges; **they are left out.** What the piers look like today is unknown. The obstacle file has A's house (06-035352) with its lighting unknown: **no red lamp.**
 
-What stands beside them, measured for this brief at 22:00, darkening off and on:
-
-| | Off | On |
-|---|---|---|
-| International Terminal, hall glass; terrace panes | 73; 62 | 72; |
-| Its plain white wall | **34** | **15** |
-| Terminal 1, lower glass; upper glass (its own page) | 57; 60 | 57; 60 |
-| Terminal 1's floodlit airfield walls | 36 | 24 |
-
 **The owner's ruling of 28 December 2026: the bays, high strips and pier ends are as bright as the main hall,** 0.75. He chose it from a picture of the options in the app. All else stays as option A had it.
-
-| Bays at | L\* of a pane at 15 degrees and from the apron, off | Beside Terminal 1's glass, 57 to 60, and the hall's, 68 to 76 |
-|---|---|---|
-| **0.75, built** | **72 to 75** | as the hall |
-| 0.55, option A of this brief | 63 to 65 | 3 over Terminal 1 |
-| 0.45, tried | 57 to 59 | 3 under Terminal 1 |
-| 0.35 | 51 to 53 | 9 under it |
-
-This brief first expected 54, 61 and 45 for 0.55, 0.75 and 0.35, from a trial seen from the cab at 60 degrees, where bars and panes mix: there 0.55 gives 55 and 0.75 gives 64.
 
 **What is built:**
 
-| Part | Level and colour | On screen, L\*, off; on |
-|---|---|---|
-| **Bays, high strips, pier ends** | **0.75** of (1.0, 0.84, 0.64) at a storey's head, whole bays; one module in seven at 0.48, which keeps the ratio of 0.35 to 0.55 | 72 to 75, C\* under 14 |
-| Teal rows, teal windows, bars, the strip's foot | 0 | |
-| Small windows | 0.30; every third dark | 44 to 50 at 15 degrees |
-| **Blocks: top storey** | 0.30 neutral, whole length; the last 12 m at each west end dark, and A's closed panel | 44 to 50 at 15 degrees |
-| Blocks: upper and lower windows | 0.40 cool, 80 percent, in runs of three to eight panes; teal rows a third of that | 50 to 55 at 15 degrees |
-| **Pier walls, both sides, with A's grey bands, and the outer ends** | 0.045 of (1.0, 0.95, 0.86): the apron's masts | 33 to 37; 22 to 26, C\* under 4 (tried 33 and 23) |
-| **Blocks' white walls** | **0** | 32 to 36; 14 to 18, as the terminal's |
-| Bridge boxes, walkway joint | 0.030 of the same | 26 to 32; 14 to 20 (unlit in the trial: 20 and 7) |
-| Ovals, houses, dark boxes, roofs, link, skylights, open storey, doors | 0 | |
+| Part | Level and colour |
+|---|---|
+| **Bays, high strips, pier ends** | **0.75** of (1.0, 0.84, 0.64) at a storey's head, whole bays; one module in seven at 0.48, which keeps the ratio of 0.35 to 0.55 |
+| Teal rows, teal windows, bars, the strip's foot | 0 |
+| Small windows | 0.30; every third dark |
+| **Blocks: top storey** | 0.30 neutral, whole length; the last 12 m at each west end dark, and A's closed panel |
+| Blocks: upper and lower windows | 0.40 cool, 80 percent, in runs of three to eight panes; teal rows a third of that |
+| **Pier walls, both sides, with A's grey bands, and the outer ends** | 0.045 of (1.0, 0.95, 0.86): the apron's masts |
+| **Blocks' white walls** | **0** |
+| Bridge boxes, walkway joint | 0.030 of the same |
+| Ovals, houses, dark boxes, roofs, link, skylights, open storey, doors | 0 |
 
-- The trial had the same 0.045 on the blocks: they came out at 41 and 28 beside the terminal's 34 and 15. So they stay unlit.
+- The trial had the same 0.045 on the blocks: they came out lighter than the terminal's. So they stay unlit.
 - The pier's paint is lit on some walls and dark on others: that is what `pier_lit` is for.
 - Within a pane 1.0 at the head to 0.65 at the sill, in each storey anew.
 - A pale wall seen from the cab stays under C\* 7. By day nothing glows.
@@ -579,13 +561,13 @@ If a gate disagrees with the tables above, the tables win: report it and correct
 Gates, after runs 1 and 3:
 
 1. **Ground at both origins** within 0.10 m of the bold figures, flattening on and off. A larger miss is reported before any height is changed.
-2. **Order:** still 1 at 10:00, 14:00, with the sun under 10 degrees, at dusk, at night with darkening off, then on; flattening off at headings 240 and 288; stills 8 to 12; straight down with the models off and on.
+2. **Order:** still 1 at 10:00, 14:00, with the sun under 10 degrees, at dusk, at night; flattening off at headings 240 and 288; stills 8 to 12; straight down with the models off and on.
 3. **No line, dash or crawl** along copings, eave, step wall, foot of the glass storey, ovals and rims, from the cab at 60 and 15 degrees and in still 12, two stills 0.5 m apart, flattening on and off. **The step wall and the glass storey's foot first.**
 4. Neither map block shows. The interim walkway meets its joint; station and garages stand as before.
 5. **Seams** from still 9 and 11, flattening on and off: no gap, no flicker while the camera moves. The two whites match within 3 L\* where they face the same way.
 6. Every paint within its range; roofs also on a June noon and in low sun, never over L\* 80. A paint outside is changed once and measured again.
 7. **Ground line all round** with both settings: no gap, nothing floating, no satellite roof in the open storey.
-8. **Night,** darkening off first: bays within 5 L\* of the hall's glass in the apron still 8 of A (owner's ruling), C\* under 14; blocks' white walls within 3 of the terminal's; every wall seen from the cab under C\* 7.
+8. **Night,** bays within 5 L\* of the hall's glass in the apron still 8 of A (owner's ruling), C\* under 14; blocks' white walls within 3 of the terminal's; every wall seen from the cab under C\* 7.
 9. The tower's own view from the cab passes again, since the airport is published as one.
 
 **Calibrations,** measured once and written into `docs/modelling/ksfo.md`, no gate afterward: L\* and C\* of every paint in one load; half the lidar's returns within 0.10 m of rims, walls and roofs outside the falls (scans and frames: `X:/dev/towercab-3d.wt/_kept/ksfo-700/dossier/`, `lidar/al.npy`, `lidar/gl.npy`, `py/lib.py`); the largest miss of stills 2 to 4 at both ends.

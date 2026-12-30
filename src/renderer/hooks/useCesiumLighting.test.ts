@@ -81,7 +81,7 @@ function settings(
     shadowPolygonOffsetFactor: g.shadowPolygonOffsetFactor,
     shadowPolygonOffsetUnits: g.shadowPolygonOffsetUnits,
     sunElevationDeg,
-    light: { sunHeight: sunElevationDeg, cloudCover: 0 },
+    light: { sunHeight: sunElevationDeg, cloudCover: 0, nightFloor: 0.16 },
     hdr: false,
   }
 }
@@ -149,7 +149,7 @@ describe('useCesiumLighting shadow strength near the horizon', () => {
     'softens the shadows of %s at 1.5 degrees and keeps the setting at 30',
     (_name, viewMode, insetShadows) => {
       const { shadowDarkness } = DEFAULT_SETTINGS.graphics
-      const light = { sunHeight: 1.5, cloudCover: 0 }
+      const light = { sunHeight: 1.5, cloudCover: 0, nightFloor: 0.16 }
       const viewer = fakeViewer({ ...DEFAULT_FAKE_SHADOW_MAP })
       useCesiumLighting(viewer, settings(1.5, viewMode, insetShadows))
       expect(viewer.shadowMap.darkness).toBe(
@@ -164,13 +164,17 @@ describe('useCesiumLighting shadow strength near the horizon', () => {
     const { shadowDarkness } = DEFAULT_SETTINGS.graphics
     const viewer = fakeViewer({ ...DEFAULT_FAKE_SHADOW_MAP })
     expect(shadowDarkness).toBe(0.5)
-    useCesiumLighting(viewer, { ...settings(1.5), enableLighting: false, light: { sunHeight: null, cloudCover: 0 } })
+    useCesiumLighting(viewer, {
+      ...settings(1.5),
+      enableLighting: false,
+      light: { sunHeight: null, cloudCover: 0, nightFloor: 0.16 },
+    })
     expect(viewer.shadowMap.darkness).toBeCloseTo(0.9638, 4)
   })
 
   it('draws no shadow under a full overcast', () => {
     const viewer = fakeViewer({ ...DEFAULT_FAKE_SHADOW_MAP })
-    useCesiumLighting(viewer, { ...settings(30), light: { sunHeight: 30, cloudCover: 1 } })
+    useCesiumLighting(viewer, { ...settings(30), light: { sunHeight: 30, cloudCover: 1, nightFloor: 0.16 } })
     expect(viewer.shadowMap.darkness).toBeCloseTo(1, 12)
   })
 

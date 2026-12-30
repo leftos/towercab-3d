@@ -396,7 +396,7 @@ If a count disagrees with the tables above, the tables win: report it and correc
 
 ## In the app
 
-Order: stills 1 to 3; the terminal at 40 m, 300 m, 1 km and 3 km on bearing 247.6; still 14; straight down with the model off and on. Each at noon, with the sun under 10 degrees and at night with darkening on and off, OSM buildings in frame.
+Order: stills 1 to 3; the terminal at 40 m, 300 m, 1 km and 3 km on bearing 247.6; still 14; straight down with the model off and on. Each at noon, with the sun under 10 degrees and at night, OSM buildings in frame.
 
 **Gates:**
 
@@ -412,7 +412,7 @@ Order: stills 1 to 3; the terminal at 40 m, 300 m, 1 km and 3 km on bearing 247.
 - The colours of the table under "Materials", in sun and in shade, in one load of the app.
 - Lightest wall beside the lightest sunlit OSM wall facing the same way: at most 8 L* lighter.
 - Glass at noon: gable and window rows L* 12 to 35 within 100 m, the north hall's shaded east row from 10.
-- Night with darkening on: white roofs L* 11 to 17, taupe walls 6 to 13 with C* at most 7, ribbed walls 8, skylight under 30, pavilion the brightest part of the road side.
+- Night: taupe walls C* at most 7, the pavilion the brightest part of the road side.
 - Half the lidar returns within 0.03 m of the hall roofs and 0.07 m of the flat ones. The cut is `b22.npz` in the dossier's working folder; a missing one is cut again from the dossier's USGS survey.
 - Outline against stills 4 to 9: the largest miss in pixels, and where.
 - Triangles by part, build time, GLB size.

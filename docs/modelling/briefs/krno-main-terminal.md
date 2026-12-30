@@ -279,8 +279,6 @@ Twelve, the guide's limit. All opaque, single-sided, metallic 0. "Also" gives th
 
 Emissive means lit after dusk; values are linear. Sources: live camera of 13 and 14 November 2026; photo of the north entrance, 7 May 2024; the architect's dusk photos of the ticketing hall.
 
-**Judge every level with the app's night darkening off first, its default,** then with it on.
-
 | Part | Level and tone | Basis |
 |---|---|---|
 | `apron_wall` | Floodlit by the apron masts, nearly neutral: (0.050, 0.0472, 0.0425), even; also on the low south block, which faces the same apron (I). At 0.071 the walls were brighter than the ten windows at their foot | F; the wall measures 0.14 to 0.2 of a lit window beside it, and this is 0.16 |
@@ -391,7 +389,7 @@ If a count or a height here disagrees with the tables above, the tables win: rep
 
    `height` stays 0. A miss over 0.10 m is reported before any height is changed. With flattening off the kerb lies up to 0.8 m too high on the model and hides the pavements: that is right.
 2. A plan for `shoot.ts` gives a camera's `heightM` as 1320.69 + h.
-3. Order: cab at noon, sun under 10 degrees, dusk, **night with darkening off, then on**; 40 m, 300 m and 1 km on bearing 126, 3 km on bearing 110, since on 126 the control tower hides the terminal; straight down with the model off and on.
+3. Order: cab at noon, sun under 10 degrees, dusk, **night**; 40 m, 300 m and 1 km on bearing 126, 3 km on bearing 110, since on 126 the control tower hides the terminal; straight down with the model off and on.
 4. Sun: the targets under "Materials", each within 4 L*. `roof_matt` never over 80, walls at most 8 L* over the lightest OSM wall facing the same way.
 5. **The grey and the tan in one still:** grey 2 to 6 L* lighter, in sun and in shade.
 6. Glass from the cab at noon L* 14 to 45. At night no pane is brighter than a lit OSM window, floodlit walls stand at L* 22 to 38 and under every lit pane.

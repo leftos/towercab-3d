@@ -20,6 +20,8 @@
  * @see SettingsDrawer - UI component for editing settings
  */
 
+import { NIGHT_BRIGHTNESS } from '@/constants/lighting'
+
 /**
  * Terrain quality level (1-5 scale)
  *
@@ -670,35 +672,11 @@ export interface GraphicsSettings {
    */
   fsltlModelBrightness: number
 
-  // Night-time effects
   /**
-   * Enable night-time imagery darkening based on sun position (default: true)
-   * When enabled, satellite imagery is automatically darkened at night with
-   * smooth transitions through civil, nautical, and astronomical twilight.
+   * How bright the ground, buildings and aircraft stay at night: the share of their daylight that stays with no
+   * light at all (NIGHT_BRIGHTNESS.min to max, default: 0.16). Lower is darker.
    */
-  enableNightDarkening: boolean
-
-  /**
-   * Night darkening intensity (0.0-1.0, default: 0.7)
-   * Controls how much to darken the imagery at night:
-   * - 0.0 = No darkening (imagery stays bright at night)
-   * - 0.5 = Moderate darkening
-   * - 0.7 = Realistic darkening (default)
-   * - 1.0 = Maximum darkening (very dark nights)
-   */
-  nightDarkeningIntensity: number
-
-  /**
-   * Aircraft night visibility boost (1.0-3.0, default: 1.5)
-   * Increases aircraft model brightness at night to improve visibility
-   * when imagery is darkened. Uses model light color override to boost
-   * perceived lighting without washing out textures.
-   * - 1.0 = No boost (aircraft darken with scene)
-   * - 1.5 = Moderate boost (default, good visibility)
-   * - 2.0 = Strong boost (very visible)
-   * - 3.0 = Maximum boost (aircraft appear lit)
-   */
-  aircraftNightVisibility: number
+  nightBrightness: number
 
   // Performance
   /**
@@ -2032,9 +2010,7 @@ export const DEFAULT_SETTINGS: Omit<
     builtinModelBrightness: 1.7,
     builtinModelTintColor: 'lightBlue',
     fsltlModelBrightness: 1.0,
-    enableNightDarkening: false,
-    nightDarkeningIntensity: 0.7,
-    aircraftNightVisibility: 1.5,
+    nightBrightness: NIGHT_BRIGHTNESS.default,
     maxFramerate: 60,
     insetGraphics: DEFAULT_INSET_GRAPHICS_SETTINGS,
   },

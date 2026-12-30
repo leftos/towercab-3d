@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { QUALITY_LEVELS, SETTINGS_PRESETS } from '@/constants'
+import { dropNightDarkening, withoutNightDarkening } from '@/stores/nightSettingsMigration'
 import type {
   BuildingEffects,
   QualityLevel,
@@ -168,6 +169,7 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
   [48, addShowAdvancedSettings],
   [49, migrateBuildings3D],
   [52, migrateBuildingShadows],
+  [53, dropNightDarkening],
 ]
 
 /**
@@ -423,7 +425,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
             updates.cesium = checkedBuildings3D({ ...DEFAULT_SETTINGS.cesium, ...withBuildings3D(imported.cesium) })
           }
           if (imported.graphics && typeof imported.graphics === 'object') {
-            const graphics = withoutCameraNearPlane(withBuildingShadows(imported.graphics))
+            const graphics = withoutCameraNearPlane(withoutNightDarkening(withBuildingShadows(imported.graphics)))
             updates.graphics = checkedBuildingShadows({ ...DEFAULT_SETTINGS.graphics, ...graphics })
           }
           if (imported.camera && typeof imported.camera === 'object') {
@@ -503,7 +505,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 52,
+      version: 53,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -879,9 +881,7 @@ export function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
         DEFAULT_SETTINGS.graphics.builtinModelBrightness,
       builtinModelTintColor: oldSettings.builtinModelTintColor ?? DEFAULT_SETTINGS.graphics.builtinModelTintColor,
       fsltlModelBrightness: oldSettings.fsltlModelBrightness ?? DEFAULT_SETTINGS.graphics.fsltlModelBrightness,
-      enableNightDarkening: oldSettings.enableNightDarkening ?? DEFAULT_SETTINGS.graphics.enableNightDarkening,
-      nightDarkeningIntensity: oldSettings.nightDarkeningIntensity ?? DEFAULT_SETTINGS.graphics.nightDarkeningIntensity,
-      aircraftNightVisibility: oldSettings.aircraftNightVisibility ?? DEFAULT_SETTINGS.graphics.aircraftNightVisibility,
+      nightBrightness: DEFAULT_SETTINGS.graphics.nightBrightness,
       maxFramerate: oldSettings.maxFramerate ?? DEFAULT_SETTINGS.graphics.maxFramerate,
       insetGraphics: oldSettings.highQualityInsets
         ? {

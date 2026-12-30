@@ -105,7 +105,7 @@ interface LoadOptions {
   gltfCallback?: (gltf: object) => void
 }
 
-const clear = (sunHeight: number | null): OutsideLight => ({ sunHeight, cloudCover: 0 })
+const clear = (sunHeight: number | null): OutsideLight => ({ sunHeight, cloudCover: 0, nightFloor: 0.16 })
 
 const TERRAIN = 5
 const CAB_BOUNDS = new Cesium.BoundingSphere(new Cesium.Cartesian3(1000, 0, 0), 5)

@@ -398,7 +398,7 @@ Order: stills 1 to 5; the tower at 40 m, 300 m, 1 km and 3 km on bearing 330; st
 25. Colours as in the pass column of "Materials".
 26. Sunlit wall beside the lightest sunlit OSM wall facing the same way: at most 8 L* lighter; it leans up to the sun, so 12 is allowed, and 13 where the sun faces the wall squarely.
 27. Slots, rail and deck edge at 300 m and 1 km, from 5 and from 40 m up, two stills 0.5 and 1 m apart: no dashes, no flicker. Thin whips are exempt.
-28. Night: walls L* 11 to 17 with night darkening on; cab L* 5 to 13, C* under 8; the entrance seen from bearing 165 and from nowhere north of the tower. By day nothing glows.
+28. Night: cab L* 5 to 13, C* under 8; the entrance seen from bearing 165 and from nowhere north of the tower. By day nothing glows.
 29. None of the three outlines shows. Ways 470726188 and 470726189 still do.
 30. Ground line, all the way round, flattening on and off: no gap, nothing floating.
 

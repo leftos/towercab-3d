@@ -11,8 +11,8 @@ vi.mock('react', async (importOriginal) => ({
   useEffect: (effect: () => void) => effect(),
 }))
 
-const NIGHT: OutsideLight = { sunHeight: -20, cloudCover: 0 }
-const DAY: OutsideLight = { sunHeight: 30, cloudCover: 0 }
+const NIGHT: OutsideLight = { sunHeight: -20, cloudCover: 0, nightFloor: 0.16 }
+const DAY: OutsideLight = { sunHeight: 30, cloudCover: 0, nightFloor: 0.16 }
 
 /** The part of its ambient light by day a building keeps at NIGHT. */
 const NIGHT_AMBIENT = 0.562515
@@ -86,7 +86,7 @@ describe('useBuildingNightLight', () => {
   it('darkens under clouds', () => {
     const tileset = fakeTileset()
 
-    useBuildingNightLight(fakeViewer(), tileset, { sunHeight: 0, cloudCover: 1 })
+    useBuildingNightLight(fakeViewer(), tileset, { sunHeight: 0, cloudCover: 1, nightFloor: 0.16 })
 
     expect(tileset.imageBasedLighting.imageBasedLightingFactor.x).toBeCloseTo(1.079195, 5)
   })
@@ -130,7 +130,7 @@ describe('useBuildingNightLight', () => {
       Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS.slice(),
     )
 
-    useBuildingNightLight(fakeViewer(), tileset, { sunHeight: -6, cloudCover: 0 })
+    useBuildingNightLight(fakeViewer(), tileset, { sunHeight: -6, cloudCover: 0, nightFloor: 0.16 })
 
     const [red, green, blue] = groundTint(-6)
     const first = sky()?.[0]
@@ -181,8 +181,8 @@ describe('useBuildingNightLight', () => {
   })
 
   it.each<[OutsideLight, number]>([
-    [{ sunHeight: 10, cloudCover: 1 }, 1],
-    [{ sunHeight: null, cloudCover: 0 }, 0],
+    [{ sunHeight: 10, cloudCover: 1, nightFloor: 0.16 }, 1],
+    [{ sunHeight: null, cloudCover: 0, nightFloor: 0.16 }, 0],
   ])('tells the facade shader the light of %o', (light, nightOn) => {
     const { tileset, set } = facadeTileset()
 
@@ -195,7 +195,7 @@ describe('useBuildingNightLight', () => {
   it('gives the facade shader the full light of day while the sun is unknown', () => {
     const { tileset, set } = facadeTileset()
 
-    useBuildingNightLight(fakeViewer(), tileset, { sunHeight: null, cloudCover: 0 })
+    useBuildingNightLight(fakeViewer(), tileset, { sunHeight: null, cloudCover: 0, nightFloor: 0.16 })
 
     expect(set.get('u_dayShare')).toBe(1)
   })
@@ -203,7 +203,7 @@ describe('useBuildingNightLight', () => {
   it('writes the facade shader’s light again when the light changes', () => {
     const viewer = fakeViewer()
     const { tileset, set } = facadeTileset()
-    useBuildingNightLight(viewer, tileset, { sunHeight: null, cloudCover: 0 })
+    useBuildingNightLight(viewer, tileset, { sunHeight: null, cloudCover: 0, nightFloor: 0.16 })
 
     useBuildingNightLight(viewer, tileset, NIGHT)
 

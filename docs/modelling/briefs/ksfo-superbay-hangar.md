@@ -253,15 +253,15 @@ Eleven, all opaque and single-sided, metallic 0, reflection 1.
 
 **Targets in the app,** medians over one surface:
 
-| Surface | In sun, L\* | C\* | In shade, L\* | At night, darkening on, L\* |
-|---|---|---|---|---|
-| `gable_cream` | 63 to 70 | 6 to 10 | 34 to 46 | see "Night" |
-| `panel_tan` | 42 to 50 | 9 to 14 | 19 to 30 | see "Night" |
-| `door_pale` | 66 to 73 | under 4 | 37 to 48 | see "Night" |
-| `fascia_buff` | 49 to 56 | under 8 | 23 to 34 | 8 to 14 |
-| `roof_cream` | 60 to 70 | 4 to 9 | 33 to 46 | 10 to 17 |
-| `roof_dark` | 44 to 51 | under 5 | 18 to 30 | 6 to 13 |
-| `spine_white` | 67 to 76, **never over 80** | 4 to 9 | 38 to 50 | 11 to 17 |
+| Surface | In sun, L\* | C\* | In shade, L\* |
+|---|---|---|---|
+| `gable_cream` | 63 to 70 | 6 to 10 | 34 to 46 |
+| `panel_tan` | 42 to 50 | 9 to 14 | 19 to 30 |
+| `door_pale` | 66 to 73 | under 4 | 37 to 48 |
+| `fascia_buff` | 49 to 56 | under 8 | 23 to 34 |
+| `roof_cream` | 60 to 70 | 4 to 9 | 33 to 46 |
+| `roof_dark` | 44 to 51 | under 5 | 18 to 30 |
+| `spine_white` | 67 to 76, **never over 80** | 4 to 9 | 38 to 50 |
 
 - **Shade on the tower's side:** the sun reaches that wall from late morning on. At 9:00 it is in shade, and may then be up to 16 L\* lighter than the shed, as a pale wall.
 - Judge colour in the app only, and change only the base that misses. The tone between two surfaces matters more than either.
@@ -306,7 +306,7 @@ Source: a [film of a taxi and take-off](https://www.youtube.com/watch?v=7EQkIXEq
 | h 4 | 0.076 | 0.074 | 0.072 | 0.050 | 0.053 | 0.060 | 0.074 | 0.090 | 0.100 | 0.094 | 0.076 | 0.058 | 0.054 |
 | h 0 | 0.85 of the row above | | | | | | | | | | | | |
 
-- The step at \|v\| 14.9 is sharp to 0.1 m. In the film the panel is as light as the wall at its edges and lighter under its lamps. **Judge with night darkening off first,** the app's default: the panel's edge lies 3 to 6 L\* under the wall there, and level with it with darkening on.
+- The step at \|v\| 14.9 is sharp to 0.1 m. In the film the panel is as light as the wall at its edges and lighter under its lamps.
 - **Doors:** 0.055 all over, and under each lamp a soft stripe 4 m wide, 0.080 at h 24 falling to 0.055 at h 8.
 - **The north-east wall stays dark** (S): no film shows it. It shares `gable_cream` and `panel_tan`, so shift its texture places in h until they fall in a black strip. The ribs are upright and do not change by that.
 - **On the screen,** worked out through the tone curve: under the outer bars L\* 39 to 46, between them 25 to 32, at the ends 21 to 28, tan panel 34 to 40 under its lamps and 25 to 31 low down, all under C\* 13. The lenses are white. Everything stays below the terminals' lit glass.
@@ -399,7 +399,7 @@ If a count or height disagrees with the tables above, the tables win: report it 
 
 - **Distance from the lidar's returns to the nearest face:** half within 0.07 m on the folds, 0.03 on the spine, 0.15 on the end slopes, 0.05 on walls, 0.10 on leaves. The cut lies in `X:/dev/towercab-3d.wt/_kept/ksfo-697/dossier/lidar/sbuv.npy` (u, v, elevation; take 2.35 off).
 - **Still 2 laid over its photo:** joints, panel edges, fascia and horns within 0.6 m.
-- **L\* and C\* of each paint in the app,** against "Targets in the app". At night L\* along the wall at h 15, darkening on and off: three humps, the outer ones about twice the ends in linear light.
+- **L\* and C\* of each paint in the app,** against "Targets in the app". At night L\* along the wall at h 15: three humps, the outer ones about twice the ends in linear light.
 
 ## In the app
 
@@ -416,7 +416,7 @@ If a count or height disagrees with the tables above, the tables win: report it 
 
 The page gives heights over the ellipsoid; these are tied to the tower's known ground, 2.95 and 2.98. Read them twice, some seconds apart: with flattening on, all within 0.10 m. Then `height` stays 0. With it off the model stands on the origin's 2.79, so its feet lie 0.3 to 0.5 m over the ground outside; the skirt covers that and nothing is changed.
 
-21. Order: the cab's own view, 60 and 15 degrees, at 14:00, at 9:00, with the sun under 10 degrees, and at night with darkening on and off. Then 300 m, 1 km and 3 km on bearing 208, 40 m at the west corner, and straight down with the model off and on.
+21. Order: the cab's own view, 60 and 15 degrees, at 14:00, at 9:00, with the sun under 10 degrees, and at night. Then 300 m, 1 km and 3 km on bearing 208, 40 m at the west corner, and straight down with the model off and on.
 22. In sun `gable_cream` is at most 8 L\* over the lightest OSM wall that faces the same way, or the difference is reported: here the fire station is the only one near. No roof surface passes L\* 80 at any hour.
 23. Neither OSM box shows. **The satellite picture holds the real shadow** on the ground along the south-east and north-east sides. It stays. Report any white strip along a wall with a still, and add no plate.
 24. Ground line all round with flattening on and off: no gap, nothing floating. No line or dash through walls, fascias or rims from the cab, at 300 m and at 1 km.

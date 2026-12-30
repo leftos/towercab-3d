@@ -377,7 +377,7 @@ These are calibrations. Write the figures into [the KSMF lessons](../ksmf.md). A
 25. Glass of the hub at noon L* 15 to 32 from 300 m, with posts visible; at 1 km no flat navy.
 26. From the cab: say which parts show over Terminal B, with a still at 15 degrees. The hub's roof and the northern bridge from about v 285 on are expected. A part that shows and is called hidden above is reported.
 27. Movement: at 300 m and 1 km, stills 0.5 m and 1 m apart. Posts, bands and roof edges do not crawl.
-28. Night: glass L* 1.5 to 12 with darkening on and off; walls L* 6 to 17 with darkening on, at most 28 with it off; C* under 3 (concrete under 7); nothing glows. Terminal B's strip of lit glass over the connector's roof: a still from the west for the owner.
+28. Night: C* under 3 (concrete under 7); nothing glows. Terminal B's strip of lit glass over the connector's roof: a still from the west for the owner.
 29. Straight down with the model off and on: which works the satellite picture shows beside it. The tests of tower, Terminal B and garage still pass.
 
 # UNCONFIRMED, and what is built meanwhile

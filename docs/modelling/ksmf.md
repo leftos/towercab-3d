@@ -170,17 +170,17 @@ Finished after its [brief](briefs/ksmf-cab.md) and installed as `cab.glb`, with 
 - **No stray shadow lies on the ground** with **Building Shadows** off; with it on the tower casts its own.
 - **Sill, posts, ceiling and the screens' rims hold steady** in two stills 0.02 m apart: no dashes. The surface radar, 1 m under the eye, shows whole.
 
-Medians of patches at 12:00 and 22:00 in late December under a clear sky, night darkening at 0.7 and off:
+Medians of patches at 12:00 in late December under a clear sky:
 
-| Surface | Noon, L\* | Asked | Night, L\* | Asked | Darkening off |
-|---|---|---|---|---|---|
-| Wood: desks, slopes, fronts | 19.5 to 32.7, C\* 5 to 15. The counter by the south window 36, C\* 8, from still 9's place; 44 to 66, C\* 2 to 4, from the eye | 16 to 34, C\* at most 28; that counter up to 40, and up to 68 from the eye | 5.3 to 6.8, C\* 7 to 9 | 2 to 10, C\* at most 12 | 6.8 to 7.3 |
-| Board | 39 on the north side, 25 to 29 on the east, south and west side | 24 to 40 | 3.9 | 3 to 12 | 5.4 to 5.7 |
-| Sill's top | 34 to 40 | 24 to 40 | 4.8 to 5.2 | 3 to 12 | 7.0 |
-| Carpet | 13 to 14 | 12 to 26 | 2.9 | 2 to 8 | 3.8 |
-| Stair walls | 56 to 58 | 55 to 75 | 15 to 17 | 8 to 20 | 24 |
-| Ceiling | 18; the closing strip 20 | 8 to 22 | 2.0 | 2 to 8 | 2.6 |
-| Lightest part of a screen | 68 | 60 to 70 | 66 | 60 to 70 | 66 |
+| Surface | Noon, L\* | Asked |
+|---|---|---|
+| Wood: desks, slopes, fronts | 19.5 to 32.7, C\* 5 to 15. The counter by the south window 36, C\* 8, from still 9's place; 44 to 66, C\* 2 to 4, from the eye | 16 to 34, C\* at most 28; that counter up to 40, and up to 68 from the eye |
+| Board | 39 on the north side, 25 to 29 on the east, south and west side | 24 to 40 |
+| Sill's top | 34 to 40 | 24 to 40 |
+| Carpet | 13 to 14 | 12 to 26 |
+| Stair walls | 56 to 58 | 55 to 75 |
+| Ceiling | 18; the closing strip 20 | 8 to 22 |
+| Lightest part of a screen | 68 | 60 to 70 |
 
 - **Wood and sill got darker paints after the first look,** `#634C40` for `#6B5245` and `#575A5D` for `#5A5D60`. In the sun they had measured 35.5 and 40.8. What is left on the level desks and the counter is a sheen, C\* 5 to 8, which no paint takes away.
 - **The board keeps `#6A6C6E`.** Here it comes out as light as Monterey's in its lighter `#707276`; in that paint it measured 41 to 42 on the north side, lighter than the sill before it.
@@ -232,7 +232,7 @@ Built by `scripts/scenery/ksmf/terminal_b.py`: about 25,000 triangles, 1.5 MB, 1
 ### Seen in the app
 
 - **The winter noon sun lights the south front square on.** White panels of `#E4E5E3` measured L\* 79, beside at most 70 on the OSM walls that face the same way. `#D9DAD8` gives 75.
-- **A weak glow needs less than the table says.** The spine's roof at 0.12 measured L\* 34 at night with darkening on; (0.080, 0.072, 0.064) gives 27.
+- **A weak glow needs less than the table says.** The spine's roof at 0.12 came out too light at night; (0.080, 0.072, 0.064) replaced it.
 - **Grey in shade turns nearly black.** The tone curve takes most from dark colours. `#8F9498` on the closed panel in the west wall measured L\* 24 to 26 at noon and looked dark blue; the blades' own `#B4B0A6` gives 28 to 30, without the blue. The upper canopy posts measured 37 to 46 in steel, `#7F858A`, and 62 to 74 in `white_panel`.
 - **From the cab the tower's own catwalk hides the near end of the east deck.** The west one is in view.
 
@@ -269,7 +269,6 @@ Built by `scripts/scenery/ksmf/garage_2.py`: about 43,000 triangles, 2.2 MB, 12 
 - **The deck and the tan base had to be lighter than the brief's paint.** `#8C8B87` measured L\* 33 on the deck in sun; `#A3A29F` gives 43 to 51. The base in `#B39A78` turned to strong brown in shade; `#C3AF92` gives C\* 9 there and L\* 52, C\* 13 in sun.
 - **In sun at 13:00** the ramps' white beams measure L\* 72 to 76, the panels 63 to 67 and the lightest level face 67. The one OSM wall in the same still that faces south measures 61, and the lightest measured beside Terminal B 70.
 - **The yellow stubs measure C\* 59,** beside 58 and 62 in the photo from above.
-- **At night with darkening on** the panels measure L\* 25 to 37, the lift towers' glass 56 to 58 and Terminal B's ground floor 58.
 - **The app casts no shadow of the building on itself,** so floors under cover came out as light as the deck. They are painted 0.60 to 0.65 as dark.
 - **Ceilings and ramp undersides measure L\* 46 at night,** with a glow of (0.164, 0.176, 0.200). Twice that glow gave 64, more than the lift towers' glass.
 - **The lift towers' corner posts are dark on the side that faces their own glass.** That strip is 0.04 m wide. In the panels' grey it broke into white dashes, 18 L\* over the glass at 300 m, that moved with the camera. Dark, it stays within 5 L\*, and from 40 m it is a fine dark line.
@@ -318,8 +317,7 @@ Built by `scripts/scenery/ksmf/walkway.py`: about 9,800 triangles, 0.5 MB, 8 mat
 
 - **The colours came out as the brief has them.** At noon the hub's roof measures L\* 58 to 62, the bridges' roofs 72 and the hub's glass 23 to 30. The panels stand 6 to 8 L\* under Terminal B's white, in sun and in shade, at C\* 3 or less.
 - **Posts, bands and roof edges hold still** when the camera moves 0.5 and 1 m, at 300 m and at 1 km.
-- **Unlit glass falls under the look guide's range with night darkening on,** L\* 1.7 to 1.9 beside a floor of 3. With darkening off it is 3.1. The base is already the lightest the guide allows, and the pale posts keep it from reading as a hole.
-- **The guide's range for unlit walls holds with night darkening on.** The panels measure 11 with it on and 26 with it off, where Terminal B's white measures 31.
+- **The unlit glass's base is already the lightest the guide allows,** and the pale posts keep it from reading as a hole.
 - **A view with terrain flattening off spoils the next one.** Terminal B's origin still stood at 7.25 m in the view after it. Take such a view last, or in a plan of its own.
 - **What a view's `prepare` step does to the scene stays for the views after it.** A model hidden for one still was missing from the next two.
 - **A stills run that fails sends no pictures back,** and one view that does not settle is enough. They still lie in the builder's work folder, where a small run that copies them into `.tmp/routed/` brings them home.

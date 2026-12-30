@@ -377,7 +377,7 @@ Newest proof: the dusk film of December 2026 for both ramp sides, and Atlantic's
 - **Atlantic's weak lights are nearly neutral in the file:** the main door's glass and board, the canopy's underside and the brown ceiling, each no stronger in red than its level above. The app's curve turned the warm row to mustard there. Its washes are nearly the wall's own white.
 - **Left out:** the lit signs, and the four bright lamps on a stand at Atlantic's north jamb, which are a mobile floodlight.
 - **No obstruction light:** the FAA file has no record for either group, and none is seen.
-- No pane is brighter than the lit map strip in the cab's view, L\* 72. Expected with darkening on: white walls L\* 12 to 18, bronze 4 to 9, map walls 19.
+- No pane is brighter than the lit map strip in the cab's view, L\* 72.
 - By day nothing glows. The still at noon proves it.
 
 # Building and judging
@@ -504,7 +504,7 @@ If a count or height here disagrees with the tables above, the tables win: repor
 
 1. **Ground first, and a gate.** Skyservice's origin -24.21 with flattening on and -22.05 with it off; Atlantic's -23.86 and -22.47. Each within 0.10. A larger miss is reported before any height is changed.
 2. **A camera's `heightM`** in a plan for `shoot.ts` is h - 24.21 for Skyservice and h - 23.86 for Atlantic, with flattening on. The cab's place beside the post has `heightM` -8.63.
-3. **Place,** by the rule under "Place on the ground". Then the order: the cab beside the post at 60 and 15 degrees at noon, with the sun at 5 to 10 degrees, at dusk, and at night with darkening on and off; then once from the exact eye; then 40 m, 300 m, 1 km and 3 km; then straight down with the model off and on.
+3. **Place,** by the rule under "Place on the ground". Then the order: the cab beside the post at 60 and 15 degrees at noon, with the sun at 5 to 10 degrees, at dusk, and at night; then once from the exact eye; then 40 m, 300 m, 1 km and 3 km; then straight down with the model off and on.
 4. **The page's date is a winter day:** at hour 16.6 the sun is already down. Read the sun's height before a low-sun still.
 5. Sun: the ranges under "Materials". No roof over L\* 80 at low sun, when both door fronts face the sun squarely: `white_ribbed` then at most 80, bronze at most 42.
 6. **Both groups in one still from the cab:** the white and the dark each within range, and neither found by its colour before its outline.

@@ -204,7 +204,7 @@ The facade shader's lit windows set the scale. A model joins them; it does not o
 - **A wing whose night look is an estimate stays under the part the building is known by** (proposed): its lit panes are at most 3 L* over that part in the same still, even where that takes a level under the table's.
 - **Vary each pane:** 1.0 at the head falling to 0.65 at the sill, for ceiling light. Frames stay dark, and this grid is most of what reads at night.
 - **The cab is dark.** Controllers work in dim light, so its glass barely glows. A bright cab is the commonest mistake. The glow is nearly neutral, a little stronger at the sill where the desk lamps are, and the joints between panes stay black in the glow image: without them the band reads as one painted ring.
-- **Unlit walls are neutral at night,** like the OSM roofs and frames beside them: a white wall at L* 11 to 17 and a grey one at 6 to 13, both under C* 3; (proposed) a wall whose own paint is warm, C* 5 to 8 in the file, may reach C* 7, and one whose paint is over C* 8 by source may reach the chroma of a dated night photo plus 5.
+- **Unlit walls take the ground's bluish tint at night,** like the concrete beside them: a white wall at L* 11 to 17 and a grey one at 6 to 13, both with C* within 3 of that concrete's; (proposed) a wall whose own paint is warm, C* 5 to 8 in the file, may reach C* 7, and one whose paint is over C* 8 by source may reach the chroma of a dated night photo plus 5.
 
   A face the controller looks at from the cab stays under C* 7, except a small piece of a sourced accent paint: over a roof no more than 1.5 m high in sight, before or beside a wall no more than 50 pixels in either direction from the cab at 60 degrees. It keeps its paint, up to C* 20 at night, if it is darker than what is beside it. That is the app's light to get right. Never warm a wall's base colour to cancel a blue night.
 - **Floodlighting is painted as a soft gradient** from the lamp outward, since models carry no lights. It has no hard edge, and no pool of light is painted on the ground.
@@ -242,7 +242,7 @@ The app sets the model's origin on the terrain at one point. The terrain elsewhe
 
 Judge stills from the running app, not from Blender: its lighting and tone differ. Set 3D Buildings to All, turn on shadows and lighting, hide the interface, and keep the default 60° view unless the row says otherwise.
 
-**Stills to take**, each with OSM buildings in frame: close (40 m), same field (300 m and 1 km), across the field (3 km), and 1 km zoomed to 15°. Take each at noon, with the sun under 10° high, and at full night with night darkening on and off. For a tower, add a full turn from its own cab at noon and at night.
+**Stills to take**, each with OSM buildings in frame: close (40 m), same field (300 m and 1 km), across the field (3 km), and 1 km zoomed to 15°. Take each at noon, with the sun under 10° high, and at full night at the default Night Brightness. For a tower, add a full turn from its own cab at noon and at night.
 
 Measure L*, b* and C* as medians over a patch of one surface, never over a whole still. A scenery model takes no shadow (only a tower cab does), so **Building Shadows** does not change its walls.
 

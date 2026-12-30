@@ -250,7 +250,7 @@ Sources: live camera, 14 November 2026, 04:38, C's north side and B's north side
 | Doors, ground windows, dark rooms, roofs, gate box roof | 0 | |
 
 - A pane falls to 0.65 of its light at the foot. By day nothing glows.
-- **The floodlit wall stays under C\* 7 from the cab.** The terminal's reads L\* 34, C\* 7.2 without darkening and 24, 6.2 with it: the same is right here, more is not.
+- **The floodlit wall stays under C\* 7 from the cab.** Matching the terminal's is right here, more is not.
 - The two rows of lit panes the map draws there today go. What takes their place is far darker; that is meant.
 
 # Geometry, image, or left out
@@ -335,7 +335,7 @@ Each run is meant for 100 calls at most. One that reaches 80 with work left repo
 | 69, 140; 150, 140; 207, 140 | 1321.08; 1321.12; 1321.15 | 1320.90; 1320.50; 1320.25 |
 
    A miss over 0.10 m at the origin is reported before any height is changed. With flattening off the ground falls up to 0.7 m below the walls' darkening in the east: that is right, the skirt covers it.
-2. **Order:** the cab at 60 and 15 degrees at 13:00, sun under 10 degrees, dusk, night with darkening off, then on; then stills 8 to 11; straight down with the model off and on; then flattening off, cab and one close view.
+2. **Order:** the cab at 60 and 15 degrees at 13:00, sun under 10 degrees, dusk, night; then stills 8 to 11; straight down with the model off and on; then flattening off, cab and one close view.
 3. **Count the dashes** on B's and C's south and east walls in still 1 at 15 degrees and in still 9 as `krno.md` describes, up to the row under the rim: at most 3 on each wall.
 4. **Links, necks and piers in one still:** the tan within 1 L\* in the same light, day and night.
 5. Sun: the targets under "Materials", each within 4 L\*. No level surface over L\* 80.

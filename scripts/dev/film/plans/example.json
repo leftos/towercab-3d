@@ -12,8 +12,7 @@
         "visibilitySM": 10
       },
       "settings": {
-        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low", "enableLighting": true },
-        "graphics": { "enableNightDarkening": true, "nightDarkeningIntensity": 0.7 }
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low", "enableLighting": true }
       },
       "seconds": 8,
       "path": {

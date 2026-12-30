@@ -301,6 +301,8 @@ export {
   // Facade night curve
   FACADE_NIGHT_END_SIN,
   FACADE_NIGHT_START_SIN,
+  // Night Brightness setting
+  NIGHT_BRIGHTNESS,
   // Weather particle pre-warming
   PARTICLE_PREWARM_JUMP_THRESHOLD,
   SCENERY_DAY_BOUNCE,

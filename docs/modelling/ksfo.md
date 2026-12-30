@@ -183,21 +183,21 @@ L\* is measured in the app, [below](#seen-in-the-app). Blender's stills had the 
 - **The clock's post on 085 and the block of the strip printer on 179** stay: they hide nothing outside.
 - **The white crown posts** show over the screens on 353 and behind the coffee machine as short pale stumps, L\* near the terminal roofs behind them; they do not lead.
 
-Medians of patches at 12:00 and 22:00 in late December under a clear sky, night darkening at 0.7 and off:
+Medians of patches at 12:00 in late December under a clear sky:
 
-| Surface | Noon, L\* | Asked | Night, L\* | Asked | Darkening off |
-|---|---|---|---|---|---|
-| Desk tops | 35 to 39 | 28 to 46 | 4.8 to 5.2 | 4 to 13 | 6.9 to 7.0 |
-| Consoles, lining, column, uprights | 9.1 to 15.7 | 9 to 24 | 2.0 to 2.3 | 1 to 5 | 2.3 to 2.8 |
-| Shelf | 22 to 25 on the north and east side; 33 to 50 on bearings 145 to 225, C\* 3 to 5 | 18 to 52 | 3.1 | 1 to 5 | 3.7 |
-| The ledge's edge; the louvres' lower rims | 41 to 51; 42 | under 60, 8 over the lining | 6.6 | no range | not measured |
-| Carpet | 13 to 15 | 12 to 26 | 3.2 | 2 to 8 | 3.8 |
-| Stair walls | 12 to 13 | 9 to 24 | not measured | 1 to 5 | not measured |
-| Ceiling | 18; the closing strip 36 | 8 to 22 | 2.0; 4.9 | 2 to 8 | 2.6; 12.9 |
-| Lightest part of a screen | 68 | 60 to 70 | 66 | 60 to 70 | 66 |
-| Copier; wind shear box | 47; 46 | no row | not measured; 14 | no row | not measured |
-| Papers; the time stamp's white | 62; 67 | no row | 16; 17 | no row | 22; 24 |
-| Reds | 24 to 33, C\* 34 to 54 | no row | 8 to 10, C\* 25 to 31 | no row | 10 to 13 |
+| Surface | Noon, L\* | Asked |
+|---|---|---|
+| Desk tops | 35 to 39 | 28 to 46 |
+| Consoles, lining, column, uprights | 9.1 to 15.7 | 9 to 24 |
+| Shelf | 22 to 25 on the north and east side; 33 to 50 on bearings 145 to 225, C\* 3 to 5 | 18 to 52 |
+| The ledge's edge; the louvres' lower rims | 41 to 51; 42 | under 60, 8 over the lining |
+| Carpet | 13 to 15 | 12 to 26 |
+| Stair walls | 12 to 13 | 9 to 24 |
+| Ceiling | 18; the closing strip 36 | 8 to 22 |
+| Lightest part of a screen | 68 | 60 to 70 |
+| Copier; wind shear box | 47; 46 | no row |
+| Papers; the time stamp's white | 62; 67 | no row |
+| Reds | 24 to 33, C\* 34 to 54 | no row |
 
 - **The shelf's south side is a sheen of the sun,** as San Jose's sill and Sacramento's counter have it: C\* falls to 3, and the darker paint took 2 L\* off it where it took 4 off the north side.
 - **Desk tops are over 20 L\* lighter than the consoles,** and the apron with 51 is over 35 lighter.
@@ -340,26 +340,19 @@ Built by `scripts/scenery/ksfo/superbay_hangar.py`: 7,924 triangles, 0.94 MB, 11
 ### Seen in the app
 
 - **The app applies `KHR_texture_transform`.** The glow image lies on the wall as three soft lights, with its own scale and shift over the ribs' texture places.
-- **The night look can be worked out before a build.** Light reaching the tone curve is the glow plus the paint times the night sky, 0.066 with night darkening on and about 0.15 with it off. Put through the look guide's formula, that gave the app's L\* within 0.6. The whole light table was set on paper and needed one correction of 0.5 L\*.
 - **A lit dark paint turns brown.** The tone curve takes the lowest channel off all three. With light in the tan's own tint the panel stood at C\* 12 to 13, 9 to 11 L\* under the wall. With the cream's tint it no longer does.
-- **The panel is lit as strongly as the wall, or more.** The night film has it as light as the wall at its edges and lighter in the middle, and the first tables left it 8 to 10 L\* too dark with night darkening off, the app's default. Judge that setting first. With it on, the light in the middle is held back by the outer bars: at 0.125 the panel came within 4.5 L\* of them from the cab, at 0.120 it stays 5.4 under.
-- **The wall at night, L\* from 160 m,** at \|v\| 80, 54 and 26 and on the panel at \|v\| 14 and at v 0. The outer lights give 2 times the light of the ends at h 15:
-
-| Night darkening | Ends | Under the outer bars, h 19 and 15 | Between | Beside the panel | Panel's edge, h 19 and 9 | Panel's middle, h 19 and 9 |
-|---|---|---|---|---|---|---|
-| On | 28 | 43, 39 | 28 | 27, 26 | 29, 27 | 37, 29 |
-| Off | 39 | 50, 47 | 39 | 38 | 35, 33 | 41, 34 |
+- **The panel is lit as strongly as the wall, or more.** The night film has it as light as the wall at its edges and lighter in the middle, and the first tables left it too dark.
 
 - **The paints from the cab, L\* and C\*.** Sun is 14:00 in late September at 41 degrees, low sun is 5 degrees in December, shade is 9:00:
 
-| Paint | Sun | Low sun | Shade | Night, darkening on |
-|---|---|---|---|---|
-| `gable_cream` | 63, 7 | 68, 7 | 38, 4 | see above |
-| `panel_tan`, plain and dirty | 43 and 40, 10 | 47 and 44, 11 | 22 and 20, 8 | see above |
-| `fascia_buff` | 50, 4 | 55, 4 | 28, 2 | 8 |
-| `roof_cream` | 69, 4 | 62, 4 | lit | 14 |
-| `roof_dark` | 50 to 51, 3 | 45 to 46, 3 | lit | 5.9 |
-| `spine_white` | 67 to 69, 4 to 5 | 61 to 66, 4 | 46, 2 | 14 |
+| Paint | Sun | Low sun | Shade |
+|---|---|---|---|
+| `gable_cream` | 63, 7 | 68, 7 | 38, 4 |
+| `panel_tan`, plain and dirty | 43 and 40, 10 | 47 and 44, 11 | 22 and 20, 8 |
+| `fascia_buff` | 50, 4 | 55, 4 | 28, 2 |
+| `roof_cream` | 69, 4 | 62, 4 | lit |
+| `roof_dark` | 50 to 51, 3 | 45 to 46, 3 | lit |
+| `spine_white` | 67 to 69, 4 to 5 | 61 to 66, 4 | 46, 2 |
 
 - **The doors** measure L\* 73 in sun and 37 in shade, C\* 1 and 4.
 - **A white roof has to be judged on a June noon.** `#DEDACD` reached L\* 80.1 there while it measured 69 from the cab in September. `#D8D4C7` reaches 79.4 on the slope that faces the sun squarely.
@@ -462,7 +455,7 @@ Triangles by part, of 27,866 in all; the GLB has 1.65 MB:
 
 ### Paints in the app
 
-L\* and C\*, medians of one surface, night darkening off. Sun is 14:00 unless an hour is given.
+L\* and C\*, medians of one surface. Sun is 14:00 unless an hour is given.
 
 | Paint | In sun | In shade | Brief, sun; shade |
 |---|---|---|---|
@@ -500,28 +493,6 @@ Sunlit pale walls are as light as the lightest sunlit map walls in the same stil
 - **Read the lit openings off the film before choosing a rhythm.** With the solved camera, places on the wall can be written onto the frame: the two warm openings are the fourth and the twelfth from the pier's end, so "every fourth" needs no other choice, and the dark strip ends at u 71, not 54.
 - **A paint that glows brings its gloss along.** The pavement first took `panel_lit`, whose tint and light were right, and by day it stood at L\* 53 under cloud where the matt stone had 42. It now has a strip of its own in the front's picture, whose material is as matt as stone.
 - **The light worked out on paper was within 2 L\* of the app** for walls and front. Glass came out 5 to 6 under it from far off, where bars and panes mix.
-
-L\* and C\* at 22:00, night darkening off, then on. "Hall" is the International Terminal's glass in the same still.
-
-| Part | Off | On | Brief, off; on |
-|---|---|---|---|
-| Front, lower row, from the cab | 70, 26 | 67, 28 | 70; 67 |
-| Front, upper row, a third up, two thirds, head | 62, 52, 40 | 58, 47, 34 | 61, 48, 35 in the photo |
-| Hall | 72 to 77, 12 to 13 | 69 to 76, 12 to 13 | the front 3 to 7 under it |
-| Pale walls toward the airfield, box, slant, pier | 36, 0.8 | 24, 1.4 to 2.0 | 34 to 38; 22 to 26 |
-| The International Terminal's plain wall | 34, 1.2 | 15, 1.4 | |
-| Lower glass from the taxiway | 57, 12 | 57, 12 | 62 |
-| Warm openings | 52, 22 | 52, 22 | |
-| Upper glass from the cab and the taxiway | 60 to 61, 12 | 59 to 61, 12 | 66 |
-| Shop glass | 63 to 64, 12 | 63 to 64, 12 | 60 to 65 |
-| The glass at v -23 | 61 to 63, 12 | 61 to 63, 12 | 60 to 65 |
-| Open bays; their counters | 55 to 57, 11; 29 to 30, 2 | 54 to 56, 12; 20 to 21, 2 | 48 to 58; counters 26 to 38 |
-| Pavement | 24 to 25, 2 | 17 to 18, 3 | 24 to 31; 17 to 24 |
-| Canopy from above | 33 to 35, 9 | 25, 14 | 30 to 38 |
-| Raised block, metal; its glass | 21, 0.7; 56, 5.5 | 15, 2.2 | 17 to 21; 10 to 14; glass 50 to 56 |
-| Boarding Area C's slots | 52, 11 | | 50 to 56 |
-| Dark strip at v 208.5 | 3 | 2 | under 12 |
-| Roofs; solar panels; louvres | 37; 10; 15 | 17; 4; 5 | |
 
 ### Still open
 
@@ -599,24 +570,23 @@ The large maintenance hangar, built by `scripts/scenery/ksfo/united_hangar.py`: 
 - **What stays from the satellite picture:** the real shadow along the north-east side, and a thin white line along the foot of the front, the tower end and the far end, the edge of the real roof. No plate covers them.
 - **The paints, L\* and C\*,** all read from the installed file. Morning is 10:00 on 26 September, noon 14:00, film 15:39, low a sun 7 degrees high. The tower end is read from the cab at 15 degrees, the front from 160 m, the roof from the air:
 
-| Paint | Sun | Low sun | Shade | Night, darkening on; off |
-|---|---|---|---|---|
-| `wall_white`, tower end | 64, 2 in the morning; 56, 2 at noon | 34, 4, in shade | 44, 2 at the film's hour | 13, 2; 30, 1 |
-| `wall_white`, front | 63, 1 at noon; 73, 2 at the film's hour, from the air 71, 2 | 78, 2 | 39, 2 | 14, 3; 31, 3 |
-| `leaf_cream` | 61, 6 in the morning; 65, 6 from 300 m | 31, 3, in shade | 42, 3 | 13, 6; 27, 5 |
-| `roof_grey` | 62 to 63, 1 at the film's hour; 67, 2 at noon; 73, 2 on a June noon | 47 to 49, 1 | | |
-| `plant_grey` | 57, 1 at the film's hour; 49, 0 at noon; 51, 1 from the cab in the morning | | | |
-| First plant and its box, `wall_white` | 71, 2 at the film's hour; 62, 1 at noon; 64 from the cab in the morning | | | |
-| `foot_blue` | 36, 5 at noon; 44, 5 at the film's hour | 48, 4 | 18, 7 | 4, 3; 11, 4 |
-| Opening toward the tower, back wall | 12, 4 in the morning; its floor from 300 m 38, 2 | 5, 6 | | 2, 2; 3, 2 |
-| Bays, back wall | 11 to 15, 3 | 16, 3 | 6, 5 | 1, 1; 2, 1 |
-| Bays, floor | 38, 1 at the film's hour, from the air 33, 3; 40, 2 at noon | 29, 3 | 36 to 42, 1 | 5, 3; 11, 6 |
+| Paint | Sun | Low sun | Shade |
+|---|---|---|---|
+| `wall_white`, tower end | 64, 2 in the morning; 56, 2 at noon | 34, 4, in shade | 44, 2 at the film's hour |
+| `wall_white`, front | 63, 1 at noon; 73, 2 at the film's hour, from the air 71, 2 | 78, 2 | 39, 2 |
+| `leaf_cream` | 61, 6 in the morning; 65, 6 from 300 m | 31, 3, in shade | 42, 3 |
+| `roof_grey` | 62 to 63, 1 at the film's hour; 67, 2 at noon; 73, 2 on a June noon | 47 to 49, 1 | |
+| `plant_grey` | 57, 1 at the film's hour; 49, 0 at noon; 51, 1 from the cab in the morning | | |
+| First plant and its box, `wall_white` | 71, 2 at the film's hour; 62, 1 at noon; 64 from the cab in the morning | | |
+| `foot_blue` | 36, 5 at noon; 44, 5 at the film's hour | 48, 4 | 18, 7 |
+| Opening toward the tower, back wall | 12, 4 in the morning; its floor from 300 m 38, 2 | 5, 6 | |
+| Bays, back wall | 11 to 15, 3 | 16, 3 | 6, 5 |
+| Bays, floor | 38, 1 at the film's hour, from the air 33, 3; 40, 2 at noon | 29, 3 | 36 to 42, 1 |
 
-- **The lamps at night** read L\* 35 to 42 from the cab at 15 degrees with darkening off, 28 to 34 with it on, and 63 from 160 m. The lit OSM windows around stand at 80 and more. Moved by 0.5 m, no lamp goes out.
+- **The lamps at night** stay lit when moved by 0.5 m.
 
 ### Still open
 
-- **With night darkening off the doors toward the tower read L\* 27,** one under the brief's range.
 - **Not built:** both September frames after 2:07 show a faint upright line at u 12 to 13, likely where the last leaf ends before the pier.
 - **Look at the south pier in a newer film.** In the frame of 7 March 2026 the place where its side should show, x 976 to 988 and y 326 to 350, holds a dark pattern that runs on to its left like the houses behind. The lidar and both September frames have a solid white pier, and so has the model.
 
@@ -695,18 +665,18 @@ Built by `scripts/scenery/ksfo/united_arches.py`: 8 materials and four images of
 - **A white strip lies along the foot of the front,** from the satellite picture. It stays, as at the large hangar, and so does the real shadow behind.
 - **The paints, L\* and C\*,** all read from the installed file, with the light of the large hangar's table. Fronts from 120 m, roofs from the air:
 
-| Paint | Film's hour | Noon | Low sun | Shade | Night, darkening on; off |
-|---|---|---|---|---|---|
-| `arch_cream` | 70, 6 | 61, 5 | 75 to 76, 6 | 37, 2 | 14, 6; 30, 5 |
-| `arch_tan`, south-east half | 58, 10 | 64, 11 | 38, 6 | | 14, 10; 27, 11 |
-| `arch_tan`, north-west half | 47 to 50, 7 to 8 | 50, 8 | 41, 6 | | |
-| `arch_pale` | 61, 6 | 67, 6 | 41, 2 | | 14, 6; 28, 6 |
-| Hoods' tops | 69 to 70, 5 | 71 to 72, 5 | 59 to 60, 4 | | 15, 6; 33, 6 |
-| `middle_white`, low roofs | 64, 3 | 70, 4 | 44 to 49, 1 to 2 | | 14, 5; 31, 5 |
-| `panel_grey` | 61, 1 | 53, 1 | 66, 1 | 31, 3 | 9, 2; 23, 2 |
+| Paint | Film's hour | Noon | Low sun | Shade |
+|---|---|---|---|---|
+| `arch_cream` | 70, 6 | 61, 5 | 75 to 76, 6 | 37, 2 |
+| `arch_tan`, south-east half | 58, 10 | 64, 11 | 38, 6 | |
+| `arch_tan`, north-west half | 47 to 50, 7 to 8 | 50, 8 | 41, 6 | |
+| `arch_pale` | 61, 6 | 67, 6 | 41, 2 | |
+| Hoods' tops | 69 to 70, 5 | 71 to 72, 5 | 59 to 60, 4 | |
+| `middle_white`, low roofs | 64, 3 | 70, 4 | 44 to 49, 1 to 2 | |
+| `panel_grey` | 61, 1 | 53, 1 | 66, 1 | 31, 3 |
 
 - **On a June noon** the hoods' tops and the low roofs reach L\* 74, the lightest level surfaces here.
-- **The lamps** read L\* 39 to 45 from the cab at 15 degrees, night darkening off, and none goes out when the eye moves by 0.5 m.
+- **The lamps:** none goes out when the eye moves by 0.5 m.
 
 ### Still open
 
@@ -812,20 +782,7 @@ Built by `scripts/scenery/ksfo/grand_hyatt.py` from its [brief](briefs/ksfo-gran
 
 - **Only a pane's share of the reflection tells it from its neighbour, not its paint.** Nine tenths of a pane is reflected sky: paint 3 L\* apart gave a deviation of 0.03 over 17 panes, shares from 0.80 to 1.0 give 0.9 to 1.5. The photo has 1.4 to 1.7.
 - **At 60 degrees and plan hour 13 the bands stand 3.0 L\* over the panes** on the southern two thirds of the front, just what was asked, and 4.5 on the northern third. A band is a pixel high there and its two bars take part of it, so on some floors one pixel column in nine has less than 1. In the sun of the morning they stand 11 over and read as even lines.
-- **At night, 22:00, from the cab at 12 degrees,** night darkening off, then on:
-
-  | Part | Off | On |
-  |---|---|---|
-  | Unlit panes | 9 | 5 |
-  | Bands | 20 | 10 |
-  | Core; podium | 17; 7 | 6; 3 |
-  | Lit rooms, upper quarter | 56 | 55 |
-  | Box and lower row, upper quarter | 45 | 44 |
-  | Entrance, upper quarter | 49 | 49 |
-  | Terminal's hall in the same still | 70 to 78 | 70 to 77 |
-
-  Walls stay at C\* 5 or less. An unlit room beside a lit one is as dark as the others: only the pixels on its very edge are lighter.
-
+- **At night** walls stay at C\* 5 or less. An unlit room beside a lit one is as dark as the others: only the pixels on its very edge are lighter.
 - **At 60 degrees the rooms are points of L\* 34 to 45,** the brightest 52, the box 29 and the lower row 30 in the middle.
 - **The sun makes a bright patch on the glass:** from the drive in the morning, up to L\* 91, and on the south end late in the afternoon. The real glass mirrors the sun too.
 
@@ -889,7 +846,7 @@ Both built by `scripts/scenery/ksfo/boarding_areas.py` from their [brief](briefs
 
 ### Paints in the app
 
-L\* and C\*, medians of one surface, late September, night darkening off, terrain flattening on.
+L\* and C\*, medians of one surface, late September, terrain flattening on.
 
 | Paint | In sun | In shade | Brief, sun; shade |
 |---|---|---|---|
@@ -922,33 +879,6 @@ L\* and C\*, medians of one surface, late September, night darkening off, terrai
 - **By day nothing glows:** 46 of 47 day stills are the same as before the light was in the files, but for at most 46 pixels in one of them. In the last, the map behind the piers had other light.
 
 **A level is a different L\* in every view. Say from where a brief's number was read.** The brief expected L\* 54 for 0.55 and 61 for 0.75, from a trial seen at 60 degrees. At 15 degrees and from the apron the same bays came out 8 to 11 higher, so that "a little under Terminal 1" was 3 over it. Bars and panes mix once a pane is about ten pixels high. Compare with the neighbour's glass in one still, at the same patch size, before a level is called brighter or darker.
-
-L\* of a whole bay's panes, night darkening off; Terminal 1's glass has 57 to 60 in the still from 1 km:
-
-| Level | Cab, 60 degrees | Cab, 15 degrees | Apron, 130 m | From 1 km, 15 degrees |
-|---|---|---|---|---|
-| 0.35 | | 51 | 51 | |
-| 0.45 | 50 | 57 | 57 | 55 to 57 |
-| 0.55 | 55 | 63 | 63 | 60 to 63 |
-| **0.75** | **64** | **70 to 73** | **72** | **69 to 72** |
-
-Along G's wall, seen at 10 degrees, 0.75 comes out at 54 to 55 from the cab.
-
-L\* and C\* at 22:00, night darkening off, then on:
-
-| Part | Off | On | Brief, off; on |
-|---|---|---|---|
-| Bays; dim module; high strip, from the cab at 15 degrees | 70 to 73, 13; 60, 11; 68, 12 | the same | 72 to 75, C\* under 14 |
-| Hall, from the cab; behind the bays in the apron still | 75, 13; 68, 12 | 74, 13; 67, 12 | bays within 5 of it |
-| Small windows; dark ones | 46 to 48, 10; 5, 5 | 45 to 48, 10; 3, 3 | 44 to 50 |
-| Glass storey | 48, 10; at 60 degrees 46 | 48, 11 | 44 to 50 |
-| Blocks' windows: glass; teal rows | 53, 6; 39, 6 | 53, 6; 35, 5 | 50 to 55 |
-| Pier walls with A's grey bands; along G's wall | 33 to 34, 0 to 1; 31 | 23, 1; 21 | 33 to 37; 22 to 26 |
-| Closed panels of the blocks: east ends; step wall | 23, 2; not measured | 9, 2; 7, 1 | |
-| The strip's foot | 5, 5 | 3, 3 | 0 light |
-| Blocks' white walls; the International Terminal's beside them | 34, 1; 34, 1 | 15 to 16, 2; 15, 2 | 32 to 36; 14 to 18 |
-| Bridge boxes; the walkway joint | 28, 2; 26, 2 | 17, 2; not measured | 26 to 32; 14 to 20 |
-| Ovals; roofs | 23; 26, 5 | 9; 12, 5 | |
 
 - **At dusk, with the sun just down, the glass storey and the small windows pass through brown** while the lights fade in, as Terminal 1's do: a dim warm light loses its lowest channel first.
 - **At 0.75 no pane clips and no bar is lost** at 15 degrees. At 60 degrees the bars between modules and the heavy level ones hold, and the thin ones fade, as by day.
@@ -1040,7 +970,7 @@ Built by `scripts/scenery/ksfo/terminal_2.py` from its [brief](briefs/ksfo-termi
 
 ### Paints in the app
 
-L\* and C\*, medians of one surface, late September, 14:00 unless an hour is given, night darkening off. The walls toward the airfield are in shade then.
+L\* and C\*, medians of one surface, late September, 14:00 unless an hour is given. The walls toward the airfield are in shade then.
 
 | Paint | In sun | In shade | Brief, sun; shade |
 |---|---|---|---|
@@ -1091,23 +1021,6 @@ L\* and C\*, medians of one surface, late September, 14:00 unless an hour is giv
 - **The light worked out in the brief was within 2 L\* of the app** on walls and glass; the airfield block is 3 lighter.
 - **By day nothing glows:** the noon still from the cab is the same as the one before the light was in the file, but for 28 pixels of the map.
 
-L\* and C\* at 22:00, night darkening off, then on:
-
-| Part | Off | On | Brief, off; on |
-|---|---|---|---|
-| Head's glass: cab at 60 degrees; apron; 7b | 59, 12; 59, 12; 58, 11 | 59; 59; 58, 12 | 60 |
-| Its warm runs: cab; apron | 52, 22; 53, 22 | 51, 23; 53, 23 | 52 |
-| Pier's band, from the taxiway | 63, 12 | 62, 12 | 64 |
-| Walkway; strip by the tower, lower storey; upper storey | 57, 11; 57, 12; 26, 2 | 56, 12; 57, 12; 25, 3 | 58; 58; 22 |
-| Airfield block's window strip | 57, 12 | 56, 12 | 60 |
-| Terraces' glass rooms | 43, 3 | 42, 3 | 36 to 45 |
-| Glass under the folded roof; letters behind it | 30 to 32, 1 to 3; 56, 6 | 31, 3, from the cab 18; 48, 8 | 30 |
-| Kerb: four rows; shops; wings | 53, 11; 64, 12; 54, 11 | 53, 11; 64, 13; 54, 11 | 54; 66; 54 |
-| Pale walls toward the airfield; drums; folded roof's edge | 35, 1; 35, 1; 36, 1 | 23, 1 to 2 | 33 to 36; 22 to 25 |
-| Long walls, head toward the cab | 29 to 30, 0 to 1 | 14, 0 to 1 | 29; 13 |
-| Walkway's walls | 25 to 26, 0 to 1 | 15, 1 | 25; 15 |
-| Airfield block's metal | 17, 1 | 10, 2 | 14; 7 |
-| Canopy from below; from above | 78, 12; 34, 3 | not measured | |
 | White roofs; grey; folded roof's sheets | 36 to 37, 1 to 2; 20, 5; 28, 2 | 17, 2; 8, 4; 12, 2 | 31, 14; 12, 4 |
 | Kerb panel; slate; the name | 26, 5; 7, 6; 32, 1 | 11, 5; 3, 3; 14, 2 | |
 | Terrace wood | 14, 16 | 7, 10 | |

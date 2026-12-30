@@ -494,7 +494,7 @@ All drawn by the script; record that as the source.
 - **Beside the finished buildings:** Terminal 1's lit bands measure L\* 49 to 56, its brightest OSM neighbours 62, and the maintenance hangar is wholly dark. These lamps are under 2 pixels wide at 300 m and the cab never sees them, so from the cab the North Field stays as dark as the maintenance hangar.
 - No obstruction light: the FAA obstacle file has no record for either hangar or the museum.
 - No pool of light on wall or ground. By day nothing glows.
-- Expected with darkening on: white walls L\* 11 to 17, roofs under 18, red 3 to 8 with C\* under 20. **A white wall seen from the cab stays under C\* 7.** With darkening off about 31 to 36, as at the maintenance hangar.
+- **A white wall seen from the cab stays under C\* 7.**
 
 # OpenStreetMap and the manifest
 
@@ -577,7 +577,7 @@ The pictures lie in `X:/dev/towercab-3d.wt/_kept/koak-578/dossier`. Nothing of t
 - **Tried in the app for this brief (D):** the cab views, T2, T3, T5 to T8 but the third close one, and M2 to M7. None stands in a building or under the ground. **T4 stands beside way/468796762, which covers the left third of it in the app:** judge T4 in Blender, and take the north-west front in the app from T7's third camera.
 - **T2 judges B's** box, shelter, windows, single louvre and two red doors. Along its runway side the film is up to 2 px wider than the camera gives, and at the northern lean-to it lies 3 to 4 px farther left.
 - Begin each stills plan with a view that is thrown away.
-- **For the owner, from the app:** T1 and M1 by day, dusk and night, darkening on and off; T2, T3, M2 and M3 beside the photo; T8 and M6.
+- **For the owner, from the app:** T1 and M1 by day, dusk and night; T2, T3, M2 and M3 beside the photo; T8 and M6.
 - **For the owner on TC3D-742, four pictures:** T2 beside the film, both hangars; T3 of A beside `h14.jpg`, with its two badges; T5 of B beside `h13.jpg`; T1 with both hangars at 15 degrees, by day.
 
 # Gates: the build fails without them
@@ -658,7 +658,7 @@ A run that reaches 80 calls with a part still open reports and stops there. Run 
 Gates, after runs 2, 4 and 5:
 
 1. **Ground at the origins** within 0.12 m of the bold figures, flattening on and off, read from the cab at 15 degrees. A larger miss is reported before any height is changed.
-2. **Order:** the cab at 60 and 15 degrees at 13:00, with the sun under 10 degrees, at dusk, at night with darkening off and on; then 3 km, 1 km, 300 m and close; then straight down with the models off and on; then flattening off, cab and one close view.
+2. **Order:** the cab at 60 and 15 degrees at 13:00, with the sun under 10 degrees, at dusk, at night; then 3 km, 1 km, 300 m and close; then straight down with the models off and on; then flattening off, cab and one close view.
 3. **No line, dash or crawl** through hoods, end walls, vaults, bow and dormer, from the cab at 60 and 15 degrees and from T6 and M7, two stills 0.5 m apart, flattening on and off.
 4. Sun: the ranges under "Materials". White walls at most 8 L\* over the lightest OSM wall facing the same way. No level surface over L\* 80 at any hour: **vaults and wings in low sun first.**
 5. **Badges:** from the cab at 15 and 60 degrees, two stills 0.5 m apart with the tower hidden, flattening on and off, both south-east badges show in each still, their darkest pixel 6 L\* or more under the wall. At 15 degrees 95 percent of their pixels change by under 6 L\*. From T3's place red and white meet their targets, and no pale or dark line runs round the square.

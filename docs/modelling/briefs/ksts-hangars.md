@@ -396,7 +396,6 @@ No night photo shows either hangar. All of it is **S**.
 | **Butler** | **Dark.** Its four lamps are built, but nothing shows them lit. No material glows |
 
 - The shop glass stays under the terminal's pavilion, which has 0.70, and under every lit OSM window, L\* 68 in the cab's view.
-- Expected with darkening on: cream walls L\* 10 to 18, roofs 15 to 19, blue 6 to 12 with C\* under 16 (measured in run 2: 12 and 15). The drawn OSM roofs measure 17 and walls 21. Butler reads as a dark hump.
 - By day nothing glows. The still at noon proves it.
 
 # Building and judging
@@ -521,7 +520,7 @@ If a count disagrees with the tables above, the tables win: report it and correc
 
 1. **Ground first, and a gate.** Vine Jet's origin 35.36 with flattening on and 34.54 with it off; Butler's 35.71 with it on, and with it off 35.71 from the cab and 35.89 from above. Each within 0.10. A larger miss is reported before any height is changed.
 2. A camera's `heightM` in a plan for `shoot.ts` is h + 4.94 for Vine Jet and h + 5.29 for Butler, with flattening on.
-3. **Order:** the cab at 60 and 15 degrees at noon, with the sun under 10 degrees, at dusk, and at night with darkening on and off; then 40 m, 300 m, 1 km and 3 km; then straight down with the model off and on.
+3. **Order:** the cab at 60 and 15 degrees at noon, with the sun under 10 degrees, at dusk, and at night; then 40 m, 300 m, 1 km and 3 km; then straight down with the model off and on.
 4. **Butler by day, twice:** with **Building Shadows** off and on. Both: inside L\* 14 to 30, no sunlit patch on the lining or the floor's middle, since the model takes no shadow either way.
 5. Daylight shows through Butler's arch from the lane of still B7, and the bars are seen before it. From the cab no line of sight passes both openings.
 6. Sun: the ranges under "Materials". `roof_white` never over 80, low sun included. Cream walls at most 8 L\* over the lightest OSM wall facing the same way; the shaded OSM walls here measure 30 to 34.

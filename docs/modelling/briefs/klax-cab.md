@@ -545,17 +545,17 @@ Fifty-one materials, all opaque, single-sided, metallic 0, reflection 1: `cab_pl
 - **What glows:** the monitors and `screens`, by day and by night. Lamps, light panels and the lit keys of the photos are off.
 - **Forty-four screens light this cab more than fourteen lit Oakland's.** They glow in their picture alone and throw no light, so nothing else grows brighter. The ground of `strips` is dark, `#5C5E60`: at `#8A8C8E` one saw them first at night, with the information screens (C).
 
-**In the app,** medians over a patch, at noon and at night with darkening on. Oakland's ranges but for the rows marked:
+**In the app,** medians over a patch, at noon. Oakland's ranges but for the rows marked:
 
-| Surface | Noon, L\* | Night, L\* |
-|---|---|---|
-| Desk tops (C: Oakland's have 34 to 50. His are nearly black, and light where they mirror the sky) | 23 to 53 | 3 to 12 |
-| Desk edges, rear desks, sill, lining (C) | 23 to 42 | 3 to 12 |
-| Cupboards and fronts, San Jose's row | 32 to 58 | 5 to 14 |
-| Carpet | 12 to 26 | 2 to 8 |
-| Stair walls (C) | 46 to 75 | 8 to 20 |
-| Ceiling | 8 to 22 | 2 to 8 |
-| Lightest part of any screen | 60 to 70 | 60 to 70 |
+| Surface | Noon, L\* |
+|---|---|
+| Desk tops (C: Oakland's have 34 to 50. His are nearly black, and light where they mirror the sky) | 23 to 53 |
+| Desk edges, rear desks, sill, lining (C) | 23 to 42 |
+| Cupboards and fronts, San Jose's row | 32 to 58 |
+| Carpet | 12 to 26 |
+| Stair walls (C) | 46 to 75 |
+| Ceiling | 8 to 22 |
+| Lightest part of any screen | 60 to 70 |
 
 By day the sunlit ground outside is at least 15 L\* lighter than the fronts, where the ground allows it. At night no neutral surface passes C\* 8.
 

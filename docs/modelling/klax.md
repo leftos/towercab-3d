@@ -100,20 +100,20 @@ Finished after its [brief](briefs/klax-cab.md) and installed as `cab.glb`, with 
 - **The cab throws no shadow of its own on the ground,** with **Building Shadows** off or on, and no bright line shows at sill, posts or ceiling. The sill's bevel holds steady in two stills 0.02 m apart.
 - **A joint on the counter's end beside the stair, 0.76 m up, is drawn in dashes.** It shows from beside the stair, 3 m from the controller's place.
 
-Medians of patches at 12:00 and 22:00 in late December under a clear sky, night darkening at 0.7 and off:
+Medians of patches at 12:00 in late December under a clear sky:
 
-| Surface | Noon, L\* | Asked | Night, L\* | Asked | Darkening off |
-|---|---|---|---|---|---|
-| Desk tops | 35 to 37, 42 in the sun on the middle desk, 45 to 52 looking south | 23 to 53 | 4.8 to 5.2 | 3 to 12 | 6.6 to 7.4 |
-| Their edges | 23.6 to 25.5 | 23 to 42 | 3.8 | 3 to 12 | 5.2 |
-| Sill | 35 to 37 | 23 to 42 | 4.8 to 4.9 | 3 to 12 | 6.6 to 6.9 |
-| Cupboards, fronts, DN's walls | 40 to 42 in shade, 52 to 58 in the sun | 32 to 58 | 7.6 to 8.5 | 5 to 14 | 11.5 to 12.6 |
-| Carpet | 15 to 16 | 12 to 26 | 3.4 to 3.5 | 2 to 8 | 4.2 |
-| Panel before the stair | 57 in shade, 74 in the sun | 46 to 75 | 16 | 8 to 20 | 22 |
-| Ceiling | 18 | 8 to 22 | 2.0 | 2 to 8 | 2.6 |
-| Lightest part of a screen | 67 | 60 to 70 | 66 | 60 to 70 | 66 |
-| White tops: voice screens, tray, pad | 64 to 66 | none | 16 to 17 | none | 23 to 24 |
-| White keyboard; cream plates | 52; 50 to 51 | none | 12; 15 | none | 17; 20 |
+| Surface | Noon, L\* | Asked |
+|---|---|---|
+| Desk tops | 35 to 37, 42 in the sun on the middle desk, 45 to 52 looking south | 23 to 53 |
+| Their edges | 23.6 to 25.5 | 23 to 42 |
+| Sill | 35 to 37 | 23 to 42 |
+| Cupboards, fronts, DN's walls | 40 to 42 in shade, 52 to 58 in the sun | 32 to 58 |
+| Carpet | 15 to 16 | 12 to 26 |
+| Panel before the stair | 57 in shade, 74 in the sun | 46 to 75 |
+| Ceiling | 18 | 8 to 22 |
+| Lightest part of a screen | 67 | 60 to 70 |
+| White tops: voice screens, tray, pad | 64 to 66 | none |
+| White keyboard; cream plates | 52; 50 to 51 | none |
 
 - **Lining and rear desks were not measured apart:** the lining is hidden from every place the stills stand in.
 - **The white tops are as light as a screen at noon** and far darker at night. The apron outside has 67, the brown grass 44.

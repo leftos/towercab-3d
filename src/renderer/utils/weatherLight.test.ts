@@ -109,7 +109,8 @@ describe('the colours of the clouds', () => {
   it('lose under cover the light the ground loses', () => {
     const [clear, covered] = [viewAt(0).current().clouds, viewAt(0, OVERCAST).current().clouds]
     const day = lightLevel({ sunHeight: 0, cloudCover: 0 })
-    const share = groundShare(0, 1) / groundShare(0, 0) / (1 + (groundShare(25, 1) / groundShare(25, 0) - 1) * day)
+    const kept = (sunDeg: number) => groundShare(sunDeg, 1, 0.16) / groundShare(sunDeg, 0, 0.16)
+    const share = kept(0) / (1 + (kept(25) - 1) * day)
     expect(decode(covered.shade.y) / decode(clear.shade.y)).toBeCloseTo(share, 9)
     expect(decode(covered.litToward.y) / decode(clear.litToward.y)).toBeCloseTo(share, 9)
   })

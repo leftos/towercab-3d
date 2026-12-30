@@ -461,17 +461,17 @@ Nineteen materials, all opaque, single-sided, metallic 0, reflection 1: the seve
 - Corner shading as Oakland's: reaching 0.6 m, spread from 0.60 to 1.0, in the vertex colour.
 - **What glows:** the twelve monitors and `screens`, by day and by night. Lamps are off, lens `#8F9498`.
 
-**In the app,** medians over a patch, at noon and at night with darkening on. The ranges are Oakland's but for the two marked C: its room has no cupboards, and San Jose's consoles, trough and sill spread wider, which was accepted in the app:
+**In the app,** medians over a patch, at noon. The ranges are Oakland's but for the two marked C: its room has no cupboards, and San Jose's consoles, trough and sill spread wider, which was accepted in the app:
 
-| Surface | Noon, L\* | Night, L\* |
-|---|---|---|
-| Desk tops | 34 to 50 | 5 to 14 |
-| Consoles, trough, sill (C) | 24 to 45 | 2.5 to 12 |
-| Carpet | 12 to 26 | 2 to 8 |
-| Stair walls | 55 to 75 | 8 to 20 |
-| Ceiling | 8 to 22 | 2 to 8 |
-| Lightest part of any screen | 60 to 70 | 60 to 70 |
-| Cupboards and shelves (C) | 32 to 58 | 5 to 14 |
+| Surface | Noon, L\* |
+|---|---|
+| Desk tops | 34 to 50 |
+| Consoles, trough, sill (C) | 24 to 45 |
+| Carpet | 12 to 26 |
+| Stair walls | 55 to 75 |
+| Ceiling | 8 to 22 |
+| Lightest part of any screen | 60 to 70 |
+| Cupboards and shelves (C) | 32 to 58 |
 
 - **The desks are darker than DN's.** His photo has `#C3C5C6`, L\* 79, which would outshine the ground outside by day. Oakland's `#73777B` measured 34 to 41 there. `#8B8E90` came out at 53 to 57 in the app; `#76797B` gives 45 to 50 and stays paler than the consoles.
 - By day the sunlit ground outside is at least 15 L\* lighter than the consoles, where the ground allows it. At night no neutral surface passes C\* 8.

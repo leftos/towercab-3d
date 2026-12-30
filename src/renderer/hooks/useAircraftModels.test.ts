@@ -55,8 +55,8 @@ import type { ViewMode } from '@/types'
 import type { InterpolatedAircraftState } from '@/types/vatsim'
 import type { OutsideLight } from '@/utils/naturalLight'
 
-const DAY: OutsideLight = { sunHeight: null, cloudCover: 0 }
-const DUSK: OutsideLight = { sunHeight: -6, cloudCover: 0 }
+const DAY: OutsideLight = { sunHeight: null, cloudCover: 0, nightFloor: 0.16 }
+const DUSK: OutsideLight = { sunHeight: -6, cloudCover: 0, nightFloor: 0.16 }
 
 /** The ground's share of its linear light at DUSK, and the display code of that share. */
 const DUSK_SHARE = 0.263164

@@ -37,6 +37,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Buildings now cast shadows on the ground at High and Ultra **Graphics Quality**; the new **Building Shadows** switch replaces **Aircraft Shadows Only**.
 - Shadows now soften as the sun sinks and as clouds come, instead of going all at once at sunset; an overcast casts none.
 - As the sun goes down, the ground, buildings, scenery, aircraft, tower cab, rain and snow now darken together, and heavy cloud dims them too.
+- Nights are now dark for everyone: the new **Night Brightness** slider replaces **Night-Time Darkening**, **Darkening Intensity** and **Aircraft Night Visibility**, and starts at 16%.
 - 3D buildings now take their light from the airport's own sky: a wall no longer looks darker just for facing south, and buildings match the scenery models.
 - New installs and **Reset** now draw darker shadows (50%); a **Shadow Darkness** you already have stays as it is.
 - New installs and **Reset** now start with settings that suit the device, with 3D buildings on for computers and iPads; your own settings stay as they are.
@@ -124,7 +125,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Airports that report visibility in metres no longer get fog and hidden labels at six miles on clear days.
 - Switching airports no longer lets a slow weather report for the old one replace the new airport's clouds, fog and rain.
 - Weather around an aircraft you follow without an airport now updates every five minutes while the camera stays still.
-- 3D buildings no longer look daylit at night: the sun stops lighting them once it sets, and they dim along with the ground when night darkening is on.
+- 3D buildings no longer look daylit at night: the sun stops lighting them once it sets, and they dim along with the ground.
 - Raised building parts at an airport are no longer drawn as hangars, and hangars and garages show again on another device after a failed download.
 - Skybridges and other raised building parts no longer glow along their underside at night.
 - vNAS aircraft that go around after skimming the runway are no longer drawn a few metres too low for the rest of the climb.

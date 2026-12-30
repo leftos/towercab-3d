@@ -281,7 +281,7 @@ Each run is meant for 100 calls at most. One that reaches 80 with work left repo
 
    A miss over 0.15 m at the origin is reported before any height is changed.
 2. **Contact darkening** follows that ground: G(u) runs in straight lines through (-71, -1.8), (0, -1.2), (60, -2.3), (85, -2.6) and (100, -4.0). Wall rows at G + 0, 0.15, 0.30 and 1.40.
-3. **Order:** the cab at 60, 15 and 5 degrees at 13:00, sun under 10 degrees, dusk, night with darkening off, then on; then stills 7 and 8; straight down with the model off and on; then flattening off, one view from the cab.
+3. **Order:** the cab at 60, 15 and 5 degrees at 13:00, sun under 10 degrees, dusk, night; then stills 7 and 8; straight down with the model off and on; then flattening off, one view from the cab.
 4. **Movement:** from the cab at 60 and 15 degrees and in still 8, two stills 0.5 m and 1 m apart. The stripes are the finest regular pattern at this airport. If they crawl at 60 degrees, first bring the strips flush with the wall, then lighten the glass by 5 L\*; never leave out strips.
 
    **Neither helps:** a flush strip changes nothing at this distance, and glass 5 L\* lighter on its picture is 1 L\* lighter on the screen. At 60 degrees a strip still changes by 10 L\* at most, 4 on average, and all 22 strips stay countable; at 15 degrees a strip changes by 5 L\* at most and 2 on average.

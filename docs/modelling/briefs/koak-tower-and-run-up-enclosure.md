@@ -430,7 +430,7 @@ The look in the app (June and winter stills, both models) passed outline, colour
 | 3 | White strip along the foot of the north-east wall | **Build:** a dark floor under the cap, on that side only |
 | 4 | Lamps nearly black by day, in clusters | **Build:** one ball at each of the four places, paler paint |
 | 5 | Enclosure almost black from the cab at winter noon | **Leave.** It is the app's shade: the side toward the cab faces north-east, away from that sun. In June the same paint is right, and paler paint would then be too light |
-| 6 | Shaft at night L* 21 with night darkening off | **Leave.** It is the app's light. The limit of 17 holds with darkening on, where it passes. No paint is changed for a night value |
+| 6 | Shaft at night lighter than its limit | **Leave.** It is the app's light. No paint is changed for a night value |
 
 ### 1. Eye height
 

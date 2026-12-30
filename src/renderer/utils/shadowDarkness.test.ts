@@ -26,7 +26,12 @@ describe('toCesiumShadowDarkness', () => {
 
 /** Cesium's darkness at a sun height, with Globe Lighting on. */
 function darknessAt(height: number, shadowDarkness: number, isHdr: boolean, cloudCover = 0): number {
-  return sunShadowDarkness({ sunElevationDeg: height, light: { sunHeight: height, cloudCover }, shadowDarkness, isHdr })
+  return sunShadowDarkness({
+    sunElevationDeg: height,
+    light: { sunHeight: height, cloudCover, nightFloor: 0.16 },
+    shadowDarkness,
+    isHdr,
+  })
 }
 
 /** Every quarter of a degree from high day down to the horizon. */
@@ -73,7 +78,7 @@ describe('sunShadowDarkness', () => {
   })
 
   it('takes the setting as it is while the sun is unknown', () => {
-    const light = { sunHeight: null, cloudCover: 0 }
+    const light = { sunHeight: null, cloudCover: 0, nightFloor: 0.16 }
     expect(sunShadowDarkness({ sunElevationDeg: null, light, shadowDarkness: 0.5, isHdr: false })).toBe(0.5)
   })
 

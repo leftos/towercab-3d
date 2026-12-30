@@ -496,18 +496,18 @@ Thirty-four materials, all opaque, single-sided, metallic 0, reflection 1: `cab_
 - Corner shading as Oakland's: reaching 0.6 m, spread from 0.60 to 1.0, in the vertex colour.
 - **What glows:** the monitors and `screens`, by day and by night. Lamps are off.
 
-**In the app,** medians over a patch, at noon and at night with darkening on. Oakland's ranges but for the rows marked:
+**In the app,** medians over a patch, at noon. Oakland's ranges but for the rows marked:
 
-| Surface | Noon, L\* | Night, L\* |
-|---|---|---|
-| Desk tops | 28 to 46 | 4 to 13 |
-| Consoles, lining, column (C: worked out from Oakland's row by the ratio of the paints in linear light) | 9 to 24 | 1 to 5 |
-| Shelf (C: the sun lays a sheen on its south side) | 18 to 52 | 1 to 5 |
-| The ledge's edge and the louvres' lower rims (C) | under 60, and at least 8 lighter than the lining beside them | no range |
-| Carpet | 12 to 26 | 2 to 8 |
-| Stair walls (C: dark here) | 9 to 24 | 1 to 5 |
-| Ceiling | 8 to 22 | 2 to 8 |
-| Lightest part of any screen | 60 to 70 | 60 to 70 |
+| Surface | Noon, L\* |
+|---|---|
+| Desk tops | 28 to 46 |
+| Consoles, lining, column (C: worked out from Oakland's row by the ratio of the paints in linear light) | 9 to 24 |
+| Shelf (C: the sun lays a sheen on its south side) | 18 to 52 |
+| The ledge's edge and the louvres' lower rims (C) | under 60, and at least 8 lighter than the lining beside them |
+| Carpet | 12 to 26 |
+| Stair walls (C: dark here) | 9 to 24 |
+| Ceiling | 8 to 22 |
+| Lightest part of any screen | 60 to 70 |
 
 - At noon the desk tops are at least 12 L\* lighter than the consoles round them, and a chair before the lining still shows its outline.
 - By day the sunlit ground outside is at least 15 L\* lighter than the consoles. At night no neutral surface passes C\* 8.

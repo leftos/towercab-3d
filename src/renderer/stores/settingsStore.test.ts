@@ -432,7 +432,7 @@ describe('settings migration to version 43 droplets on the glass', () => {
 
   it('turns the droplets on for a version 42 install and leaves its other weather settings alone', () => {
     stubDevice(DESKTOP)
-    expect(useSettingsStore.persist.getOptions().version).toBe(52)
+    expect(useSettingsStore.persist.getOptions().version).toBe(53)
     expect(migrate(v42State(), 42).weather).toEqual({ ...DEFAULT_SETTINGS.weather, showPrecipitation: false })
     expect(DEFAULT_SETTINGS.weather.showGlassDroplets).toBe(true)
   })
@@ -526,7 +526,7 @@ describe('new install weather quality', () => {
     const stored = storageState.items.get('settings-store')
     expect(stored).toBeDefined()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(52)
+    expect(persisted.version).toBe(53)
     expect(persisted.state.weather.stageQuality).toBe('medium')
   })
 
@@ -735,7 +735,7 @@ describe('applyQualityLevel', () => {
     const stored = storageState.storage.getItem('settings-store')
     expect(stored).not.toBeNull()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(52)
+    expect(persisted.version).toBe(53)
     expect(persisted.state.customQuality).toEqual(handMade)
   })
 
@@ -929,7 +929,7 @@ describe('the settings drawer width on a version 45 state', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state: v45State(), version: 45 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(52)
+    expect(persisted.version).toBe(53)
     expect(persisted.state.ui).not.toHaveProperty('settingsModalPosition')
     expect(persisted.state.ui.settingsDrawerWidth).toBe(420)
   })
@@ -959,14 +959,14 @@ describe('the Show advanced switch on a version 47 state', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 47 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(52)
+    expect(persisted.version).toBe(53)
     expect(persisted.state.ui.showAdvancedSettings).toBe(expected)
     expect(useSettingsStore.getState().ui.showAdvancedSettings).toBe(expected)
   })
 
   it('keeps the choice of a state at the current version', async () => {
     const state = { ...v47State(), ui: { ...DEFAULT_SETTINGS.ui, showAdvancedSettings: true } }
-    storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 52 }))
+    storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 53 }))
     await useSettingsStore.persist.rehydrate()
     expect(useSettingsStore.getState().ui.showAdvancedSettings).toBe(true)
   })
@@ -980,7 +980,7 @@ describe('the tower cab from outside', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 49 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(52)
+    expect(persisted.version).toBe(53)
     expect(persisted.state.cesium.showCabFromOutside).toBe(false)
   })
 })
@@ -998,7 +998,7 @@ describe('hiding the labels of aircraft behind buildings', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 50 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(52)
+    expect(persisted.version).toBe(53)
     expect(persisted.state.aircraft).toEqual({ ...chosen, hideOccludedLabels: true })
   })
 })
@@ -1030,7 +1030,7 @@ describe('the camera near plane, which is no setting any more', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state: v46State(), version: 46 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(52)
+    expect(persisted.version).toBe(53)
     expect(persisted.state.graphics).not.toHaveProperty('cameraNearPlane')
     expect(persisted.state.graphics.shadowDarkness).toBe(0.6)
   })
@@ -1166,7 +1166,7 @@ describe('settings migration to version 45', () => {
     expect(useSettingsStore.getState().chosenQualityLevel).toBe('low')
   })
 
-  it('takes a stored version 42 state to version 52 with the droplets at their default and a chosen level', async () => {
+  it('takes a stored version 42 state to version 53 with the droplets at their default and a chosen level', async () => {
     await openPage(DESKTOP)
     useSettingsStore.setState({ chosenQualityLevel: 'ultra' })
     const groups = withQualityValues(DEFAULT_SETTINGS, QUALITY_LEVELS.low)
@@ -1175,12 +1175,12 @@ describe('settings migration to version 45', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 42 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(52)
+    expect(persisted.version).toBe(53)
     expect(persisted.state.weather.showGlassDroplets).toBe(DEFAULT_SETTINGS.weather.showGlassDroplets)
     expect(persisted.state.chosenQualityLevel).toBe('low')
   })
 
-  it('takes a stored version 44 state to version 52 with a chosen level and its scenery answers', async () => {
+  it('takes a stored version 44 state to version 53 with a chosen level and its scenery answers', async () => {
     await openPage(DESKTOP)
     useSettingsStore.setState({ chosenQualityLevel: 'ultra' })
     const answered = { sceneryBannerDismissed: ['KSFO'], sceneryAnnounced: ['KSFO', 'KMRY'] }
@@ -1190,7 +1190,7 @@ describe('settings migration to version 45', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 44 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(52)
+    expect(persisted.version).toBe(53)
     expect(persisted.state.chosenQualityLevel).toBe('low')
     expect(persisted.state.ui).toMatchObject(answered)
     expect(useSettingsStore.getState().ui).toMatchObject(answered)

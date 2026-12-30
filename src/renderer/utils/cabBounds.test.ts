@@ -300,7 +300,7 @@ function render(viewer: Cesium.Viewer, scenery: LoadedScenery | null) {
     buildings: 'all',
     fieldElevationFt: 13,
     buildingsTileset: null,
-    light: { sunHeight: 30, cloudCover: 0 },
+    light: { sunHeight: 30, cloudCover: 0, nightFloor: 0.16 },
     castShadows: true,
     cabFromOutside: false,
     positionedCab: null,

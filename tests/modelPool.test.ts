@@ -152,6 +152,8 @@ function fakeModel(ready: boolean, show: boolean, texturesPending = false) {
   return { model, calls, readyTextures: () => textureListeners.forEach((listener) => listener()) }
 }
 
+const DAY = { sunHeight: null, cloudCover: 0, nightFloor: 0.16 }
+
 function makeBookkeeping(): PoolBookkeeping {
   return {
     assignments: new Map(),
@@ -481,7 +483,7 @@ describe('useAircraftModels failed load', () => {
   it('counts no load for an aircraft whose model is still being converted and has no address yet', () => {
     hookState.modelUrl = ''
     vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} })
-    useAircraftModels(fakeViewer(), fakePoolRefs(), new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, { sunHeight: null, cloudCover: 0 })
+    useAircraftModels(fakeViewer(), fakePoolRefs(), new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, DAY)
     hookState.preRender?.()
     expect(aircraftModelLoads.count()).toBe(0)
   })
@@ -494,7 +496,7 @@ describe('useAircraftModels failed load', () => {
     refs.modelPoolReady.current = false
     const viewer = fakeViewer()
     const add = vi.spyOn(viewer.scene.primitives, 'add')
-    useAircraftModels(viewer, refs, new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, { sunHeight: null, cloudCover: 0 })
+    useAircraftModels(viewer, refs, new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, DAY)
     hookState.preRender?.()
     expect([isAircraftModelPoolReady(), aircraftModelLoads.count()]).toEqual([false, 0])
 
@@ -525,7 +527,7 @@ describe('useAircraftModels failed load', () => {
     vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} })
     const refs = fakePoolRefs()
 
-    useAircraftModels(fakeViewer(), refs, new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, { sunHeight: null, cloudCover: 0 })
+    useAircraftModels(fakeViewer(), refs, new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, DAY)
     hookState.preRender?.()
 
     expect(refs.modelPoolUrls.current.get(0)).toBe('./a320.glb')

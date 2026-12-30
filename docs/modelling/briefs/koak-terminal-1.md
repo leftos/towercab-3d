@@ -423,7 +423,7 @@ A fourth entry: `id` `terminal-1`, `modelFile` `terminal-1.glb`, `scale` 1, `lat
 # In the app
 
 1. **Ground first.** With terrain flattening on and off, read the drawn ground at the origin and at u, v: -261, 23; -130, 9; 0, 117; 36, -36; 90, 80; 134, 92; 150, 60; 66, -95. With it on, all within 0.5 m of the origin: then `height` stays 0. Real ground against zero is -0.1 on the apron and 0.9 to 1.1 at the kerb. A larger miss is reported before any height is changed.
-2. Order: the cab at noon, with the sun under 10 degrees, at dusk, and at night with darkening on and off, 60 and 15 degrees; then 3 km, 1 km, 300 m and 40 m; then straight down with the model off and on. OSM buildings in frame.
+2. Order: the cab at noon, with the sun under 10 degrees, at dusk, and at night, 60 and 15 degrees; then 3 km, 1 km, 300 m and 40 m; then straight down with the model off and on. OSM buildings in frame.
 3. In sun: `wall_cream` at most 8 L\* over the lightest OSM wall facing the same way; no level surface over L\* 80 at any hour; `wing_panel` C\* at most 8.
 4. **Movement:** from the cab at 15 degrees and at 300 m, stills 0.5 m and 1 m apart. Note any ripple, bar or mast that crawls.
 5. No line or dash through the hall's half-moons, the main block's fascia or the wing's upstand at 300 m and 1 km.

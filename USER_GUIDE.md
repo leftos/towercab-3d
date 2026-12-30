@@ -1034,7 +1034,7 @@ See the [MSFS Model Support](#msfs-model-support) section for details on using F
 
 ### Scene Tab
 
-The tab has the sections Picture quality, Buildings, Terrain, Lighting & atmosphere and Shadows. A setting that depends on another stays in view, disabled, with the reason: "Needs 3D Buildings set to All", "Needs Flatten Airport Runways", "Used only with Fixed Time", "Needs Globe Lighting", "Needs Night-Time Darkening" or "Needs Enable Shadows".
+The tab has the sections Picture quality, Buildings, Terrain, Lighting & atmosphere and Shadows. A setting that depends on another stays in view, disabled, with the reason: "Needs 3D Buildings set to All", "Needs Flatten Airport Runways", "Used only with Fixed Time", "Needs Globe Lighting" or "Needs Enable Shadows".
 
 **Graphics Quality**, five buttons at the top of the tab (Low, Medium, High, Ultra and Custom), sets the graphics settings all at once. It has no reset button.
 
@@ -1063,6 +1063,7 @@ A level sets **3D Buildings** (Off at Low, All at the others) and turns aircraft
 | **Building Quality** | LOD for 3D buildings | Low |
 | **Building Detail** | With 3D Buildings at All: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
 | **Time of Day** | Real-time or fixed local hour | Real |
+| **Night Brightness** | How bright the ground, buildings, scenery and aircraft stay at night, 8% to 30%; lower is darker. Needs Globe Lighting | 16% |
 | **Enable Shadows** | Aircraft and buildings cast shadows on the ground. They soften as the sun sinks and as clouds come: there are none below the horizon or under an overcast | On (iPad and phone Off) |
 | **Building Shadows** | Buildings and airport scenery cast shadows on the ground; when off, only aircraft do. Their outer walls take no shadows, and the top-down view shows aircraft shadows only | On (Low and Medium levels Off) |
 
@@ -1082,11 +1083,13 @@ In the Default column here and on the Weather and Storage & Replay tabs, "iPad" 
 - **Real Time**: Uses current UTC time for sun position
 - **Fixed Time**: Set a specific local hour (0-24) at the tower location
 
-**Day and night:** With Globe Lighting on, the ground, 3D buildings, scenery, aircraft and the tower cab darken together as the sun goes down, to about 17% of daylight (the cab to about 7%). Cloud cover in the weather report darkens them too, unless weather effects or cloud layers are switched off. After sunset, roofs, walls, scenery and the cab take the ground's bluish colour.
+**Day and night:** With Globe Lighting on, the ground, 3D buildings, scenery, aircraft and the tower cab darken together as the sun goes down, to about 17% of daylight at the default **Night Brightness** of 16%, which sets how far they go (the cab goes to about 7% at every value).
+
+Cloud cover in the weather report darkens all of these too, unless weather effects or cloud layers are switched off. After sunset, roofs, walls, scenery and the cab take the ground's bluish colour. The sky, haze, clouds, fog and rain do not follow the slider.
 
 Clouds, METAR fog, rain, snow and wet ground follow the hour too; under cloud cover, clouds and fog get darker from dusk on, and by day cover does not change their light. With Globe Lighting off everything keeps its daylight look, and scenery lamps do not glow.
 
-**3D buildings at night:** With Globe Lighting on, the sun does not light 3D buildings while it is at or below the horizon, and its direct light fades in over about the first 3 degrees above it. After dusk the sky light on them turns a bluish grey, like the ground, and they reflect little of it. With Night-Time Darkening off (the default), that light is not dimmed further, like the ground. With it on, it dims as much as the ground does, following Darkening Intensity. Lit windows still glow.
+**3D buildings at night:** With Globe Lighting on, the sun does not light 3D buildings while it is at or below the horizon, and its direct light fades in over about the first 3 degrees above it. After dusk the sky light on them turns a bluish grey, like the ground, and they reflect little of it. Lit windows still glow.
 
 How many windows are lit follows the airport's local time (the slider's hour while Fixed time is on). Terminals show long, evenly toned stretches of lit floor with dark stretches between them, about 60% lit at every hour and the lowest floor always lit; bridges and the skybridges mapped as bridges are about 85% lit, and offices light whole floors in one tone.
 

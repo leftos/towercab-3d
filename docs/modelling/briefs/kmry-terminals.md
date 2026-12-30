@@ -423,7 +423,7 @@ If a count or a height here disagrees with the tables above, the tables win: rep
 
 ## In the app
 
-Order: stills 1 and 11 with flattening on, then off; 40 m, 300 m, 1 km, 3 km; the street and land sides; straight down with the models off and on. Each at noon, with the sun under 10 degrees and at night with darkening on and off, OSM buildings in frame. These are gates:
+Order: stills 1 and 11 with flattening on, then off; 40 m, 300 m, 1 km, 3 km; the street and land sides; straight down with the models off and on. Each at noon, with the sun under 10 degrees and at night, OSM buildings in frame. These are gates:
 
 24. Ground at both origins within 0.10 m of the table, on every load that counts. A larger miss is reported before any height is changed.
 25. No gap, no floating edge, no bright picture under canopies, awning or undercroft, all the way round, flattening on and off.
@@ -435,7 +435,6 @@ Order: stills 1 and 11 with flattening on, then off; 40 m, 300 m, 1 km, 3 km; th
 
 - The colour ranges under "Materials", sun and shade, in one load. The lightest wall and roof edge are at most 8 L* over the lightest sunlit OSM wall facing the same way; check the new terminal's white end first.
 - Contrast from the cab: hall against pale walls at least 20 L*, black end against white end at least **20** at noon, when both are in shade; 30 at dusk.
-- Night with darkening on: pale walls L* 11 to 17, hall 5 to 12, new terminal's glass **2** to 12, its roof 11 to 17.
 - Outline against stills 2 to 5 and 12 to 15: the largest miss in pixels, and where. Expect up to 8 on the new terminal.
 - Half the lidar returns within 0.05 m of the old terminal's roofs (`lidar/pts.npz` in the dossier's working folder). Triangles by part, build time, GLB size.
 
