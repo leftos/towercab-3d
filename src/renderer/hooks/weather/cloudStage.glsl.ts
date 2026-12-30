@@ -11,6 +11,7 @@ import {
   CLOUD_SUN_FADE_SINE,
   WET_GROUND_SPLASHES,
 } from '@/constants/weather'
+import { SCENE_DISTANCE, VIEW_RAY_ENU } from '@/hooks/weather/sceneRay.glsl'
 import { CLOUD_CELL_MAP_CELLS, STORM_MAP_REACH } from '@/utils/cloudNoise'
 
 /**
@@ -54,18 +55,7 @@ uniform float u_flash;
 uniform vec3 u_flashPos;
 in vec2 v_textureCoordinates;
 
-const float SKY_DISTANCE = 1.0e6;
-
-float sceneDistance(vec2 uv) {
-  float rawDepth = texture(depthTexture, uv).r;
-  if (rawDepth >= 1.0) {
-    return SKY_DISTANCE;
-  }
-  // Called through czm_windowToEyeCoordinates: Cesium injects a built-in file only for the
-  // name the file is keyed by, and czm_screenToEyeCoordinates lives in that file.
-  vec4 eye = czm_windowToEyeCoordinates(uv * czm_viewport.zw + czm_viewport.xy, rawDepth);
-  return min(length(eye.xyz / eye.w), SKY_DISTANCE);
-}
+${SCENE_DISTANCE}
 
 // The place of the one full-resolution depth pixel that the cloud texel centred on uv stands for. At half resolution the
 // centre lies on the corner of four pixels; the offset picks one of them, and lies clear of the rounding at every scale.
@@ -74,12 +64,7 @@ vec2 cloudDepthUv(vec2 uv) {
   return (floor(uv * size + 0.29) + 0.5) / size;
 }
 
-vec3 viewRayEnu(vec2 uv) {
-  vec4 p = czm_inverseProjection * vec4(uv * 2.0 - 1.0, 0.0, 1.0);
-  vec3 dirEye = normalize(p.xyz / p.w);
-  vec3 dirWc = mat3(czm_inverseView) * dirEye;
-  return normalize(u_ecefToEnu * dirWc);
-}
+${VIEW_RAY_ENU}
 
 vec3 sunEnu() {
   return normalize(u_ecefToEnu * czm_sunDirectionWC);

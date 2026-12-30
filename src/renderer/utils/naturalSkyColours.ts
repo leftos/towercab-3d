@@ -217,9 +217,14 @@ function labToLinear([lightness, a, b]: Lab): [number, number, number] {
 }
 
 /** Screen value of a channel of linear light (sRGB), both 0 to 1 */
-function encode(linear: number): number {
+export function encode(linear: number): number {
   const value = Math.min(1, Math.max(0, linear))
   return value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055
+}
+
+/** Linear light of a channel's screen value (sRGB), both 0 to 1 */
+export function decode(screen: number): number {
+  return screen <= 0.04045 ? screen / 12.92 : ((screen + 0.055) / 1.055) ** 2.4
 }
 
 /**

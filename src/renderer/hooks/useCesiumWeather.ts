@@ -1,5 +1,5 @@
 import type { Viewer } from 'cesium'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { sceneFogValues } from '@/utils/weatherStage'
 
 /**
@@ -20,7 +20,8 @@ import { sceneFogValues } from '@/utils/weatherStage'
  *
  * The weather stage (`useCesiumWeatherStages`) fogs the scene in its composite
  * pass from the same METAR visibility; while it does, the scene's fog stays at
- * Cesium's defaults so the terrain is not fogged twice.
+ * Cesium's defaults. Whether that fog is drawn at all, or only spares far
+ * terrain, is for `useHaze` to write.
  *
  * ## Fog Density Scale
  * - METAR 1/4 SM (400m): fogDensity ~0.015 (very dense fog, LIFR)
@@ -46,6 +47,7 @@ import { sceneFogValues } from '@/utils/weatherStage'
  * @param stageDrawsFog - Whether the Cesium weather stage is drawing the fog now
  *   (its fog gate on and an anchor frame); while it is not, this hook keeps
  *   tuning the scene's fog from METAR visibility
+ * @returns Whether METAR visibility tunes the fog, for `useHaze`
  *
  * @example
  * ```tsx
@@ -63,20 +65,22 @@ export function useCesiumWeather(
   showCesiumFog: boolean,
   fogDensity: number,
   stageDrawsFog: boolean,
-) {
+): boolean {
+  const values = useMemo(
+    () => sceneFogValues({ fogEnabled: showWeatherEffects && showCesiumFog, fogDensity, stageDrawsFog }),
+    [showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog],
+  )
+
   // Update Cesium's own scene fog; it mostly reduces draw distance and fades terrain/imagery
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return
 
-    const values = sceneFogValues({
-      fogEnabled: showWeatherEffects && showCesiumFog,
-      fogDensity,
-      stageDrawsFog,
-    })
     viewer.scene.fog.enabled = values.enabled
     viewer.scene.fog.density = values.density
     viewer.scene.fog.visualDensityScalar = values.visualDensityScalar
     viewer.scene.fog.screenSpaceErrorFactor = values.screenSpaceErrorFactor
     viewer.scene.fog.minimumBrightness = values.minimumBrightness
-  }, [viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog])
+  }, [viewer, values])
+
+  return values.isTuned
 }

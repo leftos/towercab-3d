@@ -55,6 +55,7 @@ Once configured, you'll see:
 
 - The sky follows the sun from day to night: blue at noon, deep orange and red toward the sun at sunset, and a pink to plum upper sky at dusk
 - The sun is a soft-edged disc with a warm glow round it, drawn larger than the real sun; it is warm at the horizon and near white higher up
+- Far hills and buildings fade into a haze in the colour of the low sky behind them: pale by day, orange toward a sunset, grey under heavy cloud
 - Stars come out only once the sun is more than 6 degrees below the horizon, and none show within 10 degrees of the horizon
 - Under an overcast the sun, moon and stars are hidden, and no bright spot shows where the sun stands
 - With Globe Lighting off, the sky is the day sky at every hour

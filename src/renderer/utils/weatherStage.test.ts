@@ -1028,6 +1028,7 @@ describe('sceneFogValues', () => {
     visualDensityScalar: 0.15,
     screenSpaceErrorFactor: 2.0,
     minimumBrightness: 0.03,
+    isTuned: false,
   }
 
   it('tunes scene.fog from fogDensity while the Cesium stage draws no fog', () => {
@@ -1037,6 +1038,7 @@ describe('sceneFogValues', () => {
       visualDensityScalar: 0.15 + (0.0083 / 0.015) * 0.85,
       screenSpaceErrorFactor: 2.0,
       minimumBrightness: 0.1,
+      isTuned: true,
     })
   })
 
@@ -1059,14 +1061,9 @@ describe('sceneFogValues', () => {
   })
 
   it('leaves scene.fog off when the fog is toggled off, whatever the density or the stage', () => {
-    expect(sceneFogValues({ fogEnabled: false, fogDensity: 0.0083, stageDrawsFog: false })).toEqual({
-      enabled: false,
-      ...noWeather,
-    })
-    expect(sceneFogValues({ fogEnabled: false, fogDensity: 0.0083, stageDrawsFog: true })).toEqual({
-      enabled: false,
-      ...noWeather,
-    })
+    const off = { enabled: false, ...noWeather }
+    expect(sceneFogValues({ fogEnabled: false, fogDensity: 0.0083, stageDrawsFog: false })).toEqual(off)
+    expect(sceneFogValues({ fogEnabled: false, fogDensity: 0.0083, stageDrawsFog: true })).toEqual(off)
   })
 })
 

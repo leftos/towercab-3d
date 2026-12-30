@@ -630,6 +630,8 @@ export interface SceneFogValues {
   screenSpaceErrorFactor: number
   /** Floor on how dark the fog may get */
   minimumBrightness: number
+  /** Whether METAR visibility tunes the fog, which is then to be seen and not only to spare far terrain */
+  isTuned: boolean
 }
 
 /** Cesium's default fog, applied whenever METAR visibility does not tune it */
@@ -638,6 +640,7 @@ const SCENE_FOG_DEFAULT = {
   visualDensityScalar: 0.15,
   screenSpaceErrorFactor: 2.0,
   minimumBrightness: 0.03,
+  isTuned: false,
 } as const
 
 /** Fog density the derived values reach their densest look at (see metarDerived's visibilityToFogDensity) */
@@ -662,19 +665,15 @@ export function stageFogExtinction(baseExtinction: number, fogIntensity: number)
 }
 
 /**
- * The values to write to Cesium's `scene.fog`, from the fog toggle, the METAR
- * fog density and whether the Cesium stage draws the fog itself.
+ * The values to write to Cesium's `scene.fog`, by the fog toggle, the METAR fog density and who draws the fog.
  *
- * While the stage fogs the scene in its composite pass, the scene's own fog stays
- * at Cesium's default (it still coarsens terrain LOD) instead of fogging the
- * terrain twice, whatever the visibility. While the stage draws no fog (the
- * Babylon overlay drawing instead, or the fog toggled off), the scene's fog is
- * tuned from `fogDensity` as it always has been.
+ * While the stage fogs the scene, the scene's own fog stays at Cesium's default, which only coarsens
+ * terrain LOD; while it does not, `fogDensity` tunes it.
  *
  * @param input.fogEnabled - `showWeatherEffects && showCesiumFog`
  * @param input.fogDensity - Fog density derived from METAR visibility (0 to 0.015)
  * @param input.stageDrawsFog - Whether the Cesium stage draws the fog (`gates.fog`)
- * @returns The enabled flag and the four values to copy onto `scene.fog`
+ * @returns The values to copy onto `scene.fog`, and whether METAR visibility tuned them
  */
 export function sceneFogValues(input: {
   fogEnabled: boolean
@@ -695,6 +694,7 @@ export function sceneFogValues(input: {
     visualDensityScalar,
     screenSpaceErrorFactor: SCENE_FOG_DEFAULT.screenSpaceErrorFactor,
     minimumBrightness: SCENE_FOG_TUNED_MINIMUM_BRIGHTNESS,
+    isTuned: true,
   }
 }
 

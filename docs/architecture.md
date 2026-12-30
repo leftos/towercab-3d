@@ -43,6 +43,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Change the cloud pass's resolution, jitter or upsample | `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) → `hooks/useCesiumWeatherStages.ts` (`createStage`, `useWeatherStageComposite`) → `hooks/weather/cloudStage.glsl.ts` (cloud `main`, `sceneDistance`, composite `main`) → `utils/weatherStage.ts` (`stagePresetForViewport`) → `hooks/weather/cloudStage.glsl.test.ts`, `hooks/useCesiumWeatherStages.test.ts` | "Hook Call Order" step 4 below; [cost](plans/canvases/tc3d-332-cloud-types/RECIPE.md) |
 | Change how clouds are lit (sun, shadow, night, flash, sunset colour) | `hooks/weather/cloudStage.glsl.ts` (`cloudLight`, `gather`, `cellShade`, `flashLight`, `daylight`, `fogColor`) → `utils/cloudLight.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/weatherStage.ts` (`layerSunShade`) → `constants/weather.ts` → `hooks/weather/cloudStage.glsl.test.ts` | "Weather Data Flow" below; [measuring the cost](plans/canvases/tc3d-332-cloud-types/RECIPE.md) |
 | What the sky shows (colours, sun, moon, stars, and what hides them) | `hooks/useNaturalSky.ts` → `utils/naturalSky.ts` → `utils/naturalSky.glsl.ts` → `utils/naturalSkyColours.ts` → `components/CesiumViewer/CesiumViewer.tsx` (the effect that hides the stars under an overcast) → `hooks/weather/cloudStage.glsl.ts` → `hooks/useNaturalSky.test.ts`, `utils/naturalSky.test.ts`, `utils/naturalSkyColours.test.ts` | "The Sky" below |
+| How far hills and buildings fade into the distance (haze, engine fog) | `hooks/useHaze.ts` → `utils/haze.ts` → `utils/hazeStage.glsl.ts` → `utils/naturalSkyColours.ts` → `hooks/useCesiumWeather.ts` → `utils/weatherStage.ts` (`sceneFogValues`) → `utils/haze.test.ts`, `hooks/useHaze.test.ts` | "The Haze" below |
 | METAR parsing and the values derived from it (precipitation, wind, cover, ceiling culling, drawn layer cap) | `utils/metarParser.ts` → `utils/metarDerived.ts` → `services/MetarService.ts` → `stores/weatherStore.ts` → `utils/weatherInterpolation.ts` → `utils/weatherVisibility.ts` → `utils/weatherStage.ts` → `components/UI/WeatherDebugPanel.tsx` → `utils/metarParser.test.ts`, `utils/metarDerived.test.ts`, `stores/weatherStore.test.ts` | "Weather Data Flow" below |
 | Which aircraft the weather hides (labels, Nearby Aircraft filter, insets) | `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `hooks/useDatablockWeather.ts` → `hooks/useCesiumLabels.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumWeatherStages.ts` → `tests/weatherVisibility.test.ts` | "Weather Data Flow" below |
 | How fast each view draws (frame caps, inset loop, frame timing, inset turns) | `components/CesiumViewer/CesiumViewer.tsx` (`targetFrameRate`, inset loop effect) → `utils/insetRenderLoop.ts` → `utils/insetTurns.ts` → `hooks/useInsetTurns.ts` → `hooks/useFrameListeners.ts` → `utils/performanceMonitor.ts` → `utils/frameStats.ts` → `hooks/useAgentHarness.ts` (`perf`, `insetTurns`) | [inset-architecture.md](inset-architecture.md), "Rendering" |
@@ -976,6 +977,9 @@ CesiumViewer Component Mount
     │      ├─ Stage draws fog: scene.fog held at Cesium's clear-weather values (density 0.0006, visualDensityScalar 0.15, screenSpaceErrorFactor 2.0, minimumBrightness 0.03)
     │      └─ Stage draws no fog (including with no log depth): applies fog density from METAR visibility, with the visual density scalar and screen space error adjusted (pure helper sceneFogValues in utils/weatherStage.ts)
     │
+    ├─ 4c. useHaze(viewer, { sunElevation, cloudCover, airportElevationM, viewMode, isFogTuned }) (hooks/useHaze.ts)
+    │      └─ Adds the haze's post-process stage once, before the outlines and the weather stage, and alone writes scene.fog.renderable ("The Haze")
+    │
     ├─ (then) useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView }) (rain, snow and droplets on the cab glass; insets draw no droplets; hidden in top-down)
     │      ├─ Instanced drops in boxes round the camera, one draw command each for rain and snow in Cesium's overlay pass, after every post-process stage (GLSL in hooks/weather/precipitation.glsl.ts; counts, sizes, ramps and wind in utils/precipitationDrops.ts)
     │      ├─ The shader discards drops behind the scene depth, and, while the camera is inside the dry cylinder, drops inside it (`placeCab`); the cylinder stands round the middle of the scenery's cab (`cabMiddle` in utils/cabBounds.ts, fed each frame by useSceneryModels), and round the tower viewpoint without a cab or when that middle is too far off to be the room's; lightning lights them (lightningStrength)
@@ -1407,6 +1411,16 @@ With Globe Lighting off the sky of `DAY_SKY_SUN_DEG` is drawn at every hour. An 
 From high up the horizon lies lower. The glow and the sky's colours count it from the camera's height over the selected airport's elevation, so that a tower at a high airport sees the sky of one at sea level; the disc's setting counts it from the height over the ellipsoid. The terrain's height is not read: `globe.tilesLoaded` is always true inside the sky's update, so a coarse tile's height would stay.
 
 CesiumJS's own sky is drawn while the sun's height is unknown, outside the 3D scene mode, above `MAX_CAMERA_HEIGHT_M`, and when ours cannot be built, which logs "[NaturalSky] The sky could not be built, so CesiumJS's own is drawn". CesiumJS's sun (`scene.sun`) is shown only in the frames that draw that sky, and never under an overcast; `NaturalSky.update` decides it once a frame. The renderer classes it needs are private to CesiumJS.
+
+### The Haze
+
+Far ground, hills, buildings and aircraft fade into a haze of the app's own, a post-process stage (`utils/haze.ts`, shader in `utils/hazeStage.glsl.ts`) that every viewport draws. CesiumJS's fog cannot do it: it takes no colour by direction and is darkened after sunset, which left far hills black against the glow.
+
+The haze has the colour of the sky's lowest row (`SKY_ROWS`) in the direction of view, at 0.7 of its light by day and 0.55 from sunset on. Clouds turn it grey and darker. It covers half of what lies 20 km away over level ground and thins with height over the airport's elevation. Pixels that show the sky keep their colour.
+
+It is light and not weather, so it draws with weather effects or Cesium fog off too. It does not draw in the top-down view, above `MAX_CAMERA_HEIGHT_M`, before the sun's height is known or without a logarithmic depth buffer. `drawnFog` and the hiding of labels know the METAR fog alone, never the haze.
+
+CesiumJS keeps its fog to load less far terrain, but does not draw it (`scene.fog.renderable`), unless METAR visibility tunes it or the haze cannot draw in this viewer. That flag stays put when the view changes, since CesiumJS rebuilds every model's draw commands when it flips.
 
 ### Reading the Frame's Depth
 

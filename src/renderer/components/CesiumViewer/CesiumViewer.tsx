@@ -2,6 +2,7 @@ import * as Cesium from 'cesium'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAirportScenery } from '@/hooks/useAirportScenery'
 import { useFrameListeners } from '@/hooks/useFrameListeners'
+import { useHaze } from '@/hooks/useHaze'
 import { useInsetTurns } from '@/hooks/useInsetTurns'
 import { useTowerGround } from '@/hooks/useTowerGround'
 import { aerodromeService } from '@/services/AerodromeService'
@@ -376,10 +377,7 @@ function CesiumViewer({
   )
   useNaturalLight(viewer, outsideLight, hdr)
 
-  // =========================================================================
-  // 3c. Hide Stars When OVC Cloud Layer Present
-  // =========================================================================
-  // An overcast hides the stars, the sun and the moon, with cloud drawing off too. The moon also has its own setting.
+  // 3c. An overcast hides the stars, the sun and the moon, with cloud drawing off too. The moon also has its own setting.
   const isOvercast = cloudLayers.some((layer) => layer.coverage >= 0.95)
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return
@@ -391,7 +389,9 @@ function CesiumViewer({
       viewer.scene.moon.show = showMoon && !isOvercast
     }
   }, [viewer, isOvercast, showMoon])
-  useNaturalSky(viewer, sunElevation, isOvercast, currentAirport ? groundElevationMeters : null)
+  // Without an airport groundElevationMeters is the followed aircraft's altitude, not an airport elevation.
+  const airportElevationM = currentAirport ? groundElevationMeters : null
+  useNaturalSky(viewer, sunElevation, isOvercast, airportElevationM)
 
   // =========================================================================
   // 4. Weather Effects (Fog)
@@ -400,15 +400,15 @@ function CesiumViewer({
     airportIcao: currentAirport?.icao ?? null,
     refLat,
     refLon,
-    // Without an airport groundElevationMeters is the followed aircraft's altitude, not an airport elevation.
-    airportElevationM: currentAirport ? groundElevationMeters : null,
+    airportElevationM,
     followedCallsign: isOrbitWithoutAirport(currentAirport, followMode, followingCallsign) ? followingCallsign : null,
     interpolatedAircraft,
     viewMode,
     isInset,
     insetAreaShare,
   })
-  useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
+  const isFogTuned = useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
+  useHaze(viewer, { sunElevation, cloudCover, airportElevationM, viewMode, isFogTuned })
   useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView: viewMode === 'topdown' })
 
   // Scenery models, drawn as far as this viewport draws 3D buildings. An inset window loads no mods, so

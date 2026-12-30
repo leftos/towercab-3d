@@ -72,7 +72,7 @@ interface SceneSky {
  * It lies above every height a camera of the app reaches, so that no view changes its sky as it climbs: the highest is
  * the top-down view, at most `TOPDOWN_ALTITUDE_MAX` (50 km) over the ground.
  */
-const MAX_CAMERA_HEIGHT_M = 60_000
+export const MAX_CAMERA_HEIGHT_M = 60_000
 
 /** How far below the level a tower's own horizon lies, which the colours already count in, degrees */
 const TOWER_DIP_DEG = 0.4
@@ -116,11 +116,22 @@ const HALO_WIDE_DAY = { reachDeg: 12, share: 0.5 }
 const HALO_DAY_FROM_SUN_DEG = 5
 
 /** Sun height changes smaller than this keep the colours, degrees */
-const SUN_STEP_DEG = 0.001
+export const SUN_STEP_DEG = 0.001
 
 function smoothstep(from: number, to: number, value: number): number {
   const t = Cesium.Math.clamp((value - from) / (to - from), 0, 1)
   return t * t * (3 - 2 * t)
+}
+
+/**
+ * The power that narrows the glow round the sun's direction
+ *
+ * @param sunDeg - Sun height the sky is drawn for, degrees
+ * @returns The exponent of the share of the way round toward the sun, larger for a narrower glow
+ */
+export function glowPowerAt(sunDeg: number): number {
+  const dusk = 1 - smoothstep(GLOW_DUSK_SUN_DEG, GLOW_DAY_SUN_DEG, sunDeg)
+  return Cesium.Math.lerp(GLOW_POWER_DAY, GLOW_POWER_DUSK, dusk)
 }
 
 /** Degrees the horizon lies below the level at a height */
@@ -325,8 +336,7 @@ export class NaturalSky implements SceneSky {
     const skySunDeg = isLit ? sunDeg : DAY_SKY_SUN_DEG
     this.placeHalo(sunDeg, skySunDeg)
     this.placeDisc(frame, sunDeg, skySunDeg, heightM)
-    const dusk = 1 - smoothstep(GLOW_DUSK_SUN_DEG, GLOW_DAY_SUN_DEG, skySunDeg)
-    this.glowPower = Cesium.Math.lerp(GLOW_POWER_DAY, GLOW_POWER_DUSK, dusk)
+    this.glowPower = glowPowerAt(skySunDeg)
     if (Math.abs(skySunDeg - this.writtenSunDeg) < SUN_STEP_DEG) return
     writeSkyColours(skySunDeg, this.sky)
     this.writtenSunDeg = skySunDeg
