@@ -204,6 +204,7 @@ async function loadApp() {
     ...(await import('@/hooks/useAircraftInterpolation')),
     ...(await import('@/hooks/interpolation/groundContact')),
     ...(await import('@/hooks/interpolation/laneB')),
+    ...(await import('@/hooks/interpolation/terrainHeight')),
   }
   const rest = await import('@/utils/aircraft/restingHeight')
   const { useReplayStore } = await import('@/stores/replayStore')

@@ -5,8 +5,8 @@
  * A simulator can report a parked aircraft tens of feet over its resting height (a scenery or terrain reload) for the
  * rest of its taxi. An aircraft that slow cannot be flying, so the height it stands at is taken as what it rests at
  * until it lifts off. The rules are pure; the raised rest is kept in `restingHeight` and applied to contact in
- * `hooks/interpolation/groundContact` and to the drawn height in `useAircraftInterpolation`. Heights are raw heights
- * above ground in metres.
+ * `hooks/interpolation/groundContact` and to the drawn height in `hooks/interpolation/restOffset`. Heights are raw
+ * heights above ground in metres.
  */
 
 import {

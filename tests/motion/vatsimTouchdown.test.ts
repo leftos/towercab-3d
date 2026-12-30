@@ -20,7 +20,8 @@ vi.mock('react', () => {
 vi.mock('@/utils/urlParams', () => ({ updateUrlParams: () => {} }))
 
 type TimelineModule = typeof import('@/stores/aircraftTimelineStore')
-type InterpModule = typeof import('@/hooks/useAircraftInterpolation')
+type InterpModule = typeof import('@/hooks/useAircraftInterpolation') &
+  typeof import('@/hooks/interpolation/terrainHeight')
 type SmartModule = typeof import('@/utils/smartSort')
 type AircraftMap = ReturnType<InterpModule['useAircraftInterpolation']>
 type SortContext = Parameters<SmartModule['calculateSmartSort']>[1]
@@ -361,7 +362,10 @@ async function runCases(fps: number): Promise<Map<string, CaseRun>> {
     await import('@/stores/vnasStore')
     const tl = await import('@/stores/aircraftTimelineStore')
     const vat = await import('@/stores/vatsimStore')
-    const interp = await import('@/hooks/useAircraftInterpolation')
+    const interp = {
+      ...(await import('@/hooks/useAircraftInterpolation')),
+      ...(await import('@/hooks/interpolation/terrainHeight')),
+    }
     const geo = await import('@/services/GeoidService')
     const smart = await import('@/utils/smartSort')
 

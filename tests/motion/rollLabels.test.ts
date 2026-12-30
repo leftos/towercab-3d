@@ -49,7 +49,10 @@ await import('@/stores/vnasStore')
 const tl = await import('@/stores/aircraftTimelineStore')
 const vat = await import('@/stores/vatsimStore')
 const replay = await import('@/stores/replayStore')
-const interp = await import('@/hooks/useAircraftInterpolation')
+const interp = {
+  ...(await import('@/hooks/useAircraftInterpolation')),
+  ...(await import('@/hooks/interpolation/terrainHeight')),
+}
 const geo = await import('@/services/GeoidService')
 const smart = await import('@/utils/smartSort')
 const { useAirportStore } = await import('@/stores/airportStore')

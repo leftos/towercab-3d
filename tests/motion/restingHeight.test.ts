@@ -354,7 +354,7 @@ it.each([
   [0.5, 0.5],
   [1, 1],
 ])('the ease without a resting height is at the same progress %s of its time at 20 fps and at 40 fps', async (part, expected) => {
-  const { transitionProgress } = await import('@/hooks/useAircraftInterpolation')
+  const { transitionProgress } = await import('@/hooks/interpolation/clampTransition')
   const progressAt = (frameMs: number) => {
     const transition = { progress: 0, easeStartedAt: 0 }
     for (let t = frameMs; t <= part * DROP_CONTACT_EASE_MS; t += frameMs) {
@@ -475,7 +475,7 @@ async function landOnSamples(
   fromS: number,
 ): Promise<{ inContact: boolean; offset: number }[]> {
   const store = await timelineStore()
-  const { restOffsetTarget } = await import('@/hooks/useAircraftInterpolation')
+  const { restOffsetTarget } = await import('@/hooks/interpolation/restOffset')
   const { updateContact } = await import('@/hooks/interpolation/groundContact')
   const drawnAt = (now: number) => store.getState().getInterpolatedState(callsign, now)
   return heightsFt.map((ft, i) => {
@@ -585,7 +585,7 @@ const typeFrame = (
 
 /** What is taken off an aircraft's drawn reported height before any ease (m): `restOffsetTarget`. */
 async function restOffsetFor(callsign: string, type: string, heightFt: number): Promise<number> {
-  const { restOffsetTarget } = await import('@/hooks/useAircraftInterpolation')
+  const { restOffsetTarget } = await import('@/hooks/interpolation/restOffset')
   const target = restOffsetTarget(callsign, { heightAboveGround: heightFt * FT, aircraftType: type })
   return target.rest * target.share
 }
@@ -1133,7 +1133,10 @@ async function easeApp<T>(callsign: string, samples: AircraftObservation[], scri
   const { useAircraftTimelineStore } = await import('@/stores/aircraftTimelineStore')
   const { useVatsimStore } = await import('@/stores/vatsimStore')
   const { useReplayStore } = await import('@/stores/replayStore')
-  const hook = await import('@/hooks/useAircraftInterpolation')
+  const hook = {
+    ...(await import('@/hooks/useAircraftInterpolation')),
+    ...(await import('@/hooks/interpolation/terrainHeight')),
+  }
   const previousRaf = globalThis.requestAnimationFrame
   let armed: ((t: number) => void) | null = null
   ;(globalThis as Record<string, unknown>).requestAnimationFrame = (cb: (t: number) => void) => {

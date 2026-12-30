@@ -180,7 +180,10 @@ async function loadApp() {
   // vnasStore registers with the timeline store at module init: load it first, as the app does
   await import('@/stores/vnasStore')
   const { useAircraftTimelineStore: store } = await import('@/stores/aircraftTimelineStore')
-  const hook = await import('@/hooks/useAircraftInterpolation')
+  const hook = {
+    ...(await import('@/hooks/useAircraftInterpolation')),
+    ...(await import('@/hooks/interpolation/terrainHeight')),
+  }
   const rest = await import('@/utils/aircraft/restingHeight')
   const { useReplayStore } = await import('@/stores/replayStore')
   const { useVatsimStore } = await import('@/stores/vatsimStore')
