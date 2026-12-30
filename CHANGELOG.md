@@ -55,7 +55,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Clouds now take the light of the hour: cream under a low sun, orange at sunset, with thin edges that glow toward the sun.
 - Clouds no longer shimmer, and at High **Weather quality** their edges follow buildings, hills and aircraft exactly.
 - The sun is now a smaller disc with a soft edge and a warm glow, without the green rim it had when low.
-- The sky now goes from day through a deep orange and red sunset to night as a real one does, with a lighter noon blue and few stars over the airport.
+- The sky now goes from day through a deep orange and red sunset to night as a real one does, with a lighter noon blue.
+- At night the brightest stars stand as clear points at their real places, in place of a dusty star picture.
 - Far hills and buildings now fade into a haze in the colour of the sky behind them, instead of standing black against the evening glow.
 - Clouds now drift with the reported wind, faster the higher they are, and stand still when it is calm.
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.

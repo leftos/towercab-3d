@@ -1,12 +1,19 @@
 import * as Cesium from 'cesium'
 import { DISC_EDGE_DEG, NATURAL_SKY_FS, NATURAL_SKY_VS } from '@/utils/naturalSky.glsl'
-import { createSkyColours, DAY_SKY_SUN_DEG, writeSkyColours } from '@/utils/naturalSkyColours'
+import {
+  createSkyColours,
+  DAY_SKY_SUN_DEG,
+  HEIGHT_OFFSET_DEG,
+  SKY_KNOT_HEIGHTS,
+  SKY_KNOTS,
+  writeSkyColours,
+} from '@/utils/naturalSkyColours'
 
-interface GpuResource {
+export interface GpuResource {
   destroy(): void
 }
 
-interface ShaderProgram extends GpuResource {
+export interface ShaderProgram extends GpuResource {
   /** Reading it links the program */
   readonly allUniforms: object | undefined
 }
@@ -23,7 +30,8 @@ interface PrivateEngine {
   VertexArray: new (options: object) => GpuResource
 }
 
-const engine = Cesium as unknown as PrivateEngine
+/** CesiumJS with its renderer classes, for what the app draws in the sky */
+export const engine = Cesium as unknown as PrivateEngine
 
 const ENGINE_FIELDS = [
   'Buffer',
@@ -57,6 +65,18 @@ export interface SkySource {
   isHdr(): boolean
 }
 
+/** What the sky of a frame says of the stars, which are drawn after it is asked and before it is drawn */
+export interface StarView {
+  /** The colour table's figure for the stars, 0 to 1; 0 in a frame that does not draw this sky */
+  readonly share: number
+  /** Straight up from the camera */
+  readonly up: Cesium.Cartesian3
+  /** Degrees the horizon lies below the level, beyond what a tower sees */
+  readonly horizonDipDeg: number
+  /** Screen colour of the sky behind the stars: at 45 degrees up, on the side away from the sun */
+  readonly skyColour: Cesium.Cartesian3
+}
+
 /** CesiumJS's sky with the methods its scene calls, which its types leave out */
 interface SceneSky {
   show: boolean
@@ -77,8 +97,8 @@ export const MAX_CAMERA_HEIGHT_M = 60_000
 /** How far below the level a tower's own horizon lies, which the colours already count in, degrees */
 const TOWER_DIP_DEG = 0.4
 
-/** Most of the star picture that is let through at full night */
-const STAR_SHARE = 0.33
+/** Where the sky's colours hold the one at 45 degrees up on the side away from the sun */
+const BEHIND_STARS = SKY_KNOTS + SKY_KNOT_HEIGHTS.indexOf(Math.log2(45 + HEIGHT_OFFSET_DEG))
 
 /** Power that narrows the glow: with the sun up, and once it is well down */
 const GLOW_POWER_DAY = 2
@@ -155,14 +175,57 @@ function createVertexArray(context: object): GpuResource {
   })
 }
 
-function createShaderProgram(context: object): ShaderProgram {
-  // The triangle has no depth of its own. Without this Cesium adds a depth test that throws its pixels away.
+/**
+ * Checks that CesiumJS still has every private field used here
+ *
+ * @throws {Error} When one is missing
+ */
+export function requireEngine(): void {
+  const missing = ENGINE_FIELDS.find((name) => engine[name] === undefined)
+  if (missing) throw new Error(`Cesium's private field ${missing} is missing`)
+}
+
+/**
+ * Makes a shader program for something drawn in the sky
+ *
+ * @param context - The scene's context
+ * @param vertexShader - Its vertex shader
+ * @param fragmentShader - Its fragment shader
+ * @param attributeLocations - The number of each vertex attribute
+ * @returns The program, not linked yet
+ */
+export function createSkyProgram(
+  context: object,
+  vertexShader: string,
+  fragmentShader: string,
+  attributeLocations: Record<string, number>,
+): ShaderProgram {
+  // The sky has no depth of its own. Without this Cesium adds a depth test that throws its pixels away.
   const defines = ['LOG_DEPTH_READ_ONLY']
   return engine.ShaderProgram.fromCache({
     context,
-    vertexShaderSource: new engine.ShaderSource({ defines, sources: [NATURAL_SKY_VS] }),
-    fragmentShaderSource: new engine.ShaderSource({ defines, sources: [NATURAL_SKY_FS] }),
-    attributeLocations: { corner: 0 },
+    vertexShaderSource: new engine.ShaderSource({ defines, sources: [vertexShader] }),
+    fragmentShaderSource: new engine.ShaderSource({ defines, sources: [fragmentShader] }),
+    attributeLocations,
+  })
+}
+
+/**
+ * Links a program now: at the first draw a shader that fails would stop the whole view
+ *
+ * @param program - The program
+ * @throws {Error} When it does not link
+ */
+export function requireLinked(program: ShaderProgram): void {
+  if (!program.allUniforms) throw new Error('ShaderProgram.allUniforms is missing, so the shader cannot be checked')
+}
+
+/** Draws behind everything, adding to what lies there by the shader's alpha */
+export function createSkyRenderState(): unknown {
+  return engine.RenderState.fromCache({
+    depthTest: { enabled: false },
+    depthMask: false,
+    blending: Cesium.BlendingState.PRE_MULTIPLIED_ALPHA_BLEND,
   })
 }
 
@@ -193,7 +256,13 @@ export class NaturalSky implements SceneSky {
   private readonly discColour = new Cesium.Cartesian3()
   private discRadius = 0
   private glowPower = GLOW_POWER_DAY
-  private dipDeg = 0
+  private readonly stars = {
+    share: 0,
+    up: this.up,
+    horizonDipDeg: 0,
+    // Written in place with the rest of the table's colours.
+    skyColour: this.sky.colours[BEHIND_STARS],
+  }
 
   /**
    * @param original - The sky to stand in for
@@ -202,6 +271,11 @@ export class NaturalSky implements SceneSky {
   constructor(original: Cesium.SkyAtmosphere, source: SkySource) {
     this.original = original as unknown as SceneSky
     this.source = source
+  }
+
+  /** What this frame's sky says of the stars; the same object in every frame */
+  get starView(): StarView {
+    return this.stars
   }
 
   get show(): boolean {
@@ -218,6 +292,7 @@ export class NaturalSky implements SceneSky {
 
   /** Called by the scene once a frame; what it returns is drawn as the sky */
   update(frame: PrivateFrameState, globe: Cesium.Globe | undefined): object | undefined {
+    this.stars.share = 0
     const isOwnSky = this.isDrawn(frame)
     const command = isOwnSky && this.show && frame.passes.render ? this.build(frame.context) : null
     // A build that has just failed hands this very frame to CesiumJS's sky.
@@ -227,6 +302,7 @@ export class NaturalSky implements SceneSky {
     if (isEngineSky) return this.original.update(frame, globe)
     if (!command) return undefined
     this.prepare(frame, globe?.enableLighting ?? true)
+    this.stars.share = this.sky.stars
     return command
   }
 
@@ -266,13 +342,10 @@ export class NaturalSky implements SceneSky {
   private build(context: object): object | null {
     if (this.command) return this.command
     try {
-      const missing = ENGINE_FIELDS.find((name) => engine[name] === undefined)
-      if (missing) throw new Error(`Cesium's private field ${missing} is missing`)
+      requireEngine()
       this.vertexArray = createVertexArray(context)
-      this.program = createShaderProgram(context)
-      // Links now: at the first draw a shader that fails would stop the whole view.
-      if (!this.program.allUniforms)
-        throw new Error('ShaderProgram.allUniforms is missing, so the shader cannot be checked')
+      this.program = createSkyProgram(context, NATURAL_SKY_VS, NATURAL_SKY_FS, { corner: 0 })
+      requireLinked(this.program)
       this.command = new engine.DrawCommand({
         owner: this,
         primitiveType: Cesium.PrimitiveType.TRIANGLES,
@@ -282,11 +355,7 @@ export class NaturalSky implements SceneSky {
         occlude: false,
         pass: engine.Pass.ENVIRONMENT,
         shaderProgram: this.program,
-        renderState: engine.RenderState.fromCache({
-          depthTest: { enabled: false },
-          depthMask: false,
-          blending: Cesium.BlendingState.PRE_MULTIPLIED_ALPHA_BLEND,
-        }),
+        renderState: createSkyRenderState(),
         uniformMap: this.uniformMap(),
       })
     } catch (error) {
@@ -308,8 +377,7 @@ export class NaturalSky implements SceneSky {
       u_haloWide: () => this.haloWide,
       u_disc: () => this.disc,
       u_discRadius: () => this.discRadius,
-      u_starShare: () => STAR_SHARE * this.sky.stars,
-      u_horizonDip: () => this.dipDeg,
+      u_horizonDip: () => this.stars.horizonDipDeg,
       u_isHdr: () => this.source.isHdr(),
     }
   }
@@ -322,7 +390,7 @@ export class NaturalSky implements SceneSky {
     // The elevation is above mean sea level and the camera's height over the ellipsoid: at KSFO the two differ by about
     // 30 m, which moves the dip by under 0.1 degrees.
     const overAirportM = heightM - (this.source.airportElevationM() ?? 0)
-    this.dipDeg = Math.max(0, horizonDipDeg(overAirportM) - TOWER_DIP_DEG)
+    this.stars.horizonDipDeg = Math.max(0, horizonDipDeg(overAirportM) - TOWER_DIP_DEG)
 
     const sine = Cesium.Math.clamp(Cesium.Cartesian3.dot(sun, this.up), -1, 1)
     const sunDeg = Cesium.Math.toDegrees(Math.asin(sine))
@@ -350,7 +418,7 @@ export class NaturalSky implements SceneSky {
     this.haloWide.x = -0.5 / (reach * reach)
     this.haloWide.y = Cesium.Math.lerp(HALO_WIDE_LOW.share, HALO_WIDE_DAY.share, day)
     // A high camera sees further down than a tower, and the light stays with the sun that far.
-    const rise = smoothstep(HALO_FROM_SUN_DEG, HALO_FULL_SUN_DEG, sunDeg + this.dipDeg)
+    const rise = smoothstep(HALO_FROM_SUN_DEG, HALO_FULL_SUN_DEG, sunDeg + this.stars.horizonDipDeg)
     const strength = this.source.isSunShown() ? HALO_STRENGTH * rise : 0
     Cesium.Cartesian4.fromElements(this.haloColour.x, this.haloColour.y, this.haloColour.z, strength, this.halo)
   }

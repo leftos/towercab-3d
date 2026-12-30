@@ -31,6 +31,14 @@ Heights for the runway ends that the OurAirports runway file leaves without one,
 - **Copernicus notice:** © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved
 - **Recreate:** `scripts/shipping/data-generation/build-runway-elevations.py` regenerates the table; its docstring holds the inputs and the command.
 
+### `stars/`
+
+The bright stars drawn at night.
+
+- **Files:** `src/renderer/public/stars/bright-stars.json`, with its licence text in `src/renderer/public/stars/LICENSE-CC-BY-SA-4.0.txt`
+- **Notice:** Star data: subset of the HYG Database v4.4 by David Nash (astronexus), https://codeberg.org/astronexus/hyg, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Changes: filtered by magnitude, columns reduced, positions advanced for proper motion. This file is licensed CC BY-SA 4.0. Contains Hipparcos data, Credit: ESA.
+- **Recreate:** `scripts/shipping/data-generation/build-bright-stars.py` regenerates the table; its docstring holds the source and the command.
+
 ## Third-party assets
 
 ### `cab-environment.env`

@@ -1,8 +1,16 @@
 import * as Cesium from 'cesium'
+import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import CollapsibleSection from '@/components/UI/settings/CollapsibleSection'
 import { buildingTypeService } from '@/services/BuildingTypeService'
-import { buildMapCreditList, FIXED_MAP_CREDITS, openCreditLink, readCesiumCreditHtml } from '@/utils/mapCredits'
+import type { FixedMapCredit } from '@/utils/mapCredits'
+import {
+  buildMapCreditList,
+  FIXED_MAP_CREDITS,
+  openCreditLink,
+  readCesiumCreditHtml,
+  STAR_CREDITS,
+} from '@/utils/mapCredits'
 import { shellApi } from '@/utils/tauriApi'
 import '@/components/UI/settings/panels/AboutPanel.css'
 
@@ -44,7 +52,28 @@ function CesiumCredit({ html }: { html: string }) {
   )
 }
 
-/** The app's version and the credits of the map data it shows */
+/** A list of credits, whose links open in the system browser. */
+function CreditList({ children }: { children: ReactNode }) {
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the links inside take the focus; this only routes their clicks
+    <ul className="about-credit-list" onClick={(event) => openCreditLink(event, shellApi.openExternal)}>
+      {children}
+    </ul>
+  )
+}
+
+/** One of the app's own credits, as a link to its source. */
+function FixedCredit({ credit }: { credit: Pick<FixedMapCredit, 'text' | 'href'> }) {
+  return (
+    <li>
+      <a href={credit.href} target="_blank" rel="noopener noreferrer">
+        {credit.text}
+      </a>
+    </li>
+  )
+}
+
+/** The app's version and the credits of the map and star data it shows */
 export function AboutPanel() {
   const [cesiumCredits] = useState(readCesiumCredits)
   const [buildingTypeLines, setBuildingTypeLines] = useState<readonly string[] | null>(null)
@@ -80,24 +109,27 @@ export function AboutPanel() {
 
       <CollapsibleSection title="Map data" defaultExpanded>
         <img className="about-ion-logo" src={Cesium.buildModuleUrl('Assets/Images/ion-credit.png')} alt="Cesium ion" />
-        {/* biome-ignore lint/a11y/useKeyWithClickEvents: the links inside are the focusable elements; this only routes their clicks to the system browser */}
-        <ul className="about-credit-list" onClick={(event) => openCreditLink(event, shellApi.openExternal)}>
+        <CreditList>
           {credits.map((credit) =>
             credit.kind === 'fixed' ? (
-              <li key={credit.href}>
-                <a href={credit.href} target="_blank" rel="noopener noreferrer">
-                  {credit.text}
-                </a>
-              </li>
+              <FixedCredit key={credit.href} credit={credit} />
             ) : credit.kind === 'text' ? (
               <li key={credit.text}>{credit.text}</li>
             ) : (
               <CesiumCredit key={credit.html} html={credit.html} />
             ),
           )}
-        </ul>
+        </CreditList>
         {cesiumCredits.unavailable && <p className="setting-hint">Imagery and terrain credits are unavailable.</p>}
         {buildingTypeCreditsUnavailable && <p className="setting-hint">Building type credits are unavailable.</p>}
+      </CollapsibleSection>
+
+      <CollapsibleSection title="Star data" defaultExpanded>
+        <CreditList>
+          {STAR_CREDITS.map((credit) => (
+            <FixedCredit key={credit.href} credit={credit} />
+          ))}
+        </CreditList>
       </CollapsibleSection>
     </>
   )

@@ -39,6 +39,18 @@ export const FIXED_MAP_CREDITS: readonly FixedMapCredit[] = [
   },
 ]
 
+/** Credit lines for the stars drawn at night, which are no map data, in display order. */
+export const STAR_CREDITS: readonly FixedMapCredit[] = [
+  {
+    text:
+      'Star data: subset of the HYG Database v4.4 by David Nash (astronexus). ' +
+      'Changes: filtered by magnitude, columns reduced, positions advanced for proper motion.',
+    href: 'https://codeberg.org/astronexus/hyg',
+  },
+  { text: 'The star data is licensed CC BY-SA 4.0.', href: 'https://creativecommons.org/licenses/by-sa/4.0/' },
+  { text: 'Contains Hipparcos data, Credit: ESA.', href: 'https://www.cosmos.esa.int/web/hipparcos/catalogues' },
+]
+
 /**
  * Picks the credit container a viewer passes to Cesium.
  *

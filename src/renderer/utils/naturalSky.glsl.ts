@@ -5,6 +5,37 @@ const float = (value: number) => value.toFixed(6)
 /** Half the width of the soft edge of the sun's disc, degrees */
 export const DISC_EDGE_DEG = 0.2
 
+/** Degrees over the horizon a tower sees, from the degrees over the level and how far the horizon lies below that one */
+export const SKY_ANGLE = `
+float skyAngle(float level, float dip)
+{
+    return level + dip * (1.0 - smoothstep(0.0, 30.0, level));
+}
+`
+
+/** Turns a colour as it is seen into the light that a frame in high dynamic range needs for it */
+export const BEFORE_TONEMAPPING = `
+// Undoes czm_pbrNeutralTonemapping, which the finished picture goes through, so that the same colour is seen.
+// A stage between here and there may cut light off at 1, which turns orange yellow, so a colour that needs more is dimmed.
+vec3 beforeTonemapping(vec3 seen)
+{
+    const float START = 0.76;
+    const float ROOM = 1.0 - START;
+    const float DESATURATION = 0.15;
+    const float MOST_SEEN = 0.868;
+    float seenPeak = max(seen.r, max(seen.g, seen.b));
+    float newPeak = min(seenPeak, MOST_SEEN);
+    vec3 color = seen * newPeak / max(seenPeak, 1.0e-4);
+    if (newPeak > START) {
+        float peak = ROOM * ROOM / (1.0 - newPeak) - ROOM + START;
+        float grey = 1.0 - 1.0 / (DESATURATION * (peak - newPeak) + 1.0);
+        color = max((color - newPeak * grey) / (1.0 - grey), 0.0) * peak / newPeak;
+    }
+    float low = min(color.r, min(color.g, color.b));
+    return color + (low < 0.04 ? sqrt(low / 6.25) - low : 0.04);
+}
+`
+
 /** One triangle over the whole view, with the direction each pixel looks in */
 export const NATURAL_SKY_VS = `
 in vec2 corner;
@@ -37,8 +68,6 @@ uniform vec2 u_haloWide;
 uniform vec4 u_disc;
 // Its radius, radians
 uniform float u_discRadius;
-// Share of the star picture let through high up
-uniform float u_starShare;
 // Degrees the horizon lies below the level, beyond what a tower sees
 uniform float u_horizonDip;
 // Whether the frame is drawn in high dynamic range. CesiumJS draws such a frame with a copy of this shader that has HDR
@@ -50,7 +79,7 @@ const int LAST_SPAN = ${SKY_KNOTS - 2};
 
 const float HALO_CORE = 1.5 * czm_radiansPerDegree;
 const float HALO_CORE_FALLOFF = -0.5 / (HALO_CORE * HALO_CORE);
-
+${SKY_ANGLE}
 // The colour at a height on the knots' scale, from the side away from the sun (0) to the side toward it (1)
 vec3 skyAt(float height, float toward)
 {
@@ -86,32 +115,13 @@ float ditherAt(vec2 pixel)
     return (fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
 }
 
-// Undoes czm_pbrNeutralTonemapping, which the finished picture goes through, so that the same colour is seen.
-// A stage between here and there may cut light off at 1, which turns orange yellow, so a colour that needs more is dimmed.
-vec3 beforeTonemapping(vec3 seen)
-{
-    const float START = 0.76;
-    const float ROOM = 1.0 - START;
-    const float DESATURATION = 0.15;
-    const float MOST_SEEN = 0.868;
-    float seenPeak = max(seen.r, max(seen.g, seen.b));
-    float newPeak = min(seenPeak, MOST_SEEN);
-    vec3 color = seen * newPeak / max(seenPeak, 1.0e-4);
-    if (newPeak > START) {
-        float peak = ROOM * ROOM / (1.0 - newPeak) - ROOM + START;
-        float grey = 1.0 - 1.0 / (DESATURATION * (peak - newPeak) + 1.0);
-        color = max((color - newPeak * grey) / (1.0 - grey), 0.0) * peak / newPeak;
-    }
-    float low = min(color.r, min(color.g, color.b));
-    return color + (low < 0.04 ? sqrt(low / 6.25) - low : 0.04);
-}
-
+${BEFORE_TONEMAPPING}
 void main()
 {
     vec3 direction = normalize(v_directionWC);
     float rise = clamp(dot(direction, u_up), -1.0, 1.0);
     float level = degrees(asin(rise));
-    float angle = level + u_horizonDip * (1.0 - smoothstep(0.0, 30.0, level));
+    float angle = skyAngle(level, u_horizonDip);
     float height = log2(max(angle, 1.0) + ${float(HEIGHT_OFFSET_DEG)});
 
     vec3 around = direction - u_up * rise;
@@ -126,7 +136,7 @@ void main()
 
     if (u_isHdr) color = beforeTonemapping(pow(color, vec3(czm_gamma)));
 
-    // The colour is added whole, so that the stars let through never darken it.
-    out_FragColor = vec4(color, 1.0 - u_starShare * smoothstep(10.0, 30.0, angle));
+    // The colour is added to the stars below it, which stay whole.
+    out_FragColor = vec4(color, 0.0);
 }
 `

@@ -43,6 +43,7 @@ const skies = vi.hoisted(() => [] as { original: unknown; source: SkySource; rel
 vi.mock('@/utils/naturalSky', () => ({
   NaturalSky: class {
     released = 0
+    readonly starView = { name: 'what the sky says of the stars' }
     constructor(
       readonly original: unknown,
       readonly source: SkySource,
@@ -55,14 +56,45 @@ vi.mock('@/utils/naturalSky', () => ({
   },
 }))
 
+interface FakeStars {
+  original: { show: boolean }
+  view: unknown
+  catalogue: unknown
+  released: number
+}
+const layers = vi.hoisted(() => [] as FakeStars[])
+vi.mock('@/utils/naturalStars', () => ({
+  NaturalStars: class {
+    released = 0
+    catalogue: unknown = null
+    constructor(
+      readonly original: { show: boolean },
+      readonly view: unknown,
+    ) {
+      layers.push(this)
+    }
+    setCatalogue(catalogue: unknown): void {
+      this.catalogue = catalogue
+    }
+    release(): void {
+      this.released++
+    }
+  },
+}))
+
+const file = vi.hoisted(() => ({ load: (): Promise<unknown> => Promise.resolve([]) }))
+vi.mock('@/utils/starCatalogue', () => ({ loadStarCatalogue: () => file.load() }))
+
 import { useNaturalSky } from '@/hooks/useNaturalSky'
 
 function fakeViewer() {
   const original = { name: "CesiumJS's sky" }
   const state = { destroyed: false }
   const sun = { show: true }
-  const viewer = { isDestroyed: () => state.destroyed, scene: { skyAtmosphere: original as unknown, sun } }
-  return { original, state, sun, viewer }
+  const starBox = { name: "CesiumJS's stars", show: true }
+  const scene = { skyAtmosphere: original as unknown, skyBox: starBox as unknown, sun }
+  const viewer = { isDestroyed: () => state.destroyed, scene }
+  return { original, starBox, state, sun, viewer }
 }
 
 function render(
@@ -79,6 +111,8 @@ function render(
 beforeEach(() => {
   hooks.unmount()
   skies.length = 0
+  layers.length = 0
+  file.load = () => Promise.resolve([])
 })
 
 describe('useNaturalSky', () => {
@@ -155,11 +189,70 @@ describe('useNaturalSky', () => {
   })
 
   it('puts the original back when it ends with a live viewer', () => {
-    const { original, viewer } = fakeViewer()
+    const { original, starBox, viewer } = fakeViewer()
     render(viewer, 12)
     hooks.unmount()
     expect(viewer.scene.skyAtmosphere).toBe(original)
     expect(skies[0].released).toBe(1)
+    expect(viewer.scene.skyBox).toBe(starBox)
+    expect(layers[0].released).toBe(1)
+  })
+
+  it("puts one star layer in the place of CesiumJS's star box, beside its own sky", () => {
+    const { starBox, viewer } = fakeViewer()
+    render(viewer, null)
+    render(viewer, -12)
+    expect(layers).toHaveLength(1)
+    expect(viewer.scene.skyBox).toBe(layers[0])
+    expect(layers[0].original).toBe(starBox)
+    expect(layers[0].view).toBe((skies[0] as unknown as { starView: unknown }).starView)
+  })
+
+  it('gives the star layer its stars once the file has come', async () => {
+    const stars = [{ magnitude: 1 }]
+    file.load = () => Promise.resolve(stars)
+    render(fakeViewer().viewer, -12)
+    expect(layers[0].catalogue).toBeNull()
+    await vi.waitFor(() => expect(layers[0].catalogue).toBe(stars))
+  })
+
+  it('gives no stars to a layer that has ended while the file came', async () => {
+    let arrive = (_stars: unknown) => {}
+    const coming = new Promise((resolve) => {
+      arrive = resolve
+    })
+    file.load = () => coming
+    render(fakeViewer().viewer, -12)
+    hooks.unmount()
+    arrive([{ magnitude: 1 }])
+    await coming
+    await Promise.resolve()
+    expect(layers[0].catalogue).toBeNull()
+  })
+
+  it('logs a file that fails once and draws no star', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const fault = new Error('Could not read ./stars/bright-stars.json: HTTP 404')
+    file.load = () => Promise.reject(fault)
+    const { viewer } = fakeViewer()
+    render(viewer, -12)
+    await vi.waitFor(() => expect(errors).toHaveBeenCalled())
+    render(viewer, -13)
+    expect(errors).toHaveBeenCalledTimes(1)
+    expect(errors.mock.calls[0]).toContain(fault)
+    expect(viewer.scene.skyBox).toBe(layers[0])
+    expect(layers[0].catalogue).toBeNull()
+    errors.mockRestore()
+  })
+
+  it('draws the sky without a star layer in a scene that has no star box', () => {
+    const { viewer } = fakeViewer()
+    viewer.scene.skyBox = undefined
+    render(viewer, -12)
+    hooks.unmount()
+    expect(skies).toHaveLength(1)
+    expect(layers).toHaveLength(0)
+    expect(viewer.scene.skyBox).toBeUndefined()
   })
 
   it('leaves a destroyed viewer alone, whose scene has destroyed both skies', () => {
@@ -169,6 +262,8 @@ describe('useNaturalSky', () => {
     hooks.unmount()
     expect(viewer.scene.skyAtmosphere).toBe(skies[0])
     expect(skies[0].released).toBe(0)
+    expect(viewer.scene.skyBox).toBe(layers[0])
+    expect(layers[0].released).toBe(0)
   })
 
   it('stands in for the original again on a second mount', () => {

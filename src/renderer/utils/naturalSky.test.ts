@@ -178,9 +178,10 @@ describe('NaturalSky', () => {
   })
 
   it.each([20, 0, -9, -30])('draws the day sky with Globe Lighting off and the sun at %s degrees', (sunDeg) => {
-    const command = draw(createSky(), { sunDeg }, false)
+    const sky = createSky()
+    const command = draw(sky, { sunDeg }, false)
+    expect(sky.starView.share).toBe(0)
     expect(uniform(command, 'u_colours')).toEqual(tableColours(DAY_SKY_SUN_DEG))
-    expect(uniform(command, 'u_starShare')).toBe(0)
   })
 
   it('gives the light round a low sun its daytime colour with Globe Lighting off', () => {
@@ -427,10 +428,23 @@ describe('NaturalSky', () => {
     expect(seenOver(createSky(), { sunDeg: -1.2, heightM: 2500 }).disc).toBe(1)
   })
 
-  it('lets no star through before the table does', () => {
+  it('is added to the stars below it, which stay whole', () => {
+    expect(NATURAL_SKY_FS).toContain('out_FragColor = vec4(color, 0.0);')
+    expect((draw(createSky()) as SkyCommand).uniformMap).not.toHaveProperty('u_starShare')
+  })
+
+  it("tells the star layer the table's figure, and none in a frame its sky is not drawn in", () => {
     const lastStarless = SKY_ROWS.filter((row) => row.stars === 0).at(-1)
     const sky = createSky()
-    expect(uniform(draw(sky, { sunDeg: (lastStarless?.sunDeg ?? 0) + 0.1 }), 'u_starShare')).toBe(0)
-    expect(uniform<number>(draw(sky, { sunDeg: -30 }), 'u_starShare')).toBeLessThanOrEqual(1 / 3)
+    const share = (options: FrameOptions) => {
+      draw(sky, options)
+      return sky.starView.share
+    }
+    expect(share({ sunDeg: (lastStarless?.sunDeg ?? 0) + 0.1 })).toBe(0)
+    expect(share({ sunDeg: -30 })).toBe(1)
+    expect(share({ sunDeg: -30, heightM: 70_000 })).toBe(0)
+    expect(share({ sunDeg: -30 })).toBe(1)
+    sky.show = false
+    expect(share({ sunDeg: -30 })).toBe(0)
   })
 })

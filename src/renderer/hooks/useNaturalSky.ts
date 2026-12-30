@@ -1,12 +1,35 @@
 import type * as Cesium from 'cesium'
 import { useEffect, useRef } from 'react'
 import { NaturalSky } from '@/utils/naturalSky'
+import { NaturalStars } from '@/utils/naturalStars'
+import { loadStarCatalogue } from '@/utils/starCatalogue'
+
+/** Puts a star layer in the place of CesiumJS's star box; returns what ends it, given whether the scene still lives */
+function swapStars(scene: Cesium.Scene, sky: NaturalSky): (isSceneAlive: boolean) => void {
+  const original = scene.skyBox
+  if (!original) return () => {}
+  const stars = new NaturalStars(original, sky.starView)
+  let hasEnded = false
+  scene.skyBox = stars as unknown as Cesium.SkyBox
+  loadStarCatalogue().then(
+    (catalogue) => {
+      if (!hasEnded) stars.setCatalogue(catalogue)
+    },
+    (error: unknown) => console.error('[useNaturalSky] No star is drawn:', error),
+  )
+  return (isSceneAlive) => {
+    hasEnded = true
+    if (!isSceneAlive) return
+    scene.skyBox = original
+    stars.release()
+  }
+}
 
 /**
  * Draws a sky that follows natural light from day to night, in the place of CesiumJS's own
  *
- * The sun is drawn in it, and the stars, the moon and the weather over or through it. CesiumJS's sky is put back when
- * the hook ends, and its sun is left shown unless there is an overcast.
+ * The sun is drawn in it, a few bright stars of our own behind it, and the moon and the weather over it. CesiumJS's sky
+ * and its star box are put back when the hook ends, and its sun is left shown unless there is an overcast.
  *
  * @param viewer - Initialized Cesium.Viewer instance, or null
  * @param sunElevation - Sun elevation in degrees, or null before it is known, when CesiumJS's own sky is drawn
@@ -41,9 +64,12 @@ export function useNaturalSky(
       isHdr: () => Boolean(scene.highDynamicRange),
     })
     scene.skyAtmosphere = sky as unknown as Cesium.SkyAtmosphere
+    const endStars = swapStars(scene, sky)
     return () => {
-      // A destroyed viewer has destroyed both skies.
-      if (viewer.isDestroyed()) return
+      const isAlive = !viewer.isDestroyed()
+      endStars(isAlive)
+      // A destroyed viewer has destroyed both skies, and its star layer with the star box.
+      if (!isAlive) return
       scene.skyAtmosphere = original
       if (scene.sun) scene.sun.show = !isOvercastRef.current
       sky.release()
