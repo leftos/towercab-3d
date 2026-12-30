@@ -35,8 +35,10 @@ import {
   TYPE_REST_CONFIRM_MAX_OFFSET_METERS,
   TYPE_REST_CONFIRM_MAX_STEP_METERS,
 } from '@/constants'
-import { newestHeightSample, silenceAround, useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
+import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import { isLoneMovingReport } from '@/stores/recordedObservations'
+import { newestHeightSample } from '@/stores/timeline/drawnHeight'
+import { silenceAround } from '@/stores/timeline/motionPastSamples'
 import type {
   AircraftObservation,
   DrawRange,

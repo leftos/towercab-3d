@@ -30,7 +30,7 @@ Read these before ruling, in this order:
 - `docs/plans/aircraft-motion-review.md` (on `feat/aircraft-motion`): the review findings the motion work answers.
 - The code the question touches:
   - `src/renderer/hooks/useAircraftInterpolation.ts`: per-frame interpolation, extrapolation, contact (`updateContact`) and the drawn height.
-  - `src/renderer/stores/aircraftTimelineStore.ts`: the sample timeline per aircraft and its interpolation; `src/renderer/stores/timeline/displayDelay.ts`: the display delay.
+  - `src/renderer/stores/aircraftTimelineStore.ts`: the sample timeline per aircraft; `src/renderer/stores/timeline/interpolateTimeline.ts`: its interpolation; `src/renderer/stores/timeline/displayDelay.ts`: the display delay.
   - `src/renderer/utils/aircraft/restingHeight.ts`: the learned resting height per aircraft and per type.
   - `src/renderer/stores/vnasStore.ts`: how vNAS samples arrive, including its averaged speed.
   - `src/renderer/constants/aircraft-timeline.ts`: the thresholds.

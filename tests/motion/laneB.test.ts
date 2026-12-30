@@ -32,7 +32,8 @@ vi.mock('react', () => {
 
 // The store graph loads as the harness loads it: vNAS store first, which registers with the timeline store
 await import('@/stores/vnasStore')
-const { settleRunEndingAt, useAircraftTimelineStore } = await import('@/stores/aircraftTimelineStore')
+const { useAircraftTimelineStore } = await import('@/stores/aircraftTimelineStore')
+const { settleRunEndingAt } = await import('@/stores/timeline/settleRuns')
 const { updateContact, useAircraftInterpolation } = await import('@/hooks/useAircraftInterpolation')
 const { useReplayStore } = await import('@/stores/replayStore')
 const { useVatsimStore } = await import('@/stores/vatsimStore')
