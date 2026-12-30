@@ -1,6 +1,6 @@
 # Snow and water on the ground, and what aircraft throw up
 
-Design for TC3D-786 (Build up rain and snow on the ground, and let taxiing and departing aircraft kick it up). Sources: [ground-snow-and-spray research](../research/2026-12-29-ground-snow-and-spray.md). The build belongs to the release after the open one; a mock comes first.
+Design for TC3D-786 (Build up rain and snow on the ground, and let taxiing and departing aircraft kick it up). Sources: [ground-snow-and-spray research](../research/2026-12-29-ground-snow-and-spray.md). The build belongs to the release after the open one. The mock that settled the look: [its record](canvases/tc3d-787-ground-snow/RECIPE.md).
 
 ## What the user sees
 
@@ -18,6 +18,12 @@ By the owner:
 - Pavement is cleared, with traces. Grass, roofs and the edges of aprons turn white; runways and taxiways stay mostly dark and readable, and are dusted again while heavy snow falls.
 - Kicked up by the takeoff roll, the landing roll (reverse thrust guessed from the braking) and taxiing. No rotor wash.
 - Design and mock now, the build in the next release.
+- **How white:** as in the mock. 5 mm lets the grass show through, 30 mm hides it, 200 mm is a closed white cover with low banks beside the pavement.
+- **Traces on cleared pavement:** the middle one of the three strengths shown.
+- **Snow clouds on open snow:** the strong one. At the end of the braking on a landing only the tail and the wing tips show.
+- **On cleared runways and when taxiing** the clouds are made stronger than in the mock, until they read from the cab at a normal zoom, though the research figures give less.
+- **Mist on a wet runway:** as in the mock; the separate tufts on a landing are smoothed.
+- **Water thrown by the wheels** gets a shape of its own, sheets to both sides and not soft puffs, in the first build.
 
 By the orchestrator, open to the owner:
 
@@ -47,11 +53,13 @@ Needed from the weather side: a history request in `services/MetarService.ts` (2
 
 The cover is a further term of the composite pass that draws the wet ground (`hooks/weather/cloudStage.glsl.ts`), in a file of its own. It has the position and a slope from depth; three things it lacks:
 
-1. **Aircraft must stay clean.** Cesium keeps the depth of terrain and 3D Tiles apart from the depth of the whole scene. Where the two differ, the pixel belongs to a model, and gets no snow. To be proved first in the mock. If it fails: a mask drawn by the aircraft themselves.
-2. **Pavement.** One mask an airport, a texture over the field in local metres: runways from the runway ends and widths, taxiways and aprons from the bundled surfaces, with the distance to the nearest edge beside it for banks and shoulders. Taxiways and aprons are one kind in the data, so an apron is told by its breadth. An airport without surfaces gets its runways cleared and the rest white.
-3. **Water.** Bays and lakes must not turn white. No mask reaches this pass today, so the mock tries the colour of the imagery at Boston; if that fails, the coast from the terrain's own water mask.
+1. **Aircraft must stay clean.** Cesium keeps the depth of terrain and 3D Tiles apart from the depth of the whole scene. Where the two differ, the pixel belongs to a model, and gets no snow. The mock proved it, with one catch: the globe's depth copy does not exist in some frames, and a stage that reads it then stops drawing for good unless it has a stand-in.
+2. **Pavement.** One mask an airport, a texture over the field in local metres: runways from the runway ends and widths, taxiways and aprons from the bundled surfaces, with the distance to the nearest edge beside it for banks and shoulders. Taxiways and aprons are one kind in the data, so an apron is told by its breadth.
 
-**Roofs:** generic buildings are 3D Tiles, so the pass whitens their level roofs with the ground. Hand-made scenery is drawn as models, which the first rule leaves out, so its own shader (`utils/sceneryLight.ts`) whitens faces that look up, from the same state.
+   An airport without surfaces gets its runways cleared and the rest white. Building the mask blocked the page for 0.4 to 1.5 s in the mock, so it is built in steps or in a worker. The runway ends must be right first: Denver's lie 15 to 18 m too far east.
+3. **Water.** Bays and lakes must not turn white. The colour of the imagery does not tell them: at dusk most of the far bay at Boston turned white, and dark woods stayed bare at noon. The terrain's own water mask does it.
+
+**Roofs:** generic buildings are 3D Tiles, so the pass whitens their level roofs with the ground. Hand-made scenery stands in the globe's depth copy too, since labels hide behind it (`hooks/useLabelOcclusion.ts`), so its roofs turn white in the same pass.
 
 **Look:** white is never pure: it takes the light of the hour, as the clouds do, and is dimmed at night. Noise at two sizes breaks up thin cover. Beyond the mask, to the horizon, the plain cover goes on and fades into the haze. No sparkle: a glint is far smaller than a pixel from a tower.
 
@@ -74,7 +82,9 @@ No source measures the height or life of these clouds, so the figures below are 
 
 - **Life:** a snow cloud is dense for 5 to 10 s and a thinning veil for 20 to 40 s, half that above 20 kt of wind; mist 3 to 8 s; sheets 1 to 2 s. A trail outlives its source and drifts with the full wind once it has left the jet.
 - **Age runs on data time,** so a paused replay holds its clouds. A jump in a replay clears them.
-- **On cleared pavement** the cloud has 20 to 30% of the strength over open snow, 50 to 60% right after a dusting. It comes mostly from the edges: two flanks with a thin middle.
+- **On cleared pavement** the cloud comes mostly from the edges: two flanks with a thin middle. Research gives it 20 to 30% of the strength over open snow, and 50 to 60% right after a dusting; that hardly showed in the mock, so it is drawn stronger ("Decided"), and so are the burst and the skirt of a taxiing aircraft.
+- **Shade:** the side away from the sun is grey-blue, a little darker than the snow, and follows the snow's own light over the day. Without it a white cloud does not show on white ground; darker and bluer than that it reads as smoke.
+- **Water sheets** need their own drawing: soft round puffs read as white balls, not as water thrown sideways.
 - **Wet snow** gives no cloud, only tyre spray.
 - **Thrust is a value of its own,** read from windowed speed change, never per frame. A takeoff is an aircraft on and aligned with a runway that gains at least 2 kt/s for 2 s, and holds until lift-off or slowing; reports 15 s apart use aligned, rising and above 30 kt. A fast taxi or a backtrack is idle.
 - **Reverse** needs 2 s of slowing at 1.5 kt/s or more, which keeps touch-and-goes clean. A list names the types without reversers (BAe 146, F28, 328JET, light jets, pistons). Tail-mounted engines start their cloud at the tail; propellers at the propellers.
@@ -84,28 +94,19 @@ No source measures the height or life of these clouds, so the figures below are 
 
 ## 4. Cost
 
-The bound is the wet ground's: well under 0.2 ms of graphics time for the cover at 1080p on the dev PC, and 0.5 ms for the clouds at a busy field. The iPad runs at Medium, with half the puffs. Clouds of large soft sprites cost by the area they cover, so the case to measure is a takeoff filling the zoomed-in view.
+The bound is the wet ground's: well under 0.2 ms of graphics time for the cover at 1080p on the dev PC, and 0.5 ms for the clouds at a busy field. The iPad runs at Medium, with half the puffs. On the build machine neither the cover nor one aircraft's clouds cost more than the noise (0.1 to 0.4 ms for the clouds); a reading on a quiet PC is still owed for both. Clouds of large soft sprites cost by the area they cover, so the case to measure is a takeoff filling the zoomed-in view.
 
 ## 5. Stages
 
 Each is a sub-issue that lands on its own:
 
 1. **Ground state:** the history request, temperature and remarks, `groundStateFrom`, carried to the insets. Shown in the weather debug panel, with a held value for the test hook and the stills script.
-2. **Snow cover:** ground and generic roofs, aircraft left clean, water left out.
+2. **Snow cover:** ground and roofs, scenery included, aircraft left clean, water left out.
 3. **Cleared pavement:** the mask, streaks, edges, the dusting cycle.
-4. **Scenery roofs.**
-5. **Deeper water:** puddles that grow with the rain of the last hours.
-6. **Clouds and spray from aircraft.**
+4. **Deeper water:** puddles that grow with the rain of the last hours.
+5. **Snow clouds and mist from aircraft.**
+6. **Water sheets from the wheels** in standing water and slush.
 
-TC3D-497 (Draw blowing and drifting snow low over the ground) builds on 1 and 6. TC3D-626 (Stop showing the last airport's rain, clouds and fog at an airport without a METAR) should land before 1. TC3D-606 (Tint the sheen on wet ground with the clearing sky) touches the same shader lines as 2.
+TC3D-497 (Draw blowing and drifting snow low over the ground) builds on 1 and 5. TC3D-626 (Stop showing the last airport's rain, clouds and fog at an airport without a METAR) should land before 1. TC3D-606 (Tint the sheen on wet ground with the clearing sky) touches the same shader lines as 2.
 
 Found on the way: `types/airportSurfaces.ts` names gravel `r` and snow `n`, but the extractor writes each surface's first letter, so grass and gravel are both `g`. Stage 3 must not rely on that letter to tell them apart.
-
-## 6. The mock
-
-Rendered in the running app from a scratch patch, judged from the tower cab:
-
-- **Cover:** a dusting, 3 cm and 20 cm, at noon and at dusk, with runways cleared; the same in heavy snow with the pavement dusted.
-- **Clouds:** a takeoff in open and on cleared snow (with a crosswind of 10 to 15 kt), a landing with reverse thrust, a taxiing wide-body beside a regional jet; a takeoff and a landing on a wet runway. Each as a short clip, at two strengths.
-
-It answers for the owner: how white, how strong the traces, how strong the clouds.
