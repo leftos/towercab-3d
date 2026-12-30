@@ -3,6 +3,7 @@ paths:
   - "tests/motion/**"
   - "tests/setup/**"
   - "src/renderer/hooks/useAircraftInterpolation.ts"
+  - "src/renderer/hooks/interpolation/**"
 ---
 
 # Aircraft motion regression suite

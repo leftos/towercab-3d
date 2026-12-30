@@ -24,7 +24,7 @@ vi.mock('react', () => {
 })
 
 import { MAX_OBSERVATION_AGE_MS, SOURCE_DISPLAY_DELAYS } from '../src/renderer/constants/aircraft-timeline'
-import { updateContact } from '../src/renderer/hooks/useAircraftInterpolation'
+import { updateContact } from '../src/renderer/hooks/interpolation/groundContact'
 import { useAircraftTimelineStore } from '../src/renderer/stores/aircraftTimelineStore'
 import { useReplayStore } from '../src/renderer/stores/replayStore'
 import type { AircraftObservation } from '../src/renderer/types/aircraft-timeline'

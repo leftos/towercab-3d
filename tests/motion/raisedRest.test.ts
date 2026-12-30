@@ -200,7 +200,11 @@ async function loadApp() {
     ...(await import('@/stores/aircraftTimelineStore')),
     ...(await import('@/stores/timeline/vnasStillness')),
   }
-  const hook = await import('@/hooks/useAircraftInterpolation')
+  const hook = {
+    ...(await import('@/hooks/useAircraftInterpolation')),
+    ...(await import('@/hooks/interpolation/groundContact')),
+    ...(await import('@/hooks/interpolation/laneB')),
+  }
   const rest = await import('@/utils/aircraft/restingHeight')
   const { useReplayStore } = await import('@/stores/replayStore')
   const { useVatsimStore } = await import('@/stores/vatsimStore')

@@ -7,8 +7,8 @@
  * either has enough samples its resting height is the middle one (`middleSample`): always a sample, never a mean. A
  * type's window holds only a few from one callsign, so that one aircraft cannot fill it. An aircraft's resting height
  * is its own, else its type's until it has learned its own; contact and the drawn height take the type's only once two
- * of the aircraft's own samples confirm it (`useAircraftInterpolation`). An aircraft's own value lives as long as its
- * timeline (`forgetCallsign`); the type table is kept for the session.
+ * of the aircraft's own samples confirm it (`hooks/interpolation/typeRest`). An aircraft's own value lives as long as
+ * its timeline (`forgetCallsign`); the type table is kept for the session.
  *
  * An aircraft seen standing or taxiing far over that height has a raised rest beside it (`setRaisedRest`, decided by
  * the rules in `raisedRest`), which the parked tests and the flare take in its place (`restingHeightFor`).
