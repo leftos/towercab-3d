@@ -94,6 +94,7 @@ import {
   TINT_JITTER_L,
   WALL_MIN_M,
 } from '@/utils/facadeFit'
+import { facadeLightUniforms } from '@/utils/facadeLight'
 
 type Vec2 = readonly [number, number]
 type Vec3 = readonly [number, number, number]
@@ -1210,7 +1211,7 @@ void facadeCaravan(FacadeCtx c, inout FacadeDraw d) {
   d.col *= 1.0 - 0.12 * c.tierA * facadeBand(mod(c.y, 0.2), 0.08, 0.1, c.m.y);
   d.col = mix(d.col, ${lin('#7A8088')}, facadeBand(c.y, c.bands.x + 0.62 * S, c.bands.x + 0.66 * S, c.m.y));
   d.col = mix(d.col, ${lin('#6D6A63')}, facadeBelow(c.y, c.bands.x + 0.2 * S, c.m.y));
-  d.emi += ${glslFloat(CARAVAN_DAY_FILL)} * d.col * (1.0 - c.night);
+  d.emi += ${glslFloat(CARAVAN_DAY_FILL)} * d.col * (1.0 - c.night) * u_dayShare;
 }
 void facadeGarage(FacadeCtx c, inout FacadeDraw d) {
   // Upstands over dark open decks, the slab underside lighter at the top of each opening.
@@ -1253,7 +1254,7 @@ void facadeCanopy(FacadeCtx c, float carport, inout FacadeDraw d) {
   d.emi += c.night * mix(fuelNight, carportNight, carport);
   // By day the open side shows the lit ground beyond and the soffit catches its bounce.
   vec3 seenThrough = mix(vec3(0.05, 0.05, 0.048), vec3(0.09, 0.09, 0.088) * mix(1.0, 0.35, carport), soffitZone);
-  d.emi += (1.0 - c.night) * under * (1.0 - post) * seenThrough;
+  d.emi += (1.0 - c.night) * u_dayShare * under * (1.0 - post) * seenThrough;
 }
 void facadeRetail(FacadeCtx c, inout FacadeDraw d) {
   // Storefronts on the ground row only, a pier and a sign per tenant; the wall above stays blank.
@@ -1594,7 +1595,7 @@ vec3 facadeSky(FragmentInput fsInput, vec3 upWC, vec3 normalWC, out vec3 sunWC, 
   vec3 sky = mix(${lin('#5C5D58')}, ${lin('#C6D1DB')}, smoothstep(-0.08, 0.0, elevation));
   sky = mix(sky, ${lin('#7FA2C6')}, smoothstep(0.0, 0.25, elevation));
   sunWC = normalize(czm_inverseViewRotation * czm_sunDirectionEC);
-  float lowSun = (1.0 - smoothstep(0.0, 0.14, dot(sunWC, upWC))) * max(dot(sunWC, normalWC), 0.0);
+  float lowSun = u_nightOn * (1.0 - smoothstep(0.0, 0.14, dot(sunWC, upWC))) * max(dot(sunWC, normalWC), 0.0);
   sky = mix(sky, ${lin('#E3B48C')}, 0.6 * lowSun * (1.0 - smoothstep(0.0, 0.25, abs(elevation))));
   return sky;
 }
@@ -1628,7 +1629,7 @@ FacadeCtx facadeContext(FacadeSite site, FacadeFar far, FacadeNear near) {
 
   FacadeCtx look;
   look.wall = far.wall;
-  look.refl = mix(near.sky, ${lin('#0E1219')}, near.night);
+  look.refl = mix(u_dayShare * near.sky, ${lin('#0E1219')}, near.night);
   look.frame = far.paletteIndex < 0.5 ? ${FRAME_COLOURS_GLSL[0]} : (far.paletteIndex < 1.5 ? ${FRAME_COLOURS_GLSL[1]}
     : (far.paletteIndex < 2.5 ? ${FRAME_COLOURS_GLSL[2]} : ${FRAME_COLOURS_GLSL[3]}));
   vec3 glowPicks = vec3(fract(near.glassPick * ${glslFloat(LIT_PICKS[0])}), fract(near.litPick * ${glslFloat(LIT_PICKS[1])}),
@@ -1707,7 +1708,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
 
   FacadeSite site = facadeSite(fsInput, ground.xyz);
   vec2 aa = max(site.metresAa / vec2(grammar.x, storey), vec2(1e-4));
-  float night = facadeNight(fsInput.attributes.positionWC);
+  float night = u_nightOn * facadeNight(fsInput.attributes.positionWC);
   float fadeDetail = 1.0 - smoothstep(u_fadeStart, u_fadeEnd, max(aa.x, aa.y));
   float detail = mix(1.0, fadeDetail, u_fade * (1.0 - night)) * step(0.0, ground.w);
   float ribDetail = 1.0 - smoothstep(0.25, 0.6, site.ribAa);
@@ -1791,8 +1792,8 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
  * `u_fade` (0, the default, keeps the full grid at any range; 1 fades the grid with distance by
  * day, and nothing fades at night), `u_fadeStart` and `u_fadeEnd` (the cell footprint range of
  * the fade, in cells per pixel), `u_glassMean`
- * (linear mean glass colour) and `u_localHour` (the local hour, 0 to 24, default 20, that the lit
- * shares follow).
+ * (linear mean glass colour), `u_localHour` (the local hour, 0 to 24, default 20, that the lit
+ * shares follow) and those of `facadeLightUniforms`.
  *
  * @returns A new `CustomShader` in `MODIFY_MATERIAL` mode
  */
@@ -1804,11 +1805,9 @@ export function createFacadeShader(): Cesium.CustomShader {
       u_fade: { type: Cesium.UniformType.FLOAT, value: 0 },
       u_fadeStart: { type: Cesium.UniformType.FLOAT, value: FACADE_FADE_START },
       u_fadeEnd: { type: Cesium.UniformType.FLOAT, value: FACADE_FADE_END },
-      u_glassMean: {
-        type: Cesium.UniformType.VEC3,
-        value: new Cesium.Cartesian3(glassMean[0], glassMean[1], glassMean[2]),
-      },
+      u_glassMean: { type: Cesium.UniformType.VEC3, value: new Cesium.Cartesian3(...glassMean) },
       u_localHour: { type: Cesium.UniformType.FLOAT, value: 20 },
+      ...facadeLightUniforms(),
     },
     fragmentShaderText: FACADE_FRAGMENT_SHADER,
   })

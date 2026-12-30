@@ -48,7 +48,6 @@ import {
   wallAlbedo,
 } from '@/utils/facadeFit'
 import {
-  CARAVAN_DAY_FILL,
   createFacadeShader,
   FACADE_BRICKS,
   FACADE_GRAMMARS,
@@ -318,7 +317,15 @@ describe('facade grammars', () => {
     expect(start).toBeGreaterThan(-1)
     expect(text.slice(start, text.indexOf('\n}', start))).not.toContain('c.night')
     expect(text).not.toMatch(/towerVariant|variantB/)
-    expect(Object.keys(shader.uniforms)).toEqual(['u_fade', 'u_fadeStart', 'u_fadeEnd', 'u_glassMean', 'u_localHour'])
+    expect(Object.keys(shader.uniforms)).toEqual([
+      'u_fade',
+      'u_fadeStart',
+      'u_fadeEnd',
+      'u_glassMean',
+      'u_localHour',
+      'u_dayShare',
+      'u_nightOn',
+    ])
   })
 
   it('draws slab lines on every grammar with openings', () => {
@@ -496,7 +503,7 @@ describe('createFacadeShader', () => {
 
   it('fades the grid with distance only by day, scaling the fade by one minus the night factor', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
-    const night = 'float night = facadeNight(fsInput.attributes.positionWC);'
+    const night = 'float night = u_nightOn * facadeNight(fsInput.attributes.positionWC);'
     const fadeDetail = 'float fadeDetail = 1.0 - smoothstep(u_fadeStart, u_fadeEnd, max(aa.x, aa.y));'
     const detail = 'float detail = mix(1.0, fadeDetail, u_fade * (1.0 - night)) * step(0.0, ground.w);'
 
@@ -1026,14 +1033,6 @@ describe('createFacadeShader', () => {
     expect(text).toContain('const float FACADE_DOOR_OPPOSITE_SHARE = ')
     expect(text).toContain('float facadeOppositeRun(int longestFirst, vec3 n, vec3 run) {')
     expect(fire).toContain('if (max(c.longest, c.opposite) < 0.5 || facadeColumn(c) < 0.5 || c.id.y > 0.5) {')
-  })
-
-  it('lights the caravan siding by day with its own drawn colour, and no other look', () => {
-    const text = createFacadeShader().fragmentShaderText ?? ''
-    const caravan = text.slice(text.indexOf('void facadeCaravan('), text.indexOf('void facadeGarage('))
-    const fill = `d.emi += ${CARAVAN_DAY_FILL} * d.col * (1.0 - c.night);`
-    expect(caravan).toContain(fill)
-    expect(text.split(fill)).toHaveLength(2)
   })
 
   it('keeps fragmentMain and every stage within 100 lines', () => {

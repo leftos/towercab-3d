@@ -3,11 +3,12 @@
  *
  * Lights the OSM buildings tileset as scenery models are lit (`utils/sceneryLight.ts`): it darkens with
  * the ground, loses the sun's direct light by sunset and its reflections at night, and has its own sky,
- * greyed by day and a grey night sky at night.
+ * greyed by day and a grey night sky at night. Its facade shader is told the light outside too.
  */
 
 import type * as Cesium from 'cesium'
 import { useEffect } from 'react'
+import { applyFacadeLight } from '@/utils/facadeLight'
 import type { OutsideLight } from '@/utils/naturalLight'
 import { applySceneryLight, watchSkyMap } from '@/utils/sceneryLight'
 
@@ -29,6 +30,7 @@ export function useBuildingNightLight(
     const applyLight = () => {
       if (viewer.isDestroyed() || tileset.isDestroyed()) return
       applySceneryLight(tileset, light)
+      if (tileset.customShader) applyFacadeLight(tileset.customShader, light)
       viewer.scene.requestRender()
     }
     applyLight()

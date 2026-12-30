@@ -1,6 +1,11 @@
 import * as Cesium from 'cesium'
 import { describe, expect, it } from 'vitest'
-import { SCENERY_DAY_BOUNCE, SCENERY_NIGHT_REFLECTION } from '@/constants'
+import {
+  SCENERY_DAY_BOUNCE,
+  SCENERY_NIGHT_REFLECTION,
+  SCENERY_WINDOW_GLOW,
+  SCENERY_WINDOW_MIN_GREEN,
+} from '@/constants'
 import { CAB_SHADOW_MARKER } from '@/utils/cabShadow'
 import { facadeNightAt } from '@/utils/facadeNight'
 import { groundTint, type OutsideLight } from '@/utils/naturalLight'
@@ -121,6 +126,35 @@ describe('SceneryShaders', () => {
     shaders.setNightGlow(0.25)
     expect(steady.uniforms[NIGHT_GLOW_UNIFORM].value).toBe(0.25)
     expect(added.uniforms[NIGHT_GLOW_UNIFORM].value).toBe(0.25)
+    shaders.destroy()
+  })
+})
+
+describe('the windows of a scenery model', () => {
+  const windows = [
+    `  } else if (material.emissive.g > ${SCENERY_WINDOW_MIN_GREEN} * material.emissive.r) {`,
+    `    material.emissive *= ${SCENERY_WINDOW_GLOW};`,
+    '  }',
+  ].join('\n')
+
+  it.each([null, 30])('come down on a model of rate %s, where its light is not red', (rate) => {
+    const shaders = new SceneryShaders(0.5)
+    expect(shaders.shaderFor(rate).fragmentShaderText).toContain(windows)
+    shaders.destroy()
+  })
+
+  it.each([
+    ['a red obstruction lamp', [1, 0.05, 0.02], false],
+    ['the red end of the Theme Building’s uplight', [0.347, 0.087, 0.144], true],
+    ['the violet end of that uplight', [0.144, 0.038, 0.376], true],
+    ['a warm lamp lens', [0.5, 0.35, 0.2], true],
+  ])('tell %s by its share of green', (_name, [red, green], scaled) => {
+    expect(green > SCENERY_WINDOW_MIN_GREEN * red).toBe(scaled)
+  })
+
+  it('keep their strength in a tower cab', () => {
+    const shaders = new SceneryShaders(0.5)
+    expect(shaders.cabShaderFor(30).fragmentShaderText).not.toContain('material.emissive.g')
     shaders.destroy()
   })
 })

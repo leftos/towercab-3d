@@ -59,7 +59,7 @@ Glass is an **interior behind a reflection**, never a flat navy tile.
 
   From the cab, `e` is near zero at 1 to 3 km (bright haze: distant glass reads lighter than the wall's shadow side) and negative within 300 m (ground reflected: near glass reads dark grey-blue, with the top of a tall pane lighter than its foot).
 - **Time of day**: scale the sky by the sun: noon as above; at sun elevation under 8° the haze warms toward `#E3B48C` on faces turned toward the sun; after dusk the reflection is `#0E1219` and the interior or its lit colour takes over.
-- Write the reflection as `material.emissive += reflection * F * (1 - night)` and the interior as `diffuse * (1 - F)`, and raise the glass roughness to 0.6 so Cesium's IBL does not add a second, sun-overhead reflection (its environment map is sun-overhead at every hour, plan idea 5).
+- Write the reflection as `material.emissive += reflection * F * (1 - night) * dayShare` (`dayShare` is the ground's share of its light of day, so glass dims with its wall under cloud and at low sun) and the interior as `diffuse * (1 - F)`, and raise the glass roughness to 0.6 so Cesium's IBL does not add a second, sun-overhead reflection (its environment map is sun-overhead at every hour, plan idea 5).
 - **Targets a reviewer measures** (CIE L*, sRGB stills, noon): coated glass at 1 km L* 45 to 62 with b* -4 to -12; any glass within 300 m L* 15 to 32; a hotel or house pane never darker than L* 10 by day.
 
 ### 2.4 Wall materials and per-building variation

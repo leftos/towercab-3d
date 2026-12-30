@@ -315,6 +315,9 @@ export {
   SCENERY_NIGHT_SKY_ABOVE,
   SCENERY_NIGHT_SKY_SIDE,
   SCENERY_SKY_GREY,
+  // Lit windows of scenery models
+  SCENERY_WINDOW_GLOW,
+  SCENERY_WINDOW_MIN_GREEN,
   // Sun elevation at the horizon
   SUN_ELEVATION_DAY,
   // Performance

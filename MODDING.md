@@ -339,7 +339,7 @@ At an airport with official scenery, a package of your own like this replaces th
 
 ### Model Lighting
 
-- The glTF **emissive** channel means "lit at night": it is off by day and fades in after dusk, with the windows of the OSM buildings around the model; with Globe Lighting off it stays off. A `"cab"` is the exception: its emissive light shows by day and by night, unless it has a `flashingLight`
+- The glTF **emissive** channel means "lit at night": it is off by day and fades in after dusk, with the windows of the OSM buildings around the model; with Globe Lighting off it stays off. A `"cab"` is the exception: its emissive light shows by day and by night, unless it has a `flashingLight` The app draws it at 65% of the value in the file, the level of those windows; red lamps (green under 15% of red) and flashing lights keep all of it.
 - A model's lamps burn steadily unless its `flashingLight` names their material, as in `"flashingLight": { "material": "...", "flashesPerMinute": 30 }`. At night that material's light is lit for the first half of each period and dark for the rest
 - Lamps of one rate flash in step by the clock, in the main view and in insets
 - The material must give light (an emissive factor above 0). Otherwise the model is still drawn, and **Errors** on the Mods and Scenery screen lists `Model "<id>": no glowing material is named "<material>", so nothing flashes`

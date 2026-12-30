@@ -49,6 +49,18 @@ export const CAB_DAY_BOUNCE = 0.17
 /** How far the day sky on scenery models is drained of its blue, 0 (CesiumJS's own) to 1 (grey) */
 export const SCENERY_SKY_GREY = 0.5
 
+/**
+ * Share of their night light scenery models' windows and lamps keep, which brings their panes to the level of the other
+ * terminals'; red lamps keep all of it
+ */
+export const SCENERY_WINDOW_GLOW = 0.65
+
+/**
+ * The least green a scenery light has, as a share of its red, to count as a window or lamp to bring down. It lies
+ * between the red obstruction lamps (0.05) and the reddest painted light (0.25), so that no gradient crosses it
+ */
+export const SCENERY_WINDOW_MIN_GREEN = 0.15
+
 // =============================================================================
 // Performance Constants
 // =============================================================================

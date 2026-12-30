@@ -2,7 +2,7 @@ import * as Cesium from 'cesium'
 import { describe, expect, it, vi } from 'vitest'
 import { SCENERY_NIGHT_REFLECTION, SCENERY_NIGHT_SKY_ABOVE, SCENERY_NIGHT_SKY_SIDE } from '@/constants'
 import { useBuildingNightLight } from '@/hooks/useBuildingNightLight'
-import { groundTint, type OutsideLight } from '@/utils/naturalLight'
+import { groundShareIn, groundTint, type OutsideLight } from '@/utils/naturalLight'
 import { applySceneryLight } from '@/utils/sceneryLight'
 
 // Run the hook's effect at once: the repo has no React renderer for tests, and the effect is the behaviour under test.
@@ -59,6 +59,16 @@ function fakeTileset(): Cesium.Cesium3DTileset {
     imageBasedLighting: { imageBasedLightingFactor: new Cesium.Cartesian2(1, 1) },
     isDestroyed: () => false,
   } as unknown as Cesium.Cesium3DTileset
+}
+
+/** A tileset with a facade shader, and the uniforms written on it. */
+function facadeTileset() {
+  const set = new Map<string, unknown>()
+  const customShader = { setUniform: (name: string, value: unknown) => set.set(name, value) }
+  return {
+    tileset: Object.assign(fakeTileset(), { customShader: customShader as unknown as Cesium.CustomShader }),
+    set,
+  }
 }
 
 describe('useBuildingNightLight', () => {
@@ -168,6 +178,41 @@ describe('useBuildingNightLight', () => {
 
     expect(sky()).toBe(array)
     expect(array).toEqual(modelSky(DAY))
+  })
+
+  it.each<[OutsideLight, number]>([
+    [{ sunHeight: 10, cloudCover: 1 }, 1],
+    [{ sunHeight: null, cloudCover: 0 }, 0],
+  ])('tells the facade shader the light of %o', (light, nightOn) => {
+    const { tileset, set } = facadeTileset()
+
+    useBuildingNightLight(fakeViewer(), tileset, light)
+
+    expect(set.get('u_dayShare')).toBe(groundShareIn(light))
+    expect(set.get('u_nightOn')).toBe(nightOn)
+  })
+
+  it('gives the facade shader the full light of day while the sun is unknown', () => {
+    const { tileset, set } = facadeTileset()
+
+    useBuildingNightLight(fakeViewer(), tileset, { sunHeight: null, cloudCover: 0 })
+
+    expect(set.get('u_dayShare')).toBe(1)
+  })
+
+  it('writes the facade shader’s light again when the light changes', () => {
+    const viewer = fakeViewer()
+    const { tileset, set } = facadeTileset()
+    useBuildingNightLight(viewer, tileset, { sunHeight: null, cloudCover: 0 })
+
+    useBuildingNightLight(viewer, tileset, NIGHT)
+
+    expect(set.get('u_dayShare')).toBe(groundShareIn(NIGHT))
+    expect(set.get('u_nightOn')).toBe(1)
+  })
+
+  it('lights a tileset that has no facade shader', () => {
+    expect(() => useBuildingNightLight(fakeViewer(), fakeTileset(), DAY)).not.toThrow()
   })
 
   it('cuts the tileset’s reflections at night and not by day', () => {

@@ -14,6 +14,8 @@ import {
   SCENERY_NIGHT_SKY_ABOVE,
   SCENERY_NIGHT_SKY_SIDE,
   SCENERY_SKY_GREY,
+  SCENERY_WINDOW_GLOW,
+  SCENERY_WINDOW_MIN_GREEN,
 } from '@/constants'
 import { CAB_SHADOW_MARKER } from '@/utils/cabShadow'
 import { facadeNightAt } from '@/utils/facadeNight'
@@ -50,19 +52,30 @@ export function sceneryNightGlow(sunHeight: number | null): number {
 }
 
 /**
- * Creates the shader that scales a model's emissive light by `NIGHT_GLOW_UNIFORM` and switches a
- * marked material's light with `LAMP_ON_UNIFORM`. Models can share it, since Cesium leaves a model's
- * shader alive when the model is destroyed; the caller destroys it.
+ * Creates the shader that scales a model's emissive light by `NIGHT_GLOW_UNIFORM`, switches a marked
+ * material's light with `LAMP_ON_UNIFORM` and brings the windows down by `SCENERY_WINDOW_GLOW`. Models can
+ * share it, since Cesium leaves a model's shader alive when the model is destroyed; the caller destroys it.
  *
  * @param nightGlow - The glow to start with, from `sceneryNightGlow`
  * @returns A new shader
  */
 export function createSceneryShader(nightGlow: number): Cesium.CustomShader {
-  return emissiveShader(nightGlow, '')
+  return emissiveShader(nightGlow, '', SCENERY_WINDOW_GLOW)
 }
 
-/** The shader of `createSceneryShader`, with lines before its main function. */
-function emissiveShader(nightGlow: number, header: string): Cesium.CustomShader {
+/**
+ * The branch of the shader that scales the steady light that is not red by a share, so that red obstruction
+ * lamps keep their strength; no lines for a shader that keeps every light as it is.
+ */
+function windowBranch(windowGlow: number | null): string {
+  if (windowGlow === null) return ''
+  return ` else if (material.emissive.g > ${SCENERY_WINDOW_MIN_GREEN} * material.emissive.r) {
+    material.emissive *= ${windowGlow};
+  }`
+}
+
+/** The shader of `createSceneryShader`, with lines before its main function and a share for its windows. */
+function emissiveShader(nightGlow: number, header: string, windowGlow: number | null): Cesium.CustomShader {
   return new Cesium.CustomShader({
     uniforms: {
       [NIGHT_GLOW_UNIFORM]: { type: Cesium.UniformType.FLOAT, value: nightGlow },
@@ -72,7 +85,7 @@ function emissiveShader(nightGlow: number, header: string): Cesium.CustomShader 
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   if (any(lessThan(material.emissive, vec3(0.0)))) {
     material.emissive = abs(material.emissive) * ${LAMP_ON_UNIFORM};
-  }
+  }${windowBranch(windowGlow)}
   material.emissive *= ${NIGHT_GLOW_UNIFORM};
 }`,
   })
@@ -87,6 +100,11 @@ function createCabShader(): Cesium.CustomShader {
     fragmentShaderText: `${CAB_HEADER}
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {}`,
   })
+}
+
+/** Creates the shader of a cab with a flashing light: the cab's windows keep their strength. */
+function createFlashingCabShader(nightGlow: number): Cesium.CustomShader {
+  return emissiveShader(nightGlow, CAB_HEADER, null)
 }
 
 /**
@@ -115,7 +133,7 @@ export class SceneryShaders {
       this.steady ??= createSceneryShader(this.glow)
       return this.steady
     }
-    return this.timedShader(this.timed, flashesPerMinute, '')
+    return this.timedShader(this.timed, flashesPerMinute, createSceneryShader)
   }
 
   /**
@@ -129,7 +147,7 @@ export class SceneryShaders {
       this.cabSteady ??= createCabShader()
       return this.cabSteady
     }
-    return this.timedShader(this.cabTimed, flashesPerMinute, CAB_HEADER)
+    return this.timedShader(this.cabTimed, flashesPerMinute, createFlashingCabShader)
   }
 
   /**
@@ -171,10 +189,14 @@ export class SceneryShaders {
     this.cabTimed.clear()
   }
 
-  private timedShader(shaders: Map<number, Cesium.CustomShader>, rate: number, header: string): Cesium.CustomShader {
+  private timedShader(
+    shaders: Map<number, Cesium.CustomShader>,
+    rate: number,
+    create: (nightGlow: number) => Cesium.CustomShader,
+  ): Cesium.CustomShader {
     let shader = shaders.get(rate)
     if (!shader) {
-      shader = emissiveShader(this.glow, header)
+      shader = create(this.glow)
       shaders.set(rate, shader)
     }
     return shader

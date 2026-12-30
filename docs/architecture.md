@@ -1559,7 +1559,11 @@ Night light on the tileset: `useBuildingNightLight` calls `applySceneryLight`, w
 
 The sun's direct light follows the sun's own part of the light on flat ground (`sunShare`), none at and below the horizon, so it cannot light walls through the earth, and takes the ground's colour (`groundTint`). The ambient factor, which can pass 1, makes up the rest of the layer's share.
 
-With Globe Lighting off, or before the sun elevation is known, every factor is 1, the sky stays the day sky, reflections stay whole and scenery lamps stay dark. Emissive lit windows are not scaled. `applySurfaceLight` always assigns `lightColor`, even at full light, because flipping it between defined and undefined rebuilds the draw commands of every drawn tile.
+The facade shader adds light that no factor of CesiumJS reaches, so the hook tells it the light outside (`applyFacadeLight`, `utils/facadeLight.ts`): `u_dayShare`, the ground's share, scales the glass's reflection of the day sky and the day fills of caravans and canopies, and `u_nightOn` is 0 without a sun height, when no window is lit and the reflected sky takes no warm tint.
+
+A scenery model's windows and lamps glow at `SCENERY_WINDOW_GLOW` of what its file holds, the level of the OSM buildings' windows. A light whose green is under `SCENERY_WINDOW_MIN_GREEN` of its red counts as a red lamp and keeps its strength, and so do flashing lamps and cabs.
+
+With Globe Lighting off, or before the sun elevation is known, every factor is 1, the sky stays the day sky, reflections stay whole and scenery lamps stay dark. Emissive lit windows are not scaled, and no window of an OSM building is lit. `applySurfaceLight` always assigns `lightColor`, even at full light, because flipping it between defined and undefined rebuilds the draw commands of every drawn tile.
 
 Grid and fade constants are `FACADE_*` in `constants/rendering.ts`, lit-window constants `LIT_*` in `utils/facadeFit.ts` and the per-class shares `FACADE_LIGHTS` in `utils/facadeShader.ts`.
 

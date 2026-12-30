@@ -179,7 +179,7 @@ At the default 60° view on a 1920 px wide window, one metre at distance `d` met
 
 ## 7. Night
 
-The facade shader's lit windows set the scale. A model joins them; it does not outshine them. Values are linear light, as glTF stores `emissiveFactor`; an emissive *texture* is sRGB, so use the hex column there.
+The facade shader's lit windows set the scale. A model joins them; it does not outshine them. The app draws every light of a scenery model but red lamps, flashing lamps and a cab's at 0.65 of the value painted, so keep to the levels below and do not make up for it. Values are linear light, as glTF stores `emissiveFactor`; an emissive *texture* is sRGB, so use the hex column there.
 
 | Light | Linear at full | Used for |
 |---|---|---|
