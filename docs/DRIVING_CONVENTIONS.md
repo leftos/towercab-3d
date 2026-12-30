@@ -437,7 +437,13 @@ Time a view aimed at traffic. With four insets at Heathrow the same build ran at
 With three or more insets, read `window.__tc3d.insetTurns()` in the main window beside every frame rate: while `on` is true the insets draw by turns, so their rates and the main view's are not those of insets that all draw. It gives `on`, `active` (insets drawing), `fullMs` (the work of a main frame in which all draw, a lower bound on a screen faster than the cap), `mainIntervalMs` and `switches`; it is null in an inset's frame.
 
 `docs/plans/canvases/tc3d-498-measure/measure.mjs` measures the branch with turns against a tree in which every inset always draws; `prepare.mjs` beside it writes the two trees' revisions. Both run from that folder or from a copy under `.tmp/routed/`.
-Source: the inset timings in TC3D-498; `AgentHarness.insetTurns` in src/renderer/types/harness.ts; `InsetTurnsState` in src/renderer/utils/insetTurns.ts. Seen: 1.
+
+The page thread's time a frame shows a gain that the 60 fps limit hides. It comes from a trace with the category `disabled-by-default-devtools.timeline` (its `RunTask` events) and a `performance.mark` at each main frame.
+
+Record the processor load of other programs with every reading: in a scene of 20 ms a frame, each percent of it added about 0.3 ms. Let the two builds alternate within one run, and take the spread between two readings of the same build as the noise.
+
+Two traps for a script that wraps the app: `scene.render` is already replaced on the instance (`utils/cesiumDebugPatch.ts`), so do not skip a scene that has its own; and a count of shown `Cesium.Model`s includes scenery and cab, so count aircraft among the pooled ones (`skipUpdateWhileHidden`).
+Source: the inset timings in TC3D-498; the before-and-after timing in TC3D-790; `AgentHarness.insetTurns` in src/renderer/types/harness.ts; `InsetTurnsState` in src/renderer/utils/insetTurns.ts. Seen: 2.
 
 ### Build the hook from a real run's friction list
 <!-- rule: friction-log-per-session -->
