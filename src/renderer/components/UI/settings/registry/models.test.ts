@@ -6,7 +6,8 @@ import { useSettingsStore } from '@/stores/settingsStore'
 import type { AircraftSettings } from '@/types/settings'
 import { DEFAULT_GLOBAL_SETTINGS, DEFAULT_SETTINGS } from '@/types/settings'
 
-const ORIENTATION_REASON = 'Needs Emulate Aircraft Pitch/Roll'
+const needs = (id: string) => `Needs ${SETTINGS.find((setting) => setting.id === id)?.label}`
+const ORIENTATION_REASON = needs('models.rendering.orientationEmulation')
 
 function settingById(id: string) {
   const def = SETTINGS.find((setting) => setting.id === id)
@@ -48,30 +49,24 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('the Aircraft Models page', () => {
+describe('the Aircraft models page', () => {
   it('has its sections, rows and panels in order', () => {
-    expect(MODELS_SECTIONS.map(({ title, items }) => [title, items.map((item) => item.id)])).toEqual([
+    expect(MODELS_SECTIONS.map(({ items }) => items.map((item) => item.id))).toEqual([
       [
-        'Aircraft rendering',
-        [
-          'models.rendering.fsltlBrightness',
-          'models.rendering.builtinBrightness',
-          'models.rendering.builtinTint',
-          'models.rendering.orientationEmulation',
-          'models.rendering.orientationIntensity',
-          'models.rendering.outlines',
-        ],
+        'models.rendering.fsltlBrightness',
+        'models.rendering.builtinBrightness',
+        'models.rendering.builtinTint',
+        'models.rendering.orientationEmulation',
+        'models.rendering.orientationIntensity',
+        'models.rendering.outlines',
       ],
       [
-        'MSFS aircraft models',
-        [
-          'models.msfs.modelSources',
-          'models.msfs.vmrFiles',
-          'models.msfs.textureQuality',
-          'models.msfs.cacheLimit',
-          'models.msfs.skipGenericVmr',
-          'models.msfs.modelCache',
-        ],
+        'models.msfs.modelSources',
+        'models.msfs.vmrFiles',
+        'models.msfs.textureQuality',
+        'models.msfs.cacheLimit',
+        'models.msfs.skipGenericVmr',
+        'models.msfs.modelCache',
       ],
     ])
   })

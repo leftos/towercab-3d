@@ -46,25 +46,25 @@ describe('the results of a search', () => {
     expect(rows(markup)).toEqual(['scene.shadows.soft', 'scene.quality.backend'])
     expect(crumbs(markup)).toEqual(['Scene / Shadows', 'Scene / Picture quality'])
     const label = markup.match(/<label[^>]*>(.*?)<\/label>/)?.[1] ?? ''
-    expect([...label.matchAll(/<mark>([^<]*)<\/mark>/g)].map(([, text]) => text)).toEqual(['Soft', 'Shadows'])
-    expect(label.replace(/<[^>]*>/g, '')).toBe('Soft Shadows')
+    expect([...label.matchAll(/<mark>([^<]*)<\/mark>/g)].map(([, text]) => text)).toEqual(['Soft', 'shadows'])
+    expect(label.replace(/<[^>]*>/g, '')).toBe('Soft shadows')
   })
 
   it('are counted in the singular when there is one', () => {
     expect(heading(search('skip generic vmr'))).toBe('1 setting matches “skip generic vmr”')
   })
 
-  it('name the expert settings apart, each with its tag', () => {
+  it('name the advanced settings apart, each with its tag', () => {
     const markup = search('polygon offset')
     expect(heading(markup)).toBe('2 settings match “polygon offset”')
-    expect(markup).toContain('Expert settings that match')
+    expect(markup.match(/drawer-expert-note/g)).toHaveLength(1)
     expect(markup.match(/drawer-tag-expert/g)).toHaveLength(2)
   })
 
   it('say when nothing matches, and what to try', () => {
     const markup = search('qqq')
     expect(heading(markup)).toBe('Nothing matches “qqq”')
-    expect(markup).toContain('Try a plainer word, such as dark, blurry, label or fps.')
+    expect(markup).toMatch(/<p class="drawer-none">[^<]+</)
     expect(markup).not.toContain('<section')
   })
 

@@ -1,6 +1,6 @@
-# Remote Server
+# Remote server
 
-This document covers the host's HTTP server: its endpoints and access checks, the global settings shared with remote browsers, and the CORS proxy. It is part of [Remote Browser Access Architecture](./remote-access-architecture.md).
+This document covers the host's HTTP server: its endpoints and access checks, the global settings shared with remote browsers, and the CORS proxy. It is part of [Remote access architecture](./remote-access-architecture.md).
 
 ## HTTP Server (Rust)
 

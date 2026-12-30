@@ -107,9 +107,7 @@ function RowControl({ def, state, describedBy }: RowProps & { describedBy?: stri
   return (
     <PairControl
       main={<PartControl {...field} part={main} id={id} label={`${def.label}, main view`} />}
-      inset={
-        <PartControl {...field} part={inset} id={settingFieldId(def, 'inset')} label={`${def.label}, inset views`} />
-      }
+      inset={<PartControl {...field} part={inset} id={settingFieldId(def, 'inset')} label={`${def.label}, insets`} />}
     />
   )
 }

@@ -10,9 +10,9 @@ export const STORAGE_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'storage.storage.tileCache',
         fileKeys: ['memory.inMemoryTileCacheSize', 'graphics.insetGraphics.cache'],
-        label: 'Tile Cache',
-        hint: 'Higher values = smoother panning, more RAM usage.',
-        keywords: ['memory', 'terrain', 'imagery', 'performance'],
+        label: 'Map tiles in memory',
+        hint: 'More tiles make panning smoother and use more memory.',
+        keywords: ['memory', 'terrain', 'imagery', 'performance', 'cache', 'ram'],
         get: (settings) => settings.memory.inMemoryTileCacheSize,
         set: (store, inMemoryTileCacheSize) => store.updateMemorySettings({ inMemoryTileCacheSize }),
         control: { kind: 'slider', min: 50, max: 5000, step: 50, unit: ' tiles' },
@@ -23,7 +23,7 @@ export const STORAGE_SECTIONS: readonly SettingSection[] = [
           control: {
             kind: 'select',
             options: [
-              { value: 'match', label: 'Match Main' },
+              { value: 'match', label: 'Same as main view' },
               { value: 'minimal', label: '50 tiles' },
               { value: 'standard', label: '200 tiles' },
             ],
@@ -33,7 +33,7 @@ export const STORAGE_SECTIONS: readonly SettingSection[] = [
       {
         kind: 'panel',
         id: 'storage.storage.clearTerrainCache',
-        label: 'Clear Terrain Cache',
+        label: 'Clear terrain cache',
         keywords: ['disk', 'tiles', 'corrupted', 'flattening'],
         Component: ClearCachePanel,
       },
@@ -45,9 +45,9 @@ export const STORAGE_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'storage.replay.bufferDuration',
         fileKeys: ['memory.maxReplayDurationMinutes'],
-        label: 'Replay Buffer Duration',
+        label: 'Replay length',
         hint: 'How far back you can scrub.',
-        keywords: ['record', 'rewind', 'memory'],
+        keywords: ['record', 'rewind', 'memory', 'buffer duration'],
         get: (settings) => settings.memory.maxReplayDurationMinutes,
         set: (store, maxReplayDurationMinutes) => store.updateMemorySettings({ maxReplayDurationMinutes }),
         control: { kind: 'slider', min: 1, max: 60, step: 1, unit: ' min' },
@@ -55,7 +55,7 @@ export const STORAGE_SECTIONS: readonly SettingSection[] = [
       {
         kind: 'panel',
         id: 'storage.replay.file',
-        label: 'Replay File',
+        label: 'Replay file',
         keywords: ['export', 'import', 'recording', 'snapshots'],
         Component: ReplayPanel,
       },

@@ -12,7 +12,7 @@ import type { ImageryAdjustments } from '@/types/settings'
 
 const needsRealTraffic: SettingDependency = {
   met: ({ shared }) => shared.realtraffic.dataSource === 'realtraffic',
-  reason: 'Needs the RealTraffic data source',
+  reason: 'Needs RealTraffic as the traffic source',
 }
 
 /** The colours of the current provider's imagery; each provider keeps its own */
@@ -34,8 +34,8 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       {
         kind: 'panel',
         id: 'connections.cesium.token',
-        label: 'API Token',
-        keywords: ['cesium', 'ion', 'access', 'key'],
+        label: 'Cesium Ion token',
+        keywords: ['cesium', 'ion', 'access', 'key', 'api'],
         tauriOnly: true,
         Component: CesiumTokenPanel,
       },
@@ -47,16 +47,16 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       {
         kind: 'panel',
         id: 'connections.imagery.provider',
-        label: 'Imagery Provider',
+        label: 'Imagery provider',
         keywords: ['satellite', 'bing', 'google', 'maps', 'api', 'key'],
         Component: ImageryProviderPanel,
       },
       sharedSetting({
         id: 'connections.imagery.hueShift',
         fileKeys: ['imagery.cesiumAdjustments.hueShift', 'imagery.googleAdjustments.hueShift'],
-        label: 'Hue Shift',
-        hint: 'Shifts colors warmer (positive) or cooler (negative). Each imagery provider keeps its own colors.',
-        keywords: ['satellite', 'tint'],
+        label: 'Hue shift',
+        hint: 'Turns every color around the color wheel. 0° leaves them as they are. Each imagery provider keeps its own colors.',
+        keywords: ['satellite', 'tint', 'warmer', 'cooler'],
         get: (settings) => currentAdjustments(settings).hueShift,
         set: (store, hueShift) => adjustImagery(store, { hueShift }),
         control: { kind: 'slider', min: -180, max: 180, step: 5, unit: '°' },
@@ -65,8 +65,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
         id: 'connections.imagery.saturation',
         fileKeys: ['imagery.cesiumAdjustments.saturation', 'imagery.googleAdjustments.saturation'],
         label: 'Saturation',
-        hint: 'How intense the colors of the satellite imagery are.',
-        keywords: ['gray', 'vivid'],
+        keywords: ['gray', 'vivid', 'satellite', 'color'],
         get: (settings) => currentAdjustments(settings).saturation,
         set: (store, saturation) => adjustImagery(store, { saturation }),
         control: { kind: 'slider', min: 0, max: 2, step: 0.05, scale: 100, unit: '%' },
@@ -75,8 +74,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
         id: 'connections.imagery.brightness',
         fileKeys: ['imagery.cesiumAdjustments.brightness', 'imagery.googleAdjustments.brightness'],
         label: 'Brightness',
-        hint: 'Overall brightness of the satellite imagery.',
-        keywords: ['dark', 'light'],
+        keywords: ['dark', 'light', 'satellite'],
         get: (settings) => currentAdjustments(settings).brightness,
         set: (store, brightness) => adjustImagery(store, { brightness }),
         control: { kind: 'slider', min: 0.5, max: 1.5, step: 0.05, scale: 100, unit: '%' },
@@ -85,7 +83,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
         id: 'connections.imagery.contrast',
         fileKeys: ['imagery.cesiumAdjustments.contrast', 'imagery.googleAdjustments.contrast'],
         label: 'Contrast',
-        hint: 'Contrast between the light and dark areas of the satellite imagery.',
+        keywords: ['satellite'],
         get: (settings) => currentAdjustments(settings).contrast,
         set: (store, contrast) => adjustImagery(store, { contrast }),
         control: { kind: 'slider', min: 0.5, max: 1.5, step: 0.05, scale: 100, unit: '%' },
@@ -98,8 +96,9 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       sharedSetting({
         id: 'connections.traffic.source',
         fileKeys: ['realtraffic.dataSource'],
-        label: 'Aircraft Data Source',
+        label: 'Traffic source',
         hint: 'VATSIM shows virtual pilots. RealTraffic shows real aircraft from ADS-B (requires a license).',
+        keywords: ['data'],
         get: (settings) => settings.realtraffic.dataSource,
         set: switchTrafficSource,
         control: {
@@ -113,7 +112,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       {
         kind: 'panel',
         id: 'connections.realtraffic.license',
-        label: 'RealTraffic License Key',
+        label: 'RealTraffic license key',
         keywords: ['connect', 'disconnect', 'licence', 'ads-b'],
         tauriOnly: true,
         Component: RealTrafficLicensePanel,
@@ -121,9 +120,9 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       sharedSetting({
         id: 'connections.realtraffic.radius',
         fileKeys: ['realtraffic.radiusNm'],
-        label: 'Query Radius',
-        hint: 'Aircraft within this radius of the tower will be fetched.',
-        keywords: ['range', 'distance'],
+        label: 'RealTraffic radius',
+        hint: 'Aircraft within this distance of the tower are loaded.',
+        keywords: ['range', 'distance', 'query'],
         dependsOn: needsRealTraffic,
         get: (settings) => settings.realtraffic.radiusNm,
         set: (store, radiusNm) => store.updateRealTraffic({ radiusNm }),
@@ -132,10 +131,8 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       sharedSetting({
         id: 'connections.realtraffic.maxParked',
         fileKeys: ['realtraffic.maxParkedAircraft'],
-        label: 'Max Parked Aircraft',
-        hint:
-          'Parked aircraft to include (0 = disabled). Active aircraft have priority; parked fill remaining ' +
-          'display slots.',
+        label: 'Max parked aircraft',
+        hint: '0 shows none. Active aircraft come first; parked ones fill the places that Max aircraft count leaves.',
         keywords: ['gate', 'limit'],
         dependsOn: needsRealTraffic,
         get: (settings) => settings.realtraffic.maxParkedAircraft,
@@ -145,12 +142,12 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
     ],
   },
   {
-    title: 'Real-Time Updates (vNAS)',
+    title: 'vNAS real-time updates',
     items: [
       {
         kind: 'panel',
         id: 'connections.vnas.connection',
-        label: 'vNAS Connection',
+        label: 'vNAS connection',
         keywords: ['connect', 'disconnect', 'environment', 'yaat', 'sweatbox', 'crc'],
         tauriOnly: true,
         Component: VnasConnectionPanel,
@@ -158,13 +155,14 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'connections.vnas.yaatLocalUrl',
         fileKeys: 'machine',
-        label: 'YAAT Local server URL',
-        hint: 'Offered as an environment only when a local YAAT dev server answers here.',
+        label: 'YAAT Local address',
+        hint: 'YAAT Local is in the list of vNAS environments only while a YAAT server answers at this address.',
+        keywords: ['url'],
         advanced: true,
         tauriOnly: true,
         dependsOn: {
           met: ({ shared }) => shared.realtraffic.dataSource === 'vatsim',
-          reason: 'Needs the VATSIM data source',
+          reason: 'Needs VATSIM as the traffic source',
         },
         get: (settings) => settings.vnas.yaatLocalUrl,
         set: (store, yaatLocalUrl) => store.updateVnasSettings({ yaatLocalUrl }),
@@ -173,12 +171,12 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
     ],
   },
   {
-    title: 'Remote Browser Access',
+    title: 'Remote access',
     items: [
       {
         kind: 'panel',
         id: 'connections.server.control',
-        label: 'Remote Server',
+        label: 'Remote server',
         keywords: ['start', 'stop', 'port', 'url', 'address', 'http', 'ipad', 'tablet', 'phone'],
         tauriOnly: true,
         Component: RemoteServerPanel,
@@ -186,8 +184,8 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       sharedSetting({
         id: 'connections.server.autoStart',
         fileKeys: 'machine',
-        label: 'Start server automatically on app launch',
-        hint: 'When enabled, the HTTP server will start automatically when TowerCab 3D opens.',
+        label: 'Start server with the app',
+        keywords: ['automatically on launch', 'http', 'browser'],
         get: (settings) => settings.server.enabled,
         set: (store, enabled) => store.updateServer({ enabled }),
         control: { kind: 'toggle' },
@@ -195,10 +193,9 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       sharedSetting({
         id: 'connections.server.minimizeToTray',
         fileKeys: 'machine',
-        label: 'Minimize to tray when closing (while server is running)',
-        hint:
-          'When enabled, closing the window minimizes to the system tray instead of quitting, so remote clients ' +
-          'stay connected.',
+        label: 'Close to tray',
+        hint: 'While the remote server runs, closing the window keeps the app in the system tray, so remote browsers stay connected.',
+        keywords: ['minimize', 'while server is running', 'browser', 'when'],
         get: (settings) => settings.server.minimizeToTray,
         set: setMinimizeToTray,
         control: { kind: 'toggle' },
@@ -210,7 +207,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
         hint:
           'Off: only devices on your local network can connect. Turn on only if you reach TowerCab 3D through a VPN ' +
           'or the internet: anyone who can reach this port can then connect.',
-        keywords: ['security', 'remote'],
+        keywords: ['security', 'remote', 'browser'],
         get: (settings) => settings.server.allowNonLocalClients,
         set: (store, allowNonLocalClients) => store.updateServer({ allowNonLocalClients }),
         control: { kind: 'toggle' },

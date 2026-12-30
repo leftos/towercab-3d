@@ -30,7 +30,70 @@ const entry = (info: Partial<SettingInfo>, section = 'Section'): CatalogEntry =>
 })
 const matches = (info: Partial<SettingInfo>, query: string) => searchSettings([entry(info)], query).count === 1
 
+/** Each label that a setting or panel no longer has, with its id */
+const OLD_LABELS = [
+  ['Show Aircraft Panel', 'general.panels.showAircraftPanel'],
+  ['Aircraft Panel Dock Side', 'general.panels.aircraftPanelDockSide'],
+  ['Dock Runway Panel', 'general.panels.dockRunwayPanel'],
+  ['Repair Settings Migration', 'general.backup.repairMigration'],
+  ['API Token', 'connections.cesium.token'],
+  ['Aircraft Data Source', 'connections.traffic.source'],
+  ['Query Radius', 'connections.realtraffic.radius'],
+  ['YAAT Local server URL', 'connections.vnas.yaatLocalUrl'],
+  ['Start server automatically on app launch', 'connections.server.autoStart'],
+  ['Minimize to tray when closing (while server is running)', 'connections.server.minimizeToTray'],
+  ['Visibility Range', 'labels.traffic.visibilityRange'],
+  ['Show Ground Traffic', 'labels.traffic.showGround'],
+  ['Show Airborne Traffic', 'labels.traffic.showAirborne'],
+  ['Aircraft Data Radius', 'labels.traffic.dataRadius'],
+  ['Datablock Mode', 'labels.datablocks.mode'],
+  ['Default Datablock Direction', 'labels.datablocks.defaultDirection'],
+  ['Auto-rearrange to Avoid Overlaps', 'labels.datablocks.avoidOverlaps'],
+  ['Hide Labels Behind Buildings', 'labels.datablocks.hideOccluded'],
+  ['Ground Traffic Labels', 'labels.datablocks.groundLabels'],
+  ['Minimum Speed for Labels', 'labels.datablocks.groundMinSpeed'],
+  ['Inset Datablock Mode', 'labels.insets.mode'],
+  ['Inset Ground Labels', 'labels.insets.groundLabels'],
+  ['Edge Visibility Margin', 'labels.insets.edgeMargin'],
+  ['Emulate Aircraft Pitch/Roll', 'models.rendering.orientationEmulation'],
+  ['Orientation Intensity', 'models.rendering.orientationIntensity'],
+  ['MSAA Samples', 'scene.quality.msaa'],
+  ['Ambient Occlusion (HBAO)', 'scene.quality.ambientOcclusion'],
+  ['FXAA (Fast Approximate Anti-Aliasing)', 'scene.quality.fxaa'],
+  ['HDR (High Dynamic Range)', 'scene.quality.hdr'],
+  ['Building Quality', 'scene.buildings.quality'],
+  ['Flatten Airport Runways', 'scene.terrain.flatten'],
+  ['Globe Lighting', 'scene.light.globe'],
+  ['Ground Atmosphere', 'scene.light.groundAtmosphere'],
+  ['Show Moon', 'scene.light.moon'],
+  ['Enable Shadows', 'scene.shadows.show'],
+  ['Shadow Map Size', 'scene.shadows.mapSize'],
+  ['Shadow Max Distance', 'scene.shadows.maxDistance'],
+  ['Shadow Fading', 'scene.shadows.fading'],
+  ['Normal Offset', 'scene.shadows.normalOffset'],
+  ['Enable Weather Effects', 'weather.report.enableWeatherEffects'],
+  ['Interpolate Weather from Nearby Stations', 'weather.report.enableInterpolation'],
+  ['Show Cloud Layers', 'weather.clouds.showClouds'],
+  ['Cesium Fog (Distance Fade)', 'weather.fog.cesiumFog'],
+  ['Babylon Fog (Visual Atmosphere)', 'weather.fog.babylonFog'],
+  ['Visibility Scale', 'weather.fog.visibilityScale'],
+  ['Show Precipitation (Rain/Snow)', 'weather.precipitation.show'],
+  ['Droplets on the glass', 'weather.precipitation.glassDroplets'],
+  ['Precipitation Intensity', 'weather.precipitation.intensity'],
+  ['Show Lightning (Thunderstorms)', 'weather.precipitation.lightning'],
+  ['Camera Lag (Cinematic)', 'camera.camera.lag'],
+  ['Tile Cache', 'storage.storage.tileCache'],
+  ['Replay Buffer Duration', 'storage.replay.bufferDuration'],
+  ['Enable Interpolation Debug Logs', 'developer.debugging.interpolationLogs'],
+  ['Enable Debug Coordinate Overlay', 'developer.debugging.coordinateOverlay'],
+  ['Import Diagnostic', 'developer.debugging.importDiagnostic'],
+] as const
+
 describe('searching the settings', () => {
+  it.each(OLD_LABELS)('still finds %s, now under another label', (label, id) => {
+    expect(find(label)).toContain(id)
+  })
+
   it('finds a word of the label, in the singular or the plural', () => {
     expect(find('shadow')).toEqual(expect.arrayContaining(['scene.shadows.show', 'scene.shadows.soft']))
     expect(find('shadows')).toEqual(find('shadow'))

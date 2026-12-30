@@ -27,8 +27,8 @@ describe('the keyboard shortcuts panel', () => {
 
   it('has its label, button and hint', () => {
     const markup = renderToStaticMarkup(createElement(KeyboardShortcutsPanel))
-    expect(markup).toContain('<span class="drawer-label">Keyboard Shortcuts</span>')
-    expect(markup).toMatch(/<button[^>]*>.*Show Keyboard Shortcuts<\/button>/)
+    expect(markup).toContain('<span class="drawer-label">Keyboard shortcuts</span>')
+    expect(markup).toMatch(/<button[^>]*>.*Show keyboard shortcuts<\/button>/)
     expect(markup).toContain('All keys and mouse controls on one sheet.')
   })
 

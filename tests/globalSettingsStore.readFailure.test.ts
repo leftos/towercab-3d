@@ -282,14 +282,14 @@ describe('a settings read that fails', () => {
     expect(started).toBe(true)
   })
 
-  it('recovers nothing and keeps the migration keys while the settings are unread', async () => {
+  it('recovers nothing, says so and keeps the migration keys while the settings are unread', async () => {
     const keys = Object.fromEntries(MIGRATION_KEYS.map((key) => [key, 'true']))
     useStorage({ ...keys, 'settings-store': LEGACY_SETTINGS })
     const { repairSettingsMigration } = await loadStore()
 
     const result = await repairSettingsMigration()
 
-    expect(result).toEqual({ recovered: [], errors: [] })
+    expect(result).toEqual({ recovered: [], errors: [expect.stringMatching(/./)] })
     expect(api.write).not.toHaveBeenCalled()
     expect(MIGRATION_KEYS.map((key) => localStorage.getItem(key))).toEqual(['true', 'true', 'true'])
   })

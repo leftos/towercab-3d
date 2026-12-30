@@ -6,6 +6,7 @@ import {
   ImportExportPanel,
   ImportExportPanelView,
   type ImportExportPanelViewProps,
+  SETTINGS_IMPORTED_TEXT,
 } from '@/components/UI/settings/panels/ImportExportPanel'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 
@@ -25,10 +26,6 @@ function elementsOf(root: ReactNode): ReactElement<ElementProps>[] {
   return [element, ...elementsOf(element.props.children)]
 }
 
-const SUCCESS = 'Settings imported successfully!'
-const ELECTRON_ERROR =
-  'Could not find Electron settings to migrate. Make sure you have run the Electron version of TowerCab on this computer.'
-
 const view = (message: ImportExportPanelViewProps['message'], openers = { onExport: vi.fn(), onImport: vi.fn() }) =>
   createElement(ImportExportPanelView, { message, ...openers })
 
@@ -40,24 +37,24 @@ describe('the import / export settings panel', () => {
 
   it('offers export and import, with an empty status line', () => {
     const markup = renderToStaticMarkup(view(null))
-    expect(markup).toContain('Import / Export Settings')
+    expect(markup).toContain('Import / export settings')
     expect(markup).toContain('Save your settings to a file, or bring them in from one.')
-    expect(markup).toContain('Export Settings')
-    expect(markup).toContain('Import Settings')
+    expect(markup).toContain('Export settings')
+    expect(markup).toContain('Import settings')
     expect(markup).toMatch(/role="status"[^>]*><\/p>|<p[^>]*role="status"[^>]*><\/p>/)
-    expect(markup).not.toContain(SUCCESS)
+    expect(markup).not.toContain(SETTINGS_IMPORTED_TEXT)
   })
 
   it('shows an import result as a status message', () => {
-    const markup = renderToStaticMarkup(view({ kind: 'success', text: SUCCESS }))
+    const markup = renderToStaticMarkup(view({ kind: 'success', text: SETTINGS_IMPORTED_TEXT }))
     expect(markup).toContain('role="status"')
-    expect(markup).toContain(SUCCESS)
+    expect(markup).toContain(SETTINGS_IMPORTED_TEXT)
     expect(markup).toContain('drawer-ok')
   })
 
   it('shows a failed electron migration as an error status message', () => {
-    const markup = renderToStaticMarkup(view({ kind: 'error', text: ELECTRON_ERROR }))
-    expect(markup).toContain(ELECTRON_ERROR)
+    const markup = renderToStaticMarkup(view({ kind: 'error', text: 'no settings found' }))
+    expect(markup).toContain('no settings found')
     expect(markup).toContain('drawer-error')
   })
 
@@ -72,19 +69,21 @@ describe('the import / export settings panel', () => {
 
   it('draws the panel for the store, with nothing to report yet', () => {
     const markup = renderToStaticMarkup(createElement(ImportExportPanel))
-    expect(markup).toContain('Export Settings')
-    expect(markup).toContain('Import Settings')
+    expect(markup).toContain('Export settings')
+    expect(markup).toContain('Import settings')
     expect(markup).toContain('role="status"')
   })
 })
 
 describe('the Electron migration message', () => {
   it('reports success when settings were found', () => {
-    expect(electronMigrationMessage(true)).toEqual({ kind: 'success', text: SUCCESS })
+    expect(electronMigrationMessage(true)).toEqual({ kind: 'success', text: SETTINGS_IMPORTED_TEXT })
   })
 
   it('reports an error when no settings were found', () => {
-    expect(electronMigrationMessage(false)).toEqual({ kind: 'error', text: ELECTRON_ERROR })
+    const { kind, text } = electronMigrationMessage(false)
+    expect(kind).toBe('error')
+    expect(text).toContain('Electron')
   })
 })
 
@@ -95,7 +94,7 @@ describe('the import / export settings panel with its store', () => {
 
   it('shows on the desktop', () => {
     const markup = renderToStaticMarkup(createElement(ImportExportPanel))
-    expect(markup).toContain('Export Settings')
-    expect(markup).toContain('Import Settings')
+    expect(markup).toContain('Export settings')
+    expect(markup).toContain('Import settings')
   })
 })

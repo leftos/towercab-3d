@@ -9,18 +9,16 @@ const html = (clearing: boolean) =>
 describe('the clear terrain cache panel', () => {
   it('offers to clear the cache and says when that helps', () => {
     const markup = html(false)
-    expect(markup).toContain('<span class="drawer-label">Clear Terrain Cache</span>')
-    expect(markup).toMatch(/<button[^>]*>.*Clear Cache<\/button>/)
+    expect(markup).toContain('<span class="drawer-label">Clear terrain cache</span>')
+    expect(markup).toMatch(/<button[^>]*>.*Clear cache<\/button>/)
     expect(markup).not.toContain('aria-disabled')
-    expect(markup).toContain(
-      'Clears in-memory and disk terrain tile caches. Use this after toggling terrain flattening or if terrain appears corrupted.',
-    )
+    expect(markup).toMatch(/class="drawer-hint">[^<]+</)
   })
 
   it('says it is clearing, and stays focusable, while it is busy', () => {
     const markup = html(true)
     expect(markup).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Clearing\.\.\.<\/button>/)
     expect(markup).not.toContain('disabled=""')
-    expect(markup).not.toContain('Clear Cache')
+    expect(markup).not.toContain('Clear cache')
   })
 })

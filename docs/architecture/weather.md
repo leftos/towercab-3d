@@ -65,7 +65,7 @@ The shadow side turns to the fog's colour of the hour under heavy cover, without
 
 A weather step eases the tint and cover with the density and height over `WEATHER_STAGE_FOG_EASE_MS` (`nextFogEase`, `easedFog`); tint and cover apply at once while no density is shown, and switching the clouds applies the cover at once.
 
-`lightLevel` (`utils/naturalLight.ts`) is the one measure of daylight; `weatherLevel` makes of it the level that rain, snow, wet ground and lightning flashes go by, 1 by day under any cover. Under cover, clouds and fog get darker from dusk on and by day look as under a clear sky. With Globe Lighting off all of it is drawn as by day.
+`lightLevel` (`utils/naturalLight.ts`) is the one measure of daylight; `weatherLevel` makes of it the level that rain, snow, wet ground and lightning flashes go by, 1 by day under any cover. Under cover, clouds and fog get darker from dusk on and by day look as under a clear sky. With Day and night light off all of it is drawn as by day.
 
 Rain wets the ground; snow and ice pellets do not. `nextGroundWetness` (utils/groundWetness.ts) ramps the wetness by real elapsed time, a minimised window's included, towards what the rain rate keeps up (`WETTING_S`, `DRYING_S`); the first weather of a place applies at once.
 
@@ -199,7 +199,7 @@ useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView, cloudCo
 - The shader discards drops behind the scene depth, and, while the camera is inside the dry cylinder, drops inside it (`placeCab`); the cylinder stands round the middle of the scenery's cab (`cabMiddle` in utils/cabBounds.ts, fed each frame by useSceneryModels), and round the tower viewpoint without a cab or when that middle is too far off to be the room's; lightning lights them (lightningStrength)
 - Counts follow the METAR intensity as a rain rate (RAIN_RATE_MM_H) times the precipitationIntensity setting, cut to MAX_DROPS and then scaled by the `precipitationShare` of the `weather.stageQuality` preset, so each preset draws the same share of High's drops and flakes; an inset then draws all, half or a quarter of those by its area share (`insetDropShare`, the same area steps as `insetStageQuality`); they build up over DROP_BUILD_UP_S and thin out over DROP_THIN_OUT_S
 - Uses private Cesium renderer classes and fields: a missing one, or a shader error, draws no drops and logs once; one that only the glass needs, or a failure of the glass, stops the droplets alone
-- Droplets on the glass (hooks/weather/cabGlass.ts, shader in cabGlass.glsl.ts): a third overlay command, pushed after the drops, copies the finished canvas as it runs and draws the copy refracted through beads and running streaks, so they bend the rain too
+- Raindrops on the cab windows (hooks/weather/cabGlass.ts, shader in cabGlass.glsl.ts): a third overlay command, pushed after the drops, copies the finished canvas as it runs and draws the copy refracted through beads and running streaks, so they bend the rain too
 
   Main view only. Drawn only while `placeCab` puts the camera in the cab, fading out in steep views; rain, drizzle and hail wet the glass over 8 s and it dries over 30 s. Another airport starts with dry glass, until newer weather is written or the debug panel overrides it. Off at Low quality or with `weather.showGlassDroplets` off
 

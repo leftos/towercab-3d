@@ -3,8 +3,8 @@ import { WeatherSourcesPanel } from '@/components/UI/settings/panels/WeatherSour
 import { deviceSetting } from '@/components/UI/settings/registry/defineSetting'
 import type { AllSettings, SettingDependency, SettingSection } from '@/components/UI/settings/registry/types'
 
-const NEEDS_BABYLON_FOG = 'Needs Babylon Fog'
-const NEEDS_PRECIPITATION = 'Needs Show Precipitation'
+const NEEDS_BABYLON_FOG = 'Needs Visible fog'
+const NEEDS_PRECIPITATION = 'Needs Rain and snow'
 
 const weatherEffects: SettingDependency = {
   met: ({ device }) => device.weather.showWeatherEffects,
@@ -27,14 +27,14 @@ const needsPrecipitation = withWeatherEffects(({ device }) => device.weather.sho
 
 export const WEATHER_SECTIONS: readonly SettingSection[] = [
   {
-    title: 'Weather from the airport report',
+    title: 'Airport weather',
     items: [
       deviceSetting({
         id: 'weather.report.enableWeatherEffects',
         fileKeys: ['weather.showWeatherEffects'],
-        label: 'Enable Weather Effects',
-        hint: 'Fetches real weather data for the current airport.',
-        keywords: ['metar'],
+        label: 'Weather effects',
+        hint: "Draws the clouds, fog, rain, snow and lightning in the current airport's METAR.",
+        keywords: ['metar', 'enable', 'report'],
         get: (settings) => settings.weather.showWeatherEffects,
         set: (store, showWeatherEffects) => store.updateWeatherSettings({ showWeatherEffects }),
         control: { kind: 'toggle' },
@@ -42,8 +42,9 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'weather.report.enableInterpolation',
         fileKeys: ['weather.enableWeatherInterpolation'],
-        label: 'Interpolate Weather from Nearby Stations',
-        hint: 'Blend weather from the 3 nearest METAR stations based on camera position.',
+        label: 'Blend nearby stations',
+        hint: 'Mixes the METARs of the 3 stations nearest to the camera.',
+        keywords: ['interpolate from', 'interpolation', 'report'],
         dependsOn: weatherEffects,
         get: (settings) => settings.weather.enableWeatherInterpolation,
         set: (store, enableWeatherInterpolation) => store.updateWeatherSettings({ enableWeatherInterpolation }),
@@ -52,7 +53,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       {
         kind: 'panel',
         id: 'weather.report.sources',
-        label: 'Weather Sources',
+        label: 'Weather sources',
         keywords: ['stations', 'metar', 'interpolation'],
         unlabelled: true,
         Component: WeatherSourcesPanel,
@@ -60,9 +61,11 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'weather.report.stageQuality',
         fileKeys: ['weather.stageQuality'],
-        label: 'Weather Quality',
-        hint: 'Cloud, fog, rain and snow detail. Lower draws clouds nearer and coarser and fewer drops and flakes for a faster frame; smaller insets use a lower quality. Low also leaves the ground dry in rain.',
-        keywords: ['performance', 'slow'],
+        label: 'Weather quality',
+        hint:
+          'Lower is faster: coarser clouds that end nearer, less fog detail, fewer drops and flakes. Low also leaves ' +
+          'the ground dry in rain. Smaller insets use a lower quality.',
+        keywords: ['performance', 'slow', 'report'],
         dependsOn: weatherEffects,
         get: (settings) => settings.weather.stageQuality,
         set: (store, stageQuality) => store.updateWeatherSettings({ stageQuality }),
@@ -83,8 +86,8 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'weather.clouds.showClouds',
         fileKeys: ['weather.showClouds'],
-        label: 'Show Cloud Layers',
-        keywords: ['sky'],
+        label: 'Cloud layers',
+        keywords: ['sky', 'show'],
         dependsOn: weatherEffects,
         get: (settings) => settings.weather.showClouds,
         set: (store, showClouds) => store.updateWeatherSettings({ showClouds }),
@@ -98,9 +101,9 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'weather.fog.cesiumFog',
         fileKeys: ['weather.showCesiumFog'],
-        label: 'Cesium Fog (Distance Fade)',
-        hint: 'Reduces terrain/imagery draw distance based on visibility.',
-        keywords: ['haze', 'mist'],
+        label: 'Far ground fade',
+        hint: 'With Visible fog on, only lowers the detail of far ground. With it off, fades far ground by the METAR visibility.',
+        keywords: ['haze', 'mist', 'cesium', 'distance', 'terrain', 'imagery'],
         dependsOn: weatherEffects,
         get: (settings) => settings.weather.showCesiumFog,
         set: (store, showCesiumFog) => store.updateWeatherSettings({ showCesiumFog }),
@@ -109,9 +112,9 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'weather.fog.babylonFog',
         fileKeys: ['weather.showBabylonFog'],
-        label: 'Babylon Fog (Visual Atmosphere)',
-        hint: 'Draws visible fog over aircraft, buildings and terrain, and hides the labels of aircraft lost in it.',
-        keywords: ['haze', 'mist'],
+        label: 'Visible fog',
+        hint: 'Draws fog over aircraft, buildings and terrain, and hides the datablocks of aircraft lost in it.',
+        keywords: ['haze', 'mist', 'babylon', 'visual atmosphere', 'label'],
         dependsOn: weatherEffects,
         get: (settings) => settings.weather.showBabylonFog,
         set: (store, showBabylonFog) => store.updateWeatherSettings({ showBabylonFog }),
@@ -120,9 +123,9 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'weather.fog.intensity',
         fileKeys: ['weather.fogIntensity'],
-        label: 'Fog Intensity',
-        hint: 'How opaque the fog dome appears. Lower = clearer.',
-        keywords: ['haze', 'mist', 'foggy'],
+        label: 'Fog intensity',
+        hint: 'How thick the fog looks. Lower is clearer.',
+        keywords: ['haze', 'mist', 'foggy', 'opaque', 'dome'],
         dependsOn: needsBabylonFog,
         get: (settings) => settings.weather.fogIntensity,
         set: (store, fogIntensity) => store.updateWeatherSettings({ fogIntensity }),
@@ -131,9 +134,9 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'weather.fog.visibilityScale',
         fileKeys: ['weather.visibilityScale'],
-        label: 'Visibility Scale',
-        hint: 'Multiplier for fog distance. 2.0 = see twice as far as METAR visibility.',
-        keywords: ['haze', 'mist', 'fog', 'far'],
+        label: 'Fog distance',
+        hint: 'How far you see in fog. At 2.0x it is twice the METAR visibility.',
+        keywords: ['haze', 'mist', 'fog', 'far', 'scale'],
         dependsOn: needsBabylonFog,
         get: (settings) => settings.weather.visibilityScale,
         set: (store, visibilityScale) => store.updateWeatherSettings({ visibilityScale }),
@@ -147,7 +150,8 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'weather.precipitation.show',
         fileKeys: ['weather.showPrecipitation'],
-        label: 'Show Precipitation (Rain/Snow)',
+        label: 'Rain and snow',
+        keywords: ['show', 'precipitation'],
         dependsOn: weatherEffects,
         get: (settings) => settings.weather.showPrecipitation,
         set: (store, showPrecipitation) => store.updateWeatherSettings({ showPrecipitation }),
@@ -156,9 +160,9 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'weather.precipitation.glassDroplets',
         fileKeys: ['weather.showGlassDroplets'],
-        label: 'Droplets on the glass',
-        hint: 'Raindrops on the tower cab windows while it rains. Not drawn at Low weather quality.',
-        keywords: ['rain', 'window', 'cab'],
+        label: 'Raindrops on the cab windows',
+        hint: 'Not drawn at Low weather quality.',
+        keywords: ['rain', 'window', 'cab', 'droplets', 'glass'],
         dependsOn: needsPrecipitation,
         get: (settings) => settings.weather.showGlassDroplets,
         set: (store, showGlassDroplets) => store.updateWeatherSettings({ showGlassDroplets }),
@@ -167,9 +171,8 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'weather.precipitation.intensity',
         fileKeys: ['weather.precipitationIntensity'],
-        label: 'Precipitation Intensity',
-        hint: 'Particle density for rain and snow effects.',
-        keywords: ['rain', 'snow'],
+        label: 'Rain and snow density',
+        keywords: ['rain', 'snow', 'precipitation intensity', 'particle'],
         dependsOn: needsPrecipitation,
         get: (settings) => settings.weather.precipitationIntensity,
         set: (store, precipitationIntensity) => store.updateWeatherSettings({ precipitationIntensity }),
@@ -178,8 +181,8 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'weather.precipitation.lightning',
         fileKeys: ['weather.showLightning'],
-        label: 'Show Lightning (Thunderstorms)',
-        keywords: ['flash', 'storm'],
+        label: 'Lightning',
+        keywords: ['flash', 'storm', 'show', 'thunderstorms'],
         dependsOn: weatherEffects,
         get: (settings) => settings.weather.showLightning,
         set: (store, showLightning) => store.updateWeatherSettings({ showLightning }),
@@ -193,7 +196,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       {
         kind: 'panel',
         id: 'weather.currentReport.metar',
-        label: 'METAR Report',
+        label: 'METAR report',
         keywords: ['weather', 'station', 'readout'],
         unlabelled: true,
         Component: MetarPanel,

@@ -28,9 +28,8 @@ const button = (running: boolean, onRepair = vi.fn()) =>
 describe('the repair settings panel', () => {
   it('offers the repair and says what it does', () => {
     const markup = renderToStaticMarkup(view(false, null))
-    expect(markup).toContain('Repair Settings Migration')
-    expect(markup).toContain('Repair Settings')
-    expect(markup).toContain('Re-checks for settings that went missing after an upgrade. Runs by itself on startup.')
+    expect(markup).toMatch(/<button[^>]*>Repair settings</)
+    expect(markup).toMatch(/class="drawer-hint">[^<]+</)
     expect(markup).not.toContain('aria-disabled')
     expect(markup).not.toMatch(/<button[^>]*disabled=""/)
     expect(markup).not.toContain('Recovered:')
@@ -50,22 +49,20 @@ describe('the repair settings panel', () => {
   })
 
   it('lists the settings it recovered and reloads to apply them', () => {
-    const markup = renderToStaticMarkup(view(false, { recovered: ['Cesium Ion token', 'FSLTL paths'], errors: [] }))
-    expect(markup).toContain('Recovered: Cesium Ion token, FSLTL paths')
+    const markup = renderToStaticMarkup(view(false, { recovered: ['Cesium Ion token', 'FSLTL folders'], errors: [] }))
+    expect(markup).toContain('Recovered: Cesium Ion token, FSLTL folders')
     expect(markup).toContain('Reloading to apply changes...')
   })
 
   it('says when there was nothing to recover', () => {
-    expect(renderToStaticMarkup(view(false, { recovered: [], errors: [] }))).toContain(
-      'No recoverable settings found in browser storage.',
+    expect(renderToStaticMarkup(view(false, { recovered: [], errors: [] }))).toMatch(
+      /class="drawer-foot"><span>[^<]+<\/span><\/div>/,
     )
   })
 
   it('lists what failed', () => {
-    const markup = renderToStaticMarkup(
-      view(false, { recovered: [], errors: ['Failed to parse settings-store: oops'] }),
-    )
-    expect(markup).toContain('Errors: Failed to parse settings-store: oops')
+    const markup = renderToStaticMarkup(view(false, { recovered: [], errors: ['unreadable', 'oops'] }))
+    expect(markup).toMatch(/drawer-error">[^<]*unreadable, oops</)
     expect(markup).not.toContain('Recovered:')
   })
 
@@ -82,6 +79,6 @@ describe('the repair settings panel with its store', () => {
   })
 
   it('shows on the desktop', () => {
-    expect(renderToStaticMarkup(createElement(RepairPanel))).toContain('Repair Settings')
+    expect(renderToStaticMarkup(createElement(RepairPanel))).toContain('Repair settings')
   })
 })

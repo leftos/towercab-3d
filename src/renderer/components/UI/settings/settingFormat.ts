@@ -37,7 +37,7 @@ function choiceText({ options }: ChoiceSpec<SettingValue>, value: SettingValue):
 }
 
 function axesText({ invertX, invertY }: AxisInvertSettings): string {
-  return [invertX && 'X', invertY && 'Y'].filter(Boolean).join(' and ') || 'Off'
+  return [invertX && 'left-right', invertY && 'up-down'].filter(Boolean).join(' and ') || 'Off'
 }
 
 /**

@@ -11,35 +11,31 @@ const withDisplay = (display: Partial<GlobalDisplaySettings>): AllSettings => ({
   shared: { ...DEFAULT_GLOBAL_SETTINGS, display: { ...DEFAULT_GLOBAL_SETTINGS.display, ...display } },
 })
 
+const needs = (id: string) => `Needs ${SETTINGS.find((setting) => setting.id === id)?.label}`
+
 const settingById = (id: string) => SETTINGS.find((def) => def.id === id)
 
-describe('the Traffic & Labels page', () => {
+describe('the Traffic & datablocks page', () => {
   it('has its sections and rows in order', () => {
-    expect(LABELS_SECTIONS.map(({ title, items }) => [title, items.map((item) => item.id)])).toEqual([
+    expect(LABELS_SECTIONS.map(({ items }) => items.map((item) => item.id))).toEqual([
       [
-        'Which aircraft are shown',
-        [
-          'labels.traffic.visibilityRange',
-          'labels.traffic.showGround',
-          'labels.traffic.showAirborne',
-          'labels.traffic.maxAircraft',
-          'labels.traffic.dataRadius',
-        ],
+        'labels.traffic.visibilityRange',
+        'labels.traffic.showGround',
+        'labels.traffic.showAirborne',
+        'labels.traffic.maxAircraft',
+        'labels.traffic.dataRadius',
       ],
       [
-        'Datablocks',
-        [
-          'labels.datablocks.mode',
-          'labels.datablocks.fontSize',
-          'labels.datablocks.leaderLength',
-          'labels.datablocks.defaultDirection',
-          'labels.datablocks.avoidOverlaps',
-          'labels.datablocks.hideOccluded',
-          'labels.datablocks.groundLabels',
-          'labels.datablocks.groundMinSpeed',
-        ],
+        'labels.datablocks.mode',
+        'labels.datablocks.fontSize',
+        'labels.datablocks.leaderLength',
+        'labels.datablocks.defaultDirection',
+        'labels.datablocks.avoidOverlaps',
+        'labels.datablocks.hideOccluded',
+        'labels.datablocks.groundLabels',
+        'labels.datablocks.groundMinSpeed',
       ],
-      ['Inset view datablocks', ['labels.insets.mode', 'labels.insets.groundLabels', 'labels.insets.edgeMargin']],
+      ['labels.insets.mode', 'labels.insets.groundLabels', 'labels.insets.edgeMargin'],
     ])
   })
 
@@ -63,10 +59,18 @@ describe('the Traffic & Labels page', () => {
   })
 
   it.each([
-    { showGroundTraffic: false, groundLabelMode: 'moving', reason: 'Needs Show Ground Traffic' },
-    { showGroundTraffic: false, groundLabelMode: 'activeOnly', reason: 'Needs Show Ground Traffic' },
-    { showGroundTraffic: true, groundLabelMode: 'activeOnly', reason: 'Needs Moving Only labels' },
-    { showGroundTraffic: true, groundLabelMode: 'moving', reason: 'Needs Moving Only labels' },
+    { showGroundTraffic: false, groundLabelMode: 'moving', reason: needs('labels.traffic.showGround') },
+    { showGroundTraffic: false, groundLabelMode: 'activeOnly', reason: needs('labels.traffic.showGround') },
+    {
+      showGroundTraffic: true,
+      groundLabelMode: 'activeOnly',
+      reason: `${needs('labels.datablocks.groundLabels')} set to Above the minimum speed`,
+    },
+    {
+      showGroundTraffic: true,
+      groundLabelMode: 'moving',
+      reason: `${needs('labels.datablocks.groundLabels')} set to Above the minimum speed`,
+    },
   ] as const)(
     'tells minimum speed why with ground traffic $showGroundTraffic and labels $groundLabelMode',
     ({ showGroundTraffic, groundLabelMode, reason: expected }) => {

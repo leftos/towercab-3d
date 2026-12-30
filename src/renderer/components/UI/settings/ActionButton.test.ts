@@ -38,6 +38,12 @@ describe('ActionButton', () => {
     expect(renderToStaticMarkup(render(false))).not.toContain('aria-disabled')
   })
 
+  it('shows its title, which tells why it is unavailable', () => {
+    const markup = renderToStaticMarkup(createElement(ActionButton, { unavailable: true, title: 'why' }, 'Go'))
+    expect(markup).toContain('title="why"')
+    expect(renderToStaticMarkup(render(true))).not.toContain('title')
+  })
+
   it('ignores a press while unavailable', () => {
     const onClick = vi.fn()
     button(true, onClick)?.props.onClick?.()

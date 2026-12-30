@@ -1,6 +1,6 @@
 # Remote Sockets
 
-This document covers what travels between the host and remote browsers over WebSockets: observations, vNAS subscriptions, connection status and presence. It is part of [Remote Browser Access Architecture](./remote-access-architecture.md).
+This document covers what travels between the host and remote browsers over WebSockets: observations, vNAS subscriptions, connection status and presence. It is part of [Remote access architecture](./remote-access-architecture.md).
 
 ## Observations Broadcasting
 

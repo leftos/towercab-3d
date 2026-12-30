@@ -25,9 +25,9 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 
 ## Features
 
-### Remote Browser Access
+### Remote access
 - Access TowerCab from any device on your local network (iPad, tablets, other PCs)
-- The desktop app serves it on port 8765 once you start the server in Settings → Connections → Remote Browser Access; only devices on your local network can connect unless you allow others
+- The desktop app serves it on port 8765 once you start the server in Settings → Connections → Remote access; only devices on your local network can connect unless you allow others
 - Unified data streaming: all aircraft data (VATSIM, vNAS, RealTraffic) streamed via WebSocket
 - Automatic vNAS 1Hz updates when host has active CRC session (no configuration needed)
 - All mods, models, and settings served from host PC
@@ -134,7 +134,7 @@ Download the latest build for your platform from [GitHub Releases](https://githu
   ```bash
   xattr -dr com.apple.quarantine "/Applications/TowerCab 3D.app"
   ```
-  MSFS itself doesn't run on macOS, but FSLTL/AIG models copied from a Windows MSFS install can still be converted and used (Settings → Aircraft Models).
+  MSFS itself doesn't run on macOS, but FSLTL/AIG models copied from a Windows MSFS install can still be converted and used (Settings → Aircraft models).
 
 The app checks for updates on startup and notifies you when a new version is available. Continue to [Get a Cesium Ion Token](#2-get-a-cesium-ion-token) below.
 
@@ -154,7 +154,7 @@ pnpm install
 pnpm run dev  # Starts the desktop app
 ```
 
-Start the server in Settings → Connections → Remote Browser Access; it is then reachable at `http://[your-pc-ip]:8765` from other devices on your local network.
+Start the server in Settings → Connections → Remote access; it is then reachable at `http://[your-pc-ip]:8765` from other devices on your local network.
 
 ### 2. Get a Cesium Ion Token
 
@@ -319,130 +319,130 @@ This downloads the latest FAA Excel file and converts it to `src/renderer/public
 
 ## Settings Reference
 
-Settings are a drawer at the right edge of the window, with these categories: General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay, Developer, and About. Mods are on the Mods and Scenery screen.
+Settings are a drawer at the right edge of the window, with these categories: General, Connections, Traffic & datablocks, Aircraft models, Scene, Weather, Camera & input, Storage & replay, Developer, and About. Mods are on the Mods and Scenery screen.
 
 ### General Tab
 | Setting | Description | Range/Options |
 |---------|-------------|---------------|
-| Show Aircraft Panel | Toggle nearby aircraft list | On/Off |
-| Aircraft Panel Dock Side | Screen edge the panel anchors to | Left/Right |
-| Aircraft Panel Position | Return a dragged panel to the top of its dock side | Reset button |
-| Dock Runway Panel | Keep the runway selection panel open after picking a runway | On/Off |
-| Auto-Switch to Nearest Airport | Automatically switch to nearest airport when moving | On/Off |
+| Aircraft panel | Toggle nearby aircraft list | On/Off |
+| Aircraft panel side | Screen edge the panel anchors to | Left/Right |
+| Aircraft panel position | Return a dragged panel to the top of its dock side | Reset button |
+| Pin runway panel | Keep the runway selection panel open after picking a runway | On/Off |
+| Auto-switch to nearest airport | Automatically switch to nearest airport when moving | On/Off |
 | Updates | Check for a newer version | Button (desktop app) |
-| Import / Export Settings | Save settings to a file or load them | Buttons (desktop app) |
-| Repair Settings Migration | Re-check for settings missing after an upgrade | Button (desktop app) |
+| Import / export settings | Save settings to a file or load them | Buttons (desktop app) |
+| Repair settings | Re-check for settings missing after an upgrade | Button (desktop app) |
 
 ### Connections Tab
 | Setting | Description | Range/Options |
 |---------|-------------|---------------|
-| Cesium Ion Token | API key for terrain/imagery (shared across devices) | Required |
-| Imagery Provider | Cesium Ion (Bing Maps) or Google Maps, which needs your own API key | Cesium Ion/Google Maps |
+| Cesium Ion token | API key for terrain/imagery (shared across devices) | Required |
+| Imagery provider | Cesium Ion (Bing Maps) or Google Maps, which needs your own API key | Cesium Ion/Google Maps |
 | Hue, Saturation, Brightness, Contrast | Colors of the current provider's imagery | Sliders |
-| Data Source | Choose VATSIM or RealTraffic | VATSIM/RealTraffic |
-| RealTraffic License Key | Required for RealTraffic data | Optional |
-| Query Radius | Aircraft fetch radius (RealTraffic only) | 10-200 nm |
-| Max Parked Aircraft | Max stationary aircraft (RealTraffic only) | 0-200 |
-| vNAS | Connect for 1Hz updates (desktop app, VATSIM only) | Environment |
-| HTTP Server | Enable remote browser access | Start/Stop, port (default 8765) |
+| Traffic source | Choose VATSIM or RealTraffic | VATSIM/RealTraffic |
+| RealTraffic license key | Required for RealTraffic data | Optional |
+| RealTraffic radius | Aircraft fetch radius (RealTraffic only) | 10-200 nm |
+| Max parked aircraft | Max stationary aircraft (RealTraffic only) | 0-200 |
+| vNAS | Connect for real-time updates (desktop app, VATSIM only) | Environment |
+| Remote server | Enable remote browser access | Start/Stop, port (default 8765) |
 
-### Traffic & Labels Tab
+### Traffic & datablocks Tab
 | Setting | Description | Options |
 |---------|-------------|---------|
-| Visibility Range | How far to show aircraft labels | 5-100 nm |
-| Show Ground Traffic | Display aircraft on ground | On/Off |
-| Show Airborne Traffic | Display flying aircraft | On/Off |
-| Max Aircraft Count | Limit displayed aircraft | 10-1000 |
-| Aircraft Data Radius | Data fetch radius (VATSIM/RealTraffic) | 10-500 nm |
-| Datablock Mode | Label detail level | Full/Airline Codes Only/None |
-| Datablock Font Size | Size of label text | 8-20 px |
-| Leader Line Length | Distance from aircraft to label | 5-50 px |
-| Default Datablock Direction | Default label position (numpad-style) | 1-9 |
-| Auto-Rearrange Datablocks | Prevent label overlaps | On/Off |
-| Ground Traffic Labels | Filter labels for ground aircraft | All/Moving/Active Only/None |
+| Traffic range | How far to show datablocks | 5-100 nm |
+| Ground traffic | Display aircraft on ground | On/Off |
+| Airborne traffic | Display flying aircraft | On/Off |
+| Max aircraft count | Limit displayed aircraft | 10-1000 |
+| Traffic data radius | Data fetch radius (VATSIM/RealTraffic) | 10-500 nm |
+| Datablock content | Datablock detail level | Full/Airline Codes Only/None |
+| Datablock font size | Size of datablock text | 8-20 px |
+| Leader line length | Distance from aircraft to datablock | 5-50 px |
+| Default datablock position | Default datablock position (numpad-style) | 1-9 |
+| Auto-Rearrange Datablocks | Prevent datablock overlaps | On/Off |
+| Ground datablocks | Filter datablocks for ground aircraft | All/Moving/Active Only/None |
 
-### Aircraft Models Tab
+### Aircraft models Tab
 | Setting | Description | Options |
 |---------|-------------|---------|
-| FSLTL Model Brightness | Brightness of imported FSLTL models | 50%-300% |
-| Built-in Model Brightness | Brightness of the built-in (FR24) models | 50%-300% |
-| Built-in Model Tint | Color tint for the built-in models | White/Light Blue/Tan/Yellow/Orange/Gray |
-| Emulate Aircraft Pitch/Roll | Tilt aircraft with climb, descent and turn rate | On/Off |
-| Orientation Intensity | Strength of pitch/roll effects | 25%-150% |
-| Aircraft Outlines | Black outlines on built-in models (high GPU cost) | On/Main Only/Off |
-| Model Sources | MSFS Community folder, and FSLTL and AIG in priority order (desktop app) | Folder, switches, order |
-| VMR Files | Custom model matching rules (desktop app) | Import, order, remove |
-| Texture Quality | Resolution for converted model textures | Full/2K/1K/512 |
-| Cache Size Limit | Max disk space for model cache | 500 MB - 20 GB, Unlimited |
+| FSLTL model brightness | Brightness of imported FSLTL models | 50%-300% |
+| Built-in model brightness | Brightness of the built-in (FR24) models | 50%-300% |
+| Built-in model tint | Color tint for the built-in models | White/Light blue/Tan/Yellow/Orange/Gray |
+| Aircraft pitch and roll | Tilt aircraft with climb, descent and turn rate | On/Off |
+| Pitch and roll strength | Strength of pitch/roll effects | 25%-150% |
+| Aircraft outlines | Black outlines on built-in models (high GPU cost) | On/Main view/Off |
+| Model sources | MSFS Community folder, and FSLTL and AIG in priority order (desktop app) | Folder, switches, order |
+| VMR files | Custom model matching rules (desktop app) | Import, order, remove |
+| Texture quality | Resolution for converted model textures | Full/2K/1K/512 |
+| Cache size limit | Max disk space for model cache | 500 MB - 20 GB, Unlimited |
 | Skip generic VMR matches | Ignore rules that map to generic white models | On/Off |
-| Model Cache | Cache folder, usage and clearing (desktop app) | Folder, button |
+| Model cache | Cache folder, usage and clearing (desktop app) | Folder, button |
 
 ### Scene Tab
 | Setting | Description | Options |
 |---------|-------------|---------|
-| Graphics Quality | Set the graphics settings all at once | Low/Medium/High/Ultra/Custom |
-| Graphics Backend | GPU API of the desktop app; needs a restart, read-only in a remote browser | Direct3D 11/Auto/OpenGL/Vulkan/Direct3D 9 |
-| Max Framerate | Limit rendering framerate | 30/60/120/144/Unlimited |
-| MSAA Samples | Anti-aliasing quality | 1x/2x/4x/8x |
-| Terrain Quality | Level of terrain detail | Low to Ultra (5 levels) |
-| Flatten Airport Runways | Flatten runways/taxiways for smooth ground movement | On/Off |
-| Runway Edge Blend Distance | Transition zone between flat and natural terrain | 25-100 m |
-| 3D Buildings | OpenStreetMap buildings and airport scenery; Tower cab only draws just the scenery's tower and tower cab | All/Tower cab only/Off |
-| Buildings in Insets | Draws the buildings in inset windows too; needs 3D Buildings set to All | On/Off |
-| Tower Cab From Outside | Shows the inside of the scenery's tower cab through its windows from outside; needs 3D Buildings set to All or Tower cab only | On/Off |
-| Building Quality | LOD for 3D buildings | Low/Medium/High |
-| Building Detail | With 3D Buildings at All: Reduced draws distant walls without windows in daylight; nights look the same | Full/Reduced |
-| Time of Day | Real-time or fixed local hour | Real/0-24h |
-| Enable Shadows | Aircraft and buildings cast shadows on the ground | On/Off |
-| Building Shadows | Buildings cast shadows on the ground; when off, only aircraft do | On/Off |
+| Graphics quality | Set the graphics settings all at once | Low/Medium/High/Ultra/Custom |
+| Graphics backend | GPU API of the desktop app; needs a restart, read-only in a remote browser | Direct3D 11/Auto/OpenGL/Vulkan/Direct3D 9 |
+| Max framerate | Limit rendering framerate | 30/60/120/144/Unlimited |
+| Edge smoothing (MSAA) | Anti-aliasing quality | 1x/2x/4x/8x |
+| Terrain quality | Level of terrain detail | Low to Ultra (5 levels) |
+| Flattened airport runways | Flatten runways/taxiways for smooth ground movement | On/Off |
+| Runway edge blend distance | Transition zone between flat and natural terrain | 25-100 m |
+| 3D buildings | OpenStreetMap buildings and airport scenery; Tower cab only draws just the scenery's tower and tower cab | All/Tower cab only/Off |
+| Buildings in insets | Draws the buildings in inset windows too; needs 3D buildings set to All | On/Off |
+| Tower cab from outside | Shows the inside of the scenery's tower cab through its windows from outside; needs 3D buildings set to All or Tower cab only | On/Off |
+| Building distance | LOD for 3D buildings | Low/Medium/High |
+| Building detail | With 3D buildings at All: Reduced draws distant walls without windows in daylight; nights look the same | Full/Reduced |
+| Time of day | Real-time or fixed local hour | Real/0-24h |
+| Shadows | Aircraft and buildings cast shadows on the ground | On/Off |
+| Building shadows | Buildings cast shadows on the ground; when off, only aircraft do | On/Off |
 
 ### Weather Tab
 | Setting | Description | Options |
 |---------|-------------|---------|
-| Enable Weather Effects | Real weather for the current airport | On/Off |
-| Interpolate Weather from Nearby Stations | Blend the nearest METAR stations by camera position | On/Off |
-| Weather Quality | Cloud, fog, rain and snow detail | Low/Medium/High |
-| Show Cloud Layers | Cloud layers at METAR ceilings | On/Off |
-| Cesium Fog (Distance Fade) | Reduce terrain draw distance with visibility | On/Off |
-| Babylon Fog (Visual Atmosphere) | Visible fog over the scene | On/Off |
-| Fog Intensity | Fog opacity multiplier | 0.5x-2x |
-| Visibility Scale | Fog distance multiplier | 0.5x-2x |
-| Show Precipitation (Rain/Snow) | Rain and snow from the METAR | On/Off |
-| Droplets on the glass | Raindrops on the tower cab windows while it rains | On/Off |
-| Precipitation Intensity | Multiplier for the number of drops and flakes | 0.5x-2x |
-| Show Lightning (Thunderstorms) | Lightning flashes during storms | On/Off |
+| Weather effects | Real weather for the current airport | On/Off |
+| Blend nearby stations | Blend the nearest METAR stations by camera position | On/Off |
+| Weather quality | Cloud, fog, rain and snow detail | Low/Medium/High |
+| Cloud layers | Cloud layers at METAR ceilings | On/Off |
+| Far ground fade | Reduce terrain draw distance with visibility | On/Off |
+| Visible fog | Visible fog over the scene | On/Off |
+| Fog intensity | Fog opacity multiplier | 0.5x-2x |
+| Fog distance | Fog distance multiplier | 0.5x-2x |
+| Rain and snow | Rain and snow from the METAR | On/Off |
+| Raindrops on the cab windows | Raindrops on the tower cab windows while it rains | On/Off |
+| Rain and snow density | Multiplier for the number of drops and flakes | 0.5x-2x |
+| Lightning | Lightning flashes during storms | On/Off |
 
-### Camera & Input Tab
+### Camera & input Tab
 | Setting | Description | Options |
 |---------|-------------|---------|
-| Mouse Sensitivity | Right-click drag rotation speed | 0.1-2 |
-| Joystick Sensitivity | Virtual joystick movement speed (touch devices) | 1-10 |
-| Camera Lag (Cinematic) | How slowly the orbit camera follows heading and altitude changes | 0-100% |
-| Invert axes: Mouse, Touch, Arrow keys (each also for orbit mode) | Flip that input's rotation | Invert X, Invert Y |
-| Invert Wheel Zoom | Flip scroll-wheel zoom direction | On/Off |
-| Show Keyboard Shortcuts | Open the sheet of all keys and mouse controls | Button |
+| Mouse sensitivity | Right-click drag rotation speed | 0.1-2 |
+| Joystick sensitivity | Virtual joystick movement speed (touch devices) | 1-10 |
+| Orbit camera lag | How slowly the orbit camera follows heading and altitude changes | 0-100% |
+| Invert axes: Mouse, Touch, Arrow keys (each also for orbit mode) | Flip that input's rotation | Left-right, Up-down |
+| Invert wheel zoom | Flip scroll-wheel zoom direction | On/Off |
+| Show keyboard shortcuts | Open the sheet of all keys and mouse controls | Button |
 
-### Storage & Replay Tab
+### Storage & replay Tab
 | Setting | Description | Options |
 |---------|-------------|---------|
-| Tile Cache (main view) | Terrain tiles cached in memory | 50-5000 tiles |
-| Tile Cache (insets) | Terrain tiles cached per inset | Match Main/50/200 tiles |
-| Clear Terrain Cache | Empty the terrain caches in memory and on disk | Button |
-| Replay Buffer Duration | How far back replay can go | 1-60 min |
-| Replay File | Export or import a recording; clear imported data | Buttons |
+| Map tiles in memory (main view) | Terrain tiles cached in memory | 50-5000 tiles |
+| Map tiles in memory (insets) | Terrain tiles cached per inset | Same as main view/50/200 tiles |
+| Clear terrain cache | Empty the terrain caches in memory and on disk | Button |
+| Replay length | How far back replay can go | 1-60 min |
+| Replay file | Export or import a recording; close an imported replay | Buttons |
 
 ### Developer Tab
 | Setting | Description | Options |
 |---------|-------------|---------|
-| Enable Interpolation Debug Logs | Log aircraft position calculations | On/Off |
-| Enable Debug Coordinate Overlay | Show camera coordinates on screen | On/Off |
-| Import Diagnostic | Load a diagnostic file of raw timeline data | `.tc3d-diag` file |
+| Interpolation logs | Log aircraft position calculations | On/Off |
+| Coordinate overlay | Show camera coordinates on screen | On/Off |
+| Import diagnostic file | Load a diagnostic file of raw timeline data | `.tc3d-diag` file |
 
 ## Performance Tips
 
 - Lower terrain quality for smoother performance on older hardware
 - Disable 3D buildings if experiencing frame drops
-- Reduce label visibility distance to show fewer labels
+- Reduce Traffic range to show fewer datablocks
 - The application uses Service Worker caching for tile persistence
 
 ## Troubleshooting

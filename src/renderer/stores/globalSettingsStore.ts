@@ -1265,7 +1265,7 @@ export async function repairSettingsMigration(): Promise<{
   // The empty token and paths of a store that has read nothing are not lost settings
   if (!useGlobalSettingsStore.getState().initialized) {
     console.warn('[RepairSettings] Not repaired: the settings have not been read yet')
-    return { recovered, errors }
+    return { recovered, errors: ['the settings are not loaded yet; try again in a moment'] }
   }
 
   console.log('[RepairSettings] Starting settings repair...')
@@ -1297,11 +1297,11 @@ export async function repairSettingsMigration(): Promise<{
 
           // Recover FSLTL settings (only if current paths are empty)
           if (state.fsltl && (await recoverFsltlPaths(state.fsltl))) {
-            recovered.push('FSLTL paths')
+            recovered.push('FSLTL folders')
           }
         }
       } catch (e) {
-        errors.push(`Failed to parse settings-store: ${e}`)
+        errors.push(`the settings saved in this app could not be read (${e})`)
       }
     }
 
@@ -1313,12 +1313,10 @@ export async function repairSettingsMigration(): Promise<{
         const state = parsed?.state
 
         if (state?.airportViewportConfigs && Object.keys(state.airportViewportConfigs).length > 0) {
-          recovered.push(
-            `Viewport configs for ${Object.keys(state.airportViewportConfigs).length} airports (pending sync)`,
-          )
+          recovered.push(`camera views (airports: ${Object.keys(state.airportViewportConfigs).length})`)
         }
       } catch (e) {
-        errors.push(`Failed to parse viewport-store: ${e}`)
+        errors.push(`the camera views saved in this app could not be read (${e})`)
       }
     }
 
@@ -1332,7 +1330,7 @@ export async function repairSettingsMigration(): Promise<{
       console.error('[RepairSettings] Errors:', errors)
     }
   } catch (e) {
-    errors.push(`Repair failed: ${e}`)
+    errors.push(`the repair stopped (${e})`)
     console.error('[RepairSettings] Failed:', e)
   }
 

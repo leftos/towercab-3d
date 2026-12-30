@@ -609,11 +609,13 @@ describe('rule 5: where a setting may be changed', () => {
 })
 
 describe('rule 6: a setting whose dependsOn is not met', () => {
+  const labelOf = (id: string) => SETTINGS.find((def) => def.id === id)?.label
+
   it('can still be set, and its entry says why it has no effect', async () => {
     useSettingsStore.getState().updateGraphicsSettings({ enableShadows: false })
     const entry = await open().set('scene.shadows.darkness', 0.7)
     expect(entry.value).toBe(0.7)
-    expect(entry.blockedReason).toBe('Needs Enable Shadows')
+    expect(entry.blockedReason).toBe(`Needs ${labelOf('scene.shadows.show')}`)
   })
 
   it('carries the shared reason the row shows, fixed or from its function', async () => {
@@ -621,10 +623,10 @@ describe('rule 6: a setting whose dependsOn is not met', () => {
     await useGlobalSettingsStore.getState().updateDisplay({ showGroundTraffic: false })
     const blocked = await api.set('labels.datablocks.groundLabels', 'moving')
     expect(blocked.value).toBe('moving')
-    expect(blocked.blockedReason).toBe('Needs Show Ground Traffic')
+    expect(blocked.blockedReason).toBe(`Needs ${labelOf('labels.traffic.showGround')}`)
     await useGlobalSettingsStore.getState().updateDisplay({ showGroundTraffic: true, groundLabelMode: 'all' })
     const moving = await api.set('labels.datablocks.groundMinSpeed', 5)
-    expect(moving.blockedReason).toBe('Needs Moving Only labels')
+    expect(moving.blockedReason).toContain(`Needs ${labelOf('labels.datablocks.groundLabels')} `)
   })
 })
 

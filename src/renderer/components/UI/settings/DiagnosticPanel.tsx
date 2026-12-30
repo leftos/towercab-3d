@@ -12,7 +12,7 @@ import '@/components/UI/settings/SettingsDrawer.css'
 export const DIAGNOSTIC_FILE_TEXTS: ReplayFileTexts = {
   panel: 'diagnostic',
   name: 'diagnostic file',
-  refused: 'Invalid diagnostic file format. Check console for details.',
+  refused: 'This is not a diagnostic file. Choose a .tc3d-diag file exported by TowerCab 3D.',
 }
 
 interface DiagnosticPanelViewProps {
@@ -36,7 +36,7 @@ export function DiagnosticPanelView(props: DiagnosticPanelViewProps) {
   }
   return (
     <div className="drawer-row">
-      <span className="drawer-label">Import Diagnostic</span>
+      <span className="drawer-label">Import diagnostic file</span>
       <div className="drawer-control">
         <button
           ref={importButtonRef}
@@ -45,7 +45,7 @@ export function DiagnosticPanelView(props: DiagnosticPanelViewProps) {
           onClick={() => fileInputRef.current?.click()}
         >
           <Upload size={15} aria-hidden="true" />
-          Import Diagnostic
+          Import diagnostic file
         </button>
         <input ref={fileInputRef} type="file" accept={`.${DIAGNOSTIC_FILE_EXTENSION}`} onChange={onFileChange} hidden />
       </div>
@@ -55,9 +55,9 @@ export function DiagnosticPanelView(props: DiagnosticPanelViewProps) {
       </p>
       {viewing && (
         <div className="drawer-foot">
-          <span className="drawer-notice">{`Viewing diagnostic data${airportIcao ? ` (${airportIcao})` : ''}`}</span>
+          <span className="drawer-notice">{`Viewing a diagnostic file${airportIcao ? ` (${airportIcao})` : ''}`}</span>
           <button type="button" className="drawer-button" onClick={clear}>
-            Clear Diagnostic Data
+            Close diagnostic file
           </button>
         </div>
       )}

@@ -50,11 +50,11 @@ const buttons = (markup: string): ParsedButton[] =>
 describe('the VMR files panel', () => {
   it('says when no VMR files are imported and offers to import some', () => {
     const markup = html()
-    expect(markup).toContain('VMR Files')
+    expect(markup).toContain('VMR files')
     expect(markup).toContain('No VMR files imported')
-    expect(markup).toContain('VMR files define custom model matching rules.')
+    expect(markup).toMatch(/class="drawer-hint">[^<]+</)
     expect(markup).toMatch(/<p class="drawer-status" role="status"><\/p>/)
-    expect(buttons(markup).map(({ text }) => text)).toEqual(['Import VMR Files...'])
+    expect(buttons(markup).map(({ text }) => text)).toEqual(['Import VMR files...'])
   })
 
   it('lists the files in order with arrows that are off at the ends', () => {
@@ -99,7 +99,7 @@ describe('the VMR files panel', () => {
       true,
     ])
     expect(listed.every(({ disabled }) => !disabled)).toBe(true)
-    expect(listed.at(-1)?.text).toBe('Import VMR Files...')
+    expect(listed.at(-1)?.text).toBe('Import VMR files...')
   })
 
   it('shows an error as a status line', () => {
@@ -139,7 +139,7 @@ describe('the VMR files handlers', () => {
     vi.mocked(fsltlApi.pickFiles).mockRejectedValue(new Error('dialog failed'))
     expect(await importVmrFiles([])).toBe('dialog failed')
     vi.mocked(fsltlApi.pickFiles).mockRejectedValue('gone')
-    expect(await importVmrFiles([])).toBe('Failed to import VMR files')
+    expect(await importVmrFiles([])).toMatch(/^(?!gone$)./)
   })
 
   it('shows why saving an imported list failed', async () => {

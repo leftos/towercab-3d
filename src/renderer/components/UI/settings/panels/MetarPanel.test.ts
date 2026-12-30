@@ -1,7 +1,11 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { MetarPanelView, type MetarPanelViewProps } from '@/components/UI/settings/panels/MetarPanel'
+import {
+  MetarPanelView,
+  type MetarPanelViewProps,
+  WEATHER_EFFECTS_REASON,
+} from '@/components/UI/settings/panels/MetarPanel'
 
 const REPORT: MetarPanelViewProps['report'] = {
   flightCategory: 'VFR',
@@ -18,7 +22,7 @@ const html = (props: Partial<MetarPanelViewProps> = {}) =>
 describe('the METAR panel', () => {
   it('shows the flight category, visibility and cloud layers of the report', () => {
     const markup = html()
-    expect(markup).toContain('<strong>VFR</strong> - Vis 10SM')
+    expect(markup).toMatch(/<strong>VFR<\/strong>[^<]* 10 SM/)
     expect(markup).toContain(' | FEW020 SCT050')
   })
 
@@ -31,12 +35,12 @@ describe('the METAR panel', () => {
   })
 
   it('says there is no data when no report has arrived', () => {
-    expect(html({ report: null })).toContain('No weather data available')
+    expect(html({ report: null })).toMatch(/class="no-data">[^<]+</)
   })
 
   it('says what it needs in place of the report while weather effects are off', () => {
     const markup = html({ effectsOn: false })
-    expect(markup).toContain('Needs Enable Weather Effects')
+    expect(markup).toContain(WEATHER_EFFECTS_REASON)
     expect(markup).not.toContain('VFR')
   })
 })

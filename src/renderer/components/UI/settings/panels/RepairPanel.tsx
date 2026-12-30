@@ -21,14 +21,14 @@ export interface RepairPanelViewProps {
 export function RepairPanelView({ running, result, onRepair }: RepairPanelViewProps) {
   return (
     <div className="drawer-row">
-      <span className="drawer-label">Repair Settings Migration</span>
+      <span className="drawer-label">Repair settings</span>
       <div className="drawer-control">
         <ActionButton unavailable={running} onClick={onRepair}>
-          {running ? 'Repairing...' : 'Repair Settings'}
+          {running ? 'Repairing...' : 'Repair settings'}
         </ActionButton>
       </div>
       <p className="drawer-hint">
-        Re-checks for settings that went missing after an upgrade. Runs by itself on startup.
+        Looks for settings that went missing after an upgrade. The app also does this by itself at every start.
       </p>
       {result && (
         <div className="drawer-foot">
@@ -38,10 +38,8 @@ export function RepairPanelView({ running, result, onRepair }: RepairPanelViewPr
               <span>Reloading to apply changes...</span>
             </>
           )}
-          {result.recovered.length === 0 && result.errors.length === 0 && (
-            <span>No recoverable settings found in browser storage.</span>
-          )}
-          {result.errors.length > 0 && <span className="drawer-error">Errors: {result.errors.join(', ')}</span>}
+          {result.recovered.length === 0 && result.errors.length === 0 && <span>No missing settings found.</span>}
+          {result.errors.length > 0 && <span className="drawer-error">Not recovered: {result.errors.join(', ')}</span>}
         </div>
       )}
     </div>
@@ -65,7 +63,7 @@ export function RepairPanel() {
       }
     } catch {
       setRunning(false)
-      setResult({ recovered: [], errors: ['Repair failed unexpectedly'] })
+      setResult({ recovered: [], errors: ['the repair stopped; restart the app and try again'] })
     }
   }
 

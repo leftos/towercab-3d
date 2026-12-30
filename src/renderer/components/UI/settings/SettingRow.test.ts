@@ -113,7 +113,7 @@ describe('the reset button of a row', () => {
 
   it('appears on a changed device setting and writes its default', () => {
     useSettingsStore.getState().updateGraphicsSettings({ shadowDarkness: 0.6 })
-    expect(html(DARKNESS)).toContain('aria-label="Reset Shadow Darkness to 50%"')
+    expect(html(DARKNESS)).toContain(`aria-label="Reset ${DARKNESS.label} to 50%"`)
 
     pressReset(DARKNESS)
     expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.5)
@@ -122,7 +122,7 @@ describe('the reset button of a row', () => {
 
   it('appears on a changed shared setting and writes its default', () => {
     void useGlobalSettingsStore.getState().updateDisplay({ labelVisibilityDistance: 80 })
-    expect(html(RANGE)).toContain('aria-label="Reset Visibility Range to 30 nm"')
+    expect(html(RANGE)).toContain(`aria-label="Reset ${RANGE.label} to 30 nm"`)
 
     pressReset(RANGE)
     expect(useGlobalSettingsStore.getState().display.labelVisibilityDistance).toBe(30)
@@ -134,7 +134,7 @@ describe('the reset button of a row', () => {
     expect(resetButton(MSAA)).toBeUndefined()
 
     useSettingsStore.getState().updateGraphicsSettings({ msaaSamples: 4 })
-    expect(html(MSAA)).toContain('aria-label="Reset MSAA Samples to 2x, insets 2x"')
+    expect(html(MSAA)).toContain(`aria-label="Reset ${MSAA.label} to 2x, insets 2x"`)
     pressReset(MSAA)
     expect(useSettingsStore.getState().graphics.msaaSamples).toBe(2)
     expect(resetButton(MSAA)).toBeUndefined()
@@ -253,8 +253,8 @@ describe('the control of a row', () => {
     const { graphics } = useSettingsStore.getState()
     expect(graphics.msaaSamples).toBe(8)
     expect(graphics.insetGraphics.msaa).toBe('match')
-    expect(html(MSAA)).toContain('aria-label="MSAA Samples, main view"')
-    expect(html(MSAA)).toContain('aria-label="MSAA Samples, inset views"')
+    expect(html(MSAA)).toContain(`aria-label="${MSAA.label}, main view"`)
+    expect(html(MSAA)).toContain(`aria-label="${MSAA.label}, insets"`)
   })
 
   it('is a radio group for a segmented choice', () => {
@@ -359,8 +359,8 @@ describe('the row of two inverted axes', () => {
 
   it('has two switches a screen reader can tell apart, under a plain label', () => {
     expect(html(MOUSE_AXES).match(/role="switch"/g)).toHaveLength(2)
-    expect(html(MOUSE_AXES)).toContain('aria-label="Mouse: invert X"')
-    expect(html(MOUSE_AXES)).toContain('aria-label="Mouse: invert Y"')
+    expect(html(MOUSE_AXES)).toContain('aria-label="Mouse: invert left-right"')
+    expect(html(MOUSE_AXES)).toContain('aria-label="Mouse: invert up-down"')
     expect(html(MOUSE_AXES)).toContain('<span class="drawer-label">Mouse</span>')
   })
 
@@ -415,19 +415,19 @@ describe('the row of two inverted axes', () => {
 describe('a row whose setting depends on another', () => {
   it('stays, disabled and saying why, until the other setting allows it', () => {
     useSettingsStore.getState().updateGraphicsSettings({ enableShadows: false })
-    expect(html(DARKNESS)).toContain('Needs Enable Shadows')
+    expect(html(DARKNESS)).toContain(`Needs ${settingById('scene.shadows.show').label}`)
     expect(html(DARKNESS)).toMatch(/<input[^>]*disabled=""/)
 
     useSettingsStore.getState().updateGraphicsSettings({ enableShadows: true })
-    expect(html(DARKNESS)).not.toContain('Needs Enable Shadows')
+    expect(html(DARKNESS)).not.toContain(`Needs ${settingById('scene.shadows.show').label}`)
     expect(html(DARKNESS)).not.toMatch(/<input[^>]*disabled=""/)
   })
 })
 
 describe('a row whose reason depends on the settings', () => {
   const FOG_INTENSITY = settingById('weather.fog.intensity')
-  const EFFECTS = 'Needs Enable Weather Effects'
-  const BABYLON = 'Needs Babylon Fog'
+  const EFFECTS = `Needs ${settingById('weather.report.enableWeatherEffects').label}`
+  const BABYLON = `Needs ${settingById('weather.fog.babylonFog').label}`
 
   it('shows the outer condition that fails, and the inner one once the outer holds', () => {
     useSettingsStore.getState().updateWeatherSettings({ showWeatherEffects: false, showBabylonFog: false })
@@ -446,7 +446,7 @@ describe('a row whose reason depends on the settings', () => {
 
 describe('a changed row in a remote browser and on the desktop', () => {
   const HOST = 'Set on the host PC'
-  const NEEDS = 'Needs Enable Shadows'
+  const NEEDS = 'Needs another setting'
   const dependsOn: SettingDef['dependsOn'] = { met: ({ device }) => device.graphics.enableShadows, reason: NEEDS }
   const sharedToggle = (needs?: SettingDef['dependsOn']) =>
     sharedSetting({
@@ -533,11 +533,12 @@ describe('a changed row in a remote browser and on the desktop', () => {
   })
 })
 
-describe('the YAAT Local server URL', () => {
-  it('works only with the VATSIM data source, a shared setting', () => {
-    expect(html(YAAT)).not.toContain('Needs the VATSIM data source')
+describe('the YAAT Local address', () => {
+  it('works only with VATSIM as the traffic source, a shared setting', () => {
+    const reason = String(YAAT.dependsOn?.reason)
+    expect(html(YAAT)).not.toContain(reason)
     useGlobalSettingsStore.setState((state) => ({ realtraffic: { ...state.realtraffic, dataSource: 'realtraffic' } }))
-    expect(html(YAAT)).toContain('Needs the VATSIM data source')
+    expect(html(YAAT)).toContain(reason)
     expect(html(YAAT)).toMatch(/<input[^>]*disabled=""/)
   })
 })
@@ -583,7 +584,7 @@ describe('the tags of a row', () => {
   })
 
   it('name an advanced setting and one that needs a restart, and no other', () => {
-    expect(html(FXAA)).toContain('Expert')
+    expect(html(FXAA)).toContain('drawer-tag-expert')
     expect(html(BACKEND)).toContain('Needs restart')
     expect(html(DARKNESS)).not.toContain('drawer-tag')
   })
@@ -744,7 +745,7 @@ describe('the connected row', () => {
     useSettingsStore.getState().applyQualityLevel('medium')
     expect(connected(MSAA)).not.toContain('drawer-reset')
     useSettingsStore.getState().updateGraphicsSettings({ msaaSamples: 4 })
-    expect(connected(MSAA)).toContain('aria-label="Reset MSAA Samples to 2x, insets 2x"')
+    expect(connected(MSAA)).toContain(`aria-label="Reset ${MSAA.label} to 2x, insets 2x"`)
   })
 
   it.each(SETTINGS.map((def) => [def.id, def] as const))(

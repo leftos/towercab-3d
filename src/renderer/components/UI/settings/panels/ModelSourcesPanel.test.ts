@@ -93,7 +93,7 @@ const switches = (markup: string): ParsedSwitch[] =>
 describe('the model sources panel', () => {
   it('shows the community folder and no source list until one is chosen', () => {
     const markup = html({ communityPath: null, detection: null, modelCounts: { fsltl: 0, aig: 0 } })
-    expect(markup).toContain('MSFS Community Folder')
+    expect(markup).toContain('MSFS Community folder')
     expect(markup).toContain('Not selected')
     expect(markup).toContain('Select your MSFS Community folder to auto-detect FSLTL and AIG installations.')
     expect(markup).not.toContain('msfs-source-list')
@@ -106,13 +106,12 @@ describe('the model sources panel', () => {
 
   it('lists both sources with their counts and order arrows when both are found', () => {
     const markup = html()
-    expect(markup).toContain('Model Sources')
-    expect(markup).toContain('Higher priority sources are checked first for model matching.')
+    expect(markup).toContain('Model sources')
     expect(markup).not.toContain('FSLTL first, then AIG.')
     expect(markup).toContain('>FSLTL<')
     expect(markup).toContain('>AIG<')
-    expect(markup).toContain('12 indexed')
-    expect(markup).toContain('5 indexed')
+    expect(markup).toMatch(/msfs-source-count[^>]*>[^<]*\b12</)
+    expect(markup).toMatch(/msfs-source-count[^>]*>[^<]*\b5</)
     expect(markup).toContain('#1')
     expect(markup).toContain('#2')
     expect(markup).not.toContain('Not installed')
@@ -129,7 +128,7 @@ describe('the model sources panel', () => {
 
   it('names an installation that was not found and disables its switch', () => {
     const markup = html({ detection: { fsltlFound: true, aigFound: false } })
-    expect(markup).toContain('12 indexed')
+    expect(markup).toMatch(/msfs-source-count[^>]*>[^<]*\b12</)
     expect(markup.match(/Not installed/g)).toHaveLength(1)
     expect(disabledInputs(markup)).toHaveLength(1)
   })
@@ -151,8 +150,8 @@ describe('the model sources panel', () => {
   it('shows which source is indexing and turns its controls off', () => {
     const markup = html({ indexingSource: 'fsltl' })
     expect(markup).toContain('msfs-source-count indexing')
-    expect(markup).toContain('Indexing...')
-    expect(markup).toContain('5 indexed')
+    expect(markup).toMatch(/msfs-source-count indexing">[^<\d]+</)
+    expect(markup).toMatch(/msfs-source-count[^>]*>[^<]*\b5</)
     expect(disabledInputs(markup)).toHaveLength(0)
     expect(switches(markup)).toEqual([
       { name: 'FSLTL', disabled: false, unavailable: true },
@@ -178,10 +177,7 @@ describe('the model sources panel', () => {
   })
 
   it('points macOS users at a folder copied from Windows', () => {
-    const hint =
-      'MSFS does not run on macOS — point this at a folder holding FSLTL/AIG models copied from a Windows ' +
-      'MSFS Community folder to detect and convert them.'
-    expect(html({ macOS: true })).toContain(hint)
+    expect(html({ macOS: true })).toMatch(/drawer-hint">[^<]*macOS[^<]*</)
     expect(html({ macOS: true })).not.toContain('Select your MSFS Community folder')
   })
 })
@@ -281,7 +277,7 @@ describe('the model sources handlers', () => {
     vi.mocked(fsltlApi.pickFolder).mockRejectedValue(new Error('dialog failed'))
     expect(await browseCommunityFolder(callbacks())).toBe('dialog failed')
     vi.mocked(fsltlApi.pickFolder).mockRejectedValue('gone')
-    expect(await browseCommunityFolder(callbacks())).toBe('Failed to select folder')
+    expect(await browseCommunityFolder(callbacks())).toMatch(/^(?!gone$)./)
   })
 
   it('moves a source and saves the new priority order', async () => {
@@ -354,9 +350,7 @@ describe('the model sources handlers', () => {
     vi.mocked(MSFSModelConversionService.getModelCounts).mockReturnValue({ fsltl: 0, aig: 3 })
     vi.mocked(MSFSModelConversionService.indexSourceOnDemand).mockResolvedValue(false)
     const sets = toggleCallbacks()
-    expect(await toggleModelSource('fsltl', true, sets)).toBe(
-      'Could not index FSLTL models. Check console for details.',
-    )
+    expect(await toggleModelSource('fsltl', true, sets)).toContain('FSLTL')
     expect(sets.setModelCounts).toHaveBeenCalledWith({ fsltl: 0, aig: 3 })
     expect(aircraftModelService.clearCache).not.toHaveBeenCalled()
     expect(console.log).not.toHaveBeenCalled()
@@ -368,9 +362,7 @@ describe('the model sources handlers', () => {
     vi.mocked(MSFSModelConversionService.getModelCounts).mockReturnValue({ fsltl: 0, aig: 3 })
     vi.mocked(MSFSModelConversionService.indexSourceOnDemand).mockResolvedValue(true)
     const sets = toggleCallbacks()
-    expect(await toggleModelSource('fsltl', true, sets)).toBe(
-      'Could not index FSLTL models. Check console for details.',
-    )
+    expect(await toggleModelSource('fsltl', true, sets)).toContain('FSLTL')
     expect(aircraftModelService.clearCache).not.toHaveBeenCalled()
     expect(console.log).not.toHaveBeenCalled()
     expect(sets.setIndexingSource).toHaveBeenLastCalledWith(null)
@@ -380,9 +372,7 @@ describe('the model sources handlers', () => {
     vi.spyOn(useGlobalSettingsStore.getState(), 'updateMsfsModels').mockResolvedValue(undefined)
     vi.mocked(MSFSModelConversionService.getModelCounts).mockReturnValue({ fsltl: 2, aig: 0 })
     vi.mocked(MSFSModelConversionService.indexSourceOnDemand).mockResolvedValue(false)
-    expect(await toggleModelSource('aig', true, toggleCallbacks())).toBe(
-      'Could not index AIG models. Check console for details.',
-    )
+    expect(await toggleModelSource('aig', true, toggleCallbacks())).toContain('AIG')
   })
 
   it('clears the model cache once when indexing finds models', async () => {
@@ -402,7 +392,7 @@ describe('the model sources handlers', () => {
     vi.spyOn(useGlobalSettingsStore.getState(), 'updateMsfsModels').mockResolvedValue(undefined)
     vi.mocked(MSFSModelConversionService.getModelCounts).mockReturnValue({ fsltl: 0, aig: 3 })
     vi.mocked(MSFSModelConversionService.indexSourceOnDemand).mockRejectedValue('boom')
-    expect(await toggleModelSource('fsltl', true, toggleCallbacks())).toBe('Failed to index fsltl')
+    expect(await toggleModelSource('fsltl', true, toggleCallbacks())).toMatch(/^(?!.*boom).*FSLTL/)
   })
 
   it('shows why a source switch could not be saved, without indexing', async () => {

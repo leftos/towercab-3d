@@ -46,7 +46,7 @@ export function ScopeTag({ id, scope, readOnly }: ScopeTagProps) {
 }
 
 export function ExpertTag() {
-  return <span className="drawer-tag drawer-tag-expert">Expert</span>
+  return <span className="drawer-tag drawer-tag-expert">Advanced</span>
 }
 
 export function RestartTag({ id }: { id: string }) {

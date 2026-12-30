@@ -15,12 +15,12 @@ describe('DrawerRail', () => {
     const names = [
       'General',
       'Connections',
-      'Traffic &amp; Labels',
-      'Aircraft Models',
+      'Traffic &amp; datablocks',
+      'Aircraft models',
       'Scene',
       'Weather',
-      'Camera &amp; Input',
-      'Storage &amp; Replay',
+      'Camera &amp; input',
+      'Storage &amp; replay',
       'Developer',
       'About',
     ]

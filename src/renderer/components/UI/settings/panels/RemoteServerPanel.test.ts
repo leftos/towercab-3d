@@ -1,8 +1,9 @@
 import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dueToSave, savedField, settledField, typedField } from '@/components/UI/settings/panels/panelAction'
 import {
+  copyUrl,
   fieldAfterToggle,
   isPort,
   RemoteServerPanelView,
@@ -22,6 +23,7 @@ vi.mock('@/utils/tauriApi', async (importOriginal) => ({
 
 interface ElementProps {
   children?: ReactNode
+  title?: string
   type?: string
   className?: string
   onClick?: () => void
@@ -52,6 +54,7 @@ const DEFAULTS: RemoteServerPanelViewProps = {
   status: null,
   busy: false,
   error: null,
+  copy: null,
   port: 8765,
   portDraft: '8765',
   failedPort: null,
@@ -70,7 +73,7 @@ const html = (props: Partial<RemoteServerPanelViewProps> = {}) => renderToStatic
 function pressToggle(props: Partial<RemoteServerPanelViewProps> = {}) {
   const onToggle = vi.fn()
   const button = elementsOf(view({ ...props, onToggle })).find(
-    (element) => element.type === 'button' && /^(Start|Stop) Server$/.test(String(element.props.children)),
+    (element) => element.type === 'button' && /^(Start|Stop) server$/.test(String(element.props.children)),
   )
   button?.props.onClick?.()
   return { button, onToggle }
@@ -78,8 +81,8 @@ function pressToggle(props: Partial<RemoteServerPanelViewProps> = {}) {
 
 describe('the remote server panel', () => {
   it('starts a stopped server and stops a running one with the same button', () => {
-    expect(html()).toContain('>Start Server</button>')
-    expect(html({ status: RUNNING })).toContain('>Stop Server</button>')
+    expect(html()).toContain('>Start server</button>')
+    expect(html({ status: RUNNING })).toContain('>Stop server</button>')
     expect(html({ busy: true })).toMatch(/aria-disabled="true"[^>]*>Starting\.\.\.</)
     expect(html({ busy: true, status: RUNNING })).toMatch(/aria-disabled="true"[^>]*>Stopping\.\.\.</)
   })
@@ -90,7 +93,7 @@ describe('the remote server panel', () => {
   ])('offers Start with $name', ({ portDraft }) => {
     const { onToggle } = pressToggle({ portDraft })
     expect(onToggle).toHaveBeenCalledOnce()
-    expect(html({ portDraft })).not.toMatch(/aria-disabled="true"[^>]*>Start Server</)
+    expect(html({ portDraft })).not.toMatch(/aria-disabled="true"[^>]*>Start server</)
   })
 
   it.each([
@@ -98,24 +101,36 @@ describe('the remote server panel', () => {
     { name: 'no port at all', portDraft: '' },
   ])('offers no Start with $name', ({ portDraft }) => {
     const { onToggle } = pressToggle({ portDraft })
-    expect(html({ portDraft })).toMatch(/aria-disabled="true"[^>]*>Start Server</)
+    expect(html({ portDraft })).toMatch(/aria-disabled="true"[^>]*>Start server</)
     expect(onToggle).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { name: 'a port below the range', portDraft: '80', status: null, reason: true },
+    { name: 'no port at all', portDraft: '', status: null, reason: true },
+    { name: 'a usable port', portDraft: '9000', status: null, reason: false },
+    { name: 'a running server', portDraft: '80', status: RUNNING, reason: false },
+  ])('gives the range as the reason on the server button with $name: $reason', ({ portDraft, status, reason }) => {
+    const { button } = pressToggle({ portDraft, status })
+    if (reason) expect(button?.props.title).toMatch(/\b1024\b.*\b65535\b/)
+    else expect(button?.props.title).toBeUndefined()
   })
 
   it('offers Stop with any port draft', () => {
     const { onToggle } = pressToggle({ status: RUNNING, portDraft: '80' })
     expect(onToggle).toHaveBeenCalledOnce()
-    expect(html({ status: RUNNING, portDraft: '80' })).not.toMatch(/aria-disabled="true"[^>]*>Stop Server</)
+    expect(html({ status: RUNNING, portDraft: '80' })).not.toMatch(/aria-disabled="true"[^>]*>Stop server</)
   })
 
   it('lists the addresses of a running server only, naming the first for other devices', () => {
-    expect(html()).not.toContain('Server URLs')
+    expect(html()).not.toContain('<code>')
     const markup = html({ status: RUNNING })
     expect([...markup.matchAll(/<code>([^<]*)</g)].map(([, url]) => url)).toEqual([
       RUNNING.localUrl,
       ...RUNNING.lanUrls,
     ])
-    expect(markup.match(/Use for other devices/g)).toHaveLength(1)
+    const noted = [...markup.matchAll(/<code>([^<]*)<\/code><button[^>]*>Copy<\/button><span/g)].map(([, url]) => url)
+    expect(noted).toEqual([RUNNING.lanUrls[0]])
   })
 
   it('copies the address its button names', () => {
@@ -125,16 +140,28 @@ describe('the remote server panel', () => {
     expect(onCopy.mock.calls.map(([url]) => url)).toEqual([RUNNING.localUrl, ...RUNNING.lanUrls])
   })
 
+  it('says under the addresses which one was copied, or that it could not be', () => {
+    const url = RUNNING.lanUrls[0]
+    const addresses = (copy: RemoteServerPanelViewProps['copy']) =>
+      html({ status: RUNNING, copy }).split('Server port')[0]
+    expect(addresses(null)).toMatch(/<p class="drawer-status" role="status"><\/p>/)
+    expect(addresses({ url, copied: true })).toMatch(
+      /<p class="drawer-status" role="status">[^<]*http:\/\/192\.168\.1\.2:8765<\/p>/,
+    )
+    const failed = addresses({ url, copied: false })
+    expect(failed).toMatch(/<p class="drawer-status drawer-error" role="status">[^<]+<\/p>/)
+    expect(failed).not.toMatch(/<p class="drawer-status" role="status">[^<]*http/)
+  })
+
   it('shows why the server failed in the server row, and a port failure without a prefix in the port row', () => {
     const serverMarkup = html({ error: 'port in use' })
-    expect(serverMarkup).toMatch(/drawer-error" role="status"[^>]*>Error: port in use</)
-    expect(serverMarkup.indexOf('Error: port in use')).toBeLessThan(serverMarkup.indexOf('Server Port'))
+    expect(serverMarkup).toMatch(/drawer-error" role="status"[^>]*>port in use</)
+    expect(serverMarkup.indexOf('port in use')).toBeLessThan(serverMarkup.indexOf('Server port'))
     const portMarkup = html({ portError: 'Could not save the port' })
     expect(portMarkup).toMatch(/drawer-error" role="status"[^>]*>Could not save the port</)
-    expect(portMarkup).not.toContain('Error: Could not save the port')
-    expect(portMarkup.indexOf('Could not save the port')).toBeGreaterThan(portMarkup.indexOf('Server Port'))
+    expect(portMarkup.indexOf('Could not save the port')).toBeGreaterThan(portMarkup.indexOf('Server port'))
     const both = html({ error: 'port in use', portError: 'Could not save the port' })
-    expect(both).toMatch(/drawer-error" role="status"[^>]*>Error: port in use</)
+    expect(both).toMatch(/drawer-error" role="status"[^>]*>port in use</)
     expect(both).toMatch(/drawer-error" role="status"[^>]*>Could not save the port</)
   })
 
@@ -209,6 +236,30 @@ describe('a port', () => {
     ['abc', false],
   ])('%s: %s', (text, valid) => {
     expect(isPort(text)).toBe(valid)
+  })
+})
+
+describe('copying an address', () => {
+  const URL = 'http://192.168.1.2:8765'
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    { name: 'a clipboard that takes it', clipboard: { writeText: () => Promise.resolve() }, copied: true },
+    {
+      name: 'a clipboard that refuses',
+      clipboard: { writeText: () => Promise.reject(new Error('no')) },
+      copied: false,
+    },
+    { name: 'no clipboard at all', clipboard: undefined, copied: false },
+  ])('tells the outcome with $name: $copied', async ({ clipboard, copied }) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('navigator', { clipboard })
+    expect(await copyUrl(URL)).toEqual({ url: URL, copied })
+    expect(error).toHaveBeenCalledTimes(copied ? 0 : 1)
   })
 })
 
@@ -304,7 +355,12 @@ describe('starting and stopping with a port draft', () => {
     useGlobalSettingsStore.setState({ updateServer })
     await expect(
       toggleServerWithDraft({ port: 8765, portDraft: '8765', failedPort: null }, STOPPED, vi.fn()),
-    ).resolves.toEqual({ portTried: false, portError: null, serverError: 'port in use', failedPort: null })
+    ).resolves.toEqual({
+      portTried: false,
+      portError: null,
+      serverError: expect.stringContaining('port in use'),
+      failedPort: null,
+    })
     expect(httpServerApi.start).toHaveBeenCalledExactlyOnceWith(8765)
     expect(updateServer).not.toHaveBeenCalledWith(expect.objectContaining({ port: expect.anything() }))
   })

@@ -32,9 +32,9 @@ const button = (position: ResetPanelPositionPanelViewProps['position'], onReset 
 describe('the reset aircraft panel position panel', () => {
   it('is marked unavailable, and stays focusable, while the panel is at its docked position', () => {
     const markup = renderToStaticMarkup(view(null))
-    expect(markup).toContain('Aircraft Panel Position')
-    expect(markup).toContain('Clears the drag offset. The panel returns to the top of its dock side.')
-    expect(markup).toContain('Reset Aircraft Panel Position')
+    expect(markup).toContain('Aircraft panel position')
+    expect(markup).toMatch(/class="drawer-hint">[^<]+</)
+    expect(markup).toContain('Reset position')
     expect(markup).toMatch(/<button[^>]*aria-disabled="true"/)
     expect(markup).not.toMatch(/<button[^>]*disabled=""/)
   })

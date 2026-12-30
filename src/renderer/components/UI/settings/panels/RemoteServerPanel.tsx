@@ -39,27 +39,42 @@ interface PortProps {
   onSavePort: (port: number) => void
 }
 
+/** How copying an address ended */
+export interface CopyResult {
+  url: string
+  /** Whether the address is on the clipboard */
+  copied: boolean
+}
+
 export interface RemoteServerPanelViewProps extends PortProps {
   /** Null until it was read */
   status: ServerStatus | null
   /** Whether the server is starting or stopping */
   busy: boolean
-  /** Why the last action failed, or null */
+  /** What to say about the last start or stop when it or its save failed, or null */
   error: string | null
+  /** How the last copy ended, or null before one did */
+  copy: CopyResult | null
   onToggle: () => void
   onCopy: (url: string) => void
 }
 
 function buttonText(running: boolean, busy: boolean): string {
   if (busy) return running ? 'Stopping...' : 'Starting...'
-  return running ? 'Stop Server' : 'Start Server'
+  return running ? 'Stop server' : 'Start server'
 }
 
-function ServerUrls({ status, onCopy }: { status: ServerStatus; onCopy: (url: string) => void }) {
+function copyText({ url, copied }: CopyResult): string {
+  return copied ? `Copied ${url}` : 'Could not copy the address. Select it and copy it by hand.'
+}
+
+type ServerUrlsProps = Pick<RemoteServerPanelViewProps, 'copy' | 'onCopy'> & { status: ServerStatus }
+
+function ServerUrls({ status, copy, onCopy }: ServerUrlsProps) {
   const urls = status.localUrl ? [status.localUrl, ...status.lanUrls] : status.lanUrls
   return (
     <div className="drawer-row">
-      <span className="drawer-label">Server URLs</span>
+      <span className="drawer-label">Server addresses</span>
       <div className="drawer-control drawer-stack">
         {urls.map((url) => (
           <div key={url} className="drawer-url">
@@ -67,11 +82,17 @@ function ServerUrls({ status, onCopy }: { status: ServerStatus; onCopy: (url: st
             <button type="button" className="drawer-button" aria-label={`Copy ${url}`} onClick={() => onCopy(url)}>
               Copy
             </button>
-            {url === status.lanUrls[0] && <span className="drawer-hint">(Use for other devices)</span>}
+            {url === status.lanUrls[0] && <span className="drawer-hint">for other devices</span>}
           </div>
         ))}
       </div>
-      <p className="drawer-hint">Open one of these URLs in Safari on your iPad to access TowerCab 3D remotely.</p>
+      <p className={copy && !copy.copied ? 'drawer-status drawer-error' : 'drawer-status'} role="status">
+        {copy && copyText(copy)}
+      </p>
+      <p className="drawer-hint">
+        On the other device, open the address marked “for other devices” in its browser. The localhost address works
+        only on the host PC.
+      </p>
     </div>
   )
 }
@@ -89,7 +110,7 @@ function PortRow({
   return (
     <div className={running ? 'drawer-row blocked' : 'drawer-row'}>
       <label className="drawer-label" htmlFor={PORT_ID}>
-        Server Port
+        Server port
       </label>
       <div className="drawer-control">
         {/* The browser itself says what is wrong with a port out of range */}
@@ -111,13 +132,13 @@ function PortRow({
             value={portDraft}
             onChange={(event) => onPortDraft(event.target.value)}
           />
-          <button type="submit" aria-label="Save Server Port" aria-disabled={changed && !running ? undefined : true}>
+          <button type="submit" aria-label="Save server port" aria-disabled={changed && !running ? undefined : true}>
             Save
           </button>
         </form>
       </div>
       <p id={`${PORT_ID}-hint`} className="drawer-hint">
-        {`Port for the HTTP server, ${MIN_PORT} to ${MAX_PORT} (default: 8765).`}
+        {`A number from ${MIN_PORT} to ${MAX_PORT} (default: 8765).`}
       </p>
       {running && (
         <div className="drawer-foot">
@@ -132,33 +153,44 @@ function PortRow({
 }
 
 export function RemoteServerPanelView(props: RemoteServerPanelViewProps) {
-  const { status, busy, error, onToggle, onCopy, ...port } = props
+  const { status, busy, error, copy, onToggle, onCopy, ...port } = props
   const running = status?.running ?? false
   const canStart = running || isPort(port.portDraft)
   return (
     <>
       <div className="drawer-row">
-        <span className="drawer-label">Remote Server</span>
+        <span className="drawer-label">Remote server</span>
         <p className="drawer-hint">
-          Enable the HTTP server to access TowerCab 3D from other devices (iPad, phone, etc.) on your local network.
+          Lets an iPad, a phone or another computer on your local network open TowerCab 3D in its browser.
         </p>
         <div className="drawer-control">
-          <ActionButton unavailable={busy || !canStart} onClick={onToggle}>
+          <ActionButton
+            unavailable={busy || !canStart}
+            title={canStart ? undefined : `Enter a port from ${MIN_PORT} to ${MAX_PORT} first`}
+            onClick={onToggle}
+          >
             {buttonText(running, busy)}
           </ActionButton>
         </div>
         <p className="drawer-status drawer-error" role="status">
-          {error && `Error: ${error}`}
+          {error}
         </p>
       </div>
-      {status && running && <ServerUrls status={status} onCopy={onCopy} />}
+      {status && running && <ServerUrls status={status} copy={copy} onCopy={onCopy} />}
       <PortRow {...port} running={running} />
     </>
   )
 }
 
-function copyUrl(url: string): void {
-  navigator.clipboard.writeText(url).catch((error: unknown) => console.error('[Settings] Could not copy:', error))
+/** Copies an address and tells how it ended; a browser without a secure page has no clipboard at all */
+export async function copyUrl(url: string): Promise<CopyResult> {
+  try {
+    await navigator.clipboard.writeText(url)
+    return { url, copied: true }
+  } catch (error) {
+    console.error('[Settings] Could not copy:', error)
+    return { url, copied: false }
+  }
 }
 
 /** The saved port, the text in the port field, and the port whose last save failed */
@@ -177,7 +209,7 @@ export interface ServerToggleResult {
   portTried: boolean
   /** Shown in the port's row when the port could not be saved, or null */
   portError: string | null
-  /** Shown in the server's row when the server could not start or stop, or null */
+  /** Shown in the server's row when the server could not start or stop, or that could not be saved, or null */
   serverError: string | null
   /** The port whose last save failed afterwards, which can be saved again, or null */
   failedPort: string | null
@@ -237,6 +269,7 @@ export function RemoteServerPanel() {
   const [status, setStatus] = useState<ServerStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [copy, setCopy] = useState<CopyResult | null>(null)
   const [field, setField] = useState<SaveField>(() => savedField(String(port)))
   const draft = draftFor(field, String(port))
   if (draft.text !== field.text || draft.of !== field.of) setField({ ...field, text: draft.text, of: draft.of })
@@ -252,6 +285,7 @@ export function RemoteServerPanel() {
     if (!status?.running && !isPort(draft.text)) return
     setBusy(true)
     setError(null)
+    setCopy(null)
     setField((current) => ({ ...current, error: null }))
     const result = await toggleServerWithDraft(
       { port, portDraft: draft.text, failedPort: field.failed },
@@ -261,6 +295,11 @@ export function RemoteServerPanel() {
     setField((current) => fieldAfterToggle(current, result))
     if (result.serverError) setError(result.serverError)
     setBusy(false)
+  }
+  const onCopy = async (url: string) => {
+    // Emptied first, so that copying the same address again is announced again
+    setCopy(null)
+    setCopy(await copyUrl(url))
   }
   const savePort = async (next: number) => {
     setField((current) => ({ ...current, error: null }))
@@ -273,6 +312,7 @@ export function RemoteServerPanel() {
       status={status}
       busy={busy}
       error={error}
+      copy={copy}
       port={port}
       portDraft={draft.text}
       failedPort={field.failed}
@@ -280,7 +320,7 @@ export function RemoteServerPanel() {
       onPortDraft={(text) => setField((current) => typedField(current, text, String(port)))}
       onSavePort={(next) => void savePort(next)}
       onToggle={() => void onToggle()}
-      onCopy={copyUrl}
+      onCopy={(url) => void onCopy(url)}
     />
   )
 }

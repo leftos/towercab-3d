@@ -211,12 +211,18 @@ describe('film storm', () => {
     const planned = { ...view, weather: stormy }
     expect(await finish(film().stormProblem(planned))).toBeNull()
     app.settings.getState().updateWeatherSettings({ showLightning: false })
-    expect(await finish(film().stormProblem(planned))).toContain('Show Lightning')
+    const lightningOff = await finish(film().stormProblem(planned))
     expect(await finish(film().stormProblem(view))).toBeNull()
-    app.settings.getState().updateWeatherSettings({ showLightning: true })
+    app.settings.getState().updateWeatherSettings({ showLightning: true, showWeatherEffects: false })
+    const effectsOff = await finish(film().stormProblem(planned))
+    for (const problem of [lightningOff, effectsOff]) expect(problem.match(/" is off/g)).toHaveLength(1)
+    expect(lightningOff).not.toBe(effectsOff)
+    app.settings.getState().updateWeatherSettings({ showWeatherEffects: true })
     app.app.stores.weather.getState().setPrecipitation({ active: false, types: [], hasThunderstorm: false })
     await vi.advanceTimersByTimeAsync(10000)
-    expect(await finish(film().stormProblem(planned))).toContain('holds the thunderstorm report back')
+    const heldBack = await finish(film().stormProblem(planned))
+    expect(heldBack).toContain('holds the thunderstorm report back')
+    expect(heldBack).not.toContain('is off')
   })
 
   it("gives a person's own storm back after filming 6 NM away at the same airport", async () => {

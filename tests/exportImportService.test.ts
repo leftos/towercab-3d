@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SETTINGS } from '@/components/UI/settings/registry'
+import { REGISTRY_PAGES } from '@/components/UI/settings/registry/pages'
 import type { ControlSpec, SettingDef, SettingValue, SharedStore } from '@/components/UI/settings/registry/types'
 import { currentSettings, settingParts } from '@/components/UI/settings/settingAccess'
 import { switchTrafficSource } from '@/components/UI/settings/trafficSource'
 import { exportSelectiveData, importData } from '@/services/ExportImportService'
 import { buildExportTree, buildImportTree, getAllLeafIds } from '@/services/SettingsTreeBuilder'
 import { FLAT_KEY_PATHS } from '@/services/flatFileKeys'
+import { leafId } from '@/services/settingsFileLeaves'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import { migrateOldSettings, useSettingsStore } from '@/stores/settingsStore'
 import { createMainViewport } from '@/stores/viewport/viewportHelpers'
@@ -475,7 +477,7 @@ describe('3D buildings in a file', () => {
     const leaves = sections.flatMap((category) => category.children ?? [])
     expect(leaves.map(({ id, settingCount }) => [id, settingCount])).toEqual([[BUILDINGS, 1]])
     const row = SETTINGS.find((def) => def.fileKeys.includes('cesium.buildings3D'))
-    expect(row?.label).toBe('3D Buildings')
+    expect(row?.id).toBe('scene.buildings.show')
   })
 
   it('leaves out an old switch that is null, and says so', async () => {
@@ -522,7 +524,11 @@ describe('values a file may not set', () => {
     const localBefore = JSON.stringify(device())
     const sharedBefore = JSON.stringify(shared())
     expect([...leavesOf(hostile)]).toEqual([])
-    const ids = [...getAllLeafIds(buildExportTree()), 'global.server', 'settings.connections.remote-browser-access']
+    const section = REGISTRY_PAGES.connections.find(({ items }) =>
+      items.some((item) => item.id === 'connections.server.control'),
+    )
+    if (!section) throw new Error('no section holds the remote server')
+    const ids = [...getAllLeafIds(buildExportTree()), 'global.server', leafId('connections', section.title)]
     const result = await importOnly(hostile, ...ids)
     expect(result).toMatchObject({ success: false, message: 'Nothing was imported.' })
     expect(JSON.stringify(device())).toBe(localBefore)

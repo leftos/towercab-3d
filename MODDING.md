@@ -12,7 +12,7 @@ Additionally, TowerCab 3D can automatically use models from:
 - **FSLTL (FS Live Traffic Liveries)**: High-quality airline liveries for MSFS
 - **AIG (AI Ground)**: Additional AI traffic models for MSFS
 
-FSLTL and AIG models are converted on-demand when aircraft appear. See the **Settings > Aircraft Models** tab to configure model sources and priorities.
+FSLTL and AIG models are converted on-demand when aircraft appear. See the **Settings > Aircraft models** tab to configure model sources and priorities.
 
 ### Supported Formats
 
@@ -330,16 +330,16 @@ At an airport with official scenery, a package of your own like this replaces th
 
 ### How Scenery Draws
 
-- With **3D Buildings** at **All**, models are drawn in the main view, and in inset windows while **Buildings in Insets** is on. At **Tower cab only**, only the `"tower"` and `"cab"` models are drawn, in the main view alone, and no OpenStreetMap buildings; at **Off**, none. Inset windows draw no `"cab"`
+- With **3D buildings** at **All**, models are drawn in the main view, and in inset windows while **Buildings in insets** is on. At **Tower cab only**, only the `"tower"` and `"cab"` models are drawn, in the main view alone, and no OpenStreetMap buildings; at **Off**, none. Inset windows draw no `"cab"`
 - Your models are loaded only while their airport is shown, and freed when you switch away. Installing scenery for many airports does not use more memory; each one adds only its `manifest.json` to the start. What counts is the size of one airport's models and textures
-- A `"cab"` is drawn while the camera is inside it: within the sphere that bounds the loaded model, or at most 0.5 m outside it. With **Tower Cab From Outside** on, it is drawn from outside too, while the `"tower"` model can be drawn (a cab with no tower needs none), and the tower's [see-through glass](#5-build-the-tower-the-camera-stands-in) takes the place of its dark glass
+- A `"cab"` is drawn while the camera is inside it: within the sphere that bounds the loaded model, or at most 0.5 m outside it. With **Tower cab from outside** on, it is drawn from outside too, while the `"tower"` model can be drawn (a cab with no tower needs none), and the tower's [see-through glass](#5-build-the-tower-the-camera-stands-in) takes the place of its dark glass
 - An id in `removes` hides its building as soon as the scenery is drawn. An id in `replaces` hides its building once the model can draw, so a damaged model file leaves the OSM building standing. A loaded cab keeps its `replaces` hidden while it is not shown. A cab that is left out (in insets, or for another cab) has its `replaces` hidden as if they were in `removes`
 - An id hides a building with all its parts, or the one building part that has that id
 - A model that fails to load is listed under **Errors** on the Mods and Scenery screen as `Model "<id>" failed to load: <reason>`
 
 ### Model Lighting
 
-- The glTF **emissive** channel means "lit at night": it is off by day and fades in after dusk, with the windows of the OSM buildings around the model; with Globe Lighting off it stays off. A `"cab"` is the exception: its emissive light shows by day and by night, unless it has a `flashingLight` The app draws it at 65% of the value in the file, the level of those windows; red lamps (green under 15% of red) and flashing lights keep all of it.
+- The glTF **emissive** channel means "lit at night": it is off by day and fades in after dusk, with the windows of the OSM buildings around the model; with Day and night light off it stays off. A `"cab"` is the exception: its emissive light shows by day and by night, unless it has a `flashingLight` The app draws it at 65% of the value in the file, the level of those windows; red lamps (green under 15% of red) and flashing lights keep all of it.
 - A model's lamps burn steadily unless its `flashingLight` names their material, as in `"flashingLight": { "material": "...", "flashesPerMinute": 30 }`. At night that material's light is lit for the first half of each period and dark for the rest
 - Lamps of one rate flash in step by the clock, in the main view and in insets
 - The material must give light (an emissive factor above 0). Otherwise the model is still drawn, and **Errors** on the Mods and Scenery screen lists `Model "<id>": no glowing material is named "<material>", so nothing flashes`
@@ -348,8 +348,8 @@ At an airport with official scenery, a package of your own like this replaces th
 - By day the sky's light on a scenery model is half greyed, with a neutral light from the ground on its walls and undersides, so shaded sides read about as bright as the 3D buildings beside them; reflections keep the blue sky
 - After dusk that light gives way to a grey night sky in the ground's bluish colour, eased in with the lamps
 - Direct sun and ambient light follow the same rule as on 3D buildings, except on a `"cab"`
-- A `"cab"` is lit for the eye inside it: it gets more light from below than other scenery models, and its sky light is 2.2 times theirs. While Globe Lighting is on it darkens faster than the ground as the sun goes down, to about 7% of daylight. Direct sun ends at the horizon, and reflections are cut as on other scenery models
-- While shadows are enabled and **Building Shadows** is on, models cast shadows on the ground outside the top-down view. They take none, so no shadow of their own or a neighbour's lies on them. A `"cab"` is the exception: it always receives shadows, and casts them while the camera is inside it, whatever that setting says. A shadow in a `"cab"` takes away the sun's light alone: the light of the sky and of its screens stays
+- A `"cab"` is lit for the eye inside it: it gets more light from below than other scenery models, and its sky light is 2.2 times theirs. While Day and night light is on it darkens faster than the ground as the sun goes down, to about 7% of daylight. Direct sun ends at the horizon, and reflections are cut as on other scenery models
+- While shadows are enabled and **Building shadows** is on, models cast shadows on the ground outside the top-down view. They take none, so no shadow of their own or a neighbour's lies on them. A `"cab"` is the exception: it always receives shadows, and casts them while the camera is inside it, whatever that setting says. A shadow in a `"cab"` takes away the sun's light alone: the light of the sky and of its screens stays
 
 ### Precedence
 
@@ -364,7 +364,7 @@ The desktop app can move the `"cab"` of your own scenery mod and set the mod's c
 
 1. Click **Mods and Scenery** in the controls bar and open **Your mods**
 2. Find your mod under **Scenery** and click **Reposition**. The button is off while the mod is switched off or its cab is not the one in use
-3. The app goes to the mod's airport if needed and opens a two-step wizard. The cab is drawn from everywhere while the wizard is open, also with **3D Buildings** at **Off**
+3. The app goes to the mod's airport if needed and opens a two-step wizard. The cab is drawn from everywhere while the wizard is open, also with **3D buildings** at **Off**
 
 **Step 1 - Cab Positioning:**
 - Use **WASD** or the arrow keys to move the cab, relative to the camera
@@ -415,9 +415,9 @@ In the KSFO example, the tower's `replaces` holds `way/462265110` and `way/55454
 
 `cameraPosition.height` is the height of the controller's eye above the airport's field elevation, in metres. It is not the height of the top of the building.
 
-The ground beside a tower can lie above or below the field elevation, and **Terrain Flattening** can move it. `cameraPosition.heightAboveGround` is optional: the eye's height in metres above the ground the app draws under your `"tower"` model (under your `"cab"` in a mod without a tower), which is the eye's height in that model plus its `position.height`.
+The ground beside a tower can lie above or below the field elevation, and **Flattened airport runways** can move it. `cameraPosition.heightAboveGround` is optional: the eye's height in metres above the ground the app draws under your `"tower"` model (under your `"cab"` in a mod without a tower), which is the eye's height in that model plus its `position.height`.
 
-Once the app knows that ground, `heightAboveGround` takes the place of `height`, with terrain flattening on or off and with 3D buildings off. Until then, and in a scenery with neither a `"tower"` nor a `"cab"` model, the camera stands at `height` above the field elevation, so give both numbers. A value that is not a number refuses the mod.
+Once the app knows that ground, `heightAboveGround` takes the place of `height`, with **Flattened airport runways** on or off and with 3D buildings off. Until then, and in a scenery with neither a `"tower"` nor a `"cab"` model, the camera stands at `height` above the field elevation, so give both numbers. A value that is not a number refuses the mod.
 
 Set `height` to put the eye near the same place. At KSFO the ground lies about 1 m below the field elevation, so a `height` of 62 gives an eye about 63 m above the ground beside the tower.
 
@@ -425,7 +425,7 @@ Set `height` to put the eye near the same place. At KSFO the ground lies about 1
 
 The camera sits inside your `"tower"` model. Make it a closed body with single-sided faces and opaque glass. The camera then sees out through the back of the faces, while people outside see the glass.
 
-To let **Tower Cab From Outside** show your `"cab"` through the windows, give the tower's window panes twice, on two glTF nodes (two objects in Blender):
+To let **Tower cab from outside** show your `"cab"` through the windows, give the tower's window panes twice, on two glTF nodes (two objects in Blender):
 
 - `cab_glass`: the panes in a dark, opaque material
 - `cab_glass_clear`: the same panes in a see-through material (alpha mode `BLEND`), also named `cab_glass_clear`
@@ -604,7 +604,7 @@ An old mod without `modelPosition` or `position` stood at the airport's tower po
 
 A scenery package takes `.glb` and `.gltf` models only. Open a `.dae`, `.obj` or `.stl` model in Blender and export it as GLB first (see [Export Settings (Blender)](#export-settings-blender)).
 
-A `"cab"` is drawn while the camera is inside it, and from outside only with **Tower Cab From Outside** on. If your model is a whole tower that people should see from outside, give it the role `"tower"` instead. The package then replaces the airport's official scenery whole, and the tower has [rules of its own](#5-build-the-tower-the-camera-stands-in).
+A `"cab"` is drawn while the camera is inside it, and from outside only with **Tower cab from outside** on. If your model is a whole tower that people should see from outside, give it the role `"tower"` instead. The package then replaces the airport's official scenery whole, and the tower has [rules of its own](#5-build-the-tower-the-camera-stands-in).
 
 Check the folder with the [checker](#8-check-the-mod). It reports a folder that still holds an old tower manifest with one error. Then restart the app, and fine-tune a cab's place and the camera with [Repositioning a Tower Cab](#repositioning-a-tower-cab-in-app).
 
@@ -987,7 +987,7 @@ When VMR rules are present, they take **highest priority** over other model sour
 5. **Custom Mods** - manifest.json based (no VMR)
 6. **Built-in** - Default models
 
-**Note:** You can configure whether FSLTL or AIG takes priority in **Settings > Aircraft Models > Model Sources**.
+**Note:** You can configure whether FSLTL or AIG takes priority in **Settings > Aircraft models > Model sources**.
 
 ### Example Folder Structure
 
@@ -1054,7 +1054,7 @@ All other fields are informational and don't affect rendering. If `manifest.json
 
 - Model folders only need a `model.glb` file - manifests are optional
 - **Load Order**: VMR files are discovered and loaded alphabetically by filename. When multiple files define rules for the same aircraft type, the first file (alphabetically) takes priority. Within a single VMR file, rules are matched in order: airline-specific rules first, then type-only rules.
-- **Multiple VMR Files**: You can organize rules across multiple `.vmr` files. Use numeric prefixes if you need explicit priority (e.g., `00_base_models.vmr`, `10_overrides.vmr`)
+- **Multiple VMR files**: You can organize rules across multiple `.vmr` files. Use numeric prefixes if you need explicit priority (e.g., `00_base_models.vmr`, `10_overrides.vmr`)
 - **Manifest Support**: Each model folder can optionally include a `manifest.json` with `scale` and `rotationOffset` properties for fine-tuning model appearance
 - Use the F3 debug overlay to verify which model is being matched
 - Airline codes are 3-letter ICAO codes (e.g., "AAL" not "AA")

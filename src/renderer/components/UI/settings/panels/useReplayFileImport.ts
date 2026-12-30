@@ -21,7 +21,7 @@ function loadText(text: string, { name, refused }: ReplayFileTexts): string | nu
   const data = JSON.parse(text)
   if (!data || typeof data !== 'object') {
     console.error(`[Import] Invalid ${name}: not a JSON object`)
-    return `Invalid ${name}: not a valid JSON object`
+    return `This ${name} holds no replay`
   }
   return useReplayStore.getState().importReplay(data) ? null : refused
 }
@@ -29,8 +29,12 @@ function loadText(text: string, { name, refused }: ReplayFileTexts): string | nu
 function readFailure(error: unknown, name: string): string {
   console.error(`[Import] Failed to read ${name}:`, error)
   const reason =
-    error instanceof SyntaxError ? 'Invalid JSON format' : error instanceof Error ? error.message : 'Unknown error'
-  return `Failed to read ${name}: ${reason}`
+    error instanceof SyntaxError
+      ? 'it is damaged or of another kind'
+      : error instanceof Error
+        ? error.message
+        : 'unknown error'
+  return `Could not read the ${name}: ${reason}`
 }
 
 /**

@@ -30,32 +30,37 @@ describe('the replay file panel', () => {
   it('offers export and import, and says what is recorded', () => {
     const markup = html()
     expect(buttons(markup)).toEqual([
-      { text: 'Export Replay', unavailable: false },
-      { text: 'Import Replay', unavailable: false },
+      { text: 'Export replay', unavailable: false },
+      { text: 'Import replay', unavailable: false },
     ])
-    expect(markup).toContain('<span class="drawer-label">Replay File</span>')
-    expect(markup).toContain('Recording now: 12 snapshots. A full buffer uses about 2.3 MB.')
+    expect(markup).toContain('<span class="drawer-label">Replay file</span>')
+    expect(markup).toMatch(/\b12 snapshots\b.*\b2\.3 MB/)
     expect(markup).toContain('Save the recording, or open one you exported before.')
     expect(markup).toContain('accept=".json"')
-    expect(markup).not.toContain('Viewing imported data')
+    expect(markup).not.toContain('drawer-notice')
     expect(markup).toMatch(/<p class="drawer-status" role="status"><\/p>/)
   })
 
   it('cannot export without a recording, and keeps the button focusable', () => {
     const markup = html({ snapshotCount: 0 })
-    expect(buttons(markup)[0]).toEqual({ text: 'Export Replay', unavailable: true })
+    expect(buttons(markup)[0]).toEqual({ text: 'Export replay', unavailable: true })
     expect(markup).not.toContain('disabled=""')
-    expect(markup).toContain('Recording now: 0 snapshots. A full buffer uses about 2.3 MB.')
+    expect(markup).toMatch(/\b0 snapshots\b.*\b2\.3 MB/)
+  })
+
+  it('gives a reason on the export button only while nothing is recorded', () => {
+    expect(html({ snapshotCount: 0 })).toMatch(/<button[^>]* title="[^"]+"[^>]*>(?:(?!<\/button>).)*Export replay</)
+    expect(html({ snapshotCount: 1 })).not.toContain('title=')
   })
 
   it('names the airport of an imported file and offers to clear it', () => {
     const markup = html({ viewing: true, airportIcao: 'KSFO' })
-    expect(markup).toContain('Viewing imported data (KSFO)')
-    expect(buttons(markup).map(({ text }) => text)).toEqual(['Export Replay', 'Import Replay', 'Clear Imported Data'])
+    expect(markup).toMatch(/drawer-notice">[^<]+ \(KSFO\)</)
+    expect(buttons(markup).map(({ text }) => text)).toEqual(['Export replay', 'Import replay', 'Close imported replay'])
   })
 
   it('leaves the airport out when the file has none', () => {
-    expect(html({ viewing: true })).toMatch(/Viewing imported data</)
+    expect(html({ viewing: true })).toMatch(/drawer-notice">[^<(]+</)
   })
 
   it('shows why a file was refused as a status line', () => {

@@ -3,7 +3,7 @@ import { useWeatherStore } from '@/stores/weatherStore'
 import '@/components/UI/settings/SettingsDrawer.css'
 
 /** What the weather report panel says in place of its report while weather effects are off */
-export const WEATHER_EFFECTS_REASON = 'Needs Enable Weather Effects'
+export const WEATHER_EFFECTS_REASON = 'Needs Weather effects'
 
 /** The parts of the airport report the panel shows */
 export interface MetarReport {
@@ -47,12 +47,12 @@ export function MetarPanelView({ effectsOn, loading, report }: MetarPanelViewPro
         </p>
       ) : report ? (
         <p className="drawer-status">
-          <strong>{report.flightCategory}</strong> - Vis {report.visibilitySm}SM
+          <strong>{report.flightCategory}</strong>: visibility {report.visibilitySm} SM
           {report.clouds.length > 0 && <> | {report.clouds.map(cloudText).join(' ')}</>}
         </p>
       ) : (
         <p className="drawer-status">
-          <span className="no-data">No weather data available</span>
+          <span className="no-data">No METAR to show</span>
         </p>
       )}
     </div>

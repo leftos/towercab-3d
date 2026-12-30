@@ -2,9 +2,9 @@ import { Download, Upload } from 'lucide-react'
 import { type SettingsTransferMessage, useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import '@/components/UI/settings/SettingsDrawer.css'
 
-export const SETTINGS_IMPORTED_TEXT = 'Settings imported successfully!'
+export const SETTINGS_IMPORTED_TEXT = 'Settings imported.'
 export const ELECTRON_MIGRATION_MISSING_TEXT =
-  'Could not find Electron settings to migrate. Make sure you have run the Electron version of TowerCab on this computer.'
+  'No settings from the old Electron version of TowerCab 3D were found. They exist only where that version has been run.'
 
 /**
  * The message the General page shows after the Import modal's Electron migration.
@@ -32,16 +32,16 @@ export function ImportExportPanelView({ message, onExport, onImport }: ImportExp
     : 'drawer-status'
   return (
     <div className="drawer-row">
-      <span className="drawer-label">Import / Export Settings</span>
+      <span className="drawer-label">Import / export settings</span>
       <div className="drawer-control">
         <div className="drawer-actions">
           <button type="button" className="drawer-button" onClick={onExport}>
             <Download size={15} aria-hidden="true" />
-            Export Settings
+            Export settings
           </button>
           <button type="button" className="drawer-button" onClick={onImport}>
             <Upload size={15} aria-hidden="true" />
-            Import Settings
+            Import settings
           </button>
         </div>
       </div>

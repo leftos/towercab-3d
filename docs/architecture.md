@@ -4,7 +4,7 @@
 
 TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3D rendering engines (CesiumJS for globe/terrain/aircraft, Babylon.js as an overlay that draws nothing), a 2D canvas for aircraft labels, and real-time VATSIM data integration.
 
-**Remote Browser Access:** The Tauri app runs an HTTP server (Rust axum, port 8765) serving the React app to browsers on the local network (other addresses only when `server.allowNonLocalClients` is on). Remote mode enables iPad/tablet access with touch controls while sharing global settings (minus host-only secrets) and mods from the host PC; see `remote-access-architecture.md`.
+**Remote access:** The Tauri app runs an HTTP server (Rust axum, port 8765) serving the React app to browsers on the local network (other addresses only when `server.allowNonLocalClients` is on). Remote mode enables iPad/tablet access with touch controls while sharing global settings (minus host-only secrets) and mods from the host PC; see `remote-access-architecture.md`.
 
 This file is the index. `CLAUDE.md` has the commands and conventions.
 
@@ -182,7 +182,7 @@ VATSIM API: 15s actual updates, 1s poll interval
 RealTraffic API: ~2-3s updates via WebSocket
 Weather API: 5 minute refresh interval
 Aircraft Interpolation: 60 Hz (every frame)
-Aircraft Models: 60 Hz position updates
+Aircraft models: 60 Hz position updates
 Aircraft Labels: 60 Hz projection updates
 AircraftPanel List: 1 Hz refresh tick (UI only)
 Frame-timing log: 5 second interval, written only below 50 FPS

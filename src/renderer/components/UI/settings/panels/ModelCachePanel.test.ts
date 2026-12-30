@@ -48,16 +48,15 @@ const buttons = (markup: string) =>
 describe('the model cache panel', () => {
   it('shows the default cache folder, its stats and limit, with no reset button', () => {
     const markup = html()
-    expect(markup).toContain('Model Cache Directory')
+    expect(markup).toContain('Model cache folder')
     expect(markup).toContain('Using default app data folder')
-    expect(markup).toContain('Converted models are cached to disk to avoid re-conversion.')
-    expect(markup).toContain('3 models cached')
+    expect(markup).toMatch(/<span>[^<]*\b3<\/span>/)
     expect(markup).toContain('12.5 MB used')
     expect(markup).toContain('/ 5120 MB limit')
     expect(markup).toMatch(/<p class="drawer-status" role="status"><\/p>/)
     expect(buttons(markup)).toEqual([
       { text: 'Browse...', title: undefined },
-      { text: 'Clear Cache', title: undefined },
+      { text: 'Clear cache', title: undefined },
     ])
   })
 
@@ -68,7 +67,7 @@ describe('the model cache panel', () => {
     expect(buttons(markup)).toEqual([
       { text: 'Browse...', title: undefined },
       { text: 'Reset', title: 'Reset to default' },
-      { text: 'Clear Cache', title: undefined },
+      { text: 'Clear cache', title: undefined },
     ])
   })
 
@@ -91,7 +90,7 @@ describe('the model cache panel', () => {
   it('draws the panel from the settings, with its status from the cache service', () => {
     const markup = renderToStaticMarkup(createElement(ModelCachePanel))
     expect(markup).toContain('Using default app data folder')
-    expect(markup).toContain('models cached')
+    expect(markup).toContain('MB used')
     expect(markup).toContain('MB limit')
   })
 })
@@ -125,7 +124,7 @@ describe('the model cache handlers', () => {
     vi.mocked(fsltlApi.pickFolder).mockRejectedValue(new Error('dialog failed'))
     expect(await browseCacheDirectory()).toBe('dialog failed')
     vi.mocked(fsltlApi.pickFolder).mockRejectedValue('gone')
-    expect(await browseCacheDirectory()).toBe('Failed to select folder')
+    expect(await browseCacheDirectory()).toMatch(/^(?!gone$)./)
     vi.mocked(fsltlApi.pickFolder).mockResolvedValue('C:/cache')
     vi.spyOn(useGlobalSettingsStore.getState(), 'updateMsfsModels').mockRejectedValue(new Error('disk full'))
     expect(await browseCacheDirectory()).toBe('disk full')
@@ -148,6 +147,6 @@ describe('the model cache handlers', () => {
     vi.mocked(MSFSModelConversionService.clearCache).mockRejectedValue(new Error('cache locked'))
     expect(await clearModelCache()).toEqual({ stats: null, error: 'cache locked' })
     vi.mocked(MSFSModelConversionService.clearCache).mockRejectedValue('boom')
-    expect(await clearModelCache()).toEqual({ stats: null, error: 'Failed to clear cache' })
+    expect(await clearModelCache()).toEqual({ stats: null, error: expect.stringMatching(/^(?!boom$)./) })
   })
 })

@@ -96,7 +96,7 @@ pub async fn realtraffic_auth(license_key: String) -> Result<RealTrafficAuthResu
         let message = data
             .get("message")
             .and_then(|v| v.as_str())
-            .unwrap_or("Authentication failed");
+            .unwrap_or("Could not sign in to RealTraffic. Check the license key.");
         return Ok(RealTrafficAuthResult {
             success: false,
             guid: None,

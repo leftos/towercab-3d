@@ -141,9 +141,12 @@ pub async fn start_server(
 
     // Bind to the port
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
-    let listener = tokio::net::TcpListener::bind(addr)
-        .await
-        .map_err(|e| format!("Failed to bind to port {}: {}", port, e))?;
+    let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| {
+        format!(
+            "port {} cannot be used. Another program may hold it; choose another port. ({})",
+            port, e
+        )
+    })?;
 
     tracing::info!("[Server] Listening on http://0.0.0.0:{}", port);
 

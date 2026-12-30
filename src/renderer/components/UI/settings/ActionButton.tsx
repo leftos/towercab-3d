@@ -11,6 +11,8 @@ export interface ActionButtonProps {
   className?: string | null
   /** The accessible name, where the button's text does not say enough */
   label?: string
+  /** The tooltip, also read to a screen reader as the button's description: why the action is unavailable */
+  title?: string
   children?: ReactNode
 }
 
@@ -19,12 +21,13 @@ export interface ActionButtonProps {
  * in the drawer instead of dropping it to the page body.
  */
 export function ActionButton(props: ActionButtonProps) {
-  const { unavailable = false, onClick, type = 'button', className = 'drawer-button', label, children } = props
+  const { unavailable = false, onClick, type = 'button', className = 'drawer-button', label, title, children } = props
   return (
     <button
       type={type}
       className={className ?? undefined}
       aria-label={label}
+      title={title}
       aria-disabled={unavailable || undefined}
       onClick={() => {
         if (!unavailable) onClick?.()

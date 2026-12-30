@@ -109,7 +109,7 @@ class RealTrafficService {
    */
   async authenticate(licenseKey: string): Promise<AuthResult> {
     if (!licenseKey) {
-      return { success: false, error: 'No license key provided' }
+      return { success: false, error: 'Enter your RealTraffic license key first' }
     }
 
     // In Tauri mode, use Tauri command (bypasses CORS)
@@ -118,7 +118,7 @@ class RealTrafficService {
         const result = await invoke<TauriAuthResult>('realtraffic_auth', { licenseKey })
 
         if (!result.success) {
-          return { success: false, error: result.error || 'Authentication failed' }
+          return { success: false, error: result.error || 'Could not sign in to RealTraffic. Check the license key.' }
         }
 
         // Store session info
@@ -139,7 +139,10 @@ class RealTrafficService {
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        return { success: false, error: `Authentication failed: ${message}` }
+        return {
+          success: false,
+          error: `Could not sign in to RealTraffic: ${message}. Check the license key and your connection.`,
+        }
       }
     }
 
@@ -158,7 +161,7 @@ class RealTrafficService {
 
       // Check API status code (200 = success)
       if (data.status !== 200) {
-        return { success: false, error: data.message || 'Authentication failed' }
+        return { success: false, error: data.message || 'Could not sign in to RealTraffic. Check the license key.' }
       }
 
       // type 2 = Pro license
@@ -179,7 +182,10 @@ class RealTrafficService {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error'
-      return { success: false, error: `Authentication failed: ${message}` }
+      return {
+        success: false,
+        error: `Could not sign in to RealTraffic: ${message}. Check the license key and your connection.`,
+      }
     }
   }
 

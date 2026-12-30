@@ -62,11 +62,11 @@ export function GraphicsQualityView({ level, hasKeptSet, onPick }: GraphicsQuali
   const { hint, customDisabled } = qualityChoice(level, hasKeptSet)
   return (
     <div className="drawer-row drawer-row-quality">
-      <span className="drawer-label">Graphics Quality</span>
+      <span className="drawer-label">Graphics quality</span>
       <div className="drawer-control">
         <SegmentedControl
           id={FIELD_ID}
-          label="Graphics Quality"
+          label="Graphics quality"
           describedBy={HINT_ID}
           disabled={false}
           unavailable={customDisabled ? { value: 'custom', reason: NO_KEPT_SET } : undefined}

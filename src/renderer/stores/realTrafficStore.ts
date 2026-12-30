@@ -130,7 +130,7 @@ export const useRealTrafficStore = create<RealTrafficStore>((set, get) => ({
       console.warn('[RealTraffic] Authentication failed:', result.error)
       set({
         status: 'error',
-        error: result.error ?? 'Authentication failed',
+        error: result.error ?? 'Could not sign in to RealTraffic. Check the license key.',
       })
       return false
     }
@@ -245,7 +245,7 @@ export const useRealTrafficStore = create<RealTrafficStore>((set, get) => ({
         console.warn('[RealTraffic] Automatic reconnection failed')
         set({
           status: 'error',
-          error: 'Session expired and reconnection failed. Please reconnect manually.',
+          error: 'RealTraffic ended the session, and the app could not sign in again. Press Connect.',
         })
         return
       }

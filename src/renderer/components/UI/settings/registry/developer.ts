@@ -9,8 +9,9 @@ export const DEVELOPER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'developer.debugging.interpolationLogs',
         fileKeys: ['advanced.enableInterpolationDebugLogs'],
-        label: 'Enable Interpolation Debug Logs',
+        label: 'Interpolation logs',
         hint: 'Logs detailed interpolation data to the browser console for the followed aircraft.',
+        keywords: ['enable', 'debug'],
         advanced: true,
         get: (settings) => settings.advanced.enableInterpolationDebugLogs,
         set: (store, enableInterpolationDebugLogs) => store.updateAdvancedSettings({ enableInterpolationDebugLogs }),
@@ -19,8 +20,9 @@ export const DEVELOPER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'developer.debugging.coordinateOverlay',
         fileKeys: ['advanced.enableDebugCoordinateOverlay'],
-        label: 'Enable Debug Coordinate Overlay',
+        label: 'Coordinate overlay',
         hint: 'Shows a panel with camera coordinates. Click anywhere to copy terrain coordinates to clipboard.',
+        keywords: ['enable', 'debug'],
         advanced: true,
         get: (settings) => settings.advanced.enableDebugCoordinateOverlay,
         set: (store, enableDebugCoordinateOverlay) => store.updateAdvancedSettings({ enableDebugCoordinateOverlay }),
@@ -29,7 +31,7 @@ export const DEVELOPER_SECTIONS: readonly SettingSection[] = [
       {
         kind: 'panel',
         id: 'developer.debugging.importDiagnostic',
-        label: 'Import Diagnostic',
+        label: 'Import diagnostic file',
         keywords: ['replay', 'timeline', 'tc3d-diag'],
         Component: DiagnosticPanel,
       },

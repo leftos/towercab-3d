@@ -24,9 +24,9 @@ describe('formatSettingValue', () => {
 
   it.each([
     [false, false, 'Off'],
-    [true, false, 'X'],
-    [false, true, 'Y'],
-    [true, true, 'X and Y'],
+    [true, false, 'left-right'],
+    [false, true, 'up-down'],
+    [true, true, 'left-right and up-down'],
   ])('names the inverted axes for X %s and Y %s as %s', (invertX, invertY, text) => {
     expect(formatSettingValue({ kind: 'axes' }, { invertX, invertY })).toBe(text)
   })

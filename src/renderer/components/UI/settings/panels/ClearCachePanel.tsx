@@ -16,7 +16,7 @@ export interface ClearCachePanelViewProps {
 export function ClearCachePanelView({ clearing, onClear }: ClearCachePanelViewProps) {
   return (
     <div className="drawer-row">
-      <span className="drawer-label">Clear Terrain Cache</span>
+      <span className="drawer-label">Clear terrain cache</span>
       <div className="drawer-control">
         <ActionButton unavailable={clearing} onClick={onClear}>
           {clearing ? (
@@ -24,14 +24,14 @@ export function ClearCachePanelView({ clearing, onClear }: ClearCachePanelViewPr
           ) : (
             <>
               <Trash2 size={15} aria-hidden="true" />
-              Clear Cache
+              Clear cache
             </>
           )}
         </ActionButton>
       </div>
       <p className="drawer-hint">
-        Clears in-memory and disk terrain tile caches. Use this after toggling terrain flattening or if terrain appears
-        corrupted.
+        Empties the terrain cache in memory and on disk. Use it after you change Flattened airport runways, or when the
+        terrain looks broken.
       </p>
     </div>
   )

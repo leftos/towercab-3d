@@ -12,13 +12,13 @@ export interface ResetPanelPositionPanelViewProps {
 export function ResetPanelPositionPanelView({ position, onReset }: ResetPanelPositionPanelViewProps) {
   return (
     <div className="drawer-row">
-      <span className="drawer-label">Aircraft Panel Position</span>
+      <span className="drawer-label">Aircraft panel position</span>
       <div className="drawer-control">
         <ActionButton unavailable={position === null} onClick={onReset}>
-          Reset Aircraft Panel Position
+          Reset position
         </ActionButton>
       </div>
-      <p className="drawer-hint">Clears the drag offset. The panel returns to the top of its dock side.</p>
+      <p className="drawer-hint">Puts the panel back at the top of its side, after you have dragged it.</p>
     </div>
   )
 }

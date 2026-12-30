@@ -88,7 +88,7 @@ export function VmrFilesPanelView({ vmrFiles, error, onImport, onRemove, onMove 
   }
   return (
     <div className="drawer-row">
-      <span className="drawer-label">VMR Files</span>
+      <span className="drawer-label">VMR files</span>
       <div className="drawer-control">
         {vmrFiles.length > 0 ? (
           <div className="msfs-vmr-list">
@@ -107,10 +107,10 @@ export function VmrFilesPanelView({ vmrFiles, error, onImport, onRemove, onMove 
           <p className="msfs-vmr-empty">No VMR files imported</p>
         )}
         <button ref={importButtonRef} type="button" className="drawer-button" onClick={onImport}>
-          Import VMR Files...
+          Import VMR files...
         </button>
       </div>
-      <p className="drawer-hint">VMR files define custom model matching rules.</p>
+      <p className="drawer-hint">VMR files hold your own rules for which model an aircraft gets.</p>
       <p className={error ? 'drawer-status drawer-error' : 'drawer-status'} role="status">
         {error}
       </p>
@@ -122,7 +122,7 @@ export function VmrFilesPanelView({ vmrFiles, error, onImport, onRemove, onMove 
 export async function importVmrFiles(current: readonly string[]): Promise<string | null> {
   if (!isTauri()) return null
   try {
-    const files = await fsltlApi.pickFiles('VMR Files', ['vmr'])
+    const files = await fsltlApi.pickFiles('VMR files', ['vmr'])
     if (!files || files.length === 0) return null
     const existing = new Set(current)
     const toAdd = files.filter((file) => !existing.has(file))
@@ -130,7 +130,7 @@ export async function importVmrFiles(current: readonly string[]): Promise<string
     await useGlobalSettingsStore.getState().updateMsfsModels({ vmrFiles: [...current, ...toAdd] })
     return null
   } catch (err) {
-    return messageOf(err, 'Failed to import VMR files')
+    return messageOf(err, 'Could not import the VMR files')
   }
 }
 
@@ -149,7 +149,7 @@ export async function moveVmrFile(
     await useGlobalSettingsStore.getState().updateMsfsModels({ vmrFiles: updated })
     return null
   } catch (err) {
-    return messageOf(err, 'Failed to reorder VMR files')
+    return messageOf(err, 'Could not save the order of the VMR files')
   }
 }
 
@@ -160,7 +160,7 @@ export async function removeVmrFile(files: readonly string[], index: number): Pr
     await useGlobalSettingsStore.getState().updateMsfsModels({ vmrFiles: updated })
     return null
   } catch (err) {
-    return messageOf(err, 'Failed to remove VMR file')
+    return messageOf(err, 'Could not remove the VMR file')
   }
 }
 

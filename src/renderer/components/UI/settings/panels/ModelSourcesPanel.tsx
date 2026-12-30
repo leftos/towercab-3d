@@ -41,8 +41,8 @@ export function handleSourceSwitch(
 
 function communityHint(macOS: boolean): string {
   return macOS
-    ? 'MSFS does not run on macOS — point this at a folder holding FSLTL/AIG models copied from a Windows ' +
-        'MSFS Community folder to detect and convert them.'
+    ? 'MSFS does not run on macOS. Choose a folder with FSLTL or AIG models copied from the MSFS Community folder ' +
+        'of a Windows PC; the app finds and converts them.'
     : 'Select your MSFS Community folder to auto-detect FSLTL and AIG installations.'
 }
 
@@ -83,7 +83,7 @@ function SourceRow(props: SourceRowProps) {
   const { source, index, last, enabled, found, count, indexing, onMove, onToggle } = props
   const upUnavailable = index === 0 || indexing
   const downUnavailable = last || indexing
-  const countText = !found ? 'Not installed' : indexing ? 'Indexing...' : `${count} indexed`
+  const countText = !found ? 'Not installed' : indexing ? 'Reading...' : `Models: ${count}`
   return (
     <div className="msfs-source-item">
       <div className="msfs-source-arrows">
@@ -166,7 +166,7 @@ export function ModelSourcesPanelView(props: ModelSourcesPanelViewProps) {
   return (
     <>
       <div className="drawer-row">
-        <span className="drawer-label">MSFS Community Folder</span>
+        <span className="drawer-label">MSFS Community folder</span>
         <div className="drawer-control">
           <div className="fsltl-path-row">
             <span className="fsltl-path" title={communityPath || ''}>
@@ -183,7 +183,7 @@ export function ModelSourcesPanelView(props: ModelSourcesPanelViewProps) {
       </div>
       {communityPath && (
         <div className="drawer-row">
-          <span className="drawer-label">Model Sources</span>
+          <span className="drawer-label">Model sources</span>
           <div className="drawer-control">
             <div className="msfs-source-list">
               {priority.map((source, index) => {
@@ -205,7 +205,7 @@ export function ModelSourcesPanelView(props: ModelSourcesPanelViewProps) {
               })}
             </div>
           </div>
-          <p className="drawer-hint">Higher priority sources are checked first for model matching.</p>
+          <p className="drawer-hint">The source at the top is tried first.</p>
           <StatusLine error={error} />
         </div>
       )}
@@ -242,7 +242,7 @@ export async function browseCommunityFolder(callbacks: BrowseCommunityCallbacks)
     if (!result.fsltlFound && !result.aigFound) return NO_INSTALLATIONS_ERROR
     return null
   } catch (err) {
-    return messageOf(err, 'Failed to select folder')
+    return messageOf(err, 'Could not use that folder. Choose it again.')
   } finally {
     callbacks.setDetecting(false)
     callbacks.setProgress({ status: '', progress: 0 })
@@ -264,7 +264,7 @@ export async function moveModelSource(
     await useGlobalSettingsStore.getState().updateMsfsModels({ priority: updated })
     return null
   } catch (err) {
-    return messageOf(err, 'Failed to reorder model sources')
+    return messageOf(err, 'Could not save the order of the model sources')
   }
 }
 
@@ -275,7 +275,7 @@ export interface ToggleSourceCallbacks {
 
 function indexUnavailableMessage(source: MSFSModelSource): string {
   const name = source === 'fsltl' ? 'FSLTL' : 'AIG'
-  return `Could not index ${name} models. Check console for details.`
+  return `No ${name} models could be read. Check that ${name} is installed in the Community folder.`
 }
 
 async function indexSourceIfNeeded(source: MSFSModelSource, callbacks: ToggleSourceCallbacks): Promise<string | null> {
@@ -296,7 +296,7 @@ async function indexSourceIfNeeded(source: MSFSModelSource, callbacks: ToggleSou
     return null
   } catch (err) {
     console.error(`[MSFSSettings] Failed to index ${source}:`, err)
-    return messageOf(err, `Failed to index ${source}`)
+    return messageOf(err, `Could not read the ${source.toUpperCase()} models`)
   } finally {
     callbacks.setIndexingSource(null)
   }
@@ -314,7 +314,7 @@ export async function toggleModelSource(
     if (enabled) return await indexSourceIfNeeded(source, callbacks)
     return null
   } catch (err) {
-    return messageOf(err, 'Failed to update model source')
+    return messageOf(err, 'Could not save the model source')
   }
 }
 

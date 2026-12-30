@@ -113,11 +113,16 @@ function slug(title: string): string {
     .replace(/^-|-$/g, '')
 }
 
+/** The id of the tick box of a section, from its category and its title */
+export function leafId(category: string, title: string): string {
+  return `settings.${category}.${slug(title)}`
+}
+
 function group(category: string, label: string, sections: readonly Omit<SettingsLeaf, 'id'>[]): SettingsGroup {
   const id = `settings.${category}`
   const leaves = sections
     .filter((section) => section.settings.length > 0)
-    .map((section) => ({ ...section, id: `${id}.${slug(section.label)}` }))
+    .map((section) => ({ ...section, id: leafId(category, section.label) }))
   return { id, label, leaves }
 }
 

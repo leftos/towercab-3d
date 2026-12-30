@@ -41,11 +41,7 @@ export interface RealTrafficLicensePanelViewProps extends ConnectionState {
 /** How the connection stands, or where to get a license while there is none */
 function ConnectionLine({ status, isPro, connectionError }: ConnectionState) {
   if (status === 'connected') {
-    return (
-      <span className="drawer-ok">
-        {`Connected${isPro ? ' (Pro License)' : ''} - Receiving real-time traffic data`}
-      </span>
-    )
+    return <span className="drawer-ok">{`Connected${isPro ? ' (Pro license)' : ''}, receiving live traffic`}</span>
   }
   if (status === 'error' && connectionError) return <span className="drawer-error">{connectionError}</span>
   if (status !== 'disconnected') return null
@@ -70,7 +66,7 @@ export function RealTrafficLicensePanelView(props: RealTrafficLicensePanelViewPr
   return (
     <div className={blocked ? 'drawer-row blocked' : 'drawer-row'}>
       <label className="drawer-label" htmlFor={FIELD_ID}>
-        RealTraffic License Key
+        RealTraffic license key
       </label>
       <div className="drawer-control">
         <form
@@ -82,7 +78,7 @@ export function RealTrafficLicensePanelView(props: RealTrafficLicensePanelViewPr
         >
           <SecretInput
             id={FIELD_ID}
-            label="RealTraffic License Key"
+            label="RealTraffic license key"
             placeholder="Enter your RealTraffic license key"
             disabled={blocked || status === 'connected'}
             value={draft}
@@ -95,7 +91,7 @@ export function RealTrafficLicensePanelView(props: RealTrafficLicensePanelViewPr
       </div>
       {blocked && (
         <div className="drawer-foot">
-          <span>Needs the RealTraffic data source</span>
+          <span>Needs RealTraffic as the traffic source</span>
         </div>
       )}
       <p className="drawer-status" role="status">

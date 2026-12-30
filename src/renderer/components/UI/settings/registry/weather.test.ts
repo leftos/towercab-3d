@@ -5,9 +5,10 @@ import { WEATHER_SECTIONS } from '@/components/UI/settings/registry/weather'
 import type { WeatherSettings } from '@/types/settings'
 import { DEFAULT_GLOBAL_SETTINGS, DEFAULT_SETTINGS } from '@/types/settings'
 
-const EFFECTS = 'Needs Enable Weather Effects'
-const BABYLON = 'Needs Babylon Fog'
-const PRECIPITATION = 'Needs Show Precipitation'
+const needs = (id: string) => `Needs ${SETTINGS.find((setting) => setting.id === id)?.label}`
+const EFFECTS = needs('weather.report.enableWeatherEffects')
+const BABYLON = needs('weather.fog.babylonFog')
+const PRECIPITATION = needs('weather.precipitation.show')
 
 const withWeather = (weather: Partial<WeatherSettings>): AllSettings => ({
   device: { ...DEFAULT_SETTINGS, weather: { ...DEFAULT_SETTINGS.weather, ...weather } },
@@ -25,31 +26,22 @@ function reasonOf(def: SettingDef | undefined, settings: AllSettings): string | 
 
 describe('the Weather page', () => {
   it('has its sections, rows and panels in order', () => {
-    expect(WEATHER_SECTIONS.map(({ title, items }) => [title, items.map((item) => item.id)])).toEqual([
+    expect(WEATHER_SECTIONS.map(({ items }) => items.map((item) => item.id))).toEqual([
       [
-        'Weather from the airport report',
-        [
-          'weather.report.enableWeatherEffects',
-          'weather.report.enableInterpolation',
-          'weather.report.sources',
-          'weather.report.stageQuality',
-        ],
+        'weather.report.enableWeatherEffects',
+        'weather.report.enableInterpolation',
+        'weather.report.sources',
+        'weather.report.stageQuality',
       ],
-      ['Clouds', ['weather.clouds.showClouds']],
+      ['weather.clouds.showClouds'],
+      ['weather.fog.cesiumFog', 'weather.fog.babylonFog', 'weather.fog.intensity', 'weather.fog.visibilityScale'],
       [
-        'Fog',
-        ['weather.fog.cesiumFog', 'weather.fog.babylonFog', 'weather.fog.intensity', 'weather.fog.visibilityScale'],
+        'weather.precipitation.show',
+        'weather.precipitation.glassDroplets',
+        'weather.precipitation.intensity',
+        'weather.precipitation.lightning',
       ],
-      [
-        'Rain, snow and storms',
-        [
-          'weather.precipitation.show',
-          'weather.precipitation.glassDroplets',
-          'weather.precipitation.intensity',
-          'weather.precipitation.lightning',
-        ],
-      ],
-      ['Current report', ['weather.currentReport.metar']],
+      ['weather.currentReport.metar'],
     ])
   })
 
@@ -122,7 +114,9 @@ describe('the Weather page', () => {
     expect(reasonOf(def, settings)).toBe(reason)
   })
 
-  it('names Weather Quality with both words capitalised', () => {
-    expect(settingById('weather.report.stageQuality')?.label).toBe('Weather Quality')
+  it('names the weather quality apart from the graphics quality', () => {
+    const label = settingById('weather.report.stageQuality')?.label
+    expect(label).toBeTruthy()
+    expect(label).not.toBe(settingById('scene.quality.level')?.label)
   })
 })

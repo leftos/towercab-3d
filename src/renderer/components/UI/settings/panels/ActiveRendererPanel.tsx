@@ -11,7 +11,8 @@ const POLL_MS = 1000
 export function ActiveRendererPanelView({ renderer }: { renderer: string }) {
   if (!renderer) return null
   const software = SOFTWARE_RENDERER_PATTERN.test(renderer)
-  const warning = ' — software rendering detected; your GPU is not being used. Switch to Direct3D 11 and restart.'
+  const warning =
+    '. This is slow software rendering: your graphics card is not used. Choose another Graphics backend and restart the app.'
   return (
     <div className="drawer-row">
       <p className={software ? 'drawer-status drawer-error' : 'drawer-status'}>

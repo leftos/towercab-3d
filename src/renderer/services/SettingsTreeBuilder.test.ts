@@ -4,7 +4,7 @@ import { SETTINGS } from '@/components/UI/settings/registry'
 import { REGISTRY_PAGES } from '@/components/UI/settings/registry/pages'
 import type { SharedStore } from '@/components/UI/settings/registry/types'
 import { buildExportTree, buildImportTree, getAllLeafIds } from '@/services/SettingsTreeBuilder'
-import { settingsGroups } from '@/services/settingsFileLeaves'
+import { leafId, settingsGroups } from '@/services/settingsFileLeaves'
 import type { Values } from '@/services/settingsFileValues'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useViewportStore } from '@/stores/viewportStore'
@@ -85,8 +85,10 @@ describe('the export tree', () => {
 
   it('leaves out sections with only panels or settings of one machine', () => {
     const ids = getAllLeafIds(buildExportTree())
-    for (const id of ['cesium-ion', 'real-time-updates-vnas', 'remote-browser-access']) {
-      expect(ids).not.toContain(`settings.connections.${id}`)
+    for (const held of ['connections.cesium.token', 'connections.vnas.connection', 'connections.server.control']) {
+      const section = REGISTRY_PAGES.connections.find(({ items }) => items.some((item) => item.id === held))
+      if (!section) throw new Error(`no section holds ${held}`)
+      expect(ids).not.toContain(leafId('connections', section.title))
     }
     expect(ids.filter((id) => id.startsWith('settings.about'))).toEqual([])
   })

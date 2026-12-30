@@ -99,11 +99,11 @@ export function SearchPage({ entries, query, onOpen }: ResultsPageProps & { quer
       <h2 className="drawer-page-title" aria-live="polite">
         {searchHeading(count, query.trim())}
       </h2>
-      {count === 0 && <p className="drawer-none">Try a plainer word, such as dark, blurry, label or fps.</p>}
+      {count === 0 && <p className="drawer-none">Try a plainer word, such as dark, blurry, text or fps.</p>}
       {plain.map((group) => (
         <GroupSection key={groupKey(group)} group={group} query={query} onOpen={onOpen} />
       ))}
-      {expert.length > 0 && <p className="drawer-expert-note">Expert settings that match</p>}
+      {expert.length > 0 && <p className="drawer-expert-note">Advanced settings that match</p>}
       {expert.map((group) => (
         <GroupSection key={`expert/${groupKey(group)}`} group={group} query={query} onOpen={onOpen} />
       ))}

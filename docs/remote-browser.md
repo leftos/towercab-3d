@@ -1,6 +1,6 @@
 # Remote Browser Side
 
-This document covers the frontend in a remote browser: mode detection, the API layer, touch input and device presets. It is part of [Remote Browser Access Architecture](./remote-access-architecture.md).
+This document covers the frontend in a remote browser: mode detection, the API layer, touch input and device presets. It is part of [Remote access architecture](./remote-access-architecture.md).
 
 ## Mode Detection
 

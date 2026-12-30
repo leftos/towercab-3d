@@ -298,7 +298,7 @@ Return the coordinates the input tool consumes, in the space it consumes them, n
 
 Read a label's place from `labelBounds` in `useDatablockPositionStore`, the boxes drawn on the last frame, in CSS pixels from the Cesium canvas's top-left (add the canvas's `getBoundingClientRect()` for page pixels). `window.__tc3d` does not expose this store: import `/stores/datablockPositionStore.ts` by its source path (see hook-over-scraping for the hot-update caveat), in the inset's own frame for an inset's labels.
 
-An inset filters ground aircraft labels by its own mode, which by default shows crucial phases only. Before checking them, set Settings > Aircraft & Labels > Inset Ground Labels to All Ground Aircraft in the main window.
+An inset filters ground aircraft labels by its own mode, which by default shows crucial phases only. Before checking them, set Settings > Traffic & datablocks > Inset ground datablocks to All ground aircraft in the main window.
 Source: `labelBounds` in src/renderer/stores/datablockPositionStore.ts; `publishClickAreas` in src/renderer/hooks/useDatablockLayer.ts; the ground label mode filter in src/renderer/hooks/useCesiumLabels.ts; `project` in src/renderer/hooks/useAgentHarness.ts; `AgentHarness.project` in src/renderer/types/harness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a (MAIN.md friction list). Seen: Wave 1 run.
 
 ### Judge an action by its effect: read the value back
@@ -316,7 +316,7 @@ Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/agents/orchestr
 
 A check of an action that clears or reloads something repeats the action at least twice in one page load, since the first press after a fresh load can pass while the second fails.
 
-With flattening on, the first Clear Terrain Cache press drew 73 tiles and the second drew 0: the root tiles were loaded before the state that breaks them existed.
+With flattening on, the first Clear terrain cache press drew 73 tiles and the second drew 0: the root tiles were loaded before the state that breaks them existed.
 Source: `createFlatteningTerrainProvider` in src/renderer/terrain/FlatteningTerrainProvider.ts; `clearTerrainCache` in src/renderer/utils/terrainCache.ts; TC3D-591. Seen: 1 here.
 
 ### Wait on a condition after every action, never a sleep, and batch fixed sequences
@@ -356,7 +356,7 @@ Source: commit b39260a (docs/plans/MAIN.md Wave 1 friction list, "Babylon was re
 
 To read, change or reset a setting the registry holds, use `window.__tc3d.settings` (`list()`, `get(id)`, `set(id, value, view?)`, `reset(id)`) in place of `stores.settings`: it covers device and shared settings, checks each value against its control, and reports a secret's value as null. Use the stores for what the registry does not list, such as what a custom panel holds.
 
-`set` takes `view` `'inset'` for the inset half of a Main/Insets pair; a slider whose min and step are whole takes whole numbers only. `set` and `reset` throw when a value is refused or cannot be saved. An entry's `blockedReason` says why a set value does nothing at the moment.
+`set` takes `view` `'inset'` for the inset half of a Main view/Insets pair; a slider whose min and step are whole takes whole numbers only. `set` and `reset` throw when a value is refused or cannot be saved. An entry's `blockedReason` says why a set value does nothing at the moment.
 
 An inset frame refuses all four calls, so make them in the main window. A remote browser, which the frontend-only and headless pages count as, refuses to set or reset shared and desktop-only settings.
 Source: `createSettingsHandle` in src/renderer/components/UI/settings/settingsHandle.ts; `SettingsHandle` in src/renderer/types/harness.ts. Seen: documented.
@@ -542,7 +542,7 @@ The dev build reads mods from `src-tauri/target/debug/mods`; point `TC3D_MODS_DI
 
 Official scenery is not in the mods folder: the headless dev server serves the tree's `scenery/` under the version in each airport's `manifest.json`, and the desktop dev app shows it only once published or after `node scripts/scenery/dev-store.ts put {ICAO}` (as version 0.0.0; installing the listed version replaces the dev copy).
 
-A tower-cab check also needs 3D Buildings set to All, because the mod draws no shaft. The mod's camera sits about 225 m NNE of the cab facing about 075, so the cab is behind the default view; aim at bearing about 203 to see it. Read the OSM shaft centroid live from the feature's `cesium#latitude` / `cesium#longitude` rather than hard-coding it; for a shaft that is a building part these are the parent building's, so take the centroid from its vertices.
+A tower-cab check also needs 3D buildings set to All, because the mod draws no shaft. The mod's camera sits about 225 m NNE of the cab facing about 075, so the cab is behind the default view; aim at bearing about 203 to see it. Read the OSM shaft centroid live from the feature's `cesium#latitude` / `cesium#longitude` rather than hard-coding it; for a shaft that is a building part these are the parent building's, so take the centroid from its vertices.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a. Seen: Wave 1 run; TC3D-244 checks.
 
 ### Drive a third-party app through a hook that fences itself, never through the owner's input

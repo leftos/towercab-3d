@@ -29,7 +29,7 @@ const button = (status: Parameters<typeof UpdatesPanelView>[0]['status'], onChec
 describe('the updates panel', () => {
   it('checks for updates and names the current version', () => {
     const markup = renderToStaticMarkup(view('idle'))
-    expect(markup).toContain('Check for Updates')
+    expect(markup).toContain('Check for updates')
     expect(markup).toContain('Looks for a newer version of TowerCab 3D.')
     expect(markup).toContain('Current version: v1.2.3')
     expect(markup).not.toContain('aria-disabled')
@@ -46,9 +46,17 @@ describe('the updates panel', () => {
 
   it('marks the button unavailable while an update downloads, without disabling it', () => {
     const markup = renderToStaticMarkup(view('downloading'))
-    expect(markup).toContain('Check for Updates')
+    expect(markup).toContain('Check for updates')
     expect(markup).toMatch(/<button[^>]*aria-disabled="true"/)
     expect(markup).not.toMatch(/<button[^>]*disabled=""/)
+  })
+
+  it('says in a status line that a check ended without a newer version, and nothing otherwise', () => {
+    const line = (status: Parameters<typeof view>[0]) =>
+      renderToStaticMarkup(view(status)).match(/<p class="drawer-status" role="status">([^<]*)<\/p>/)?.[1]
+    expect(line('up-to-date')).toMatch(/./)
+    const others = ['idle', 'checking', 'available', 'downloading', 'ready', 'error'] as const
+    expect(others.map(line)).toEqual(others.map(() => ''))
   })
 
   it('ignores a press while a check runs', () => {
@@ -85,6 +93,6 @@ describe('the updates panel with its store', () => {
   it('shows the version and status on the desktop', () => {
     const markup = renderToStaticMarkup(createElement(UpdatesPanel))
     expect(markup).toContain('Current version: v9.9.9')
-    expect(markup).toContain('Check for Updates')
+    expect(markup).toContain('Check for updates')
   })
 })

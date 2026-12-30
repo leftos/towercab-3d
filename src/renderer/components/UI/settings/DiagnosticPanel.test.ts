@@ -14,19 +14,19 @@ const buttonTexts = (markup: string) =>
 describe('the diagnostic panel', () => {
   it('has only the import button while nothing is imported', () => {
     const markup = html(false, null)
-    expect(buttonTexts(markup)).toEqual(['Import Diagnostic'])
+    expect(buttonTexts(markup)).toEqual(['Import diagnostic file'])
     expect(markup).toContain('accept=".tc3d-diag.json"')
-    expect(markup).not.toContain('Viewing diagnostic data')
+    expect(markup).not.toContain('drawer-notice')
   })
 
   it('names the airport of an imported file and offers to clear it', () => {
     const markup = html(true, 'KSFO')
-    expect(markup).toContain('Viewing diagnostic data (KSFO)')
-    expect(buttonTexts(markup)).toEqual(['Import Diagnostic', 'Clear Diagnostic Data'])
+    expect(markup).toMatch(/drawer-notice">[^<]+ \(KSFO\)</)
+    expect(buttonTexts(markup)).toEqual(['Import diagnostic file', 'Close diagnostic file'])
   })
 
   it('leaves the airport out when the file has none', () => {
-    expect(html(true, null)).toMatch(/Viewing diagnostic data</)
+    expect(html(true, null)).toMatch(/drawer-notice">[^<(]+</)
   })
 
   it('shows why a file was refused as a status line, which is empty before', () => {

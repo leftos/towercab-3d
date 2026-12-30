@@ -1,4 +1,4 @@
-# Remote Browser Access Architecture
+# Remote access architecture
 
 This document gives the overview of how TowerCab 3D serves the React app to remote browsers (iPad, tablets, other PCs) via the built-in HTTP server: the parts, how each side starts, and the design principles. The three docs below hold the details.
 
@@ -148,7 +148,7 @@ Detection: remoteMode.ts
 
 1. App launches, React frontend mounts
 2. Settings store loads from `localStorage` (local) and Tauri commands (global)
-3. User enables "Remote Browser Access" in settings
+3. User enables "Remote access" in settings
 4. `httpServerApi.start(8765)` invokes Rust backend
 5. Server binds to `0.0.0.0:8765`, begins serving
 

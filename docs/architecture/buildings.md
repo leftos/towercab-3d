@@ -20,7 +20,7 @@ To change how a building is typed, read `utils/buildingStyle.ts` (`classify`, `s
 
 Where the viewport draws all 3D buildings (`buildingsInView`, `utils/buildings3D.ts`), the buildings effect in `CesiumViewer.tsx` creates the OSM Buildings tileset (`createOsmBuildingsAsync`) and sets both `tileset.customShader = createFacadeShader()` and the building style through `applyBuildingStyle(tileset)`. The facades have no on/off setting of their own; they ride the tileset. OSM `building:colour` tints (Cesium's default `cesium#color` style) no longer show.
 
-`useBuildingShadowMode` (`hooks/useBuildingSky.ts`) sets `tileset.shadows`, cast only or off (Building Shadows, off in the top-down view), so a change of the setting loads no building again.
+`useBuildingShadowMode` (`hooks/useBuildingSky.ts`) sets `tileset.shadows`, cast only or off (Building shadows, off in the top-down view), so a change of the setting loads no building again.
 
 `utils/buildingStyle.ts` builds a `Cesium3DTileStyle` whose colour (a `StyleExpression` subclass reading each tag once per feature) packs the building's facade class (from `building`, `amenity`, `aeroway`, `service`, `tower:type` and the other tags in `CLASS_RULES`; red holds the class alone), storeys and a wall-height bucket into the RGB channels, each 228-255 with alpha 1 (near white, so no feature turns translucent). Styled content with no feature evaluates to white. `utils/facadeShader.ts` reads the colour back in the custom shader through `selectedFeatureIdStage()` and decodes it. `applyBuildingStyle` sets the tileset's colour blend to MIX at amount 0, so the packed colour itself is not multiplied into the lit result. The class picks the facade grammar and a wall palette; the hash (`featureHash`, a fraction of the building's latitude and longitude) is not packed but read from the tile's lookup texture (below) and picks one of four palette entries, so neighbours differ. A tile with no lookup yet draws its buildings in colour variant 0.
 
@@ -93,7 +93,7 @@ The facade shader adds light that no factor of CesiumJS reaches, so the hook tel
 
 A scenery model's windows and lamps glow at `SCENERY_WINDOW_GLOW` of what its file holds, the level of the OSM buildings' windows. A light whose green is under `SCENERY_WINDOW_MIN_GREEN` of its red counts as a red lamp and keeps its strength, and so do flashing lamps and cabs.
 
-With Globe Lighting off, or before the sun elevation is known, every factor is 1, the sky stays the day sky, reflections stay whole and scenery lamps stay dark. Emissive lit windows are not scaled, and no window of an OSM building is lit. `applySurfaceLight` always assigns `lightColor`, even at full light, because flipping it between defined and undefined rebuilds the draw commands of every drawn tile.
+With Day and night light off, or before the sun elevation is known, every factor is 1, the sky stays the day sky, reflections stay whole and scenery lamps stay dark. Emissive lit windows are not scaled, and no window of an OSM building is lit. `applySurfaceLight` always assigns `lightColor`, even at full light, because flipping it between defined and undefined rebuilds the draw commands of every drawn tile.
 
 Grid and fade constants are `FACADE_*` in `constants/rendering.ts`, lit-window constants `LIT_*` in `utils/facadeFit.ts` and the per-class shares `FACADE_LIGHTS` in `utils/facadeShader.ts`.
 

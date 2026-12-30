@@ -130,7 +130,7 @@ The main window sends raw observations, not interpolated positions, and each ins
 
 ## Rendering
 
-Cesium's default render loop is off for an inset (`useDefaultRenderLoop: false` in `useCesiumViewer`, without `requestRenderMode`). `startInsetRenderLoop` calls `viewer.resize()` then `viewer.render()` on animation frames, at most the inset frame rate setting's frames a second (Match Main uses the main view's), whether or not the camera moves.
+Cesium's default render loop is off for an inset (`useDefaultRenderLoop: false` in `useCesiumViewer`, without `requestRenderMode`). `startInsetRenderLoop` calls `viewer.resize()` then `viewer.render()` on animation frames, at most the inset frame rate setting's frames a second (Same as main view uses the main view's), whether or not the camera moves.
 
 `viewer.render()` advances the viewer's clock, so the inset draws the sun, sky and night at the chosen time of day, as the main view does. A scene render error stops the loop for good for that viewer and is logged once.
 
@@ -154,7 +154,7 @@ Each inset reads it through `window.parent` in `preRender` (`readMainLightning`)
 
 Inset windows load no mods, so the main window sends them the airport's scenery inside `airport-update`. `modService.getInsetScenery` returns a copy whose model URLs load in any window. It leaves out the scenery's cab, whose replaced buildings join the removed ones.
 
-`useInsetStoreSync` puts it in `insetSceneryStore`, dropping a copy equal to the one held so the models do not reload. The inset draws it while **Buildings in Insets** is on and **3D Buildings** is **All**; an inset never draws the tower and cab alone.
+`useInsetStoreSync` puts it in `insetSceneryStore`, dropping a copy equal to the one held so the models do not reload. The inset draws it while **Buildings in insets** is on and **3D buildings** is **All**; an inset never draws the tower and cab alone.
 
 ## Iframe Communication (postMessage)
 

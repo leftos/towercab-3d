@@ -69,7 +69,7 @@ describe('saving the imagery provider and its key', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     useGlobalSettingsStore.setState({ updateImagery: vi.fn().mockRejectedValue(new Error('disk full')) })
     expect(await saveProvider('google')).toBe('Could not save the imagery provider')
-    expect(await saveGoogleKey('made-up')).toBe('Could not save the API key')
+    expect(await saveGoogleKey('made-up')).toContain('Google Maps API key')
     expect(JSON.stringify(error.mock.calls)).not.toContain('made-up')
   })
 })

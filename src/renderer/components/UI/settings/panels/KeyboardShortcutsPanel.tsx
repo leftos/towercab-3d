@@ -10,11 +10,11 @@ export interface KeyboardShortcutsPanelViewProps {
 export function KeyboardShortcutsPanelView({ onShow }: KeyboardShortcutsPanelViewProps) {
   return (
     <div className="drawer-row">
-      <span className="drawer-label">Keyboard Shortcuts</span>
+      <span className="drawer-label">Keyboard shortcuts</span>
       <div className="drawer-control">
         <button type="button" className="drawer-button" onClick={onShow}>
           <Keyboard size={15} aria-hidden="true" />
-          Show Keyboard Shortcuts
+          Show keyboard shortcuts
         </button>
       </div>
       <p className="drawer-hint">All keys and mouse controls on one sheet.</p>

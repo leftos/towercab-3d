@@ -54,8 +54,8 @@ function CallbackForm({ callbackUrl, onCallbackUrl, onSubmitCallback }: VnasConn
   return (
     <>
       <p className="drawer-hint">
-        Complete authorization in your browser. If the app doesn&apos;t automatically connect, paste the callback URL
-        below:
+        Finish the sign-in in your browser. If the app does not connect by itself, paste the tc3d:// link from the
+        browser here:
       </p>
       <form
         className="drawer-text"
@@ -66,7 +66,7 @@ function CallbackForm({ callbackUrl, onCallbackUrl, onSubmitCallback }: VnasConn
       >
         <input
           type="text"
-          aria-label="Callback URL"
+          aria-label="Sign-in link from the browser"
           placeholder="tc3d://oauth/callback?code=..."
           autoComplete="off"
           spellCheck={false}
@@ -74,7 +74,7 @@ function CallbackForm({ callbackUrl, onCallbackUrl, onSubmitCallback }: VnasConn
           onChange={(event) => onCallbackUrl(event.target.value)}
         />
         <button type="submit" aria-disabled={blank ? true : undefined}>
-          Submit
+          Sign in
         </button>
       </form>
     </>
@@ -94,8 +94,8 @@ function EnvironmentChoice({ environment, cidRequired, onEnvironment }: VnasConn
       {local && cidRequired && <YaatLocalCidPrompt />}
       <p className="drawer-hint">
         {local
-          ? 'Signs in to the local YAAT server with your VATSIM CID.'
-          : "You'll be redirected to VATSIM to authorize TowerCab 3D."}
+          ? 'Signs in to YAAT Local with your VATSIM CID.'
+          : 'Opens VATSIM in your browser, where you sign in and authorize TowerCab 3D.'}
       </p>
     </>
   )
@@ -104,7 +104,7 @@ function EnvironmentChoice({ environment, cidRequired, onEnvironment }: VnasConn
 /** Why the panel has nothing to offer, or null when it does */
 function blockedReasonOf({ vatsimSource, status }: VnasConnectionPanelViewProps): string | null {
   if (!status.available) return 'This version of the app has no vNAS support'
-  return vatsimSource ? null : 'Needs the VATSIM data source'
+  return vatsimSource ? null : 'Needs VATSIM as the traffic source'
 }
 
 /** How the session stands and what can be done about it, with one button for all, so that a press keeps the focus */
@@ -129,10 +129,9 @@ export function VnasConnectionPanelView(props: VnasConnectionPanelViewProps) {
   const blockedReason = blockedReasonOf(props)
   return (
     <div className={blockedReason ? 'drawer-row blocked' : 'drawer-row'}>
-      <span className="drawer-label">vNAS Connection</span>
+      <span className="drawer-label">vNAS connection</span>
       <p className="drawer-hint">
-        vNAS provides 1-second position updates from the VATSIM network, improving aircraft smoothness within ~30NM of
-        your position.
+        vNAS sends VATSIM positions every second, so aircraft within about 30 nm of you move more smoothly.
       </p>
       {blockedReason ? (
         <div className="drawer-foot">

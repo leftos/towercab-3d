@@ -54,8 +54,8 @@ export function ToggleControl({
 }
 
 const AXES = [
-  { axis: 'X', flag: 'invertX' },
-  { axis: 'Y', flag: 'invertY' },
+  { axis: 'Left-right', flag: 'invertX' },
+  { axis: 'Up-down', flag: 'invertY' },
 ] as const
 
 /** One switch for each axis; a press writes its own flag and keeps the other */
@@ -76,13 +76,13 @@ export function AxesControl({
             type="checkbox"
             role="switch"
             aria-checked={value[flag]}
-            aria-label={`${label}: invert ${axis}`}
+            aria-label={`${label}: invert ${axis.toLowerCase()}`}
             aria-describedby={describedBy}
             disabled={disabled}
             checked={value[flag]}
             onChange={(event) => onChange({ ...value, [flag]: event.target.checked })}
           />
-          <span>{`Invert ${axis}`}</span>
+          <span>{axis}</span>
         </label>
       ))}
     </span>
@@ -261,7 +261,7 @@ export function PairControl({ main, inset }: { main: ReactNode; inset: ReactNode
   return (
     <span className="drawer-pair">
       <span>
-        <small>Main</small>
+        <small>Main view</small>
         {main}
       </span>
       <span>

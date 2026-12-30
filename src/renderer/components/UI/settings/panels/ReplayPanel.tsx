@@ -15,8 +15,7 @@ import '@/components/UI/settings/SettingsDrawer.css'
 export const REPLAY_FILE_TEXTS: ReplayFileTexts = {
   panel: 'replay',
   name: 'file',
-  refused:
-    'Invalid file format. Choose a replay or diagnostic file exported by TowerCab 3D. Check console for details.',
+  refused: 'This is not a replay. Choose a replay or diagnostic file exported by TowerCab 3D.',
 }
 
 export interface ReplayPanelViewProps {
@@ -45,11 +44,15 @@ export function ReplayPanelView(props: ReplayPanelViewProps) {
   }
   return (
     <div className="drawer-row">
-      <span className="drawer-label">Replay File</span>
+      <span className="drawer-label">Replay file</span>
       <div className="drawer-control drawer-actions">
-        <ActionButton unavailable={snapshotCount === 0} onClick={onExport}>
+        <ActionButton
+          unavailable={snapshotCount === 0}
+          title={snapshotCount === 0 ? 'Nothing recorded yet' : undefined}
+          onClick={onExport}
+        >
           <Download size={15} aria-hidden="true" />
-          Export Replay
+          Export replay
         </ActionButton>
         <button
           ref={importButtonRef}
@@ -58,12 +61,12 @@ export function ReplayPanelView(props: ReplayPanelViewProps) {
           onClick={() => fileInputRef.current?.click()}
         >
           <Upload size={15} aria-hidden="true" />
-          Import Replay
+          Import replay
         </button>
         <input ref={fileInputRef} type="file" accept=".json" onChange={onFileChange} hidden />
       </div>
       <p className="drawer-hint">
-        {`Recording now: ${snapshotCount} snapshots. A full buffer uses about ${bufferMB.toFixed(1)} MB.`}
+        {`Recording now: ${snapshotCount} snapshots. At full length it uses about ${bufferMB.toFixed(1)} MB.`}
       </p>
       <p className="drawer-hint">Save the recording, or open one you exported before.</p>
       <p className={message ? 'drawer-status drawer-error' : 'drawer-status'} role="status">
@@ -71,9 +74,9 @@ export function ReplayPanelView(props: ReplayPanelViewProps) {
       </p>
       {viewing && (
         <div className="drawer-foot">
-          <span className="drawer-notice">{`Viewing imported data${airportIcao ? ` (${airportIcao})` : ''}`}</span>
+          <span className="drawer-notice">{`Viewing an imported replay${airportIcao ? ` (${airportIcao})` : ''}`}</span>
           <button type="button" className="drawer-button" onClick={clear}>
-            Clear Imported Data
+            Close imported replay
           </button>
         </div>
       )}

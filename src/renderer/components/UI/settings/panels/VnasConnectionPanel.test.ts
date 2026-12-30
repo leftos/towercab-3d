@@ -79,7 +79,7 @@ function press(props: Overrides) {
 
 describe('the vNAS connection panel', () => {
   it('says what it needs with another source or in a build without vNAS, and offers nothing', () => {
-    expect(html({ vatsimSource: false })).toContain('Needs the VATSIM data source')
+    expect(html({ vatsimSource: false })).toMatch(/<span>[^<]*VATSIM[^<]*<\/span>/)
     expect(html({ status: { available: false } })).toContain('This version of the app has no vNAS support')
     expect(html({ vatsimSource: false }) + html({ status: { available: false } })).not.toContain('<button')
   })

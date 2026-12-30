@@ -23,7 +23,7 @@ export function saveProvider(provider: ImageryProviderType): Promise<string | nu
 }
 
 export function saveGoogleKey(googleMapsApiKey: string): Promise<string | null> {
-  return trySave('the API key', () => useGlobalSettingsStore.getState().updateImagery({ googleMapsApiKey }))
+  return trySave('the Google Maps API key', () => useGlobalSettingsStore.getState().updateImagery({ googleMapsApiKey }))
 }
 
 const PROVIDER_ID = 'setting-connections.imagery.provider'
@@ -33,11 +33,11 @@ function ProviderRow({ provider, remote, hostNoteId }: Omit<ImageryProviderPanel
   const reasonId = hostNoteId ?? `${PROVIDER_ID}-reason`
   return (
     <div className={remote ? 'drawer-row blocked' : 'drawer-row'}>
-      <span className="drawer-label">Imagery Provider</span>
+      <span className="drawer-label">Imagery provider</span>
       <div className="drawer-control">
         <SegmentedControl
           id={PROVIDER_ID}
-          label="Imagery Provider"
+          label="Imagery provider"
           describedBy={remote ? `${PROVIDER_ID}-hint ${reasonId}` : `${PROVIDER_ID}-hint`}
           disabled={remote}
           spec={PROVIDERS}
@@ -64,7 +64,7 @@ function GoogleKeyRow({ googleSelected, stored }: { googleSelected: boolean; sto
   return (
     <SecretSaveRow
       id="setting-connections.imagery.googleKey"
-      label="Google Maps API Key"
+      label="Google Maps API key"
       placeholder="Enter your Google Maps API key"
       stored={stored}
       canBeEmpty

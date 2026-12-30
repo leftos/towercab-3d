@@ -374,8 +374,8 @@ export async function filmStormProblem(film: any, view: any): Promise<string | n
   const { showWeatherEffects, showLightning } = rt.settings.getState().weather
   const reasons = [
     [isActive, 'the app holds the thunderstorm report back'],
-    [showWeatherEffects, '"Enable Weather Effects" is off'],
-    [showLightning, '"Show Lightning (Thunderstorms)" is off'],
+    [showWeatherEffects, '"Weather effects" is off'],
+    [showLightning, '"Lightning" is off'],
     [rt.scene.logarithmicDepthBuffer, 'the view has no logarithmic depth buffer'],
   ].flatMap(([isRight, reason]) => (isRight ? [] : [reason]))
   return reasons.length === 0 ? null : `no storm runs: ${reasons.join(', ')}`

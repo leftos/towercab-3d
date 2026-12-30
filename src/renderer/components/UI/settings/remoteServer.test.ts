@@ -18,6 +18,7 @@ const RUNNING: ServerStatus = {
 }
 const STOPPED: ServerStatus = { running: false, port: 8765, localUrl: null, lanUrls: [] }
 
+const originalUpdateServer = useGlobalSettingsStore.getState().updateServer
 const server = () => useGlobalSettingsStore.getState().server
 
 beforeEach(() => {
@@ -26,7 +27,7 @@ beforeEach(() => {
   vi.mocked(isTauri).mockReturnValue(true)
   vi.mocked(httpServerApi.start).mockResolvedValue(RUNNING)
   vi.mocked(httpServerApi.getStatus).mockResolvedValue(RUNNING)
-  useGlobalSettingsStore.setState(structuredClone(DEFAULT_GLOBAL_SETTINGS))
+  useGlobalSettingsStore.setState({ ...structuredClone(DEFAULT_GLOBAL_SETTINGS), updateServer: originalUpdateServer })
 })
 
 describe('the tray setting', () => {
@@ -83,8 +84,24 @@ describe('the server button', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(httpServerApi.start).mockRejectedValue(failure)
     const setStatus = vi.fn()
-    expect(await toggleServer(null, setStatus)).toBe(message)
+    expect(await toggleServer(null, setStatus)).toMatch(new RegExp(`: ${message}$`))
     expect(setStatus).not.toHaveBeenCalled()
     expect(server().enabled).toBe(false)
+  })
+
+  it.each([
+    { name: 'started', status: STOPPED, now: RUNNING, other: 'stopped' },
+    { name: 'stopped', status: RUNNING, now: STOPPED, other: 'started' },
+  ])('that $name but could not be saved says so, not that it failed', async ({ name, status, now, other }) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    useGlobalSettingsStore.setState({ updateServer: vi.fn().mockRejectedValue(new Error('disk full')) })
+    const setStatus = vi.fn()
+    const problem = await toggleServer(status, setStatus)
+    expect(setStatus).toHaveBeenCalledExactlyOnceWith(now)
+    expect(problem).toMatch(/: disk full$/)
+    expect(problem).toContain(name)
+    expect(problem).not.toContain(other)
+    vi.mocked(name === 'started' ? httpServerApi.start : httpServerApi.stop).mockRejectedValue(new Error('disk full'))
+    expect(await toggleServer(status, vi.fn())).not.toBe(problem)
   })
 })

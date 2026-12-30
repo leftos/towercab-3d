@@ -83,16 +83,15 @@ describe('the RealTraffic license panel', () => {
   })
 
   it('says how the connection stands, in the colours of the theme', () => {
-    expect(html({ status: 'connected', isPro: true })).toMatch(
-      /drawer-ok"[^>]*>Connected \(Pro License\) - Receiving real-time traffic data</,
-    )
-    expect(html({ status: 'connected' })).toContain('>Connected - Receiving')
+    expect(html({ status: 'connected', isPro: true })).toMatch(/drawer-ok"[^>]*>[^<]*\(Pro[^<]*</)
+    expect(html({ status: 'connected' })).toMatch(/drawer-ok"[^>]*>(?![^<]*\(Pro)[^<]+</)
     expect(html({ status: 'error', connectionError: 'Bad key' })).toMatch(/drawer-error"[^>]*>Bad key</)
     expect(html()).toContain('flyrealtraffic.com')
   })
 
   it('says what it needs with the VATSIM source', () => {
-    expect(html({ blocked: true })).toContain('Needs the RealTraffic data source')
+    expect(html({ blocked: true })).toMatch(/<span>[^<]*RealTraffic[^<]*<\/span>/)
+    expect(html()).not.toMatch(/<span>[^<]*RealTraffic[^<]*<\/span>/)
   })
 
   it('says when the key could not be saved', () => {

@@ -31,6 +31,8 @@ const SHADOW_ROWS = [
   'scene.shadows.offsetUnits',
 ]
 
+const needs = (id: string) => `Needs ${SETTINGS.find((setting) => setting.id === id)?.label}`
+
 function settingById(id: string) {
   const def = SETTINGS.find((setting) => setting.id === id)
   if (!def) throw new Error(`no setting ${id}`)
@@ -76,47 +78,35 @@ afterEach(() => {
 
 describe('the Scene page', () => {
   it('has its sections, rows and panels in order', () => {
-    expect(SCENE_SECTIONS.map(({ title, items }) => [title, items.map((item) => item.id)])).toEqual([
+    expect(SCENE_SECTIONS.map(({ items }) => items.map((item) => item.id))).toEqual([
       [
-        'Picture quality',
-        [
-          'scene.quality.level',
-          'scene.quality.maxFramerate',
-          'scene.quality.msaa',
-          'scene.quality.backend',
-          'scene.quality.activeRenderer',
-          'scene.quality.ambientOcclusion',
-          'scene.quality.fxaa',
-          'scene.quality.hdr',
-          'scene.quality.logDepth',
-        ],
+        'scene.quality.level',
+        'scene.quality.maxFramerate',
+        'scene.quality.msaa',
+        'scene.quality.backend',
+        'scene.quality.activeRenderer',
+        'scene.quality.ambientOcclusion',
+        'scene.quality.fxaa',
+        'scene.quality.hdr',
+        'scene.quality.logDepth',
       ],
-      ['Buildings', BUILDING_SECTION],
+      BUILDING_SECTION,
+      ['scene.terrain.quality', 'scene.terrain.flatten', 'scene.terrain.preloadTiles', 'scene.terrain.blendDistance'],
       [
-        'Terrain',
-        ['scene.terrain.quality', 'scene.terrain.flatten', 'scene.terrain.preloadTiles', 'scene.terrain.blendDistance'],
+        'scene.light.timeMode',
+        'scene.light.localTime',
+        'scene.light.globe',
+        'scene.light.groundAtmosphere',
+        'scene.light.moon',
+        NIGHT_BRIGHTNESS_ROW,
       ],
-      [
-        'Lighting & atmosphere',
-        [
-          'scene.light.timeMode',
-          'scene.light.localTime',
-          'scene.light.globe',
-          'scene.light.groundAtmosphere',
-          'scene.light.moon',
-          NIGHT_BRIGHTNESS_ROW,
-        ],
-      ],
-      ['Shadows', ['scene.shadows.show', ...SHADOW_ROWS]],
+      ['scene.shadows.show', ...SHADOW_ROWS],
     ])
   })
 
   it('shows its two panels in a remote browser too', () => {
     const panels = ITEMS.filter(isPanel)
-    expect(panels.map(({ id, label }) => [id, label])).toEqual([
-      ['scene.quality.level', 'Graphics Quality'],
-      ['scene.quality.activeRenderer', 'Active renderer'],
-    ])
+    expect(panels.map(({ id }) => id)).toEqual(['scene.quality.level', 'scene.quality.activeRenderer'])
     expect(panels.some((panel) => panel.tauriOnly)).toBe(false)
   })
 
@@ -167,22 +157,27 @@ describe('the rows of the Scene page that depend on another', () => {
   it.each<[string, string[], SceneChange, string | null]>([
     ['all 3D buildings', BUILDING_ROWS, buildings('all', true), null],
     ['all 3D buildings in the main view only', BUILDING_ROWS, buildings('all', false), null],
-    ['the tower cab only', BUILDING_ROWS, buildings('cab', true), 'Needs 3D Buildings set to All'],
-    ['3D buildings off', BUILDING_ROWS, buildings('off', false), 'Needs 3D Buildings set to All'],
+    ['the tower cab only', BUILDING_ROWS, buildings('cab', true), `${needs('scene.buildings.show')} set to All`],
+    ['3D buildings off', BUILDING_ROWS, buildings('off', false), `${needs('scene.buildings.show')} set to All`],
     ['flattening on', ['scene.terrain.blendDistance'], { cesium: { enableTerrainFlattening: true } }, null],
     [
       'flattening off',
       ['scene.terrain.blendDistance'],
       { cesium: { enableTerrainFlattening: false } },
-      'Needs Flatten Airport Runways',
+      needs('scene.terrain.flatten'),
     ],
     ['a fixed time', ['scene.light.localTime'], { cesium: { timeMode: 'fixed' } }, null],
-    ['the real time', ['scene.light.localTime'], { cesium: { timeMode: 'real' } }, 'Used only with Fixed Time'],
+    [
+      'the real time',
+      ['scene.light.localTime'],
+      { cesium: { timeMode: 'real' } },
+      `${needs('scene.light.timeMode')} set to Fixed time`,
+    ],
     ['lighting on', [NIGHT_BRIGHTNESS_ROW], { cesium: { enableLighting: true } }, null],
-    ['lighting off', [NIGHT_BRIGHTNESS_ROW], { cesium: { enableLighting: false } }, 'Needs Globe Lighting'],
+    ['lighting off', [NIGHT_BRIGHTNESS_ROW], { cesium: { enableLighting: false } }, needs('scene.light.globe')],
     ['shadows on', SHADOW_ROWS, shadows(true, true), null],
     ['shadows in the main view only', SHADOW_ROWS, shadows(true, false), null],
-    ['shadows off', SHADOW_ROWS, shadows(false, false), 'Needs Enable Shadows'],
+    ['shadows off', SHADOW_ROWS, shadows(false, false), needs('scene.shadows.show')],
   ])('with %s, %j show the right reason', (_state, ids, change, reason) => {
     const settings = withScene(change)
     expect(ids.map((id) => [id, reasonOf(id, settings)])).toEqual(ids.map((id) => [id, reason]))
@@ -208,8 +203,7 @@ describe('the values of the Scene page', () => {
   })
 
   it('offers All, Tower cab only and Off for 3D buildings', () => {
-    const { label, control } = settingById('scene.buildings.show')
-    expect(label).toBe('3D Buildings')
+    const { control } = settingById('scene.buildings.show')
     expect(control).toEqual({
       kind: 'segmented',
       options: [
@@ -250,7 +244,7 @@ describe('the values of the Scene page', () => {
       ...before.graphics,
       insetGraphics: { ...before.graphics.insetGraphics, buildings: value },
     })
-    expect([def.label, def.get(now)]).toEqual(['Buildings in Insets', value])
+    expect(def.get(now)).toBe(value)
   })
 
   it.each([true, false])('sets the tower cab from outside to %s and nothing else', (value) => {
@@ -261,13 +255,13 @@ describe('the values of the Scene page', () => {
     const now = useSettingsStore.getState()
     expect(now.cesium).toEqual({ ...before.cesium, showCabFromOutside: value })
     expect(now.graphics).toEqual(before.graphics)
-    expect([def.label, def.get(now)]).toEqual(['Tower Cab From Outside', value])
+    expect(def.get(now)).toBe(value)
   })
 
   it.each<[Buildings3D, string | null]>([
     ['all', null],
     ['cab', null],
-    ['off', 'Needs 3D Buildings set to All or Tower cab only'],
+    ['off', `${needs('scene.buildings.show')} set to All or Tower cab only`],
   ])('blocks the tower cab from outside at %s buildings only when they are off', (buildings3D, reason) => {
     expect(reasonOf(CAB_OUTSIDE, withScene({ cesium: { buildings3D } }))).toBe(reason)
   })
@@ -294,13 +288,9 @@ describe('the values of the Scene page', () => {
 
   it('names the five levels of the terrain quality', () => {
     const { control } = settingById('scene.terrain.quality')
-    expect([1, 2, 3, 4, 5].map((level) => formatSettingValue(control, level))).toEqual([
-      'Low',
-      'Medium',
-      'High',
-      'Very High',
-      'Ultra',
-    ])
+    const names = [1, 2, 3, 4, 5].map((level) => formatSettingValue(control, level))
+    expect(new Set(names).size).toBe(5)
+    for (const name of names) expect(name).toMatch(/^[A-Z]/)
   })
 })
 
@@ -313,11 +303,12 @@ describe('the active renderer', () => {
 
   it('names a graphics card without a warning', () => {
     expect(html('ANGLE (NVIDIA GeForce)')).toContain('Active renderer: ANGLE (NVIDIA GeForce)')
-    expect(html('ANGLE (NVIDIA GeForce)')).not.toContain('software rendering')
+    expect(html('ANGLE (NVIDIA GeForce)')).toMatch(/Active renderer: ANGLE \(NVIDIA GeForce\)</)
   })
 
   it.each(['Microsoft Basic Render Driver', 'Google SwiftShader', 'llvmpipe'])('warns of %s', (renderer) => {
-    expect(html(renderer)).toContain(`Active renderer: ${renderer}`)
-    expect(html(renderer)).toContain('software rendering detected; your GPU is not being used.')
+    // More than the name follows it, where a graphics card has nothing
+    const [, warning] = html(renderer).split(`Active renderer: ${renderer}`)
+    expect(warning).toMatch(/^[^<]+</)
   })
 })

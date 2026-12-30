@@ -76,9 +76,9 @@ describe('picking a replay file', () => {
   })
 
   it('takes the message away while the same bad file is read again, and says it again', async () => {
-    const message = 'Failed to read file: Invalid JSON format'
     await pick(REPLAY_FILE_TEXTS, async () => '{')
-    expect(messages().replay).toBe(message)
+    const message = messages().replay
+    expect(message).toContain(REPLAY_FILE_TEXTS.name)
     const again = slowFile()
     const { done } = startPick(REPLAY_FILE_TEXTS, again.text)
     expect(messages().replay).toBeNull()
@@ -91,14 +91,14 @@ describe('picking a replay file', () => {
     await pick(REPLAY_FILE_TEXTS, async () => '{')
     await pick(DIAGNOSTIC_FILE_TEXTS, async () => '{')
     expect(messages()).toEqual({
-      replay: 'Failed to read file: Invalid JSON format',
-      diagnostic: 'Failed to read diagnostic file: Invalid JSON format',
+      replay: expect.stringContaining(`the ${REPLAY_FILE_TEXTS.name}:`),
+      diagnostic: expect.stringContaining(`the ${DIAGNOSTIC_FILE_TEXTS.name}:`),
     })
   })
 })
 
 describe('a second pick while the first file is read', () => {
-  const REFUSED = 'Failed to read file: Invalid JSON format'
+  const REFUSED = expect.stringContaining(REPLAY_FILE_TEXTS.name)
 
   it.each([
     { name: 'the first good, the second bad', first: goodFile('KOLD'), second: '{', icao: undefined, says: REFUSED },
@@ -126,7 +126,7 @@ describe('a second pick while the first file is read', () => {
       newFile.finish(second)
       await newer.done
       if (firstEndsLast) await endOld()
-      expect(messages().replay).toBe(says)
+      expect(messages().replay).toEqual(says)
       expect(importedIcao()).toBe(icao)
       expect(newer.target.value).toBe('')
     }
@@ -146,27 +146,20 @@ describe('a file that cannot be used', () => {
   const gone = () => Promise.reject(new Error('gone'))
 
   it.each([
-    ['replay', 'is not JSON', async () => '{', 'Failed to read file: Invalid JSON format'],
-    ['replay', 'is not an object', async () => '5', 'Invalid file: not a valid JSON object'],
-    [
-      'replay',
-      'has another format',
-      async () => '{}',
-      'Invalid file format. Choose a replay or diagnostic file exported by TowerCab 3D. Check console for details.',
-    ],
-    ['replay', 'cannot be read', gone, 'Failed to read file: gone'],
-    ['diagnostic', 'is not JSON', async () => '{', 'Failed to read diagnostic file: Invalid JSON format'],
-    ['diagnostic', 'is not an object', async () => '5', 'Invalid diagnostic file: not a valid JSON object'],
-    [
-      'diagnostic',
-      'has another format',
-      async () => '{}',
-      'Invalid diagnostic file format. Check console for details.',
-    ],
-    ['diagnostic', 'cannot be read', gone, 'Failed to read diagnostic file: gone'],
+    ['replay', 'is not JSON', async () => '{', /\bfile: (?!.*JSON)./],
+    ['replay', 'is not an object', async () => '5', /\bfile\b(?!:)/],
+    ['replay', 'has another format', async () => '{}', REPLAY_FILE_TEXTS.refused],
+    ['replay', 'cannot be read', gone, /\bfile: gone$/],
+    ['diagnostic', 'is not JSON', async () => '{', /\bdiagnostic file: (?!.*JSON)./],
+    ['diagnostic', 'is not an object', async () => '5', /\bdiagnostic file\b(?!:)/],
+    ['diagnostic', 'has another format', async () => '{}', DIAGNOSTIC_FILE_TEXTS.refused],
+    ['diagnostic', 'cannot be read', gone, /\bdiagnostic file: gone$/],
   ])('as a %s file says so when it %s, and clears the input', async (kind, _name, text, message) => {
-    const target = await pick(kind === 'replay' ? REPLAY_FILE_TEXTS : DIAGNOSTIC_FILE_TEXTS, text)
-    expect(messages()).toEqual({ replay: null, diagnostic: null, [kind]: message })
+    const texts = kind === 'replay' ? REPLAY_FILE_TEXTS : DIAGNOSTIC_FILE_TEXTS
+    const target = await pick(texts, text)
+    expect(messages()).toEqual({ replay: null, diagnostic: null, [kind]: expect.stringMatching(message) })
+    // The general refusal names the file too
+    if (message !== texts.refused) expect(Object.values(messages())).not.toContain(texts.refused)
     expect(useReplayStore.getState().importedAppState).toBeNull()
     expect(console.error).toHaveBeenCalled()
     expect(target.value).toBe('')

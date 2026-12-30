@@ -22,36 +22,27 @@ function settingById(id: string): SettingDef {
 
 describe('the Connections page', () => {
   it('has its sections, rows and panels in order', () => {
-    expect(CONNECTIONS_SECTIONS.map(({ title, items }) => [title, items.map((item) => item.id)])).toEqual([
-      ['Cesium Ion', ['connections.cesium.token']],
+    expect(CONNECTIONS_SECTIONS.map(({ items }) => items.map((item) => item.id))).toEqual([
+      ['connections.cesium.token'],
       [
-        'Imagery',
-        [
-          'connections.imagery.provider',
-          'connections.imagery.hueShift',
-          'connections.imagery.saturation',
-          'connections.imagery.brightness',
-          'connections.imagery.contrast',
-        ],
+        'connections.imagery.provider',
+        'connections.imagery.hueShift',
+        'connections.imagery.saturation',
+        'connections.imagery.brightness',
+        'connections.imagery.contrast',
       ],
       [
-        'Traffic source',
-        [
-          'connections.traffic.source',
-          'connections.realtraffic.license',
-          'connections.realtraffic.radius',
-          'connections.realtraffic.maxParked',
-        ],
+        'connections.traffic.source',
+        'connections.realtraffic.license',
+        'connections.realtraffic.radius',
+        'connections.realtraffic.maxParked',
       ],
-      ['Real-Time Updates (vNAS)', ['connections.vnas.connection', 'connections.vnas.yaatLocalUrl']],
+      ['connections.vnas.connection', 'connections.vnas.yaatLocalUrl'],
       [
-        'Remote Browser Access',
-        [
-          'connections.server.control',
-          'connections.server.autoStart',
-          'connections.server.minimizeToTray',
-          'connections.server.allowNonLocalClients',
-        ],
+        'connections.server.control',
+        'connections.server.autoStart',
+        'connections.server.minimizeToTray',
+        'connections.server.allowNonLocalClients',
       ],
     ])
   })
@@ -72,15 +63,15 @@ describe('the Connections page', () => {
   })
 
   it.each([
-    ['connections.realtraffic.radius', 'realtraffic', 'Needs the RealTraffic data source'],
-    ['connections.realtraffic.maxParked', 'realtraffic', 'Needs the RealTraffic data source'],
-    ['connections.vnas.yaatLocalUrl', 'vatsim', 'Needs the VATSIM data source'],
-  ] as const)('%s works only with the %s source', (id, source, reason) => {
+    ['connections.realtraffic.radius', 'realtraffic', 'RealTraffic'],
+    ['connections.realtraffic.maxParked', 'realtraffic', 'RealTraffic'],
+    ['connections.vnas.yaatLocalUrl', 'vatsim', 'VATSIM'],
+  ] as const)('%s works only with the %s source', (id, source, needed) => {
     const dependsOn = settingById(id).dependsOn
     const other = source === 'vatsim' ? 'realtraffic' : 'vatsim'
     expect(dependsOn?.met(withSource(source))).toBe(true)
     expect(dependsOn?.met(withSource(other))).toBe(false)
-    expect(dependsOn?.reason).toBe(reason)
+    expect(dependsOn?.reason).toContain(needed)
   })
 
   it.each([

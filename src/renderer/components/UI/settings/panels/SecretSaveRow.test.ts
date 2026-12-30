@@ -134,7 +134,7 @@ describe('the Cesium token panel', () => {
   it('hides the stored token and links to where to get one', () => {
     const markup = renderToStaticMarkup(createElement(CesiumTokenPanel))
     expect(markup).toMatch(/<input[^>]*type="password"/)
-    expect(markup).toContain('API Token')
+    expect(markup).toContain('Cesium Ion token')
     expect(markup).toContain('ion.cesium.com')
   })
 })

@@ -41,7 +41,7 @@ export function ModelCachePanelView(props: ModelCachePanelViewProps) {
   return (
     <>
       <div className="drawer-row">
-        <span className="drawer-label">Model Cache Directory</span>
+        <span className="drawer-label">Model cache folder</span>
         <div className="drawer-control">
           <div className="fsltl-path-row">
             <span className="fsltl-path" title={cacheDirectory || ''}>
@@ -57,18 +57,18 @@ export function ModelCachePanelView(props: ModelCachePanelViewProps) {
             )}
           </div>
         </div>
-        <p className="drawer-hint">Converted models are cached to disk to avoid re-conversion.</p>
+        <p className="drawer-hint">Converted models are kept here, so each one is converted only once.</p>
       </div>
       <div className="drawer-row">
-        <span className="drawer-label">Cache Status</span>
+        <span className="drawer-label">Model cache</span>
         <div className="drawer-control">
           <div className="msfs-cache-stats">
-            <span>{stats.entryCount} models cached</span>
+            <span>Models: {stats.entryCount}</span>
             <span>{stats.totalSizeMB} MB used</span>
             {limitMB !== null && <span>/ {limitMB} MB limit</span>}
           </div>
           <button type="button" className="drawer-button" onClick={onClear}>
-            Clear Cache
+            Clear cache
           </button>
         </div>
         <p className={error ? 'drawer-status drawer-error' : 'drawer-status'} role="status">
@@ -88,7 +88,7 @@ export async function browseCacheDirectory(): Promise<string | null> {
     await useGlobalSettingsStore.getState().updateMsfsModels({ cacheDirectory: folder })
     return null
   } catch (err) {
-    return messageOf(err, 'Failed to select folder')
+    return messageOf(err, 'Could not use that folder. Choose it again.')
   }
 }
 
@@ -98,7 +98,7 @@ export async function resetCacheDirectory(): Promise<string | null> {
     await useGlobalSettingsStore.getState().updateMsfsModels({ cacheDirectory: null })
     return null
   } catch (err) {
-    return messageOf(err, 'Failed to reset cache directory')
+    return messageOf(err, 'Could not reset the model cache folder')
   }
 }
 
@@ -109,7 +109,7 @@ export async function clearModelCache(): Promise<ModelCacheOutcome> {
     await MSFSModelConversionService.clearCache()
     return { stats: { entryCount: 0, totalSizeMB: 0 }, error: null }
   } catch (err) {
-    return { stats: null, error: messageOf(err, 'Failed to clear cache') }
+    return { stats: null, error: messageOf(err, 'Could not clear the model cache') }
   }
 }
 

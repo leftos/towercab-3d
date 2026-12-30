@@ -12,8 +12,8 @@ export const GENERAL_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'general.panels.showAircraftPanel',
         fileKeys: ['ui.showAircraftPanel'],
-        label: 'Show Aircraft Panel',
-        keywords: ['list', 'traffic', 'sidebar'],
+        label: 'Aircraft panel',
+        keywords: ['list', 'traffic', 'sidebar', 'show'],
         get: (settings) => settings.ui.showAircraftPanel,
         set: (store, showAircraftPanel) => store.updateUISettings({ showAircraftPanel }),
         control: { kind: 'toggle' },
@@ -21,8 +21,9 @@ export const GENERAL_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'general.panels.aircraftPanelDockSide',
         fileKeys: ['ui.aircraftPanelDockSide'],
-        label: 'Aircraft Panel Dock Side',
-        hint: 'Which screen edge the aircraft panel anchors to. It collapses to a thin strip on tablet-width views.',
+        label: 'Aircraft panel side',
+        hint: 'The screen edge the panel sits at. On a window as narrow as a tablet it shrinks to a thin strip.',
+        keywords: ['dock', 'edge'],
         get: (settings) => settings.ui.aircraftPanelDockSide,
         set: (store, aircraftPanelDockSide) => store.updateUISettings({ aircraftPanelDockSide }),
         control: {
@@ -36,15 +37,15 @@ export const GENERAL_SECTIONS: readonly SettingSection[] = [
       {
         kind: 'panel',
         id: 'general.panels.resetAircraftPanelPosition',
-        label: 'Aircraft Panel Position',
+        label: 'Aircraft panel position',
         Component: ResetPanelPositionPanel,
       },
       deviceSetting({
         id: 'general.panels.dockRunwayPanel',
         fileKeys: ['ui.dockRunwayPanel'],
-        label: 'Dock Runway Panel',
+        label: 'Pin runway panel',
         hint: 'Keeps the runway selection panel open after you pick a runway, so you can switch thresholds without reopening it.',
-        keywords: ['runways', 'pin'],
+        keywords: ['runways', 'pin', 'dock'],
         get: (settings) => settings.ui.dockRunwayPanel,
         set: (store, dockRunwayPanel) => store.updateUISettings({ dockRunwayPanel }),
         control: { kind: 'toggle' },
@@ -57,8 +58,8 @@ export const GENERAL_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'general.airports.autoSwitchNearest',
         fileKeys: ['camera.enableAutoAirportSwitch'],
-        label: 'Auto-Switch to Nearest Airport',
-        hint: 'Automatically switch to the nearest airport as you move the camera.',
+        label: 'Auto-switch to nearest airport',
+        hint: 'Selects the airport nearest to the camera as you move it.',
         get: (settings) => settings.camera.enableAutoAirportSwitch,
         set: (store, enableAutoAirportSwitch) => store.updateCameraSettings({ enableAutoAirportSwitch }),
         control: { kind: 'toggle' },
@@ -78,7 +79,7 @@ export const GENERAL_SECTIONS: readonly SettingSection[] = [
       {
         kind: 'panel',
         id: 'general.backup.importExport',
-        label: 'Import / Export Settings',
+        label: 'Import / export settings',
         keywords: ['backup', 'restore'],
         tauriOnly: true,
         Component: ImportExportPanel,
@@ -86,7 +87,8 @@ export const GENERAL_SECTIONS: readonly SettingSection[] = [
       {
         kind: 'panel',
         id: 'general.backup.repairMigration',
-        label: 'Repair Settings Migration',
+        label: 'Repair settings',
+        keywords: ['migration', 'upgrade'],
         tauriOnly: true,
         Component: RepairPanel,
       },

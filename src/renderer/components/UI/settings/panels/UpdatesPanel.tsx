@@ -19,11 +19,14 @@ export function UpdatesPanelView({ status, version, onCheck }: UpdatesPanelViewP
       <span className="drawer-label">Updates</span>
       <div className="drawer-control">
         <ActionButton unavailable={busy} onClick={onCheck}>
-          {status === 'checking' ? 'Checking...' : 'Check for Updates'}
+          {status === 'checking' ? 'Checking...' : 'Check for updates'}
         </ActionButton>
       </div>
       <p className="drawer-hint">Looks for a newer version of TowerCab 3D.</p>
       <p className="drawer-hint">Current version: v{version}</p>
+      <p className="drawer-status" role="status">
+        {status === 'up-to-date' && 'You have the newest version.'}
+      </p>
     </div>
   )
 }

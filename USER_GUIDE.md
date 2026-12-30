@@ -5,7 +5,7 @@ Welcome to TowerCab 3D, a real-time 3D tower visualization tool for VATSIM air t
 ## Table of Contents
 
 1. [Getting Started](#getting-started)
-2. [Remote Browser Access](#remote-browser-access)
+2. [Remote access](#remote-access)
 3. [User Interface Overview](#user-interface-overview)
 4. [Camera Controls](#camera-controls)
 5. [Aircraft Following](#aircraft-following)
@@ -21,7 +21,7 @@ Welcome to TowerCab 3D, a real-time 3D tower visualization tool for VATSIM air t
 15. [Settings](#settings)
 16. [MSFS Model Support](#msfs-model-support)
 17. [Modding](#modding)
-18. [Keyboard Shortcuts Reference](#keyboard-shortcuts-reference)
+18. [Keyboard shortcuts Reference](#keyboard-shortcuts-reference)
 19. [Troubleshooting](#troubleshooting)
 
 ---
@@ -36,7 +36,7 @@ Welcome to TowerCab 3D, a real-time 3D tower visualization tool for VATSIM air t
 
 3. **Configure Cesium Ion Token**
    - Click the **Settings** button (gear icon) in the bottom-right corner
-   - Enter your Cesium Ion access token (get one free at [cesium.com/ion](https://cesium.com/ion))
+   - Enter your Cesium Ion token (get one free at [cesium.com/ion](https://cesium.com/ion))
    - The globe will load once a valid token is entered
 
 4. **Select an Airport**
@@ -58,11 +58,11 @@ Once configured, you'll see:
 - Far hills and buildings fade into a haze in the colour of the low sky behind them: pale by day, orange toward a sunset, grey under heavy cloud
 - The brightest stars, at their real places, come out one by one once the sun is more than 6 degrees below the horizon, and none show within 10 degrees of the horizon
 - Under an overcast the sun, moon and stars are hidden, and no bright spot shows where the sun stands
-- With Globe Lighting off, the sky is the day sky at every hour
+- With Day and night light off, the sky is the day sky at every hour
 
 ---
 
-## Remote Browser Access
+## Remote access
 
 TowerCab 3D can be accessed from any device on your local network through a web browser, allowing you to use iPads, tablets, or other PCs as remote viewing stations.
 
@@ -72,23 +72,23 @@ When the HTTP server is running (port 8765), it:
 - Serves the complete TowerCab interface to web browsers
 - Streams all aircraft data via WebSocket (VATSIM, vNAS, and RealTraffic)
 - Provides all aircraft models and mods from your PC
-- Shares global settings (Cesium token, camera bookmarks, datablock positions); your RealTraffic license key, vNAS sign-in and Google Maps key (unless Google is the imagery provider) are never sent to remote devices, and remote devices cannot change host-only settings such as the server options, file paths or imagery provider
+- Shares global settings (Cesium Ion token, camera bookmarks, datablock positions); your RealTraffic license key, vNAS sign-in and Google Maps key (unless Google is the imagery provider) are never sent to remote devices, and remote devices cannot change host-only settings such as the server options, file paths or imagery provider
 - Provides touch-optimized controls for mobile devices
 
 Remote browsers receive all data from the host PC rather than polling sources directly. This means:
 - Lower bandwidth usage on remote devices
 - Consistent data across all connected devices
-- Automatic vNAS 1Hz updates when the host has an active CRC session
+- Automatic vNAS real-time updates when the host has an active CRC session
 - No configuration needed on remote devices
 
 ### Setting Up Remote Access
 
 1. **Start the Server** on your main PC
-   - Go to Settings > Connections > Remote Browser Access and click "Start Server" (or tick "Start server automatically on app launch"); it listens on port 8765
+   - Go to Settings > Connections > Remote access and click "Start server" (or tick "Start server with the app"); it listens on port 8765
    - The same section lists all available LAN IP addresses
 
 2. **Find Your PC's IP Address**
-   - **Easiest:** Check Settings > Connections > Remote Browser Access for all available addresses
+   - **Easiest:** Check Settings > Connections > Remote access for all available addresses
    - **Windows:** Open Command Prompt and run `ipconfig`. Look for "IPv4 Address" under your network adapter (e.g., `192.168.1.100`)
    - **macOS/Linux:** Open Terminal and run `ifconfig` or `ip addr`. Look for your network interface's IP address
 
@@ -97,7 +97,7 @@ Remote browsers receive all data from the host PC rather than polling sources di
    - Navigate to `http://[your-pc-ip]:8765` (e.g., `http://192.168.1.100:8765`)
    - The TowerCab interface will load with all your settings and mods
 
-By default only devices on your local network can connect, and only by your PC's IP address, its name (e.g. `http://DESKTOP-ABC:8765`) or `name.local`. To reach the PC over a VPN or the internet, turn on **Allow devices outside the local network** in Settings > Connections > Remote Browser Access. Anyone who can reach the port can then connect, so turn it on only on a network you trust.
+By default only devices on your local network can connect, and only by your PC's IP address, its name (e.g. `http://DESKTOP-ABC:8765`) or `name.local`. To reach the PC over a VPN or the internet, turn on **Allow devices outside the local network** in Settings > Connections > Remote access. Anyone who can reach the port can then connect, so turn it on only on a network you trust.
 
 ### Touch Controls (iPad/Mobile)
 
@@ -113,7 +113,7 @@ Remote devices with touchscreens have specialized controls:
 
 The round button at the right edge, above the controls bar, shows or hides the virtual joystick.
 
-**Virtual Joystick Sensitivity:** Adjust in Settings > Camera & Input > Camera > Joystick Sensitivity (range: 1-10, default: 5)
+**Virtual joystick sensitivity:** Adjust in Settings > Camera & input > Camera > Joystick sensitivity (range: 1-10, default: 5)
 
 ### Device Optimization
 
@@ -121,9 +121,9 @@ A new install starts with graphics settings chosen for the device: the desktop a
 
 A new install and a reset also set the replay length: 15 minutes in the desktop app and a desktop browser, 5 on an iPad or other wide touch screen, 3 on a phone.
 
-In a browser on a touch device, you may also be offered optimized settings, but only when applying them would change something; a new iPad or phone already has them and sees no window. The window lists what it sets. **Apply Optimizations** leaves **3D Buildings** as you have it, and **Keep My Settings** closes it. The desktop app never shows it.
+In a browser on a touch device, you may also be offered optimized settings, but only when applying them would change something; a new iPad or phone already has them and sees no window. The window lists what it sets. **Apply Optimizations** leaves **3D buildings** as you have it, and **Keep My Settings** closes it. The desktop app never shows it.
 
-**iPad/Tablet Preset** (every iPad, an iPad mini or a slow one included; phones, Android tablets and low-end touch devices other than iPads are offered the phone preset, with Low weather quality):
+**iPad or tablet preset** (every iPad, an iPad mini or a slow one included; phones, Android tablets and low-end touch devices other than iPads are offered the phone preset, with Low weather quality):
 - Shadows off for smoother performance
 - Lower MSAA anti-aliasing (2x instead of 4x)
 - Smaller tile cache to conserve memory
@@ -132,7 +132,7 @@ In a browser on a touch device, you may also be offered optimized settings, but 
 - Replay kept for 5 minutes (3 on phones)
 - Optimized for 60 FPS on mobile devices
 
-You can change these later in Settings, by hand on the [Scene](#scene-tab), [Weather](#weather-tab) and [Storage & Replay](#storage--replay-tab) tabs, or all but the replay length at once with Graphics Quality.
+You can change these later in Settings, by hand on the [Scene](#scene-tab), [Weather](#weather-tab) and [Storage & replay](#storage--replay-tab) tabs, or all but the replay length at once with Graphics quality.
 
 ### URL Bookmarks (Direct Links)
 
@@ -156,14 +156,14 @@ Airport codes are case-insensitive (`kjfk` and `KJFK` both work). Invalid airpor
 The following settings are synchronized across all connected devices (stored on the host PC):
 - Cesium Ion token
 - Camera bookmarks (100 slots per airport)
-- Datablock positions (per-aircraft label placements)
+- Datablock positions (per-aircraft datablock positions)
 - Viewport layouts
 - Recent airports list
-- Traffic filters and datablock settings (all but the datablock font size and Hide Labels Behind Buildings); a remote browser shows these read-only
+- Traffic filters and datablock settings (all but the datablock font size and Hide datablocks behind buildings); a remote browser shows these read-only
 
 The following settings remain local to each device (stored in browser):
 - Graphics quality (terrain, shadows, MSAA)
-- Display preferences (datablock font size, Hide Labels Behind Buildings)
+- Display preferences (datablock font size, Hide datablocks behind buildings)
 - Performance settings (tile cache, aircraft count and data radius)
 - UI preferences (panel visibility, etc.)
 
@@ -181,13 +181,13 @@ The indicator uses source-aware thresholds: vNAS data is considered stale after 
 
 ### Limitations in Remote Mode
 
-- **Connections tab:** The Cesium token, Google Maps key, RealTraffic license key, vNAS connection, YAAT Local server URL and server controls are not shown. The other settings, the imagery provider included, are read-only, marked "Set on the host PC"
+- **Connections tab:** The Cesium Ion token, Google Maps key, RealTraffic license key, vNAS connection, YAAT Local address and server controls are not shown. The other settings, the imagery provider included, are read-only, marked "Set on the host PC"
 - **FSLTL Conversion:** Models are converted on the host PC, using its texture scale. A browser converts one model at a time and shares the host with the desktop app, so when the host is busy a model may appear a little later; the browser asks again by itself, up to 3 times
 - **MSFS Model List:** A browser gets the models of the sources that are enabled on the host and installed in its Community folder. While the host is still listing them (just after it starts, for example), the browser uses last session's models and asks again every 10 seconds, for up to 15 minutes; after that, reload the page to ask again
 - **Updates:** Update checks and downloads happen on the host PC only
-- **General tab:** Updates, Import / Export Settings and Repair Settings Migration are not shown
-- **Aircraft Models tab:** Model Sources, VMR Files and Model Cache are not shown, and the other MSFS model settings are read-only
-- **Scene tab:** Graphics Backend is read-only, marked "Set on the host PC"
+- **General tab:** Updates, Import / export settings and Repair settings are not shown
+- **Aircraft models tab:** Model sources, VMR files and Model cache are not shown, and the other MSFS model settings are read-only
+- **Scene tab:** Graphics backend is read-only, marked "Set on the host PC"
 - **Mods:** All mods must be installed on the host PC (remote clients access them via HTTP)
 
 ### Firewall Configuration
@@ -341,7 +341,7 @@ It stops following an aircraft, and looks the way the scenery's camera looks, wi
 The menu item and the button show only while all of these hold:
 
 - **Shift+Home** goes into a tower cab. With a [tower position of your own](#custom-tower-positions) beside the official scenery, it goes to your position instead, so there is no **Back to Cab**.
-- **3D Buildings** is not **Off**.
+- **3D buildings** is not **Off**.
 - The main view is the active one, not an inset.
 - The camera is not flying to the airport, and you are not repositioning a cab.
 
@@ -457,7 +457,7 @@ An aircraft that leaves vNAS coverage eases onto its next VATSIM report instead 
 TowerCab can also join your CRC session on a [YAAT](https://github.com/leftos/yaat) training server. Pick the server in the vNAS **Environment** list before connecting:
 
 - **YAAT1** — the public YAAT server. Sign in with VATSIM, as for Live.
-- **YAAT Local** — a YAAT server running on your own machine in development mode. It appears in the list only while one answers at the **YAAT Local server URL** (Settings → Connections → Real-Time Updates (vNAS), default `http://localhost:5130`). It signs in with your VATSIM CID: TowerCab uses the CID of your saved VATSIM login, or asks for it once if you have none.
+- **YAAT Local** — a YAAT server running on your own machine in development mode. It appears in the list only while one answers at the **YAAT Local address** (Settings → Connections → vNAS real-time updates, default `http://localhost:5130`). It signs in with your VATSIM CID: TowerCab uses the CID of your saved VATSIM login, or asks for it once if you have none.
 
 Connect CRC to the same YAAT server and start a session; TowerCab joins it the way it joins a vNAS session. YAAT sends all aircraft updates over its hub connection, so traffic keeps YAAT's own update rate.
 
@@ -664,8 +664,8 @@ Each viewport maintains its own:
 
 ### Performance Considerations
 
-- Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets: terrain in Settings > Scene, the tile cache in Settings > Storage & Replay)
-- Each inset keeps drawing while its camera is still, up to its frame rate setting, and shows the same time of day as the main view (Real Time or your Fixed Time)
+- Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets: terrain in Settings > Scene, the tile cache in Settings > Storage & replay)
+- Each inset keeps drawing while its camera is still, up to its frame rate setting, and shows the same time of day as the main view (Real time or your Fixed time)
 - With three or more insets, if the main view cannot keep up, the insets take turns drawing, so each may update less often; they all draw every time again once there is room. This needs no setting, and a computer limited by its graphics card may not trigger it
 - A warning appears at 3+ insets, severe warning at 6+
 - Consider closing unused insets to improve frame rate
@@ -683,10 +683,10 @@ TowerCab 3D continuously records VATSIM traffic data, allowing you to scrub back
 ### How It Works
 
 - Traffic snapshots are captured every 15 seconds automatically
-- The replay buffer keeps 15 minutes of history by default (5 on an iPad, 3 on a phone); set 1 to 60 minutes with **Replay Buffer Duration** in Settings > Storage & Replay
+- The replay buffer keeps 15 minutes of history by default (5 on an iPad, 3 on a phone); set 1 to 60 minutes with **Replay length** in Settings > Storage & replay
 - Replaying the buffer reaches all of it, and each aircraft is where its reports put it at the time the live view showed. Where live had to guess ahead of the next report, the replay already has that report, so the two can differ a little
 - An aircraft that left is there until it left, and one that arrived later is not there before. One first seen moving appears at its second report, as it does live
-- Lowering **Replay Buffer Duration** shortens the replay bar at the next traffic update, and changing the traffic source empties the recording and returns to live
+- Lowering **Replay length** shortens the replay bar at the next traffic update, and changing the traffic source empties the recording and returns to live
 - The aircraft panel shows no display delay dot while you replay the buffer
 - All aircraft within VATSIM's coverage are recorded, not just those near your current airport
 - You can switch airports while viewing a replay to see traffic at a different location
@@ -701,7 +701,7 @@ TowerCab 3D continuously records VATSIM traffic data, allowing you to scrub back
    - **Speed Selector**: Choose 0.5x, 1x, 2x, or 4x speed
 3. Click **LIVE** to return to real-time data. Traffic updates that arrived while you watched the replay are applied at once, and aircraft that have left in the meantime are removed
 
-### Keyboard Shortcuts (Replay Mode)
+### Keyboard shortcuts (Replay Mode)
 
 | Key | Action |
 |-----|--------|
@@ -711,14 +711,14 @@ TowerCab 3D continuously records VATSIM traffic data, allowing you to scrub back
 
 ### Export and Import Replays
 
-In Settings > Storage & Replay, under **Replay File**, you can:
-- **Export Replay**: Save the whole buffer, aircraft that have left included, to a JSON file (unavailable while nothing is recorded)
-- **Import Replay**: Load a replay or diagnostic file exported by TowerCab 3D; a file that cannot be used is explained in a red line under the buttons
-- **Clear Imported Data**: Return to live traffic after importing
+In Settings > Storage & replay, under **Replay file**, you can:
+- **Export replay**: Save the whole buffer, aircraft that have left included, to a JSON file (unavailable while nothing is recorded)
+- **Import replay**: Load a replay or diagnostic file exported by TowerCab 3D; a file that cannot be used is explained in a red line under the buttons
+- **Close imported replay**: Return to live traffic after importing
 
 The row also shows how many snapshots are recorded and about how much memory a full buffer uses with the aircraft present now.
 
-A saved replay file covers at most the **Replay Buffer Duration** plus 2 minutes. A diagnostic file holds the last 5 minutes of each aircraft.
+A saved replay file covers at most the **Replay length** plus 2 minutes. A diagnostic file holds the last 5 minutes of each aircraft.
 
 A saved replay file keeps the vNAS track of an aircraft that vNAS dropped within the time it covers (a diagnostic file, within the last 5 minutes), followed by VATSIM's later reports. Played back, the aircraft follows that track to the drop and then moves to the first VATSIM report.
 
@@ -730,7 +730,7 @@ Replay mode shows these tracks without saving a file, and keeps them while the r
 
 - The bar border turns orange when viewing historical data (not live)
 - The mode toggle button pulses when you're not viewing live data
-- Replays are filtered by your "Aircraft Data Radius" setting
+- Replays are filtered by your "Traffic data radius" setting
 - Switching airports during replay shows traffic at the new location
 
 ---
@@ -781,9 +781,9 @@ TowerCab 3D displays real-time weather based on METAR reports.
 **Fog Effects:**
 - Visibility-based fog that limits terrain draw distance
 - Visual fog at the visibility boundary, drawn behind aircraft, buildings and terrain that are closer than the fog (not drawn in top-down view)
-- Fog fades in as visibility drops from 10 to 8 statute miles, and eases over 6 seconds when the report changes (a new METAR, or a move of the interpolated weather); the Visibility Scale slider, the fog toggle and the top-down view apply at once
+- Fog fades in as visibility drops from 10 to 8 statute miles, and eases over 6 seconds when the report changes (a new METAR, or a move of the interpolated weather); the Fog distance slider, the fog toggle and the top-down view apply at once
 - By day the fog takes its colour from what the report says is in the air: fog, mist (BR), haze (HZ, and dust or sand: DU, SA, SS, DS) or smoke (FU, and volcanic ash: VA), with the neutral fog grey when it names none. With more than one, smoke wins over haze, haze over fog and fog over mist. Recent, vicinity and low drifting groups (REFG, VCFG, DRSA) do not count. Between stations, the nearest one's report decides
-- With a low sun, the fog takes its colour from the haze: a soft dusty rose toward the sun, without a glow, and the haze's own colour away from it. Under an overcast or with a vertical visibility it takes none of this and only darkens from its day colour. With Show Cloud Layers off it colours as under a clear sky, and switching clouds applies that at once
+- With a low sun, the fog takes its colour from the haze: a soft dusty rose toward the sun, without a glow, and the haze's own colour away from it. Under an overcast or with a vertical visibility it takes none of this and only darkens from its day colour. With Cloud layers off it colours as under a clear sky, and switching clouds applies that at once
 - Fog is as thick as the report says: near the ground, about 5% of the contrast is left at the reported visibility, so things beyond it are practically gone
 - A report with a vertical visibility (`VV002`, or `VV///`) means the sky cannot be seen, and the fog then hides the open sky as well. Shallow or patchy fog (MIFG, BCFG) reported with a good visibility is not drawn
 - Adjustable intensity and visibility scale
@@ -791,8 +791,8 @@ TowerCab 3D displays real-time weather based on METAR reports.
 
 **Cloud Layers:**
 - Clouds positioned at METAR-reported ceiling altitudes, hidden by anything closer to the camera
-- With the Logarithmic Depth Buffer graphics setting off, no clouds or METAR fog are drawn, and only the globe's distance fog shows
-- Clouds have billowing shapes, with torn edges at [Weather Quality](#weather-settings) High and Medium; at Low the edges are smooth
+- With the Logarithmic depth buffer graphics setting off, no clouds or METAR fog are drawn, and only the globe's distance fog shows
+- Clouds have billowing shapes, with torn edges at [Weather quality](#weather-settings) High and Medium; at Low the edges are smooth
 - Clouds appear once their noise files have loaded; a failed download is tried again every 30 seconds
 - Few (FEW), scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer with a BKN or OVC layer above it gets no direct sun on top, with no bright streaks along the horizon. A CB or TCU counts a layer as above it only when that layer's base is at least halfway up the cloud, so one that rises through a deck stays sunlit
 - Clouds take the light of the sky: the lit edge goes from cream to orange to rose to grey as the sun goes down, strongest toward the sun; the shadow side takes a sky colour (the fog's grey under heavy cover, with the fog's own colour in low visibility), and thin edges toward the sun glow
@@ -809,14 +809,14 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Drawn for the rain or snow in the METAR; light, moderate and heavy reports differ in how much falls and, for rain, in drop size. Drizzle and hail draw as rain, ice pellets as snow
 - Hidden by buildings, terrain and aircraft in front of them, and never inside the tower cab
 - Drift with the reported wind and gusts, build up and thin out over a few seconds, darken with the evening, and are lit by lightning
-- [Weather Quality](#weather-settings) sets how many drops and flakes are drawn: Medium draws 75% and Low 45% of what High draws, in any weather and at any Precipitation Intensity. A change of quality thins them out or builds them up over a few seconds
-- Inset viewports draw them too, fewer the smaller they are: on top of what Weather Quality sets, an inset covering at least 50% of the main view's area draws all the drops and flakes, one covering at least 15% draws half, and a smaller one a quarter
+- [Weather quality](#weather-settings) sets how many drops and flakes are drawn: Medium draws 75% and Low 45% of what High draws, in any weather and at any Rain and snow density. A change of quality thins them out or builds them up over a few seconds
+- Inset viewports draw them too, fewer the smaller they are: on top of what Weather quality sets, an inset covering at least 50% of the main view's area draws all the drops and flakes, one covering at least 15% draws half, and a smaller one a quarter
 - Not drawn in the top-down view
 
-**Droplets on the Glass:**
+**Raindrops on the cab windows:**
 - While the camera is in the tower cab, at any airport, rain (drizzle and hail included) leaves beads and running streaks on the windows, which bend the view and the falling rain behind them. Snow and ice pellets leave none
 - They build up in 8 seconds and dry in 30 seconds after the rain, and fade out when you look steeply up or down. Another airport starts with dry glass
-- Needs Show Precipitation (Rain/Snow) and Droplets on the glass on, and [Weather Quality](#weather-settings) at Medium or High
+- Needs Rain and snow and Raindrops on the cab windows on, and [Weather quality](#weather-settings) at Medium or High
 - Not drawn in inset viewports or the top-down view
 
 **Wet Ground:**
@@ -824,8 +824,8 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Raindrops splash on the wet ground only close to the camera: the splashes fade from 15 m away and end at 25 m, so a camera high above the ground, as in a tall tower cab, shows none. Drizzle and hail make no splashes
 - Heavy rain soaks dry ground in 1 minute, and soaked ground is dry 10 minutes after the rain stops. At an airport where it already rains, the ground is wet at once
 - Reflections show only what is on screen, and the tower cab stays dry
-- Needs Show Precipitation (Rain/Snow) on and [Weather Quality](#weather-settings) at Medium or High
-- Not drawn in inset viewports or the top-down view, or with the Logarithmic Depth Buffer graphics setting off
+- Needs Rain and snow on and [Weather quality](#weather-settings) at Medium or High
+- Not drawn in inset viewports or the top-down view, or with the Logarithmic depth buffer graphics setting off
 
 **Lightning:**
 - In a thunderstorm a flash comes every 4 to 12 seconds, lighting the cloud from inside and briefly lighting terrain, buildings and aircraft from its direction; the tower cab stays unlit
@@ -833,15 +833,15 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - With no broken or overcast layer drawn, the flash lights the ground and adds a soft glow low in the sky
 - After switching airports, flashes wait for the new airport's weather; after a camera jump they wait for the next weather update, at most 5 minutes
 - Inset viewports flash at the same moment as the main view, on their clouds, rain and snow too, and keep flashing while the main view is top-down
-- Not drawn in a top-down view or with the Logarithmic Depth Buffer graphics setting off. With Enable Lightning or weather effects off, nothing flashes in any view
+- Not drawn in a top-down view or with the Logarithmic depth buffer graphics setting off. With Lightning or weather effects off, nothing flashes in any view
 
 ### Weather-Based Visibility
 
 When weather effects are enabled:
-- Aircraft hidden by the drawn fog have hidden labels, and leave the Aircraft Panel list while its "Visible" filter is on. This follows the fog as drawn at that moment and the distance from the camera, not the reported visibility alone
-  - At 10 statute miles or more, no label is hidden by distance. Below that, labels go as the fog eases in; at 9 statute miles the limit is about 18 statute miles at a Visibility Scale of 1x
-  - Nothing is hidden by distance in the top-down view, with Babylon Fog (Visual Atmosphere) off, or with the Logarithmic Depth Buffer graphics setting off. Each inset viewport uses its own fog
-- Aircraft above broken or overcast cloud layers have hidden labels
+- Aircraft hidden by the drawn fog have hidden datablocks, and leave the Aircraft Panel list while its "Visible" filter is on. This follows the fog as drawn at that moment and the distance from the camera, not the reported visibility alone
+  - At 10 statute miles or more, no datablock is hidden by distance. Below that, datablocks go as the fog eases in; at 9 statute miles the limit is about 18 statute miles at a Fog distance of 1x
+  - Nothing is hidden by distance in the top-down view, with Visible fog off, or with the Logarithmic depth buffer graphics setting off. Each inset viewport uses its own fog
+- Aircraft above broken or overcast cloud layers have hidden datablocks
 - Followed aircraft are always visible regardless of weather
 - Use the "Visible" filter in Aircraft Panel to show only weather-visible aircraft
 
@@ -863,7 +863,7 @@ TowerCab 3D automatically flattens airport surfaces to eliminate terrain bumps t
 
 ### How It Works
 
-The terrain flattening system:
+With **Flattened airport runways** on, the app:
 - Flattens runways to their proper elevations
 - Smooths taxiways and apron areas
 - Creates natural transitions at surface edges
@@ -879,8 +879,8 @@ Terrain flattening data is available for airports worldwide:
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Flatten Airport Runways | Master toggle for the feature | On |
-| Runway Edge Blend Distance | Width of transition zone between flat and natural terrain | 50m |
+| Flattened airport runways | Master toggle for the feature | On |
+| Runway edge blend distance | Width of transition zone between flat and natural terrain | 50m |
 
 Access these settings in **Settings > Scene > Terrain**.
 
@@ -896,44 +896,44 @@ Access these settings in **Settings > Scene > Terrain**.
 
 Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live.
 
-The column of icons on its left switches between the categories (tabs) described below. The drawer opens on Connections. A dot on a category's icon means it holds a changed setting. On General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
+The column of icons on its left switches between the categories (tabs) described below. The drawer opens on Connections. A dot on a category's icon means it holds a changed setting. On General, Connections, Traffic & datablocks, Aircraft models, Scene, Weather, Camera & input, Storage & replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
 
 - **Section links:** on a page with more than two sections, links under the page's name jump to each one.
-- **Search:** type in **Search settings** to search every setting and panel on every category. Each word typed has to match; case and accents do not matter. Results can be changed where they are, and are grouped under a **Category / Section** link that opens that page and highlights the first row of the group. Expert matches are listed last.
-- **Show advanced:** off by default and kept per device. While it is off, a page leaves out its expert settings, and **Show {n} advanced settings here** at its end turns the switch on. A changed expert setting is always shown, and opening an expert search result turns the switch on.
-- **Changed:** **Changed {n}** counts and shows every setting that differs from its default (or from the chosen Graphics Quality level), with **Reset section** for each group. Press it again, or pick a category, to go back.
-- **Tags:** **All devices** (changing it changes it everywhere), **This device**, **Set on the host PC** (in a remote browser, where shared settings are read-only), **Expert** and **Needs restart**. A section title names whose settings it holds, and a row that differs has its own tag.
-- **Restart:** after you change a setting marked **Needs restart** (only Graphics Backend), the drawer's header shows **1 change waits for a restart. Restart now**, and the row says **Takes effect after a restart.** with its own **Restart now**. Set it back to the value the app started with and it stops waiting.
+- **Search:** type in **Search settings** to search every setting and panel on every category. Each word typed has to match; case and accents do not matter. Results can be changed where they are, and are grouped under a **Category / Section** link that opens that page and highlights the first row of the group. Advanced matches are listed last.
+- **Show advanced:** off by default and kept per device. While it is off, a page leaves out its advanced settings, and **Show {n} advanced settings here** at its end turns the switch on. A changed advanced setting is always shown, and opening an advanced search result turns the switch on.
+- **Changed:** **Changed {n}** counts and shows every setting that differs from its default (or from the chosen Graphics quality level), with **Reset section** for each group. Press it again, or pick a category, to go back.
+- **Tags:** **All devices** (changing it changes it everywhere), **This device**, **Set on the host PC** (in a remote browser, where shared settings are read-only), **Advanced** and **Needs restart**. A section title names whose settings it holds, and a row that differs has its own tag.
+- **Restart:** after you change a setting marked **Needs restart** (only Graphics backend), the drawer's header shows **1 change waits for a restart. Restart now**, and the row says **Takes effect after a restart.** with its own **Restart now**. Set it back to the value the app started with and it stops waiting.
 
   **Restart now** saves your settings, signs out of RealTraffic if connected, and restarts the app. If that fails, "Could not restart the app" is shown.
 
 - **Width:** drag the drawer's left edge, or focus the edge and press the Left or Right arrow key. Each device keeps its own width, from 340 px up to 62% of the window. In a window 640 px wide or less, the drawer fills the whole window, and hides what is behind it, including the measuring tool, the tower positioning panel and the shortcuts tip.
 - **Keyboard:** Ctrl+, (Cmd+, on Mac) opens the drawer and focuses the icon column, or the search field while search results or the changed settings are shown. Camera keys work while the drawer is open, except while the focus is in it; click the scene to give them back.
-- **Escape:** with the focus in the drawer, Escape closes it, except that in a filled search field it first clears the field. Otherwise it first cancels a label position, a half-made measurement or the tower positioning wizard if one is pending, and else closes the drawer, together with any open menu or popover; an open global search takes the first Escape alone.
+- **Escape:** with the focus in the drawer, Escape closes it, except that in a filled search field it first clears the field. Otherwise it first cancels a datablock position, a half-made measurement or the tower positioning wizard if one is pending, and else closes the drawer, together with any open menu or popover; an open global search takes the first Escape alone.
 
   Closing the drawer this way does not stop following an aircraft. An inset's name field and the map credits' lightbox keep Escape for themselves while they have the focus, and holding the key down acts once.
-- **Around it:** the Aircraft Panel, map credits, zoom readout and touch buttons move left to stay beside the drawer, and move back when it closes. Menus opened from the top and bottom bars appear over it.
+- **Around it:** the aircraft panel, map credits, zoom readout and touch buttons move left to stay beside the drawer, and move back when it closes. Menus opened from the top and bottom bars appear over it.
 
 ### General Tab
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Show Aircraft Panel** | Toggle the aircraft list | On |
-| **Aircraft Panel Dock Side** | Screen edge the Aircraft Panel anchors to: Left or Right | Right |
-| **Aircraft Panel Position** | **Reset Aircraft Panel Position** returns a dragged panel to the top of its dock side | - |
-| **Dock Runway Panel** | Keeps the runway selection panel open after you pick a runway; the same setting as the pin on that panel | Off |
-| **Auto-Switch to Nearest Airport** | Switch to the nearest airport as you move the camera | Off |
-| **Updates** | **Check for Updates**, with the current version | - |
-| **Import / Export Settings** | Save your settings to a file or load them from one (also brings settings over from the Electron version); the result shows as a line under the buttons; see [Import and Export Settings](#import-and-export-settings) | - |
-| **Repair Settings Migration** | Re-checks for settings that went missing after an upgrade | - |
+| **Aircraft panel** | Toggle the aircraft list | On |
+| **Aircraft panel side** | Screen edge the aircraft panel anchors to: Left or Right | Right |
+| **Aircraft panel position** | **Reset position** returns a dragged panel to the top of its dock side | - |
+| **Pin runway panel** | Keeps the runway selection panel open after you pick a runway; the same setting as the pin on that panel | Off |
+| **Auto-switch to nearest airport** | Switch to the nearest airport as you move the camera | Off |
+| **Updates** | **Check for updates**, with the current version | - |
+| **Import / export settings** | Save your settings to a file or load them from one (also brings settings over from the Electron version); the result shows as a line under the buttons; see [Import and Export settings](#import-and-export-settings) | - |
+| **Repair settings** | Re-checks for settings that went missing after an upgrade | - |
 
-In a remote browser, Updates, Import / Export Settings and Repair Settings Migration are hidden.
+In a remote browser, Updates, Import / export settings and Repair settings are hidden.
 
-#### Import and Export Settings
+#### Import and Export settings
 
-Both windows show a tree with a tick box for each part: the settings by category and section as in the drawer, **Views and panels** (METAR overlay, Aircraft Panel size, followed-aircraft pinning, answered prompts, default, recent and favorite airports, imagery provider; Google Maps is taken only where a Google key is set), and each airport's saved views.
+Both windows show a tree with a tick box for each part: the settings by category and section as in the drawer, **Views and panels** (METAR overlay, aircraft panel size, followed-aircraft pinning, answered prompts, default, recent and favorite airports, imagery provider; Google Maps is taken only where a Google key is set), and each airport's saved views.
 
-An export holds what you tick, including settings shared with remote browsers. It never holds keys or tokens, the server settings, the YAAT Local server URL or Graphics Backend, and it does not hold the model folders, VMR files, model cache or your answers to the scenery prompts.
+An export holds what you tick, including settings shared with remote browsers. It never holds keys or tokens, the server settings, the YAAT Local address or Graphics backend, and it does not hold the model folders, VMR files, model cache or your answers to the scenery prompts.
 
 An import reads files from this and earlier versions, changes only what you tick and the file holds, and keeps every ticked airport. For bookmarks, **Merge** adds the file's to yours and **Replace** puts them in place of yours.
 
@@ -945,25 +945,25 @@ The rail labels this tab **Connect** on a touch screen.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **API Token** (Cesium Ion) | Token for terrain/imagery (required) | - |
-| **Imagery Provider** | Cesium Ion (Bing Maps) or Google Maps | Cesium Ion |
-| **Google Maps API Key** | Required for Google Maps imagery; usable only while Google Maps is the provider | - |
-| **Hue Shift, Saturation, Brightness, Contrast** | Colors of the current provider's imagery; each provider keeps its own | 0°, 100%, 100%, 100% |
-| **Aircraft Data Source** | VATSIM or RealTraffic. Changing or resetting it also switches the traffic | VATSIM |
-| **RealTraffic License Key** | Required for RealTraffic data; **Connect** saves it and signs in | - |
-| **Query Radius** | RealTraffic only: how far from the tower aircraft are fetched | 100 nm |
-| **Max Parked Aircraft** | RealTraffic only: parked aircraft to include (0 = none) | 50 |
-| **vNAS Connection** | Connect to and disconnect from vNAS or a YAAT server (VATSIM only) | - |
-| **YAAT Local server URL** | Where a local YAAT dev server is looked for (VATSIM only); an advanced setting of this device alone | `http://localhost:5130` |
-| **Remote Server** | **Start Server** and **Stop Server**, with the server's addresses while it runs | Stopped |
-| **Server Port** | 1024 to 65535, saved with **Save** or by **Start Server**; locked while the server runs | 8765 |
-| **Start server automatically on app launch** | Starts the server when the app opens | Off |
+| **Cesium Ion token** (Cesium Ion) | Token for terrain/imagery (required) | - |
+| **Imagery provider** | Cesium Ion (Bing Maps) or Google Maps | Cesium Ion |
+| **Google Maps API key** | Required for Google Maps imagery; usable only while Google Maps is the provider | - |
+| **Hue shift, Saturation, Brightness, Contrast** | Colors of the current provider's imagery; each provider keeps its own | 0°, 100%, 100%, 100% |
+| **Traffic source** | VATSIM or RealTraffic. Changing or resetting it also switches the traffic | VATSIM |
+| **RealTraffic license key** | Required for RealTraffic data; **Connect** saves it and signs in | - |
+| **RealTraffic radius** | RealTraffic only: how far from the tower aircraft are fetched | 100 nm |
+| **Max parked aircraft** | RealTraffic only: parked aircraft to include (0 = none) | 50 |
+| **vNAS connection** | Connect to and disconnect from vNAS or a YAAT server (VATSIM only) | - |
+| **YAAT Local address** | Where a local YAAT dev server is looked for (VATSIM only); an advanced setting of this device alone | `http://localhost:5130` |
+| **Remote server** | **Start server** and **Stop server**, with the server's addresses while it runs | Stopped |
+| **Server port** | 1024 to 65535, saved with **Save** or by **Start server**; locked while the server runs | 8765 |
+| **Start server with the app** | Starts the server when the app opens | Off |
 | **Minimize to tray when closing** | Keeps a running server going when you close the window | On |
 | **Allow devices outside the local network** | Let VPN or internet devices connect to the HTTP server | Off |
 
-The Cesium token, Google Maps key and RealTraffic license key show as dots, with **Show** and **Hide** buttons. They have no reset button and never count as changed. If something cannot be saved, a "Could not save ..." line says so, and you can try again.
+The Cesium Ion token, Google Maps key and RealTraffic license key show as dots, with **Show** and **Hide** buttons. They have no reset button and never count as changed. If something cannot be saved, a "Could not save ..." line says so, and you can try again.
 
-**Getting a Cesium Ion Token:**
+**Getting a Cesium Ion token:**
 1. Create a free account at [cesium.com/ion](https://cesium.com/ion)
 2. Go to Access Tokens
 3. Create a new token with default permissions
@@ -971,78 +971,78 @@ The Cesium token, Google Maps key and RealTraffic license key show as dots, with
 
 The credits for the terrain and imagery it unlocks are in the strip at the bottom of the main view and in Settings > About.
 
-**Google Maps imagery** (optional, with your own API key under **Imagery Provider** on this tab): if Google refuses the key or cannot be reached, Bing imagery is shown instead and the main view says so for 8 seconds, once per key. If Bing cannot be loaded either, the imagery already on screen stays and the message says no other imagery is available.
+**Google Maps imagery** (optional, with your own API key under **Imagery provider** on this tab): if Google refuses the key or cannot be reached, Bing imagery is shown instead and the main view says so for 8 seconds, once per key. If Bing cannot be loaded either, the imagery already on screen stays and the message says no other imagery is available.
 
-### Traffic & Labels Tab
+### Traffic & datablocks Tab
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Visibility Range** | How far aircraft labels appear, including for aircraft too small on screen to draw as models; weather, Aircraft Data Radius and Max Aircraft Count can also limit them | 30 nm |
-| **Show Ground Traffic** | Display aircraft on ground | On |
-| **Show Airborne Traffic** | Display flying aircraft | On |
-| **Max Aircraft Count** | Limit on aircraft shown, labels and models alike; the closest to the camera are picked, and the followed aircraft is always among them | 200 |
-| **Aircraft Data Radius** | How far from your airport aircraft are processed and drawn; the whole traffic feed is still received, and followed aircraft stay drawn beyond it | 100 nm |
-| **Datablock Mode** | Label detail level | Full |
-| **Datablock Font Size** | Size of label text | 12 px |
-| **Leader Line Length** | Distance from aircraft to label, 5 to 50 px (less on a narrow window) | 20 px |
-| **Default Datablock Direction** | Default label position (numpad-style) | 7 (top-left) |
-| **Auto-Rearrange Datablocks** | Prevent label overlaps | On |
-| **Hide Labels Behind Buildings** | Hide the labels of aircraft that buildings or terrain block from view | On |
-| **Ground Traffic Labels** | Filter labels for ground aircraft; needs Show Ground Traffic | All |
+| **Traffic range** | How far datablocks appear, including for aircraft too small on screen to draw as models; weather, Traffic data radius and Max aircraft count can also limit them | 30 nm |
+| **Ground traffic** | Display aircraft on ground | On |
+| **Airborne traffic** | Display flying aircraft | On |
+| **Max aircraft count** | Limit on aircraft shown, datablocks and models alike; the closest to the camera are picked, and the followed aircraft is always among them | 200 |
+| **Traffic data radius** | How far from your airport aircraft are processed and drawn; the whole traffic feed is still received, and followed aircraft stay drawn beyond it | 100 nm |
+| **Datablock content** | Datablock detail level | Full |
+| **Datablock font size** | Size of datablock text | 12 px |
+| **Leader line length** | Distance from aircraft to datablock, 5 to 50 px (less on a narrow window) | 20 px |
+| **Default datablock position** | Default datablock position (numpad-style) | 7 (top-left) |
+| **Auto-Rearrange Datablocks** | Prevent datablock overlaps | On |
+| **Hide datablocks behind buildings** | Hide the datablocks of aircraft that buildings or terrain block from view | On |
+| **Ground datablocks** | Filter datablocks for ground aircraft; needs Ground traffic | All |
 
-In a remote browser, the settings that all devices share are shown read-only, marked "Set on the host PC". Datablock Font Size, Hide Labels Behind Buildings, Max Aircraft Count and Aircraft Data Radius are each device's own and can be changed there.
+In a remote browser, the settings that all devices share are shown read-only, marked "Set on the host PC". Datablock font size, Hide datablocks behind buildings, Max aircraft count and Traffic data radius are each device's own and can be changed there.
 
 **Datablock Modes:**
 - **Full**: Shows callsign, aircraft type, altitude, and speed
 - **Airline Codes Only**: Shows only the airline ICAO code (e.g., "UAL" instead of "UAL123")
-- **None**: Hides labels entirely, showing only aircraft models
+- **None**: Hides datablocks entirely, showing only aircraft models
 
 **Ground Traffic Label Modes:**
-- **All**: Show labels for all ground aircraft
-- **Moving Only**: Show labels only for aircraft above a speed threshold (Minimum Speed for Labels)
-- **Active Only**: Show labels only for aircraft above 5 knots
-- **None**: Hide all ground aircraft labels (models still visible)
+- **All**: Show datablocks for all ground aircraft
+- **Moving Only**: Show datablocks only for aircraft above a speed threshold (Minimum speed for datablocks)
+- **Active Only**: Show datablocks only for aircraft above 5 knots
+- **None**: Hide all ground aircraft datablocks (models still visible)
 
-**Hide Labels Behind Buildings:**
-- In 3D views, insets included, an aircraft hidden by buildings, scenery or terrain loses its label and leader line after half a second, and gets them back as soon as it is seen. One that comes into view already hidden shows no label
-- The followed aircraft keeps its label
+**Hide datablocks behind buildings:**
+- In 3D views, insets included, an aircraft hidden by buildings, scenery or terrain loses its datablock and leader line after half a second, and gets them back as soon as it is seen. One that comes into view already hidden shows no datablock
+- The followed aircraft keeps its datablock
 - The tower cab, the airport's scenery tower, other aircraft and anything within 40 m of the camera never hide one
-- The top-down view shows every label, and the Aircraft Panel list is not changed
-- Nothing is hidden with the Logarithmic Depth Buffer graphics setting off
+- The top-down view shows every datablock, and the aircraft panel list is not changed
+- Nothing is hidden with the Logarithmic depth buffer graphics setting off
 
-### Aircraft Models Tab
+### Aircraft models Tab
 
-**Aircraft rendering:**
+**Look and motion:**
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **FSLTL Model Brightness** | Brightness of imported FSLTL models; 100% keeps the livery colors | 100% |
-| **Built-in Model Brightness** | Brightness of the built-in (FR24) models | 170% |
-| **Built-in Model Tint** | Color tint for the built-in models | Light Blue |
-| **Emulate Aircraft Pitch/Roll** | Tilts aircraft based on climb, descent and turn rate | On |
-| **Orientation Intensity** | Strength of pitch/roll; needs Emulate Aircraft Pitch/Roll | 100% |
-| **Aircraft Outlines** | Black outlines on built-in models (high GPU cost): On, Main Only (not in insets) or Off | Off |
+| **FSLTL model brightness** | Brightness of imported FSLTL models; 100% keeps the livery colors | 100% |
+| **Built-in model brightness** | Brightness of the built-in (FR24) models | 170% |
+| **Built-in model tint** | Color tint for the built-in models | Light blue |
+| **Aircraft pitch and roll** | Tilts aircraft based on climb, descent and turn rate | On |
+| **Pitch and roll strength** | Strength of pitch/roll; needs Aircraft pitch and roll | 100% |
+| **Aircraft outlines** | Black outlines on built-in models (high GPU cost): On, Main view (not in insets) or Off | Off |
 
 **MSFS aircraft models:**
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Model Sources** | The MSFS Community Folder, and FSLTL and AIG, each with a switch, in priority order | Both on, FSLTL first |
-| **VMR Files** | Imported model matching rules, in priority order | None |
-| **Texture Quality** | Resolution for converted textures | 1K |
-| **Cache Size Limit** | Max disk space for the model cache | 5 GB |
+| **Model sources** | The MSFS Community folder, and FSLTL and AIG, each with a switch, in priority order | Both on, FSLTL first |
+| **VMR files** | Imported model matching rules, in priority order | None |
+| **Texture quality** | Resolution for converted textures | 1K |
+| **Cache size limit** | Max disk space for the model cache | 5 GB |
 | **Skip generic VMR matches** | Ignores rules that map to generic white models, so an airline-liveried model is found and scaled instead | Off |
-| **Model Cache** | Model Cache Directory, Cache Status and **Clear Cache** | App data folder |
+| **Model cache** | The **Model cache folder**, how much it holds and **Clear cache** | App data folder |
 
-In a remote browser, Model Sources, VMR Files and Model Cache are hidden, and Texture Quality, Cache Size Limit and Skip generic VMR matches are read-only, marked "Set on the host PC".
+In a remote browser, Model sources, VMR files and Model cache are hidden, and Texture quality, Cache size limit and Skip generic VMR matches are read-only, marked "Set on the host PC".
 
 See the [MSFS Model Support](#msfs-model-support) section for details on using FSLTL and AIG models.
 
 ### Scene Tab
 
-The tab has the sections Picture quality, Buildings, Terrain, Lighting & atmosphere and Shadows. A setting that depends on another stays in view, disabled, with the reason: "Needs 3D Buildings set to All", "Needs Flatten Airport Runways", "Used only with Fixed Time", "Needs Globe Lighting" or "Needs Enable Shadows".
+The tab has the sections Picture quality, Buildings, Terrain, Lighting & atmosphere and Shadows. A setting that depends on another stays in view, disabled, with the reason: "Needs 3D buildings set to All", "Needs Flattened airport runways", "Needs Time of day set to Fixed time", "Needs Day and night light" or "Needs Shadows".
 
-**Graphics Quality**, five buttons at the top of the tab (Low, Medium, High, Ultra and Custom), sets the graphics settings all at once. It has no reset button.
+**Graphics quality**, five buttons at the top of the tab (Low, Medium, High, Ultra and Custom), sets the graphics settings all at once. It has no reset button.
 
 | Level | For |
 |-------|-----|
@@ -1053,103 +1053,103 @@ The tab has the sections Picture quality, Buildings, Terrain, Lighting & atmosph
 
 It reads **Custom** as soon as a setting that a level sets is changed by hand. Picking a level over a Custom mix keeps that mix, and picking **Custom** brings it back; Custom is dimmed while there is none to bring back. A reset forgets it, and settings export leaves it out.
 
-A level sets **3D Buildings** (Off at Low, All at the others) and turns aircraft outlines and HDR off. It does not set the maximum frame rate, the replay length, **Buildings in Insets** or **Tower Cab From Outside**. No level sets **Tower cab only**, so choosing it reads as Custom.
+A level sets **3D buildings** (Off at Low, All at the others) and turns aircraft outlines and HDR off. It does not set the maximum frame rate, the replay length, **Buildings in insets** or **Tower cab from outside**. No level sets **Tower cab only**, so choosing it reads as Custom.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Max Framerate** | Limit rendering framerate | 60 |
-| **MSAA Samples** | Anti-aliasing quality | 4x (iPad 2x, phone 1x) |
-| **Graphics Backend** | GPU API of the desktop app; a change takes effect after a restart, which **Restart now** does. A remote browser shows it read-only, marked "Set on the host PC" | Direct3D 11 |
-| **Terrain Quality** | Level of terrain detail, picked from a list | High (iPad Medium, phone Low) |
-| **Flatten Airport Runways** | Flatten runways/taxiways for smooth ground movement | On |
-| **Runway Edge Blend Distance** | Transition zone at surface edges | 50m |
-| **3D Buildings** | **All**: OpenStreetMap building models and the models of [scenery mods](#scenery-mods). **Tower cab only**: just the airport scenery's tower and tower cab, in the main view alone. **Off**: neither | All (phone Off) |
-| **Buildings in Insets** | Draws the buildings in inset windows too; needs 3D Buildings set to All | Off |
-| **Tower Cab From Outside** | Shows the inside of the [scenery tower cab](#scenery-mods) through its windows when you look at the tower from outside; needs 3D Buildings set to All or Tower cab only | Off |
-| **Building Quality** | LOD for 3D buildings | Low |
-| **Building Detail** | With 3D Buildings at All: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
-| **Time of Day** | Real-time or fixed local hour | Real |
-| **Night Brightness** | How bright the ground, buildings, scenery and aircraft stay at night, 8% to 30%; lower is darker. Needs Globe Lighting | 16% |
-| **Enable Shadows** | Aircraft and buildings cast shadows on the ground. They soften as the sun sinks and as clouds come: there are none below the horizon or under an overcast | On (iPad and phone Off) |
-| **Building Shadows** | Buildings and airport scenery cast shadows on the ground; when off, only aircraft do. Their outer walls take no shadows, and the top-down view shows aircraft shadows only | On (Low and Medium levels Off) |
+| **Max framerate** | Limit rendering framerate | 60 |
+| **Edge smoothing (MSAA)** | Anti-aliasing quality | 4x (iPad 2x, phone 1x) |
+| **Graphics backend** | GPU API of the desktop app; a change takes effect after a restart, which **Restart now** does. A remote browser shows it read-only, marked "Set on the host PC" | Direct3D 11 |
+| **Terrain quality** | Level of terrain detail, picked from a list | High (iPad Medium, phone Low) |
+| **Flattened airport runways** | Flatten runways/taxiways for smooth ground movement | On |
+| **Runway edge blend distance** | Transition zone at surface edges | 50m |
+| **3D buildings** | **All**: OpenStreetMap building models and the models of [scenery mods](#scenery-mods). **Tower cab only**: just the airport scenery's tower and tower cab, in the main view alone. **Off**: neither | All (phone Off) |
+| **Buildings in insets** | Draws the buildings in inset windows too; needs 3D buildings set to All | Off |
+| **Tower cab from outside** | Shows the inside of the [scenery tower cab](#scenery-mods) through its windows when you look at the tower from outside; needs 3D buildings set to All or Tower cab only | Off |
+| **Building distance** | LOD for 3D buildings | Low |
+| **Building detail** | With 3D buildings at All: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
+| **Time of day** | Real-time or fixed local hour | Real |
+| **Night brightness** | How bright the ground, buildings, scenery and aircraft stay at night, 8% to 30%; lower is darker. Needs Day and night light | 16% |
+| **Shadows** | Aircraft and buildings cast shadows on the ground. They soften as the sun sinks and as clouds come: there are none below the horizon or under an overcast | On (iPad and phone Off) |
+| **Building shadows** | Buildings and airport scenery cast shadows on the ground; when off, only aircraft do. Their outer walls take no shadows, and the top-down view shows aircraft shadows only | On (Low and Medium levels Off) |
 
-In the Default column here and on the Weather and Storage & Replay tabs, "iPad" means iPads and other wide touch screens in a browser, and "phone" means phones, Android tablets and low-end touch devices other than iPads.
+In the Default column here and on the Weather and Storage & replay tabs, "iPad" means iPads and other wide touch screens in a browser, and "phone" means phones, Android tablets and low-end touch devices other than iPads.
 
-**Terrain Quality Levels:**
+**Terrain quality Levels:**
 1. **Low**: Fastest loading, minimal detail
 2. **Medium**: Balanced performance
 3. **High**: Good detail (default on desktop)
-4. **Very High**: Detailed terrain
+4. **Very high**: Detailed terrain
 5. **Ultra**: Maximum detail (may impact performance)
 
-**Terrain Quality in insets:** it has a Main and an Insets column, and a change applies at once. Match Main, the default, uses the main view's value.
+**Terrain quality in insets:** it has a Main view and an Insets column, and a change applies at once. Same as main view, the default, uses the main view's value.
 
-- **Terrain Quality**: Low and Medium give insets a fixed, coarser terrain that loads faster.
-**Time of Day Options:**
-- **Real Time**: Uses current UTC time for sun position
-- **Fixed Time**: Set a specific local hour (0-24) at the tower location
+- **Terrain quality**: Low and Medium give insets a fixed, coarser terrain that loads faster.
+**Time of day Options:**
+- **Real time**: Uses current UTC time for sun position
+- **Fixed time**: Set a specific local hour (0-24) at the tower location
 
-**Day and night:** With Globe Lighting on, the ground, 3D buildings, scenery, aircraft and the tower cab darken together as the sun goes down, to about 17% of daylight at the default **Night Brightness** of 16%, which sets how far they go (the cab goes to about 7% at every value).
+**Day and night:** With Day and night light on, the ground, 3D buildings, scenery, aircraft and the tower cab darken together as the sun goes down, to about 17% of daylight at the default **Night brightness** of 16%, which sets how far they go (the cab goes to about 7% at every value).
 
 Cloud cover in the weather report darkens all of these too, unless weather effects or cloud layers are switched off. After sunset, roofs, walls, scenery and the cab take the ground's bluish colour. The sky, haze, clouds, fog and rain do not follow the slider.
 
-Clouds, METAR fog, rain, snow and wet ground follow the hour too; under cloud cover, clouds and fog get darker from dusk on, and by day cover does not change their light. With Globe Lighting off everything keeps its daylight look, and scenery lamps do not glow.
+Clouds, METAR fog, rain, snow and wet ground follow the hour too; under cloud cover, clouds and fog get darker from dusk on, and by day cover does not change their light. With Day and night light off everything keeps its daylight look, and scenery lamps do not glow.
 
-**The sea:** With Globe Lighting on, water mirrors some of the sky when the sun is low, most toward the horizon and at full strength once the sun is 5 degrees up or lower, except in the top-down view; clouds make the reflection darker and greyer.
+**The sea:** With Day and night light on, water mirrors some of the sky when the sun is low, most toward the horizon and at full strength once the sun is 5 degrees up or lower, except in the top-down view; clouds make the reflection darker and greyer.
 
-**3D buildings at night:** With Globe Lighting on, the sun does not light 3D buildings while it is at or below the horizon, and its direct light fades in over about the first 3 degrees above it. After dusk the sky light on them turns a bluish grey, like the ground, and they reflect little of it. Lit windows still glow.
+**3D buildings at night:** With Day and night light on, the sun does not light 3D buildings while it is at or below the horizon, and its direct light fades in over about the first 3 degrees above it. After dusk the sky light on them turns a bluish grey, like the ground, and they reflect little of it. Lit windows still glow.
 
 How many windows are lit follows the airport's local time (the slider's hour while Fixed time is on). Terminals show long, evenly toned stretches of lit floor with dark stretches between them, about 60% lit at every hour and the lowest floor always lit; bridges and the skybridges mapped as bridges are about 85% lit, and offices light whole floors in one tone.
 
 ### Weather Tab
 
-A setting that depends on another stays in view, disabled, with the reason: "Needs Enable Weather Effects", "Needs Babylon Fog" or "Needs Show Precipitation".
+A setting that depends on another stays in view, disabled, with the reason: "Needs Weather effects", "Needs Visible fog" or "Needs Rain and snow".
 
-**Weather from the airport report**
+**Airport weather**
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Enable Weather Effects** | Fetches real weather data for the current airport; the settings below depend on it | On |
-| **Interpolate Weather from Nearby Stations** | Blends the 3 nearest METAR stations by camera position; when more than one is blended, a line lists them with their weights | On |
-| **Weather Quality** | Cloud, fog, rain and snow detail: Low, Medium or High. Lower draws clouds nearer and coarser and fewer drops and flakes for a faster frame; smaller inset windows use a lower quality. Low also leaves cloud edges smooth, the ground dry in rain and the cab glass clear. Graphics Quality on the Scene tab sets it too | High in the desktop app; in a browser, High without touch, Medium on iPads, Low on phones |
+| **Weather effects** | Fetches real weather data for the current airport; the settings below depend on it | On |
+| **Blend nearby stations** | Blends the 3 nearest METAR stations by camera position; when more than one is blended, a line lists them with their weights | On |
+| **Weather quality** | Cloud, fog, rain and snow detail: Low, Medium or High. Lower draws clouds nearer and coarser and fewer drops and flakes for a faster frame; smaller inset windows use a lower quality. Low also leaves cloud edges smooth, the ground dry in rain and the cab glass clear. Graphics quality on the Scene tab sets it too | High in the desktop app; in a browser, High without touch, Medium on iPads, Low on phones |
 
 **Clouds**
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Show Cloud Layers** | Cloud layers at METAR ceilings | On |
+| **Cloud layers** | Cloud layers at METAR ceilings | On |
 
 **Fog**
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Cesium Fog (Distance Fade)** | Reduces terrain and imagery draw distance with visibility | On |
-| **Babylon Fog (Visual Atmosphere)** | Visible fog over aircraft, buildings and terrain; hides the labels of aircraft lost in it | On |
-| **Fog Intensity** | How opaque the fog is (0.5x-2x); needs Babylon Fog | 1x |
-| **Visibility Scale** | Multiplier for fog distance (0.5x-2x; 2x = see twice as far as METAR); needs Babylon Fog | 1x |
+| **Far ground fade** | Reduces terrain and imagery draw distance with visibility | On |
+| **Visible fog** | Visible fog over aircraft, buildings and terrain; hides the datablocks of aircraft lost in it | On |
+| **Fog intensity** | How opaque the fog is (0.5x-2x); needs Visible fog | 1x |
+| **Fog distance** | Multiplier for fog distance (0.5x-2x; 2x = see twice as far as METAR); needs Visible fog | 1x |
 
 **Rain, snow and storms**
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR, and wet ground and droplets on the cab glass in rain | On |
-| **Droplets on the glass** | Raindrops on the tower cab windows while it rains; not at Low Weather Quality, and needs Show Precipitation. Kept per browser | On |
-| **Precipitation Intensity** | Multiplier for the number of drops and flakes (0.5x-2x); needs Show Precipitation | 1x |
-| **Show Lightning (Thunderstorms)** | Lightning flashes during storms | On |
+| **Rain and snow** | Rain and snow from the METAR, and wet ground and droplets on the cab glass in rain | On |
+| **Raindrops on the cab windows** | Raindrops on the tower cab windows while it rains; not at Low Weather quality, and needs Rain and snow. Kept per browser | On |
+| **Rain and snow density** | Multiplier for the number of drops and flakes (0.5x-2x); needs Rain and snow | 1x |
+| **Lightning** | Lightning flashes during storms | On |
 
 **Current report** shows the airport's flight category, visibility and cloud layers.
 
-### Camera & Input Tab
+### Camera & input Tab
 
 **Camera**
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Mouse Sensitivity** | Right-click drag rotation speed (0.1-2) | 1 |
-| **Joystick Sensitivity** | Virtual joystick speed on touch devices (1-10) | 5 |
-| **Camera Lag (Cinematic)** | How slowly the orbit camera follows the aircraft's heading and altitude changes; higher feels like a chase camera | 50% |
+| **Mouse sensitivity** | Right-click drag rotation speed (0.1-2) | 1 |
+| **Joystick sensitivity** | Virtual joystick speed on touch devices (1-10) | 5 |
+| **Orbit camera lag** | How slowly the orbit camera follows the aircraft's heading and altitude changes; higher feels like a chase camera | 50% |
 
-**Invert axes**: each row but the last has an **Invert X** and an **Invert Y** switch.
+**Invert axes**: each row but the last has a **Left-right** and an **Up-down** switch.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
@@ -1159,42 +1159,42 @@ A setting that depends on another stays in view, disabled, with the reason: "Nee
 | **Touch, orbit mode** | Single-finger drag while orbiting an aircraft | Off |
 | **Arrow keys** | Arrow-key heading and pitch | Off |
 | **Arrow keys, orbit mode** | Arrow keys while orbiting an aircraft | Off |
-| **Invert Wheel Zoom** | Scroll-wheel zoom direction | Off |
+| **Invert wheel zoom** | Scroll-wheel zoom direction | Off |
 
-**Keyboard**: **Show Keyboard Shortcuts** opens the sheet of all keys and mouse controls, the same one `?` opens.
+**Keyboard**: **Show keyboard shortcuts** opens the sheet of all keys and mouse controls, the same one `?` opens.
 
-### Storage & Replay Tab
+### Storage & replay Tab
 
 **Storage**
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Tile Cache** | Terrain and imagery tiles kept in memory, with a Main and an Insets column; Graphics Quality on the Scene tab sets it too | 2000 tiles (iPad 500, phone 200); insets Match Main |
-| **Clear Terrain Cache** | **Clear Cache** empties the terrain tile caches in memory and on disk; use it after toggling terrain flattening or if terrain looks corrupted | - |
+| **Map tiles in memory** | Terrain and imagery tiles kept in memory, with a Main view and an Insets column; Graphics quality on the Scene tab sets it too | 2000 tiles (iPad 500, phone 200); insets Same as main view |
+| **Clear terrain cache** | **Clear cache** empties the terrain tile caches in memory and on disk; use it after changing Flattened airport runways or if terrain looks corrupted | - |
 
-The main view takes 50 to 5000 tiles. Insets take Match Main, 50 tiles or 200 tiles; a change applies at once. An inset drops tiles beyond its size, while the main view keeps up to ten times its size before dropping any.
+The main view takes 50 to 5000 tiles. Insets take Same as main view, 50 tiles or 200 tiles; a change applies at once. An inset drops tiles beyond its size, while the main view keeps up to ten times its size before dropping any.
 
 **Replay**
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Replay Buffer Duration** | How far back you can scrub (1-60 min) | 15 min (iPad 5, phone 3) |
-| **Replay File** | Export the recording, or import a saved one; see [Export and Import Replays](#export-and-import-replays) | - |
+| **Replay length** | How far back you can scrub (1-60 min) | 15 min (iPad 5, phone 3) |
+| **Replay file** | Export the recording, or import a saved one; see [Export and Import Replays](#export-and-import-replays) | - |
 
 **Performance Tips:**
 - Lower terrain quality for smoother performance on older hardware
 - Disable 3D buildings if experiencing frame drops
-- Reduce visibility range to show fewer labels
+- Reduce Traffic range to show fewer datablocks
 - Close unused inset viewports
-- Turn off Building Shadows for better performance
+- Turn off Building shadows for better performance
 
 ### Developer Tab
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Enable Interpolation Debug Logs** | Log interpolation data for the followed aircraft to the browser console | Off |
-| **Enable Debug Coordinate Overlay** | Show camera coordinates; click to copy terrain coordinates | Off |
-| **Import Diagnostic** | Load a `.tc3d-diag` file of raw timeline data (a file that cannot be used is explained in a red line under the button); while it is shown, **Clear Diagnostic Data** returns to live traffic | - |
+| **Interpolation logs** | Log interpolation data for the followed aircraft to the browser console | Off |
+| **Coordinate overlay** | Show camera coordinates; click to copy terrain coordinates | Off |
+| **Import diagnostic file** | Load a `.tc3d-diag` file of raw timeline data (a file that cannot be used is explained in a red line under the button); while it is shown, **Close diagnostic file** returns to live traffic | - |
 
 ### About Tab
 
@@ -1204,7 +1204,7 @@ Then comes **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", t
 
 After those comes every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
 
-The main view shows credits in a strip above the controls bar, one line at the bottom right where it fits and wrapped onto more lines where it does not (on touch screens it starts at the bottom left, beside the touch button): the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while **3D Buildings** is **All**, with Google imagery the Google logo and Google's copyright line for what is in view, and a "Data attribution" link that opens Cesium's full list.
+The main view shows credits in a strip above the controls bar, one line at the bottom right where it fits and wrapped onto more lines where it does not (on touch screens it starts at the bottom left, beside the touch button): the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while **3D buildings** is **All**, with Google imagery the Google logo and Google's copyright line for what is in view, and a "Data attribution" link that opens Cesium's full list.
 
 Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar, as tall as the strip, stays clear for it, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the other bottom one.
 
@@ -1225,11 +1225,11 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 
 ### Setup
 
-1. Open **Settings > Aircraft Models** (desktop app)
-2. Set your **MSFS Community Folder** (auto-detected if MSFS is installed)
+1. Open **Settings > Aircraft models** (desktop app)
+2. Set your **MSFS Community folder** (auto-detected if MSFS is installed)
 3. Enable **FSLTL** and/or **AIG** models as desired
-4. Order the sources under **Model Sources** to choose which takes precedence when both have a livery
-5. Optionally choose a **Model Cache Directory** for persistent storage; any `.vmr` files in the folder you choose are added to your VMR files
+4. Order the sources under **Model sources** to choose which takes precedence when both have a livery
+5. Optionally choose a **Model cache folder** for persistent storage; any `.vmr` files in the folder you choose are added to your VMR files
 
 While the indexing window is open, camera keys and shortcuts wait.
 
@@ -1300,7 +1300,7 @@ An old tower mod is no longer drawn. Its entry, there whether it is switched off
 
 These appear in the desktop app only, never in a remote browser. All of them wait until the first-start prompts are done, and hide while a dialog, a screen, the airport picker, the command input or the tower positioning wizard is open.
 
-When you select an airport whose official TowerCab 3D scenery is not installed, a banner offers it. There is no offer while **3D Buildings** is **Off**, for an airport you have your own scenery mod for (one holding only a tower cab does not count), or while the app's update banner is showing.
+When you select an airport whose official TowerCab 3D scenery is not installed, a banner offers it. There is no offer while **3D buildings** is **Off**, for an airport you have your own scenery mod for (one holding only a tower cab does not count), or while the app's update banner is showing.
 
 - **Download** installs it: the banner shows the progress with **Cancel** and closes by itself when done. If the download fails, it says why, with **Try again** and a close button
 - **Not now** hides the offer for that airport until you restart the app
@@ -1316,19 +1316,19 @@ Add custom aircraft models with airline-specific liveries. Mods match by ICAO ai
 
 ### Scenery Mods
 
-A scenery mod holds many models for one airport, or only its tower cab, which then joins your other scenery mod or the official scenery (see [MODDING.md](MODDING.md#precedence)). With **3D Buildings** at **All**, they are drawn in the main view, and in inset windows while **Buildings in Insets** is on. At **Tower cab only**, only the tower and the tower cab are drawn, in the main view alone, and no OpenStreetMap buildings.
+A scenery mod holds many models for one airport, or only its tower cab, which then joins your other scenery mod or the official scenery (see [MODDING.md](MODDING.md#precedence)). With **3D buildings** at **All**, they are drawn in the main view, and in inset windows while **Buildings in insets** is on. At **Tower cab only**, only the tower and the tower cab are drawn, in the main view alone, and no OpenStreetMap buildings.
 
 The OpenStreetMap buildings they replace or remove are hidden, and a replaced building stays until its model can draw.
 
 When official scenery is first installed for the airport on screen, the main 3D view also turns to the scenery's heading if you have not moved the camera since selecting the airport (during the flight there, this is decided on arrival); updates and removals turn nothing, and insets keep their heading.
 
-Parts of a model made to glow come on after dusk (with Globe Lighting on), when the sky light on scenery models also turns grey with the ground's bluish colour, so unlit walls and roofs do not look as blue as under a day sky. A scenery tower cab is drawn while the camera is inside it, and its glowing parts can show by day too. Inset windows draw no scenery cab.
+Parts of a model made to glow come on after dusk (with Day and night light on), when the sky light on scenery models also turns grey with the ground's bluish colour, so unlit walls and roofs do not look as blue as under a day sky. A scenery tower cab is drawn while the camera is inside it, and its glowing parts can show by day too. Inset windows draw no scenery cab.
 
-With **Tower Cab From Outside** on, the cab is also drawn when you look from outside, while the scenery's tower can be drawn (a mod holding only a cab, drawn alone, needs no tower). A tower made with see-through window glass then shows the cab through its windows; any other tower keeps its opaque glass.
+With **Tower cab from outside** on, the cab is also drawn when you look from outside, while the scenery's tower can be drawn (a mod holding only a cab, drawn alone, needs no tower). A tower made with see-through window glass then shows the cab through its windows; any other tower keeps its opaque glass.
 
 In the desktop app, **Reposition** moves the tower cab of your own scenery package and sets the package's camera. It is on **Your mods**, under **Scenery**, for each of your own packages that holds a cab, never for official scenery. It is off while the package is switched off or its cab is not the one in use, and its tooltip says why.
 
-The tool moves the cab and the camera, never the tower or other models. While it is open, the cab shows from everywhere, also with **3D Buildings** at **Off**; your settings stay as they were.
+The tool moves the cab and the camera, never the tower or other models. While it is open, the cab shows from everywhere, also with **3D buildings** at **Off**; your settings stay as they were.
 
 Step 1 moves the cab. When you press **Enter**, it settles on the ground at its new place. Its height counts from the ground under it, so a height you set by eye can shift by some metres at that moment.
 
@@ -1364,7 +1364,7 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 
 ---
 
-## Keyboard Shortcuts Reference
+## Keyboard shortcuts Reference
 
 ### Camera Movement
 
@@ -1497,7 +1497,7 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 **Solutions:**
 1. Ensure you've selected an airport
 2. Check the "Connected" status in the top bar
-3. Increase the Label Visibility Distance in settings
+3. Increase the Traffic range in settings
 4. Verify VATSIM network is online
 5. Some airports may have no nearby traffic
 
@@ -1515,9 +1515,9 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 **Symptom:** Choppy movement, slow response
 
 **Solutions:**
-1. Reduce Terrain Quality in settings
-2. Disable 3D Buildings
-3. Reduce Label Visibility Distance
+1. Reduce Terrain quality in settings
+2. Disable 3D buildings
+3. Reduce Traffic range
 4. Close other GPU-intensive applications
 5. Ensure your graphics drivers are up to date
 
@@ -1584,7 +1584,7 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 
 1. Use terrain quality "Medium" or "High" for best balance
 2. Disable 3D buildings unless needed
-3. Keep label visibility at 30nm or less
+3. Keep Traffic range at 30 nm or less
 4. The application caches tiles, so revisited areas load faster
 
 ---

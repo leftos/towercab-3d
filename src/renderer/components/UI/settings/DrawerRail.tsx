@@ -25,12 +25,12 @@ interface DrawerCategory {
 export const DRAWER_CATEGORIES: readonly DrawerCategory[] = [
   { id: 'general', name: 'General', shortName: 'General', icon: Sliders },
   { id: 'connections', name: 'Connections', shortName: 'Connect', icon: Cable },
-  { id: 'labels', name: 'Traffic & Labels', shortName: 'Labels', icon: Tag },
-  { id: 'models', name: 'Aircraft Models', shortName: 'Models', icon: Plane },
+  { id: 'labels', name: 'Traffic & datablocks', shortName: 'Traffic', icon: Tag },
+  { id: 'models', name: 'Aircraft models', shortName: 'Models', icon: Plane },
   { id: 'scene', name: 'Scene', shortName: 'Scene', icon: Mountain },
   { id: 'weather', name: 'Weather', shortName: 'Weather', icon: Cloud },
-  { id: 'camera', name: 'Camera & Input', shortName: 'Camera', icon: Camera },
-  { id: 'storage', name: 'Storage & Replay', shortName: 'Storage', icon: HardDrive },
+  { id: 'camera', name: 'Camera & input', shortName: 'Camera', icon: Camera },
+  { id: 'storage', name: 'Storage & replay', shortName: 'Storage', icon: HardDrive },
   { id: 'developer', name: 'Developer', shortName: 'Developer', icon: Code },
   { id: 'about', name: 'About', shortName: 'About', icon: Info },
 ]
