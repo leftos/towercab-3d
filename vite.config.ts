@@ -4,6 +4,7 @@ import { defineConfig } from 'vite'
 import { builtPagesPlugin } from './scripts/dev/builtPages'
 import { chunkCyclePlugin } from './scripts/dev/chunkCycles'
 import { serveCesiumAssets } from './scripts/dev/cesiumAssets'
+import { stripCesiumDebugPlugin } from './scripts/dev/stripCesiumDebug'
 import { devApiOptionsFromEnv, devApiPlugin } from './scripts/dev/devApi'
 
 // Read version from package.json
@@ -153,6 +154,8 @@ export default defineConfig({
   },
 
   plugins: [
+    // The desktop app's fast dev build keeps Cesium's checks, like the dev server and the tests
+    ...(fastDevBuild ? [] : [stripCesiumDebugPlugin()]),
     react(),
     serveCesiumDev(),
     // `pnpm run vite:headless` only: answers /api/* from the dev build's settings and mods
