@@ -214,7 +214,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 **Saved replays**
 
 - The traffic comes from two YAAT scenarios beside the film script, not from live traffic: San Francisco for shots 1, 2 and 14, Los Angeles for shot 5. How to record them, and the second at which each landing, takeoff and taxi comes, is in [their README](../../scripts/dev/film/traffic/README.md).
-- An export holds only the last five minutes, whatever **Replay Buffer Duration** says.
+- An export holds the whole replay buffer, so set **Replay Buffer Duration** to cover the take.
 - Shot 5 follows CPA881, a Cathay 777, off runway 25R, from outside the cab: inside it, desks and window posts hide the roll.
 - Before filming, look at the gates once more with the official scenery installed: the replays were checked against the generic buildings.
 

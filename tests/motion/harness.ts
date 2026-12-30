@@ -15,7 +15,8 @@ import type { TerrainData } from '@/hooks/useGroundAircraftTerrain'
 import { angleDiff, arrivalFlight, departureFlight, type LevelPass, type TruthSample, truthAt } from './sim'
 
 type TimelineModule = typeof import('@/stores/aircraftTimelineStore')
-type InterpModule = typeof import('@/hooks/useAircraftInterpolation')
+type InterpModule = typeof import('@/hooks/useAircraftInterpolation') &
+  typeof import('@/hooks/interpolation/terrainHeight')
 type GearModule = typeof import('@/utils/gearAnimationController')
 type SurfaceModule = typeof import('@/utils/surfaceAnimationController')
 type SmartModule = typeof import('@/utils/smartSort')
@@ -542,7 +543,10 @@ export async function runScenario(opts: ScenarioOptions): Promise<ScenarioResult
     await import('@/stores/vnasStore')
     const tl = await import('@/stores/aircraftTimelineStore')
     const vat = await import('@/stores/vatsimStore')
-    const interp = await import('@/hooks/useAircraftInterpolation')
+    const interp = {
+      ...(await import('@/hooks/useAircraftInterpolation')),
+      ...(await import('@/hooks/interpolation/terrainHeight')),
+    }
     const geo = await import('@/services/GeoidService')
     const gear = await import('@/utils/gearAnimationController')
     const smart = await import('@/utils/smartSort')

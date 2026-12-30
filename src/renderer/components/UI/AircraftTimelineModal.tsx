@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SOURCE_DISPLAY_DELAYS } from '@/constants/aircraft-timeline'
+import { getAircraftDataSource } from '@/hooks/useAircraftDataSource'
 import { saveDiagnostic } from '@/services/DiagnosticService'
 import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import { useAirportStore } from '@/stores/airportStore'
+import { displayLagAt } from '@/stores/displayOffsets'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import { useReplayStore } from '@/stores/replayStore'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
@@ -31,12 +33,25 @@ interface HoveredObservation {
   observation: AircraftObservation
   callsign: string
   isParked?: boolean
-  // Dynamic delay info
+  /** Live's display delay; absent in a buffer replay */
   dynamicDelay?: {
     currentDelayMs: number
     targetDelayMs: number
     intervalHistory: number[]
     extrapolationBumpMs: number
+  }
+  /** How far the replay frame's display time lies behind its now (ms); absent outside a buffer replay */
+  replayLagMs?: number
+}
+
+/** How far a buffer replay's frame has each aircraft's display time behind its now (ms), or null outside a buffer replay. */
+function replayLagOf(): ((callsign: string) => number | undefined) | null {
+  const { timestamp, playbackMode } = getAircraftDataSource()
+  if (playbackMode !== 'replay') return null
+  const recorded = useAircraftTimelineStore.getState().getRecordedTimelines()
+  return (callsign) => {
+    const track = recorded.get(callsign)?.lagTrack
+    return track && track.length > 0 ? displayLagAt(track, timestamp) : undefined
   }
 }
 
@@ -262,6 +277,7 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
 
       // Draw each track
       const { dynamicDelays } = useAircraftTimelineStore.getState()
+      const replayLag = replayLagOf()
       filteredTimelines.forEach((timeline, index) => {
         const y = index * (config.trackHeight + TRACK_GAP)
         const centerY = y + config.trackHeight / 2
@@ -276,9 +292,9 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
         ctx.textAlign = 'left'
         ctx.textBaseline = 'middle'
         const parkedSuffix = timeline.metadata.isParked ? ' (P)' : ''
-        // Show current delay in ms, with target in parentheses if different
-        const dynamicDelay = dynamicDelays.get(timeline.callsign)
-        const currentDelay = dynamicDelay?.currentDelayMs
+        // Show the current delay in s, with its target when it is another one; in a buffer replay the frame's lag
+        const dynamicDelay = replayLag ? undefined : dynamicDelays.get(timeline.callsign)
+        const currentDelay = replayLag ? replayLag(timeline.callsign) : dynamicDelay?.currentDelayMs
         const targetDelay = dynamicDelay?.targetDelayMs
         let delayInfo = ''
         if (currentDelay !== undefined) {
@@ -461,7 +477,10 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
       }
 
       const timeline = filteredTimelines[trackIndex]
-      const dynamicDelay = useAircraftTimelineStore.getState().dynamicDelays.get(timeline.callsign)
+      const replayLag = replayLagOf()
+      const dynamicDelay = replayLag
+        ? undefined
+        : useAircraftTimelineStore.getState().dynamicDelays.get(timeline.callsign)
       const now = Date.now()
       const endTime = now
       const startTime = endTime - visibleDurationMs
@@ -491,6 +510,7 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
                   extrapolationBumpMs: dynamicDelay.extrapolationBumpMs,
                 }
               : undefined,
+            replayLagMs: replayLag?.(timeline.callsign),
           })
           return
         }
@@ -686,6 +706,14 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
                     <span className="tooltip-value">{hoveredObs.observation.roll.toFixed(1)}°</span>
                   </div>
                 )}
+              </div>
+            )}
+            {hoveredObs.replayLagMs !== undefined && (
+              <div className="tooltip-section delay-debug">
+                <div className="tooltip-row">
+                  <span className="tooltip-label">Replay Lag:</span>
+                  <span className="tooltip-value">{(hoveredObs.replayLagMs / 1000).toFixed(2)}s</span>
+                </div>
               </div>
             )}
             {/* Dynamic delay debug info */}

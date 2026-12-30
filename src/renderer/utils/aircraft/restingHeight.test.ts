@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AircraftDataSource, AircraftMetadata, AircraftObservation } from '@/types/aircraft-timeline'
 
 type RestModule = typeof import('@/utils/aircraft/restingHeight')
-type TimelineModule = typeof import('@/stores/aircraftTimelineStore')
+type TimelineModule = typeof import('@/stores/aircraftTimelineStore') & typeof import('@/stores/timeline/vnasStillness')
 
 const FT = 0.3048
 const T0 = Date.UTC(2026, 0, 1, 12, 0, 0)
@@ -30,7 +30,10 @@ beforeEach(async () => {
   // vnasStore registers a removal listener at module init; loading it first resolves the store import cycle
   // in the same order the app does.
   await import('@/stores/vnasStore')
-  tl = await import('@/stores/aircraftTimelineStore')
+  tl = {
+    ...(await import('@/stores/aircraftTimelineStore')),
+    ...(await import('@/stores/timeline/vnasStillness')),
+  }
   rest = await import('@/utils/aircraft/restingHeight')
 })
 

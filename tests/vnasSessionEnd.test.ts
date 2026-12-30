@@ -660,17 +660,6 @@ describe('vNAS drop hold (TC3D-396)', () => {
     expectDisplayTimeNeverBack(frames)
   })
 
-  it('control: a buffer-replay seek still moves display time back', () => {
-    const frames = runDrop({ vnas: vnasSeconds(0, 20), vatsim: [], untilMs: 20_000 })
-    const live = frames[frames.length - 1].result?.displayTime ?? Number.NaN
-    useReplayStore.setState({ playbackMode: 'replay' })
-    const store = useAircraftTimelineStore.getState()
-    const seek = store.getInterpolatedStates(T0 + 10_000, null).get(CS)?.displayTime ?? Number.NaN
-    const further = store.getInterpolatedStates(T0 + 5000, null).get(CS)?.displayTime ?? Number.NaN
-    expect(live - seek, 'display time moved back by the seek to 10 s').toBeGreaterThan(9000)
-    expect(seek - further, 'display time moved back by the seek to 5 s').toBeCloseTo(5000, 3)
-  })
-
   it('the 30 s preference flip of a moving vNAS aircraft never moves display time back', () => {
     // VATSIM saw it first; vNAS goes quiet at 60 s while it flies on, and VATSIM's reports from before vNAS anchor the
     // mixed list once vNAS has been silent 30 s. The lag behind now then grows at half speed to VATSIM's
@@ -1022,7 +1011,7 @@ describe('vNAS drop hold, round 5 (TC3D-396)', () => {
     expect(Math.abs(eastOf(next) - eastOf(hold.point)), 'off the hold point at 60.8 s (m)').toBeLessThan(POSITION_TOLERANCE_M)
   })
 
-  it('buffer replay outside a hold draws with the delay frozen at its live value, and live resumes on its own clock without a step', () => {
+  it('buffer replay outside a hold has the display times live had, and live resumes on its own delay and clock without a step', () => {
     const frames = runDrop({ vnas: vnasSeconds(0, 20), vatsim: [], untilMs: 20_000 })
     const lastLive = frames[frames.length - 1].result as TimelineInterpolationResult
     const store = useAircraftTimelineStore
@@ -1030,8 +1019,11 @@ describe('vNAS drop hold, round 5 (TC3D-396)', () => {
     expect(frozen, 'the live delay state').toBeDefined()
     useReplayStore.setState({ playbackMode: 'replay' })
     store.getState().clearInterpolationState()
-    const replayed = [T0 + 10_000, T0 + 5000, T0 + 12_000].map((t) => store.getState().getInterpolatedStates(t, null).get(CS))
-    for (const r of replayed) expect(r?.displayDelay, 'the delay a replay frame draws with').toBe(frozen?.currentDelayMs)
+    for (const now of [T0 + 10_000, T0 + 5000, T0 + 12_000]) {
+      const live = frames.find((f) => f.now === now)?.result?.displayTime ?? Number.NaN
+      const replayed = store.getState().getInterpolatedStates(now, null).get(CS)?.displayTime ?? Number.NaN
+      expect(Math.abs(replayed - live), 'display time of a replay frame off that of live (ms)').toBeLessThanOrEqual(20.001)
+    }
     expect(store.getState().dynamicDelays.get(CS), 'the delay state after replay').toEqual(frozen)
     const resumed = liveFrameAt(T0 + 20_100) as TimelineInterpolationResult
     const step = resumed.displayTime - lastLive.displayTime
@@ -1821,10 +1813,13 @@ describe('files saved after a vNAS drop', () => {
     expect(drawnAt(pruned.replay, [85, 86])).toEqual([true, false])
   })
 
-  it('6 minutes after the drop, the replay has VATSIM reports only', () => {
-    const samples = sixMinutesLater.replay.flatMap((t) => t.observations)
-    expect(samples.length, 'exported samples').toBeGreaterThan(10)
-    expect(samples.filter((o) => o.source !== 'vatsim' || o.sourceEnd)).toEqual([])
+  it('6 minutes after the drop, the replay still has the vNAS track, then VATSIM reports only', () => {
+    const track = [...outlined(FLOWN_RUN), 'end 60 stays']
+    const lines = outline(sixMinutesLater.replay)
+    expect(lines.slice(0, track.length)).toEqual(track)
+    const reports = lines.slice(track.length)
+    expect(reports.length, 'exported reports').toBeGreaterThan(10)
+    expect(reports.filter((line) => !line.startsWith('vatsim'))).toEqual([])
   })
 
   it('a cleared store has nothing left to save', () => {
@@ -1898,8 +1893,13 @@ describe('an instant replay opened after a vNAS drop', () => {
       store.removeAircraft(CS)
       expect([...store.getRecordedTimelines().keys()], 'after the removal').toEqual([CS])
     })
-    await atHostTime(66_900 + 6 * 60_000, () => {
-      expect([...store.getRecordedTimelines().keys()], '6 minutes after the last sample').toEqual([])
+    // A buffer of 15 minutes keeps its samples for 17
+    const lastReceivedMs = 66_900 + VNAS_LAG_MS
+    await atHostTime(lastReceivedMs + 17 * 60_000, () => {
+      expect([...store.getRecordedTimelines().keys()], '17 minutes after the last sample').toEqual([CS])
+    })
+    await atHostTime(lastReceivedMs + 17 * 60_000 + 1, () => {
+      expect([...store.getRecordedTimelines().keys()], 'over 17 minutes after it').toEqual([])
     })
   })
 

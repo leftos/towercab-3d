@@ -5,6 +5,7 @@ import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import { useAirportStore } from '@/stores/airportStore'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import { useRealTrafficStore } from '@/stores/realTrafficStore'
+import { useReplayStore } from '@/stores/replayStore'
 import { useVatsimStore } from '@/stores/vatsimStore'
 import { useViewportStore } from '@/stores/viewportStore'
 import type { DataSourceType } from '@/types'
@@ -53,6 +54,17 @@ function startVatsim(): void {
 }
 
 /**
+ * Empties the timelines and the recording, and leaves a buffer replay, which has nothing left to show. The timelines go
+ * first: leaving the replay then finds no held updates to admit.
+ */
+function clearTraffic(): void {
+  useAircraftTimelineStore.getState().clear()
+  const { playbackMode, goLive, clearSnapshots } = useReplayStore.getState()
+  if (playbackMode === 'replay') goLive()
+  clearSnapshots()
+}
+
+/**
  * Saves the source of the traffic and switches to it: the old source stops and its aircraft go,
  * then the new one starts. When the source is already in use, only the save runs, so a previous
  * failed save can be retried.
@@ -66,7 +78,7 @@ export async function switchTrafficSource(store: SharedStore, dataSource: DataSo
   if (switching) leaveFollowedAircraft()
   const saved = store.updateRealTraffic({ dataSource })
   if (switching) {
-    useAircraftTimelineStore.getState().clear()
+    clearTraffic()
     if (dataSource === 'realtraffic') startRealTraffic()
     else startVatsim()
   }

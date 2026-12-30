@@ -354,7 +354,7 @@ it.each([
   [0.5, 0.5],
   [1, 1],
 ])('the ease without a resting height is at the same progress %s of its time at 20 fps and at 40 fps', async (part, expected) => {
-  const { transitionProgress } = await import('@/hooks/useAircraftInterpolation')
+  const { transitionProgress } = await import('@/hooks/interpolation/clampTransition')
   const progressAt = (frameMs: number) => {
     const transition = { progress: 0, easeStartedAt: 0 }
     for (let t = frameMs; t <= part * DROP_CONTACT_EASE_MS; t += frameMs) {
@@ -396,7 +396,7 @@ it("an aircraft decides contact by its own resting height, not its type's", asyn
   const store = (await import('@/stores/aircraftTimelineStore')).useAircraftTimelineStore.getState()
   for (let t = 0; t < 9; t++) store.addObservation('REST9', stoppedVnasSample(t, 9), metadata)
   for (let t = 0; t < 3; t++) store.addObservation('REST0', stoppedVnasSample(t, 0), metadata)
-  const updateContact = (await import('@/hooks/useAircraftInterpolation')).updateContact
+  const updateContact = (await import('@/hooks/interpolation/groundContact')).updateContact
   // 6 ft over its own 0 ft is out of contact; over the type's 9 ft (in force beside three 9s and three 0s) it is -3 ft, in it
   expect(updateContact('REST0', heightOnly(6 * FT, type, 0)), 'REST0 at a raw 6 ft').toBe(false)
   expect(updateContact('REST9', heightOnly(6 * FT, type, 0)), 'REST9 at a raw 6 ft').toBe(true)
@@ -475,7 +475,8 @@ async function landOnSamples(
   fromS: number,
 ): Promise<{ inContact: boolean; offset: number }[]> {
   const store = await timelineStore()
-  const { restOffsetTarget, updateContact } = await import('@/hooks/useAircraftInterpolation')
+  const { restOffsetTarget } = await import('@/hooks/interpolation/restOffset')
+  const { updateContact } = await import('@/hooks/interpolation/groundContact')
   const drawnAt = (now: number) => store.getState().getInterpolatedState(callsign, now)
   return heightsFt.map((ft, i) => {
     const observation = landingVnasSample(fromS + i, ft)
@@ -584,7 +585,7 @@ const typeFrame = (
 
 /** What is taken off an aircraft's drawn reported height before any ease (m): `restOffsetTarget`. */
 async function restOffsetFor(callsign: string, type: string, heightFt: number): Promise<number> {
-  const { restOffsetTarget } = await import('@/hooks/useAircraftInterpolation')
+  const { restOffsetTarget } = await import('@/hooks/interpolation/restOffset')
   const target = restOffsetTarget(callsign, { heightAboveGround: heightFt * FT, aircraftType: type })
   return target.rest * target.share
 }
@@ -593,7 +594,7 @@ describe('a confirmed type resting height and a seek', () => {
   it('keeps it on a frame whose display time and anchor offset move together by 3 s', async () => {
     const type = 'A325'
     await teachTypeAt('ANCHORTEACH', type, 9)
-    const { updateContact } = await import('@/hooks/useAircraftInterpolation')
+    const { updateContact } = await import('@/hooks/interpolation/groundContact')
     const callsign = 'ANCHOR397'
     expect(updateContact(callsign, typeFrame(9.1, type, 0, [9.1, 9.1])), 'in contact at rest').toBe(true)
     expect(await restOffsetFor(callsign, type, 9.1), 'confirmed at rest: the type resting height (m)').toBeCloseTo(
@@ -611,7 +612,7 @@ describe('a confirmed type resting height and a seek', () => {
   it('drops it on a frame whose display time alone moves by 3 s', async () => {
     const type = 'A326'
     await teachTypeAt('SEEKTEACH', type, 9)
-    const { updateContact } = await import('@/hooks/useAircraftInterpolation')
+    const { updateContact } = await import('@/hooks/interpolation/groundContact')
     const callsign = 'SEEK397'
     expect(updateContact(callsign, typeFrame(9.1, type, 0, [9.1, 9.1])), 'in contact at rest').toBe(true)
     expect(await restOffsetFor(callsign, type, 9.1), 'confirmed at rest: the type resting height (m)').toBeCloseTo(
@@ -718,7 +719,7 @@ describe('a confirmed type resting height on a climb and a contact hold', () => 
   it('keeps it out of contact at 60 ft raw', async () => {
     const type = 'A328'
     await teachTypeAt('SIXTYTEACH', type, 9)
-    const { updateContact } = await import('@/hooks/useAircraftInterpolation')
+    const { updateContact } = await import('@/hooks/interpolation/groundContact')
     const callsign = 'SIXTY397'
     expect(updateContact(callsign, typeFrame(9.1, type, 0, [9.1, 9.1])), 'in contact at rest').toBe(true)
     expect(updateContact(callsign, typeFrame(60, type, 1000, [9.1, 60])), 'out of contact at 60 ft raw').toBe(false)
@@ -731,7 +732,7 @@ describe('a confirmed type resting height on a climb and a contact hold', () => 
   it('keeps it while a contact hold holds the aircraft in contact at 150 ft', async () => {
     const type = 'A329'
     await teachTypeAt('HOLDTEACH', type, 9)
-    const { updateContact } = await import('@/hooks/useAircraftInterpolation')
+    const { updateContact } = await import('@/hooks/interpolation/groundContact')
     const callsign = 'HOLD397'
     expect(updateContact(callsign, typeFrame(9.1, type, 0, [9.1, 9.1])), 'in contact at rest').toBe(true)
     // A stopped bracket's exit starts a contact hold, which keeps it in contact past 100 ft
@@ -803,7 +804,7 @@ describe("a vNAS aircraft's type while VATSIM files another", () => {
       expect(typeOf(), `the type at ${t} s`).toBe('B77W')
       expect(await learnedRestOf('WAT2918', typeOf()), `its resting height at ${t} s`).toBeCloseTo(0, 9)
     }
-    const { updateContact } = await import('@/hooks/useAircraftInterpolation')
+    const { updateContact } = await import('@/hooks/interpolation/groundContact')
     // Over its own 0 ft, 6 ft is out of contact; over B77W's 9 ft it would be -3 ft, in contact
     expect(updateContact('WAT2918', heightOnly(6 * FT, typeOf(), 0)), 'WAT2918 at a raw 6 ft').toBe(false)
   })
@@ -1132,7 +1133,10 @@ async function easeApp<T>(callsign: string, samples: AircraftObservation[], scri
   const { useAircraftTimelineStore } = await import('@/stores/aircraftTimelineStore')
   const { useVatsimStore } = await import('@/stores/vatsimStore')
   const { useReplayStore } = await import('@/stores/replayStore')
-  const hook = await import('@/hooks/useAircraftInterpolation')
+  const hook = {
+    ...(await import('@/hooks/useAircraftInterpolation')),
+    ...(await import('@/hooks/interpolation/terrainHeight')),
+  }
   const previousRaf = globalThis.requestAnimationFrame
   let armed: ((t: number) => void) | null = null
   ;(globalThis as Record<string, unknown>).requestAnimationFrame = (cb: (t: number) => void) => {
@@ -1169,8 +1173,8 @@ async function easeApp<T>(callsign: string, samples: AircraftObservation[], scri
       const now = Math.max(Date.now(), samples[samples.length - 1].receivedAt)
       vi.setSystemTime(now)
       feed(now)
-      // Drawn time trails the source's clock by a fixed lag
-      const probe = useAircraftTimelineStore.getState().getInterpolatedState(callsign, now)
+      useReplayStore.setState({ playbackMode: 'replay' }) // Drawn time trails the source's clock by the replay's fixed lag
+      const probe = useAircraftTimelineStore.getState().getInterpolatedStates(now, null).get(callsign)
       start = EASE_T0 + (now - (probe?.displayTime ?? Number.NaN))
       const snapshot = (timestamp: number) => ({ ...replaySnapshotBase, timestamp, vatsimTimestamp: timestamp })
       useReplayStore.setState({

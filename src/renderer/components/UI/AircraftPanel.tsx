@@ -14,6 +14,7 @@ import { markAircraftPanelDockUserOverride } from '../../hooks/useTabletDockBeha
 import { geoidService } from '../../services/GeoidService'
 import { useAircraftFilterStore } from '../../stores/aircraftFilterStore'
 import { useAirportStore } from '../../stores/airportStore'
+import { useReplayStore } from '../../stores/replayStore'
 import { useRunwayStore } from '../../stores/runwayStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { useViewportStore } from '../../stores/viewportStore'
@@ -198,6 +199,9 @@ function AircraftPanel() {
 
   // Custom tower position for bearing calculation
   const customTowerPosition = useAirportStore((state) => state.customTowerPosition)
+
+  // In a buffer replay an aircraft's display delay is its whole lag, not the delay live shows
+  const showsDisplayDelay = useReplayStore((state) => state.playbackMode !== 'replay')
 
   // Get interpolated aircraft data (shared single source)
   const interpolatedAircraft = useAircraftInterpolation()
@@ -623,14 +627,16 @@ function AircraftPanel() {
               >
                 <div className="aircraft-header">
                   <div className="callsign-group">
-                    <span
-                      className="live-indicator"
-                      title={`Display delay: ${(aircraft.displayDelay / 1000).toFixed(1)}s`}
-                    >
-                      <svg aria-hidden="true" width="6" height="6" viewBox="0 0 6 6">
-                        <circle cx="3" cy="3" r="3" fill={aircraft.displayDelay < 3000 ? '#0c7' : '#fc0'} />
-                      </svg>
-                    </span>
+                    {showsDisplayDelay && (
+                      <span
+                        className="live-indicator"
+                        title={`Display delay: ${(aircraft.displayDelay / 1000).toFixed(1)}s`}
+                      >
+                        <svg aria-hidden="true" width="6" height="6" viewBox="0 0 6 6">
+                          <circle cx="3" cy="3" r="3" fill={aircraft.displayDelay < 3000 ? '#0c7' : '#fc0'} />
+                        </svg>
+                      </span>
+                    )}
                     <span className="callsign">{aircraft.callsign}</span>
                     <span className="aircraft-type">{aircraft.aircraftType || '???'}</span>
                     {phaseLabel && (

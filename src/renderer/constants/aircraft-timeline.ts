@@ -25,10 +25,11 @@ export const SOURCE_DISPLAY_DELAYS: Record<AircraftDataSource, number> = {
 }
 
 /**
- * Maximum age of observations to keep per aircraft (ms).
+ * Maximum age of observations in an aircraft's live timeline (ms).
  *
- * Observations older than this are pruned to limit memory usage while
- * providing consistent replay history across all data sources.
+ * Observations older than this are pruned, since every live frame and update
+ * passes over the list. The replay buffer keeps them for its own duration
+ * (`stores/droppedSamples.ts`).
  *
  * 5 minutes provides:
  * - VATSIM (15s intervals): ~20 observations
@@ -38,7 +39,7 @@ export const SOURCE_DISPLAY_DELAYS: Record<AircraftDataSource, number> = {
 export const MAX_OBSERVATION_AGE_MS = 5 * 60 * 1000 // 5 minutes
 
 /**
- * Hard cap on observations per aircraft as a safety limit.
+ * Hard cap on observations in an aircraft's live timeline as a safety limit.
  *
  * Even with time-based pruning, we cap the count to prevent unbounded
  * growth if timestamps are corrupted or clock skew occurs.

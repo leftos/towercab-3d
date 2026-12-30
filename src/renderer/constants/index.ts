@@ -205,7 +205,6 @@ export {
 
 export {
   // Memory estimates
-  BYTES_PER_AIRCRAFT_STATE,
   DEFAULT_PLAYBACK_SPEED,
   DEFAULT_REPLAY_DURATION_MINUTES,
   estimateReplayMemoryMB,

@@ -12,7 +12,7 @@
  *
  * The rules are pure: contact follows from the samples up to the display time and the silence since, so a seek, which
  * reads them again from the first one held, gives the answer playing to that instant gives. The memory is kept in
- * `useAircraftInterpolation`. Heights are raw heights above ground in metres.
+ * `hooks/interpolation/hoverState`. Heights are raw heights above ground in metres.
  */
 
 import type { AircraftObservation } from '@/types/aircraft-timeline'

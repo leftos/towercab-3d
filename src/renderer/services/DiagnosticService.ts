@@ -10,19 +10,31 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { SOURCE_DISPLAY_DELAYS } from '../constants/aircraft-timeline'
+import { MAX_OBSERVATION_AGE_MS, SOURCE_DISPLAY_DELAYS } from '../constants/aircraft-timeline'
 import { DIAGNOSTIC_FILE_EXTENSION, DIAGNOSTIC_FILE_PREFIX, DIAGNOSTIC_VERSION } from '../constants/diagnostic'
 import { GROUNDSPEED_THRESHOLD_KNOTS } from '../constants/rendering'
 import { useAircraftTimelineStore } from '../stores/aircraftTimelineStore'
 import { useAirportStore } from '../stores/airportStore'
+import { hadSourceDropWithin } from '../stores/droppedSamples'
 import { useRealTrafficStore } from '../stores/realTrafficStore'
 import { useVatsimStore } from '../stores/vatsimStore'
 import { useViewportStore } from '../stores/viewportStore'
 import { useVnasStore } from '../stores/vnasStore'
 import { useWeatherStore } from '../stores/weatherStore'
-import type { AircraftTimeline, DynamicDelayState } from '../types/aircraft-timeline'
+import type { AircraftObservation, AircraftTimeline, DynamicDelayState } from '../types/aircraft-timeline'
 import type { DiagnosticAppState, DiagnosticPackage, SerializedTimeline } from '../types/diagnostic'
 import { isTauri } from '../utils/tauriApi'
+
+/** The samples received within the live timelines' age limit of the newest, as a package is for one moment. */
+function recentObservations(observations: AircraftObservation[]): AircraftObservation[] {
+  const newestAt = observations.reduce((newest, obs) => Math.max(newest, obs.receivedAt), Number.NEGATIVE_INFINITY)
+  return observations.filter((obs) => newestAt - obs.receivedAt <= MAX_OBSERVATION_AGE_MS)
+}
+
+/** A recorded timeline with its recent samples only. */
+function recentTimeline(timeline: AircraftTimeline): AircraftTimeline {
+  return { ...timeline, observations: recentObservations(timeline.observations) }
+}
 
 function serializeTimeline(
   callsign: string,
@@ -103,20 +115,28 @@ function buildFilename(icao: string | undefined): string {
  * Build a DiagnosticPackage from current app state.
  */
 export function exportDiagnostic(): DiagnosticPackage {
-  const { getRecordedTimelines, dynamicDelays, recentlyRemoved } = useAircraftTimelineStore.getState()
+  const { getRecordedTimelines, timelines, dynamicDelays, recentlyRemoved } = useAircraftTimelineStore.getState()
   const serialized: SerializedTimeline[] = []
 
-  for (const [callsign, timeline] of getRecordedTimelines()) {
+  // Raw, late reports included; a source drop's samples are only in the recording
+  const recorded = getRecordedTimelines()
+  for (const [callsign, timeline] of timelines) {
     // Written below, with its removal time
     if (recentlyRemoved.has(callsign)) continue
-    serialized.push(serializeTimeline(callsign, timeline, dynamicDelays.get(callsign)))
+    // Counted from the aircraft's own newest data: while a replay is open its timeline stands still
+    const hadDrop = hadSourceDropWithin(callsign, timeline.lastReceivedAt, MAX_OBSERVATION_AGE_MS)
+    const withDropped = hadDrop ? recorded.get(callsign) : undefined
+    const saved = withDropped ? recentTimeline(withDropped) : timeline
+    serialized.push(serializeTimeline(callsign, saved, dynamicDelays.get(callsign)))
   }
 
   // Include recently removed aircraft so diagnostics capture aircraft
   // that timed out before the export was triggered
   for (const [callsign, entry] of recentlyRemoved) {
+    // Its recorded timeline when a source drop took samples from it, else its own
+    const timeline = entry.timeline.drawnWhole ? recentTimeline(entry.timeline) : entry.timeline
     serialized.push({
-      ...serializeTimeline(callsign, entry.timeline, entry.dynamicDelay),
+      ...serializeTimeline(callsign, timeline, entry.dynamicDelay),
       removedAt: entry.removedAt,
     })
   }

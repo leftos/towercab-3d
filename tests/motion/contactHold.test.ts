@@ -314,7 +314,9 @@ async function run(scenario: Scenario): Promise<Frame[]> {
   // vnasStore registers with the timeline store at module init: load it first, as the app does
   await import('@/stores/vnasStore')
   const { useAircraftTimelineStore } = await import('@/stores/aircraftTimelineStore')
-  const { updateContact, provisionalRestFor, useAircraftInterpolation } = await import('@/hooks/useAircraftInterpolation')
+  const { useAircraftInterpolation } = await import('@/hooks/useAircraftInterpolation')
+  const { updateContact } = await import('@/hooks/interpolation/groundContact')
+  const { provisionalRestFor } = await import('@/hooks/interpolation/laneB')
   const { useReplayStore } = await import('@/stores/replayStore')
   const { useVatsimStore } = await import('@/stores/vatsimStore')
   const store = useAircraftTimelineStore

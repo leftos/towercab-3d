@@ -1,5 +1,6 @@
 import * as Cesium from 'cesium'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { setInterpolationTerrainData } from '@/hooks/interpolation/terrainHeight'
 import { useAirportScenery } from '@/hooks/useAirportScenery'
 import { useFrameListeners } from '@/hooks/useFrameListeners'
 import { useHaze } from '@/hooks/useHaze'
@@ -24,7 +25,7 @@ import { greatestCover, type OutsideLight } from '@/utils/naturalLight'
 import { shellApi } from '@/utils/tauriApi'
 import { resolveViewportGraphics } from '@/utils/viewportGraphics'
 import { useAgentHarness } from '../../hooks/useAgentHarness'
-import { setInterpolationTerrainData, useAircraftInterpolation } from '../../hooks/useAircraftInterpolation'
+import { useAircraftInterpolation } from '../../hooks/useAircraftInterpolation'
 import { useAircraftModels } from '../../hooks/useAircraftModels'
 import { useAutoAirportSwitch } from '../../hooks/useAutoAirportSwitch'
 import { useBabylonOverlay } from '../../hooks/useBabylonOverlay'
@@ -421,8 +422,7 @@ function CesiumViewer({
   // =========================================================================
   const groundAircraftTerrain = useGroundAircraftTerrain(viewer, interpolatedAircraft, groundElevationMeters)
 
-  // Inject terrain data into interpolation system for terrain correction
-  // groundElevationMeters is in MSL and will be converted to ellipsoidal in the interpolation system
+  // Give the interpolation the terrain for its height correction; it converts groundElevationMeters from MSL to ellipsoidal
   useEffect(() => {
     setInterpolationTerrainData(groundAircraftTerrain, groundElevationMeters)
   }, [groundAircraftTerrain, groundElevationMeters])

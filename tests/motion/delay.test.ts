@@ -12,7 +12,9 @@ import {
 } from '@/constants/aircraft-timeline'
 import type { AircraftDataSource, AircraftObservation, DynamicDelayState } from '@/types/aircraft-timeline'
 
-type TimelineModule = typeof import('@/stores/aircraftTimelineStore')
+type TimelineModule = typeof import('@/stores/aircraftTimelineStore') &
+  typeof import('@/stores/timeline/vnasStillness') &
+  typeof import('@/stores/timeline/displayDelay')
 
 const T0 = Date.UTC(2026, 0, 1, 12, 0, 0)
 const FRAME_MS = 1000 / 60
@@ -31,7 +33,11 @@ beforeEach(async () => {
   // vnasStore registers a removal listener at module init; loading it first resolves the store import cycle
   // in the same order the app does.
   await import('@/stores/vnasStore')
-  tl = await import('@/stores/aircraftTimelineStore')
+  tl = {
+    ...(await import('@/stores/aircraftTimelineStore')),
+    ...(await import('@/stores/timeline/vnasStillness')),
+    ...(await import('@/stores/timeline/displayDelay')),
+  }
 })
 
 function observation(source: AircraftDataSource): AircraftObservation {
@@ -161,14 +167,23 @@ function cruiseObservation(t: number, source: AircraftDataSource): AircraftObser
   }
 }
 
-it('1.6 after vNAS is lost the display delay rises at 500 ms/s and stops guessing within a minute (TC3D-188)', () => {
-  const store = tl.useAircraftTimelineStore
+interface DelayFrame {
+  /** Seconds from T0 */
+  t: number
+  delay: number
+  target: number
+  extrapolating: boolean
+}
+
+/** Draws the cruise at 60 frames a second for 200 s, with vNAS lost after VNAS_LOST_S. */
+function drawnOverVnasLoss(module: TimelineModule): DelayFrame[] {
+  const store = module.useAircraftTimelineStore
   const feeds: { at: number; observation: AircraftObservation }[] = []
   for (let t = 0; t <= VNAS_LOST_S; t++) feeds.push({ at: t * 1000 + 80, observation: cruiseObservation(t, 'vnas') })
   for (let t = 3; t <= 200; t += 15) feeds.push({ at: t * 1000 + 500, observation: cruiseObservation(t, 'vatsim') })
   feeds.sort((a, b) => a.at - b.at)
 
-  const frames: { t: number; delay: number; target: number; extrapolating: boolean }[] = []
+  const frames: DelayFrame[] = []
   let next = 0
   for (let f = 0; f <= 200 * 60; f++) {
     const now = T0 + f * FRAME_MS
@@ -186,7 +201,14 @@ it('1.6 after vNAS is lost the display delay rises at 500 ms/s and stops guessin
       extrapolating: result.isExtrapolating,
     })
   }
+  return frames
+}
 
+// 12,001 frames, drawn at the top level, where collection has no timeout (tests/setup/hookBudget.ts)
+const vnasLoss = drawnOverVnasLoss(await import('@/stores/aircraftTimelineStore'))
+
+it('1.6 after vNAS is lost the display delay rises at 500 ms/s and stops guessing within a minute (TC3D-188)', () => {
+  const frames = vnasLoss
   let maxRate = 0
   for (let i = 1; i < frames.length; i++) {
     const dt = frames[i].t - frames[i - 1].t

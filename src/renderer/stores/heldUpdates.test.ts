@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { MAX_OBSERVATION_AGE_MS } from '@/constants/aircraft-timeline'
 import {
   clearHeldUpdates,
-  forgetHeldUpdates,
+  type HeldUpdate,
   heldCallsigns,
   holdDrops,
-  holdUpdates,
+  holdUpdates as holdUpdatesWithin,
   takeHeldRounds,
 } from '@/stores/heldUpdates'
 import type { AircraftDataSource, AircraftMetadata, AircraftObservation } from '@/types/aircraft-timeline'
@@ -39,6 +38,9 @@ function drop(callsign: string, at: number, source: AircraftDataSource = 'vnas')
   return { callsign, source, seed: null, at }
 }
 
+const MAX_AGE_MS = 15 * 60_000
+const holdUpdates = (batch: HeldUpdate[]) => holdUpdatesWithin(batch, MAX_AGE_MS)
+
 const takeHeldUpdates = () => takeHeldRounds().flatMap((round) => round.updates)
 
 /** The rounds taken, each as its updates' receive times and its drops' times, by aircraft. */
@@ -65,12 +67,12 @@ describe('the updates held during a buffer replay', () => {
   })
 
   it('lose those received more than the age limit before the newest', () => {
-    holdUpdates([0, 1, 2, MAX_OBSERVATION_AGE_MS + 1].map((at) => update('ONE', at)))
-    expect(takenTimes()).toEqual([1, 2, MAX_OBSERVATION_AGE_MS + 1])
+    holdUpdates([0, 1, 2, MAX_AGE_MS + 1].map((at) => update('ONE', at)))
+    expect(takenTimes()).toEqual([1, 2, MAX_AGE_MS + 1])
   })
 
   it('keep two whatever their age', () => {
-    const times = [0, 2 * MAX_OBSERVATION_AGE_MS, 4 * MAX_OBSERVATION_AGE_MS]
+    const times = [0, 2 * MAX_AGE_MS, 4 * MAX_AGE_MS]
     holdUpdates(times.map((at) => update('ONE', at)))
     expect(takenTimes()).toEqual(times.slice(1))
   })
@@ -80,11 +82,8 @@ describe('the updates held during a buffer replay', () => {
     expect(takenTimes()).toHaveLength(401)
   })
 
-  it('are forgotten for one aircraft, or for all', () => {
+  it('are forgotten all at once', () => {
     holdUpdates([update('ONE', 1), update('TWO', 2)])
-    forgetHeldUpdates('ONE')
-    expect(takenTimes()).toEqual([2])
-    holdUpdates([update('ONE', 3)])
     clearHeldUpdates()
     expect(takenTimes()).toEqual([])
   })
@@ -126,17 +125,17 @@ describe('the drops held during a buffer replay', () => {
   it('stay when the updates before them age out, of which the two newest stay', () => {
     holdUpdates([update('ONE', 0), update('ONE', 1)])
     holdDrops([drop('ONE', 2)])
-    holdUpdates([update('ONE', 3 * MAX_OBSERVATION_AGE_MS)])
+    holdUpdates([update('ONE', 3 * MAX_AGE_MS)])
     expect(takenRounds()).toEqual([
       { updates: ['ONE 1'], drops: ['ONE vnas 2'] },
-      { updates: [`ONE ${3 * MAX_OBSERVATION_AGE_MS}`], drops: [] },
+      { updates: [`ONE ${3 * MAX_AGE_MS}`], drops: [] },
     ])
     holdUpdates([update('ONE', 0)])
     holdDrops([drop('ONE', 2)])
-    holdUpdates([3, 4].map((times) => update('ONE', times * MAX_OBSERVATION_AGE_MS)))
+    holdUpdates([3, 4].map((times) => update('ONE', times * MAX_AGE_MS)))
     expect(takenRounds()).toEqual([
       { updates: [], drops: ['ONE vnas 2'] },
-      { updates: [3, 4].map((times) => `ONE ${times * MAX_OBSERVATION_AGE_MS}`), drops: [] },
+      { updates: [3, 4].map((times) => `ONE ${times * MAX_AGE_MS}`), drops: [] },
     ])
   })
 
@@ -147,11 +146,8 @@ describe('the drops held during a buffer replay', () => {
     expect(heldCallsigns('vatsim')).toEqual([])
   })
 
-  it('are forgotten for one aircraft, or for all', () => {
+  it('are forgotten all at once', () => {
     holdDrops([drop('ONE', 1), drop('TWO', 1)])
-    forgetHeldUpdates('ONE')
-    expect(takenRounds()).toEqual([{ updates: [], drops: ['TWO vnas 1'] }])
-    holdDrops([drop('ONE', 2)])
     clearHeldUpdates()
     expect(takenRounds()).toEqual([])
   })

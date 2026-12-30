@@ -45,7 +45,10 @@ const ONE_HZ_TARGET_MS = 1000 + DYNAMIC_DELAY_JITTER_BUFFER_MS
 // vnasStore registers a removal listener at module init; loading it first resolves the store import cycle in the same
 // order the app does.
 const { useVnasStore } = await import('@/stores/vnasStore')
-const tl = await import('@/stores/aircraftTimelineStore')
+const tl = {
+  ...(await import('@/stores/aircraftTimelineStore')),
+  ...(await import('@/stores/timeline/vnasStillness')),
+}
 const { useReplayStore } = await import('@/stores/replayStore')
 const { exportDiagnostic } = await import('@/services/DiagnosticService')
 
@@ -984,9 +987,9 @@ function northAtReport(receivedS: number): number {
   useReplayStore.setState({ playbackMode: 'replay' })
   try {
     const drawnAt = (now: number) => tl.useAircraftTimelineStore.getState().getInterpolatedStates(now, null).get(CS)
-    const probe = T0 + 12_000
-    const lagMs = probe - (drawnAt(probe)?.displayTime ?? Number.NaN)
-    return ((drawnAt(T0 + 8000 + lagMs)?.latitude ?? Number.NaN) - LAT) * M_PER_DEG_LAT
+    let now = T0 + 12_000 // Closes in on the frame at second 8: the lag changes with the source, slower than time goes on
+    for (let i = 0; i < 60; i++) now = T0 + 8000 + (now - (drawnAt(now)?.displayTime ?? Number.NaN))
+    return ((drawnAt(now)?.latitude ?? Number.NaN) - LAT) * M_PER_DEG_LAT
   } finally {
     useReplayStore.setState({ playbackMode: 'live' })
   }

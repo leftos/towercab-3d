@@ -30,6 +30,12 @@ export const MIN_REPLAY_DURATION_MINUTES = 1
  */
 export const MAX_REPLAY_DURATION_MINUTES = 60
 
+/**
+ * How much longer than the buffer's duration samples are kept (ms), so that an aircraft drawn a display delay behind the
+ * start of the buffer still has the samples around it.
+ */
+export const KEPT_SAMPLES_MARGIN_MS = 2 * 60 * 1000
+
 // ============================================================================
 // PLAYBACK CONFIGURATION
 // ============================================================================
@@ -54,23 +60,39 @@ export const PLAYBACK_UI_UPDATE_INTERVAL_MS = 100
 // MEMORY ESTIMATES
 // ============================================================================
 
-/**
- * Estimated bytes per aircraft state (for memory usage display)
- * Includes callsign, position, velocity, flight plan info
- */
-export const BYTES_PER_AIRCRAFT_STATE = 200
+/** Heap one recorded sample takes with its place in the list (bytes): a vNAS observation, the one with the most fields */
+export const BYTES_PER_RECORDED_SAMPLE = 300
+
+/** Samples recorded in a minute of an aircraft vNAS sends, one a second */
+export const VNAS_SAMPLES_PER_MINUTE = 60
+
+/** Samples recorded in a minute of any other aircraft, one per VATSIM update */
+export const REPORTS_PER_MINUTE = 60_000 / SNAPSHOT_INTERVAL_MS
+
+/** How many aircraft are recorded, by how often a sample of them comes */
+export interface RecordedTraffic {
+  /** Those vNAS sends */
+  vnas: number
+  /** All others */
+  other: number
+}
+
+/** The traffic a buffer is estimated for while there is none: every VATSIM pilot at a busy hour, as all are recorded */
+export const ASSUMED_TRAFFIC: RecordedTraffic = { vnas: 0, other: 1500 }
 
 /**
- * Calculate estimated memory usage for replay buffer
- * @param durationMinutes - Buffer duration in minutes
- * @param averageAircraftCount - Average number of aircraft in range
- * @returns Estimated memory usage in MB
+ * Estimates the memory a full replay buffer uses.
+ *
+ * Args:
+ *   durationMinutes: The buffer's duration.
+ *   traffic: The aircraft recorded.
+ *
+ * Returns:
+ *   The size in MB.
  */
-export function estimateReplayMemoryMB(durationMinutes: number, averageAircraftCount: number = 100): number {
-  const snapshotCount = Math.ceil((durationMinutes * 60) / 15)
-  const bytesPerSnapshot = averageAircraftCount * BYTES_PER_AIRCRAFT_STATE * 2 // current + previous states
-  const totalBytes = snapshotCount * bytesPerSnapshot
-  return totalBytes / (1024 * 1024)
+export function estimateReplayMemoryMB(durationMinutes: number, traffic: RecordedTraffic): number {
+  const samplesPerMinute = traffic.vnas * VNAS_SAMPLES_PER_MINUTE + traffic.other * REPORTS_PER_MINUTE
+  return (durationMinutes * samplesPerMinute * BYTES_PER_RECORDED_SAMPLE) / (1024 * 1024)
 }
 
 // ============================================================================
