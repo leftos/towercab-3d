@@ -6,16 +6,28 @@ import { buildStillsMetar } from '../stills/plan.ts'
 import type { ViewPlan } from '../stills/plan.ts'
 import { arriveAtView, drainLogSafe, settleView } from '../stills/session.ts'
 import { runExitCode } from '../stills/shoot.ts'
-import { attachedApp, complain, createInterrupt, ownApp, warnReplayLoss, withPutBack } from './filmApp.ts'
+import { attachedApp, complain, createInterrupt, ownApp, readBuild, warnModels, warnReplayLoss, withPutBack } from './filmApp.ts'
 import type { FilmApp, Interrupt } from './filmApp.ts'
+import { removeBuildFolder } from './filmBuild.ts'
 import { pathPoseAt } from './filmPath.ts'
-import { parseFilmCli, selectTakes, validateFilmPlan } from './filmPlan.ts'
+import { parseFilmCli, renderSizeProblem, selectTakes, validateFilmPlan } from './filmPlan.ts'
 import type { FilmOptions, FilmPlan, TakePlan } from './filmPlan.ts'
+import { removeClips, renderFrames } from './filmRender.ts'
+import type { RenderStats } from './filmRender.ts'
 import { readReplays } from './filmReplay.ts'
 import type { ReplayFile } from './filmReplay.ts'
 import type { FilmMark } from './filmTake.ts'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+
+/** Light that is not worked out within this time is taken as hung. */
+const LIGHT_HUNG_MS = 60_000
+
+/** Aircraft models that have not loaded within this time are taken as hung. */
+const AIRCRAFT_HUNG_MS = 120_000
+
+/** An aircraft model that failed is waited for this long when the app asks for it again. */
+const AIRCRAFT_RETRY_MS = 10_000
 
 /** The moments of a take --pictures holds, as shares of its time. */
 const PICTURES = [
@@ -43,6 +55,8 @@ interface TakeReport extends Partial<PageReport> {
   seconds: number
   pictures?: string[]
   settled: boolean
+  /** Of a take drawn frame by frame */
+  render?: RenderStats
   errors: string[]
   warnings: string[]
   failed?: boolean
@@ -57,6 +71,8 @@ interface Prepared {
   replays: Map<string, ReplayFile>
   outDir: string
   planName: string
+  /** The model files the run has warned about */
+  warned: Set<string>
 }
 
 /** The stills view a take starts from: its state, with the camera at the path's start. */
@@ -96,6 +112,8 @@ async function settleHeld(take: TakePlan, view: ViewPlan, share: number, app: Fi
   if (canvasProblem) throw new Error(String(canvasProblem))
   const stormProblem = await app.film('stormProblem', [view])
   if (stormProblem) throw new Error(String(stormProblem))
+  await app.film('awaitAircraft', [AIRCRAFT_HUNG_MS, AIRCRAFT_RETRY_MS], 2 * AIRCRAFT_HUNG_MS + AIRCRAFT_RETRY_MS + 30_000)
+  await app.film('relight', [LIGHT_HUNG_MS], LIGHT_HUNG_MS + 30_000)
   return settled
 }
 
@@ -111,18 +129,53 @@ async function takePictures(take: TakePlan, view: ViewPlan, app: FilmApp, outDir
   return { settled, pictures }
 }
 
-async function runTake(take: TakePlan, view: ViewPlan, app: FilmApp): Promise<Partial<TakeReport>> {
+type RunReport = PageReport & { error: string | null }
+
+/** Draws the held take frame by frame; the page's clock runs on in real time afterwards, also when a frame fails. */
+async function renderTake(take: TakePlan, view: ViewPlan, app: FilmApp, fps: number, outDir: string): Promise<Partial<TakeReport>> {
+  const expected = view.weather ? buildStillsMetar(view.weather) : null
+  const { name, seconds } = take
+  let report: RunReport | null = null
+  let render: RenderStats
+  try {
+    await app.film('startRender', [view, expected, fps])
+    render = await renderFrames(app, { name, seconds, fps, outDir })
+  } finally {
+    report = (await app.film('endRender')) as RunReport | null
+  }
+  if (!report) throw new Error('the take gave no report')
+  const { error, ...marks } = report
+  return { ...marks, frames: render.frames, render, ...(error ? { failed: true, error: scrub(error) } : {}) }
+}
+
+/** Runs the held take in real time, slate to slate. */
+async function playTake(take: TakePlan, view: ViewPlan, app: FilmApp): Promise<Partial<TakeReport>> {
+  const expected = view.weather ? buildStillsMetar(view.weather) : null
+  const { error, ...report } = (await app.film('run', [view, expected], take.seconds * 1000 + 65000)) as RunReport
+  return { ...report, ...(error ? { failed: true, error: scrub(error) } : {}) }
+}
+
+async function runTake(take: TakePlan, view: ViewPlan, app: FilmApp, { options, outDir }: Prepared): Promise<Partial<TakeReport>> {
   await sendCues(take, app)
   let settled = await settleHeld(take, view, 0, app)
-  const pathMs = take.seconds * 1000
   if (take.rehearse) {
-    await app.film('rehearse', [], pathMs + 60000)
+    await app.film('rehearse', [], take.seconds * 1000 + 60000)
     settled = await settleHeld(take, view, 0, app)
   }
-  const expected = view.weather ? buildStillsMetar(view.weather) : null
   console.log(`film: ${take.name} starts, ${take.seconds} s`)
-  const { error, ...report } = (await app.film('run', [view, expected], pathMs + 65000)) as PageReport & { error: string | null }
-  return { ...report, settled, ...(error ? { failed: true, error: scrub(error) } : {}) }
+  const { render } = options
+  const report = render === undefined ? await playTake(take, view, app) : await renderTake(take, view, app, render, outDir)
+  return { ...report, settled }
+}
+
+/** Warns about the models of a take that failed; the names of their files are no secrets, and scrub would cut long ones. */
+async function readModelWarnings(take: TakePlan, app: FilmApp, warned: Set<string>): Promise<string[]> {
+  try {
+    const notes = (await app.film('takeNotes')) as { file: string; text: string }[]
+    return warnModels(notes, warned, (line) => console.error(`film: ${take.name}: ${line}`))
+  } catch (error) {
+    return [`could not read which models failed: ${scrub(errorText(error))}`]
+  }
 }
 
 /** Lets the page end what is left of a take; what still runs is said and returned. */
@@ -152,10 +205,11 @@ async function filmTake(take: TakePlan, app: FilmApp, prepared: Prepared): Promi
   let result: Partial<TakeReport>
   try {
     await goToTake(view, prepared.replays.get(take.name), app)
-    result = prepared.options.pictures ? await takePictures(take, view, app, prepared.outDir) : await runTake(take, view, app)
+    result = prepared.options.pictures ? await takePictures(take, view, app, prepared.outDir) : await runTake(take, view, app, prepared)
   } catch (error) {
     result = { failed: true, error: scrub(errorText(error)) }
   }
+  const modelWarnings = await readModelWarnings(take, app, prepared.warned)
   const stuck = await leaveTake(take, app)
   const log = await drainLogSafe(app.session.call)
   const report: TakeReport = {
@@ -164,13 +218,19 @@ async function filmTake(take: TakePlan, app: FilmApp, prepared: Prepared): Promi
     settled: false,
     ...result,
     errors: [...stuck, ...log.errors, ...log.thrown].map(scrub),
-    warnings: log.warnings.map(scrub),
+    warnings: [...modelWarnings, ...log.warnings.map(scrub)],
   }
   return { report, threw: log.threw || log.thrown.length > 0 }
 }
 
 function printTake(report: TakeReport): void {
   const status = report.failed ? 'failed' : report.settled ? 'done' : 'done, but did not settle'
+  const { render } = report
+  if (render) {
+    const { medianFrameMs, medianDrawMs, medianPictureMs, longestFrameMs, waitedFrames } = render
+    const times = `a frame takes ${medianFrameMs} ms (draw ${medianDrawMs}, picture ${medianPictureMs}), longest ${longestFrameMs} ms`
+    console.log(`film: ${report.name} drew ${render.frames} frames (${render.seconds} s), ${times}, ${waitedFrames} waited for loading`)
+  }
   const frames = report.frames === undefined ? '' : `, ${report.frames} frames, longest gap ${Math.round(report.longestGapMs ?? 0)} ms`
   console.log(`film: ${report.name} ${status}${frames} (${report.errors.length} errors, ${report.warnings.length} warnings)`)
   if (report.error) console.error(`film: ${report.name} failed: ${report.error}`)
@@ -185,10 +245,12 @@ async function filmTakes(app: FilmApp, prepared: Prepared, interrupt: Interrupt)
     plan: planName,
     size: plan.size,
     browser: app.session.browser,
+    build: await readBuild(app),
     pictures: options.pictures,
     pageErrors: before.thrown.map(scrub),
     takes: [] as TakeReport[],
   }
+  console.log(`film: the page says ${JSON.stringify(run.build)}`)
   warnReplayLoss(app, prepared.takes, complain)
   for (const take of prepared.takes) {
     interrupt.check()
@@ -224,22 +286,31 @@ function prepare(argv: string[]): Prepared | null {
   }
   const validated = validateFilmPlan(raw)
   if ('errors' in validated) return printErrors(validated.errors)
+  const oddSize = renderSizeProblem(validated.plan.size, options.render)
+  if (oddSize) return printErrors([oddSize])
   const selected = selectTakes(validated.plan, options.only)
   if ('errors' in selected) return printErrors(selected.errors)
   const read = readReplays(selected.takes, (path) => readFileSync(resolve(REPO_ROOT, path), 'utf8'))
   if ('errors' in read) return printErrors(read.errors)
   const planName = basename(planPath, extname(planPath))
   const outDir = options.out ? resolve(process.cwd(), options.out) : join(REPO_ROOT, '.tmp', 'routed', 'film', planName)
-  return { options, plan: validated.plan, takes: selected.takes, replays: read.replays, outDir, planName }
+  return { options, plan: validated.plan, takes: selected.takes, replays: read.replays, outDir, planName, warned: new Set() }
 }
 
-/** Removes what this run writes anew: takes.json and, when it takes pictures, those of the selected takes. */
+/** Removes what this run writes anew: takes.json and the pictures or the clips it makes of the selected takes. */
 function clearStaleOutputs({ outDir, takes, options }: Prepared): void {
   const pictures = (options.pictures ? takes : []).flatMap(({ name }) => PICTURES.map(([moment]) => `${name}-${moment}.png`))
   for (const name of [...pictures, 'takes.json']) {
     const path = join(outDir, name)
     if (existsSync(path)) rmSync(path)
   }
+  if (options.render !== undefined) removeClips(outDir, takes.map(({ name }) => name))
+}
+
+/** Stops what this process started and removes what it built, which the stopped server no longer holds open. */
+function endRun(): void {
+  cleanup()
+  removeBuildFolder()
 }
 
 async function execute(prepared: Prepared, interrupt: Interrupt): Promise<number> {
@@ -248,7 +319,8 @@ async function execute(prepared: Prepared, interrupt: Interrupt): Promise<number
   clearStaleOutputs(prepared)
   console.log(`film: plan ${planName}, ${plan.size[0]}x${plan.size[1]}, ${takes.length} take(s)`)
   const { port } = options
-  const app = await interrupt.race(port === undefined ? ownApp(plan.size, REPO_ROOT) : attachedApp(port, plan.size))
+  const own = { isRender: options.render !== undefined, isDevServer: options.devServer === true }
+  const app = await interrupt.race(port === undefined ? ownApp(plan.size, REPO_ROOT, own) : attachedApp(port, plan.size))
   const work = (): Promise<number> => interrupt.race(filmTakes(app, prepared, interrupt))
   const code = app.putBack ? await withPutBack(work, app.putBack, complain) : await work()
   await app.session.close()
@@ -263,7 +335,7 @@ async function entry(interrupt: Interrupt): Promise<void> {
   } catch (error) {
     complain(`stopped: ${errorText(error)}`)
   } finally {
-    cleanup()
+    endRun()
   }
   await new Promise<void>((done) => process.stdout.write('', () => done()))
   process.exit(interrupt.isTripped() ? 130 : code)
@@ -274,7 +346,7 @@ if (isMainModule(import.meta.url)) {
   const interrupt = createInterrupt()
   const stop = (): void => {
     if (interrupt.isTripped()) {
-      cleanup()
+      endRun()
       process.exit(130)
     }
     console.error('film: stopping; a second Ctrl+C stops at once, without putting an attached app back')

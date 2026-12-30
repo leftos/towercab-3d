@@ -3,16 +3,26 @@ import * as Cesium from 'cesium'
 import { useEffect } from 'react'
 import { SETTINGS } from '@/components/UI/settings/registry'
 import { createSettingsHandle } from '@/components/UI/settings/settingsHandle'
+import { GLOBE_VIEW_HEIGHT } from '@/constants'
+import { HAS_DEV_TOOLS } from '@/constants/devTools'
+import { aircraftModelLoads, isAircraftModelPoolReady } from '@/hooks/useAircraftModels'
 import { WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
 import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
 import { cabGlassHandle } from '@/hooks/weather/cabGlass'
+import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
+import { useAirportStore } from '@/stores/airportStore'
+import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
+import { useReplayStore } from '@/stores/replayStore'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
 import type { AgentHarness, InterpolatedAircraftState } from '@/types'
 import type { SceneryHandle, WeatherStageHandle } from '@/types/harness'
 import { lastRecordedPhase } from '@/utils/aircraft/flightPhaseDetector'
+import { groundRainRate, steadyWetness } from '@/utils/groundWetness'
 import { getHarnessAircraft, listHarnessAircraft } from '@/utils/harnessAircraft'
+import { cloudCoverage, visibilityToFogDensity } from '@/utils/metarDerived'
 import { performanceMonitor } from '@/utils/performanceMonitor'
+import { getTowerPosition } from '@/utils/towerHeight'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useViewportStore } from '../stores/viewportStore'
 import { useWeatherStore } from '../stores/weatherStore'
@@ -57,8 +67,7 @@ function weatherStageHandle(viewer: Cesium.Viewer): WeatherStageHandle {
  * and `scenery` handles. Agent-driven tests use it to inspect and drive the running app through
  * the `tauri-app` and `playwright` MCP servers.
  *
- * The whole body sits behind `import.meta.env.DEV`, so Vite drops it from
- * production bundles.
+ * The whole body sits behind `HAS_DEV_TOOLS`, so Vite drops it from a release.
  *
  * @param viewer - Cesium viewer of the main viewport, or null before it exists
  * @param babylon - Babylon overlay engine and scene (either may be null)
@@ -76,7 +85,7 @@ export function useAgentHarness(
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return
 
-    if (import.meta.env.DEV) {
+    if (HAS_DEV_TOOLS) {
       const harness: AgentHarness = {
         viewer,
         babylon: { engine, scene },
@@ -84,7 +93,24 @@ export function useAgentHarness(
           viewport: useViewportStore,
           weather: useWeatherStore,
           settings: useSettingsStore,
+          airport: useAirportStore,
+          replay: useReplayStore,
+          aircraftTimeline: useAircraftTimelineStore,
+          weatherStage: useWeatherStageStore,
+          globalSettings: useGlobalSettingsStore,
         },
+        helpers: {
+          cloudCoverage,
+          visibilityToFogDensity,
+          steadyWetness,
+          groundRainRate,
+          getTowerPosition,
+          globeViewHeight: GLOBE_VIEW_HEIGHT,
+          EllipsoidTerrainProvider: Cesium.EllipsoidTerrainProvider,
+          Cesium3DTileset: Cesium.Cesium3DTileset,
+          Model: Cesium.Model,
+        },
+        build: { nodeEnv: import.meta.env.PROD ? 'production' : 'development', hasDevServer: import.meta.env.DEV },
         settings: createSettingsHandle(SETTINGS),
         camera: {
           get: () => {
@@ -135,6 +161,9 @@ export function useAgentHarness(
         aircraft: {
           list: () => listHarnessAircraft(interpolatedAircraft, lastRecordedPhase),
           get: (callsign) => getHarnessAircraft(interpolatedAircraft, callsign, lastRecordedPhase),
+          modelLoads: aircraftModelLoads.count,
+          modelPoolReady: isAircraftModelPoolReady,
+          modelRetries: aircraftModelLoads.retries,
         },
         weatherStage: weatherStageHandle(viewer),
         get lightning() {

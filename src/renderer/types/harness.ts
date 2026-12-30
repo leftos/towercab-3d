@@ -6,7 +6,7 @@
  * state, aim the camera, read the drawn aircraft, project a coordinate to a screen point, read back
  * rendered pixels, read frame timings, drive the Cesium cloud and fog stage
  * (camera override, test aircraft), its lightning and its wet ground, and read the airport scenery's
- * state. It is installed by `useAgentHarness` and only exists in dev builds; production bundles drop it.
+ * state. It is installed by `useAgentHarness` on a development server and in a build made with `TC3D_DEV_TOOLS=1`; a release drops it.
  *
  * @see useAgentHarness - Hook that installs the global
  */
@@ -14,11 +14,19 @@
 import type * as BABYLON from '@babylonjs/core'
 import type * as Cesium from 'cesium'
 import type { WetGroundLook } from '@/constants'
+import type { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
+import type { useAirportStore } from '@/stores/airportStore'
+import type { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
+import type { useReplayStore } from '@/stores/replayStore'
+import type { useSettingsStore } from '@/stores/settingsStore'
+import type { useViewportStore } from '@/stores/viewportStore'
+import type { useWeatherStageStore } from '@/stores/weatherStageStore'
+import type { useWeatherStore } from '@/stores/weatherStore'
+import type { FlightPhase } from '@/utils/aircraft/types'
+import type { groundRainRate, steadyWetness } from '@/utils/groundWetness'
 import type { InsetTurnsState } from '@/utils/insetTurns'
-import type { useSettingsStore } from '../stores/settingsStore'
-import type { useViewportStore } from '../stores/viewportStore'
-import type { useWeatherStore } from '../stores/weatherStore'
-import type { FlightPhase } from '../utils/aircraft/types'
+import type { cloudCoverage, visibilityToFogDensity } from '@/utils/metarDerived'
+import type { getTowerPosition } from '@/utils/towerHeight'
 import type { FollowMode } from './camera'
 import type { PerformanceMetrics } from './performance'
 import type { AxisInvertSettings } from './settings'
@@ -124,7 +132,7 @@ export interface HarnessAircraft {
 }
 
 /**
- * Dev-only handle on the running app, assigned to `window.__tc3d` in dev builds.
+ * Dev-only handle on the running app, assigned to `window.__tc3d` where the dev tools are in (`HAS_DEV_TOOLS`).
  *
  * @example
  * // Read the current camera, then aim it from the DevTools console
@@ -147,7 +155,29 @@ export interface AgentHarness {
     viewport: typeof useViewportStore
     weather: typeof useWeatherStore
     settings: typeof useSettingsStore
+    airport: typeof useAirportStore
+    replay: typeof useReplayStore
+    aircraftTimeline: typeof useAircraftTimelineStore
+    weatherStage: typeof useWeatherStageStore
+    globalSettings: typeof useGlobalSettingsStore
   }
+
+  /** The app's own rules and Cesium's classes that page scripts need; a build has no module paths to import them by */
+  helpers: {
+    cloudCoverage: typeof cloudCoverage
+    visibilityToFogDensity: typeof visibilityToFogDensity
+    steadyWetness: typeof steadyWetness
+    groundRainRate: typeof groundRainRate
+    getTowerPosition: typeof getTowerPosition
+    /** Height of the camera over the globe with no airport picked, in meters */
+    globeViewHeight: number
+    EllipsoidTerrainProvider: typeof Cesium.EllipsoidTerrainProvider
+    Cesium3DTileset: typeof Cesium.Cesium3DTileset
+    Model: typeof Cesium.Model
+  }
+
+  /** How the page was made: Vite's NODE_ENV, and whether a development server serves its modules */
+  build: { nodeEnv: 'production' | 'development'; hasDevServer: boolean }
 
   /** The settings registry: list, read, validated set and reset */
   settings: SettingsHandle
@@ -209,6 +239,15 @@ export interface AgentHarness {
     list: () => HarnessAircraft[]
     /** One aircraft, or null when it is not drawn */
     get: (callsign: string) => HarnessAircraft | null
+    /**
+     * How many loads of an aircraft's model or of its ground data are under way in this window, without those in
+     * `modelRetries`. Until one ends, the aircraft shows the model its pool slot held before, or stands at a guessed height.
+     */
+    modelLoads: () => number
+    /** Whether the pool of models aircraft are drawn from was there at the last frame; no aircraft is drawn before */
+    modelPoolReady: () => boolean
+    /** What failed to load and is loading again, which the app tries on every frame: `model <url>` or `ground <url>` */
+    modelRetries: () => string[]
   }
 
   /** The Cesium cloud and fog stage: drive aids and state */
@@ -360,7 +399,7 @@ export interface CabGlassHandle {
 
 declare global {
   interface Window {
-    /** Dev-only agent test harness, present only in dev builds */
+    /** Dev-only agent test harness, never in a release */
     __tc3d?: AgentHarness
   }
 }

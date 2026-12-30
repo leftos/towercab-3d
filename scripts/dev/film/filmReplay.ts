@@ -102,7 +102,7 @@ export function filmReplayShown(rt: any): any {
 
 /** Loads a take's replay with the app's own import, and remembers what the first one of a run took the place of. */
 export async function filmLoadReplay(film: any, data: any): Promise<void> {
-  film.rt.replayStore = (await film.load('/stores/replayStore.ts')).useReplayStore
+  film.rt.replayStore = film.rt.app.stores.replay
   film.replayBefore ??= filmReplayShown(film.rt)
   film.hasReplay = true
   if (!film.rt.replayStore.getState().importReplay(data)) throw new Error("the app refused the take's replay")
@@ -113,7 +113,7 @@ export async function filmJumpReplay(film: any): Promise<void> {
   const { replay, seconds } = film.take
   if (!replay) return
   film.io.setReplay(replay.fromSeconds, film.share * seconds)
-  const timelines = (await film.load('/stores/aircraftTimelineStore.ts')).useAircraftTimelineStore
+  const timelines = film.rt.app.stores.aircraftTimeline
   timelines.getState().clearInterpolationState()
 }
 

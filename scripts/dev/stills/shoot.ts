@@ -224,7 +224,7 @@ async function execute(prepared: Prepared): Promise<number> {
   mkdirSync(outDir, { recursive: true })
   clearStaleOutputs(outDir, views)
   console.log(`stills: plan ${planName}, ${plan.size[0]}x${plan.size[1]}, ${views.length} view(s)`)
-  const server = await startServer(REPO_ROOT)
+  const server = await startServer(REPO_ROOT, [])
   const session = await openBrowser(plan.size, server.origin, pageScript())
   const preLog = await drainLogSafe(session.call)
   let anyThrew = preLog.threw || preLog.thrown.length > 0

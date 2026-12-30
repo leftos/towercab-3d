@@ -5,16 +5,7 @@ import { filmDriver } from '../scripts/dev/film/filmPage'
 import { buildStillsMetar, SETTINGS_SETTERS } from '../scripts/dev/stills/plan'
 import { createFakeApp, type FakeApp, finish } from './filmFakeApp'
 
-const modules = vi.hoisted((): Record<string, any> => ({}))
-vi.mock('/stores/airportStore.ts', () => ({
-  useAirportStore: { getState: () => modules.airports.getState(), setState: (patch: unknown) => modules.airports.setState(patch) },
-}))
-vi.mock('/stores/weatherStageStore.ts', () => ({ useWeatherStageStore: { getState: () => modules.stage.getState() } }))
-vi.mock('/stores/globalSettingsStore.ts', () => ({ useGlobalSettingsStore: { getState: () => modules.global.getState() } }))
-vi.mock('/constants/index.ts', () => ({ GLOBE_VIEW_HEIGHT: 20_000_000 }))
-vi.mock('/utils/towerHeight.ts', () => ({ getTowerPosition: () => ({ longitude: -122.4 }) }))
-vi.mock('/utils/metarDerived.ts', () => ({ visibilityToFogDensity: (miles: number) => 1 / miles, cloudCoverage: () => 0.5 }))
-vi.mock('/utils/groundWetness.ts', () => ({ steadyWetness: (rate: number) => rate, groundRainRate: () => 0 }))
+const modules: Record<string, any> = {}
 
 const INSTALL = 'the page script'
 const weather = { precipitation: null, clouds: [], wind: { direction: 280, speed: 10, gustSpeed: null }, visibilitySM: 10 }

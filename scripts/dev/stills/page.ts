@@ -10,10 +10,6 @@ export function pageBootstrap(win: any, setters: Record<string, string>): any {
   const app = win.__tc3d
   const scene = app.viewer.scene
   const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-  const loadModule = (path: string): Promise<any> => import(path)
-  let helpersPromise: Promise<any> | null = null
-  let groundModule: Promise<any> | null = null
-  let airportModule: Promise<any> | null = null
   const rt: any = {
     win,
     doc: win.document,
@@ -27,10 +23,8 @@ export function pageBootstrap(win: any, setters: Record<string, string>): any {
     state: { weatherBaseline: null, cameraTarget: null, wetnessTarget: 0, view: null },
     settingsBackup: {},
     terrainReady: false,
-    helpers: (): Promise<any> => (helpersPromise ??= loadModule('/utils/metarDerived.ts')),
-    groundHelpers: (): Promise<any> => (groundModule ??= loadModule('/utils/groundWetness.ts')),
-    airportStore: async (): Promise<any> =>
-      (await (airportModule ??= loadModule('/stores/airportStore.ts'))).useAirportStore,
+    helpers: app.helpers,
+    airports: app.stores.airport,
   }
   const currentSettings = rt.settings.getState()
   for (const group of Object.keys(setters)) {
@@ -52,7 +46,7 @@ export function pageBootstrap(win: any, setters: Record<string, string>): any {
   }
   const detectTerrain = (): void => {
     const provider = rt.app.viewer.terrainProvider
-    if (provider && provider.constructor?.name !== 'EllipsoidTerrainProvider') rt.terrainReady = true
+    if (provider && !(provider instanceof rt.helpers.EllipsoidTerrainProvider)) rt.terrainReady = true
   }
   detectTerrain()
   const watched = [scene.terrainProviderChanged, scene.globe?.terrainProviderChanged].filter(Boolean)
@@ -100,7 +94,7 @@ export function pageBuildPrecip(w: any): any {
 }
 
 export async function pageBuildClouds(rt: any, list: any[]): Promise<any[]> {
-  const { cloudCoverage } = await rt.helpers()
+  const { cloudCoverage } = rt.helpers
   return list
     .map((layer: any) => ({
       type: layer.type,
@@ -133,7 +127,7 @@ export function pageSameJson(a: any, b: any): boolean {
 }
 
 export async function pageApplyWeather(rt: any, w: any, expected: any): Promise<void> {
-  const { visibilityToFogDensity } = await rt.helpers()
+  const { visibilityToFogDensity } = rt.helpers
   const store = rt.weather.getState()
   store.setDebugOverriding(true)
   store.setPrecipitation(pageBuildPrecip(w))
@@ -216,7 +210,7 @@ export function pageWeatherCleared(rt: any): boolean {
 }
 
 export async function pageWeatherMatches(rt: any, w: any, expected: any): Promise<boolean> {
-  const { visibilityToFogDensity } = await rt.helpers()
+  const { visibilityToFogDensity } = rt.helpers
   const now = rt.weather.getState()
   if (!now.isDebugOverriding) return false
   if (!pageSameJson(now.currentMetar, expected)) return false
@@ -272,7 +266,7 @@ export async function pageSetState(rt: any, view: any, expected: any): Promise<{
   for (const group of Object.keys(rt.settingsBackup)) patch[group] = pageClone(rt.settingsBackup[group])
   rt.settings.setState(patch)
   rt.state.view = view
-  const store = await rt.airportStore()
+  const store = rt.airports
   store.getState().selectAirport(view.airport)
   const views = rt.viewport.getState()
   views.setActiveViewport(views.viewports[0].id)
@@ -308,7 +302,7 @@ export async function pageHoldGround(rt: any, view: any): Promise<void> {
   if (view.wetness !== undefined) {
     held = view.wetness
   } else {
-    const { steadyWetness, groundRainRate } = await rt.groundHelpers()
+    const { steadyWetness, groundRainRate } = rt.helpers
     held = steadyWetness(groundRainRate(rt.weather.getState().precipitation))
   }
   handle.hold(held)
@@ -341,7 +335,7 @@ export function pageCheckWetness(rt: any): any {
 }
 
 export async function pageWaitForCamera(rt: any, icao: string, target: any, timeoutMs: number): Promise<any> {
-  const store = await rt.airportStore()
+  const store = rt.airports
   const airport = store.getState().airports.get(icao)
   if (!airport) return { ok: false, error: 'airport ' + icao + ' is not in the airport list' }
   const lat = target ? target.lat : airport.lat
@@ -375,7 +369,7 @@ export function pageFindTileset(rt: any): any {
   const primitives = rt.scene.primitives
   for (let i = 0; i < primitives.length; i++) {
     const item = primitives.get(i)
-    if (item && item.constructor?.name === 'Cesium3DTileset') return item
+    if (item instanceof rt.helpers.Cesium3DTileset) return item
   }
   return null
 }
@@ -390,7 +384,7 @@ export function pageModelReadyNear(rt: any, target: any): boolean {
   const primitives = rt.scene.primitives
   for (let i = 0; i < primitives.length; i++) {
     const item = primitives.get(i)
-    if (!item || item.constructor?.name !== 'Model') continue
+    if (!(item instanceof rt.helpers.Model)) continue
     if (item.show === false || item.ready !== true) continue
     const matrix = item.modelMatrix
     if (!matrix) continue

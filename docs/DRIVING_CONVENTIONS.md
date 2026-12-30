@@ -101,9 +101,11 @@ Source: scripts/dev/stills/shoot.ts; scripts/dev/stills/plan.ts; scripts/dev/sti
 ### Film a take with the tracked script
 <!-- rule: app-film-script scope: project -->
 
-A video take of the running app comes from `scripts/dev/film/film.ts`, which reads a JSON shot list (`scripts/dev/film/plans/example.json`; the fields are in `scripts/dev/film/filmPlan.ts`) and films its takes in its own dev server and headless browser:
+A video take of the running app comes from `scripts/dev/film/film.ts`, which reads a JSON shot list (`scripts/dev/film/plans/example.json`; the fields are in `scripts/dev/film/filmPlan.ts`) and films its takes in its own headless browser, from an optimized build of the working tree that it makes first:
 
-`pnpm exec node scripts/dev/film/film.ts <plan.json> [--only <take>,<take>] [--out <folder>] [--port <n>] [--pictures]`
+`pnpm exec node scripts/dev/film/film.ts <plan.json> [--only <take>,<take>] [--out <folder>] [--render <30|60>] [--pictures] [--dev-server] [--port <n>]`
+
+That build is a release's in all but the test hook, which `TC3D_DEV_TOOLS=1` leaves in (`scripts/dev/devTools.ts`); it goes to a folder of its own under `.tmp/tools-build/`, never to `dist/`, and is refused in CI, beside a signing variable and under Tauri. `--dev-server` films from a dev server instead.
 
 `--pictures` takes pictures of each take's start, middle and end instead of running it. The output, with `takes.json`, goes to `.tmp/routed/film/<plan name>/` unless `--out` names another folder.
 
@@ -111,7 +113,13 @@ A take holds a stills view's fields, `seconds`, a `path` (`from` and `to` poses,
 
 A take with `replay` (`{"file": "<path from the repo's root>", "fromSeconds": <0 or more>}`) shows that replay through the app's own import and moves it frame by frame like the clock. The run refuses before it starts an absolute path, an unreadable file, a version other than 2, no timed samples, and a take that runs past the replay's end.
 
-The camera and the clock are driven inside the page on each drawn frame: almost everything in the scene runs on real time, so frames cannot be drawn slowly one by one. A magenta slate comes up before and after each take, and `takes.json` holds the marks. The script records nothing; recording is a separate tool.
+**`--render` makes the clip itself, frame by frame,** at 30 or 60 frames a second on any machine, however slow. The page gets a clock of its own (`filmClock.ts`: `performance.now`, `Date`, frames, timers, CSS animations), held and stepped once a frame; a frame counts only once terrain, tiles, models and their textures have loaded. The result is an H.264 `<take>.mp4` beside `takes.json`.
+
+Network answers, workers, GIFs and videos still run on real time. The size must be even in both directions, and no inset may be open. Before every take the script has CesiumJS work out the light on models anew, since one early render had a darker cab than the others.
+
+Without `--render` the camera and the clock are driven inside the page on each drawn frame, in real time. A magenta slate then comes up before and after each take, `takes.json` holds the marks, and the script records nothing; recording is a separate tool.
+
+Code in a plan (`prepare`, `cues`) reaches the app through `window.__tc3d.stores` and `window.__tc3d.helpers`: an optimized build has no source paths to import, and only `--dev-server` and `--port` do.
 
 Cues carry whatever the script does not know (visibility, `window.__tc3d.lightning.trigger`, following), and one calls `window.__film.releaseCamera()` when the app's own camera takes over.
 
@@ -120,7 +128,7 @@ Cues carry whatever the script does not know (visibility, `window.__tc3d.lightni
 A take with `replay` clears the traffic an attached app has recorded and any replay open in it, which cannot be given back; the run says so before it starts.
 
 On the Windows gate builder it runs through the same launcher as stills (app-stills-script), with this command after the `--`.
-Source: scripts/dev/film/film.ts; scripts/dev/film/filmPlan.ts; scripts/dev/film/filmApp.ts; scripts/dev/film/filmPage.ts; scripts/dev/film/filmTake.ts; scripts/dev/film/filmReplay.ts. Seen: documented.
+Source: scripts/dev/film/film.ts; scripts/dev/film/filmPlan.ts; scripts/dev/film/filmApp.ts; scripts/dev/film/filmPage.ts; scripts/dev/film/filmTake.ts; scripts/dev/film/filmReplay.ts; scripts/dev/film/filmClock.ts; scripts/dev/film/filmRender.ts; scripts/dev/film/filmBuild.ts; scripts/dev/devTools.ts. Seen: documented.
 
 ### Trial a CesiumJS shader change from a stills plan
 <!-- rule: shader-trial-in-page scope: project -->

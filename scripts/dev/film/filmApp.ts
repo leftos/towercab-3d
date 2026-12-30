@@ -5,8 +5,10 @@
 import { randomUUID } from 'node:crypto'
 import { connectCdp, errorText, makeEvaluate, pollUntil, scrub } from '../stills/browser.ts'
 import type { Cdp } from '../stills/browser.ts'
-import { appAppeared, openBrowser, pageSession, startServer, waitUntilLoaded } from '../stills/session.ts'
+import { appAppeared, openBrowser, pageSession, waitUntilLoaded } from '../stills/session.ts'
 import type { BrowserSession } from '../stills/session.ts'
+import { startFilmServer } from './filmBuild.ts'
+import { clockScript } from './filmClock.ts'
 import { filmScript } from './filmPage.ts'
 import type { TakePlan } from './filmPlan.ts'
 
@@ -23,6 +25,16 @@ export interface FilmApp {
   putBack: (() => Promise<string[]>) | null
   /** Why the page no longer holds this run, or null while it does */
   lost: () => Promise<string | null>
+}
+
+/** How the page was made, as it says itself: React's development build keeps notes on its elements that a release has not. */
+export async function readBuild({ session }: FilmApp): Promise<unknown> {
+  return session.evaluate(`(() => {
+    const root = document.getElementById('root')
+    const key = Object.keys(root).find((name) => name.startsWith('__reactContainer$'))
+    const react = !key ? 'unknown' : '_debugHookTypes' in root[key] ? 'development' : 'production'
+    return { ...window.__tc3d.build, react }
+  })()`)
 }
 
 /** What a run needs of its connection to a page. */
@@ -94,6 +106,15 @@ export async function withPutBack<T>(
 /** Writes a message of the film script to stderr. */
 export function complain(line: string): void {
   console.error(`film: ${scrub(line)}`)
+}
+
+/** Says the notes the page made on models that failed, each file once in a run; returns their texts for the take's report. */
+export function warnModels(notes: readonly { file: string; text: string }[], warned: Set<string>, say: (line: string) => void): string[] {
+  for (const { file, text } of notes) {
+    if (!warned.has(file)) say(text)
+    warned.add(file)
+  }
+  return notes.map(({ text }) => text)
 }
 
 function filmCall(evaluate: AppLink['evaluate']): FilmCall {
@@ -175,11 +196,30 @@ export function attachedRun(link: AppLink, run: FilmRun): Pick<FilmApp, 'begin'>
   return { begin, putBack }
 }
 
+/** Loads the page again with the render clock in place before its first script, and the page script put back. */
+async function loadWithClock(session: BrowserSession, install: string): Promise<void> {
+  const { evaluate, send } = session
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: clockScript() })
+  await send('Page.reload', {})
+  const isUp = await pollUntil(120000, async () => Boolean(await evaluate('Boolean(window.__filmClock && window.__tc3d?.viewer)')))
+  if (!isUp) throw new Error('the app did not come up on the render clock within 120 s')
+  await waitUntilLoaded(evaluate)
+  await evaluate(install, 30000)
+}
+
+export interface OwnAppOptions {
+  /** Gives the page the render clock */
+  isRender: boolean
+  /** Films from the development server instead of a build */
+  isDevServer: boolean
+}
+
 /** Starts the script's own server and browser, with the page script installed. */
-export async function ownApp(size: [number, number], repoRoot: string): Promise<FilmApp> {
+export async function ownApp(size: [number, number], repoRoot: string, { isRender, isDevServer }: OwnAppOptions): Promise<FilmApp> {
   const id = randomUUID()
-  const server = await startServer(repoRoot)
+  const server = await startFilmServer(repoRoot, isDevServer)
   const session = await openBrowser(size, server.origin, filmScript(id))
+  if (isRender) await loadWithClock(session, filmScript(id))
   const link: AppLink = {
     evaluate: session.evaluate,
     isClosed: () => false,

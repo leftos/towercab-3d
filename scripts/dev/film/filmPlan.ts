@@ -60,6 +60,10 @@ export interface FilmOptions {
   out?: string
   port?: number
   pictures: boolean
+  /** Frames a second to draw each take at, one by one on a stepped clock, instead of running it */
+  render?: number
+  /** Films from the development server; without it the script's own server serves a build */
+  devServer?: true
 }
 
 type Raw = Record<string, unknown>
@@ -221,6 +225,12 @@ export function validateFilmPlan(raw: unknown): { plan: FilmPlan } | { errors: s
   return { plan: { size, takes: takes as TakePlan[] } }
 }
 
+/** Why a plan of this size cannot be drawn frame by frame, or null: the clip's colours are kept for squares of 2x2 pixels. */
+export function renderSizeProblem([width, height]: readonly [number, number], render: number | undefined): string | null {
+  if (render === undefined || (width % 2 === 0 && height % 2 === 0)) return null
+  return `size: must be even in both directions with --render, and is ${width}x${height}`
+}
+
 /** The takes a run films, in the plan's order. */
 export function selectTakes(plan: FilmPlan, only: string[] | undefined): { takes: TakePlan[] } | { errors: string[] } {
   if (!only) return { takes: plan.takes }
@@ -233,9 +243,22 @@ export function selectTakes(plan: FilmPlan, only: string[] | undefined): { takes
 }
 
 const USAGE =
-  'usage: pnpm exec node scripts/dev/film/film.ts <plan.json> [--only <take>,<take>] [--out <folder>] [--port <n>] [--pictures]'
+  'usage: pnpm exec node scripts/dev/film/film.ts <plan.json> [--only <take>,<take>] [--out <folder>] ' +
+  '[--port <n>] [--pictures] [--render 30|60] [--dev-server]'
 
-/** Reads the value of --only, --out or --port into the options. */
+/** Reads the value of --port or --render into the options. */
+function readNumber(name: string, value: string, options: Partial<FilmOptions>, errors: string[]): void {
+  const number = /^\d+$/.test(value) ? Number(value) : Number.NaN
+  if (name === '--render') {
+    options.render = number
+    if (number !== 30 && number !== 60) errors.push('--render: must be 30 or 60 frames a second')
+    return
+  }
+  options.port = number
+  if (!(number >= 1 && number <= 65535)) errors.push('--port: must be a port number, 1 to 65535')
+}
+
+/** Reads the value of --only, --out, --port or --render into the options. */
 function readOption(name: string, value: string | undefined, options: Partial<FilmOptions>, errors: string[]): void {
   if (value === undefined || value.startsWith('--')) {
     errors.push(`${name}: missing value`)
@@ -250,21 +273,35 @@ function readOption(name: string, value: string | undefined, options: Partial<Fi
     if (options.only.includes('')) errors.push(`--only: empty take name in "${value}"`)
     return
   }
-  options.port = Number(value)
-  if (!/^\d+$/.test(value) || options.port < 1 || options.port > 65535) errors.push('--port: must be a port number, 1 to 65535')
+  readNumber(name, value, options, errors)
 }
+
+/**
+ * Refuses what cannot go together: --render with a person's app, whose clock is its own, or with the pictures that run
+ * no take, and the choice of a server with an app that has its own.
+ */
+function refusePairs(options: Partial<FilmOptions>, errors: string[]): void {
+  if (options.devServer && options.port !== undefined) errors.push("--dev-server: is about the script's own server, not for --port")
+  if (options.render === undefined) return
+  if (options.port !== undefined) errors.push("--render: works only with the script's own browser, not with --port")
+  if (options.pictures) errors.push('--render: draws whole takes, not with --pictures')
+}
+
+/** The options that are said or left out, and take no value. */
+const FLAGS: Record<string, Partial<FilmOptions>> = { '--pictures': { pictures: true }, '--dev-server': { devServer: true } }
 
 export function parseFilmCli(argv: readonly string[]): { options: FilmOptions } | { errors: string[] } {
   const errors: string[] = []
   const options: Partial<FilmOptions> = {}
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index]
-    if (arg === '--pictures') options.pictures = true
-    else if (['--only', '--out', '--port'].includes(arg)) readOption(arg, argv[++index], options, errors)
+    if (arg in FLAGS) Object.assign(options, FLAGS[arg])
+    else if (['--only', '--out', '--port', '--render'].includes(arg)) readOption(arg, argv[++index], options, errors)
     else if (arg.startsWith('--')) errors.push(`unknown option: ${arg}`)
     else if (options.planPath === undefined) options.planPath = arg
     else errors.push(`unexpected argument: ${arg}`)
   }
+  refusePairs(options, errors)
   const { planPath, pictures = false } = options
   if (planPath === undefined) return { errors: [...errors, USAGE] }
   return errors.length > 0 ? { errors } : { options: { ...options, planPath, pictures } }

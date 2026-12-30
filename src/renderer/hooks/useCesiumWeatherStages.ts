@@ -7,6 +7,7 @@ import {
   WEATHER_STAGE_REANCHOR_CHECK_MS,
   type WeatherStageQuality,
 } from '@/constants'
+import { HAS_DEV_TOOLS } from '@/constants/devTools'
 import { CLOUD_NOISE, CLOUD_NOISE_RETRY_MS, CLOUD_STORM, WET_GROUND_SPLASHES } from '@/constants/weather'
 import { DropAxes, placeCab } from '@/hooks/useCesiumPrecipitation'
 import { drawnSplashRate, drawnWetness, useGroundWetness, type WetGround } from '@/hooks/useGroundWetness'
@@ -1141,9 +1142,8 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
 }
 
 /**
- * Dev-only drive aids for the stage: a fixed camera pose and a fixed test
- * aircraft from `weatherStageStore`, so occlusion cases can be framed without
- * live traffic or the app's camera modes. Set from `window.__tc3d.weatherStage`.
+ * Dev-only drive aids for the stage: a fixed camera pose and a fixed test aircraft from `weatherStageStore`, so occlusion
+ * cases can be framed without live traffic or the app's camera modes. Set from `window.__tc3d.weatherStage`.
  *
  * Mount after `useCesiumCamera`, so the override's `preRender` listener runs
  * after the app's and its pose wins each frame.
@@ -1155,7 +1155,7 @@ export function useWeatherStageDriveAids(viewer: Cesium.Viewer | null): void {
   const testAircraft = useWeatherStageStore((state) => state.testAircraft)
 
   useEffect(() => {
-    if (!import.meta.env.DEV || !viewer || viewer.isDestroyed() || !cameraOverride) return
+    if (!HAS_DEV_TOOLS || !viewer || viewer.isDestroyed() || !cameraOverride) return
     const { lat, lon, heightM, heading, pitch } = cameraOverride
     const destination = Cesium.Cartesian3.fromDegrees(lon, lat, heightM)
     const orientation = { heading: Cesium.Math.toRadians(heading), pitch: Cesium.Math.toRadians(pitch), roll: 0 }
@@ -1165,7 +1165,7 @@ export function useWeatherStageDriveAids(viewer: Cesium.Viewer | null): void {
   }, [viewer, cameraOverride])
 
   useEffect(() => {
-    if (!import.meta.env.DEV || !viewer || viewer.isDestroyed() || !testAircraft) return
+    if (!HAS_DEV_TOOLS || !viewer || viewer.isDestroyed() || !testAircraft) return
     let model: Cesium.Model | null = null
     let cancelled = false
     const position = Cesium.Cartesian3.fromDegrees(testAircraft.lon, testAircraft.lat, testAircraft.heightM)

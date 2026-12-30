@@ -127,6 +127,9 @@ describe('film CLI', () => {
       options: { planPath: 'p.json', only: ['a', 'b'], out: 'o', port: 9222, pictures: true },
     })
     expect(parseFilmCli(['p.json'])).toEqual({ options: { planPath: 'p.json', pictures: false } })
+    expect(parseFilmCli(['p.json', '--render', '30'])).toEqual({ options: { planPath: 'p.json', pictures: false, render: 30 } })
+    expect(parseFilmCli(['p.json', '--render', '60'])).toEqual({ options: { planPath: 'p.json', pictures: false, render: 60 } })
+    expect(parseFilmCli(['p.json', '--dev-server'])).toEqual({ options: { planPath: 'p.json', pictures: false, devServer: true } })
   })
 
   it.each([
@@ -137,6 +140,12 @@ describe('film CLI', () => {
     [['p.json', '--only']],
     [['p.json', '--out', '--pictures']],
     [['p.json', '--cost']],
+    [['p.json', '--render']],
+    [['p.json', '--render', '25']],
+    [['p.json', '--render', 'x']],
+    [['p.json', '--render', '60', '--port', '9222']],
+    [['p.json', '--render', '60', '--pictures']],
+    [['p.json', '--dev-server', '--port', '9222']],
   ])('refuses %j', (argv) => {
     expect(parseFilmCli(argv)).toHaveProperty('errors')
   })
@@ -528,11 +537,8 @@ describe('film replay file', () => {
 describe('film replay in the app', () => {
   /** The driver's page state, with the app's own stores behind it. */
   const replayFilm = () => {
-    const modules: Record<string, unknown> = {
-      '/stores/replayStore.ts': { useReplayStore },
-      '/stores/aircraftTimelineStore.ts': { useAircraftTimelineStore },
-    }
-    return { rt: {} as any, hasReplay: false, replayBefore: null, kept: {}, load: async (path: string) => modules[path] }
+    const stores = { replay: useReplayStore, aircraftTimeline: useAircraftTimelineStore }
+    return { rt: { app: { stores } } as any, hasReplay: false, replayBefore: null, kept: {} }
   }
 
   afterEach(() => {

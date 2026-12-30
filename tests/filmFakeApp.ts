@@ -364,8 +364,18 @@ function loadPage(page: FakePage): void {
   modules.stage = stage
   page.app = {
     viewer: createViewer(),
-    stores: { viewport, weather: createWeather(), settings },
+    stores: { viewport, weather: createWeather(), settings, weatherStage: stage, globalSettings: modules.global },
+    helpers: {
+      visibilityToFogDensity: (miles: number) => 1 / miles,
+      cloudCoverage: () => 0.5,
+      steadyWetness: (rate: number) => rate,
+      groundRainRate: () => 0,
+      getTowerPosition: () => ({ longitude: -122.4 }),
+      globeViewHeight: GLOBE_HEIGHT,
+      EllipsoidTerrainProvider: class {},
+    },
     camera: { get: () => viewport.getState().getActiveCameraState(), set: () => {} },
+    aircraft: { modelLoads: () => 0, modelPoolReady: () => true, modelRetries: () => [] },
     weatherStage: {
       set: ({ camera, testAircraft }: Fields) => {
         if (camera !== undefined) stage.setState({ cameraOverride: camera })
@@ -380,6 +390,7 @@ function loadPage(page: FakePage): void {
     },
   }
   modules.airports = createAirports(page)
+  page.app.stores.airport = modules.airports
   page.app.lightning = createLightning(page)
   viewport.onRefresh(() => setTimeout(() => placeCamera(page), 20))
   vi.stubGlobal('__tc3d', page.app)

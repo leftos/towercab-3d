@@ -6,6 +6,7 @@ import { chunkCyclePlugin } from './scripts/dev/chunkCycles'
 import { serveCesiumAssets } from './scripts/dev/cesiumAssets'
 import { stripCesiumDebugPlugin } from './scripts/dev/stripCesiumDebug'
 import { devApiOptionsFromEnv, devApiPlugin } from './scripts/dev/devApi'
+import { DEV_TOOLS_OUT_DIR, devToolsPlugin, hasDevToolsFlag } from './scripts/dev/devTools'
 
 // Read version from package.json
 const packageJson = JSON.parse(readFileSync(resolve('package.json'), 'utf-8'))
@@ -30,8 +31,11 @@ const cesiumSource = resolve('node_modules/cesium/Build/Cesium').replace(/\\/g, 
 // npm package's internal directory depth changes, recount and adjust.
 const cesiumStripBase = 4
 
+// TC3D_DEV_TOOLS=1 keeps the test hook (window.__tc3d) in a build that is otherwise a release's
+const hasDevTools = hasDevToolsFlag(process.env)
+
 // Check if Cesium assets already exist in dist (skip copying for faster rebuilds)
-const cesiumAssetsExist = existsSync(resolve('dist/cesium-package/Workers'))
+const cesiumAssetsExist = !hasDevTools && existsSync(resolve('dist/cesium-package/Workers'))
 
 // Fast dev build mode - skip minification for faster iteration
 const fastDevBuild = process.env.VITE_FAST_BUILD === '1'
@@ -70,7 +74,8 @@ export default defineConfig({
 
   define: {
     CESIUM_BASE_URL: JSON.stringify(`/${cesiumBaseUrl}`),
-    APP_VERSION: JSON.stringify(appVersion)
+    APP_VERSION: JSON.stringify(appVersion),
+    __DEV_TOOLS__: JSON.stringify(hasDevTools)
   },
 
   resolve: {
@@ -98,7 +103,7 @@ export default defineConfig({
   },
 
   build: {
-    outDir: resolve('dist'),
+    outDir: resolve(hasDevTools ? DEV_TOOLS_OUT_DIR : 'dist'),
     // Skip emptying dist if Cesium assets exist (faster rebuilds)
     // Full rebuild still happens on clean builds or after npm update cesium
     emptyOutDir: !cesiumAssetsExist,
@@ -162,6 +167,7 @@ export default defineConfig({
     // (scripts/dev/devApi.ts); every other serve and every build leave it out.
     devApiPlugin((logger) => devApiOptionsFromEnv(resolve('.'), logger)),
     writeBuildModeMarker(),
+    devToolsPlugin(process.env),
     chunkCyclePlugin([]),
     builtPagesPlugin(['index.html', 'inset.html']),
     // Only copy Cesium assets if they don't exist (speeds up rebuilds significantly).

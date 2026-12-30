@@ -14,6 +14,9 @@ import {
   filmUnloadReplay,
   REPLAY_FUNCTIONS,
 } from './filmReplay.ts'
+import { filmRelight, LIGHT_FUNCTIONS } from './filmLightPage.ts'
+import { filmAwaitAircraft, filmNoteModels, filmTakeNotes, MODEL_FUNCTIONS } from './filmModelPage.ts'
+import { filmEndRender, filmRenderFrame, filmStartRender, RENDER_FUNCTIONS } from './filmRenderPage.ts'
 import {
   filmAddJob,
   filmArrive,
@@ -88,10 +91,10 @@ export async function filmKeep(film: any): Promise<any> {
   const now = rt.weather.getState()
   for (const key of Object.keys(rt.state.weatherBaseline)) weather[key] = now[key]
   Object.assign(weather, { useNearestMetar: now.useNearestMetar, isDebugOverriding: now.isDebugOverriding })
-  const stage = (await film.load('/stores/weatherStageStore.ts')).useWeatherStageStore.getState()
+  const stage = rt.app.stores.weatherStage.getState()
   const { viewports, activeViewportId, cameraAtSelection } = rt.viewport.getState()
-  const { currentAirport, isAirportSelectorOpen } = (await rt.airportStore()).getState()
-  const globalSettings = (await film.load('/stores/globalSettingsStore.ts')).useGlobalSettingsStore
+  const { currentAirport, isAirportSelectorOpen } = rt.airports.getState()
+  const globalSettings = film.rt.app.stores.globalSettings
   film.kept = {
     settings,
     weather,
@@ -142,7 +145,7 @@ export function filmRestoreSettings(film: any): void {
 /** Picks the kept airport, or none, once a flight has landed: the app takes no notice of a change during one. */
 export async function filmRestoreAirport(film: any): Promise<void> {
   const { rt, kept } = film
-  const store = await rt.airportStore()
+  const store = rt.airports
   if ((store.getState().currentAirport?.icao ?? null) !== kept.airport) {
     // The app takes off a moment after an airport is picked.
     await film.sleep(500)
@@ -152,7 +155,7 @@ export async function filmRestoreAirport(film: any): Promise<void> {
     film.isFlyingOut = kept.airport === null
   }
   store.setState({ isAirportSelectorOpen: kept.isAirportSelectorOpen })
-  const globalSettings = (await film.load('/stores/globalSettingsStore.ts')).useGlobalSettingsStore
+  const globalSettings = film.rt.app.stores.globalSettings
   await globalSettings.getState().updateAirports({ recentAirports: kept.recentAirports })
   filmRestoreViews(film)
 }
@@ -182,7 +185,7 @@ export function filmIsAtRest(film: any, before: any): boolean {
 export async function filmRestoreCamera(film: any): Promise<void> {
   const { viewport, app, weather } = film.rt
   const { kept } = film
-  film.globeHeight = (await film.load('/constants/index.ts')).GLOBE_VIEW_HEIGHT
+  film.globeHeight = film.rt.helpers.globeViewHeight
   viewport.getState().refreshCamera()
   const end = film.now() + 30000
   let movedAt = film.now()
@@ -230,7 +233,7 @@ export async function filmRestoreSwitch(film: any): Promise<void> {
 /** Throws when the app does not stand at the kept airport, or is on its way to one. */
 export async function filmCheckAirport(film: any): Promise<void> {
   const { rt, kept } = film
-  const icao = (await rt.airportStore()).getState().currentAirport?.icao ?? null
+  const icao = rt.airports.getState().currentAirport?.icao ?? null
   if (icao !== kept.airport) throw new Error(`${icao ?? 'none'} instead of ${kept.airport ?? 'none'}`)
   if (rt.viewport.getState().mainFlight !== null) throw new Error('the camera is still on a flight')
 }
@@ -328,10 +331,10 @@ export function filmTracked(film: any, functions: any): any {
 
 /** The state behind window.__film, whose waits a stop or the end of a take cuts short. */
 export function filmCreate(rt: any): any {
-  const load = (path: string): Promise<any> => import(path)
   const now = (): number => Date.now()
-  const film: any = { ...filmState(filmViewerIo(rt)), rt, load, now, sleep: rt.pause, calls: new Set() }
+  const film: any = { ...filmState(filmViewerIo(rt)), rt, now, sleep: rt.pause, calls: new Set() }
   Object.assign(film, { cues: [], kept: null, ownFov: null, off: null, stopped: false, isFlyingOut: false, hasReplay: false, replayBefore: null })
+  Object.assign(film, { notes: new Map(), waitedOut: new Set(), watchModels: () => filmNoteModels(film) })
   film.renewTake = (): void => {
     film.takeEnd = new Promise((_, reject) => {
       film.endTake = (): void => reject(new Error(film.stopped ? 'the run was stopped' : 'the take was ended'))
@@ -364,9 +367,15 @@ export function filmDriver(setters: Record<string, string>, runId: string): void
       hold: (take: any, share: number, view: any, expected: any) => filmHold(film, take, share, view, expected),
       stormProblem: (view: any) => filmStormProblem(film, view),
       listen: () => filmListen(film),
+      awaitAircraft: (hungMs: number, retryMs: number) => filmAwaitAircraft(film, hungMs, retryMs),
+      takeNotes: () => filmTakeNotes(film),
+      relight: (hungMs: number) => filmRelight(film, hungMs),
       holdProblem: () => filmHoldProblem(film),
       rehearse: () => filmRehearse(film),
-      run: (view: any, expected: any) => filmRunTake(film, view, expected),
+      run: (view: any, expected: any) => filmRunTake(film, view, expected, true),
+      startRender: (view: any, expected: any, fps: number) => filmStartRender(film, view, expected, fps),
+      renderFrame: (hungMs: number) => filmRenderFrame(film, hungMs),
+      endRender: () => filmEndRender(film),
     }),
     prepare: async (run: () => unknown) => {
       const work = (async () => run())()
@@ -417,7 +426,7 @@ const FILM_FUNCTIONS = [
 
 /** The script that installs window.__stills and window.__film, under a run's id, in a page where the app is up. */
 export function filmScript(runId: string): string {
-  const lists = [PAGE_FUNCTIONS, PATH_FUNCTIONS, REPLAY_FUNCTIONS, TAKE_FUNCTIONS, FILM_FUNCTIONS]
+  const lists = [PAGE_FUNCTIONS, PATH_FUNCTIONS, REPLAY_FUNCTIONS, TAKE_FUNCTIONS, LIGHT_FUNCTIONS, MODEL_FUNCTIONS, RENDER_FUNCTIONS, FILM_FUNCTIONS]
   const functions = lists.flatMap((list) => list.map((fn) => fn.toString())).join('\n')
   const log = `if (!window.__stillsLog) (${collectLog.toString()})()`
   return `(() => {\n${functions}\n${log}\nfilmDriver(${JSON.stringify(SETTINGS_SETTERS)}, ${JSON.stringify(runId)})\n})()`

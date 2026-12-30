@@ -4,7 +4,7 @@
  */
 import type * as Cesium from 'cesium'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useAircraftModels } from '@/hooks/useAircraftModels'
+import { aircraftModelLoads, isAircraftModelPoolReady, useAircraftModels } from '@/hooks/useAircraftModels'
 import type { ModelPoolRefs } from '@/hooks/useCesiumViewer'
 import type { InterpolatedAircraftState } from '@/types/vatsim'
 import {
@@ -22,6 +22,7 @@ const hookState = vi.hoisted(() => ({
   destroyed: false,
   preRender: undefined as (() => void) | undefined,
   fromGltfAsync: vi.fn(),
+  modelUrl: './a320.glb',
 }))
 
 // Drive useAircraftModels without a React renderer: hooks run once, effects at once.
@@ -60,7 +61,7 @@ vi.mock('@/services/AircraftDimensionsService', () => ({
 }))
 vi.mock('@/services/AircraftModelService', () => ({
   aircraftModelService: {
-    getModelInfo: () => ({ modelUrl: './a320.glb', scale: { x: 1, y: 1, z: 1 }, rotationOffset: 0, isFsltl: false }),
+    getModelInfo: () => ({ modelUrl: hookState.modelUrl, scale: { x: 1, y: 1, z: 1 }, rotationOffset: 0, isFsltl: false }),
   },
 }))
 vi.mock('@/services/MSFSModelConversionService', () => ({
@@ -99,7 +100,7 @@ vi.mock('@/utils/gearAnimationController', () => ({
 }))
 vi.mock('@/utils/gltfAnimationParser', () => ({
   getModelGroundData: () => null,
-  parseGroundDataFromUrl: () => {},
+  parseGroundDataFromUrl: async () => null,
 }))
 vi.mock('@/utils/modelOrientation', () => ({ aircraftModelHeading: (heading: number) => heading }))
 vi.mock('@/utils/environmentMap', () => ({ neutralEnvironmentMapOptions: () => ({}) }))
@@ -460,6 +461,41 @@ describe('useAircraftModels failed load', () => {
     hookState.fromGltfAsync.mockReset()
     hookState.destroyed = false
     hookState.preRender = undefined
+    hookState.modelUrl = './a320.glb'
+  })
+
+  it('counts no load for an aircraft whose model is still being converted and has no address yet', () => {
+    hookState.modelUrl = ''
+    vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} })
+    useAircraftModels(fakeViewer(), fakePoolRefs(), new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, null)
+    hookState.preRender?.()
+    expect(aircraftModelLoads.count()).toBe(0)
+  })
+
+  it('tells whether the pool is there, asks for no model before, and tells of a load asked for again', async () => {
+    hookState.fromGltfAsync.mockRejectedValue(new Error('load failed'))
+    vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const refs = fakePoolRefs()
+    refs.modelPoolReady.current = false
+    useAircraftModels(fakeViewer(), refs, new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, null)
+    hookState.preRender?.()
+    expect([isAircraftModelPoolReady(), aircraftModelLoads.count()]).toEqual([false, 0])
+
+    refs.modelPoolReady.current = true
+    hookState.preRender?.()
+    expect(isAircraftModelPoolReady()).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    hookState.preRender?.()
+    expect(aircraftModelLoads.count()).toBe(0)
+    expect(aircraftModelLoads.retries().sort()).toEqual(['ground ./a320.glb', 'model ./a320.glb'])
+
+    // The next load comes through, so that the files count as any other again.
+    hookState.fromGltfAsync.mockResolvedValue({ update: () => {}, ready: true, show: false })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    hookState.preRender?.()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(aircraftModelLoads.retries()).toEqual([])
   })
 
   it('leaves the bookkeeping as it is when a load fails after its viewer was destroyed', async () => {
@@ -474,10 +510,14 @@ describe('useAircraftModels failed load', () => {
     expect(refs.modelPoolUrls.current.get(0)).toBe('./a320.glb')
     expect(refs.modelPoolIsFsltl.current.get(0)).toBe(false)
     expect(refs.modelPoolLoading.current.has(0)).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // The ground data has come to its end, the model has not.
+    expect(aircraftModelLoads.count()).toBe(1)
 
     hookState.destroyed = true
     load.reject(new Error('load failed'))
     await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(aircraftModelLoads.count()).toBe(0)
 
     expect(refs.modelPoolUrls.current.get(0)).toBe('./a320.glb')
     expect(refs.modelPoolIsFsltl.current.get(0)).toBe(false)

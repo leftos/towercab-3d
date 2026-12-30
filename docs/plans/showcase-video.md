@@ -227,7 +227,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 **Recording**
 
 - **A small camera script.** `scripts/dev/film/film.ts` moves the camera along a path, runs the clock and marks the start and end of each take (`docs/DRIVING_CONVENTIONS.md`, "Film a take with the tracked script").
-- **One trial first,** shot 7 or 10, at 60 frames a second. Nobody has measured whether the window recorder on this PC can record a hidden window, so the app stands on the owner's screen while it films. Rain runs on real time, so frames cannot simply be drawn slowly one by one.
+- **Drawn frame by frame on the Windows builder** (`film.ts --render 60`), so neither the owner's screen nor a fast graphics card is needed. Trials of shots 2, 5, 7 and 10 came out even, with airline liveries in 2 and 5. A take is 5 to 7 minutes of drawing.
 - **Test stills of every start and end picture,** with the stills tool, before any filming. Shots 8, 10 and 12 need them most.
 
 **Edit and publishing**

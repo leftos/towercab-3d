@@ -33,6 +33,12 @@ import fs from 'fs'
 import path from 'path'
 import { runWithVnas } from './vnas.js'
 
+// A build with the dev tools goes to a folder of its own, while this script and Tauri take the one in dist/.
+if (process.env.TC3D_DEV_TOOLS === '1') {
+  console.error('[dev-wrapper] TC3D_DEV_TOOLS=1 is not for the desktop app, which would run an old frontend; unset it')
+  process.exit(1)
+}
+
 const BUILD_MODE_MARKER = 'dist/.build-mode'
 
 /**

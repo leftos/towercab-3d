@@ -49,6 +49,48 @@ import { filterAircraftForRendering } from './useRenderCulling'
 import { getModelInfoForCallsign, insetLog } from './useSharedWorkerConsumer'
 
 /**
+ * Counts loads under way. A load of what failed before is told apart, since the app asks for it again on every frame and
+ * the count would never come to rest; once such a load comes through, its file counts as any other again.
+ */
+export function createLoadCount() {
+  const failed = new Set<string>()
+  const retries = new Map<string, number>()
+  let underWay = 0
+  const addRetry = (key: string, change: 1 | -1): void => {
+    const left = (retries.get(key) ?? 0) + change
+    if (left === 0) retries.delete(key)
+    else retries.set(key, left)
+  }
+  return {
+    /** First loads under way */
+    count: (): number => underWay,
+    /** The keys of what failed and is loading again */
+    retries: (): string[] => [...retries.keys()],
+    /** Counts a load until it settles; `load` gives whether it loaded what `key` names */
+    track: (key: string, load: Promise<boolean>): void => {
+      const isRetry = failed.has(key)
+      if (isRetry) addRetry(key, 1)
+      else underWay++
+      const end = (isLoaded: boolean): void => {
+        if (isRetry) addRetry(key, -1)
+        else underWay--
+        if (isLoaded) failed.delete(key)
+        else failed.add(key)
+      }
+      load.then(end, () => end(false))
+    },
+  }
+}
+
+/** The loads of aircraft models and of their ground data in this window, for `window.__tc3d`. */
+export const aircraftModelLoads = createLoadCount()
+
+let isPoolReady = false
+
+/** Whether the models that stand in for an aircraft's own were there at the last frame; none is drawn before. */
+export const isAircraftModelPoolReady = (): boolean => isPoolReady
+
+/**
  * Manages aircraft 3D model rendering using Cesium.Model pool
  *
  * ## Responsibilities
@@ -154,7 +196,8 @@ export function useAircraftModels(
 
   // Update aircraft models
   const updateAircraftModels = useCallback(() => {
-    if (!viewer || !modelPoolReady.current) return
+    isPoolReady = modelPoolReady.current
+    if (!viewer || !isPoolReady) return
 
     const slotBookkeeping: PoolBookkeeping = {
       assignments: modelPoolAssignments.current,
@@ -336,7 +379,9 @@ export function useAircraftModels(
         // Use conservative offset until we can parse the actual model bounds
         heightOffset = isFsltlModel ? FSLTL_MODEL_HEIGHT_OFFSET + 4.0 : 3.0
         // Trigger async parsing of ground data for next frame
-        parseGroundDataFromUrl(modelInfo.modelUrl)
+        const groundLoad = parseGroundDataFromUrl(modelInfo.modelUrl).then((data) => data !== null)
+        // A model still being converted has no address yet, so there is no load of it to wait for.
+        if (modelInfo.modelUrl) aircraftModelLoads.track(`ground ${modelInfo.modelUrl}`, groundLoad)
       }
       const modelHeight = aircraft.interpolatedAltitude + heightOffset
 
@@ -393,7 +438,7 @@ export function useAircraftModels(
             // Load new model in background
             // Use gltfCallback to capture animation count for gear animation system
             const modelUrl = modelInfo.modelUrl
-            Cesium.Model.fromGltfAsync({
+            const modelLoad = Cesium.Model.fromGltfAsync({
               url: modelUrl,
               show: false,
               modelMatrix: model.modelMatrix, // Copy current transform
@@ -409,7 +454,7 @@ export function useAircraftModels(
               },
             })
               .then((newModel) => {
-                if (viewer.isDestroyed()) return
+                if (viewer.isDestroyed()) return true
 
                 // Remove old model from scene
                 const oldModel = modelPool.current.get(poolIndex)
@@ -422,9 +467,10 @@ export function useAircraftModels(
                 viewer.scene.primitives.add(newModel)
                 modelPool.current.set(poolIndex, newModel)
                 modelPoolLoading.current.delete(poolIndex)
+                return true
               })
               .catch((err) => {
-                if (viewer.isDestroyed()) return
+                if (viewer.isDestroyed()) return false
                 // Only log error once per URL to avoid console spam
                 if (!failedModelUrlsRef.current.has(modelUrl)) {
                   failedModelUrlsRef.current.add(modelUrl)
@@ -432,7 +478,9 @@ export function useAircraftModels(
                 }
                 // Restore the slot's model so its URL differs from the wanted one and retries next frame
                 restoreSlotAfterFailedLoad(poolIndex, previousSlotModel, modelUrl, slotBookkeeping)
+                return false
               })
+            aircraftModelLoads.track(`model ${modelUrl}`, modelLoad)
           }
 
           // Build modelMatrix with position, rotation, and non-uniform scale

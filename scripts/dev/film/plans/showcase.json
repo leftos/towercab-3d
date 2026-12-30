@@ -591,7 +591,7 @@
       "cues": [
         {
           "at": 0,
-          "run": "const { lightning } = window.__tc3d\nconst t0 = performance.now()\nconst step = () => {\n  if (document.getElementById('tc3d-film-slate')) return lightning.setClock(null)\n  lightning.setClock(t0 + (performance.now() - t0) * 20)\n  window.__showcaseDrift = requestAnimationFrame(step)\n}\nstep()\nconst { visibilityToFogDensity } = await import('/utils/metarDerived.ts')\nconst { weather } = window.__tc3d.stores\nweather.setState({\n  currentMetar: { ...weather.getState().currentMetar, visib: 1 },\n  fogDensity: visibilityToFogDensity(1),\n})"
+          "run": "const { lightning } = window.__tc3d\nconst t0 = performance.now()\nconst step = () => {\n  if (document.getElementById('tc3d-film-slate')) return lightning.setClock(null)\n  lightning.setClock(t0 + (performance.now() - t0) * 20)\n  window.__showcaseDrift = requestAnimationFrame(step)\n}\nstep()\nconst { visibilityToFogDensity } = window.__tc3d.helpers\nconst { weather } = window.__tc3d.stores\nweather.setState({\n  currentMetar: { ...weather.getState().currentMetar, visib: 1 },\n  fogDensity: visibilityToFogDensity(1),\n})"
         }
       ]
     },

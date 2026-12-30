@@ -12,3 +12,6 @@ interface ImportMeta {
 
 // App version from package.json (injected at build time)
 declare const APP_VERSION: string
+
+// Whether TC3D_DEV_TOOLS=1 was set for the build; read it through HAS_DEV_TOOLS
+declare const __DEV_TOOLS__: boolean

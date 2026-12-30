@@ -61,12 +61,13 @@ export interface ConsoleDrain {
 /**
  * Starts the repository's own Vite in headless mode and waits until it serves with an ion token.
  *
+ * @param viteArgs - Further arguments for Vite, such as another config file
  * @throws Error when it exits early, has no token or is not ready within 180 s
  */
-export async function startServer(repoRoot: string): Promise<{ origin: string; port: number }> {
+export async function startServer(repoRoot: string, viteArgs: readonly string[]): Promise<{ origin: string; port: number }> {
   const viteBin = join(repoRoot, 'node_modules', 'vite', 'bin', 'vite.js')
   if (!existsSync(viteBin)) throw new Error(`Vite not found at ${viteBin}; run pnpm install first`)
-  const child = spawn(process.execPath, [viteBin, '--mode', 'headless', '--port', '0'], {
+  const child = spawn(process.execPath, [viteBin, '--mode', 'headless', '--port', '0', ...viteArgs], {
     cwd: repoRoot,
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
@@ -133,7 +134,7 @@ export function appAppeared(evaluate: BrowserSession['evaluate']): Promise<boole
 
 /** Waits until an app whose test hook is up has its airports and has taken its loading screen away. */
 export async function waitUntilLoaded(evaluate: BrowserSession['evaluate']): Promise<void> {
-  const airportsProbe = "import('/stores/airportStore.ts').then((m) => m.useAirportStore.getState().airports.size > 0)"
+  const airportsProbe = 'window.__tc3d.stores.airport.getState().airports.size > 0'
   const airportsReady = await pollUntil(120000, async () => Boolean(await evaluate(airportsProbe)))
   if (!airportsReady) throw new Error('the airport list did not load within 120 s')
   const screenGoneProbe =

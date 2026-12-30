@@ -3,6 +3,7 @@
  * Provides frame-by-frame timing data for performance optimization
  */
 
+import { HAS_DEV_TOOLS } from '@/constants/devTools'
 import type { FrameWindowSummary, PerformanceMetrics } from '@/types'
 import { FrameWindow, NumberWindow } from '@/utils/frameStats'
 
@@ -236,7 +237,7 @@ class PerformanceMonitor {
    * @param babylon - Results from the Babylon context, in milliseconds
    */
   pushGpuSamples(cesium: readonly number[], babylon: readonly number[]): void {
-    if (!import.meta.env.DEV) return
+    if (!HAS_DEV_TOOLS) return
     for (const milliseconds of cesium) this.gpuCesiumWindow.push(milliseconds)
     for (const milliseconds of babylon) this.gpuBabylonWindow.push(milliseconds)
   }
@@ -266,8 +267,8 @@ class PerformanceMonitor {
 
     this.previousFrameEndTime = now
 
-    // Dev-only: production builds keep no frame history for the agent harness.
-    if (import.meta.env.DEV) {
+    // Dev-only: a release keeps no frame history for the agent harness.
+    if (HAS_DEV_TOOLS) {
       this.frameWindow.push({
         frameInterval: this.lastFrameInterval,
         totalFrame: this.metrics.totalFrame,

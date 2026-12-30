@@ -5,14 +5,8 @@ import { buildStillsMetar, SETTINGS_SETTERS } from '../scripts/dev/stills/plan'
 import type { WeatherPlan } from '../scripts/dev/stills/plan'
 import { createFakeApp, type FakeApp, finish, viewOf } from './filmFakeApp'
 
-const modules = vi.hoisted((): Record<string, any> => ({}))
-vi.mock('/stores/airportStore.ts', () => ({
-  useAirportStore: { getState: () => modules.airports.getState(), setState: (patch: unknown) => modules.airports.setState(patch) },
-}))
-vi.mock('/stores/weatherStageStore.ts', () => ({ useWeatherStageStore: { getState: () => modules.stage.getState() } }))
-vi.mock('/stores/globalSettingsStore.ts', () => ({ useGlobalSettingsStore: { getState: () => modules.global.getState() } }))
-vi.mock('/constants/index.ts', () => ({ PRECIP_VIS_THRESHOLD_LOW: undefined, GLOBE_VIEW_HEIGHT: 20_000_000 }))
-vi.mock('/utils/towerHeight.ts', () => ({ getTowerPosition: () => ({ longitude: -122.4 }) }))
+const modules: Record<string, any> = {}
+vi.mock('/constants/index.ts', () => ({ PRECIP_VIS_THRESHOLD_LOW: undefined }))
 vi.mock('/utils/metarDerived.ts', () => ({ visibilityToFogDensity: (miles: number) => 1 / miles, cloudCoverage: () => 0.5 }))
 vi.mock('/utils/groundWetness.ts', () => ({ steadyWetness: (rate: number) => rate, groundRainRate: () => 0 }))
 

@@ -132,6 +132,11 @@ export function filmJudge(film: FilmState): void {
   if (gap.metres > 0.01 || gap.degrees > 0.01) film.play.foreignFrames += 1
 }
 
+/** Milliseconds of the take, to the microsecond: a clock that goes by sixtieths of a second misses the round times by less. */
+export function filmElapsedMs(play: FilmPlay, nowMs: number): number {
+  return Math.round((nowMs - (play.startMs as number)) * 1000) / 1000
+}
+
 /** Moves the take on to the time of this frame. */
 export function filmTick(film: FilmState, play: FilmPlay, nowMs: number): void {
   if (play.startMs === null) {
@@ -142,7 +147,7 @@ export function filmTick(film: FilmState, play: FilmPlay, nowMs: number): void {
   play.frames += 1
   play.longestGapMs = Math.max(play.longestGapMs, nowMs - play.lastMs)
   play.lastMs = nowMs
-  film.share = Math.min(1, (nowMs - play.startMs) / ((film.take as PageTake).seconds * 1000))
+  film.share = Math.min(1, filmElapsedMs(play, nowMs) / ((film.take as PageTake).seconds * 1000))
 }
 
 /** Notes code of the plan as running until its promise settles. */
@@ -157,7 +162,7 @@ export function filmAddJob(film: FilmState, label: string, work: Promise<unknown
 
 /** Starts every cue whose time has passed, in order, without waiting for the one before to end. */
 export function filmRunCues(film: FilmState, play: FilmPlay, nowMs: number): void {
-  const elapsedS = (nowMs - (play.startMs as number)) / 1000
+  const elapsedS = filmElapsedMs(play, nowMs) / 1000
   while (play.nextCue < play.cues.length && play.cues[play.nextCue].at <= elapsedS) {
     const cue = play.cues[play.nextCue]
     play.nextCue += 1
@@ -294,18 +299,31 @@ export function filmRestoreFov(film: any): void {
   film.ownFov = null
 }
 
+/** Writes the moment of the take again behind what the page did in the frame, without moving the take on. */
+export function filmRedraw(film: FilmState): void {
+  filmJudge(film)
+  filmDraw(film)
+}
+
+/** Moves or redraws the take; an error ends the take that runs. */
+export function filmMove(film: any, move: () => void): void {
+  try {
+    move()
+  } catch (error: any) {
+    film.stepError = error?.message ?? String(error)
+    if (film.play) filmFail(film, film.play, new Error(`the camera listener failed: ${film.stepError}`))
+  }
+}
+
 /** Adds the camera listener behind every other one, so that its camera is the one drawn. */
 export function filmListen(film: any): void {
   filmUnlisten(film)
   film.stepError = null
   film.lastSet = null
   film.off = film.rt.scene.preRender.addEventListener(() => {
-    try {
-      filmStep(film, film.rt.win.performance.now())
-    } catch (error: any) {
-      film.stepError = error?.message ?? String(error)
-      if (film.play) filmFail(film, film.play, new Error(`the camera listener failed: ${film.stepError}`))
-    }
+    // Behind the app's own listener, which asks for the models of the frame's aircraft.
+    film.watchModels?.()
+    filmMove(film, film.render ? () => filmRedraw(film) : () => filmStep(film, film.rt.win.performance.now()))
   })
 }
 
@@ -332,8 +350,8 @@ export async function filmArrive(film: any, view: any, expected: any): Promise<v
 export async function filmHold(film: any, take: any, share: number, view: any, expected: any): Promise<void> {
   const { rt } = film
   filmUnlisten(film)
-  const { currentAirport, towerHeight, customTowerPosition } = (await rt.airportStore()).getState()
-  const { getTowerPosition } = await film.load('/utils/towerHeight.ts')
+  const { currentAirport, towerHeight, customTowerPosition } = rt.airports.getState()
+  const { getTowerPosition } = rt.helpers
   const { longitude } = getTowerPosition(currentAirport, towerHeight, customTowerPosition ?? undefined)
   const { seconds, path, clock, replay } = take
   film.take = { seconds, path, clock, replay, longitude, dayMs: Date.now() }
@@ -405,14 +423,14 @@ export async function filmEndCues(film: any, play: FilmPlay): Promise<void> {
   if (play.error) throw play.error
 }
 
-/** Films the take the page holds, slate to slate; what went wrong is in the report's `error`. */
-export async function filmRunTake(film: any, view: any, expected: any): Promise<any> {
+/** Films the take the page holds, slate to slate when it has slates; what went wrong is in the report's `error`. */
+export async function filmRunTake(film: any, view: any, expected: any, hasSlates: boolean): Promise<any> {
   const { rt } = film
   const report: any = { slates: [], error: null }
   let play: FilmPlay | null = null
   try {
     await filmForceWeather(rt, view, expected)
-    report.slates.push(await filmSlate(film))
+    if (hasSlates) report.slates.push(await filmSlate(film))
     await rt.pause(2000)
     play = filmStartPlay(film, film.cues, false)
     await play.done
@@ -421,7 +439,7 @@ export async function filmRunTake(film: any, view: any, expected: any): Promise<
     const problems = filmTakeProblems(film, play)
     const weather = play.hasChangedWeather ? null : await filmWeatherProblem(rt, view, expected)
     if (weather) problems.push(weather)
-    report.slates.push(await filmSlate(film))
+    if (hasSlates) report.slates.push(await filmSlate(film))
     if (problems.length > 0) report.error = problems.join('; ')
   } catch (error: any) {
     report.error = error?.message ?? String(error)
@@ -443,6 +461,7 @@ export const TAKE_FUNCTIONS = [
   filmStartPlay,
   filmFail,
   filmJudge,
+  filmElapsedMs,
   filmTick,
   filmAddJob,
   filmRunCues,
@@ -455,6 +474,8 @@ export const TAKE_FUNCTIONS = [
   filmWaitJobs,
   filmUnlisten,
   filmRestoreFov,
+  filmRedraw,
+  filmMove,
   filmListen,
   filmArrive,
   filmHold,
