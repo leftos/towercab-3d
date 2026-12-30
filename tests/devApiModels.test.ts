@@ -22,8 +22,8 @@ interface Reply {
   body: string
 }
 
-const DELTA = { modelName: 'FSLTL_B738_Delta', aircraftType: 'B738', airlineCode: 'DAL', atcId: null, file: 'fsltl_delta.glb', converterVersion: 9 }
-const GENERIC = { modelName: 'Sp aced', aircraftType: 'A320', airlineCode: null, atcId: 'N1', file: 'fsltl Sp aced.glb', converterVersion: 9 }
+const DELTA = { modelName: 'FSLTL_B738_Delta', aircraftType: 'B738', airlineCode: 'DAL', atcId: null, file: 'fsltl_delta.glb', converterVersion: 10 }
+const GENERIC = { modelName: 'Sp aced', aircraftType: 'A320', airlineCode: null, atcId: 'N1', file: 'fsltl Sp aced.glb', converterVersion: 10 }
 
 let dir = ''
 let msfsRoot = ''
@@ -112,8 +112,8 @@ describe('dev API converted MSFS models', () => {
     })
     const models = JSON.parse((await send(port, '/api/msfs/models')).body)
     expect(models).toEqual([
-      { model_key: 'fsltl_FSLTL_B738_Delta', file_name: DELTA.file, file_size: 9, converter_version: 9 },
-      { model_key: 'fsltl_Sp aced', file_name: GENERIC.file, file_size: 7, converter_version: 9 },
+      { model_key: 'fsltl_FSLTL_B738_Delta', file_name: DELTA.file, file_size: 9, converter_version: 10 },
+      { model_key: 'fsltl_Sp aced', file_name: GENERIC.file, file_size: 7, converter_version: 10 },
     ])
   })
 

@@ -166,8 +166,9 @@ interface QueuedConversion {
  *   7: FROST materials (MSFS 2024 GeoDecalFrosted) made fully transparent instead of magenta
  *   8: Exclude cargo/attachment GTLFs from model selection; fix single-digit LOD matching
  *   9: The app hands over a JSON job; output names are a sanitized title plus a hash of it
+ *  10: Each material draws its own part of a mesh, normals stay, see-through parts stay see-through, frost is left out
  */
-const CONVERTER_VERSION = 9
+const CONVERTER_VERSION = 10
 
 /** How long a remote browser waits before it asks again for a model index it does not have in full */
 const REMOTE_INDEX_RETRY_MS = 10_000

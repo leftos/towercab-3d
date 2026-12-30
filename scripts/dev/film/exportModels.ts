@@ -13,7 +13,7 @@ import { devSettingsFile } from '../settingsView.ts'
 import { isMainModule } from '../stills/browser.ts'
 
 /** The converter version the page accepts (`CONVERTER_VERSION` of MSFSModelConversionService). */
-export const ACCEPTED_CONVERTER_VERSION = 9
+export const ACCEPTED_CONVERTER_VERSION = 10
 
 export interface ExportRequest {
   replays: string[]

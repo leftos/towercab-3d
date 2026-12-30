@@ -68,6 +68,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Round control towers show a window strip on every side, and a tall wall next to a low part now has all its windows.
 - Exporting settings now also includes those shared with remote browsers, except keys, tokens, the server settings, the YAAT address and Graphics backend.
 - Settings, hints and messages now use plainer words, with one name for each thing; searching Settings for an old name still finds it.
+- FSLTL and AIG aircraft are now shaded by the sun, without stripes by day or a white glow at night; each converts again once.
 
 ### Fixed
 - Importing settings now changes only what you ticked, and importing several airports keeps all of them.
@@ -146,6 +147,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Insets now choose their cloud and fog detail by their share of the view, so a large inset no longer drops to a coarser level too early.
 - An aircraft whose FSLTL or AIG model is still being converted is no longer drawn tail first.
 - An aircraft drawn with the closest model of another type now has the right length and wingspan.
+- AIG 787s and A380s and several FSLTL light aircraft now show their own livery instead of scrambled paint.
+- Propellers of FSLTL and AIG aircraft are no longer solid black squares or discs.
 
 ### Removed
 - The Theme, Cloud Opacity, Default FOV, Camera Speed, Disk Cache Size and Camera Near Plane settings are gone, since none of them changed anything.

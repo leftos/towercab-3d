@@ -1221,7 +1221,7 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 1. **Automatic Detection**: TowerCab 3D scans your MSFS Community folder for FSLTL and AIG installations
 2. **On-Demand Conversion**: Models are converted automatically when an aircraft with that livery first has to be drawn; a label alone does not start a conversion
 3. **Smart Matching**: Aircraft are matched by type code and airline ICAO (e.g., UAL123 → United B738)
-4. **Caching**: Converted models are cached to disk for instant loading on subsequent uses
+4. **Caching**: Converted models are cached to disk for instant loading on subsequent uses. After an update that changes the conversion, each one is converted again, once, when it is next needed
 
 ### Setup
 

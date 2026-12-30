@@ -46,6 +46,8 @@ try:
     import io
     import time
     import os
+    import gltf_geometry
+    import gltf_materials
 except ImportError as e:
     _startup_error(
         f"Failed to import required module: {e.name}",
@@ -66,7 +68,9 @@ except Exception as e:
 #   6: Added --no-discovery mode; Rust now handles model.cfg parsing (fixes wrong engine variant for liveries)
 #   8: Exclude cargo/attachment GLTFs from model selection
 #   9: The app hands over a JSON job; output names are a sanitized title plus a hash of it
-CONVERTER_VERSION = 9  # Bump when converter output changes
+#   10: Each material draws its own part of a mesh, normals are kept with the winding they belong to, see-through
+#      materials stay see-through, frost layers are left out
+CONVERTER_VERSION = 10  # Bump when converter output changes
 
 # The job format version this converter reads
 JOB_VERSION = 1
@@ -183,32 +187,28 @@ def check_gltf_uris(gltf: dict) -> None:
                 )
 
 
-def convert_dds_to_png(dds_path: Path, target_size: int | None = None) -> bytes:
+def convert_dds_to_png(dds_path: Path, target_size: int | None = None, *, keep_alpha: bool) -> bytes:
     """Convert DDS file to PNG bytes, optionally resizing.
 
     Pillow decodes the DDS pixel formats MSFS uses (BC1/BC3/BC5/BC7 and DX10);
     any format Pillow can't decode falls back to a neutral placeholder.
 
-    IMPORTANT: We convert to RGB (dropping alpha) before resizing because:
-    1. MSFS livery textures often have alpha channels used for day/night switching
-       (not transparency) where transparent areas still have valid RGB data
-    2. LANCZOS/BILINEAR resize uses premultiplied alpha blending, which destroys
-       RGB values in transparent areas (RGB → black)
-    3. Our output uses alphaMode=OPAQUE, so alpha is ignored anyway
+    Args:
+        dds_path: The texture file.
+        target_size: The longest side the PNG may have, None for the texture's own size.
+        keep_alpha: Whether the alpha is transparency and stays (RGBA). Without it the PNG is RGB:
+            in OPAQUE paint MSFS uses alpha to switch between day and night.
     """
     # First try PIL (faster for supported formats)
     try:
         img = Image.open(dds_path)
         # PIL succeeded - process the image
-        # Convert to RGB to avoid premultiplied alpha issues during resize
-        # (LANCZOS blending destroys RGB values in transparent areas)
-        if img.mode != 'RGB':
-            img = img.convert('RGB')
+        img = img.convert('RGBA' if keep_alpha else 'RGB')
 
         if target_size is not None and max(img.size) > target_size:
             ratio = target_size / max(img.size)
             new_size = (int(img.width * ratio), int(img.height * ratio))
-            img = img.resize(new_size, Image.LANCZOS)
+            img = resize_image(img, new_size)
 
         buffer = io.BytesIO()
         img.save(buffer, format='PNG', optimize=True)
@@ -223,6 +223,18 @@ def convert_dds_to_png(dds_path: Path, target_size: int | None = None) -> bytes:
         buffer = io.BytesIO()
         img.save(buffer, format='PNG')
         return buffer.getvalue()
+
+
+def resize_image(img: Image.Image, size: tuple[int, int]) -> Image.Image:
+    """Resize an RGB or RGBA image, colour and alpha apart.
+
+    Pillow resizes RGBA with premultiplied colour, which blackens the colour under transparent parts.
+    """
+    if img.mode != 'RGBA':
+        return img.resize(size, Image.LANCZOS)
+    colour = img.convert('RGB').resize(size, Image.LANCZOS)
+    colour.putalpha(img.getchannel('A').resize(size, Image.LANCZOS))
+    return colour
 
 
 def find_texture_file(texture_name: str, model_dir: Path, texture_dirs: list[Path], package_root: Path) -> Path | None:
@@ -242,60 +254,6 @@ def find_texture_file(texture_name: str, model_dir: Path, texture_dirs: list[Pat
             warn(f"texture {candidate} resolves outside the package {package_root}; not reading it")
 
     return None
-
-
-def sample_dominant_light_color(png_data: bytes) -> tuple[float, float, float] | None:
-    """Sample the dominant light/white color from PNG image data.
-
-    Analyzes the brightest pixels in the image to find the most common
-    light color, which can be used for FROST material replacement.
-
-    Returns RGB values as floats in [0, 1] range, or None if sampling fails.
-    """
-    try:
-        img = Image.open(io.BytesIO(png_data))
-        img = img.convert('RGB')
-
-        # Resize for faster sampling (we don't need full resolution)
-        sample_size = 128
-        if max(img.size) > sample_size:
-            ratio = sample_size / max(img.size)
-            new_size = (max(1, int(img.width * ratio)), max(1, int(img.height * ratio)))
-            img = img.resize(new_size, Image.NEAREST)
-
-        # Get all pixels
-        pixels = list(img.getdata())
-
-        # Filter to light pixels (brightness > 200 out of 255)
-        # This captures whites and near-whites
-        light_pixels = []
-        for r, g, b in pixels:
-            brightness = (r + g + b) / 3
-            if brightness > 200:
-                light_pixels.append((r, g, b))
-
-        if not light_pixels:
-            # No very light pixels found, lower the threshold
-            for r, g, b in pixels:
-                brightness = (r + g + b) / 3
-                if brightness > 150:
-                    light_pixels.append((r, g, b))
-
-        if not light_pixels:
-            # Still nothing, return a default off-white
-            return (0.95, 0.95, 0.95)
-
-        # Find the most common light color (simple mode)
-        # Group similar colors (within 10 units)
-        from collections import Counter
-        quantized = [(r // 10 * 10, g // 10 * 10, b // 10 * 10) for r, g, b in light_pixels]
-        most_common = Counter(quantized).most_common(1)[0][0]
-
-        # Return normalized RGB
-        return (most_common[0] / 255.0, most_common[1] / 255.0, most_common[2] / 255.0)
-
-    except Exception:
-        return None
 
 
 def detect_animations(gltf: dict) -> bool:
@@ -379,6 +337,7 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
         bin_data = bytearray()
 
     # Process images - convert DDS to PNG with optional scaling
+    alpha_images = gltf_materials.images_keeping_alpha(gltf)
     image_buffers = []
     if 'images' in gltf:
         for i, image in enumerate(gltf['images']):
@@ -393,7 +352,7 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
                         texture_path = find_texture_file(base_name, model_dir, search_dirs, package_root)
 
                 if texture_path:
-                    png_data = convert_dds_to_png(texture_path, texture_scale)
+                    png_data = convert_dds_to_png(texture_path, texture_scale, keep_alpha=i in alpha_images)
                     image_buffers.append(png_data)
                 else:
                     # Create placeholder texture
@@ -425,8 +384,8 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
                     if acc_idx not in scalar_weights_accessors:
                         scalar_weights_accessors[acc_idx] = acc
 
-            # Remove problematic attributes (keep JOINTS_0/WEIGHTS_0 for skinning)
-            for attr in ['COLOR_0', 'TEXCOORD_1', 'NORMAL', 'TANGENT']:
+            # Attributes the app does not draw; JOINTS_0 and WEIGHTS_0 are the skin step's
+            for attr in ['COLOR_0', 'TEXCOORD_1', 'TANGENT']:
                 if attr in attrs:
                     del attrs[attr]
 
@@ -647,6 +606,9 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
                     if attr.startswith('JOINTS_') or attr.startswith('WEIGHTS_'):
                         del attrs[attr]
 
+    gltf_materials.convert_materials(gltf)
+    gltf_geometry.rebuild_geometry(gltf, bin_data, warn)
+
     # Update buffer size
     gltf['buffers'] = [{'byteLength': len(bin_data)}]
 
@@ -675,91 +637,6 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
             gltf['asset']['extensions'].pop(ext, None)
         if not gltf['asset']['extensions']:
             del gltf['asset']['extensions']
-
-    # Clean up materials
-    # First, find the dominant light color from the LIVERY texture for FROST material replacement
-    frost_replacement_color = None
-    if 'materials' in gltf:
-        textures = gltf.get('textures', [])
-        for mat in gltf['materials']:
-            mat_name = mat.get('name', '').upper()
-            if mat_name == 'LIVERY':
-                # Get the base color texture from LIVERY material
-                pbr = mat.get('pbrMetallicRoughness', {})
-                base_tex = pbr.get('baseColorTexture', {})
-                tex_idx = base_tex.get('index')
-                if tex_idx is not None and tex_idx < len(textures):
-                    tex = textures[tex_idx]
-                    # Get image index (check both standard and DDS extension)
-                    img_idx = tex.get('source')
-                    if img_idx is None and 'extensions' in tex:
-                        dds_ext = tex['extensions'].get('MSFT_texture_dds', {})
-                        img_idx = dds_ext.get('source')
-                    if img_idx is not None and img_idx < len(image_buffers):
-                        frost_replacement_color = sample_dominant_light_color(image_buffers[img_idx])
-                break
-
-    if 'materials' in gltf:
-        for mat_idx, mat in enumerate(gltf['materials']):
-            mat_name = mat.get('name', '').upper()
-
-            # Detect FROST materials by name - these are MSFS 2024 ice/frost effects that
-            # don't render correctly without MSFS-specific extensions (show as magenta).
-            # Note: ASOBO_material_blend_gbuffer is used by many materials (decals, liveries,
-            # registration numbers) so we can't just check for that extension.
-            is_frost_material = mat_name == 'FROST'
-
-            if 'extensions' in mat:
-                keys_to_remove = [k for k in mat['extensions']
-                                  if k in extensions_to_remove or k.startswith(asobo_prefix)]
-                for ext in keys_to_remove:
-                    mat['extensions'].pop(ext, None)
-                if not mat['extensions']:
-                    del mat['extensions']
-
-            # FROST materials: use dominant light color from LIVERY texture (or default off-white)
-            # This makes the frost blend with the aircraft's paint scheme
-            if is_frost_material:
-                mat['alphaMode'] = 'OPAQUE'
-                mat['doubleSided'] = True
-                # Use sampled color or default off-white
-                r, g, b = frost_replacement_color or (0.95, 0.95, 0.95)
-                pbr = mat.get('pbrMetallicRoughness', {})
-                pbr['baseColorFactor'] = [r, g, b, 1.0]
-                # Remove any texture - use solid color
-                if 'baseColorTexture' in pbr:
-                    del pbr['baseColorTexture']
-                pbr['metallicFactor'] = 0.0
-                pbr['roughnessFactor'] = 1.0
-                mat['pbrMetallicRoughness'] = pbr
-                continue  # Skip normal material processing for FROST materials
-
-            mat['alphaMode'] = 'OPAQUE'
-            mat['doubleSided'] = True
-
-            pbr = mat.get('pbrMetallicRoughness', {})
-            if 'metallicRoughnessTexture' in pbr:
-                del pbr['metallicRoughnessTexture']
-            pbr['metallicFactor'] = 0.0
-            pbr['roughnessFactor'] = 1.0
-            mat['pbrMetallicRoughness'] = pbr
-
-            # Remove emissive textures and factors from MSFS models
-            # MSFS uses _L textures for day/night lighting which doesn't translate to glTF
-            # Keeping them causes paint artifacts where the underpaint looks too bright
-            if 'emissiveTexture' in mat:
-                del mat['emissiveTexture']
-            mat['emissiveFactor'] = [0, 0, 0]
-
-            # Remove normal textures - MSFS uses DirectX format (inverted green channel)
-            # but Babylon.js/Cesium expect OpenGL format. We already removed NORMAL/TANGENT
-            # vertex attributes, so normal maps wouldn't work correctly anyway.
-            if 'normalTexture' in mat:
-                del mat['normalTexture']
-
-            # Remove occlusion textures (ambient occlusion) - not needed for traffic display
-            if 'occlusionTexture' in mat:
-                del mat['occlusionTexture']
 
     # Fix texture references
     if 'textures' in gltf:

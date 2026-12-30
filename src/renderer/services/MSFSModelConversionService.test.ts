@@ -43,7 +43,7 @@ function scanned(fileName: string, modelKey: string | null, converterVersion: nu
   }
 }
 
-const CURRENT_VERSION = 9
+const CURRENT_VERSION = 10
 
 function model(name: string): SourceModelInfo {
   const folder = 'C:/Community/fsltl-traffic-base/SimObjects/Airplanes/FSLTL_B738_ZZZZ'

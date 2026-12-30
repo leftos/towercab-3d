@@ -16,6 +16,7 @@ The pipeline, the model matching flow and the `msfsModels` settings are in `docs
 - **One owner.** `ConversionOwner` in `src-tauri/src/conversion.rs` is the only place a converter is started; never start `fsltl_converter` anywhere else. Its limits, timeouts and shared jobs are in the doc's "Conversion Owner".
 - **FSLTL's permission.** FSLTL's public FAQ prohibits converting its models without permission; the owner has the FSLTL team's OK for the app's conversion. The clause is quoted in `docs/plans/showcase-video-terms.md`.
 - **Package rule.** The converter opens only files inside the model's MSFS package (the folder holding `SimObjects/Airplanes`), with junctions and symlinks followed, and accepts a glTF buffer or image URI only as a plain file name. A whole-package junction (how AIG is installed on some machines) works; a junction on only `SimObjects` or `Airplanes` fails. Details in the doc's "Job file".
+- **MSFS source traps.** A mesh's primitives share one index list (`extras.ASOBO_primitive` says which part is whose), triangles are wound clockwise, and the alpha of `OPAQUE` paint is a day and night switch, not transparency. Details in the doc's "Conversion Steps".
 - **Converter tests.** Stdlib `unittest` in `scripts/shipping/conversion/` (needs Pillow and numpy), run through the gate:
 
   ```bash

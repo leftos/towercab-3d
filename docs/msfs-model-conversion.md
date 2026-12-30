@@ -11,7 +11,7 @@ Files are in the order to read them, under `src/renderer/` except `src-tauri/`, 
 | MSFS model indexing, the index cache, or what a remote browser gets from it | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package`; `ModelIndexStore`, `load_model_cache`, `save_model_cache`, `remote_index`, `find_index_entry`; the `tests` module) → `src-tauri/src/server/msfs_models.rs` (`/api/msfs/*`) → `services/MSFSModelConversionService.ts` (`initialize`, `buildFsltlIndex`, `fetchRemoteModelIndex`) → `stores/globalSettingsStore.ts` (`updateMsfsModels`) → `components/UI/settings/panels/ModelSourcesPanel.tsx`, `VmrFilesPanel.tsx`, `ModelCachePanel.tsx` (`settings/registry/models.ts`) | "Model Index Cache" below; [remote-server.md](remote-server.md) |
 | Which glTF a livery's model comes from (attachments, LOD choice, aircraft.cfg parsing, borrowed models) | `src-tauri/src/msfs.rs` (`parse_aircraft_cfg_str` → `find_gltf_in_model_dir`, `is_attachment_gltf` → `AircraftFolder::own_model_gltf` → `ModelRegistry` → `IndexContext::resolve`) | "Livery Texture Folder Order" below |
 | Converter tests, or the GLB source lookup | `scripts/shipping/conversion/test_*.py` → `scripts/debugging/lookup_glb_source.py` → `.claude/rules/msfs-conversion.md` | "Debugging" below |
-| MSFS model conversion: a livery fails to convert, job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `src-tauri/src/msfs.rs` (`read_glb_extras`, `convert_msfs_model`, `texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | "Conversion Owner" below |
+| MSFS model conversion: a livery fails to convert, or converts with the wrong paint, shading or see-through parts; job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `scripts/shipping/conversion/gltf_materials.py` → `scripts/shipping/conversion/gltf_geometry.py` → `src-tauri/src/msfs.rs` (`read_glb_extras`, `convert_msfs_model`, `texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | "Conversion Owner" below |
 | Change how a model conversion is started (what asks for one, which goes first) | `hooks/useAircraftModels.ts` → `services/AircraftModelService.ts` → `services/MSFSModelConversionService.ts` (`convertModel`, `queueConversion`, `processQueue`, `setCameraPosition`) → `src-tauri/src/msfs.rs` (`convert_msfs_model`) → `src-tauri/src/conversion.rs` → `services/MSFSModelConversionService.test.ts` | "Conversion Owner" below |
 | Conversion queue: limits, timeouts, kill, cancel, shared jobs, what a remote gets back | `src-tauri/src/conversion.rs` (`ConversionOwner`, `acquire_permits`, `execute`, the `tests` module) → `src-tauri/src/server/msfs_models.rs` (`request_msfs_conversion`, `convert_for_remote`) → `services/MSFSModelConversionService.ts` (`executeRemoteConversion`, `handleRefusal`) | "Conversion Owner" below; [remote-server.md](remote-server.md) |
 | Which liveries a headless page, a still or a film take draws | `services/MSFSModelConversionService.ts` (`fetchRemoteModelIndex`, `loadRemoteConvertedModels`) → `services/AircraftModelService.ts` (`checkMsfsModel`) → `hooks/useAircraftModels.ts` → `scripts/dev/devApi.ts` → `scripts/dev/msfsModels.ts` → `scripts/dev/film/exportModels.ts` → `tests/devApiModels.test.ts` | [DRIVING_CONVENTIONS.md](DRIVING_CONVENTIONS.md) |
@@ -21,6 +21,8 @@ Files are in the order to read them, under `src/renderer/` except `src-tauri/`, 
 MSFS uses a modified glTF format with:
 - Separate `.gltf` (JSON) and `.bin` (binary) files
 - DDS textures (including BC7/DXT10 compressed formats)
+- One index list per mesh, shared by its primitives, with each primitive's part in `extras.ASOBO_primitive`, and triangles wound clockwise (glTF winds them counter-clockwise)
+- Normals as four signed bytes in an interleaved vertex
 - MSFS-specific extensions (ASOBO_*, MSFT_texture_dds)
 - Non-standard data encoding (float16 UVs stored as SHORT)
 
@@ -136,15 +138,9 @@ For each image in the GLTF:
    - Decode with Pillow, which handles the DDS formats MSFS uses (BC1/BC3/BC5/BC7 and DX10)
    - Create a neutral placeholder if Pillow can't decode the format
 3. **Resize** (optional): Scale to target size (512, 1k, 2k, or full)
-4. **Convert to RGB**: Drop alpha channel before resize to avoid premultiplied alpha artifacts
+4. **Alpha**: Kept only where it is transparency, in the base colour image of a `BLEND` or `MASK` material that is not frost (`images_keeping_alpha` in `gltf_materials.py`). Every other image is written as RGB. An image both kinds use keeps it, and `OPAQUE` ignores it
 
-```python
-# IMPORTANT: Convert to RGB before resize
-# MSFS uses alpha for day/night switching, not transparency
-# LANCZOS resize with alpha destroys RGB values in "transparent" areas
-if img.mode != 'RGB':
-    img = img.convert('RGB')
-```
+MSFS uses the alpha of `OPAQUE` paint to switch between day and night, so it is dropped there. A kept alpha is resized apart from the colour (`resize_image`), since Pillow resizes RGBA with premultiplied colour, which blackens the colour under transparent parts.
 
 ### 4. UV Coordinate Conversion (float16 → float32)
 
@@ -196,7 +192,6 @@ The following mesh primitive attributes are removed:
 |-----------|--------|
 | `COLOR_0` | Vertex colors not needed for traffic display |
 | `TEXCOORD_1` | Secondary UVs (lightmaps) not used |
-| `NORMAL` | Normals removed; CesiumJS then draws the model unlit, and the app darkens it by its colour ([aircraft-drawing](architecture/aircraft-drawing.md)) |
 | `TANGENT` | Tangents removed (no normal mapping) |
 | `JOINTS_0` | Bone indices removed (skinning stripped from AIG models) |
 | `WEIGHTS_0` | Bone weights removed (skinning stripped from AIG models) |
@@ -204,6 +199,18 @@ The following mesh primitive attributes are removed:
 **Preserved attributes:**
 - `POSITION` - Vertex positions (required)
 - `TEXCOORD_0` - Primary UV coordinates (required for textures)
+- `NORMAL` - Vertex normals, so that CesiumJS lights the model ([aircraft-drawing](architecture/aircraft-drawing.md)); see "Index Lists, Winding and Normals"
+
+### 5a. Index Lists, Winding and Normals
+
+`rebuild_geometry` in `gltf_geometry.py` gives each indexed triangle primitive its own index list, appended to the buffer; the source's lists stay in it.
+
+- **Own part**: `StartIndex`, `3 * PrimitiveCount` indices and `BaseVertexIndex` from `extras.ASOBO_primitive`, which is then removed. A primitive without it takes its whole accessor. Equal parts share one list.
+- **Winding**: every triangle is turned round, to glTF's counter-clockwise order.
+- **Index type**: `UNSIGNED_SHORT`, or `UNSIGNED_INT` when an index is above 65534.
+- **Normals**: an interleaved `BYTE` `VEC4` or `VEC3` accessor becomes a normalized `BYTE` `VEC3`, which adds `KHR_mesh_quantization` to `extensionsUsed` and `extensionsRequired`. A `FLOAT` `VEC3` stays as it is.
+
+A livery fails with `mesh N primitive M draws indices A to B, but its index accessor I holds C`, or with `mesh N primitive M index accessor I reads past buffer end ...`. The converter warns and goes on when a primitive is no indexed triangle list (its winding stays), or has `NORMAL` data in another form (the normals are left out).
 
 ### 6. Extension Removal
 
@@ -233,30 +240,12 @@ Extensions are removed from:
 
 ### 7. Material Simplification
 
-All materials are converted to simple opaque PBR:
+`convert_materials` in `gltf_materials.py` reduces every material to matt PBR:
 
-```python
-mat['alphaMode'] = 'OPAQUE'
-mat['doubleSided'] = True
-
-pbr = mat.get('pbrMetallicRoughness', {})
-if 'metallicRoughnessTexture' in pbr:
-    del pbr['metallicRoughnessTexture']
-pbr['metallicFactor'] = 0.0
-pbr['roughnessFactor'] = 1.0
-
-# Remove emissive (MSFS uses _L textures for day/night, not glow)
-if 'emissiveTexture' in mat:
-    del mat['emissiveTexture']
-mat['emissiveFactor'] = [0, 0, 0]
-
-# Remove normal/occlusion textures (MSFS uses DirectX format normals,
-# standard loaders expect OpenGL format - causes incorrect lighting)
-if 'normalTexture' in mat:
-    del mat['normalTexture']
-if 'occlusionTexture' in mat:
-    del mat['occlusionTexture']
-```
+- **Frost**: a material whose name starts with `FROST` (in any case) is a layer of ice (`FROST`, `FROST_LOW`, `FROST_BLAST`), which MSFS shows only in icing, and its primitives are left out. The name tells it apart, since decals and liveries use the same `ASOBO_material_blend_gbuffer` blending. A mesh of frost alone stays in the file, drawn by no node.
+- **Kept from the source**: `alphaMode`, `alphaCutoff` and `doubleSided`.
+- **Set**: `metallicFactor` 0, `roughnessFactor` 1, `emissiveFactor` black.
+- **Removed**: the metallic-roughness, emissive (MSFS lights its `_L` textures at night only), normal (MSFS's green channel is the other way round from glTF's) and occlusion textures, and the `ASOBO_*` and `MSFT_texture_dds` extensions.
 
 ### 8. Texture Reference Fixup
 
@@ -277,6 +266,7 @@ The final GLB buffer contains:
 2. **Padding** (4-byte alignment)
 3. **Converted PNG images** (each with its own bufferView)
 4. **Converted float32 UV data** (new sequential bufferView, no byteStride)
+5. **Index lists** of the primitives, each 4-byte aligned with its own bufferView ("Index Lists, Winding and Normals")
 
 ### 10. GLB Output
 
@@ -563,29 +553,7 @@ FSLTL_A321/                  (base model folder)
     └── (shared textures)
 ```
 
-**Fix**: Moved model.cfg parsing to Rust backend with new functions:
-
-```rust
-/// Parse model XML to find GLTF filename from LODS section
-fn parse_model_xml(xml_path: &Path) -> Option<String> {
-    // Parse XML, find LOD with highest minSize
-    // Return path to that GLTF file
-}
-
-/// Parse model.cfg to find referenced base GLTF
-fn parse_model_cfg(model_cfg_path: &Path) -> Option<String> {
-    // Find "normal=..." line
-    // Resolve relative path to XML
-    // Call parse_model_xml() to get actual GLTF filename
-}
-
-/// Resolve GLTF by checking model.cfg files in aircraft directory
-fn resolve_gltf_via_model_cfg(aircraft_dir: &Path) -> Option<(String, PathBuf)> {
-    // Find all model.* directories
-    // Check each for model.cfg
-    // Return (gltf_path, base_model_dir)
-}
-```
+**Fix**: The Rust backend parses `model.cfg` and the model XML it names (`parse_model_cfg`, `parse_model_xml` in `msfs.rs`).
 
 **Job file**: The converter does no discovery; Rust hands it every resolved path in a JSON job (`--job job.json --result result.json`, see "Conversion Owner"):
 - `gltf_path`: The exact GLTF file to convert (resolved via model.cfg)
@@ -596,76 +564,11 @@ fn resolve_gltf_via_model_cfg(aircraft_dir: &Path) -> Option<(String, PathBuf)> 
 
 This ensures consistent behavior - Rust is the single source of truth for path resolution.
 
-**Texture Directory Resolution**: When resolving via model.cfg into another aircraft folder, that folder's texture directories are added as fallback (the full order is in "Livery Texture Folder Order"):
-```rust
-// Add model.cfg base directory texture directories
-if let Some(ref cfg_base) = model_cfg_base_dir {
-    let cfg_texture_dirs = collect_texture_dirs(cfg_base);
-    for cfg_dir in cfg_texture_dirs {
-        if !dirs.contains(&cfg_dir) {
-            dirs.push(cfg_dir);
-        }
-    }
-}
-```
+**Texture folders**: see "Livery Texture Folder Order".
 
 **Result**: FSLTL liveries now correctly use:
 - The exact GLTF file specified in the XML (correct engine variant)
 - Textures from both the livery folder and the base model folder
-
-### MSFS 2024 FROST Material (Fixed)
-
-**Problem**: MSFS 2024 aircraft models have a "FROST" material that creates ice/frost effects on surfaces. After conversion, these areas render as magenta (missing texture placeholder).
-
-**Root Cause**: The FROST material uses `ASOBO_material_blend_gbuffer` extension for blending frost effects onto underlying surfaces. When ASOBO extensions are stripped during conversion, the material becomes invalid.
-
-**Investigation**:
-```
-Analysis of C208B GLTF materials:
-  Material 11 "FROST":
-    - ASOBO_material_blend_gbuffer (blend factors for frost effect)
-    - ASOBO_material_detail_map (frost texture detail)
-    - ASOBO_material_draw_order
-
-Other materials also use blend_gbuffer but for different purposes:
-  - DECALS: registration decals
-  - LIVERY: airline paint scheme
-  - FUELCAP: fuel cap details
-  - $RegistrationNumber: tail number
-
-Cannot simply make all blend_gbuffer materials transparent!
-```
-
-**Fix**: Detect materials named "FROST" specifically and replace with a solid color sampled from the livery texture:
-
-```python
-# Sample dominant light color from LIVERY texture for FROST replacement
-frost_replacement_color = None
-for mat in gltf['materials']:
-    if mat.get('name', '').upper() == 'LIVERY':
-        # Get base color texture, sample dominant white/light color
-        frost_replacement_color = sample_dominant_light_color(livery_texture)
-        break
-
-# Apply to FROST materials
-for mat in gltf['materials']:
-    if mat.get('name', '').upper() == 'FROST':
-        r, g, b = frost_replacement_color or (0.95, 0.95, 0.95)
-        mat['alphaMode'] = 'OPAQUE'
-        mat['pbrMetallicRoughness'] = {
-            'baseColorFactor': [r, g, b, 1.0],
-            'metallicFactor': 0.0,
-            'roughnessFactor': 1.0
-        }
-```
-
-The `sample_dominant_light_color()` function:
-1. Resizes texture to 128px for fast sampling
-2. Filters pixels to those with brightness > 200 (light colors)
-3. Quantizes to 10-unit buckets and finds most common
-4. Returns normalized RGB or default off-white (0.95, 0.95, 0.95)
-
-**Result**: FROST areas now render with a solid color matching the aircraft's paint scheme instead of magenta placeholders.
 
 ### Livery Texture Folder Order (Fixed)
 
@@ -742,7 +645,7 @@ Converted GLB files contain embedded source metadata in `asset.extras.towercab3d
     "version": "2.0",
     "extras": {
       "towercab3d": {
-        "converterVersion": 9,
+        "converterVersion": 10,
         "source": "aig",
         "liveryTitle": "AIGAIM_United Airlines Boeing 737 MAX 8",
         "folderName": "AIGAIM_AIA_B737-MAX8",
@@ -773,6 +676,7 @@ The `converterVersion` field tracks which version of the conversion logic was us
 - **Version 7**: FROST materials (MSFS 2024 GeoDecalFrosted) replaced with solid color sampled from livery texture
 - **Version 8**: Exclude cargo/attachment GTLFs from model selection; fix single-digit LOD matching (fixes invisible hulls on freighter models)
 - **Version 9**: The app hands over a JSON job; output names are a sanitized title plus a hash of it (every GLB converted earlier is converted again once)
+- **Version 10**: Each material draws its own part of a mesh, normals are kept with the winding they belong to, see-through materials stay see-through, frost layers are left out
 
 **Implementation:**
 - Python converter: `CONVERTER_VERSION` constant in `convert_fsltl_batch.py`
@@ -867,6 +771,10 @@ With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapp
 | File | Purpose |
 |------|---------|
 | `scripts/shipping/conversion/convert_fsltl_batch.py` | Python converter source |
+| `scripts/shipping/conversion/gltf_geometry.py` | Each primitive's index list, the winding and the normals |
+| `scripts/shipping/conversion/gltf_materials.py` | Materials, frost, which images keep alpha |
+| `scripts/shipping/conversion/test_gltf_geometry.py` | Tests of `gltf_geometry.py` |
+| `scripts/shipping/conversion/test_gltf_materials.py` | Tests of `gltf_materials.py` and of the texture alpha |
 | `scripts/shipping/conversion/test_convert_fsltl_batch.py` | Tests of the converter: package path refusal, atomic writes, the job |
 | `scripts/shipping/conversion/test_lookup_glb_source.py` | Tests of the GLB source lookup utility |
 | `scripts/debugging/lookup_glb_source.py` | GLB source file lookup utility |
