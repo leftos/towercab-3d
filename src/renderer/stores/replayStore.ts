@@ -2,16 +2,19 @@ import { create } from 'zustand'
 import { DIAGNOSTIC_VERSION } from '../constants/diagnostic'
 import {
   DEFAULT_PLAYBACK_SPEED,
+  KEPT_SAMPLES_MARGIN_MS,
   REPLAY_EXPORT_VERSION,
   REPLAY_FILE_PREFIX,
   SNAPSHOT_INTERVAL_MS,
 } from '../constants/replay'
+import type { AircraftTimeline } from '../types/aircraft-timeline'
 import type { DiagnosticAppState, DiagnosticPackage, SerializedTimeline } from '../types/diagnostic'
 import type { PlaybackMode, PlaybackSpeed, ReplayExportData, ReplayExportDataV2, VatsimSnapshot } from '../types/replay'
 import { serializeAircraftStates } from '../types/replay'
 import type { AircraftState } from '../types/vatsim'
 import { useAircraftTimelineStore } from './aircraftTimelineStore'
 import { useAirportStore } from './airportStore'
+import { samplesFrom } from './recordedObservations'
 import { useSettingsStore } from './settingsStore'
 
 /**
@@ -138,6 +141,7 @@ export const useReplayStore = create<ReplayStore>((set, get) => ({
     if (!isRecording) return
 
     const maxSnapshots = getMaxSnapshots()
+    const maxAgeMs = useSettingsStore.getState().memory.maxReplayDurationMinutes * 60_000
     const timestamp = Date.now()
 
     const snapshot: VatsimSnapshot = {
@@ -147,10 +151,21 @@ export const useReplayStore = create<ReplayStore>((set, get) => ({
       lastUpdateInterval,
     }
 
-    // Add to circular buffer efficiently using slice instead of shift
-    const newSnapshots = snapshots.length >= maxSnapshots ? [...snapshots.slice(1), snapshot] : [...snapshots, snapshot]
-
-    set({ snapshots: newSnapshots })
+    // A lowered duration takes effect here, by more than one snapshot at once, and so does a pause of the feed: the
+    // recorded samples are limited by time too
+    const recent = snapshots.filter((old) => timestamp - old.timestamp <= maxAgeMs)
+    const kept = [...recent, snapshot].slice(-maxSnapshots)
+    set({ snapshots: kept })
+    const taken = snapshots.length + 1 - kept.length
+    if (get().playbackMode === 'replay' && taken > 0) {
+      // An open replay stays at the moment on view, or once that is gone goes to the oldest there is
+      const { currentIndex, playbackStartIndex, segmentProgress } = get()
+      set({
+        currentIndex: Math.max(0, currentIndex - taken),
+        playbackStartIndex: Math.max(0, playbackStartIndex - taken),
+        segmentProgress: currentIndex < taken ? 0 : segmentProgress,
+      })
+    }
   },
 
   setRecording: (recording) => {
@@ -353,12 +368,14 @@ export const useReplayStore = create<ReplayStore>((set, get) => ({
       return
     }
 
+    // An open file is saved as it was loaded
+    const startAt = get().playbackMode === 'imported' ? Number.NEGATIVE_INFINITY : savedFrom(timelines)
     const serialized: SerializedTimeline[] = []
     for (const [callsign, timeline] of timelines) {
       const dynamicDelay = dynamicDelays.get(callsign)
       serialized.push({
         callsign,
-        observations: [...timeline.observations],
+        observations: samplesFrom(timeline.observations, startAt),
         metadata: { ...timeline.metadata },
         lastSource: timeline.lastSource,
         lastReceivedAt: timeline.lastReceivedAt,
@@ -386,8 +403,7 @@ export const useReplayStore = create<ReplayStore>((set, get) => ({
     }
 
     // Create and download file
-    const json = JSON.stringify(exportData)
-    const blob = new Blob([json], { type: 'application/json' })
+    const blob = new Blob(replayFileParts(exportData), { type: 'application/json' })
     const url = URL.createObjectURL(blob)
 
     const date = new Date()
@@ -495,6 +511,31 @@ export const useReplayStore = create<ReplayStore>((set, get) => ({
     return ((currentIndex + segmentProgress) * SNAPSHOT_INTERVAL_MS) / 1000
   },
 }))
+
+/**
+ * When a file of the replay buffer starts (ms): the buffer's duration and its margin before the newest sample received.
+ * An aircraft that stands silent on vNAS has its last sample from long before that. The newest sample stands for the
+ * time of the save, since while a replay is open the recording stands still.
+ */
+function savedFrom(timelines: Map<string, AircraftTimeline>): number {
+  let newestAt = Number.NEGATIVE_INFINITY
+  for (const { observations } of timelines.values()) {
+    for (const { receivedAt } of observations) newestAt = Math.max(newestAt, receivedAt)
+  }
+  const { maxReplayDurationMinutes } = useSettingsStore.getState().memory
+  return Math.min(Date.now(), newestAt) - maxReplayDurationMinutes * 60_000 - KEPT_SAMPLES_MARGIN_MS
+}
+
+/**
+ * The text of a replay file, in parts: one string of a long recording can pass the longest the engine makes. Joined they
+ * are the data's JSON.
+ */
+function replayFileParts({ timelines, ...head }: ReplayExportDataV2): string[] {
+  const parts = [`${JSON.stringify(head).slice(0, -1)},"timelines":[`]
+  for (const [i, timeline] of timelines.entries()) parts.push(`${i > 0 ? ',' : ''}${JSON.stringify(timeline)}`)
+  parts.push(']}')
+  return parts
+}
 
 // ========================================================================
 // IMPORT HELPERS (module-private)

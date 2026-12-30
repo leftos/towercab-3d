@@ -1,7 +1,9 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { ReplayPanelView, type ReplayPanelViewProps } from '@/components/UI/settings/panels/ReplayPanel'
+import { ReplayPanel, ReplayPanelView, type ReplayPanelViewProps } from '@/components/UI/settings/panels/ReplayPanel'
+import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
+import type { AircraftDataSource, AircraftTimeline } from '@/types/aircraft-timeline'
 
 const html = (props: Partial<ReplayPanelViewProps> = {}) =>
   renderToStaticMarkup(
@@ -60,5 +62,27 @@ describe('the replay file panel', () => {
     expect(html({ message: 'Failed to read file: gone' })).toContain(
       '<p class="drawer-status drawer-error" role="status">Failed to read file: gone</p>',
     )
+  })
+})
+
+describe('the estimated size of a full buffer', () => {
+  /** The MB the panel names with `counts` aircraft of each source in the timeline store. */
+  const estimatedMB = (counts: Partial<Record<AircraftDataSource, number>>): number => {
+    const sources = Object.entries(counts).flatMap(([source, count]) => Array.from({ length: count }, () => source))
+    // Only the last source is read
+    const timelines = sources.map((lastSource, i) => [`TST${i}`, { lastSource }] as [string, AircraftTimeline])
+    useAircraftTimelineStore.setState({ timelines: new Map(timelines) })
+    const [, named] = renderToStaticMarkup(createElement(ReplayPanel)).match(/uses about ([\d.]+) MB/) ?? []
+    return Number(named)
+  }
+
+  it('counts a sample a second of each vNAS aircraft and one per VATSIM update of any other, over 15 minutes', () => {
+    const megabytes = (samples: number) => (samples * 300) / (1024 * 1024)
+    expect(estimatedMB({ vnas: 100, vatsim: 400 })).toBeCloseTo(megabytes(15 * (100 * 60 + 400 * 4)), 1)
+    expect(estimatedMB({ realtraffic: 200 })).toBeCloseTo(megabytes(15 * 200 * 4), 1)
+  })
+
+  it('assumes 1,500 VATSIM pilots without any aircraft', () => {
+    expect(estimatedMB({})).toBe(estimatedMB({ vatsim: 1500 }))
   })
 })

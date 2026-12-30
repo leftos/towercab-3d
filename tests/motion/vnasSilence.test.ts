@@ -984,9 +984,9 @@ function northAtReport(receivedS: number): number {
   useReplayStore.setState({ playbackMode: 'replay' })
   try {
     const drawnAt = (now: number) => tl.useAircraftTimelineStore.getState().getInterpolatedStates(now, null).get(CS)
-    const probe = T0 + 12_000
-    const lagMs = probe - (drawnAt(probe)?.displayTime ?? Number.NaN)
-    return ((drawnAt(T0 + 8000 + lagMs)?.latitude ?? Number.NaN) - LAT) * M_PER_DEG_LAT
+    let now = T0 + 12_000 // Closes in on the frame at second 8: the lag changes with the source, slower than time goes on
+    for (let i = 0; i < 60; i++) now = T0 + 8000 + (now - (drawnAt(now)?.displayTime ?? Number.NaN))
+    return ((drawnAt(now)?.latitude ?? Number.NaN) - LAT) * M_PER_DEG_LAT
   } finally {
     useReplayStore.setState({ playbackMode: 'live' })
   }

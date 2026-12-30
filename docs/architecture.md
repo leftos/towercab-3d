@@ -14,12 +14,13 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 |---|---|---|
 | Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/aircraft/modelPool.ts` (slot choice, release, load bookkeeping, hidden-model updates) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useCesiumLabels.ts` → `tests/modelPool.test.ts` → `tests/motion/` | "Aircraft Data Flow", "Hook Call Order" below |
 | Which aircraft a window processes and draws (range and distance filters) | `hooks/useAircraftInterpolation.ts` → `stores/aircraftTimelineStore.ts` (`getInterpolatedStates`) → `stores/vatsimStore.ts` (`setReferencePosition`, `refilterPilots`) → `components/CesiumViewer/CesiumViewer.tsx` (`setRefPosIfChanged`) → `stores/viewportStore.ts` (`followAircraft`) → `hooks/useRenderCulling.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumLabels.ts` → `tests/motion/interpolationRange.test.ts` | "Aircraft Data Flow" below |
-| A vNAS aircraft's bracket and the parked-silence hold | `stores/aircraftTimelineStore.ts` (`filterObservationsForSource`, `findBracketingObservations`, `interpolateTimeline`, `bracketFraction`, `heightAboveGroundAt`) → `utils/aircraft/reportEase.ts` → `hooks/useAircraftInterpolation.ts` (`isSeek`, `contactHoldAt`) → `tests/motion/contactHold.test.ts` → `tests/motion/parkedVnas.test.ts` → `tests/motion/reportEase.test.ts` | "Aircraft Data Flow" below |
+| A vNAS aircraft's bracket and the parked-silence hold | `stores/aircraftTimelineStore.ts` (`filterObservationsForSource`, `interpolateTimeline`, `bracketFraction`, `heightAboveGroundAt`), `stores/observationSearch.ts` (`findBracketingObservations`) → `utils/aircraft/reportEase.ts` → `hooks/useAircraftInterpolation.ts` (`isSeek`, `contactHoldAt`) → `tests/motion/contactHold.test.ts` → `tests/motion/parkedVnas.test.ts` → `tests/motion/reportEase.test.ts` | "Aircraft Data Flow" below |
 | Where a drawn aircraft starts when it heads for its next report (no standing frame, no jump) | `stores/aircraftTimelineStore.ts` (`interpolateTimeline`, `restartReason`, `arrivesAtBefore`, `lastDrawnDisplayTime`, `LAST_DRAWN_TIME_MAX_GAP_MS`, `rampStartDisplayTime`) → `tests/motion/steadyMotion.test.ts` → `tests/motion/parkedVnas.test.ts` | "From one bracket to the next" below |
 | A sample from arrival to the timeline (clocks, drops, ordering), and drawing past the last sample | `src-tauri/src/vnas.rs` (`From<&TowerCabAircraftDto>`) → `stores/vnasStore.ts` (`handleAircraftUpdate`, `nextGroundspeed`) → `stores/aircraftTimelineStore.ts` (`addObservation`, `addObservationBatch`, `admitObservation`, `filterObservationsForSource`, `motionPastSample`, `extrapolatePosition`, `interpolateTimeline`, `survivesPrune`) → `utils/aircraft/samplesEnd.ts` → `utils/aircraft/reportEase.ts` → `hooks/useAircraftInterpolation.ts` (the draw gate) → `tests/motion/samplesEnd.test.ts` → `tests/motion/reportEase.test.ts` → `tests/motion/vnasSilence.test.ts` → `tests/motion/clockStep.test.ts` → `tests/vnasSessionEnd.test.ts`, `tests/vnasStore.groundspeed.test.ts` at the repo root | "Aircraft Data Flow" below |
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/useAircraftInterpolation.ts` (`typeRestConfirmed`, `contactRestFor`, `restOffsetTarget`) → `stores/aircraftTimelineStore.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` → `tests/motion/laneB.test.ts` | "Aircraft Data Flow" below |
 | Change what buffer replay or return to live does to a drawn aircraft, or a source drop during replay | `stores/replayStore.ts` (`goLive`, `seekTo`, `stepForward`) → `stores/heldUpdates.ts` → `stores/aircraftTimelineStore.ts` (`keptForLater`, `dropSourceObservations`, `applySourceDrops`, `applyDrops`, `releaseHeldUpdates`, `delayAfterFrame`, `resumesLive`, `followsLiveFrame`, `bracketPriorFrame`, `clearInterpolationState`) → `hooks/useAircraftInterpolation.ts` (`handlePlaybackModeChange`) → `services/SettingsSharedWorkerService.ts` (`broadcastSourceDrops`) → `workers/shared-data.worker.ts` → `hooks/useSharedWorkerConsumer.ts` → `tests/vnasSessionEnd.test.ts`, `tests/sourceDrops.test.ts` at the repo root → `tests/motion/reportEase.test.ts` | "Aircraft Data Flow" below |
-| What a saved file or a buffer replay holds of a dropped aircraft, and how it plays | `stores/droppedSamples.ts` → `stores/aircraftTimelineStore.ts` (`keepDroppedRun`, `keepRemoved`, `getRecordedTimelines`, `drawnTimelines`, `drawnList`, `bracketFraction`, `isAbsentFromRecording`) → `stores/replayStore.ts` (`exportReplay`) → `services/DiagnosticService.ts` → `types/aircraft-timeline.ts` → `tests/vnasSessionEnd.test.ts`, `tests/dropPlayback.test.ts` at the repo root | "Aircraft Data Flow" below |
+| Change what an instant replay or a saved replay shows (which aircraft are there, when and where each is drawn, what a file holds) | `stores/displayLagLog.ts` → `stores/displayOffsets.ts` → `stores/recordedObservations.ts` → `stores/droppedSamples.ts` → `stores/observationSearch.ts` → `stores/aircraftTimelineStore.ts` (`keepDroppedRun`, `keepRemoved`, `getRecordedTimelines`, `drawnTimelines`, `drawnList`, `frameTiming`, `isAbsentFromRecording`) → `stores/replayStore.ts` (`exportReplay`) → `services/DiagnosticService.ts` → `types/aircraft-timeline.ts` → `tests/replayLag.test.ts`, `tests/replayPresence.test.ts`, `tests/replayBuffer.test.ts`, `tests/vnasSessionEnd.test.ts`, `tests/dropPlayback.test.ts` at the repo root | "Aircraft Data Flow" below |
+| Change how long recorded traffic is kept (live limits, replay buffer, held updates) | `constants/aircraft-timeline.ts` → `constants/replay.ts` (`KEPT_SAMPLES_MARGIN_MS`) → `stores/pruneObservations.ts` → `stores/droppedSamples.ts` → `stores/aircraftTimelineStore.ts` (`keptLimit`, `keepPruned`, `pruneStaleAircraft`) → `stores/heldUpdates.ts` → `stores/olderUpdates.ts` → `stores/replayStore.ts` (`addSnapshot`) → `tests/replayBuffer.test.ts`, `tests/replayRelease.test.ts` at the repo root | "Aircraft Data Flow" below |
 | Change when VATSIM reads touchdown and Roll Out | `utils/aircraft/flightPhaseDetector.ts` (`isTouchedDown`) → `utils/aircraft/phaseStabilization.ts` (`readGround`) → `utils/aircraft/drawnContact.ts` (`isDrawnOnTerrain`) → `utils/aircraft/phaseStabilization.ts` (`reportedMotion`) → `hooks/useAircraftInterpolation.ts` (`groundBlendWeight`) → `tests/motion/harness.ts` → `tests/motion/vatsimTouchdown.test.ts` → `tests/motion/motion.test.ts` → `tests/motion/phase.test.ts` | "State Management" below |
 | Change a runway label (Lined Up, Rolling, Roll Out) | `utils/aircraft/runwayStay.ts` → `utils/aircraft/phaseStabilization.ts` → `tests/motion/rollLabels.test.ts` | "State Management" below |
 | How a helicopter or other hovering type is drawn (contact, height over terrain, terrain sampling) | `utils/aircraft/restingHeight.ts` (`isHoveringType`) → `utils/aircraft/hoverContact.ts` → `stores/aircraftTimelineStore.ts` (`silenceAround`, `silentHoverHeight`) → `utils/aircraft/terrainSampling.ts` → `hooks/useGroundAircraftTerrain.ts` → `hooks/useAircraftInterpolation.ts` (`trackHoverType`, `hoverContact`, `hoverRestOffset`, `terrainSampleFor`) → `tests/motion/helicopter.test.ts` | "Aircraft Data Flow" below |
@@ -287,7 +288,7 @@ The vNAS 50/80 ft `onGround` flag stays on the observation for labels only: a vN
 
 When that clock steps back far enough that a new sample was received before the newest stored one of its source, `admitObservation` takes it and drops that source's samples observed at or after it. Every aircraft's drawn time goes back once by the step; a VATSIM aircraft's returns forward with its first report received after the step, since the reports received before it then count as late (below).
 
-**Sample order.** A timeline holds its samples by `observedAt`, samples of one time in the order received (`insertByObservedAt`). A sample is late when one of its own source observed later was received before it (`isOnTimeGoingBack`); it takes its place by observed time, and the still-run starts of the samples observed after it, with their stop decisions for a vNAS sample, are made again (`forgetStopDecisionsAfter`).
+**Sample order.** A timeline holds its samples by `observedAt`, samples of one time in the order received (`insertByObservedAt`). A sample is late when one of its own source observed later was received before it (`onTimeGoingBack` in `stores/observationSearch.ts`); it takes its place by observed time, and the still-run starts of the samples observed after it, with their stop decisions for a vNAS sample, are made again (`forgetStopDecisionsAfter`).
 
 The host's clock, which stamps a vNAS `observedAt`, can be set back while the storing page's clock has not stepped.
 
@@ -328,7 +329,9 @@ Stopped here means a stopped sample, or on the ground with a trailing run of sti
 Once display time has reached where the aircraft came to rest (`stillRunStartAt`), the delay falls at `DYNAMIC_DELAY_STOPPED_DECREASE_RATE` instead of `DYNAMIC_DELAY_MAX_DECREASE_RATE` (100 ms/s), and at once when every counted interval was a still one. With no interval counting, the target delay stays at its last value, or at the source delay from first sight.
 
 **From one bracket to the next.** Each time display time passes a sample, or a report's arrival prunes the oldest one, the way to the later sample starts anew (`restartReason`). Its start place and start time have to belong together, or the aircraft stands still for a frame or jumps.
-A live aircraft starts where the last frame drew it, at the display time of that frame and at most this frame's own time back (`lastDrawnDisplayTime`), so a lag goes on closing evenly; one that stood exactly at a sample leaves it no earlier than that sample's time. In a replay an aircraft that was on its way to exactly the bracket's earlier sample starts at that sample (`arrivesAtBefore`). After a gap of over 250 ms between two frames (`LAST_DRAWN_TIME_MAX_GAP_MS`), or without a frame before, it starts now, and so stands for that one frame: a way begun long before a sample would be travelled at the wrong speed.
+A live aircraft starts where the last frame drew it, at the display time of that frame and at most this frame's own time back (`lastDrawnDisplayTime`), so a lag goes on closing evenly; one that stood exactly at a sample leaves it no earlier than that sample's time.
+
+With an imported file open, an aircraft that was on its way to exactly the bracket's earlier sample starts at that sample (`arrivesAtBefore`). After a gap of over 250 ms between two frames (`LAST_DRAWN_TIME_MAX_GAP_MS`), or without a frame before, it starts now, and so stands for that one frame: a way begun long before a sample would be travelled at the wrong speed.
 
 When vNAS resumes, the bracket from the stopped sample to the first later one holds the aircraft where it was drawn (its stopped spot, or where VATSIM showed it during the silence) and moves it to that sample, when that is on time, only over the last `VNAS_CADENCE_MS` (1 s) before it, in position, height above ground, heading and track (`bracketFraction`, `rampStartDisplayTime`, `reconciliationFraction` in `aircraftTimelineStore.ts`).
 
@@ -350,7 +353,7 @@ The takeoff roll test compares the stored speed with that of the newest vNAS sam
 
 **Pruning.** `pruneStaleAircraft` removes an aircraft 30 s (`AIRCRAFT_TIMEOUT`) after its last stored data. An aircraft VATSIM still lists is kept longer: a VATSIM report observed no later than the newest stored sample is not stored (`isStaleVatsimReport`), but sets `lastListedAt`. While that is under 30 s old, a stopped aircraft (`isNewestStopped`) stays, and any other stays up to `LISTED_AIRCRAFT_TIMEOUT_MS` (60 s), long enough for VATSIM's next newer report (`survivesPrune`).
 
-Within a timeline, adding a sample drops those observed more than 5 minutes (`MAX_OBSERVATION_AGE_MS`) before it was received; where that leaves fewer than two, the two received last stay (`pruneObservations`).
+Within a timeline, adding a sample drops those observed more than 5 minutes (`MAX_OBSERVATION_AGE_MS`) before it was received; where that leaves fewer than two, the two received last stay (`pruneObservations` in `stores/pruneObservations.ts`). What is pruned goes to the kept samples ("What a saved file or a buffer replay holds of a dropped aircraft", below), except in an inset.
 
 **Display time across source changes and drops.** Display time is anchored to the oldest on-time sample of the stored drawn list (`oldestOnTimeSample`; observed time plus the time since its receipt, less the delay); `displayAnchorOffsetMs` is display time less the frame's time.
 
@@ -358,31 +361,43 @@ A mixed list leaves out every other source's late report (`withoutLateReports`: 
 
 In live playback a backward change of the offset (a vNAS drop, the silence switch to VATSIM, a prune) is carried: display time runs at `DISPLAY_TIME_MIN_RATE` (half speed) or faster until the new lag is reached (`carriedAnchorOffset`), and a forward change is instant.
 
-Buffer replay draws with the live delay state untouched (frozen delay, carried offset, hold, last drawn position and height above ground). The first live frame after it is a seek for every aircraft (`resumesLive`): each is drawn at its live position and heading, or a drop hold's point, at once.
+Buffer replay draws with the live delay state untouched (frozen delay, carried offset, hold, last drawn position and height above ground). An instant replay takes each aircraft's display time from its lag track instead (below), and every frame of it starts from the bracket (`bracketPriorFrame`). The first live frame after it is a seek for every aircraft (`resumesLive`): each is drawn at its live position and heading, or a drop hold's point, at once.
 
 The LIVE button (`goLive`) clears drawn positions and reconciliation, as a replay seek or step does; pressed in live it changes nothing. Replay and diagnostic exports carry only the delay, its target, interval history and bump, none of the live-only fields.
 
-**Live updates during a buffer replay.** The timelines do not change while a buffer replay is watched: `addObservation` and `addObservationBatch` broadcast each update to insets and remote browsers as it arrives and hold it in `stores/heldUpdates.ts` (`keptForLater`). Each aircraft's held updates stay within `MAX_OBSERVATION_AGE_MS` of its newest, except that two stay whatever their age.
+**Live updates during a buffer replay.** The timelines do not change while a buffer replay is watched: `addObservation` and `addObservationBatch` broadcast each update to insets and remote browsers as it arrives and hold it in `stores/heldUpdates.ts` (`keptForLater`). Each aircraft's held updates stay within the replay buffer's duration plus `KEPT_SAMPLES_MARGIN_MS` of its newest, never less than `MAX_OBSERVATION_AGE_MS`, except that two stay whatever their age.
 
-When `goLive` leaves a buffer replay, `releaseHeldUpdates` applies what is held, without broadcasting the updates again, and prunes stale aircraft at once. On the first frame after the replay, aircraft that only the replay drew are taken out (`removeReplayOnlyEntries` in `useAircraftInterpolation.ts`). `removeAircraft` and `clear` discard held updates and drops. While an imported file is open, live updates are refused: neither held nor broadcast.
+`removeAircraft` during a buffer replay holds the removal in the same order (`holdRemoval`), and with an imported file open is ignored.
+
+When `goLive` leaves a buffer replay, `releaseHeldUpdates` applies what is held, without broadcasting the updates again, and prunes stale aircraft at once. On the first frame after the replay, aircraft that only the replay drew are taken out (`removeReplayOnlyEntries` in `useAircraftInterpolation.ts`). `clear` discards everything held. While an imported file is open, live updates are refused: neither held nor broadcast.
 
 **A source drop during a buffer replay.** `dropSourceObservations` settles at once whom it takes and their VATSIM seeds (`findDrops`). `applySourceDrops` sends the drops on to insets (`docs/inset-architecture.md`, "Source Drops") and remote browsers (`docs/remote-sockets.md`, "Source Drops"), and holds them among the updates in the order they came (`holdDrops`).
 
-On the return to live, `releaseHeldUpdates` works in rounds (`takeHeldRounds`): each aircraft's updates up to its next drop, then those drops (`applyDrops`). Each drop counts from its own time, so a drop hold still ends 30 s after the drop, and a recorded run ends at it. Removals are announced once, at the end, only for aircraft that did not come back. With an imported file open a drop is ignored.
+On the return to live, `releaseHeldUpdates` works in rounds (`takeHeldRounds`): each aircraft's updates up to its next drop or removal, then those drops (`applyDrops`) and removals (`removeTimelines`). Updates the live limits would take out again by the end go straight to the kept samples (`takeOlderUpdates` in `stores/olderUpdates.ts`).
+
+Each drop counts from its own time, so a drop hold still ends 30 s after the drop, and a recorded run ends at it. Removals are announced once, at the end, only for aircraft that did not come back. With an imported file open a drop is ignored.
 
 **vNAS drop hold.** When the vNAS feed is dropped for an aircraft whose VATSIM pilot record is older (by observed time) than where it is drawn, the aircraft is held there instead of moving back to the record (`DropHold` in `DynamicDelayState`, from `dropHoldPoint`; `TimelineInterpolationResult.heldAtDrop`): the point is drawn first, display time freezes at the last drawn time while nothing newer is drawn, and the hold ends when a VATSIM report newer than the point is reached or 30 s (`VNAS_PREFERENCE_THRESHOLD_MS`) after the drop. A hold is never stored in the timeline and does not bump the delay.
 
 **Host clock against VATSIM's.** A drop hold compares a time on the host's clock with VATSIM's ("Sample clocks" above), and the skew between them stands. A host clock ahead only lengthens a hold, which still ends within 30 s of the drop. Behind by more than the pilot record's age, no hold forms, and the aircraft steps back by at most the travel of that skew.
 
-**What a saved file or a buffer replay holds of a dropped aircraft.** A source drop keeps the samples it strips in `stores/droppedSamples.ts`. `MAX_OBSERVATION_AGE_MS` and `MAX_OBSERVATIONS_PER_AIRCRAFT` limit them in live playback only, so an open replay keeps the track; `clear` empties it.
+**What a saved file or a buffer replay holds of a dropped aircraft.** `stores/droppedSamples.ts` keeps what left a live timeline: what the live limits prune, what a source drop strips, and every removed aircraft with the end it was removed at.
 
-`getRecordedTimelines` merges them into the timelines, also for an aircraft removed with the drop or after it. It leaves out other sources' late reports and those inside a vNAS run. Replay and diagnostic exports write the result, and a buffer replay draws from it (`drawnTimelines`). No live frame reads it.
+It is kept for the replay buffer's duration plus `KEPT_SAMPLES_MARGIN_MS` (`keptLimit`), untrimmed outside live playback; `clear` empties it. An inset, which opens no replay, keeps no pruned samples, and limits what source drops stripped to `MAX_OBSERVATION_AGE_MS`.
 
-The merged map is kept until the timelines map or `droppedRevision()` changes; `goLive` from a replay (`releaseHeldUpdates`) and `clear` let it go. A live aircraft's samples are copied into it, since stop decisions are cached per sample.
+`getRecordedTimelines` merges it with the live timelines into one recorded list per aircraft, in stretches, one per presence (`stretchesOf` in `stores/recordedObservations.ts`). It leaves out other sources' late reports and those inside a vNAS run. With an imported file open it gives the file's timelines. A buffer replay draws from it (`drawnTimelines`). No live frame reads it.
 
-In a buffer replay an aircraft that is still there is drawn with its current display delay, so its vNAS part runs later than its neighbours'. This limit is accepted.
+The merged map is kept until the timelines map or `droppedRevision()` changes; a prune, `goLive` from a replay (`releaseHeldUpdates`) and `clear` let it go. It holds copies of the samples, since stop decisions are cached per sample.
 
-The last sample of an ended run carries `sourceEnd { at, gone }`: `at` is when the run ended, later than the sample for an aircraft that stood, and `gone` says the aircraft was removed with it. Import marks a timeline with a `sourceEnd` `drawnWhole` (in memory only), as is every merged one a buffer replay draws. It is drawn from all its samples, without the 30 s preference for vNAS, so it follows its vNAS track to the drop and then goes to the first VATSIM report.
+A replay export writes the recorded lists, from the buffer's duration plus `KEPT_SAMPLES_MARGIN_MS` before the newest sample received (`savedFrom`, `samplesFrom`); an open file is saved as loaded. A diagnostic package writes each live timeline as it is, or for one a source drop took samples from its recorded list, limited to `MAX_OBSERVATION_AGE_MS`, and the aircraft removed within that time.
+
+**When an instant replay draws an aircraft.** A live frame writes down how far display time lay behind now (`noteLag` in `stores/displayLagLog.ts`; not in an inset), and each recorded timeline carries a lag track made from that log (`lagTrackOf` in `stores/displayOffsets.ts`). A simple model of each source's lag fills only the stretches live did not draw.
+
+`frameTiming` reads the track in place of the anchor sample and the display delay. An aircraft is absent before its stretch's first sample was received, and one first seen moving until its second report (`isAbsentFromRecording`, `isBeforeSecondReport`).
+
+The last sample of an ended run carries `sourceEnd { at, gone }`: `at` is when the run ended, later than the sample for an aircraft that stood, and `gone` says the aircraft was removed with it.
+
+Import marks a timeline with a `sourceEnd`, or with vNAS and another source, `drawnWhole` (in memory only; `importedPlayback`), as is every recorded one a buffer replay draws. It is drawn from all its samples, without the 30 s preference for vNAS, so it follows its vNAS track to the drop and then goes to the first VATSIM report.
 
 A gone aircraft is not drawn past `at` (`isAbsentFromRecording`). One that came back reappears at its next sample: the bracket up to it holds the earlier one. A file without the mark plays as any other recording, and the file version is the same with or without it.
 
@@ -1244,6 +1259,7 @@ aircraftTimelineStore
 ├─ selectedCallsign: string | null
 ├─ snapshots: AircraftSnapshot[]
 ├─ applySourceDrops(drops): takes drops already found, here, from the main window or from the host; sends them on to insets and remote browsers, then applies or holds them.
+├─ removeAircraft(callsign): held during a buffer replay, ignored with an imported file open.
 ├─ dropSourceObservations(source, callsigns?): held during a buffer replay ("A source drop during a buffer replay" in "Aircraft Data Flow (VATSIM & RealTraffic)"), ignored with an imported file open.
 │  An aircraft the latest VATSIM pilot list still reports (VATSIM polling, list younger than AIRCRAFT_TIMEOUT in constants/aircraft-timeline.ts) keeps its timeline, seeded with a VATSIM observation from that list (`pilotToTimelineEntry` in vatsimStore); otherwise a timeline left empty is removed like removeAircraft, and one holding other sources keeps them.
 │  When that pilot record is older than where the aircraft is drawn, the aircraft is held there rather than moved back (see "vNAS drop hold" in "Aircraft Data Flow (VATSIM & RealTraffic)").
@@ -1288,7 +1304,7 @@ sceneryStore (desktop only, not persisted; see "Official Scenery Store")
      └─ SceneryBanner, ScenerySplash and AirportSelector (scenery offers and the picker's mark)
 
 replayStore
-├─ snapshots: VatsimSnapshot[] (circular buffer, 15s intervals)
+├─ snapshots: VatsimSnapshot[] (15s intervals, limited by time and count; emptied when the traffic source changes)
 ├─ playbackMode: 'live' | 'replay' | 'imported'
 ├─ currentIndex, segmentProgress, isPlaying, playbackSpeed
 └─ Used by:
@@ -1885,13 +1901,19 @@ src/renderer/
 │   ├─ aircraftTimelineStore.ts (debug timeline modal)
 │   ├─ airportStore.ts
 │   ├─ datablockPositionStore.ts
-│   ├─ droppedSamples.ts (what source drops stripped, kept for saved files and buffer replays; imports no store)
+│   ├─ displayLagLog.ts (how far display time lay behind in live frames; imports no store)
+│   ├─ displayOffsets.ts (the lag an instant replay draws with; imports no store)
+│   ├─ droppedSamples.ts (what left the live timelines, kept for saved files and buffer replays; imports no store)
 │   ├─ globalSettingsStore.ts (shared across devices)
-│   ├─ heldUpdates.ts (live updates and source drops held during a buffer replay; imports no store)
+│   ├─ heldUpdates.ts (live updates, source drops and removals held during a buffer replay; imports no store)
 │   ├─ indexingStore.ts (MSFS model indexing progress)
 │   ├─ insetSceneryStore.ts (the airport scenery an inset received)
 │   ├─ measureStore.ts
+│   ├─ observationSearch.ts (searches of sample lists; imports no store)
+│   ├─ olderUpdates.ts (held updates that go past the timeline on the return to live; imports no store)
+│   ├─ pruneObservations.ts (what a live timeline keeps; imports no store)
 │   ├─ realTrafficStore.ts (RealTraffic connection state)
+│   ├─ recordedObservations.ts (a recording's lists, stretch by stretch; imports no store)
 │   ├─ replayStore.ts
 │   ├─ runwayStore.ts
 │   ├─ sceneryStore.ts (official scenery: airports, installs, removals; desktop only, not persisted)

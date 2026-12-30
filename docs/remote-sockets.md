@@ -60,6 +60,10 @@ pub enum ObservationMessage {
 }
 ```
 
+### Removals
+
+The host announces a removed aircraft in a `removals` message. A removal that comes to a window watching a buffer replay, a remote browser included, is held and applied on its return to live (`docs/architecture.md`, "Live updates during a buffer replay"); the host announces its own held removals then.
+
 ### Source Drops
 
 A remote browser hears of a vNAS drop when it happens on the host, live or while the host watches a buffer replay. The return to live sends no drop again.

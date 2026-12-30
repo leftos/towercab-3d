@@ -675,6 +675,10 @@ TowerCab 3D continuously records VATSIM traffic data, allowing you to scrub back
 
 - Traffic snapshots are captured every 15 seconds automatically
 - The replay buffer keeps 15 minutes of history by default (5 on an iPad, 3 on a phone); set 1 to 60 minutes with **Replay Buffer Duration** in Settings > Storage & Replay
+- Replaying the buffer reaches all of it, and each aircraft is where its reports put it at the time the live view showed. Where live had to guess ahead of the next report, the replay already has that report, so the two can differ a little
+- An aircraft that left is there until it left, and one that arrived later is not there before. One first seen moving appears at its second report, as it does live
+- Lowering **Replay Buffer Duration** shortens the replay bar at the next traffic update, and changing the traffic source empties the recording and returns to live
+- The aircraft panel shows no display delay dot while you replay the buffer
 - All aircraft within VATSIM's coverage are recorded, not just those near your current airport
 - You can switch airports while viewing a replay to see traffic at a different location
 
@@ -699,17 +703,19 @@ TowerCab 3D continuously records VATSIM traffic data, allowing you to scrub back
 ### Export and Import Replays
 
 In Settings > Storage & Replay, under **Replay File**, you can:
-- **Export Replay**: Save the current buffer to a JSON file (unavailable while nothing is recorded)
+- **Export Replay**: Save the whole buffer, aircraft that have left included, to a JSON file (unavailable while nothing is recorded)
 - **Import Replay**: Load a replay or diagnostic file exported by TowerCab 3D; a file that cannot be used is explained in a red line under the buttons
 - **Clear Imported Data**: Return to live traffic after importing
 
-The row also shows how many snapshots are recorded and about how much memory a full buffer uses.
+The row also shows how many snapshots are recorded and about how much memory a full buffer uses with the aircraft present now.
 
-A saved replay or diagnostic file keeps the vNAS track of an aircraft that vNAS dropped within the last 5 minutes, followed by VATSIM's later reports. Played back, the aircraft follows that track to the drop and then moves to the first VATSIM report.
+A saved replay file covers at most the **Replay Buffer Duration** plus 2 minutes. A diagnostic file holds the last 5 minutes of each aircraft.
 
-An aircraft removed at the drop or after it is in the file too: it disappears where its track ends (a parked one stands until the drop) and reappears if it came back.
+A saved replay file keeps the vNAS track of an aircraft that vNAS dropped within the time it covers (a diagnostic file, within the last 5 minutes), followed by VATSIM's later reports. Played back, the aircraft follows that track to the drop and then moves to the first VATSIM report.
 
-Replay mode shows these tracks the same way without saving a file, and keeps them while the replay stays open. There, an aircraft that is still in your traffic may run later along its vNAS track than the aircraft around it.
+An aircraft removed at the drop or after it is in these files too: it disappears where its track ends (a parked one stands until the drop) and reappears if it came back.
+
+Replay mode shows these tracks without saving a file, and keeps them while the replay stays open.
 
 ### Tips
 

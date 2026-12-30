@@ -1,11 +1,10 @@
 /**
- * The live updates and source drops that come while a buffer replay is watched, held until playback is back in live: a
+ * The live updates, source drops and removals that come while a buffer replay is watched, held until playback is back in live: a
  * replay frame draws from the timeline store, so its timelines stay as they are until then. Each aircraft's are kept in
- * the order they came, since a drop takes out only what came before it.
+ * the order they came, since a drop or a removal takes out only what came before it.
  *
  * The module imports no store.
  */
-import { MAX_OBSERVATION_AGE_MS } from '@/constants/aircraft-timeline'
 import type { AircraftDataSource, AircraftMetadata, AircraftObservation } from '@/types/aircraft-timeline'
 
 /** One live update, as `addObservationBatch` takes it. */
@@ -25,62 +24,90 @@ export interface SourceDrop {
   at: number
 }
 
-/** What to admit, then what to drop, before the next round. */
+/** The removal of an aircraft. */
+export interface HeldRemoval {
+  callsign: string
+  /** When it came (ms, the clock of the page that holds it) */
+  at: number
+}
+
+/** What to admit, then what to drop and remove, before the next round. No aircraft is both dropped and removed in one. */
 export interface HeldRound {
   updates: HeldUpdate[]
   drops: SourceDrop[]
+  removals: HeldRemoval[]
 }
 
-/** An aircraft's updates in the order received, and the drop that ended them; null while more can come */
+/** An aircraft's updates in the order received, and the drop or the removal that ended them; both null while more can come */
 interface HeldRun {
   updates: HeldUpdate[]
   drop: SourceDrop | null
+  removal: HeldRemoval | null
 }
 
 const held = new Map<string, HeldRun[]>()
 
+/** The aircraft's last run while more updates can come to it. */
+function openRun(runs: HeldRun[]): HeldRun | undefined {
+  const last = runs.at(-1)
+  return last?.drop || last?.removal ? undefined : last
+}
+
 /**
- * The run whose first update is the aircraft's oldest, when that is past the timeline's age limit, `newest` having just
- * been added. The count limit is left to admission, which skips repeated deliveries of a sample before counting.
+ * The run whose first update is the aircraft's oldest, when that is past the age limit, `newest` having just been added.
+ * The timeline's count limit is left to admission, which skips repeated deliveries of a sample before counting.
  */
-function runWithTooOld(runs: HeldRun[], newest: HeldUpdate): HeldRun | null {
+function runWithTooOld(runs: HeldRun[], newest: HeldUpdate, maxAgeMs: number): HeldRun | null {
   // Two stay whatever their age, as in a timeline: a parked aircraft is silent for minutes
   const count = runs.reduce((sum, run) => sum + run.updates.length, 0)
   const oldest = runs.find((run) => run.updates.length > 0)
   if (!oldest || count <= 2) return null
   const ageMs = newest.observation.receivedAt - oldest.updates[0].observation.receivedAt
-  return ageMs > MAX_OBSERVATION_AGE_MS ? oldest : null
+  return ageMs > maxAgeMs ? oldest : null
 }
 
 /**
- * Holds live updates, keeping each aircraft's within the timeline's age limit. A drop outlives the updates before it.
+ * Holds live updates, keeping each aircraft's within the age limit. A drop or a removal outlives the updates before it.
  *
  * Args:
  *   batch: The updates, in the order received.
+ *   maxAgeMs: How long before an aircraft's newest update its others may have been received (ms).
  */
-export function holdUpdates(batch: HeldUpdate[]): void {
+export function holdUpdates(batch: HeldUpdate[], maxAgeMs: number): void {
   for (const update of batch) {
     const runs = held.get(update.callsign) ?? []
-    const last = runs.at(-1)
-    if (last && !last.drop) last.updates.push(update)
-    else runs.push({ updates: [update], drop: null })
-    for (let run = runWithTooOld(runs, update); run; run = runWithTooOld(runs, update)) run.updates.shift()
+    const open = openRun(runs)
+    if (open) open.updates.push(update)
+    else runs.push({ updates: [update], drop: null, removal: null })
+    for (let run = runWithTooOld(runs, update, maxAgeMs); run; run = runWithTooOld(runs, update, maxAgeMs)) {
+      run.updates.shift()
+    }
     held.set(update.callsign, runs)
   }
 }
 
 /**
  * Holds source drops, each after the updates its aircraft has by now. One that follows a drop of the same source with
- * no update between them is left out, since it has nothing to take.
+ * no update between them is left out, and so is one that follows a removal, since it has nothing to take.
  */
 export function holdDrops(drops: SourceDrop[]): void {
   for (const drop of drops) {
     const runs = held.get(drop.callsign) ?? []
+    const open = openRun(runs)
     const last = runs.at(-1)
-    if (last && !last.drop) last.drop = drop
-    else if (last?.drop?.source !== drop.source) runs.push({ updates: [], drop })
+    if (open) open.drop = drop
+    else if (!last?.removal && last?.drop?.source !== drop.source) runs.push({ updates: [], drop, removal: null })
     held.set(drop.callsign, runs)
   }
+}
+
+/** Holds a removal after what its aircraft has by now. One that follows a removal with nothing between is left out. */
+export function holdRemoval(removal: HeldRemoval): void {
+  const runs = held.get(removal.callsign) ?? []
+  const open = openRun(runs)
+  if (open) open.removal = removal
+  else if (!runs.at(-1)?.removal) runs.push({ updates: [], drop: null, removal })
+  held.set(removal.callsign, runs)
 }
 
 /**
@@ -95,27 +122,24 @@ export function heldCallsigns(source: AircraftDataSource): string[] {
 /**
  * Returns:
  *   Everything held, to be applied round by round: round k has each aircraft's k-th run of updates, in the order
- *   received, and the drop that ended it. One round without a drop, none with nothing held. Nothing is held afterwards.
+ *   received, and the drop or removal that ended it. One round without either, none with nothing held. Nothing is held
+ *   afterwards.
  */
 export function takeHeldRounds(): HeldRound[] {
   const rounds: HeldRound[] = []
   for (const runs of held.values()) {
-    for (const [k, { updates, drop }] of runs.entries()) {
-      rounds[k] ??= { updates: [], drops: [] }
+    for (const [k, { updates, drop, removal }] of runs.entries()) {
+      rounds[k] ??= { updates: [], drops: [], removals: [] }
       for (const update of updates) rounds[k].updates.push(update)
       if (drop) rounds[k].drops.push(drop)
+      if (removal) rounds[k].removals.push(removal)
     }
   }
   held.clear()
   return rounds
 }
 
-/** Forgets an aircraft's held updates and drops. */
-export function forgetHeldUpdates(callsign: string): void {
-  held.delete(callsign)
-}
-
-/** Forgets every held update and drop. */
+/** Forgets every held update, drop and removal. */
 export function clearHeldUpdates(): void {
   held.clear()
 }

@@ -102,8 +102,8 @@ export interface AircraftObservation {
   receivedAt: number
 
   /**
-   * Set in a recording on the last sample of a run that a source drop ended; no live timeline holds it. `at` is the
-   * instant the run ended, on the clock of `observedAt`: past the sample for an aircraft that stood when it ended.
+   * Set in a recording on the last sample of a run that a source drop or the aircraft's removal ended; no live timeline
+   * holds it. `at` is the instant the run ended, on the clock of `observedAt`: past the sample for an aircraft that stood when it ended.
    * `gone` says that the aircraft was removed with it.
    */
   sourceEnd?: { at: number; gone: boolean }
@@ -267,10 +267,25 @@ export interface AircraftTimeline {
   lastListedAt: number | null
 
   /**
-   * Set on a recorded timeline that is drawn from all its samples, without the preference for recent vNAS: one with a
-   * `sourceEnd` in it. Worked out on import and for an instant replay, never written to a file; no live timeline has it.
+   * Set on a recorded timeline that is drawn from all its samples, without the preference for recent vNAS: each one of an
+   * instant replay, and an imported one with a `sourceEnd` in it or with vNAS and another source in it. Never written to
+   * a file; no live timeline has it.
    */
   drawnWhole?: true
+
+  /**
+   * Set on a recorded timeline of an instant replay: how far its display time lies behind now, by time, in place of the
+   * lag of the oldest on-time sample of its long list and of the display delay live has now. Never written to a file; no
+   * live or imported timeline has it.
+   */
+  lagTrack?: LagPoint[]
+}
+
+/** How far display time lies behind now at one moment, on a straight line to the next such point */
+export interface LagPoint {
+  /** The frame's now (ms) */
+  at: number
+  lagMs: number
 }
 
 /** Heights above ground (metres) of the run of samples contact is entered on while an aircraft has no resting height */

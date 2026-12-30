@@ -6,7 +6,8 @@ import {
   type ReplayFileTexts,
   useReplayFileImport,
 } from '@/components/UI/settings/panels/useReplayFileImport'
-import { estimateReplayMemoryMB } from '@/constants/replay'
+import { ASSUMED_TRAFFIC, estimateReplayMemoryMB, type RecordedTraffic } from '@/constants/replay'
+import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import { useReplayStore } from '@/stores/replayStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import '@/components/UI/settings/SettingsDrawer.css'
@@ -80,6 +81,14 @@ export function ReplayPanelView(props: ReplayPanelViewProps) {
   )
 }
 
+/** The aircraft recorded now, or the assumed traffic while there is none */
+function recordedTraffic(): RecordedTraffic {
+  const { timelines } = useAircraftTimelineStore.getState()
+  if (timelines.size === 0) return ASSUMED_TRAFFIC
+  const vnas = [...timelines.values()].filter((timeline) => timeline.lastSource === 'vnas').length
+  return { vnas, other: timelines.size - vnas }
+}
+
 /** Saves the live recording to a file, and opens and clears a saved one */
 export function ReplayPanel() {
   const snapshotCount = useReplayStore((state) => state.snapshots.length)
@@ -89,10 +98,13 @@ export function ReplayPanel() {
   const clearImportedReplay = useReplayStore((state) => state.clearImportedReplay)
   const bufferMinutes = useSettingsStore((state) => state.memory.maxReplayDurationMinutes)
   const { message, onFileChange } = useReplayFileImport(REPLAY_FILE_TEXTS)
+  // Counted as the panel renders, which the snapshot count makes it do, and not at every update of the timelines.
+  // An open file's aircraft are not the ones recorded
+  const traffic = viewing ? ASSUMED_TRAFFIC : recordedTraffic()
   return (
     <ReplayPanelView
       snapshotCount={snapshotCount}
-      bufferMB={estimateReplayMemoryMB(bufferMinutes)}
+      bufferMB={estimateReplayMemoryMB(bufferMinutes, traffic)}
       viewing={viewing}
       airportIcao={airportIcao}
       message={message}

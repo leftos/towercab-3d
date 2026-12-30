@@ -127,6 +127,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Aircraft that vNAS drops while you watch an instant replay no longer stand still for up to 30 seconds when you return to live.
 - On insets and other devices, aircraft that vNAS drops now leave or carry on from VATSIM with the main view, not 30 seconds later.
 - Instant and saved replays keep the vNAS track of aircraft that vNAS dropped, as when a training room ends, and take them away where they left.
+- Instant replay and **Export Replay** now reach back over the whole **Replay Buffer Duration**; before, traffic older than 5 minutes stood still and was left out of files.
+- Instant and saved replays now show each aircraft only while it was there: those that left since are in them, and later arrivals are not.
 - Arriving vNAS aircraft no longer flare about 4 feet too high or low when parked aircraft of their type report two different heights.
 - An aircraft first seen by vNAS low over the ground no longer teaches others of its type a wrong height for landing.
 - Older 747s, the Dreamlifter, the An-225 and C-5s on vNAS now rest on their wheels instead of hovering while parked.

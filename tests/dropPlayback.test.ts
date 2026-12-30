@@ -29,7 +29,11 @@ vi.mock('../src/renderer/stores/airportStore', () => ({
 }))
 
 import { useAircraftTimelineStore } from '../src/renderer/stores/aircraftTimelineStore'
-import { SOURCE_DISPLAY_DELAYS } from '../src/renderer/constants/aircraft-timeline'
+import {
+  DYNAMIC_DELAY_JITTER_BUFFER_MS,
+  SOURCE_DISPLAY_DELAYS,
+  VNAS_CADENCE_MS,
+} from '../src/renderer/constants/aircraft-timeline'
 import { useAircraftInterpolation } from '../src/renderer/hooks/useAircraftInterpolation'
 import { useReplayStore } from '../src/renderer/stores/replayStore'
 import { useVatsimStore } from '../src/renderer/stores/vatsimStore'
@@ -150,10 +154,9 @@ function drawLoopFrameAt(s: number): void {
   atSecond(s, () => frame(T0 + s * 1000))
 }
 
-/** Seconds a replay frame shows the aircraft behind its own time: its display delay, and the lag of its samples. */
+/** Seconds a replay frame shows the aircraft behind its own time: the delay of vNAS's cadence, and the lag of its samples. */
 function replayLagS(): number {
-  const delay = useAircraftTimelineStore.getState().dynamicDelays.get(CS)
-  return ((delay?.currentDelayMs ?? SOURCE_DISPLAY_DELAYS.vnas) + 80) / 1000
+  return (VNAS_CADENCE_MS + DYNAMIC_DELAY_JITTER_BUFFER_MS + 80) / 1000
 }
 
 function loadFile(observations: AircraftObservation[]): void {
@@ -287,10 +290,9 @@ describe('playing a recording in which vNAS dropped the aircraft', () => {
     expect(times.filter((t, i) => i > 0 && !(t >= times[i - 1]))).toEqual([])
   })
 
-  it('a recording without a mark plays with the preference for recent vNAS', () => {
+  it('a recording without a mark goes from its last vNAS sample straight on to its reports', () => {
     const reports = [30, 45, 60].map((s) => sample('vatsim', s, 1500 + (s - 20) * 20, 20))
     loadFile([...vnasRun(0, 20, 0, FLOWN_MPS), ...reports])
-    // On at the last vNAS speed for 30 s past the last vNAS sample, then on the reports
     const frames = scrub(0, 60, 5)
     expect(frames.map((f) => [f.s, Math.round(f.east ?? Number.NaN)])).toEqual([
       [0, 0],
@@ -298,13 +300,13 @@ describe('playing a recording in which vNAS dropped the aircraft', () => {
       [10, 750],
       [15, 1125],
       [20, 1500],
-      [25, 1875],
-      [30, 2250],
-      [35, 2625],
-      [40, 3000],
-      [45, 3375],
-      [50, 3375],
-      [55, 2838],
+      [25, 1600],
+      [30, 1700],
+      [35, 1800],
+      [40, 1900],
+      [45, 2000],
+      [50, 2100],
+      [55, 2200],
       [60, 2300],
     ])
     expect(frames.map((f) => f.displayS)).toEqual(frames.map((f) => f.s))
@@ -323,7 +325,8 @@ describe('an instant replay after vNAS dropped the aircraft', () => {
     dropAt(20.3, sample('vatsim', 15, 15 * FLOWN_MPS, FLOWN_MPS))
     receive(CS, [sample('vatsim', 30, 1700, 20), sample('vatsim', 45, 1850, 10)])
     openReplay()
-    const drawn = scrub(0, 70, FINE_STEP_S)
+    // From the receipt of the second sample on, 80 ms after it was observed: one moving report alone is not drawn
+    const drawn = scrub(1.09, 70, FINE_STEP_S)
     const frames = drawn.map((f) => ({ ...f, s: f.displayS ?? Number.NaN })).filter((f) => !(f.s < 0 || f.s > 45))
     expect(frames[0].s, 'display time of the first frame on the track').toBeLessThan(1)
     expect(frames[frames.length - 1].s, 'display time of the last frame on the track').toBeGreaterThan(44)
@@ -358,7 +361,7 @@ describe('an instant replay after vNAS dropped the aircraft', () => {
     expect(store.getShownObservations(CS), 'the samples shown in live').toBeUndefined()
   })
 
-  it('an aircraft back after 2 minutes is absent between its runs and starts the second at its first sample', () => {
+  it('an aircraft back after 2 minutes is absent between its runs, and stands at its first sample from its second on', () => {
     receive(CS, vnasRun(0, 20, 0, TAXI_MPS))
     dropAt(20.3, null)
     receive(CS, vnasRun(140, 160, 3000, TAXI_MPS))
@@ -367,40 +370,44 @@ describe('an instant replay after vNAS dropped the aircraft', () => {
     const eastAt = (s: number) => {
       const shown = s - lagS
       if (shown <= 20) return shown * TAXI_MPS
-      return shown < 140 ? null : 3000 + (shown - 140) * TAXI_MPS
+      // Its second sample was received 80 ms after second 141
+      return s < 141.08 ? null : 3000 + Math.max(0, shown - 140) * TAXI_MPS
     }
     expect(misplaced(scrub(2.005, 161, FINE_STEP_S), eastAt)).toEqual([])
   })
 
-  it('an aircraft without a drop is drawn on the preference for recent vNAS, beside one with a drop', () => {
+  it('an aircraft without a drop is drawn on its vNAS track and then its reports, beside one with a drop', () => {
     const staying = 'STAY1'
     receive(CS, vnasRun(0, 20, 0, FLOWN_MPS))
     receive(staying, vnasRun(0, 20, 0, FLOWN_MPS))
     dropAt(20.3, null)
     receive(staying, [30, 45, 60].map((s) => sample('vatsim', s, 1500 + (s - 20) * 20, 20)))
-    const live = useAircraftTimelineStore.getState().timelines.get(staying)
-    expect(useAircraftTimelineStore.getState().getRecordedTimelines().get(staying), 'its timeline').toBe(live)
+    const { timelines, getRecordedTimelines } = useAircraftTimelineStore.getState()
+    const recorded = getRecordedTimelines().get(staying)
+    expect(recorded?.observations, 'its recorded samples').toEqual(timelines.get(staying)?.observations)
+    expect(recorded?.drawnWhole, 'drawn whole').toBe(true)
     const frames = Array.from({ length: 13 }, (_, i) => {
       openReplay()
       const drawn = useAircraftTimelineStore.getState().getInterpolatedStates(T0 + i * 5000, null).get(staying)
       const east = ((drawn?.longitude ?? Number.NaN) + 122.2) * M_PER_DEG_LON
       return [i * 5, Math.round(east * 10) / 10, Math.round((drawn?.displayTime ?? Number.NaN) - T0)]
     })
-    // On at the last vNAS speed for 30 s past the last vNAS sample, then on the reports; display time in ms
+    // Not there before its first sample was received, 80 ms after 0 s; display time in ms, slower from the
+    // receipt of the first report on, as the lag rises to the reports'
     expect(frames).toEqual([
-      [0, 0, -1580],
-      [5, 256.5, 3420],
-      [10, 631.5, 8420],
-      [15, 1006.5, 13420],
-      [20, 1381.5, 18420],
-      [25, 1756.5, 23420],
-      [30, 2131.5, 28420],
-      [35, 2506.5, 33420],
-      [40, 2881.5, 38420],
-      [45, 3256.5, 43420],
-      [50, 3631.5, 48420],
-      [55, 2168.4, 53420],
-      [60, 2268.4, 58420],
+      [0, Number.NaN, Number.NaN],
+      [5, 282.7, 3770],
+      [10, 657.7, 8770],
+      [15, 1032.7, 13770],
+      [20, 1407.7, 18770],
+      [25, 1575.4, 23770],
+      [30, 1675.4, 28770],
+      [35, 1726.2, 31310],
+      [40, 1776.2, 33810],
+      [45, 1826.2, 36310],
+      [50, 1876.2, 38810],
+      [55, 1926.2, 41310],
+      [60, 1995.4, 44770],
     ])
   })
 

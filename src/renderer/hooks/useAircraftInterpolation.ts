@@ -31,12 +31,12 @@ import {
   PITCH_RATE_MULTIPLIER,
   RESTING_HEIGHT_EASE_MS,
   ROLL_RATE_MULTIPLIER,
-  STOPPED_SPEED_KTS,
   TERRAIN_SMOOTHING_LERP_FACTOR,
   TYPE_REST_CONFIRM_MAX_OFFSET_METERS,
   TYPE_REST_CONFIRM_MAX_STEP_METERS,
 } from '@/constants'
 import { newestHeightSample, silenceAround, useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
+import { isLoneMovingReport } from '@/stores/recordedObservations'
 import type {
   AircraftObservation,
   DrawRange,
@@ -1530,8 +1530,8 @@ function isDrawnThisFrame(callsign: string, timeline: TimelineInterpolationResul
   // aircraft first seen moving is not drawn held and then hidden when display time passes its first report. An
   // aircraft a vNAS drop holds is drawn at the hold's point, the only sample in its drawn list until a newer arrives.
   // One the previous frame drew stays drawn with the single report a vNAS drop leaves it: the store eases it there.
-  const isLoneMovingReport = timeline.observationCount < 2 && timeline.reportedGroundspeed >= STOPPED_SPEED_KTS
-  if (isLoneMovingReport && !timeline.heldAtDrop && !sharedInterpolatedStates.has(callsign)) return false
+  const isLone = isLoneMovingReport(timeline.observationCount, timeline.reportedGroundspeed)
+  if (isLone && !timeline.heldAtDrop && !sharedInterpolatedStates.has(callsign)) return false
 
   // Still require at least 1 observation
   if (timeline.observationCount < 1) return false

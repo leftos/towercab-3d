@@ -1169,8 +1169,8 @@ async function easeApp<T>(callsign: string, samples: AircraftObservation[], scri
       const now = Math.max(Date.now(), samples[samples.length - 1].receivedAt)
       vi.setSystemTime(now)
       feed(now)
-      // Drawn time trails the source's clock by a fixed lag
-      const probe = useAircraftTimelineStore.getState().getInterpolatedState(callsign, now)
+      useReplayStore.setState({ playbackMode: 'replay' }) // Drawn time trails the source's clock by the replay's fixed lag
+      const probe = useAircraftTimelineStore.getState().getInterpolatedStates(now, null).get(callsign)
       start = EASE_T0 + (now - (probe?.displayTime ?? Number.NaN))
       const snapshot = (timestamp: number) => ({ ...replaySnapshotBase, timestamp, vatsimTimestamp: timestamp })
       useReplayStore.setState({

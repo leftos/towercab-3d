@@ -17,6 +17,7 @@ import {
   SPARSE_REPORT_SPACING_MS,
   STOPPED_SPEED_KTS,
 } from '@/constants/flightPhase'
+import { lastObservedBy } from '@/stores/observationSearch'
 import type { AircraftObservation } from '@/types/aircraft-timeline'
 
 /** An aircraft over a runway and low, not floating on after an approach */
@@ -71,7 +72,7 @@ export type RunwayLabel = 'lined_up' | 'departure_roll' | 'landing_roll'
  * falls back from vNAS to VATSIM changes its answer when the display reaches the first VATSIM report.
  */
 export function isReportedOften(shown: AircraftObservation[] | undefined, displayTime: number): boolean {
-  const newest = shown?.findLast((obs) => obs.observedAt <= displayTime) ?? shown?.[0]
+  const newest = shown && (lastObservedBy(shown, displayTime) ?? shown[0])
   return newest?.source === 'vnas' || newest?.source === 'realtraffic'
 }
 
