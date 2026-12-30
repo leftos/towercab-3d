@@ -243,7 +243,7 @@ describe('rule 2: set checks the value against the control without writing', () 
     'refuses a slider value %s outside or not a finite number',
     async (value) => {
       await expect(open().set(DARKNESS, value)).rejects.toThrow(`${DARKNESS} takes a number from 0 to 1`)
-      expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.3)
+      expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.5)
     },
   )
 
@@ -454,7 +454,7 @@ describe('rule 4: the view of a set', () => {
     await expect(open().set('scene.shadows.darkness', 0.6, 'inset')).rejects.toThrow(
       'scene.shadows.darkness has no inset value',
     )
-    expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.3)
+    expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.5)
   })
 
   it('checks the view before the value', async () => {
@@ -473,7 +473,7 @@ describe('rule 4: the view of a set', () => {
       await expect(setView(api, 'scene.shadows.darkness', 'not-a-number', view)).rejects.toThrow(
         'scene.shadows.darkness takes the view "main" or "inset"',
       )
-      expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.3)
+      expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.5)
     },
   )
 
@@ -575,7 +575,7 @@ describe('rule 5: where a setting may be changed', () => {
     await expect(api.reset('scene.shadows.darkness')).rejects.toThrow(message)
     await expect(api.set('labels.traffic.visibilityRange', 50)).rejects.toThrow(message)
     await expect(api.reset('labels.traffic.visibilityRange')).rejects.toThrow(message)
-    expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.3)
+    expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.5)
     expect(useGlobalSettingsStore.getState().display.labelVisibilityDistance).toBe(80)
   })
 
@@ -727,7 +727,7 @@ describe('shared settings not loaded', () => {
   it('still sets and resets a device setting', async () => {
     const api = open()
     expect((await api.set('scene.shadows.darkness', 0.6)).value).toBe(0.6)
-    expect((await api.reset('scene.shadows.darkness')).value).toBe(0.3)
+    expect((await api.reset('scene.shadows.darkness')).value).toBe(0.5)
   })
 
   it('checks environment before not-loaded, then not-loaded before view and secret', async () => {

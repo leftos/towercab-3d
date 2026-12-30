@@ -10,7 +10,8 @@ describe('toCesiumShadowDarkness', () => {
     expect(toCesiumShadowDarkness(1)).toBe(0)
   })
 
-  it('inverts the default setting of 0.3', () => {
+  it('inverts a setting between the two', () => {
+    expect(toCesiumShadowDarkness(0.5)).toBeCloseTo(0.5)
     expect(toCesiumShadowDarkness(0.3)).toBeCloseTo(0.7)
   })
 

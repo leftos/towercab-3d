@@ -138,3 +138,28 @@ describe('useCesiumLighting sun shadows', () => {
     expect(shadowMap.dirty).toBe(true)
   })
 })
+
+/**
+ * Height in meters below which a part of an aircraft casts nothing on the ground: the bias CesiumJS's receive
+ * shader takes off a terrain pixel's depth (ShadowMapShader.js), over a light volume `lightRangeM` deep.
+ */
+function lostShadowHeightM(viewer: Cesium.Viewer, eyeDistanceM: number, lightRangeM: number, sunElevationDeg: number) {
+  const { depthBias } = (viewer.shadowMap as unknown as { _terrainBias: { depthBias: number } })._terrainBias
+  return depthBias * Math.max(eyeDistanceM * 0.01, 1) * lightRangeM * Math.sin((sunElevationDeg * Math.PI) / 180)
+}
+
+describe('useCesiumLighting ground shadow bias', () => {
+  const cesiumDefault = () => ({ ...DEFAULT_FAKE_SHADOW_MAP, _terrainBias: { depthBias: 0.0001 }, _primitiveBias: {} })
+
+  it.each(['3d', 'topdown'] as const)('keeps the ground shadow of an aircraft 1000 m away (%s)', (viewMode) => {
+    const viewer = fakeViewer(cesiumDefault())
+    useCesiumLighting(viewer, { ...settings(16, viewMode), aircraftShadowsOnly: true })
+    expect(lostShadowHeightM(viewer, 1000, 12_700, 16)).toBeLessThan(1)
+  })
+
+  it('keeps the depth bias setting on ground that shadows itself', () => {
+    const shadowMap = cesiumDefault()
+    useCesiumLighting(fakeViewer(shadowMap), { ...settings(16), aircraftShadowsOnly: false })
+    expect(shadowMap._terrainBias.depthBias).toBe(DEFAULT_SETTINGS.graphics.shadowDepthBias)
+  })
+})

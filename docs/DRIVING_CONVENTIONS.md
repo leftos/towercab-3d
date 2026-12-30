@@ -93,6 +93,8 @@ The browser is the newest Playwright headless shell (under `PLAYWRIGHT_BROWSERS_
 
 Each view stands alone: settings and weather go back to the start-up state before it, and a `weather` block replaces the real weather whole (`thunderstorm: true` in it reports a thunderstorm). The ground is held as wet as the view's rain keeps it, or at the view's `wetness` (0 to 1). The picture waits for tiles, buildings, the test aircraft and the fog, and the camera and the canvas size are checked. A view that fails or never settles, or an uncaught error in the page, makes the run exit 1.
 
+The field of view does carry over: a camera given by its place (`lat`, `lon`, `heightM`) takes no `fov` and keeps that of the view before it, so put a view with the wanted `fov` ahead of it, in the same run.
+
 `--cost` reads what a view costs in graphics time. It is a timing run, so it runs on this PC (`--slot critical --alone --local` with a `--reason`) through `tools/gate.ps1 run`, not the token launcher: the script refuses `--cost` on a builder or with `TC3D_ION_TOKEN` set.
 
 The token reaches only the script and its dev server, never the browser, git, a log, the report or a picture. Any other child process that the script or the dev server starts takes its environment from `withoutIonToken` (`scripts/dev/childEnv.ts`).

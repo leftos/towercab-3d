@@ -908,6 +908,7 @@ CesiumViewer Component Mount
     │      ├─ Sun elevation is computed first and passed in as lightingSettings.sunElevationDeg (null until known)
     │      ├─ Configures sun position and lighting
     │      ├─ Sets up shadow maps (size, distance, darkness)
+    │      ├─ Ground that only receives shadows takes no depth bias: CesiumJS scales the bias with distance, which would cut the lower parts of far aircraft shadows away
     │      ├─ Sun shadows are off while sunElevationDeg is below the horizon (null keeps them on)
     │      └─ Updates runtime when settings change
     │

@@ -188,7 +188,7 @@ describe('exportSelectiveData', () => {
     expect(data).toMatchObject({ version: 3, appVersion: '9.8.7', exportedPaths: [DARKNESS], airports: {} })
     expect(Object.keys(data.localSettings ?? {})).toEqual(['graphics'])
     expect(data.globalSettings).toBeUndefined()
-    expect(at(data.localSettings, 'graphics.shadowDarkness')).toBe(0.3)
+    expect(at(data.localSettings, 'graphics.shadowDarkness')).toBe(0.5)
     expect(at(data.localSettings, 'graphics.insetGraphics.shadows')).toBe(device().graphics.insetGraphics.shadows)
     expect(at(data.localSettings, 'graphics.msaaSamples')).toBeUndefined()
   })
@@ -329,7 +329,7 @@ describe('importing a part of a file', () => {
     expect([...leavesOf(data)].sort()).toEqual([QUALITY, DARKNESS, VIEWS].sort())
     await importOnly(data, QUALITY)
     expect(device().graphics.enableHdr).toBe(true)
-    expect(device().graphics.shadowDarkness).toBe(0.3)
+    expect(device().graphics.shadowDarkness).toBe(0.5)
     expect(device().ui.aircraftPanelWidth).toBe(280)
   })
 

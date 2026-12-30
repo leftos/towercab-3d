@@ -34,6 +34,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Fog, haze and smoke now each have their own colour, no longer turn nearly black at sunrise, and glow softly toward a low sun.
 - The app runs much smoother, most of all with insets open and while you turn the camera, because undrawn aircraft no longer take up time.
 - With three or more insets open, they now take turns drawing when the main view cannot keep up, which keeps the main view smoother.
+- New installs and **Reset** now draw darker shadows (50%); a **Shadow Darkness** you already have stays as it is.
 - New installs and **Reset** now start with settings that suit the device, with 3D buildings on for computers and iPads; your own settings stay as they are.
 - Edge smoothing, ambient occlusion, HDR and aircraft outlines now take effect at once, without restarting the app.
 - Rain and snow now fall behind buildings and stay out of the tower cab, follow the reported rate, fade in and out, and slow the app far less.
@@ -106,6 +107,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - A browser on another device opened while the app is still listing FSLTL and AIG models now gets the rest once the list is complete.
 - Aircraft labels no longer stay on the globe after you leave an airport.
 - An aircraft no longer turns into another type after you look away and back.
+- An aircraft's shadow on the ground is now drawn whole at every distance, so far aircraft keep theirs in wide views too.
 - An inset now keeps following the aircraft you picked in it.
 - Insets no longer freeze while their camera stands still, and they show the time of day you chose instead of the real time.
 - Aircraft labels now hide exactly where the fog you see hides the aircraft, so clear days hide none; the **Babylon Fog** setting decides it.

@@ -113,10 +113,10 @@ describe('the reset button of a row', () => {
 
   it('appears on a changed device setting and writes its default', () => {
     useSettingsStore.getState().updateGraphicsSettings({ shadowDarkness: 0.6 })
-    expect(html(DARKNESS)).toContain('aria-label="Reset Shadow Darkness to 30%"')
+    expect(html(DARKNESS)).toContain('aria-label="Reset Shadow Darkness to 50%"')
 
     pressReset(DARKNESS)
-    expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.3)
+    expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.5)
     expect(resetButton(DARKNESS)).toBeUndefined()
   })
 
@@ -159,10 +159,10 @@ describe('a slider with its own format', () => {
   })
 
   it('writes it beside the track, for a screen reader and on the reset button', () => {
-    useSettingsStore.getState().updateGraphicsSettings({ shadowDarkness: 0.5 })
-    expect(html(HALVES)).toMatch(/<output[^>]*>5 tenths<\/output>/)
-    expect(html(HALVES)).toContain('aria-valuetext="5 tenths"')
-    expect(html(HALVES)).toContain('aria-label="Reset Halves to 3 tenths"')
+    useSettingsStore.getState().updateGraphicsSettings({ shadowDarkness: 0.6 })
+    expect(html(HALVES)).toMatch(/<output[^>]*>6 tenths<\/output>/)
+    expect(html(HALVES)).toContain('aria-valuetext="6 tenths"')
+    expect(html(HALVES)).toContain('aria-label="Reset Halves to 5 tenths"')
   })
 })
 
@@ -241,7 +241,7 @@ describe('the control of a row', () => {
   })
 
   it('is a range input for a slider, showing the scaled value and writing the stored one', () => {
-    expect(html(DARKNESS)).toContain('aria-valuetext="30%"')
+    expect(html(DARKNESS)).toContain('aria-valuetext="50%"')
     fieldsOf(DARKNESS)[0].props.onChange?.({ target: { value: '0.7' } })
     expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.7)
   })

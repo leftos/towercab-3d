@@ -138,8 +138,10 @@ export function useCesiumLighting(viewer: Cesium.Viewer | null, settings: Cesium
         viewer.shadowMap.normalOffset = shadowNormalOffset
         // RECEIVE_ONLY: terrain receives shadows from aircraft but doesn't self-shadow
         viewer.terrainShadows = Cesium.ShadowMode.RECEIVE_ONLY
+        // No ground bias: the ground only receives, and Cesium scales it with distance, cutting far shadows' lower parts
+        const shadowMap = viewer.shadowMap as unknown as { dirty: boolean; _terrainBias?: { depthBias: number } }
+        if (shadowMap._terrainBias) shadowMap._terrainBias.depthBias = 0
         // Later writes of unchanged values clear the dirty flag a changed one set
-        const shadowMap = viewer.shadowMap as unknown as { dirty: boolean }
         shadowMap.dirty = true
       } else {
         viewer.terrainShadows = Cesium.ShadowMode.DISABLED
@@ -165,7 +167,8 @@ export function useCesiumLighting(viewer: Cesium.Viewer | null, settings: Cesium
 
         // Update terrain bias (affects terrain self-shadowing)
         if (shadowMap._terrainBias) {
-          shadowMap._terrainBias.depthBias = shadowDepthBias
+          // 0 on ground that only receives: Cesium scales the bias with distance, cutting far shadows' lower parts
+          shadowMap._terrainBias.depthBias = aircraftShadowsOnly ? 0 : shadowDepthBias
           shadowMap._terrainBias.polygonOffsetFactor = shadowPolygonOffsetFactor
           shadowMap._terrainBias.polygonOffsetUnits = shadowPolygonOffsetUnits
         }

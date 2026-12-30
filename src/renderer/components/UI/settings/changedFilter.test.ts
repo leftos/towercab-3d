@@ -63,7 +63,7 @@ describe('the reset of a section in the changed settings', () => {
   it('puts back a changed setting that another one disables', () => {
     useSettingsStore.getState().updateGraphicsSettings({ enableShadows: false, shadowDarkness: 0.6 })
     resetChanged([DARKNESS], false)
-    expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.3)
+    expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.5)
   })
 
   it('puts back every one of several values the store keeps together', () => {

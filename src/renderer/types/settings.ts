@@ -606,7 +606,7 @@ export interface GraphicsSettings {
   /** Maximum shadow rendering distance in meters (default: 10000) */
   shadowMaxDistance: number
 
-  /** Shadow darkness: 0.0 (invisible) to 1.0 (black) (default: 0.3) */
+  /** Shadow darkness: 0.0 (invisible) to 1.0 (black) (default: 0.5) */
   shadowDarkness: number
 
   /** Enable soft shadows vs hard shadows (PCF filtering, default: true) */
@@ -618,12 +618,13 @@ export interface GraphicsSettings {
   /** Use normal offset to reduce shadow acne artifacts (default: true) */
   shadowNormalOffset: boolean
 
-  /** Only render shadows from aircraft models, not terrain self-shadowing (default: false) */
+  /** Only render shadows from aircraft models, not terrain self-shadowing (default: true) */
   aircraftShadowsOnly: boolean
 
   // Advanced shadow bias settings (for reducing shadow banding)
   /**
-   * Shadow depth bias for terrain (default: 0.0001)
+   * Shadow depth bias for terrain (default: 0.0004)
+   * The ground takes no bias while aircraftShadowsOnly is on
    * Increase to reduce shadow banding artifacts (try 0.001 or higher)
    */
   shadowDepthBias: number
@@ -2021,7 +2022,7 @@ export const DEFAULT_SETTINGS: Omit<
     enableShadows: true,
     shadowMapSize: 2048,
     shadowMaxDistance: 10000,
-    shadowDarkness: 0.3,
+    shadowDarkness: 0.5,
     shadowSoftness: true,
     shadowFadingEnabled: false,
     shadowNormalOffset: true,
