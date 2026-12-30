@@ -1,6 +1,6 @@
 import * as Cesium from 'cesium'
 import { describe, expect, it } from 'vitest'
-import { groundShare, groundTint, type OutsideLight } from '@/utils/naturalLight'
+import { groundShare, groundShareIn, groundTint, hdrFactor, type OutsideLight } from '@/utils/naturalLight'
 import { applyCabLight, applySceneryLight } from '@/utils/sceneryLight'
 import {
   AIRCRAFT_DAY_LIGHT,
@@ -8,6 +8,9 @@ import {
   aircraftLight,
   applySurfaceLight,
   DAY_LIGHT,
+  isDrawnUnlit,
+  unlitColorShare,
+  unlitColour,
 } from '@/utils/surfaceLight'
 
 /** A model with the light CesiumJS gives it. */
@@ -45,6 +48,28 @@ describe('aircraftColorShare', () => {
 
   it.each([true, false])('is 1 in the light of day, linear %s', (isLinear) => {
     expect(aircraftColorShare({ sunHeight: null, cloudCover: 1, nightFloor: 0.16 }, isLinear)).toBeCloseTo(1, 12)
+  })
+})
+
+describe('unlitColorShare', () => {
+  const NIGHT: OutsideLight = { sunHeight: -18, cloudCover: 0, nightFloor: 0.16 }
+
+  const DAYLIGHT: OutsideLight = { sunHeight: null, cloudCover: 1, nightFloor: 0.16 }
+
+  it('is exactly 1 in the light of day with HDR', () => {
+    expect(unlitColorShare(DAYLIGHT, true)).toBe(1)
+  })
+
+  it('is 1 in the light of day without HDR, to the last digit of the display code', () => {
+    expect(unlitColorShare(DAYLIGHT, false)).toBeCloseTo(1, 12)
+  })
+
+  it('is what a lit model mixes in at night without HDR', () => {
+    expect(unlitColorShare(NIGHT, false)).toBe(aircraftColorShare(NIGHT, false))
+  })
+
+  it('is the factor the ground takes at night with HDR', () => {
+    expect(unlitColorShare(NIGHT, true)).toBe(hdrFactor(groundShareIn(NIGHT)))
   })
 })
 
@@ -99,5 +124,52 @@ describe('the layers at one sun height', () => {
     const cab = newModel()
     applyCabLight(cab, { sunHeight: Number(sunHeight), cloudCover: 0, nightFloor: 0.16 })
     expect(drawnShare(cab, Number(sunHeight), DAY_LIGHT, 0.92 * 2.2)).toBeCloseTo(withToneMapping(share), 5)
+  })
+})
+
+type Rgb = readonly [number, number, number]
+
+/** What CesiumJS's MIX draws of one channel of a texture under a colour of `mixed` at `amount`. */
+const mix = (texture: number, mixed: number, amount: number) => texture * (1 - amount) + mixed * amount
+
+describe('unlitColour', () => {
+  const WHITE: Rgb = [1, 1, 1]
+
+  it.each([
+    { rgb: WHITE, amount: 0, share: 1, mixed: 0, mixedAmount: 0 },
+    { rgb: WHITE, amount: 0, share: 0.4, mixed: 0, mixedAmount: 0.6 },
+    { rgb: WHITE, amount: 0.5, share: 0.4, mixed: 0.25, mixedAmount: 0.8 },
+    { rgb: WHITE, amount: 1, share: 0.4, mixed: 0.4, mixedAmount: 1 },
+  ])('draws share $share of the day result at amount $amount', ({ rgb, amount, share, mixed, mixedAmount }) => {
+    const result = unlitColour({ rgb, amount, share })
+
+    expect(result.amount).toBeCloseTo(mixedAmount, 12)
+    for (const channel of result.rgb) expect(channel).toBeCloseTo(mixed, 12)
+    result.rgb.forEach((channel, i) => {
+      expect(mix(0.8, channel, result.amount)).toBeCloseTo(share * mix(0.8, rgb[i], amount), 12)
+    })
+  })
+})
+
+describe('isDrawnUnlit', () => {
+  const lit = { attributes: { POSITION: 0, NORMAL: 1 } }
+  const unlit = { attributes: { POSITION: 0 } }
+
+  it('is true when no primitive of any mesh has normals', () => {
+    expect(isDrawnUnlit({ meshes: [{ primitives: [unlit, unlit] }, { primitives: [unlit] }] })).toBe(true)
+  })
+
+  it('is false when one primitive of two has normals', () => {
+    expect(isDrawnUnlit({ meshes: [{ primitives: [unlit] }, { primitives: [lit] }] })).toBe(false)
+  })
+
+  it('is false without meshes', () => {
+    expect(isDrawnUnlit({})).toBe(false)
+    expect(isDrawnUnlit({ meshes: [] })).toBe(false)
+  })
+
+  it('reads the meshes of glTF 1.0, an object keyed by name', () => {
+    expect(isDrawnUnlit({ meshes: { body: { primitives: [unlit] } } })).toBe(true)
+    expect(isDrawnUnlit({ meshes: { body: { primitives: [unlit] }, wing: { primitives: [lit] } } })).toBe(false)
   })
 })

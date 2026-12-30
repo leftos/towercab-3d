@@ -7,6 +7,7 @@ import {
   displayCode,
   groundShare,
   groundShareIn,
+  hdrFactor,
   type LightFactors,
   lightFactors,
   type OutsideLight,
@@ -48,6 +49,18 @@ export function aircraftColorShare(light: OutsideLight, isLinear: boolean): numb
 }
 
 /**
+ * The share of its colour of day an unlit aircraft is drawn at. The mixed colour is all of that model's darkness, so in
+ * high dynamic range it takes the ground's own factor, which makes up for what the tone mapping takes.
+ *
+ * @param light - The light outside
+ * @param isLinear - Whether the scene is drawn in high dynamic range
+ * @returns The share for `unlitColour`, 1 in the light of day
+ */
+export function unlitColorShare(light: OutsideLight, isLinear: boolean): number {
+  return isLinear ? hdrFactor(groundShareIn(light)) : aircraftColorShare(light, false)
+}
+
+/**
  * Scales a Cesium model's or tileset's direct and image-based lighting.
  *
  * The light colour is always assigned, even at full direct light: Cesium rebuilds every drawn tile's draw commands, and
@@ -75,4 +88,43 @@ export function applySurfaceLight(
   // CesiumJS's setter throws above 1, though its shader only multiplies by the factor it holds.
   lighting.imageBasedLightingFactor.x = light.ambient
   lighting.imageBasedLightingFactor.y = light.ambient
+}
+
+/** A colour CesiumJS mixes into a model, and the amount of it: `texture * (1 - amount) + rgb * amount`. */
+export interface MixedColour {
+  rgb: readonly [number, number, number]
+  amount: number
+}
+
+/**
+ * What to mix into an unlit model so that it comes out as it does by day, times `share`.
+ *
+ * @param day - The colour and amount of day, and the share of the day result that is wanted
+ * @returns The colour and amount to mix in, black where there is nothing to mix
+ */
+export function unlitColour({ rgb, amount, share }: MixedColour & { share: number }): MixedColour {
+  const mixedAmount = 1 - (1 - amount) * share
+  const scale = mixedAmount === 0 ? 0 : (amount * share) / mixedAmount
+  const [red, green, blue] = rgb
+  return { rgb: [red * scale, green * scale, blue * scale], amount: mixedAmount }
+}
+
+interface GltfMesh {
+  primitives?: ReadonlyArray<{ attributes?: Readonly<Record<string, unknown>> }>
+}
+
+/** The meshes of a parsed glTF: a list, or in glTF 1.0 an object keyed by name. */
+export interface GltfMeshes {
+  meshes?: ReadonlyArray<GltfMesh> | Readonly<Record<string, GltfMesh>>
+}
+
+/**
+ * Whether CesiumJS draws all of a model unlit, as it does every primitive without normals.
+ *
+ * @param gltf - The model's parsed glTF
+ * @returns True when it has primitives and none of them has normals
+ */
+export function isDrawnUnlit(gltf: GltfMeshes): boolean {
+  const primitives = Object.values(gltf.meshes ?? {}).flatMap((mesh) => mesh.primitives ?? [])
+  return primitives.length > 0 && primitives.every((primitive) => primitive.attributes?.NORMAL === undefined)
 }

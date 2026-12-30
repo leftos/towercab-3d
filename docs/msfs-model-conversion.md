@@ -196,7 +196,7 @@ The following mesh primitive attributes are removed:
 |-----------|--------|
 | `COLOR_0` | Vertex colors not needed for traffic display |
 | `TEXCOORD_1` | Secondary UVs (lightmaps) not used |
-| `NORMAL` | Normals removed (simplified lighting) |
+| `NORMAL` | Normals removed; CesiumJS then draws the model unlit, and the app darkens it by its colour ([aircraft-drawing](architecture/aircraft-drawing.md)) |
 | `TANGENT` | Tangents removed (no normal mapping) |
 | `JOINTS_0` | Bone indices removed (skinning stripped from AIG models) |
 | `WEIGHTS_0` | Bone weights removed (skinning stripped from AIG models) |

@@ -17,7 +17,16 @@ import {
   updateSurfaceAnimation,
   wheelRadiusForWingspan,
 } from '@/utils/surfaceAnimationController'
-import { AIRCRAFT_DAY_LIGHT, aircraftColorShare, aircraftLight, applySurfaceLight } from '@/utils/surfaceLight'
+import {
+  AIRCRAFT_DAY_LIGHT,
+  aircraftColorShare,
+  aircraftLight,
+  applySurfaceLight,
+  isDrawnUnlit,
+  type MixedColour,
+  unlitColorShare,
+  unlitColour,
+} from '@/utils/surfaceLight'
 import {
   FSLTL_MODEL_HEIGHT_OFFSET,
   getFsltlModelColorBlendAmount,
@@ -90,6 +99,19 @@ let isPoolReady = false
 
 /** Whether the models that stand in for an aircraft's own were there at the last frame; none is drawn before. */
 export const isAircraftModelPoolReady = (): boolean => isPoolReady
+
+/**
+ * Writes the colour CesiumJS mixes into an aircraft, darkened to `share` of what it is by day. An unlit model takes all
+ * of its darkness from this colour, since the light on it changes nothing.
+ */
+function paintModel(model: Cesium.Model, day: MixedColour & { share: number }, isUnlit: boolean): void {
+  const { rgb, amount, share } = day
+  const [red, green, blue] = rgb
+  const lit: MixedColour = { rgb: [red * share, green * share, blue * share], amount }
+  const mixed = isUnlit ? unlitColour(day) : lit
+  model.color = new Cesium.Color(...mixed.rgb, 1.0)
+  model.colorBlendAmount = mixed.amount
+}
 
 /**
  * Manages aircraft 3D model rendering using Cesium.Model pool
@@ -181,6 +203,9 @@ export function useAircraftModels(
 
   // Track animation counts per model URL (populated via gltfCallback during model loading)
   const modelAnimationCountsRef = useRef<Map<string, number>>(new Map())
+
+  // The loaded models CesiumJS draws unlit. Held by model, since a slot shows its old one until the new one lands.
+  const unlitModelsRef = useRef(new WeakSet<Cesium.Model>())
 
   // Track URLs that have failed to load (avoid repeated error logging)
   const failedModelUrlsRef = useRef<Set<string>>(new Set())
@@ -301,6 +326,7 @@ export function useAircraftModels(
     // CesiumJS mixes a model's colour in after lighting it, so the colour has to darken by itself.
     // The scene's own switch is read, which holds the setting where the graphics card can draw it, so a switch shows at once.
     const colorShare = aircraftColorShare(outsideLight, viewer.scene.highDynamicRange)
+    const unlitShare = unlitColorShare(outsideLight, viewer.scene.highDynamicRange)
 
     // Update each aircraft model (using filtered list after culling)
     for (const aircraft of filteredAircraft.values()) {
@@ -427,6 +453,7 @@ export function useAircraftModels(
             // Load new model in background
             // Use gltfCallback to capture animation count for gear animation system
             const modelUrl = modelInfo.modelUrl
+            let isUnlit = false
             const modelLoad = Cesium.Model.fromGltfAsync({
               url: modelUrl,
               show: false,
@@ -440,6 +467,7 @@ export function useAircraftModels(
                 // Capture animation count from parsed glTF
                 const animCount = gltf.animations?.length ?? 0
                 modelAnimationCountsRef.current.set(modelUrl, animCount)
+                isUnlit = isDrawnUnlit(gltf)
               },
             })
               .then((newModel) => {
@@ -456,6 +484,7 @@ export function useAircraftModels(
                 keepSkyAboveEllipsoid(newModel)
                 viewer.scene.primitives.add(newModel)
                 modelPool.current.set(poolIndex, newModel)
+                if (isUnlit) unlitModelsRef.current.add(newModel)
                 modelPoolLoading.current.delete(poolIndex)
                 return true
               })
@@ -524,22 +553,25 @@ export function useAircraftModels(
           // Apply color blend - full white in topdown, preserve textures in 3D
           // FSLTL/VMR models get no blend by default in 3D mode to show their liveries
           const isFsltlOrVmr = modelInfo.isFsltl === true
-          if (viewMode === 'topdown') {
-            // Always white in top-down view for visibility (both FSLTL and built-in)
-            model.color = new Cesium.Color(colorShare, colorShare, colorShare, 1.0)
-            model.colorBlendAmount = 1.0
-          } else {
+          // Always white in top-down view for visibility (both FSLTL and built-in)
+          let dayColour: MixedColour = { rgb: [1, 1, 1], amount: 1.0 }
+          if (viewMode !== 'topdown') {
             // In 3D mode: FSLTL/VMR models show liveries, built-in models get configurable tint
             const effectiveBrightness = isFsltlOrVmr ? fsltlModelBrightness : builtinModelBrightness
             const tintColor = isFsltlOrVmr ? 'white' : builtinModelTintColor
-            const modelColorRgb = getModelColorRgb(effectiveBrightness, tintColor)
-            const blendAmount = isFsltlOrVmr
-              ? getFsltlModelColorBlendAmount(effectiveBrightness)
-              : getModelColorBlendAmount(effectiveBrightness, tintColor)
-            const [red, green, blue] = modelColorRgb
-            model.color = new Cesium.Color(red * colorShare, green * colorShare, blue * colorShare, 1.0)
-            model.colorBlendAmount = blendAmount
+            dayColour = {
+              rgb: getModelColorRgb(effectiveBrightness, tintColor),
+              amount: isFsltlOrVmr
+                ? getFsltlModelColorBlendAmount(effectiveBrightness)
+                : getModelColorBlendAmount(effectiveBrightness, tintColor),
+            }
           }
+          const isUnlit = unlitModelsRef.current.has(model)
+          paintModel(
+            model,
+            { ...dayColour, share: isUnlit && viewMode !== 'topdown' ? unlitShare : colorShare },
+            isUnlit,
+          )
 
           // Show the model
           model.show = true
