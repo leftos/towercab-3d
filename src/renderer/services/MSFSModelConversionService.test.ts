@@ -39,6 +39,7 @@ function scanned(fileName: string, modelKey: string | null, converterVersion: nu
     file_name: fileName,
     file_size: 2048,
     converter_version: converterVersion,
+    is_ours: true,
   }
 }
 
@@ -428,6 +429,23 @@ describe('MSFSModelConversionService host cache', () => {
     expect(host.invoke).toHaveBeenCalledWith('delete_cache_file', { path: old.path })
     expect(host.invoke).toHaveBeenCalledWith('delete_cache_file', { path: unkeyed.path })
     expect(service.getCachedModel('Old', 'fsltl')).toBeNull()
+  })
+
+  it('leaves a scanned GLB that TowerCab did not write, neither deleting nor caching it', async () => {
+    const service = await freshService()
+    const foreign = { ...scanned('airport.glb', null, null), is_ours: false }
+    const keyed = { ...scanned('fsltl_Copy.glb', 'fsltl_Copy', CURRENT_VERSION), is_ours: false }
+    host.invoke.mockImplementation(async (command) =>
+      command === 'scan_cache_directory' ? [foreign, keyed] : undefined,
+    )
+    const log = vi.spyOn(console, 'log')
+
+    await loaders(service).loadCachedModels('C:/cache')
+
+    expect(host.invoke).not.toHaveBeenCalledWith('delete_cache_file', expect.anything())
+    expect(service.getCachedModel('Copy', 'fsltl')).toBeNull()
+    expect(log).toHaveBeenCalledWith('[MSFSConversion] left alone 2 GLB file(s) that TowerCab did not write')
+    log.mockRestore()
   })
 
   it('finds a converted model on disk by its key without building a file name', async () => {

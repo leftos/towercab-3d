@@ -74,6 +74,8 @@ pub struct CachedGlbInfo {
     pub file_size: u64,
     /// Converter version used to create this GLB (from asset.extras.towercab3d.converterVersion)
     pub converter_version: Option<u32>,
+    /// Whether the converter wrote this file (`is_converted_glb`); only such a file may be deleted
+    pub is_ours: bool,
 }
 
 /// Livery info from aircraft.cfg FLTSIM section
@@ -2786,6 +2788,12 @@ pub(crate) fn read_glb_extras(glb_path: &std::path::Path) -> Option<GlbExtras> {
     })
 }
 
+/// Whether the converter wrote the GLB at `glb_path`: its JSON chunk holds
+/// `asset.extras.towercab3d`, whatever the file is named or its header length says.
+pub(crate) fn is_converted_glb(glb_path: &Path) -> bool {
+    read_glb_extras(glb_path).is_some()
+}
+
 /// Logs that the GLB at `glb_path` was refused for `reason` and returns None for the caller.
 fn refuse_glb(glb_path: &Path, reason: &str) -> Option<GlbExtras> {
     tracing::warn!(
@@ -2905,8 +2913,10 @@ pub(crate) fn scan_cache_dir_sync(
 
 /// What the scan lists for the GLB at `path`. A GLB that cannot be validated, or whose embedded
 /// metadata lacks its source or livery title, is listed without a key or a version, which the app
-/// treats as outdated: it deletes the file and converts the model again.
+/// treats as outdated when the file is the converter's: it deletes it and converts the model again.
 fn cached_glb_info(path: &Path, file_size: u64) -> CachedGlbInfo {
+    let written = read_glb_extras(path);
+    let is_ours = written.is_some();
     let extras = match check_glb_length(path, file_size) {
         Err(GlbDefect::Unreadable) => {
             tracing::warn!(
@@ -2925,7 +2935,7 @@ fn cached_glb_info(path: &Path, file_size: u64) -> CachedGlbInfo {
             );
             None
         }
-        Ok(()) => read_glb_extras(path),
+        Ok(()) => written,
     };
     let keyed = extras.and_then(|extras| match (extras.source, extras.livery_title) {
         (Some(source), Some(title)) => {
@@ -2952,6 +2962,7 @@ fn cached_glb_info(path: &Path, file_size: u64) -> CachedGlbInfo {
             .unwrap_or_default(),
         file_size,
         converter_version,
+        is_ours,
     }
 }
 
@@ -3195,6 +3206,7 @@ mod tests {
                 file_name: "fsltl_FSLTL_B738_Southwest-0123abcd.glb".to_string(),
                 file_size: 1024,
                 converter_version: Some(7),
+                is_ours: true,
             })
             .collect()
     }
@@ -3460,6 +3472,63 @@ mod tests {
             assert_eq!(model.model_key, None, "{}", model.file_name);
             assert_eq!(model.converter_version, None, "{}", model.file_name);
         }
+    }
+
+    /// A folder holding a GLB of ours, another tool's GLB, a text file named `.glb` and a GLB of
+    /// ours whose header declares the wrong length.
+    fn mixed_cache_folder() -> (TempFolder, [PathBuf; 4]) {
+        let folder = TempFolder::new();
+        let paths =
+            ["ours.glb", "other.glb", "notes.glb", "cut.glb"].map(|name| folder.path().join(name));
+        let ours = minimal_glb(8, 64);
+        let foreign = String::from_utf8_lossy(&ours).replace("towercab3d", "otherTool1");
+        let contents = [
+            ours.clone(),
+            foreign.into_bytes(),
+            b"shopping list".to_vec(),
+            ours[..ours.len() - 16].to_vec(),
+        ];
+        for (path, content) in paths.iter().zip(contents) {
+            fs::write(path, content).expect("write cache file");
+        }
+        (folder, paths)
+    }
+
+    #[test]
+    fn clear_and_delete_leave_files_towercab_did_not_write() {
+        let (folder, [ours, other, notes, cut]) = mixed_cache_folder();
+        let text = |path: &Path| path.to_string_lossy().into_owned();
+
+        let refusal =
+            crate::files::delete_cache_file_sync(text(&other)).expect_err("another tool's GLB");
+        assert!(refusal.contains(&text(&other)), "{refusal}");
+        assert!(other.exists(), "the refused file must stay");
+        crate::files::delete_cache_file_sync(text(&ours)).expect("delete our GLB");
+        assert!(!ours.exists());
+
+        fs::write(&ours, minimal_glb(8, 64)).expect("write GLB");
+        crate::files::clear_cache_dir_sync(text(folder.path())).expect("clear the cache");
+        let left = [&ours, &other, &notes, &cut].map(|path| path.exists());
+        assert_eq!(left, [false, true, true, false]);
+    }
+
+    #[test]
+    fn scan_says_which_files_towercab_did_not_write() {
+        let (folder, _) = mixed_cache_folder();
+        let mut said: Vec<_> = scan_cache_dir_sync(folder.path())
+            .expect("scan cache folder")
+            .into_iter()
+            .map(|model| (model.file_name, model.is_ours))
+            .collect();
+        said.sort();
+        let wanted = [
+            ("cut.glb", true),
+            ("notes.glb", false),
+            ("other.glb", false),
+            ("ours.glb", true),
+        ]
+        .map(|(name, is_ours)| (name.to_string(), is_ours));
+        assert_eq!(said, wanted);
     }
 
     #[test]

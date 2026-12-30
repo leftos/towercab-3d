@@ -111,6 +111,8 @@ interface CachedGlbInfo {
   file_name: string
   file_size: number
   converter_version: number | null
+  /** Whether TowerCab's converter wrote the file; any other file is never deleted or cached */
+  is_ours: boolean
 }
 
 /** One source model as `GET /api/msfs/index` sends it: no folder or path fields, which stay on the host */
@@ -469,6 +471,15 @@ class MSFSModelConversionServiceClass {
     }
   }
 
+  /** The scanned files the converter wrote; the rest are counted in one log line and left on disk */
+  private modelsWrittenByTowerCab(scanned: CachedGlbInfo[]): CachedGlbInfo[] {
+    const own = scanned.filter((file) => file.is_ours)
+    if (own.length < scanned.length) {
+      console.log(`[MSFSConversion] left alone ${scanned.length - own.length} GLB file(s) that TowerCab did not write`)
+    }
+    return own
+  }
+
   /**
    * Load existing cached GLB models from disk into memory cache
    * This makes pre-converted models immediately available
@@ -486,12 +497,13 @@ class MSFSModelConversionServiceClass {
         return
       }
 
-      onProgress?.(`Loading ${cachedModels.length} cached models...`)
+      const ownModels = this.modelsWrittenByTowerCab(cachedModels)
+      onProgress?.(`Loading ${ownModels.length} cached models...`)
 
       // Add each cached model to memory cache (delete outdated versions)
       let loadedCount = 0
       let deletedCount = 0
-      for (const cached of cachedModels) {
+      for (const cached of ownModels) {
         // Delete models with old/missing converter versions, or no embedded source and title
         if (cached.model_key === null || cached.converter_version !== CONVERTER_VERSION) {
           console.log(

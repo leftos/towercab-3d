@@ -779,13 +779,13 @@ The `converterVersion` field tracks which version of the conversion logic was us
 - TypeScript frontend: `CONVERTER_VERSION` constant in `MSFSModelConversionService.ts`
 - Rust owner and remote route: `CONVERTER_VERSION` constant in `conversion.rs`
 
-All three must match; the Rust test `conversion::tests::converter_versions_match` checks it. When loading cached models on startup, the frontend deletes GLBs with an old or missing converter version, or with no `source` or `liveryTitle` in their extras, so the model is converted again once when it is next requested.
+All three must match; the Rust test `conversion::tests::converter_versions_match` checks it. When loading cached models on startup, the frontend deletes GLBs of its own with an old or missing converter version, or with no `source` or `liveryTitle` in their extras, so the model is converted again once when it is next requested. A GLB without `asset.extras.towercab3d` is not the converter's: the scan marks it (`is_ours`), and neither the start, the size limit nor Clear Cache deletes it, since a user may pick a folder that holds other models.
 
 ### Cache Integrity
 
 - **Atomic GLB writes**: the converter writes each GLB to `.{name}.{pid}.tmp` beside the final name and renames it into place, so a failed or killed conversion never leaves a truncated GLB under the loaded name. At start the converter removes `.*.tmp` files older than one hour from its output folder.
 - **Atomic index writes**: `save_model_cache` in `msfs.rs` writes the model index to a temp file in the cache folder and renames it over `{source}_model_cache.json`.
-- **Damaged GLBs**: `scan_cache_directory` compares the length in each GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no converter version (and logs a warning), so the app deletes it and converts the model again.
+- **Damaged GLBs**: `scan_cache_directory` compares the length in each GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no converter version (and logs a warning), so the app deletes it and converts the model again. One too damaged for its JSON to be read cannot be told from a foreign file and stays until its livery is converted again.
 - **Index path form**: every path in the index is joined by name, as the `model.cfg` or `base_container` spells it, never resolved through junctions. Canonical paths serve only comparisons and the package rule. `normalize_path_string` turns `\\?\UNC\server\share` into `\\server\share`, so a Community folder on a network share works.
 - **Index cache version**: `MODEL_CACHE_VERSION` in `msfs.rs` names the cache format. The listing does not use a cache of another version and rebuilds it once with a full scan.
 
