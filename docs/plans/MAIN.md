@@ -6,14 +6,13 @@
 
 - [/] TC3D-185 Design night and dusk lighting that follows natural light across the whole scene · release vNext
   - [ ] TC3D-819 Merge feat/natural-light to main (#284) · release vNext
-  - [ ] TC3D-820 Darken ground, buildings, scenery, aircraft and cab by one light from the sun's height · release vNext
-  - [ ] TC3D-821 Draw a sky of our own from day to night, with stronger sunset colours · release vNext
   - [ ] TC3D-822 Let clouds, haze, rain, far hills and the sea follow the evening sky · release vNext
   - [ ] TC3D-823 Let shadows soften as the sun sinks, so the ground does not jump brighter at sunset · release vNext
   - [ ] TC3D-824 Draw a few clear stars of our own at night · release vNext
-  - [ ] TC3D-825 Draw a smaller, softer sun · release vNext
-  - [ ] TC3D-826 Calm the lit windows at night · release vNext
+  - [/] TC3D-825 Draw a smaller, softer sun · release vNext
   - [ ] TC3D-827 Replace the Night-Time Darkening settings with one Night Brightness slider · release vNext
+  - [ ] TC3D-831 Light scenery and aircraft below sea-level height from the right sky, as at KSFO · release vNext
+  - [ ] TC3D-832 Let the glass and windows of 3D buildings follow the one light · release vNext
 
 ## Custom scenery
 

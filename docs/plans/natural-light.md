@@ -18,15 +18,13 @@ Every layer follows a curve of its own today. The ground stays at day brightness
 
 One value drives every layer: the light outside, worked out from the sun's height. Ground, terrain, buildings, scenery and aircraft take the same share of it; sky, clouds, haze and cab follow from it; only lamps and windows do not dim. The formula is in `target.md`; its constants are Table 9.34.1 of the *Explanatory Supplement to the Astronomical Almanac* (1992). Under a full overcast the light is about 0.3 of clear from +10 degrees down and 0.2 with a high sun.
 
-## Order
+## Where it stands
 
-TC3D-558 (Light OSM buildings from the airport's sky, not the Earth's centre) is on the branch.
+On `feat/natural-light` (PR #284): the buildings' own sky light (TC3D-558), the sky of our own with the owner's strongest sunset colours (TC3D-821), the one light on ground, buildings, scenery, cab and aircraft (TC3D-820), and calmer lit windows in stretches of a floor (TC3D-826).
 
-1. TC3D-820 (Darken ground, buildings, scenery, aircraft and cab by one light from the sun's height) and TC3D-821 (Draw a sky of our own from day to night, with stronger sunset colours), side by side.
-2. TC3D-822 (Let clouds, haze, rain, far hills and the sea follow the evening sky), TC3D-823 (Let shadows soften as the sun sinks, so the ground does not jump brighter at sunset), TC3D-824 (Draw a few clear stars of our own at night), TC3D-825 (Draw a smaller, softer sun) and TC3D-826 (Calm the lit windows at night).
-3. TC3D-827 (Replace the Night-Time Darkening settings with one Night Brightness slider), last.
+Next, in this order where files allow: the sun (TC3D-825, chosen, in its last fix round), the sky map of models below sea-level height (TC3D-831), glass and windows (TC3D-832), shadows (TC3D-823), haze, then weather light, then the sea (TC3D-822), stars (TC3D-824, after the sun), and the Night Brightness slider last (TC3D-827).
 
-Trial code to build from is on the branches `nl-curve` and `nl-sky-own`. CesiumJS's own sky was tuned as far as its parameters go and cannot draw an orange sunset: at dusk it is partly see-through over black.
+The sky's colours have one home, `SKY_ROWS` in `src/renderer/utils/naturalSkyColours.ts`; the table in `target.md` keeps the milder colours it was approved with.
 
 TC3D-59, TC3D-509 and the night-boost half of TC3D-58 are part of this. TC3D-71 (airport lighting) stays its own issue and follows it.
 
