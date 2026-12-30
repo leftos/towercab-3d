@@ -95,7 +95,7 @@
 ### No milestone
 - [ ] TC3D-355 Add the KPBI and KBJC boundaries by OSM id and keep KGSO at the next data refresh · release vNext+1
 - [ ] TC3D-510 Log when the building lookup cannot read a GPU buffer because Cesium renamed it · release vNext+1
-- [ ] TC3D-558 Light OSM buildings from the airport's sky, not the Earth's centre · release vNext+1
+- [ ] TC3D-558 Light OSM buildings from the airport's sky, not the Earth's centre · release vNext
 
 ## vNAS
 
@@ -189,9 +189,9 @@
 - [ ] TC3D-758 Let an aircraft move off without a halt when its first update after a short pause is late · release vNext+1
 - [ ] TC3D-759 Keep a VATSIM aircraft's spoilers stowed until its drawn wheels touch · release vNext+1
 - [ ] TC3D-760 Show Roll Out promptly when vNAS is lost just after touchdown · release vNext+1
-- [ ] TC3D-763 Show only what was there in an instant replay: later aircraft and later vNAS leave the past alone · release vNext+1
+- [/] TC3D-763 Show only what was there in an instant replay: later aircraft and later vNAS leave the past alone · release vNext
 - [ ] TC3D-765 Clear an inset's aircraft when the main window clears its own · release vNext+1
-- [ ] TC3D-770 Keep aircraft that left in saved replays · release vNext+1
+- [/] TC3D-770 Keep aircraft that left in saved replays · release vNext
 - [ ] TC3D-775 Keep a remote browser's aircraft history when its clock runs minutes ahead of the host · release vNext+1
 - [ ] TC3D-793 Stop aircraft flipping over when a replay is scrubbed back
 - [ ] TC3D-794 Draw aircraft in place at once after a gap in live drawing
@@ -300,7 +300,6 @@
 - [ ] TC3D-737 Stop tests from pinning the exact wording of sentences people read
 - [ ] TC3D-743 Lint and format the tests folder with Biome
 - [ ] TC3D-782 Delete the unsigned Mac workflow and its README note once a signed release is out · release vNext+1
-- [ ] TC3D-790 Strip Cesium's debug checks from the release build · release vNext
 
 ## Dependency updates
 
@@ -321,7 +320,7 @@
 - [ ] TC3D-74 Design selecting an aircraft on the desktop from a phone
 - [ ] TC3D-75 Design a command palette for airports, bookmarks, aircraft and toggles
 - [ ] TC3D-159 Design VR on Cesium through WebXR
-- [ ] TC3D-185 Design night and dusk lighting that follows natural light across the whole scene · release vNext+2
+- [/] TC3D-185 Design night and dusk lighting that follows natural light across the whole scene · release vNext
 - [ ] TC3D-210 Replace the terrain flattening with the greenfield airfield surface · release vNext+1
 - [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext+1
 - [ ] TC3D-725 Show live CRC displays on the monitors of the tower cab, and zoom to the real window · release vNext+1
@@ -377,15 +376,17 @@
 - [ ] TC3D-755 Make the M key toggle the measuring tool, as the cheatsheet says · release vNext+1
 - [ ] TC3D-756 Fit the replay bar on a phone's width · release vNext+1
 - [ ] TC3D-757 Let a bookmark or Back to Cab win over a follow that has just begun · release vNext+1
-- [ ] TC3D-783 Export Replay saves only the last 5 minutes, not the whole replay buffer · release vNext+1
+- [/] TC3D-783 Keep the whole replay buffer: beyond 5 minutes, replay stands still and export is cut · release vNext
 - [ ] TC3D-789 Check that the measuring line is not painted on scenery walls · release vNext+1
 - [ ] TC3D-801 Correct runway ends that lie beside the drawn runway · release vNext+1
 - [ ] TC3D-803 Find out whether opening insets makes the app stutter while models are relit · release vNext+1
-- [ ] TC3D-804 Draw whole aircraft shadows at every distance, and darker · release vNext
 - [ ] TC3D-805 Draw aircraft even when one pooled model fails to load · release vNext+1
-- [ ] TC3D-806 Let buildings cast shadows on the ground · release vNext
 - [ ] TC3D-808 Show the top-down view height in feet, not metres labelled ft · release vNext+1
 - [ ] TC3D-811 Tidy the aircraft panel and where the second inset opens · release vNext+1
+- [ ] TC3D-812 Smooth the tower cab's window posts at Low and Medium weather quality · release vNext+1
+- [ ] TC3D-813 Open very large replay files, or warn when saving one · release vNext+1
+- [ ] TC3D-814 End an aircraft's track where it left while a replay was open · release vNext+1
+- [ ] TC3D-815 Record instant replays with RealTraffic traffic too · release vNext+1
 
 ## Design files
 
@@ -398,6 +399,7 @@
 - [custom-scenery.md](custom-scenery.md) — TC3D-469, TC3D-470, TC3D-515, TC3D-634, Custom scenery
 - [ground-snow-and-water.md](ground-snow-and-water.md) — TC3D-786, TC3D-795, TC3D-796, TC3D-797, TC3D-798, TC3D-799, TC3D-800
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
+- [natural-light.md](natural-light.md) — TC3D-185
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
 - [pushback-tug.md](pushback-tug.md) — TC3D-363
