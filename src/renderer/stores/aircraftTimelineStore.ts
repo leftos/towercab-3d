@@ -11,8 +11,8 @@
  *    observed and from which source. Time-based pruning ensures consistent
  *    replay duration across all data sources.
  *
- * 2. **Display Delay**: Each source has a different delay (VATSIM 15s, vNAS 2s,
- *    RealTraffic 5s). The delay for an aircraft is determined by its most recent source.
+ * 2. **Display Delay**: Each source has a different delay (`SOURCE_DISPLAY_DELAYS`).
+ *    The delay for an aircraft is determined by its most recent source.
  *
  * 3. **Interpolation**: At render time, we calculate displayTime = now - delay,
  *    find observations bracketing that time, and interpolate between them.
@@ -2372,6 +2372,7 @@ function heldAtDropPosition(
       ? reconciliation
       : {
           targetObservedAt: point.observedAt,
+          targetSample: point,
           startLat: start.latitude,
           startLon: start.longitude,
           startAlt: start.altitude,
@@ -2495,10 +2496,11 @@ function deriveHeading(
 // Reconciliation state for smooth transitions after extrapolation
 type ReconciliationState = {
   targetObservedAt: number // The 'after' observation we're heading toward
+  targetSample: AircraftObservation // That observation: another one can have the same observed time
   startLat: number // Where we were when we started
   startLon: number
   startAlt: number
-  startDisplayTime: number // displayTime when we started
+  startDisplayTime: number // displayTime the aircraft leaves the start position at (`rampStartDisplayTime`)
   anchorObservedAt: number // Anchor (oldest obs) when this reconciliation was created
   // How far off its report the aircraft is still drawn, while that closes (`reportReconciliation`); on the way to the
   // target, how far its heading, and its height where the gap has that part, are off the bracket's, or off the target's
@@ -2546,6 +2548,24 @@ function restartReason(
   if (reconciliation.targetObservedAt !== targetObservedAt) return 'NEW_TARGET'
   if (reconciliation.anchorObservedAt !== anchorObservedAt) return 'ANCHOR_SHIFT'
   return reconciliation.ramps !== ramps ? 'RAMPS_CHANGED' : null
+}
+
+/** Whether two positions are at exactly the same place and height. */
+function isSamePlace(a: DrawnPosition, b: DrawnPosition): boolean {
+  return a.latitude === b.latitude && a.longitude === b.longitude && a.altitude === b.altitude
+}
+
+/**
+ * Whether the last frame of a replay drew the aircraft on its way to this bracket's earlier sample: it is there at that
+ * sample's time. A live aircraft may still be off that way, so it starts from where it was drawn (`lastDrawnDisplayTime`).
+ */
+function arrivesAtBefore(
+  last: ReconciliationState | undefined,
+  before: AircraftObservation,
+  liveState: DynamicDelayState | null,
+): boolean {
+  if (liveState || !last || last.report) return false
+  return isSamePlace(last.targetSample, before)
 }
 
 /**
@@ -2628,6 +2648,29 @@ function drawnInFrameBefore(
 ): DrawnPose | undefined {
   const follows = followsLiveFrame(frame.liveState, frame.now, prior.lastRenderedPos)
   return follows ? frame.liveState?.lastDrawnPosition : undefined
+}
+
+/**
+ * Longest time (ms) from the last live frame for a new way to start at that frame's display time: long enough for insets
+ * that take turns, short enough that a way begun on the wrong side of a sample is off by no more than the lag it removes.
+ */
+const LAST_DRAWN_TIME_MAX_GAP_MS = 250
+
+/**
+ * The display time the last live frame's drawn position is for: that frame's, at most this frame's own time back, so a
+ * display time that jumps ahead shows as no jump, and not before the time of a target sample the aircraft stood at. This
+ * frame's in replay, for an aircraft parked at its sample (it keeps no reconciliation), when no live frame came just
+ * before, or when the last one is over LAST_DRAWN_TIME_MAX_GAP_MS old.
+ */
+function lastDrawnDisplayTime(frame: ReportFrame, prior: PriorFrameState): number {
+  const { liveState, now, displayTime } = frame
+  const target = prior.reconciliation?.targetSample
+  const drawn = drawnInFrameBefore(frame, prior)
+  if (!target || !drawn || liveState?.lastDisplayTime === undefined) return displayTime
+  const sinceLastMs = now - liveState.lastUpdateTime
+  if (sinceLastMs > LAST_DRAWN_TIME_MAX_GAP_MS) return displayTime
+  const drawnAt = displayTime - Math.max(0, Math.min(displayTime - liveState.lastDisplayTime, sinceLastMs))
+  return isSamePlace(target, drawn) ? Math.min(displayTime, Math.max(drawnAt, target.observedAt)) : drawnAt
 }
 
 /**
@@ -2726,6 +2769,7 @@ function reportState(
 ): ReconciliationState {
   return {
     targetObservedAt: report.observedAt,
+    targetSample: report,
     startLat: target.latitude,
     startLon: target.longitude,
     startAlt: target.altitude,
@@ -3726,14 +3770,15 @@ function interpolateTimeline(
     const restarts = reconciliationRestarts(reconciliation, after.observedAt, oldestObs.observedAt, ramps)
 
     if (restarts) {
-      if (lastRenderedPos && !isLastBeforeGone(before)) {
-        // We know exactly where the aircraft was - use that as start point
+      if (lastRenderedPos && !isLastBeforeGone(before) && !arrivesAtBefore(reconciliation, before, liveState)) {
+        // We know exactly where the aircraft was, and when - use that as start point
         newReconciliation = {
           targetObservedAt: after.observedAt,
+          targetSample: after,
           startLat: lastRenderedPos.latitude,
           startLon: lastRenderedPos.longitude,
           startAlt: lastRenderedPos.altitude,
-          startDisplayTime: rampStartDisplayTime(displayTime, after, ramps),
+          startDisplayTime: rampStartDisplayTime(lastDrawnDisplayTime(reportFrame, prior), after, ramps),
           anchorObservedAt: oldestObs.observedAt,
           ramps,
         }
@@ -3749,9 +3794,10 @@ function interpolateTimeline(
           )
         }
       } else {
-        // First time seeing this aircraft, or held at the sample it was gone after - use 'before' as start
+        // First time seeing this aircraft, held at the sample it was gone after, or arriving at 'before' - start there
         newReconciliation = {
           targetObservedAt: after.observedAt,
+          targetSample: after,
           startLat: before.latitude,
           startLon: before.longitude,
           startAlt: before.altitude,
@@ -3764,7 +3810,7 @@ function interpolateTimeline(
         if (callsign === debugState.__interpDebugCallsign) {
           const ts = new Date().toISOString().slice(11, 23)
           console.log(
-            `[Interp] ${ts} ${callsign} NEW TARGET - NO lastRenderedPos, using before ` +
+            `[Interp] ${ts} ${callsign} NEW TARGET - using before ` +
               `(${before.latitude.toFixed(4)}, ${before.longitude.toFixed(4)}) targetObs=${after.observedAt}`,
           )
         }

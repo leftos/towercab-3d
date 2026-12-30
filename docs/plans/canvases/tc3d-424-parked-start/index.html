@@ -76,7 +76,7 @@
   </div>
   <p class="foot"><strong>Why B cannot be slower:</strong> the screen runs 1.15 s behind the reports, so nobody knows about the move earlier than that; only a recording, where the next report is already known, could spread a 30 m step over 6 s.</p>
   <p class="foot">In no lane does the drawn aircraft move before its first moving report has arrived. Steps of 500 m and more are repositions and stay as they are today in every lane.</p>
-  <p class="foot">A and B are recorded from the app's own aircraft timeline (commit 086c64db), B with only the slide time changed. C is worked out on this page from A: at most 10 kt until the reported place is due, then 5 kt faster than the taxi until it has caught up, because at 10 kt it would never catch an aircraft taxiing at 15 kt. The small notches in the speed once a second are in the app today: it stands still for one frame at each new report.</p>
+  <p class="foot">A and B are recorded from the app's own aircraft timeline (commit 086c64db), B with only the slide time changed. C is worked out on this page from A: at most 10 kt until the reported place is due, then 5 kt faster than the taxi until it has caught up, because at 10 kt it would never catch an aircraft taxiing at 15 kt. The small notches in the speed once a second are a fault of that commit, since corrected: it stood still for one frame at each new report.</p>
 </main>
 <script>
 // Per case, 30 frames a second from 50 ms after the first moving report was taken. A and B: "de" the drawn metres' change
