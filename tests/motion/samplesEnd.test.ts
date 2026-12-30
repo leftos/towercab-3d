@@ -31,7 +31,10 @@ const EPSILON_M = 1e-6
 // The store graph loads cold at the top level, where collection runs it with no timeout (tests/setup/hookBudget.ts).
 // vnasStore loads first so the store import cycle resolves in the order the app resolves it.
 const { useVnasStore } = await import('@/stores/vnasStore')
-const tl = await import('@/stores/aircraftTimelineStore')
+const tl = {
+  ...(await import('@/stores/aircraftTimelineStore')),
+  ...(await import('@/stores/timeline/vnasStillness')),
+}
 
 beforeEach(() => {
   tl.useAircraftTimelineStore.getState().clear()

@@ -196,7 +196,10 @@ async function loadApp() {
   vi.resetModules()
   // vnasStore registers with the timeline store at module init: load it first, as the app does
   await import('@/stores/vnasStore')
-  const timeline = await import('@/stores/aircraftTimelineStore')
+  const timeline = {
+    ...(await import('@/stores/aircraftTimelineStore')),
+    ...(await import('@/stores/timeline/vnasStillness')),
+  }
   const hook = await import('@/hooks/useAircraftInterpolation')
   const rest = await import('@/utils/aircraft/restingHeight')
   const { useReplayStore } = await import('@/stores/replayStore')

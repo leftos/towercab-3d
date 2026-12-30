@@ -12,7 +12,9 @@ import {
 } from '@/constants/aircraft-timeline'
 import type { AircraftDataSource, AircraftObservation, DynamicDelayState } from '@/types/aircraft-timeline'
 
-type TimelineModule = typeof import('@/stores/aircraftTimelineStore')
+type TimelineModule = typeof import('@/stores/aircraftTimelineStore') &
+  typeof import('@/stores/timeline/vnasStillness') &
+  typeof import('@/stores/timeline/displayDelay')
 
 const T0 = Date.UTC(2026, 0, 1, 12, 0, 0)
 const FRAME_MS = 1000 / 60
@@ -31,7 +33,11 @@ beforeEach(async () => {
   // vnasStore registers a removal listener at module init; loading it first resolves the store import cycle
   // in the same order the app does.
   await import('@/stores/vnasStore')
-  tl = await import('@/stores/aircraftTimelineStore')
+  tl = {
+    ...(await import('@/stores/aircraftTimelineStore')),
+    ...(await import('@/stores/timeline/vnasStillness')),
+    ...(await import('@/stores/timeline/displayDelay')),
+  }
 })
 
 function observation(source: AircraftDataSource): AircraftObservation {

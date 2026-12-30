@@ -45,7 +45,10 @@ const ONE_HZ_TARGET_MS = 1000 + DYNAMIC_DELAY_JITTER_BUFFER_MS
 // vnasStore registers a removal listener at module init; loading it first resolves the store import cycle in the same
 // order the app does.
 const { useVnasStore } = await import('@/stores/vnasStore')
-const tl = await import('@/stores/aircraftTimelineStore')
+const tl = {
+  ...(await import('@/stores/aircraftTimelineStore')),
+  ...(await import('@/stores/timeline/vnasStillness')),
+}
 const { useReplayStore } = await import('@/stores/replayStore')
 const { exportDiagnostic } = await import('@/services/DiagnosticService')
 
