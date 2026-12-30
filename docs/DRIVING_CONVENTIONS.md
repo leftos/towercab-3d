@@ -146,6 +146,10 @@ Source: scripts/dev/film/film.ts; scripts/dev/film/filmPlan.ts; scripts/dev/film
 A plan's `prepare` script can swap globe shader text through `globe._surfaceShaderSet` and read exact floats back with `floatBitsToUint`. A changed built-in function needs a changed source text too, or the cached shader is used.
 
 `isnan()` in a shader is compiled away on ANGLE D3D11; test the bits instead.
+
+A `prepare` script hands numbers back through `console.warn`, which lands in `report.json` (up to 2,000 characters a line and 100 lines a view).
+
+After `invalidateAllTiles` with a still camera, set `scene._globeHeightDirty = true` in each frame until the tiles are back, or CesiumJS may take the camera to be underground and draw a black sky.
 Source: scripts/dev/stills/shoot.ts; ShaderSource.getCacheKey in @cesium/engine. Seen: 1.
 
 ### Compare builds with the compare script
