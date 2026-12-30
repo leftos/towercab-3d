@@ -2,10 +2,10 @@ import * as Cesium from 'cesium'
 import { describe, expect, it } from 'vitest'
 import { SCENERY_DAY_BOUNCE, SCENERY_NIGHT_REFLECTION } from '@/constants'
 import { CAB_SHADOW_MARKER } from '@/utils/cabShadow'
-import { cabNightFactor, facadeNightAt, surfaceLight } from '@/utils/nightBrightness'
+import { facadeNightAt } from '@/utils/facadeNight'
+import { groundTint, type OutsideLight } from '@/utils/naturalLight'
 import {
   applyCabLight,
-  applyNightFactor,
   applySceneryLight,
   createSceneryShader,
   LAMP_ON_UNIFORM,
@@ -17,7 +17,9 @@ import {
 const DAY = 30
 const NIGHT = -30
 const DUSK = -2
-const LIGHT = { lightingEnabled: true, nightDarkeningEnabled: true, nightDarkeningIntensity: 0.7 }
+
+/** The light under a clear sky with the sun at a height. */
+const clear = (sunHeight: number | null): OutsideLight => ({ sunHeight, cloudCover: 0 })
 
 /** The sky CesiumJS lights models with at every hour, measured at KSFO: blue above, grey below. */
 const daySky = () =>
@@ -33,14 +35,13 @@ const daySky = () =>
     [-0.03, -0.0258, -0.0258],
   ].map(([r, g, b]) => new Cesium.Cartesian3(r, g, b))
 
-function lit(sunElevation: number | null, settings = LIGHT) {
+function lit(outside: OutsideLight) {
   const model = {
     lightColor: new Cesium.Cartesian3(),
     environmentMapManager: { sphericalHarmonicCoefficients: daySky() },
     imageBasedLighting: { imageBasedLightingFactor: new Cesium.Cartesian2(1, 1) },
   }
-  const scene = { light: { color: new Cesium.Color(1, 1, 1, 1), intensity: 2 } }
-  applySceneryLight(model as unknown as Cesium.Model, scene as unknown as Cesium.Scene, sunElevation, settings)
+  applySceneryLight(model as unknown as Cesium.Model, outside)
   const { x, y } = model.imageBasedLighting.imageBasedLightingFactor
   return { direct: model.lightColor.x, diffuse: x, reflection: y }
 }
@@ -153,17 +154,32 @@ describe('the shaders of a tower cab', () => {
 
 describe('applySceneryLight', () => {
   it('leaves full light by day and while the sun is unknown', () => {
-    expect(lit(DAY)).toEqual({ direct: 2, diffuse: 1, reflection: 1 })
-    expect(lit(null)).toEqual({ direct: 2, diffuse: 1, reflection: 1 })
+    expect(lit(clear(DAY))).toEqual({ direct: 2, diffuse: 1, reflection: 1 })
+    expect(lit({ sunHeight: null, cloudCover: 1 })).toEqual({ direct: 2, diffuse: 1, reflection: 1 })
   })
 
+  it.each([
+    [10, 0, 0.757102, 1.689245],
+    [2, 0, 0.093475, 1.455993],
+    [0, 0, 0, 1.270576],
+    [0, 1, 0, 1.079195],
+    [-6, 0, 0, 0.724954],
+    [NIGHT, 0, 0, 0.562515],
+    [NIGHT, 1, 0, 0.555171],
+  ])(
+    'at a sun of %s degrees and a cover of %s keeps %s of the sun and %s of the sky',
+    (sunHeight, cloudCover, direct, ambient) => {
+      const { diffuse, ...model } = lit({ sunHeight, cloudCover })
+      expect(diffuse).toBeCloseTo(ambient, 5)
+      // The red of the light's tint is taken out again, since the table is of its strength.
+      expect(model.direct).toBeCloseTo(2 * direct * groundTint(sunHeight)[0], 5)
+    },
+  )
+
   it('cuts the reflection to its night share on top of the ambient factor', () => {
-    const night = lit(NIGHT)
-    expect(night.direct).toBe(0)
-    const { ambient } = surfaceLight(NIGHT, LIGHT)
-    expect(night.diffuse).toBeCloseTo(ambient, 9)
-    expect(night.reflection).toBeCloseTo(ambient * SCENERY_NIGHT_REFLECTION, 9)
-    const dusk = lit(DUSK)
+    const night = lit(clear(NIGHT))
+    expect(night.reflection).toBeCloseTo(0.0562515, 6)
+    const dusk = lit(clear(DUSK))
     const share = 1 - (1 - SCENERY_NIGHT_REFLECTION) * facadeNightAt(DUSK)
     expect(dusk.reflection).toBeCloseTo(dusk.diffuse * share, 9)
   })
@@ -179,9 +195,8 @@ function modelUnder(sky: Cesium.Cartesian3[]) {
     },
   }
 }
-const scene = { light: { color: new Cesium.Color(1, 1, 1, 1), intensity: 2 } } as unknown as Cesium.Scene
 const light = (model: ReturnType<typeof modelUnder>, sun: number | null) =>
-  applySceneryLight(model as unknown as Cesium.Model, scene, sun, LIGHT)
+  applySceneryLight(model as unknown as Cesium.Model, clear(sun))
 const tint = (c: Cesium.Cartesian3) => Math.max(c.x, c.y, c.z) - Math.min(c.x, c.y, c.z)
 
 /**
@@ -207,6 +222,12 @@ const SHADED_WALL_LIGHT = 0.175
 function skyLight(c: Cesium.Cartesian3[], [x, y, z]: [number, number, number]): number {
   const basis = [1, y, z, x, y * x, y * z, 3 * z * z - 1, z * x, x * x - y * y]
   return basis.reduce((sum, b, i) => sum + b * (0.2126 * c[i].x + 0.7152 * c[i].y + 0.0722 * c[i].z), 0)
+}
+
+/** A sky with the colour of the ground's light at a sun height taken out of it. */
+const untinted = (sky: Cesium.Cartesian3[] | undefined, sunHeight: number) => {
+  const [red, green, blue] = groundTint(sunHeight)
+  return (sky ?? []).map((c) => new Cesium.Cartesian3(c.x / red, c.y / green, c.z / blue))
 }
 
 const drawnSky = (model: ReturnType<typeof modelUnder>) =>
@@ -257,12 +278,12 @@ describe('applySceneryLight night sky', () => {
   it('lights an unlit wall with neutral light at full night', () => {
     const model = modelUnder(daySky())
     light(model, NIGHT)
-    const sky = model.imageBasedLighting.sphericalHarmonicCoefficients
+    const sky = untinted(model.imageBasedLighting.sphericalHarmonicCoefficients, NIGHT)
     expect(sky).toHaveLength(9)
-    for (const c of sky ?? []) expect(tint(c)).toBeLessThan(1e-9)
-    expect(sky?.[0].x).toBeCloseTo(0.158, 9)
-    expect(sky?.[1].x).toBeCloseTo(0.042, 9)
-    for (const c of (sky ?? []).slice(2)) expect(Cesium.Cartesian3.magnitude(c)).toBeLessThan(1e-9)
+    for (const c of sky) expect(tint(c)).toBeLessThan(1e-9)
+    expect(sky[0].x).toBeCloseTo(0.2176, 9)
+    expect(sky[1].x).toBeCloseTo(0.0579, 9)
+    for (const c of sky.slice(2)) expect(Cesium.Cartesian3.magnitude(c)).toBeLessThan(1e-9)
   })
 
   it("writes CesiumJS's default harmonics by day on a model still on them", () => {
@@ -306,12 +327,16 @@ describe('applySceneryLight night sky', () => {
     const model = modelUnder(daySky())
     light(model, DUSK)
     const first = model.imageBasedLighting.sphericalHarmonicCoefficients
-    const dusk = tint(first?.[0] ?? new Cesium.Cartesian3())
-    expect(dusk).toBeGreaterThan(0)
-    expect(dusk).toBeLessThan(tint(daySky()[0]))
+    const day = modelUnder(daySky())
+    light(day, DAY)
+    const [own] = drawnSky(day)
+    const glow = sceneryNightGlow(DUSK)
+    const [red, , blue] = groundTint(DUSK)
+    expect(first?.[0].x).toBeCloseTo(own.x + (0.2176 * red - own.x) * glow, 9)
+    expect(first?.[0].z).toBeCloseTo(own.z + (0.2176 * blue - own.z) * glow, 9)
     light(model, NIGHT)
     expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toBe(first)
-    expect(tint((first as Cesium.Cartesian3[])[0])).toBeLessThan(1e-9)
+    expect(tint(untinted(first, NIGHT)[0])).toBeLessThan(1e-9)
   })
 
   it('sets neutral coefficients again when night follows a day', () => {
@@ -322,20 +347,20 @@ describe('applySceneryLight night sky', () => {
     expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toBe(first)
     expect(tint((first as Cesium.Cartesian3[])[0])).toBeCloseTo(tint(daySky()[0]) / 2, 9)
     light(model, NIGHT)
-    const sky = model.imageBasedLighting.sphericalHarmonicCoefficients
+    const sky = untinted(model.imageBasedLighting.sphericalHarmonicCoefficients, NIGHT)
     expect(sky).toHaveLength(9)
-    for (const c of sky ?? []) expect(tint(c)).toBeLessThan(1e-9)
-    expect(sky?.[0].x).toBeGreaterThan(0)
+    for (const c of sky) expect(tint(c)).toBeLessThan(1e-9)
+    expect(sky[0].x).toBeGreaterThan(0)
   })
 
   it("uses the night set alone for a model still on CesiumJS's default harmonics at dusk", () => {
     const model = modelUnder(Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS.slice())
     light(model, DUSK)
-    const sky = model.imageBasedLighting.sphericalHarmonicCoefficients
+    const sky = untinted(model.imageBasedLighting.sphericalHarmonicCoefficients, DUSK)
     expect(sky).toHaveLength(9)
-    for (const c of sky ?? []) expect(tint(c)).toBeLessThan(1e-9)
-    expect(sky?.[0].x).toBeCloseTo(0.158, 9)
-    expect(sky?.[1].x).toBeCloseTo(0.042, 9)
+    for (const c of sky) expect(tint(c)).toBeLessThan(1e-9)
+    expect(sky[0].x).toBeCloseTo(0.2176, 9)
+    expect(sky[1].x).toBeCloseTo(0.0579, 9)
   })
 
   it('leaves a model without an environment map manager alone', () => {
@@ -346,7 +371,7 @@ describe('applySceneryLight night sky', () => {
         sphericalHarmonicCoefficients: undefined as Cesium.Cartesian3[] | undefined,
       },
     }
-    expect(() => applySceneryLight(model as unknown as Cesium.Model, scene, NIGHT, LIGHT)).not.toThrow()
+    expect(() => applySceneryLight(model as unknown as Cesium.Model, clear(NIGHT))).not.toThrow()
     expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toBeUndefined()
   })
 
@@ -360,7 +385,7 @@ describe('applySceneryLight night sky', () => {
       },
       imageBasedLighting: lighting,
     }
-    const apply = (sun: number) => applySceneryLight(model as unknown as Cesium.Model, scene, sun, LIGHT)
+    const apply = (sun: number) => applySceneryLight(model as unknown as Cesium.Model, clear(sun))
     apply(DAY)
     apply(DAY)
     expect(nextFrame(lighting)).toBe(true)
@@ -373,117 +398,107 @@ describe('applySceneryLight night sky', () => {
 const reflectionShare = (sun: number | null) => 1 - (1 - SCENERY_NIGHT_REFLECTION) * sceneryNightGlow(sun)
 
 describe('applyCabLight', () => {
-  const cab = (sun: number | null, times = 1, settings = LIGHT) => {
+  const cab = (outside: OutsideLight, times = 1) => {
     const model = modelUnder(daySky())
-    for (let i = 0; i < times; i++) applyCabLight(model as unknown as Cesium.Model, scene, sun, settings)
+    for (let i = 0; i < times; i++) applyCabLight(model as unknown as Cesium.Model, outside)
     return model
   }
 
-  it.each([
-    [-10, 1],
-    [0, 1],
-    [5, 1.6],
-    [10, 2.2],
-    [45, 2.2],
-    [null, 2.2],
-  ])('at a sun of %s degrees lifts the sky by %s and dims with the scene, never on top of itself', (sun, gain) => {
+  it.each([-10, 0, 5, 10, 45, null])('at a sun of %s degrees lifts the sky, never on top of itself', (sun) => {
     const plain = modelUnder(daySky())
     light(plain, sun)
     const own = drawnSky(plain)[0]
-    const glow = sceneryNightGlow(sun)
-    const extra = (0.17 - SCENERY_DAY_BOUNCE) * (1 - glow)
-    const factor = cabNightFactor(sun, LIGHT.nightDarkeningIntensity, true)
-    const share = Math.min(1, (1 - factor) / 0.595)
-    const ambient = factor * (1 + 0.75 * share * share)
-    for (const model of [cab(sun), cab(sun, 2)]) {
+    const extra = (0.17 - SCENERY_DAY_BOUNCE) * (1 - sceneryNightGlow(sun))
+    for (const model of [cab(clear(sun)), cab(clear(sun), 2)]) {
       const first = drawnSky(model)[0]
-      expect(first.x).toBeCloseTo((own.x + extra) * gain, 9)
-      expect(first.y).toBeCloseTo((own.y + extra) * gain, 9)
-      expect(first.z).toBeCloseTo((own.z + extra) * gain, 9)
-      const sunlit = factor * surfaceLight(sun, LIGHT).direct
-      expect(model.lightColor?.x).toBe(sunlit >= 1 ? undefined : 2 * sunlit)
-      const { x, y } = model.imageBasedLighting.imageBasedLightingFactor
-      expect(x).toBeCloseTo(ambient, 9)
-      expect(y).toBeCloseTo(ambient * reflectionShare(sun), 9)
+      expect(first.x).toBeCloseTo((own.x + extra) * 2.2, 9)
+      expect(first.y).toBeCloseTo((own.y + extra) * 2.2, 9)
+      expect(first.z).toBeCloseTo((own.z + extra) * 2.2, 9)
     }
   })
 
   it.each([
-    [-30, 1, true, 1.75],
-    [-30, 0.7, true, 1.75],
-    [-30, 0.7, false, 1],
-    [30, 0.7, true, 1],
-  ])('at a sun of %s and intensity %s with darkening %s lifts the ambient light by %s', (sun, intensity, on, lift) => {
-    const settings = { ...LIGHT, nightDarkeningEnabled: on, nightDarkeningIntensity: intensity }
-    const { x } = cab(sun, 1, settings).imageBasedLighting.imageBasedLightingFactor
-    expect(x).toBeCloseTo(cabNightFactor(sun, intensity, on) * lift, 9)
+    [45, 1, 1],
+    [10, 0.744746, 1.263089],
+    [2, 0.084384, 0.942654],
+    [0, 0, 0.7911],
+    [-6, 0, 0.404075],
+    [-30, 0, 0.263383],
+  ])('at a sun of %s degrees keeps %s of the sun and %s of the sky', (sun, direct, ambient) => {
+    const model = cab(clear(sun))
+    expect(model.lightColor.x).toBeCloseTo(2 * direct * groundTint(sun)[0], 5)
+    const { x, y } = model.imageBasedLighting.imageBasedLightingFactor
+    expect(x).toBeCloseTo(ambient, 5)
+    expect(y).toBeCloseTo(x * reflectionShare(sun), 9)
   })
 
-  const ambientAt = (sun: number, nightDarkeningIntensity: number) =>
-    cab(sun, 1, { ...LIGHT, nightDarkeningIntensity }).imageBasedLighting.imageBasedLightingFactor.x
-
-  it.each([
-    [-30, 0, 1],
-    [-30, 0.2, 0.880816],
-    [-30, 0.5, 0.795026],
-    [-30, 0.7, 0.70875],
-    [-30, 1, 0.2625],
-    [-6, 0.7, 0.803376],
-  ])('at a sun of %s and intensity %s keeps %s of its ambient light', (sun, intensity, ambient) => {
-    expect(ambientAt(sun, intensity)).toBeCloseTo(ambient, 5)
-  })
-
-  it('keeps less ambient light with every step of stronger darkening at full night', () => {
-    let before = ambientAt(-30, 0)
-    for (let step = 1; step <= 20; step++) {
-      const next = ambientAt(-30, step * 0.05)
-      expect(next).toBeLessThan(before)
-      before = next
-    }
-  })
-
-  it('never asks CesiumJS for more ambient light than it takes, at any sun and darkening', () => {
-    for (const nightDarkeningIntensity of [0, 0.3, 0.7, 1]) {
-      for (let sun = -20; sun <= 10; sun += 0.5) {
+  it('takes a real CesiumJS light at any sun and cover', () => {
+    for (const cloudCover of [0, 0.6875, 1]) {
+      for (let sunHeight = -20; sunHeight <= 40; sunHeight += 0.5) {
         const model = { ...modelUnder(daySky()), imageBasedLighting: new Cesium.ImageBasedLighting() }
-        const settings = { ...LIGHT, nightDarkeningIntensity }
-        expect(() => applyCabLight(model as unknown as Cesium.Model, scene, sun, settings)).not.toThrow()
+        expect(() => applyCabLight(model as unknown as Cesium.Model, { sunHeight, cloudCover })).not.toThrow()
       }
     }
   })
 
-  it('gives the cab by day a stronger ground bounce than a scenery model, before the day gain', () => {
+  it('gives the cab by day a stronger ground bounce than a scenery model, before the gain', () => {
     const plain = modelUnder(daySky())
     light(plain, 45)
     const extra = 0.17 - SCENERY_DAY_BOUNCE
-    const [side, above] = drawnSky(cab(45))
+    const [side, above] = drawnSky(cab(clear(45)))
     expect(side.x).toBeCloseTo((drawnSky(plain)[0].x + extra) * 2.2, 9)
     expect(above.x).toBeCloseTo((drawnSky(plain)[1].x - extra) * 2.2, 9)
   })
 
-  it.each([true, false])('takes no sun below the horizon, with night darkening %s', (nightDarkeningEnabled) => {
-    for (const sun of [-4, -60]) {
-      expect(cab(sun, 1, { ...LIGHT, nightDarkeningEnabled }).lightColor?.x).toBe(0)
+  it('takes no sun below the horizon', () => {
+    for (const sun of [-4, -60]) expect(cab(clear(sun)).lightColor.x).toBe(0)
+  })
+
+  it('keeps the light of day without a sun height, whatever the clouds', () => {
+    const model = cab({ sunHeight: null, cloudCover: 1 })
+    expect(model.lightColor.x).toBe(2)
+    expect(model.imageBasedLighting.imageBasedLightingFactor).toMatchObject({ x: 1, y: 1 })
+  })
+})
+
+describe('the tint of the night sky’s light', () => {
+  const cabUnder = (sunHeight: number | null, sky = daySky()) => {
+    const model = modelUnder(sky)
+    applyCabLight(model as unknown as Cesium.Model, clear(sunHeight))
+    return model.imageBasedLighting.sphericalHarmonicCoefficients
+  }
+  const sceneryUnder = (sunHeight: number | null, sky = daySky()) => {
+    const model = modelUnder(sky)
+    light(model, sunHeight)
+    return model.imageBasedLighting.sphericalHarmonicCoefficients
+  }
+
+  it.each([
+    ['a scenery model', sceneryUnder, 1],
+    ['a cab', cabUnder, 2.2],
+  ])('gives %s the ground’s colour at night', (_name, skyUnder, gain) => {
+    // Before its map is built a model has the grey night sky alone, so the colour is that of the tint.
+    const defaults = Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS.slice()
+    const [side, above] = untinted(skyUnder(-6, defaults), -6)
+    for (const axis of ['x', 'y', 'z'] as const) {
+      expect(side[axis]).toBeCloseTo(0.2176 * gain, 9)
+      expect(above[axis]).toBeCloseTo(0.0579 * gain, 9)
     }
-    expect(cab(DAY, 1, { ...LIGHT, nightDarkeningEnabled }).lightColor).toBeUndefined()
   })
 
-  it.each([-10, 0, 45])('cuts the reflection like a scenery model’s at a sun of %s degrees', (sun) => {
-    const { x, y } = cab(sun).imageBasedLighting.imageBasedLightingFactor
-    expect(y).toBeCloseTo(x * reflectionShare(sun), 9)
+  it.each([
+    ['a scenery model', sceneryUnder],
+    ['a cab', cabUnder],
+  ])('leaves %s as it is from 20 degrees up and in the light of day', (_name, skyUnder) => {
+    expect(skyUnder(20)).toEqual(skyUnder(60))
+    expect(skyUnder(null)).toEqual(skyUnder(60))
   })
 
-  it('leaves the light of a scenery package’s cab to the night factor alone', () => {
-    const model = modelUnder(daySky())
-    applyNightFactor(model as unknown as Cesium.Model, scene, 0.5)
-    expect(model.lightColor?.x).toBe(1)
-    const { x, y } = model.imageBasedLighting.imageBasedLightingFactor
-    expect([x, y]).toEqual([0.5, 0.5])
-  })
-
-  it('keeps the scene light with lighting off', () => {
-    const model = cab(-10, 1, { ...LIGHT, lightingEnabled: false })
-    expect(model.lightColor).toBeUndefined()
-    expect(model.imageBasedLighting.imageBasedLightingFactor.x).toBe(1)
+  it('is not there while the lamps are off, before the map is built or after', () => {
+    const defaults = Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS
+    expect(sceneryNightGlow(5)).toBe(0)
+    expect(sceneryUnder(5, defaults.slice())).toEqual(defaults)
+    expect(sceneryUnder(5)).toEqual(sceneryUnder(60))
+    expect(cabUnder(5)).toEqual(cabUnder(60))
   })
 })

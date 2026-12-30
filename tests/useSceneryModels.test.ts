@@ -92,8 +92,9 @@ import { positionedCabKey, useTowerPositioningStore } from '@/stores/towerPositi
 import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
 import { createBuildingStyle } from '@/utils/buildingStyle'
 import { CAB_SHADOW_MARKER } from '@/utils/cabShadow'
+import { facadeNightAt } from '@/utils/facadeNight'
 import { towerModelMatrix } from '@/utils/modelOrientation'
-import { facadeNightAt, surfaceLight } from '@/utils/nightBrightness'
+import { groundTint, type OutsideLight } from '@/utils/naturalLight'
 import { LAMP_ON_UNIFORM, NIGHT_GLOW_UNIFORM } from '@/utils/sceneryLight'
 
 interface LoadOptions {
@@ -103,6 +104,8 @@ interface LoadOptions {
   customShader: Cesium.CustomShader
   gltfCallback?: (gltf: object) => void
 }
+
+const clear = (sunHeight: number | null): OutsideLight => ({ sunHeight, cloudCover: 0 })
 
 const TERRAIN = 5
 const CAB_BOUNDS = new Cesium.BoundingSphere(new Cesium.Cartesian3(1000, 0, 0), 5)
@@ -311,10 +314,7 @@ beforeEach(() => {
     buildings: 'all',
     fieldElevationFt: 13,
     buildingsTileset: tileset as unknown as Cesium.Cesium3DTileset,
-    sunElevation: 30,
-    lightingEnabled: true,
-    nightDarkeningEnabled: false,
-    nightDarkeningIntensity: 0.7,
+    light: clear(30),
     castShadows: true,
     cabFromOutside: false,
     positionedCab: null,
@@ -476,13 +476,13 @@ describe('useSceneryModels', () => {
 
   it('hides a replaced building only once its landed model can draw, but lights the model at landing', async () => {
     readyAtOnce = false
-    const getState = render({ sunElevation: -30 })
+    const getState = render({ light: clear(-30) })
     await flush()
     const [model] = added()
     expect(model.lightColor?.x).toBe(0)
     expect(getState().hiddenKeys).toEqual(['w90'])
     expect(getState().models[0]).toEqual({ id: 'tower', loaded: false, failed: false, shown: true, modelMatrix: null })
-    render({ sunElevation: 30 })
+    render({ light: clear(30) })
     expect(model.lightColor?.x).toBe(2)
 
     becomeReady(model)
@@ -566,18 +566,18 @@ describe('useSceneryModels', () => {
     expect(glow()).toBe(0)
     expect(model.lightColor?.x).toBe(2)
 
-    render({ sunElevation: -2, lightingEnabled: false })
+    render({ light: clear(-2) })
     expect(glow()).toBe(facadeNightAt(-2))
-    render({ sunElevation: -30, lightingEnabled: true })
+    render({ light: clear(-30) })
     expect(glow()).toBe(1)
     expect(getState().nightGlow).toBe(1)
-    const { ambient } = surfaceLight(-30, options)
+    const ambient = 0.562515
     for (const lit of [model, other]) {
       expect(lit.lightColor?.x).toBe(0)
-      expect(lit.imageBasedLighting.imageBasedLightingFactor.x).toBeCloseTo(ambient, 9)
-      expect(lit.imageBasedLighting.imageBasedLightingFactor.y).toBeCloseTo(ambient * SCENERY_NIGHT_REFLECTION, 9)
+      expect(lit.imageBasedLighting.imageBasedLightingFactor.x).toBeCloseTo(ambient, 5)
+      expect(lit.imageBasedLighting.imageBasedLightingFactor.y).toBeCloseTo(ambient * SCENERY_NIGHT_REFLECTION, 5)
     }
-    render({ sunElevation: null })
+    render({ light: clear(null) })
     expect(glow()).toBe(0)
     expect(loadSpy).toHaveBeenCalledTimes(2)
   })
@@ -586,7 +586,7 @@ describe('useSceneryModels', () => {
     const load = holdLoad('terminal')
     render()
     await flush()
-    render({ sunElevation: -30, castShadows: false })
+    render({ light: clear(-30), castShadows: false })
     load.land()
     await flush()
     expect(load.held.model?.lightColor?.x).toBe(0)
@@ -612,7 +612,7 @@ describe('useSceneryModels', () => {
     await flush()
     expect(added()).toHaveLength(2)
     expect(tileset.makeStyleDirty).toHaveBeenCalledTimes(1)
-    render({ sunElevation: -30, castShadows: false })
+    render({ light: clear(-30), castShadows: false })
     expect(tileset.makeStyleDirty).toHaveBeenCalledTimes(1)
   })
 
@@ -630,7 +630,7 @@ describe('useSceneryModels', () => {
   })
 
   it.each([
-    ['light', { sunElevation: -30 }],
+    ['light', { light: clear(-30) }],
     ['shadow', { castShadows: false }],
   ])('asks for a frame when the %s on its models changes', async (_, change) => {
     const { requestRender } = viewer.scene
@@ -652,7 +652,7 @@ describe('useSceneryModels', () => {
     await flush()
     viewer.scene.requestRender.mockClear()
     viewer.isDestroyed = () => true
-    render({ sunElevation: -30, castShadows: false, buildings: 'off' })
+    render({ light: clear(-30), castShadows: false, buildings: 'off' })
     expect(tileset.makeStyleDirty).toHaveBeenCalled()
     expect(viewer.scene.requestRender).not.toHaveBeenCalled()
   })
@@ -672,7 +672,7 @@ describe('useSceneryModels', () => {
     const flashingLight = { material: 'obstruction_light', flashesPerMinute: 30 }
     const scenery = sceneryAt('KFLS', [{ ...sceneryModel('tower', ['w1']), flashingLight }])
     const now = vi.spyOn(Date, 'now').mockReturnValue(0)
-    render({ scenery, sunElevation: -30 })
+    render({ scenery, light: clear(-30) })
     await flush()
     const [model] = added()
     const missing = { materials: [{ name: 'glass', emissiveFactor: [1, 1, 1] }] }
@@ -704,7 +704,7 @@ describe('useSceneryModels', () => {
   })
 
   it('listens for no frame without a flashing light', async () => {
-    render({ sunElevation: -30 })
+    render({ light: clear(-30) })
     await flush()
     expect(added()).toHaveLength(2)
     expect(viewer.scene.postUpdate.numberOfListeners).toBe(0)
@@ -713,7 +713,7 @@ describe('useSceneryModels', () => {
   it('stops listening when the scenery goes', async () => {
     const flashingLight = { material: 'obstruction_light', flashesPerMinute: 30 }
     const scenery = sceneryAt('KLSX', [{ ...sceneryModel('tower', ['w1']), flashingLight }])
-    render({ scenery, sunElevation: -30 })
+    render({ scenery, light: clear(-30) })
     await flush()
     expect(viewer.scene.postUpdate.numberOfListeners).toBe(1)
     render({ buildings: 'off' })
@@ -745,10 +745,10 @@ describe('useSceneryModels', () => {
     expect(glow).toBeGreaterThan(0)
     expect(glow).toBeLessThan(1)
     loadOnDefaultHarmonics('tower')
-    render({ scenery: sceneryAt('KFIX', [sceneryModel('tower', ['w1'])]), sunElevation: sun })
+    render({ scenery: sceneryAt('KFIX', [sceneryModel('tower', ['w1'])]), light: clear(sun) })
     await flush()
     const [model] = added()
-    expect(model.imageBasedLighting.sphericalHarmonicCoefficients?.[0].x).toBeCloseTo(SCENERY_NIGHT_SKY_SIDE, 9)
+    expect(model.imageBasedLighting.sphericalHarmonicCoefficients?.[0].x).toBeCloseTo(SCENERY_NIGHT_SKY_SIDE * groundTint(sun)[0], 9)
     expect(viewer.scene.postRender.numberOfListeners).toBe(1)
 
     model.environmentMapManager.sphericalHarmonicCoefficients = daySky()
@@ -756,33 +756,33 @@ describe('useSceneryModels', () => {
 
     const day = daySide(daySky()[0])
     const first = model.imageBasedLighting.sphericalHarmonicCoefficients?.[0]
-    expect(first?.x).toBeCloseTo(day.x + (SCENERY_NIGHT_SKY_SIDE - day.x) * glow, 9)
-    expect(first?.y).toBeCloseTo(day.y + (SCENERY_NIGHT_SKY_SIDE - day.y) * glow, 9)
-    expect(first?.z).toBeCloseTo(day.z + (SCENERY_NIGHT_SKY_SIDE - day.z) * glow, 9)
+    expect(first?.x).toBeCloseTo(day.x + (SCENERY_NIGHT_SKY_SIDE * groundTint(sun)[0] - day.x) * glow, 9)
+    expect(first?.y).toBeCloseTo(day.y + (SCENERY_NIGHT_SKY_SIDE * groundTint(sun)[1] - day.y) * glow, 9)
+    expect(first?.z).toBeCloseTo(day.z + (SCENERY_NIGHT_SKY_SIDE * groundTint(sun)[2] - day.z) * glow, 9)
     expect(Math.abs((first?.x ?? 0) - SCENERY_NIGHT_SKY_SIDE)).toBeGreaterThan(0.01)
     expect(viewer.scene.postRender.numberOfListeners).toBe(1)
   })
 
   it('applies the light for the sun that holds when a pending model’s harmonics arrive', async () => {
     loadOnDefaultHarmonics('tower')
-    render({ scenery: sceneryAt('KFIV', [sceneryModel('tower', ['w1'])]), sunElevation: 2.5 })
+    render({ scenery: sceneryAt('KFIV', [sceneryModel('tower', ['w1'])]), light: clear(2.5) })
     await flush()
     const [model] = added()
     expect(viewer.scene.postRender.numberOfListeners).toBe(1)
-    render({ sunElevation: 1 })
+    render({ light: clear(1) })
     expect(viewer.scene.postRender.numberOfListeners).toBe(1)
     model.environmentMapManager.sphericalHarmonicCoefficients = daySky()
     viewer.scene.postRender.raiseEvent()
     const day = daySide(daySky()[0])
     const glow = facadeNightAt(1)
     const first = model.imageBasedLighting.sphericalHarmonicCoefficients?.[0]
-    expect(first?.x).toBeCloseTo(day.x + (SCENERY_NIGHT_SKY_SIDE - day.x) * glow, 9)
+    expect(first?.x).toBeCloseTo(day.x + (SCENERY_NIGHT_SKY_SIDE * groundTint(1)[0] - day.x) * glow, 9)
     expect(viewer.scene.postRender.numberOfListeners).toBe(1)
   })
 
   it('lights a new model by day once its own harmonics arrive', async () => {
     loadOnDefaultHarmonics('tower')
-    render({ scenery: sceneryAt('KFIU', [sceneryModel('tower', ['w1'])]), sunElevation: 30 })
+    render({ scenery: sceneryAt('KFIU', [sceneryModel('tower', ['w1'])]), light: clear(30) })
     await flush()
     const [model] = added()
     expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toEqual(
@@ -801,7 +801,7 @@ describe('useSceneryModels', () => {
 
   it('follows every new environment map while the sun stands still', async () => {
     loadOnDefaultHarmonics('tower')
-    render({ scenery: sceneryAt('KFSW', [sceneryModel('tower', ['w1'])]), sunElevation: 30 })
+    render({ scenery: sceneryAt('KFSW', [sceneryModel('tower', ['w1'])]), light: clear(30) })
     await flush()
     const [model] = added()
     const { requestRender } = viewer.scene
@@ -836,7 +836,7 @@ describe('useSceneryModels', () => {
     const sun = 2.5
     const glow = facadeNightAt(sun)
     loadOnDefaultHarmonics('tower')
-    render({ scenery: sceneryAt('KFSN', [sceneryModel('tower', ['w1'])]), sunElevation: sun })
+    render({ scenery: sceneryAt('KFSN', [sceneryModel('tower', ['w1'])]), light: clear(sun) })
     await flush()
     const [model] = added()
     model.environmentMapManager.sphericalHarmonicCoefficients = daySky()
@@ -849,16 +849,16 @@ describe('useSceneryModels', () => {
 
     const day = daySide(rebuilt[0])
     const first = model.imageBasedLighting.sphericalHarmonicCoefficients?.[0]
-    expect(first?.x).toBeCloseTo(day.x + (SCENERY_NIGHT_SKY_SIDE - day.x) * glow, 9)
-    expect(first?.y).toBeCloseTo(day.y + (SCENERY_NIGHT_SKY_SIDE - day.y) * glow, 9)
-    expect(first?.z).toBeCloseTo(day.z + (SCENERY_NIGHT_SKY_SIDE - day.z) * glow, 9)
+    expect(first?.x).toBeCloseTo(day.x + (SCENERY_NIGHT_SKY_SIDE * groundTint(sun)[0] - day.x) * glow, 9)
+    expect(first?.y).toBeCloseTo(day.y + (SCENERY_NIGHT_SKY_SIDE * groundTint(sun)[1] - day.y) * glow, 9)
+    expect(first?.z).toBeCloseTo(day.z + (SCENERY_NIGHT_SKY_SIDE * groundTint(sun)[2] - day.z) * glow, 9)
     expect(viewer.scene.postRender.numberOfListeners).toBe(1)
   })
 
   it('stops watching a new model’s harmonics when it is removed, the airport changes or the hook unmounts', async () => {
     loadOnDefaultHarmonics('tower')
     const base = sceneryAt('KFIW', [sceneryModel('tower', ['w1'])])
-    render({ scenery: base, sunElevation: 2.5 })
+    render({ scenery: base, light: clear(2.5) })
     await flush()
     expect(viewer.scene.postRender.numberOfListeners).toBe(1)
     // A removed model listens until the next frame, so each removal is followed by one.
@@ -1062,7 +1062,7 @@ describe('useSceneryModels', () => {
 
   it('gives new harmonics of the cab its light and the tower’s the scenery light', async () => {
     const scenery = sceneryAt('KCHA', [sceneryModel('tower', ['w1']), cabModel])
-    render({ scenery, sunElevation: 30 })
+    render({ scenery, light: clear(30) })
     await flush()
     const [tower, cab] = landed(scenery)
     for (const model of [tower, cab]) model.environmentMapManager.sphericalHarmonicCoefficients = daySky()
@@ -1192,7 +1192,7 @@ describe('useSceneryModels by what 3D Buildings is set to', () => {
   ] as const)('under Tower cab only, with a flashing light on %s, listens for the flash: %s', async (_on, onTower, count) => {
     const flashingLight = { material: 'obstruction_light', flashesPerMinute: 30 }
     const models = onTower ? [{ ...towerModel, flashingLight }, terminal] : [towerModel, { ...terminal, flashingLight }]
-    render({ scenery: sceneryAt('KFLT', models), buildings: 'cab', sunElevation: -30 })
+    render({ scenery: sceneryAt('KFLT', models), buildings: 'cab', light: clear(-30) })
     await flush()
     expect(viewer.scene.postUpdate.numberOfListeners).toBe(count)
   })

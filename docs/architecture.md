@@ -23,7 +23,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Change when VATSIM reads touchdown and Roll Out | `utils/aircraft/flightPhaseDetector.ts` (`isTouchedDown`) → `utils/aircraft/phaseStabilization.ts` (`readGround`) → `utils/aircraft/drawnContact.ts` (`isDrawnOnTerrain`) → `utils/aircraft/phaseStabilization.ts` (`reportedMotion`) → `hooks/useAircraftInterpolation.ts` (`groundBlendWeight`) → `tests/motion/harness.ts` → `tests/motion/vatsimTouchdown.test.ts` → `tests/motion/motion.test.ts` → `tests/motion/phase.test.ts` | "State Management" below |
 | Change a runway label (Lined Up, Rolling, Roll Out) | `utils/aircraft/runwayStay.ts` → `utils/aircraft/phaseStabilization.ts` → `tests/motion/rollLabels.test.ts` | "State Management" below |
 | How a helicopter or other hovering type is drawn (contact, height over terrain, terrain sampling) | `utils/aircraft/restingHeight.ts` (`isHoveringType`) → `utils/aircraft/hoverContact.ts` → `stores/aircraftTimelineStore.ts` (`silenceAround`, `silentHoverHeight`) → `utils/aircraft/terrainSampling.ts` → `hooks/useGroundAircraftTerrain.ts` → `hooks/useAircraftInterpolation.ts` (`trackHoverType`, `hoverContact`, `hoverRestOffset`, `terrainSampleFor`) → `tests/motion/helicopter.test.ts` | "Aircraft Data Flow" below |
-| The tower cab | `utils/sceneryManifest.ts` (role `cab`) → `services/ModService.ts` (`getScenery`, `combineWithCab`, `usedCab`, `hasDefaultCameraInCab`) → `hooks/useAirportScenery.ts` → `hooks/useCabInUse.ts` (whether "Back to Cab" is offered) → `stores/viewportStore.ts` (`goToCab`) → `hooks/useSceneryModels.ts` → `utils/cabView.ts` (`isInsideCab`, `cabParts`) → `utils/groundedModel.ts` (`addGroundedModel`) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `utils/modelOrientation.ts` (`towerModelMatrix`) → `utils/sceneryLight.ts` (`applyCabLight`) → `utils/nightBrightness.ts` (`cabNightFactor`) | "Hook Call Order" below, step 4c |
+| The tower cab | `utils/sceneryManifest.ts` (role `cab`) → `services/ModService.ts` (`getScenery`, `combineWithCab`, `usedCab`, `hasDefaultCameraInCab`) → `hooks/useAirportScenery.ts` → `hooks/useCabInUse.ts` (whether "Back to Cab" is offered) → `stores/viewportStore.ts` (`goToCab`) → `hooks/useSceneryModels.ts` → `utils/cabView.ts` (`isInsideCab`, `cabParts`) → `utils/groundedModel.ts` (`addGroundedModel`) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `utils/modelOrientation.ts` (`towerModelMatrix`) → `utils/sceneryLight.ts` (`applyCabLight`) → `utils/naturalLight.ts` (`cabShare`) | "Hook Call Order" below, step 4c |
 | Where the default 3D camera stands (height, ground, per scenery or tower position) | `services/ModService.ts` (`getDefaultCamera`) → `stores/airportStore.ts` (`defaultEye`, `setTowerGround`) → `hooks/useTowerGround.ts` → `utils/towerHeight.ts` (`heightOverField`, `getTowerPosition`) → `utils/groundedModel.ts` (`terrainReady`) → `hooks/useCesiumCamera.ts` → `stores/viewportStore.ts` (`lookAtPosition`, offsets) → `tests/useTowerGround.test.ts` → `tests/viewportStore.defaultCamera.test.ts` | "Tower Point and Saved Offsets" below |
 | Terrain flattening, reloading the ground, what stands on it following | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` (`reloadGlobeTiles`, `announceGroundChange`) → `utils/groundedModel.ts` → `utils/cameraGround.ts` → `tests/useTerrainFlattening.test.ts` | "Hook Call Order" below, step 2a |
 | Camera behaviour | `hooks/useCesiumCamera.ts` → `utils/cameraGround.ts` → `utils/terrainCache.ts` (`fineGroundHeight`) → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
@@ -76,8 +76,10 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Change the building shape fallback (hangar, garage, house), the aerodrome fences, or when buildings restyle | `utils/buildingStyle.ts` → `utils/airportBuildingTyping.ts` → `services/AerodromeService.ts` → `utils/buildingBaseLookup.ts` (the drain) → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingStyle.test.ts` → `utils/airportBuildingTyping.test.ts` | "OSM Buildings Facades" below; `docs/building-type-lookup.md` |
 | Change the building floor-line lookup (read-back, skip rules, lookup texture) | `utils/buildingBaseLookup.ts` → `utils/buildingFaces.ts` → `utils/facadeShader.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingBaseLookup.test.ts` → `utils/buildingLookupFakes.test-support.ts` | "OSM Buildings Facades" below |
 | Change how wall faces link into runs, or what closed, longest or the run band do to the look | `utils/buildingFaces.ts` → `constants/rendering.ts` → `utils/facadeFit.ts` → `utils/facadeShader.ts` → `utils/buildingFaces.test.ts` → `utils/facadeFit.test.ts` → `utils/facadeShader.test.ts` | "OSM Buildings Facades" below |
-| How the scene is lit at night (buildings, cab, aircraft, imagery), or where the OSM buildings' sky light is taken from | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` → `hooks/useCesiumLighting.ts` → `utils/sceneryLight.ts` (`applySceneryLight`, `watchSkyMap`, `applyCabLight`) → `hooks/useBuildingSky.ts` → `utils/environmentMap.ts` (`holdSkyAt`) → `tests/buildingSkyFrame.test.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
-| The light and shadow inside a scenery tower cab | `utils/sceneryLight.ts` (`applyCabLight`, `SceneryShaders.cabShaderFor`) → `utils/cabShadow.ts` → `hooks/useSceneryModels.ts` (`shadowMode`, `lightModel`, `applyCabs`) → `utils/cabView.ts` → `constants/lighting.ts` → `hooks/useCesiumLighting.ts` → `utils/shadowDarkness.ts` → `utils/nightBrightness.ts` → `utils/sceneryLight.test.ts` → `tests/cabShadow.test.ts` → `tests/useSceneryModels.test.ts` | "Environment-Map Lighting" and "Hook Call Order" below, step 4c |
+| How day, dusk and night light each layer (ground, buildings, scenery, cab, aircraft), or where the OSM buildings' sky light is taken from | `hooks/useSunElevation.ts` → `utils/naturalLight.ts` → `hooks/useNaturalLight.ts` → `utils/moonLight.ts` → `utils/surfaceLight.ts` → `utils/sceneryLight.ts` → `utils/facadeNight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useAircraftModels.ts` → `hooks/useBuildingSky.ts` → `utils/environmentMap.ts` (`holdSkyAt`) → `utils/naturalLight.test.ts`, `hooks/useNaturalLight.test.ts`, `utils/surfaceLight.test.ts`, `utils/sceneryLight.test.ts`, `utils/facadeNight.test.ts`, `hooks/useBuildingNightLight.test.ts`, `tests/modelPool.test.ts`, `tests/buildingSkyFrame.test.ts` | "Environment-Map Lighting" below; [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
+| How many windows are lit, how bright and what colour | `utils/facadeShader.ts` (`FACADE_LIGHTS`) → `utils/facadeFit.ts` (`litShareAt`) → `constants/lighting.ts` → `utils/facadeNight.ts` → `hooks/useBuildingLitHour.ts` → `utils/facadeFit.test.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night"; "OSM Buildings Facades" below |
+| Sun shadow strength and who receives shadows | `utils/shadowDarkness.ts` → `hooks/useCesiumLighting.ts` → `utils/cabShadow.ts` → `hooks/useSceneryModels.ts` (`shadowMode`) → `hooks/useBuildingSky.ts` (`useBuildingShadowMode`) → `hooks/useAircraftModels.ts` → `utils/shadowDarkness.test.ts`, `hooks/useCesiumLighting.test.ts`, `tests/cabShadow.test.ts` | "Hook Call Order" below, step 3 |
+| The light and shadow inside a scenery tower cab | `utils/sceneryLight.ts` (`applyCabLight`, `SceneryShaders.cabShaderFor`) → `utils/cabShadow.ts` → `hooks/useSceneryModels.ts` (`shadowMode`, `lightModel`, `applyCabs`) → `utils/cabView.ts` → `constants/lighting.ts` → `hooks/useCesiumLighting.ts` → `utils/shadowDarkness.ts` → `utils/naturalLight.ts` (`cabShare`) → `utils/sceneryLight.test.ts` → `tests/cabShadow.test.ts` → `tests/useSceneryModels.test.ts` | "Environment-Map Lighting" and "Hook Call Order" below, step 4c |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
 | What a device gets by default (quality levels and the Graphics Quality choice, Custom, device presets and prompt) | `utils/deviceDetection.ts` → `constants/qualityLevels.ts` → `utils/qualityLevel.ts` → `utils/devicePreset.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/settings/GraphicsQualitySelect.tsx` → `components/UI/settings/registry/scene.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | The Settings drawer shell, or what blocks camera keys and closes on Escape | `components/UI/SettingsDrawer.tsx` → `components/UI/settings/drawerRules.ts` → `components/UI/settings/drawerHooks.ts` → `components/UI/settings/SearchField.tsx` → `stores/uiFeedbackStore.ts` → `App.tsx` → `hooks/useCameraInput.ts` → `components/UI/CommandInput.tsx` → `components/UI/ReplayControls.tsx` | "Settings drawer shell" below |
@@ -916,6 +918,11 @@ CesiumViewer Component Mount
     │      ├─ Sun shadows are off while sunElevationDeg is below the horizon (null keeps them on)
     │      └─ Updates runtime when settings change
     │
+    ├─ 3a. useNaturalLight(viewer, outsideLight, hdr) (hooks/useNaturalLight.ts)
+    │      ├─ outsideLight is the sun's height (null with Globe Lighting off) and the greatest drawn cloud cover (0 with weather effects or clouds off); every layer takes it (utils/naturalLight.ts)
+    │      ├─ Darkens and tints the ground through scene.light, which CesiumJS multiplies globe pixels by; with HDR on the factor makes up for the tone mapping
+    │      └─ The moon's material cancels the scene light's colour (utils/moonLight.ts), so it does not dim with the ground
+    │
     ├─ 3c. useNaturalSky(viewer, sunElevation) (hooks/useNaturalSky.ts)
     │      └─ Stands a NaturalSky in scene.skyAtmosphere and puts CesiumJS's sky back when it ends ("The Sky")
     │
@@ -1001,8 +1008,8 @@ CesiumViewer Component Mount
     │      │  The default camera is read at selection, at a reset, after a wizard save and on an official scenery change (services/sceneryChanges.ts): the desktop window hears the scenery-changed event, a browser the presence socket's notice
     │      ├─ A first install of official scenery (not an update or a removal) also turns the main 3D view to its heading if the camera is unmoved since the airport's selection (viewportStore cameraAtSelection), judged on landing when it arrives during a flight (mainFlight, whose kind says which: to the airport, or back from a followed aircraft); insets keep theirs
     │      ├─ Hides OSM buildings through setHiddenBuildings (utils/buildingStyle.ts): removed ones once the scenery is drawn, replaced ones once their model can draw
-    │      ├─ Lit by surfaceLight with its own greyed day sky and ground bounce blended into a neutral night sky as the lamps come on ("Environment-Map Lighting"), reflections dimmed further at night, and shared CustomShaders (one steady, one per flashing rate) fade in the glTF emissive channel after dusk (utils/sceneryLight.ts)
-    │      ├─ A cab is lit by applyCabLight instead: that sky with more ground bounce (CAB_DAY_BOUNCE) and lifted by day, dimmed with night darkening (cabAmbient raises it again), the sun's direct light out at the horizon and reflections cut at night. Its CustomShaders are its own (SceneryShaders.cabShaderFor) and carry CAB_SHADOW_MARKER; without a flashingLight the shader changes nothing, so the emissive light shows day and night
+    │      ├─ Lit by applySceneryLight: it darkens with the ground (lightFactors, utils/naturalLight.ts), with its own greyed day sky and ground bounce blended into a night sky in the ground's colour as the lamps come on ("Environment-Map Lighting"), reflections dimmed further at night, and shared CustomShaders (one steady, one per flashing rate) fade in the glTF emissive channel after dusk (utils/sceneryLight.ts)
+    │      ├─ A cab is lit by applyCabLight instead: that sky with more ground bounce (CAB_DAY_BOUNCE), brightened by CAB_SKY_GAIN and darkening faster than the ground (cabShare), the sun's direct light out at the horizon and reflections cut at night. Its CustomShaders are its own (SceneryShaders.cabShaderFor) and carry CAB_SHADOW_MARKER; without a flashingLight the shader changes nothing, so the emissive light shows day and night
     │      ├─ A flashingLight material is marked in the glTF as it loads (utils/lampFlash.ts), and useLampFlash switches it by the wall clock on postUpdate, asking for a frame when a lamp changes at night
     │      └─ Models only cast shadows, while Building Shadows is on outside the top-down view (castShadows); a cab always receives them too, and also casts while the camera is inside it (shadowMode, applied each frame by applyCabs where it differs); a failed model (modService.reportSceneryModelError) or a flashing material that gives no light (reportSceneryFlashingLightMissing) is listed under Errors on the Mods and Scenery screen
     │
@@ -1010,7 +1017,8 @@ CesiumViewer Component Mount
     │      ├─ Assigns aircraft to model pool slots
     │      ├─ Updates model positions/rotations every frame
     │      ├─ Dynamically loads aircraft-specific models
-    │      └─ Applies non-uniform scaling per aircraft type
+    │      ├─ Applies non-uniform scaling per aircraft type
+    │      └─ Darkens each model with the ground: `aircraftLight` (utils/surfaceLight.ts) for its light, and its colour by the same share, since CesiumJS mixes the colour in after lighting
     │
     ├─ 6. useBabylonOverlay({ cesiumViewer: viewer, canvas })
     │      ├─ Creates Babylon.js scene on top of Cesium
@@ -1046,7 +1054,7 @@ CesiumViewer Component Mount
     (after the buildings effects) useBuildingShadowMode(buildingsTileset, buildingsCastShadows), then useBuildingSky(viewer, buildingsTileset, currentAirport) (hooks/useBuildingSky.ts)
            └─ Holds the tileset's sky light at the airport's ground, else below the camera ("Environment-Map Lighting")
 
-    (then) useBuildingNightLight(viewer, buildingsTileset, { sunElevation, lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity })
+    (then) useBuildingNightLight(viewer, buildingsTileset, outsideLight)
            └─ Lights the OSM Buildings tileset as scenery models are lit, again whenever CesiumJS rebuilds its environment map (see "OSM Buildings Facades")
 
     (then) useBuildingLitHour(viewer, buildingsTileset, { airport, fixedHour })
@@ -1176,6 +1184,7 @@ weatherStore
 └─ Used by:
      ├─ useCesiumWeather (fog effects)
      ├─ useDatablockWeather (label culling)
+     ├─ CesiumViewer (cloud cover for the light outside)
      ├─ useCesiumWeatherStages (clouds, METAR fog and cloud drift)
      ├─ useGroundWetness (wetness of the ground)
      └─ useCesiumPrecipitation (rain and snow)
@@ -1412,7 +1421,7 @@ Cesium lights OSM buildings and aircraft models from a dynamic environment map w
 
 That environment map is a day sky at every hour, and its blue light leaves shaded walls dark. A scenery model and the OSM buildings tileset are instead given a copy of their own map's harmonics as their sky light (`applySceneryLight`, `utils/sceneryLight.ts`), greyed by `SCENERY_SKY_GREY` with a neutral ground bounce of `SCENERY_DAY_BOUNCE`: full on undersides, half on walls, none on roofs.
 
-The copy blends into a grey night sky as the lamps come on, and reflections are cut toward `SCENERY_NIGHT_REFLECTION`. By day reflections keep CesiumJS's sky, so glass stays blue, and a model or tileset whose map is not built yet is given a plain copy of CesiumJS's default harmonics.
+The copy blends into a night sky, a grey in the ground's colour (`groundTint`), as the lamps come on, and reflections are cut toward `SCENERY_NIGHT_REFLECTION`. By day reflections keep CesiumJS's sky, so glass stays blue, and a model or tileset whose map is not built yet is given a plain copy of CesiumJS's default harmonics.
 
 `watchSkyMap` (`utils/sceneryLight.ts`) writes the light again each time CesiumJS rebuilds a map, for scenery models (`watchHarmonics` in `hooks/useSceneryModels.ts`) and for the tileset (`useBuildingNightLight`).
 
@@ -1424,7 +1433,7 @@ Each target keeps one coefficient array from the first write and it is edited in
 
 A CesiumJS without those private parts makes `holdSkyAt` throw, naming its version; `tests/buildingSkyFrame.test.ts` pins the CesiumJS lines relied on.
 
-Aircraft take the map as it is; a scenery cab gets the scenery copy with the stronger ground bounce of `CAB_DAY_BOUNCE`, lifted by day (`applyCabLight`). At night its ambient light is dimmed by `cabNightFactor` and raised again (`cabAmbient`), the more the darker it is and by three quarters from the default darkening on, so it falls steadily with the setting and keeps 0.26 at full darkening.
+Aircraft take the map as it is; a scenery cab gets the scenery copy with the stronger ground bounce of `CAB_DAY_BOUNCE`, brightened by `CAB_SKY_GAIN` (`applyCabLight`), and darkens faster than the ground (`cabShare`).
 
 **In a scenery cab, shadow takes the sun's light alone.** CesiumJS darkens the whole colour of a pixel in shadow, the sky's light and the light of a screen included. `utils/cabShadow.ts` wraps CesiumJS's private `ShadowMapShader.createShadowReceiveFragmentShader` before the first viewer is made, and in a shader that carries `CAB_SHADOW_MARKER` it moves the shadow onto the sun's part. Every other shader stays as CesiumJS made it.
 
@@ -1542,11 +1551,11 @@ When tags name two classes, the earlier rule in `CLASS_RULES` wins. Live shader 
 
 Building detail (`cesium.buildingEffects`, `full` or `reduced`) sets `u_fade` through `useBuildingEffects`. At `reduced`, distant walls fade to the flat tint without windows by day; the fade eases out as night comes on (`facadeNight`), so nights look the same at both.
 
-Night light on the tileset: `useBuildingNightLight` calls `applySceneryLight`, which also gives the sky and reflections of "Environment-Map Lighting", and applies `surfaceLight` (`utils/nightBrightness.ts`) through `applySurfaceLight` (`utils/surfaceLight.ts`).
+Night light on the tileset: `useBuildingNightLight` calls `applySceneryLight`, which also gives the sky and reflections of "Environment-Map Lighting", and applies `lightFactors` with `groundShare` (`utils/naturalLight.ts`) through `applySurfaceLight` (`utils/surfaceLight.ts`). A model takes its light from there, never from `scene.light`, which holds the ground's darkness.
 
-The sun's direct light is off at and below the horizon and fades in to full at a sine of elevation of `FACADE_NIGHT_START_SIN` (about 3 degrees), so it cannot light walls through the earth. The image-based lighting factor follows `cabNightFactor`, so buildings dim by as much as the imagery only when night darkening is on.
+The sun's direct light follows the sun's own part of the light on flat ground (`sunShare`), none at and below the horizon, so it cannot light walls through the earth, and takes the ground's colour (`groundTint`). The ambient factor, which can pass 1, makes up the rest of the layer's share.
 
-With sun lighting off, or before the sun elevation is known, both `surfaceLight` factors are 1; the night sky and the reflection cut follow the sun's elevation alone. Emissive lit windows are not scaled. `applySurfaceLight` always assigns `lightColor`, even at full light, because flipping it between defined and undefined rebuilds the draw commands of every drawn tile.
+With Globe Lighting off, or before the sun elevation is known, every factor is 1, the sky stays the day sky, reflections stay whole and scenery lamps stay dark. Emissive lit windows are not scaled. `applySurfaceLight` always assigns `lightColor`, even at full light, because flipping it between defined and undefined rebuilds the draw commands of every drawn tile.
 
 Grid and fade constants are `FACADE_*` in `constants/rendering.ts`, lit-window constants `LIT_*` in `utils/facadeFit.ts` and the per-class shares `FACADE_LIGHTS` in `utils/facadeShader.ts`.
 

@@ -19,6 +19,7 @@ import { buildingsInView } from '@/utils/buildings3D'
 import { createFacadeShader } from '@/utils/facadeShader'
 import { createInsetTurnsClient, startInsetRenderLoop } from '@/utils/insetRenderLoop'
 import { openMapCreditLink } from '@/utils/mapCredits'
+import { greatestCover, type OutsideLight } from '@/utils/naturalLight'
 import { shellApi } from '@/utils/tauriApi'
 import { resolveViewportGraphics } from '@/utils/viewportGraphics'
 import { useAgentHarness } from '../../hooks/useAgentHarness'
@@ -33,7 +34,6 @@ import { useBuildingShadowMode, useBuildingSky } from '../../hooks/useBuildingSk
 import { useCesiumCamera } from '../../hooks/useCesiumCamera'
 import { useCesiumLabels } from '../../hooks/useCesiumLabels'
 import { useCesiumLighting } from '../../hooks/useCesiumLighting'
-import { useCesiumNightDarkening } from '../../hooks/useCesiumNightDarkening'
 import { useCesiumPrecipitation } from '../../hooks/useCesiumPrecipitation'
 import { type CesiumViewerSettings, useCesiumViewer } from '../../hooks/useCesiumViewer'
 import { useCesiumWeather } from '../../hooks/useCesiumWeather'
@@ -45,6 +45,7 @@ import { useImageryProvider } from '../../hooks/useImageryProvider'
 import { useLabelFollowClick } from '../../hooks/useLabelFollowClick'
 import { useLabelOcclusion } from '../../hooks/useLabelOcclusion'
 import { useMapCreditBand } from '../../hooks/useMapCreditBand'
+import { useNaturalLight } from '../../hooks/useNaturalLight'
 import { useNaturalSky } from '../../hooks/useNaturalSky'
 import { useSceneryModels } from '../../hooks/useSceneryModels'
 import { useSunElevation } from '../../hooks/useSunElevation'
@@ -153,6 +154,7 @@ function CesiumViewer({
   const fixedTimeHour = useSettingsStore((state) => state.cesium.fixedTimeHour)
   const inMemoryTileCacheSize = useSettingsStore((state) => state.memory.inMemoryTileCacheSize)
   const showWeatherEffects = useSettingsStore((state) => state.weather.showWeatherEffects)
+  const showClouds = useSettingsStore((state) => state.weather.showClouds)
   const showCesiumFog = useSettingsStore((state) => state.weather.showCesiumFog)
   const enableWeatherInterpolation = useSettingsStore((state) => state.weather.enableWeatherInterpolation)
   const enableAutoAirportSwitch = useSettingsStore((state) => state.camera.enableAutoAirportSwitch)
@@ -184,9 +186,6 @@ function CesiumViewer({
   const shadowPolygonOffsetUnits = useSettingsStore((state) => state.graphics.shadowPolygonOffsetUnits) ?? 4.0
   // Model rendering - separate brightness for built-in and FSLTL models
   const builtinModelBrightness = useSettingsStore((state) => state.graphics.builtinModelBrightness) ?? 1.7
-  // Night darkening settings
-  const enableNightDarkening = useSettingsStore((state) => state.graphics.enableNightDarkening) ?? true
-  const nightDarkeningIntensity = useSettingsStore((state) => state.graphics.nightDarkeningIntensity) ?? 0.7
   // Performance settings
   const maxFramerate = useSettingsStore((state) => state.graphics.maxFramerate) ?? 60
   // Debug settings
@@ -321,7 +320,7 @@ function CesiumViewer({
   // =========================================================================
   // 2. Terrain Quality Management
   // =========================================================================
-  const { terrainScreenSpaceError, tileCacheSize } = resolveViewportGraphics(viewerSettings, isInset)
+  const { terrainScreenSpaceError, tileCacheSize, hdr } = resolveViewportGraphics(viewerSettings, isInset)
   useTerrainQuality(viewer, terrainScreenSpaceError, tileCacheSize)
 
   // =========================================================================
@@ -344,7 +343,7 @@ function CesiumViewer({
   // =========================================================================
   // 3. Lighting and Shadow Configuration
   // =========================================================================
-  // Sun elevation at camera position, from Cesium's clock: sun shadows are off below the horizon, and imagery darkens at night
+  // Sun elevation at camera position, from Cesium's clock: sun shadows are off below the horizon, and the scene darkens
   const sunElevation = useSunElevation(viewer)
 
   useCesiumLighting(viewer, {
@@ -367,13 +366,15 @@ function CesiumViewer({
   })
 
   // =========================================================================
-  // 3a. Night-Time Darkening (requires enableLighting)
+  // 3a. The Light Outside
   // =========================================================================
-  // Darken satellite imagery based on sun position
-  useCesiumNightDarkening(viewer, sunElevation, {
-    enabled: enableNightDarkening && enableLighting, // Only works with lighting enabled
-    intensity: nightDarkeningIntensity,
-  })
+  // One light for the ground, buildings, scenery, aircraft and cab, by the sun's height and the clouds drawn
+  const cloudCover = greatestCover(cloudLayers, showWeatherEffects && showClouds)
+  const outsideLight = useMemo<OutsideLight>(
+    () => ({ sunHeight: enableLighting ? sunElevation : null, cloudCover }),
+    [enableLighting, sunElevation, cloudCover],
+  )
+  useNaturalLight(viewer, outsideLight, hdr)
 
   // =========================================================================
   // 3c. Hide Stars When OVC Cloud Layer Present
@@ -451,7 +452,7 @@ function CesiumViewer({
     followingCallsign,
     groundElevationMeters,
     silhouetteRefs,
-    sunElevation,
+    outsideLight,
   )
 
   // =========================================================================
@@ -537,10 +538,7 @@ function CesiumViewer({
     buildings: viewBuildings,
     fieldElevationFt: currentAirport?.elevation ?? 0,
     buildingsTileset,
-    sunElevation,
-    lightingEnabled: enableLighting,
-    nightDarkeningEnabled: enableNightDarkening,
-    nightDarkeningIntensity,
+    light: outsideLight,
     castShadows: buildingsCastShadows,
     // An inset's scenery has no cab, so its tower keeps the dark glass.
     cabFromOutside: !isInset && showCabFromOutside,
@@ -760,12 +758,7 @@ function CesiumViewer({
   useBuildingShadowMode(buildingsTileset, buildingsCastShadows)
   useBuildingSky(viewer, buildingsTileset, currentAirport)
 
-  useBuildingNightLight(viewer, buildingsTileset, {
-    sunElevation,
-    lightingEnabled: enableLighting,
-    nightDarkeningEnabled: enableNightDarkening,
-    nightDarkeningIntensity,
-  })
+  useBuildingNightLight(viewer, buildingsTileset, outsideLight)
 
   useBuildingLitHour(viewer, buildingsTileset, {
     airport: currentAirport,

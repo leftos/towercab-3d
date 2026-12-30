@@ -339,16 +339,16 @@ At an airport with official scenery, a package of your own like this replaces th
 
 ### Model Lighting
 
-- The glTF **emissive** channel means "lit at night": it is off by day and fades in after dusk, with the windows of the OSM buildings around the model. A `"cab"` is the exception: its emissive light shows by day and by night, unless it has a `flashingLight`
+- The glTF **emissive** channel means "lit at night": it is off by day and fades in after dusk, with the windows of the OSM buildings around the model; with Globe Lighting off it stays off. A `"cab"` is the exception: its emissive light shows by day and by night, unless it has a `flashingLight`
 - A model's lamps burn steadily unless its `flashingLight` names their material, as in `"flashingLight": { "material": "...", "flashesPerMinute": 30 }`. At night that material's light is lit for the first half of each period and dark for the rest
 - Lamps of one rate flash in step by the clock, in the main view and in insets
 - The material must give light (an emissive factor above 0). Otherwise the model is still drawn, and **Errors** on the Mods and Scenery screen lists `Model "<id>": no glowing material is named "<material>", so nothing flashes`
 - Red flashing obstruction lamps flash 30 times a minute (FAA AC 150/5345-43J, Table 3-5). Buildings normally carry steady red lights (FAA AC 70/7460-1N, section 5.7)
 - Reflections on a model dim to a tenth at full night
 - By day the sky's light on a scenery model is half greyed, with a neutral light from the ground on its walls and undersides, so shaded sides read about as bright as the 3D buildings beside them; reflections keep the blue sky
-- After dusk that light gives way to a neutral grey night sky, eased in with the lamps
+- After dusk that light gives way to a grey night sky in the ground's bluish colour, eased in with the lamps
 - Direct sun and ambient light follow the same rule as on 3D buildings, except on a `"cab"`
-- A `"cab"` is lit for the eye inside it: it gets more light from below than other scenery models, and from 0 to 10 degrees of sun its sky light rises to 2.2 times theirs. At night it dims with night darkening while lighting is on, down to about a quarter of its light at full darkening. Direct sun ends at the horizon, and reflections are cut as on other scenery models
+- A `"cab"` is lit for the eye inside it: it gets more light from below than other scenery models, and its sky light is 2.2 times theirs. While Globe Lighting is on it darkens faster than the ground as the sun goes down, to about 7% of daylight. Direct sun ends at the horizon, and reflections are cut as on other scenery models
 - While shadows are enabled and **Building Shadows** is on, models cast shadows on the ground outside the top-down view. They take none, so no shadow of their own or a neighbour's lies on them. A `"cab"` is the exception: it always receives shadows, and casts them while the camera is inside it, whatever that setting says. A shadow in a `"cab"` takes away the sun's light alone: the light of the sky and of its screens stays
 
 ### Precedence

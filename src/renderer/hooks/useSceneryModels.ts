@@ -34,6 +34,7 @@ import { type CabParts, cabParts, isInsideCab } from '@/utils/cabView'
 import { addGroundedModel, type GroundedModel, type GroundedModelOptions } from '@/utils/groundedModel'
 import { markFlashingMaterial } from '@/utils/lampFlash'
 import { towerModelMatrix } from '@/utils/modelOrientation'
+import type { OutsideLight } from '@/utils/naturalLight'
 import { hiddenBuildingKeys } from '@/utils/sceneryHiding'
 import { applyCabLight, applySceneryLight, SceneryShaders, sceneryNightGlow, watchSkyMap } from '@/utils/sceneryLight'
 import { convertToAssetUrlSync } from '@/utils/tauriApi'
@@ -47,14 +48,8 @@ export interface UseSceneryModelsOptions {
   fieldElevationFt: number
   /** OSM buildings tileset, or null while it loads or where this viewport does not draw it */
   buildingsTileset: Cesium.Cesium3DTileset | null
-  /** Sun elevation in degrees at the camera, or null before it is known */
-  sunElevation: number | null
-  /** Whether Cesium sun lighting is on */
-  lightingEnabled: boolean
-  /** Whether night darkening applies (the setting is on) */
-  nightDarkeningEnabled: boolean
-  /** Night darkening intensity setting (0.0-1.0) */
-  nightDarkeningIntensity: number
+  /** The light outside, which the models and their lamps follow */
+  light: OutsideLight
   /** Whether the models cast shadows, as the OSM buildings do; only a tower cab receives them, whatever this says */
   castShadows: boolean
   /** Whether the tower cab is drawn when seen from outside, through the tower's windows */
@@ -123,14 +118,9 @@ function shadowMode(
 }
 
 /** Lights a landed model by the rule of its kind. */
-function lightModel(
-  { model, isCab }: LandedModel,
-  scene: Cesium.Scene,
-  sunElevation: number | null,
-  settings: Parameters<typeof applySceneryLight>[3],
-): void {
+function lightModel({ model, isCab }: LandedModel, light: OutsideLight): void {
   const apply = isCab ? applyCabLight : applySceneryLight
-  apply(model, scene, sunElevation, settings)
+  apply(model, light)
 }
 
 function sameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
@@ -196,7 +186,7 @@ function watchHarmonics(context: ModelLoadContext, landed: LandedModel): void {
   const { viewer } = context
   const remove = watchSkyMap(viewer.scene, landed.model, () => {
     const latest = context.latestRef.current
-    lightModel(landed, viewer.scene, latest.sunElevation, latest)
+    lightModel(landed, latest.light)
     requestFrame(viewer)
   })
   context.removeListeners.push(remove)
@@ -308,7 +298,7 @@ function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Ce
   const landed: LandedModel = { model, isCab: entry.isCab }
   if (entry.isCab) model.show = false
   setShadows(entry, model, latest.castShadows)
-  lightModel(landed, context.viewer.scene, latest.sunElevation, latest)
+  lightModel(landed, latest.light)
   const onReady = () => {
     if (!isDrawn(context, entry)) return
     entry.ready = true
@@ -420,7 +410,7 @@ function modelLoadContext(
   fieldElevationFt: number,
   { drawnRef, hiddenRef, shaderRef, latestRef }: SceneryRefs,
 ): ModelLoadContext {
-  if (!shaderRef.current) shaderRef.current = new SceneryShaders(sceneryNightGlow(latestRef.current.sunElevation))
+  if (!shaderRef.current) shaderRef.current = new SceneryShaders(sceneryNightGlow(latestRef.current.light.sunHeight))
   return {
     viewer,
     scenery: current.scenery,
@@ -464,8 +454,7 @@ function loadModels(context: ModelLoadContext, models: readonly LoadedSceneryMod
  * @returns Getter for the scenery's state, for the dev harness
  */
 export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseSceneryModelsOptions): () => SceneryHandle {
-  const { scenery, buildings, fieldElevationFt, sunElevation, castShadows } = options
-  const { lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity } = options
+  const { scenery, buildings, fieldElevationFt, light, castShadows } = options
 
   // Loads land long after the render that started them, so they read the inputs that hold by then.
   const latestRef = useRef(options)
@@ -506,16 +495,15 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
   }, [viewer, scenery, areAllDrawn, fieldElevationFt])
 
   useEffect(() => {
-    shaderRef.current?.setNightGlow(sceneryNightGlow(sunElevation))
+    shaderRef.current?.setNightGlow(sceneryNightGlow(light.sunHeight))
     if (!viewer || viewer.isDestroyed()) {
       return
     }
     for (const landed of landedModels(drawnRef.current)) {
-      const settings = { lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity }
-      lightModel(landed, viewer.scene, sunElevation, settings)
+      lightModel(landed, light)
       requestFrame(viewer)
     }
-  }, [viewer, sunElevation, lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity])
+  }, [viewer, light])
 
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) {
@@ -540,14 +528,14 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
     }
   }, [])
 
-  return useCallback(() => sceneryState(drawnRef.current, hiddenRef.current, latestRef.current.sunElevation), [])
+  return useCallback(() => sceneryState(drawnRef.current, hiddenRef.current, latestRef.current.light.sunHeight), [])
 }
 
 /** The scenery's state as the dev harness shows it, its models in the package's order. */
 function sceneryState(
   drawn: DrawnScenery | null,
   hidden: ReadonlySet<string>,
-  sunElevation: number | null,
+  sunHeight: number | null,
 ): SceneryHandle {
   const entries = new Map(drawn?.entries.map((entry) => [entry.key, entry]))
   const ordered = (drawn?.scenery.models ?? []).flatMap(({ key }) => entries.get(key) ?? [])
@@ -561,6 +549,6 @@ function sceneryState(
       modelMatrix: ready && model ? Cesium.Matrix4.toArray(model.modelMatrix) : null,
     })),
     hiddenKeys: [...hidden].sort(),
-    nightGlow: sceneryNightGlow(sunElevation),
+    nightGlow: sceneryNightGlow(sunHeight),
   }
 }

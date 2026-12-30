@@ -1080,7 +1080,9 @@ In the Default column here and on the Weather and Storage & Replay tabs, "iPad" 
 - **Real Time**: Uses current UTC time for sun position
 - **Fixed Time**: Set a specific local hour (0-24) at the tower location
 
-**3D buildings at night:** With Globe Lighting on, the sun does not light 3D buildings while it is at or below the horizon, and its direct light fades in over about the first 3 degrees above it. After dusk the sky light on them turns a neutral grey and they reflect little of it. With Night-Time Darkening off (the default), that light is not dimmed further, like the ground. With it on, it dims as much as the ground does, following Darkening Intensity. Lit windows still glow.
+**Day and night:** With Globe Lighting on, the ground, 3D buildings, scenery, aircraft and the tower cab darken together as the sun goes down, to about 17% of daylight (the cab to about 7%). Cloud cover in the weather report darkens them too, unless weather effects or cloud layers are switched off. After sunset, roofs, walls, scenery and the cab take the ground's bluish colour. With Globe Lighting off everything keeps its daylight look, and scenery lamps do not glow.
+
+**3D buildings at night:** With Globe Lighting on, the sun does not light 3D buildings while it is at or below the horizon, and its direct light fades in over about the first 3 degrees above it. After dusk the sky light on them turns a bluish grey, like the ground, and they reflect little of it. With Night-Time Darkening off (the default), that light is not dimmed further, like the ground. With it on, it dims as much as the ground does, following Darkening Intensity. Lit windows still glow.
 
 How many windows are lit follows the airport's local time (the slider's hour while Fixed time is on).
 
@@ -1305,7 +1307,7 @@ The OpenStreetMap buildings they replace or remove are hidden, and a replaced bu
 
 When official scenery is first installed for the airport on screen, the main 3D view also turns to the scenery's heading if you have not moved the camera since selecting the airport (during the flight there, this is decided on arrival); updates and removals turn nothing, and insets keep their heading.
 
-Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. A scenery tower cab is drawn while the camera is inside it, and its glowing parts can show by day too. Inset windows draw no scenery cab.
+Parts of a model made to glow come on after dusk (with Globe Lighting on), when the sky light on scenery models also turns grey with the ground's bluish colour, so unlit walls and roofs do not look as blue as under a day sky. A scenery tower cab is drawn while the camera is inside it, and its glowing parts can show by day too. Inset windows draw no scenery cab.
 
 With **Tower Cab From Outside** on, the cab is also drawn when you look from outside, while the scenery's tower can be drawn (a mod holding only a cab, drawn alone, needs no tower). A tower made with see-through window glass then shows the cab through its windows; any other tower keeps its opaque glass.
 

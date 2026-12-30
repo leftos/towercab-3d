@@ -78,7 +78,9 @@ Every face end gets a solid pier 0.6 m wide (1.0 m on hotels and offices over 4 
 
 ### 2.6 Night
 
-- **Unlit glass** is `#0B0E14` plus the night reflection, never pure black. **Walls** get no direct sun at or below the horizon, and their ambient light dims only when night darkening dims the ground, by the same factor, with no darker floor of their own (`surfaceLight`); add a warm wash at the base of retail, hotel, terminal and fire-station walls (emissive 0.04 times wall colour, fading out by 3 m) for street and entrance light. A part raised off the ground and anything mapped as a bridge gets none, since it has no foot.
+- **Unlit glass** is `#0B0E14` plus the night reflection, never pure black. **Walls** get no direct sun at or below the horizon, and their ambient light darkens with the ground by the sun's height and the cloud cover, with no darker floor of their own (`lightFactors` with `groundShare`, `utils/naturalLight.ts`).
+
+  Add a warm wash at the base of retail, hotel, terminal and fire-station walls (emissive 0.04 times wall colour, fading out by 3 m) for street and entrance light. A part raised off the ground and anything mapped as a bridge gets none, since it has no foot.
 - **Lit windows vary** in three ways. Colour by hash: warm 2700 K linear `(1.0, 0.70, 0.40)` 55%, neutral 3500 K `(1.0, 0.84, 0.64)` 30%, cool 4500 K `(0.82, 0.88, 1.0)` 15% (offices and terminals: 20/40/40). Intensity 0.5 to 1.3 times the class base (base 1.3 linear). A vertical gradient in each pane, 1.0 at the top to 0.65 at the sill, for ceiling light.
 - **Clustering**: a floor or a 4-bay group is first picked lit or dark by the class share, then 80% of the windows in a lit group glow and 8% of those in a dark group do. No salt-and-pepper.
 - **Lit shares** follow local time by building use. One local-hour uniform (`u_localHour`) drives them, linear between the hours below and from 07:00 back to 18:00; the other classes light no windows. The values are `FACADE_LIGHTS` in `utils/facadeShader.ts`.

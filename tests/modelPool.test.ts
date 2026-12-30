@@ -39,7 +39,14 @@ vi.mock('cesium', () => {
   class FakeCartesian3 {
     constructor(..._values: unknown[]) {}
   }
+  class FakeCartesian2 {
+    constructor(
+      public x: number,
+      public y: number,
+    ) {}
+  }
   return {
+    Cartesian2: FakeCartesian2,
     Color: Object.assign(FakeColor, { WHITE: new FakeColor() }),
     Cartesian3: Object.assign(FakeCartesian3, {
       fromDegrees: () => new FakeCartesian3(),
@@ -412,7 +419,9 @@ function deferred<T>() {
 }
 
 function fakePoolRefs(): ModelPoolRefs {
-  const model = { ready: true, show: false, modelMatrix: {}, color: undefined, colorBlendAmount: 0, lightColor: undefined }
+  const imageBasedLighting = { imageBasedLightingFactor: { x: 1, y: 1 } }
+  const look = { color: undefined, colorBlendAmount: 0, lightColor: undefined, imageBasedLighting }
+  const model = { ready: true, show: false, modelMatrix: {}, ...look }
   return {
     modelPool: { current: new Map<number, Cesium.Model>([[0, model as unknown as Cesium.Model]]) },
     modelPoolAssignments: { current: new Map<number, string | null>([[0, null]]) },
@@ -467,7 +476,7 @@ describe('useAircraftModels failed load', () => {
   it('counts no load for an aircraft whose model is still being converted and has no address yet', () => {
     hookState.modelUrl = ''
     vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} })
-    useAircraftModels(fakeViewer(), fakePoolRefs(), new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, null)
+    useAircraftModels(fakeViewer(), fakePoolRefs(), new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, { sunHeight: null, cloudCover: 0 })
     hookState.preRender?.()
     expect(aircraftModelLoads.count()).toBe(0)
   })
@@ -478,7 +487,7 @@ describe('useAircraftModels failed load', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const refs = fakePoolRefs()
     refs.modelPoolReady.current = false
-    useAircraftModels(fakeViewer(), refs, new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, null)
+    useAircraftModels(fakeViewer(), refs, new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, { sunHeight: null, cloudCover: 0 })
     hookState.preRender?.()
     expect([isAircraftModelPoolReady(), aircraftModelLoads.count()]).toEqual([false, 0])
 
@@ -504,7 +513,7 @@ describe('useAircraftModels failed load', () => {
     vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} })
     const refs = fakePoolRefs()
 
-    useAircraftModels(fakeViewer(), refs, new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, null)
+    useAircraftModels(fakeViewer(), refs, new Map([['AAL1', fakeAircraft()]]), '3d', null, 0, null, { sunHeight: null, cloudCover: 0 })
     hookState.preRender?.()
 
     expect(refs.modelPoolUrls.current.get(0)).toBe('./a320.glb')

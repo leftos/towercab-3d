@@ -293,7 +293,7 @@ export {
 } from './weather'
 
 // ============================================================================
-// LIGHTING / NIGHT DARKENING CONSTANTS
+// LIGHTING CONSTANTS
 // ============================================================================
 
 export {
@@ -301,14 +301,9 @@ export {
   CAB_DAY_BOUNCE,
   // Cesium environment map
   ENVIRONMENT_MAP_GROUND_COLOR,
-  // Facade night curve and building direct light
+  // Facade night curve
   FACADE_NIGHT_END_SIN,
   FACADE_NIGHT_START_SIN,
-  NIGHT_BRIGHTNESS_CIVIL,
-  // Imagery brightness values
-  NIGHT_BRIGHTNESS_MIN,
-  NIGHT_BRIGHTNESS_TWILIGHT,
-  NIGHT_GAMMA_BOOST,
   // Weather particle pre-warming
   PARTICLE_PREWARM_JUMP_THRESHOLD,
   SCENERY_DAY_BOUNCE,
@@ -320,11 +315,8 @@ export {
   SCENERY_NIGHT_SKY_ABOVE,
   SCENERY_NIGHT_SKY_SIDE,
   SCENERY_SKY_GREY,
-  SUN_ELEVATION_CIVIL_TWILIGHT,
-  // Sun elevation thresholds
+  // Sun elevation at the horizon
   SUN_ELEVATION_DAY,
-  SUN_ELEVATION_NAUTICAL_TWILIGHT,
-  SUN_ELEVATION_NIGHT,
   // Performance
   SUN_POSITION_UPDATE_INTERVAL,
   SUN_SHADOW_FADE_DEG,

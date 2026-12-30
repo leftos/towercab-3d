@@ -2,7 +2,7 @@ import * as Cesium from 'cesium'
 import { describe, expect, it, vi } from 'vitest'
 import { SCENERY_NIGHT_REFLECTION, SCENERY_NIGHT_SKY_ABOVE, SCENERY_NIGHT_SKY_SIDE } from '@/constants'
 import { useBuildingNightLight } from '@/hooks/useBuildingNightLight'
-import { cabNightFactor } from '@/utils/nightBrightness'
+import { groundTint, type OutsideLight } from '@/utils/naturalLight'
 import { applySceneryLight } from '@/utils/sceneryLight'
 
 // Run the hook's effect at once: the repo has no React renderer for tests, and the effect is the behaviour under test.
@@ -11,12 +11,16 @@ vi.mock('react', async (importOriginal) => ({
   useEffect: (effect: () => void) => effect(),
 }))
 
-const LIGHT = { color: new Cesium.Color(0.9, 0.8, 0.7, 1), intensity: 2 }
-const NIGHT = { sunElevation: -20, lightingEnabled: true, nightDarkeningEnabled: false, nightDarkeningIntensity: 0.7 }
-const DAY = { sunElevation: 20, lightingEnabled: true, nightDarkeningEnabled: false, nightDarkeningIntensity: 0.7 }
+const NIGHT: OutsideLight = { sunHeight: -20, cloudCover: 0 }
+const DAY: OutsideLight = { sunHeight: 30, cloudCover: 0 }
+
+/** The part of its ambient light by day a building keeps at NIGHT. */
+const NIGHT_AMBIENT = 0.562515
 
 function fakeViewer(): Cesium.Viewer {
-  const scene = { light: LIGHT, postRender: new Cesium.Event(), requestRender: () => {} }
+  // The light the ground takes at night, which no building may read.
+  const light = { color: new Cesium.Color(0.4, 0.4, 0.5, 1), intensity: 1 }
+  const scene = { light, postRender: new Cesium.Event(), requestRender: () => {} }
   return { isDestroyed: () => false, scene } as unknown as Cesium.Viewer
 }
 
@@ -43,9 +47,9 @@ function skyTileset(own: Cesium.Cartesian3[] = blueSky()) {
 }
 
 /** The harmonics a scenery model under the same sky is given. */
-function modelSky(sunElevation: number): Cesium.Cartesian3[] | undefined {
+function modelSky(light: OutsideLight): Cesium.Cartesian3[] | undefined {
   const { tileset, sky } = skyTileset()
-  applySceneryLight(tileset, fakeViewer().scene, sunElevation, NIGHT)
+  applySceneryLight(tileset, light)
   return sky()
 }
 
@@ -58,56 +62,46 @@ function fakeTileset(): Cesium.Cesium3DTileset {
 }
 
 describe('useBuildingNightLight', () => {
-  it('cuts direct light and keeps ambient light at night with night darkening off', () => {
-    const viewer = fakeViewer()
+  it('cuts direct light and darkens ambient light at night', () => {
     const tileset = fakeTileset()
 
-    useBuildingNightLight(viewer, tileset, NIGHT)
+    useBuildingNightLight(fakeViewer(), tileset, NIGHT)
 
-    expect(tileset.lightColor?.x).toBe(0)
-    expect(tileset.lightColor?.y).toBe(0)
-    expect(tileset.lightColor?.z).toBe(0)
-    expect(tileset.imageBasedLighting.imageBasedLightingFactor.x).toBe(1)
-    expect(tileset.imageBasedLighting.imageBasedLightingFactor.y).toBeCloseTo(SCENERY_NIGHT_REFLECTION, 12)
+    expect(tileset.lightColor).toEqual(new Cesium.Cartesian3(0, 0, 0))
+    const { x, y } = tileset.imageBasedLighting.imageBasedLightingFactor
+    expect(x).toBeCloseTo(NIGHT_AMBIENT, 5)
+    expect(y).toBeCloseTo(NIGHT_AMBIENT * SCENERY_NIGHT_REFLECTION, 5)
   })
 
-  it('dims ambient light by the night darkening factor when night darkening is on', () => {
-    const viewer = fakeViewer()
+  it('darkens under clouds', () => {
     const tileset = fakeTileset()
 
-    useBuildingNightLight(viewer, tileset, { ...NIGHT, nightDarkeningEnabled: true })
+    useBuildingNightLight(fakeViewer(), tileset, { sunHeight: 0, cloudCover: 1 })
 
-    const factor = cabNightFactor(-20, 0.7, true)
-    expect(tileset.imageBasedLighting.imageBasedLightingFactor.x).toBe(factor)
-    expect(tileset.imageBasedLighting.imageBasedLightingFactor.y).toBeCloseTo(factor * SCENERY_NIGHT_REFLECTION, 12)
+    expect(tileset.imageBasedLighting.imageBasedLightingFactor.x).toBeCloseTo(1.079195, 5)
   })
 
-  it('keeps full scene light and ambient light by day', () => {
+  it('gives the full light of day by day, whatever light the scene holds', () => {
     const viewer = fakeViewer()
     const tileset = fakeTileset()
     useBuildingNightLight(viewer, tileset, NIGHT)
 
     useBuildingNightLight(viewer, tileset, DAY)
 
-    expect(tileset.lightColor?.x).toBeCloseTo(1.8, 12)
-    expect(tileset.lightColor?.y).toBeCloseTo(1.6, 12)
-    expect(tileset.lightColor?.z).toBeCloseTo(1.4, 12)
+    expect(tileset.lightColor).toEqual(new Cesium.Cartesian3(2, 2, 2))
     expect(tileset.imageBasedLighting.imageBasedLightingFactor.x).toBe(1)
     expect(tileset.imageBasedLighting.imageBasedLightingFactor.y).toBe(1)
   })
 
-  it('applies the factors to a tileset that arrives after the sun elevation', () => {
+  it('applies the factors to a tileset that arrives after the light outside', () => {
     const viewer = fakeViewer()
     useBuildingNightLight(viewer, null, NIGHT)
 
     const tileset = fakeTileset()
     useBuildingNightLight(viewer, tileset, NIGHT)
 
-    expect(tileset.lightColor?.x).toBe(0)
-    expect(tileset.lightColor?.y).toBe(0)
-    expect(tileset.lightColor?.z).toBe(0)
-    expect(tileset.imageBasedLighting.imageBasedLightingFactor.x).toBe(1)
-    expect(tileset.imageBasedLighting.imageBasedLightingFactor.y).toBeCloseTo(SCENERY_NIGHT_REFLECTION, 12)
+    expect(tileset.lightColor).toEqual(new Cesium.Cartesian3(0, 0, 0))
+    expect(tileset.imageBasedLighting.imageBasedLightingFactor.x).toBeCloseTo(NIGHT_AMBIENT, 5)
   })
 
   it('gives the tileset the greyed sky of a scenery model by day', () => {
@@ -115,21 +109,38 @@ describe('useBuildingNightLight', () => {
 
     useBuildingNightLight(fakeViewer(), tileset, DAY)
 
-    expect(sky()).toEqual(modelSky(DAY.sunElevation))
+    expect(sky()).toEqual(modelSky(DAY))
     const blueness = (c: Cesium.Cartesian3) => c.z - c.x
     expect(blueness(sky()![0])).toBeCloseTo(blueness(blueSky()[0]) / 2, 12)
   })
 
-  it('gives the tileset the grey night sky at night', () => {
+  it('gives the night sky the colour of the ground’s light at dusk', () => {
+    // Before its map is built the tileset has the grey night sky alone.
+    const { tileset, sky } = skyTileset(
+      Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS.slice(),
+    )
+
+    useBuildingNightLight(fakeViewer(), tileset, { sunHeight: -6, cloudCover: 0 })
+
+    const [red, green, blue] = groundTint(-6)
+    const first = sky()?.[0]
+    expect(first?.x).toBeCloseTo(SCENERY_NIGHT_SKY_SIDE * red, 9)
+    expect(first?.y).toBeCloseTo(SCENERY_NIGHT_SKY_SIDE * green, 9)
+    expect(first?.z).toBeCloseTo(SCENERY_NIGHT_SKY_SIDE * blue, 9)
+  })
+
+  it('gives the tileset the night sky at night, in the colour of the ground’s light', () => {
     const { tileset, sky } = skyTileset()
 
     useBuildingNightLight(fakeViewer(), tileset, NIGHT)
 
     const side = SCENERY_NIGHT_SKY_SIDE
     const above = SCENERY_NIGHT_SKY_ABOVE - SCENERY_NIGHT_SKY_SIDE
-    expect(sky()?.[0]).toEqual(new Cesium.Cartesian3(side, side, side))
-    expect(sky()?.[1].x).toBeCloseTo(above, 12)
-    expect(sky()?.[1].z).toBeCloseTo(above, 12)
+    const [red, , blue] = groundTint(-20)
+    expect(sky()?.[0].x).toBeCloseTo(side * red, 12)
+    expect(sky()?.[0].z).toBeCloseTo(side * blue, 12)
+    expect(sky()?.[1].x).toBeCloseTo(above * red, 12)
+    expect(sky()?.[1].z).toBeCloseTo(above * blue, 12)
   })
 
   it('writes the sky again after the tileset’s map is rebuilt', () => {
@@ -156,7 +167,7 @@ describe('useBuildingNightLight', () => {
     viewer.scene.postRender.raiseEvent()
 
     expect(sky()).toBe(array)
-    expect(array).toEqual(modelSky(DAY.sunElevation))
+    expect(array).toEqual(modelSky(DAY))
   })
 
   it('cuts the tileset’s reflections at night and not by day', () => {
@@ -167,6 +178,6 @@ describe('useBuildingNightLight', () => {
     expect(tileset.imageBasedLighting.imageBasedLightingFactor.y).toBe(1)
 
     useBuildingNightLight(fakeViewer(), tileset, NIGHT)
-    expect(imageBasedLighting.imageBasedLightingFactor.y).toBeCloseTo(SCENERY_NIGHT_REFLECTION, 12)
+    expect(imageBasedLighting.imageBasedLightingFactor.y).toBeCloseTo(NIGHT_AMBIENT * SCENERY_NIGHT_REFLECTION, 5)
   })
 })

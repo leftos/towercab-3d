@@ -227,10 +227,7 @@ function render(changes: { icao?: string | undefined } = {}) {
     buildings: 'all',
     fieldElevationFt: 13,
     buildingsTileset: tileset as unknown as Cesium.Cesium3DTileset,
-    sunElevation: 30,
-    lightingEnabled: true,
-    nightDarkeningEnabled: false,
-    nightDarkeningIntensity: 0.7,
+    light: { sunHeight: 30, cloudCover: 0 },
     castShadows: true,
   })
   const effects = hookRenderer.pending.splice(0)

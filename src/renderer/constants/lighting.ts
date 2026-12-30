@@ -1,12 +1,9 @@
 /**
- * Night-time darkening constants
- *
- * These constants define the sun elevation thresholds for twilight phases
- * and brightness values used to darken satellite imagery at night.
+ * Lighting constants: sun shadows, the night light of buildings and scenery, and the sky's light on models.
  */
 
 // =============================================================================
-// Sun Elevation Thresholds (degrees)
+// Sun Elevations (degrees)
 // =============================================================================
 
 /**
@@ -18,54 +15,11 @@ export const SUN_ELEVATION_DAY = 0
 /** Degrees above the horizon over which sun shadows fade: whole at this elevation, gone when the sun is down */
 export const SUN_SHADOW_FADE_DEG = 3
 
-/**
- * Civil twilight threshold (-6 degrees)
- * Enough light for outdoor activities without artificial lighting
- */
-export const SUN_ELEVATION_CIVIL_TWILIGHT = -6
-
-/**
- * Nautical twilight threshold (-12 degrees)
- * Horizon still visible at sea, stars becoming visible
- */
-export const SUN_ELEVATION_NAUTICAL_TWILIGHT = -12
-
-/**
- * Astronomical twilight threshold (-18 degrees)
- * Full darkness for astronomical observations
- */
-export const SUN_ELEVATION_NIGHT = -18
-
 // =============================================================================
-// Imagery Brightness Values
+// Facade Night Curve and Scenery Light
 // =============================================================================
 
-/**
- * Minimum imagery brightness at full night (0.0-1.0)
- * This is the darkest the imagery will get at maximum intensity setting
- */
-export const NIGHT_BRIGHTNESS_MIN = 0.15
-
-/**
- * Brightness during nautical twilight transition point
- */
-export const NIGHT_BRIGHTNESS_TWILIGHT = 0.3
-
-/**
- * Brightness during civil twilight transition point
- */
-export const NIGHT_BRIGHTNESS_CIVIL = 0.6
-
-/**
- * Gamma boost for twilight (warmer tones near sunrise/sunset)
- */
-export const NIGHT_GAMMA_BOOST = 1.15
-
-// =============================================================================
-// Facade Night Curve and Building Direct Light
-// =============================================================================
-
-/** Sine of the sun elevation where the facade night curve starts and building direct light is full */
+/** Sine of the sun elevation where the facade night curve starts */
 export const FACADE_NIGHT_START_SIN = 0.05
 
 /** Sine of the sun elevation where the facade night curve reaches full night */
@@ -77,11 +31,14 @@ export const SCENERY_LAMP_LIT_SHARE = 0.5
 /** Share of their ambient reflections scenery models keep at full night, so glass does not mirror a day sky */
 export const SCENERY_NIGHT_REFLECTION = 0.1
 
-/** Grey night light on scenery walls from the side, so unlit walls do not stay blue at night */
-export const SCENERY_NIGHT_SKY_SIDE = 0.158
+/** Grey night light on scenery walls from the side, before the darkness of the night: it keeps unlit walls from staying blue */
+export const SCENERY_NIGHT_SKY_SIDE = 0.2176
 
-/** Grey night light on scenery roofs and decks from above, so flat surfaces do not stay blue at night */
-export const SCENERY_NIGHT_SKY_ABOVE = 0.2
+/**
+ * The same light on roofs and decks from above. It is as strong as CesiumJS's day sky on a flat roof, so that the change
+ * from day sky to night sky changes only the colour, and the light outside alone darkens a roof
+ */
+export const SCENERY_NIGHT_SKY_ABOVE = 0.2755
 
 /** Neutral light from the ground on scenery models by day: full on undersides, half on walls, none on roofs */
 export const SCENERY_DAY_BOUNCE = 0.06
