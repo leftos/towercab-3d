@@ -85,6 +85,8 @@ import {
   LIT_SILL_SHADE,
   LIT_WARM,
   litMeanLinear,
+  RIBBON,
+  RIBBON_BAYS,
   STOREY_MAX_M,
   STOREY_MIN_M,
   TINT_JITTER_B,
@@ -366,16 +368,17 @@ const DARK_LIGHT: FacadeLight = {
   curtain: 0,
   groupBays: GROUP_BAYS,
   level: 1,
+  groundRowLit: false,
 }
 
 /** The night lights per class; each class's share of windows lit follows the local hour. */
 export const FACADE_LIGHTS: Readonly<Record<FacadeClassCode, FacadeLight>> = {
-  [FacadeClass.GENERIC]: { ...DARK_LIGHT, shares: [0.25, 0.3, 0.25, 0.1, 0.05, 0.06, 0.2] },
+  [FacadeClass.GENERIC]: { ...DARK_LIGHT, shares: [0.1875, 0.225, 0.1875, 0.075, 0.0375, 0.045, 0.15] },
   [FacadeClass.GARAGE]: DARK_LIGHT,
   [FacadeClass.HANGAR]: DARK_LIGHT,
   [FacadeClass.HOUSE]: {
     ...DARK_LIGHT,
-    shares: [0.3, 0.4, 0.3, 0.08, 0.03, 0.05, 0.25],
+    shares: [0.225, 0.3, 0.225, 0.06, 0.0225, 0.0375, 0.1875],
     warm: 1,
     neutral: 0,
     curtain: CURTAINED_SHARE,
@@ -383,35 +386,40 @@ export const FACADE_LIGHTS: Readonly<Record<FacadeClassCode, FacadeLight>> = {
   [FacadeClass.OFFICE]: {
     ...DARK_LIGHT,
     ...COOL_LED,
-    shares: [0.45, 0.25, 0.12, 0.05, 0.04, 0.06, 0.3],
+    shares: [0.3375, 0.1875, 0.09, 0.0375, 0.03, 0.045, 0.225],
     groupBays: WHOLE_FLOOR_BAYS,
   },
   [FacadeClass.BRIDGE]: {
     ...DARK_LIGHT,
     ...COOL_LED,
     shares: [0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85],
-    groupBays: 8,
+    groupBays: RIBBON_BAYS,
     level: 0.55,
   },
   [FacadeClass.TERMINAL]: {
     ...DARK_LIGHT,
     ...COOL_LED,
-    shares: [0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85],
-    groupBays: 8,
+    shares: [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6],
+    groupBays: RIBBON_BAYS,
     level: 0.55,
+    groundRowLit: true,
   },
   [FacadeClass.PLAIN]: DARK_LIGHT,
   [FacadeClass.CANOPY]: DARK_LIGHT,
   [FacadeClass.RETAIL]: { ...DARK_LIGHT, shares: [0.8, 0.7, 0.1, 0, 0, 0, 0.3], warm: 0, neutral: 1, level: 0.7 },
   [FacadeClass.WAREHOUSE]: DARK_LIGHT,
-  [FacadeClass.FIRE_STATION]: { ...DARK_LIGHT, shares: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4] },
-  [FacadeClass.HOTEL]: { ...DARK_LIGHT, shares: [0.4, 0.5, 0.45, 0.25, 0.15, 0.15, 0.35], curtain: CURTAINED_SHARE },
+  [FacadeClass.FIRE_STATION]: { ...DARK_LIGHT, shares: [0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3] },
+  [FacadeClass.HOTEL]: {
+    ...DARK_LIGHT,
+    shares: [0.3, 0.375, 0.3375, 0.1875, 0.1125, 0.1125, 0.2625],
+    curtain: CURTAINED_SHARE,
+  },
   [FacadeClass.TANK]: DARK_LIGHT,
   [FacadeClass.CARPORT]: DARK_LIGHT,
   [FacadeClass.CARAVAN]: DARK_LIGHT,
   [FacadeClass.TOWER]: DARK_LIGHT,
   [FacadeClass.TOWER_SHAFT]: DARK_LIGHT,
-  [FacadeClass.CIVIC]: { ...DARK_LIGHT, shares: [0.2, 0.1, 0.03, 0.02, 0.02, 0.03, 0.25] },
+  [FacadeClass.CIVIC]: { ...DARK_LIGHT, shares: [0.15, 0.075, 0.0225, 0.015, 0.015, 0.0225, 0.1875] },
 }
 
 /** Fresnel reflectance at normal incidence: clear glass, and the coated glass of offices and terminals. */
@@ -1022,21 +1030,28 @@ float facadeHouseBlank(FacadeCtx c) {
 float facadeColumn(FacadeCtx c) {
   return step(1e-4, c.size.x) * step(0.0, c.id.x) * step(c.id.x, c.bays - 1.0);
 }
-// Mirrors windowLit() in facadeFit.ts: a group of bays in a row is picked lit or dark, then most of a
-// lit group's windows glow and few of a dark group's, keeping the class's share on average.
-float facadeWindowLit(vec2 id, float runId, float litPick, float share, float groupBays) {
-  float rate = max(${glslFloat(LIT_GROUP_RATE)}, share);
-  float dark = min(${glslFloat(LIT_DARK_RATE)}, share);
-  float groups = (share - dark) / (rate - dark);
-  float group = facadeHash12(vec2(facadeHash12(vec2(floor(id.x / groupBays), id.y) * ${glslFloat(LIT_GROUP_SCALE)} + ${glslVec2(GROUP_SEED_OFFSET)}), runId));
-  return litPick < (group < groups ? rate : dark) ? 1.0 : 0.0;
+vec3 facadeLitGroup(vec2 id, float runId, float groupBays) {
+  vec2 seed = vec2(floor(id.x / groupBays), id.y) * ${glslFloat(LIT_GROUP_SCALE)} + ${glslVec2(GROUP_SEED_OFFSET)};
+  return vec3(facadeHash12(vec2(facadeHash12(seed), runId)), facadeHash12(seed + vec2(runId, 0.0) + ${glslVec2(RIBBON.colourSeed)}),
+    facadeHash12(seed + vec2(runId, 0.0) + ${glslVec2(RIBBON.levelSeed)}));
 }
-// Mirrors litGlow() in facadeFit.ts. light = (warm share, neutral share, curtained share, group bays).
-vec3 facadeLitGlow(vec3 picks, vec4 light, float level) {
-  vec3 colour = picks.x < light.x ? ${glslVec3(LIT_WARM)}
-    : (picks.x < light.x + light.y ? ${glslVec3(LIT_NEUTRAL)} : ${glslVec3(LIT_COOL)});
+// Mirrors windowLit() and litGroup() in facadeFit.ts: a group of bays in a row is picked lit or dark, then most of a
+// lit group's windows glow and few of a dark group's, keeping the class's share on average.
+float facadeWindowLit(vec2 id, float runId, float litPick, float share, float groupBays, float facadeClass) {
+  float ribbon = step(${glslFloat(RIBBON_BAYS)}, groupBays);
+  float rate = max(mix(${glslFloat(LIT_GROUP_RATE)}, ${glslFloat(RIBBON.litRate)}, ribbon), share);
+  float dark = min(mix(${glslFloat(LIT_DARK_RATE)}, ${glslFloat(RIBBON.darkRate)}, ribbon), share * mix(1.0, ${glslFloat(RIBBON.darkShare)}, ribbon));
+  float groups = (share - dark) / (rate - dark);
+  float groundRow = facadeClass == ${glslFloat(FacadeClass.TERMINAL)} && id.y < 0.5 ? 1.0 : 0.0;
+  return litPick < (facadeLitGroup(id, runId, groupBays).x < groups + groundRow ? rate : dark) ? 1.0 : 0.0;
+}
+// Mirrors litGlow() and stretchPicks() in facadeFit.ts. light = (warm share, neutral share, curtained share, group bays).
+vec3 facadeLitGlow(vec3 picks, vec4 light, float level, vec3 group) {
+  vec2 pick = mix(picks.xy, vec2(group.y, mix(group.z, picks.y, ${glslFloat(RIBBON.paneMix)})), step(${glslFloat(RIBBON_BAYS)}, light.w));
+  vec3 colour = pick.x < light.x ? ${glslVec3(LIT_WARM)}
+    : (pick.x < light.x + light.y ? ${glslVec3(LIT_NEUTRAL)} : ${glslVec3(LIT_COOL)});
   float curtained = picks.z < light.z ? 1.0 : 0.0;
-  float scale = ${glslFloat(LIT_BASE)} * level * mix(${glslFloat(LIT_DIM)}, ${glslFloat(LIT_BRIGHT)}, picks.y);
+  float scale = ${glslFloat(LIT_BASE)} * level * mix(${glslFloat(LIT_DIM)}, ${glslFloat(LIT_BRIGHT)}, pick.y);
   return mix(colour, ${glslVec3(LIT_CURTAIN)}, curtained) * scale * mix(1.0, ${glslFloat(LIT_CURTAIN_DIM)}, curtained);
 }
 // The share of a footprint m metres wide, centred on q, that the opening [lo, hi] covers: its
@@ -1618,7 +1633,7 @@ FacadeCtx facadeContext(FacadeSite site, FacadeFar far, FacadeNear near) {
     : (far.paletteIndex < 2.5 ? ${FRAME_COLOURS_GLSL[2]} : ${FRAME_COLOURS_GLSL[3]}));
   vec3 glowPicks = vec3(fract(near.glassPick * ${glslFloat(LIT_PICKS[0])}), fract(near.litPick * ${glslFloat(LIT_PICKS[1])}),
     fract((near.glassPick + near.litPick) * ${glslFloat(LIT_PICKS[2])}));
-  look.glow = facadeLitGlow(glowPicks, near.lightMix, facadeLitLevel(near.building.x));
+  look.glow = facadeLitGlow(glowPicks, near.lightMix, facadeLitLevel(near.building.x), facadeLitGroup(near.pickId, near.run.z, near.lightMix.w));
   look.tint = vec3(1.0);
   look.m = max(site.metresAa, vec2(1e-4));
   look.id = near.id;
@@ -1645,7 +1660,7 @@ FacadeCtx facadeContext(FacadeSite site, FacadeFar far, FacadeNear near) {
   look.tierA = smoothstep(6.0, 10.0, 1.0 / max(look.m.x, look.m.y));
   look.sunSide = dot((czm_inverseModel * vec4(near.sunWC, 0.0)).xyz, site.tangentMC);
   look.share = far.litShare;
-  look.lit = facadeWindowLit(near.pickId, near.run.z, near.litPick, far.litShare, near.lightMix.w);
+  look.lit = facadeWindowLit(near.pickId, near.run.z, near.litPick, far.litShare, near.lightMix.w, near.building.x);
   look.blinds = 1.0;
   look.pick = fract(near.glassPick * 13.7);
   look.glassPick = near.glassPick;

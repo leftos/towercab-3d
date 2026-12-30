@@ -226,6 +226,25 @@ export const LIT_DARK_RATE = 0.08
  */
 export const LIT_GROUP_SCALE = 2.11
 
+/** A lit group this many bays long or longer runs along a floor: its light is a ribbon. */
+export const RIBBON_BAYS = 24
+
+/**
+ * A ribbon's light: `RIBBON.litRate` of a lit stretch's windows glow and `RIBBON.darkRate` of a dark
+ * one's, the dark rate never over `RIBBON.darkShare` of the class's share, so that nearly all of a small
+ * share still lights whole stretches. A stretch's colour and level picks are hashes of their own, from its
+ * seed moved by its run and by `RIBBON.colourSeed` or `RIBBON.levelSeed`, so neither follows whether it is
+ * lit; each window moves the level `RIBBON.paneMix` of the way to its own pick.
+ */
+export const RIBBON = {
+  litRate: 0.97,
+  darkRate: 0.03,
+  darkShare: 0.1,
+  paneMix: 0.2,
+  colourSeed: [29, 11],
+  levelSeed: [47, 23],
+} as const
+
 /** Lit-window colours in linear light: 2700 K, 3500 K, 4500 K, and a warm curtain. */
 export const LIT_WARM: Vec3 = [1.0, 0.7, 0.4]
 export const LIT_NEUTRAL: Vec3 = [1.0, 0.84, 0.64]
@@ -233,9 +252,9 @@ export const LIT_COOL: Vec3 = [0.82, 0.88, 1.0]
 export const LIT_CURTAIN: Vec3 = [1.0, 0.6, 0.3]
 
 /** A lit window's intensity: the base times a class level times a pick between dim and bright. */
-export const LIT_BASE = 1.3
-export const LIT_DIM = 0.5
-export const LIT_BRIGHT = 1.3
+export const LIT_BASE = 0.8
+export const LIT_DIM = 0.7
+export const LIT_BRIGHT = 1.1
 
 /** A curtained window's intensity, as a share of an open one's. */
 export const LIT_CURTAIN_DIM = 0.3
@@ -244,7 +263,7 @@ export const LIT_CURTAIN_DIM = 0.3
 export const LIT_SILL_SHADE = 0.65
 
 /** Brightness multiplier on a lit pane's glow once the pane is smaller than a pixel (far away). */
-export const LIT_DISTANT_BOOST = 2
+export const LIT_DISTANT_BOOST = 1.6
 
 /** The scales that turn a window's glass and lit hashes into its colour, intensity and curtain picks. */
 export const LIT_PICKS = [7.31, 5.77, 3.17] as const
@@ -298,12 +317,15 @@ export interface FacadeLight {
   readonly groupBays: number
   /** The class's intensity, as a share of `LIT_BASE`. */
   readonly level: number
+  /** Whether the lowest row is always a lit stretch, whatever the share. */
+  readonly groundRowLit: boolean
 }
 
 /**
  * Whether a window is lit, as the shader's `facadeWindowLit`: a group of bays in a row is picked
  * lit or dark, then `LIT_GROUP_RATE` of a lit group's windows glow and `LIT_DARK_RATE` of a dark
- * group's, with the groups' share set so the class's share at that hour holds on average.
+ * group's, with the groups' share set so the class's share at that hour holds on average. A ribbon
+ * takes `RIBBON`'s two rates. Where `groundRowLit` holds, every stretch of the lowest row is lit.
  *
  * @param cell - The point's place in the fitted grid (`FacadeFit.cell`)
  * @param run - The index of the run's first face (`FaceMatch.run`)
@@ -312,11 +334,33 @@ export interface FacadeLight {
  */
 export function windowLit(cell: Vec2, run: number, light: FacadeLight, hour: number): boolean {
   const share = litShareAt(light.shares, hour)
-  const rate = Math.max(LIT_GROUP_RATE, share)
-  const dark = Math.min(LIT_DARK_RATE, share)
+  const ribbon = light.groupBays >= RIBBON_BAYS
+  const rate = Math.max(ribbon ? RIBBON.litRate : LIT_GROUP_RATE, share)
+  const dark = ribbon ? Math.min(RIBBON.darkRate, share * RIBBON.darkShare) : Math.min(LIT_DARK_RATE, share)
   const groups = (share - dark) / (rate - dark)
-  const group = facadeHash12([facadeHash12(groupSeed(cell, light.groupBays)), run])
-  return windowHashes(cell, run).lit < (group < groups ? rate : dark)
+  const litStretch = (light.groundRowLit && cell[1] < 1) || litGroup(cell, run, light.groupBays) < groups
+  return windowHashes(cell, run).lit < (litStretch ? rate : dark)
+}
+
+/**
+ * The hash of a window's group of bays, as the shader's `facadeLitGroup`: it picks the group lit or
+ * dark.
+ *
+ * @param cell - The point's place in the fitted grid (`FacadeFit.cell`)
+ * @param run - The index of the run's first face (`FaceMatch.run`)
+ * @param groupBays - Bays a group spans along a row (`FacadeLight.groupBays`)
+ */
+export function litGroup(cell: Vec2, run: number, groupBays: number): number {
+  return facadeHash12([facadeHash12(groupSeed(cell, groupBays)), run])
+}
+
+/** A window's colour and level picks, a ribbon's from its stretch, as the shader's `facadeLitGlow`. */
+function stretchPicks(own: Vec2, cell: Vec2, run: number, groupBays: number): Vec2 {
+  if (groupBays < RIBBON_BAYS) return own
+  const [x, y] = groupSeed(cell, groupBays)
+  const stretch = ([dx, dy]: Vec2) => facadeHash12([x + run + dx, y + dy])
+  const level = stretch(RIBBON.levelSeed)
+  return [stretch(RIBBON.colourSeed), level + (own[1] - level) * RIBBON.paneMix]
 }
 
 /**
@@ -329,8 +373,8 @@ export function windowLit(cell: Vec2, run: number, light: FacadeLight, hour: num
  */
 export function litGlow(cell: Vec2, run: number, light: FacadeLight): Vec3 {
   const { glass, lit } = windowHashes(cell, run)
-  const colourPick = fract(glass * LIT_PICKS[0])
-  const levelPick = fract(lit * LIT_PICKS[1])
+  const own: Vec2 = [fract(glass * LIT_PICKS[0]), fract(lit * LIT_PICKS[1])]
+  const [colourPick, levelPick] = stretchPicks(own, cell, run, light.groupBays)
   const curtainPick = fract((glass + lit) * LIT_PICKS[2])
   const open = colourPick < light.warm ? LIT_WARM : colourPick < light.warm + light.neutral ? LIT_NEUTRAL : LIT_COOL
   const curtained = curtainPick < light.curtain

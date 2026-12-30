@@ -81,20 +81,23 @@ Every face end gets a solid pier 0.6 m wide (1.0 m on hotels and offices over 4 
 - **Unlit glass** is `#0B0E14` plus the night reflection, never pure black. **Walls** get no direct sun at or below the horizon, and their ambient light darkens with the ground by the sun's height and the cloud cover, with no darker floor of their own (`lightFactors` with `groundShare`, `utils/naturalLight.ts`).
 
   Add a warm wash at the base of retail, hotel, terminal and fire-station walls (emissive 0.04 times wall colour, fading out by 3 m) for street and entrance light. A part raised off the ground and anything mapped as a bridge gets none, since it has no foot.
-- **Lit windows vary** in three ways. Colour by hash: warm 2700 K linear `(1.0, 0.70, 0.40)` 55%, neutral 3500 K `(1.0, 0.84, 0.64)` 30%, cool 4500 K `(0.82, 0.88, 1.0)` 15% (offices and terminals: 20/40/40). Intensity 0.5 to 1.3 times the class base (base 1.3 linear). A vertical gradient in each pane, 1.0 at the top to 0.65 at the sill, for ceiling light.
-- **Clustering**: a floor or a 4-bay group is first picked lit or dark by the class share, then 80% of the windows in a lit group glow and 8% of those in a dark group do. No salt-and-pepper.
+- **Lit windows vary** in three ways. Colour by hash: warm 2700 K linear `(1.0, 0.70, 0.40)` 55%, neutral 3500 K `(1.0, 0.84, 0.64)` 30%, cool 4500 K `(0.82, 0.88, 1.0)` 15% (offices and terminals: 20/40/40). Intensity 0.7 to 1.1 times the class base: 0.8 linear (`LIT_BASE`) times the class level (terminals and bridges 0.55, retail 0.7, the rest 1). A vertical gradient in each pane, 1.0 at the top to 0.65 at the sill, for ceiling light.
+- **Clustering**: a 4-bay group is first picked lit or dark by the class share, then 80% of the windows in a lit group glow and 8% of those in a dark group do. No salt-and-pepper.
+
+  Offices (whole floors) and terminals and bridges (stretches of `RIBBON_BAYS` bays along a floor) are ribbons instead: 97% of a lit one glows, and of a dark one a tenth of the class's share, 3% at most, so that late at night whole floors stay lit and not single panes. Each takes one colour and nearly one intensity, whether many or few are lit. A terminal's lowest floor is always lit, so that a small terminal or a raised walkway never goes dark.
 - **Lit shares** follow local time by building use. One local-hour uniform (`u_localHour`) drives them, linear between the hours below and from 07:00 back to 18:00; the other classes light no windows. The values are `FACADE_LIGHTS` in `utils/facadeShader.ts`.
 
 | Class | 18:00 | 20:00 | 22:00 | 00:00 | 02:00 | 05:00 | 07:00 |
 |---|---|---|---|---|---|---|---|
-| Terminal | 0.85 | 0.85 | 0.85 | 0.85 | 0.85 | 0.85 | 0.85 |
-| Office | 0.45 | 0.25 | 0.12 | 0.05 | 0.04 | 0.06 | 0.3 |
-| Hotel | 0.4 | 0.5 | 0.45 | 0.25 | 0.15 | 0.15 | 0.35 |
-| House | 0.3 | 0.4 | 0.3 | 0.08 | 0.03 | 0.05 | 0.25 |
-| Generic (apartments included) | 0.25 | 0.3 | 0.25 | 0.1 | 0.05 | 0.06 | 0.2 |
-| School and civic | 0.2 | 0.1 | 0.03 | 0.02 | 0.02 | 0.03 | 0.25 |
+| Terminal | 0.6 | 0.6 | 0.6 | 0.6 | 0.6 | 0.6 | 0.6 |
+| Bridge | 0.85 | 0.85 | 0.85 | 0.85 | 0.85 | 0.85 | 0.85 |
+| Office | 0.3375 | 0.1875 | 0.09 | 0.0375 | 0.03 | 0.045 | 0.225 |
+| Hotel | 0.3 | 0.375 | 0.3375 | 0.1875 | 0.1125 | 0.1125 | 0.2625 |
+| House | 0.225 | 0.3 | 0.225 | 0.06 | 0.0225 | 0.0375 | 0.1875 |
+| Generic (apartments included) | 0.1875 | 0.225 | 0.1875 | 0.075 | 0.0375 | 0.045 | 0.15 |
+| School and civic | 0.15 | 0.075 | 0.0225 | 0.015 | 0.015 | 0.0225 | 0.1875 |
 | Retail storefronts | 0.8 | 0.7 | 0.1 | 0 | 0 | 0 | 0.3 |
-| Fire-station crew wing | 0.4 | 0.4 | 0.4 | 0.4 | 0.4 | 0.4 | 0.4 |
+| Fire-station crew wing | 0.3 | 0.3 | 0.3 | 0.3 | 0.3 | 0.3 | 0.3 |
 
 - **The hour** is the airport's civil hour, daylight saving included, or the fixed-time slider's hour, which is sun time. A window goes dark at once, with no fade.
 - **Distance**: a distant lit window glows by its pane's exact share of the pixel, with a small emissive boost (`LIT_DISTANT_BOOST`) once under a pixel, instead of a bloom pass. The flat tint does not carry the boost, the one exception to Tier C's mean rule.
@@ -117,7 +120,7 @@ Windows: punched, bay 3.0 m, pane 0.45b wide by 0.5 storey, sill at 0.3 storey; 
 
 Coated, low-tint glass. A skybridge is a wall under 6 m that is either a terminal part raised off the ground or mapped as a bridge (with or without a height above ground); a low terminal part on the ground keeps the curtain wall.
 
-Skybridge: a glass band between two white fascia beams of 0.7 m each; hash 2 is opaque vertical-ribbed panels with a thin glass strip (Perth reference). Night: even and bright, 0.85 lit at intensity 0.7, neutral-cool: a glowing ribbon, not a checkerboard.
+Skybridge: a glass band between two white fascia beams of 0.7 m each; hash 2 is opaque vertical-ribbed panels with a thin glass strip (Perth reference). Night: neutral-cool at 0.55 of the base, a glowing ribbon, not a checkerboard; a skybridge mapped as a bridge is 0.85 lit, a raised terminal part takes the terminal's share (2.6).
 
 **HANGAR**. Reads as: a big ribbed shed with one huge door. Ribbed metal walls, 0.3 m pitch, over a 1.0 m concrete wainscot.
 
@@ -147,7 +150,7 @@ Docks: doors 2.7 wide by 3.0 m, sill at 1.2 m, every 3.7 to 4.3 m in runs of 6 t
 
 **FIRE_STATION** (fire stations and ARFF). Reads as: a row of tall bay doors framed in red. Apparatus bays on the ground storey only: 4 to 6 doors, 4.3 m wide by 4.3 m (ARFF 5.5 by 5.0 m), 0.8 m piers, a red surround `#B22222` 0.25 m; doors glazed sectional `#C9CCCE` with a glass band at 0.55 to 0.70 of their height, or (hash 1) solid red doors.
 
-A header band of 1 to 2 m above, brick or metal. Crew wing at one end with punched windows, its storey 3.2 m. Never doors above the ground storey. Night: the apparatus floor is lit all night (door glass emissive 1.6, cool white), crew wing 0.4 lit.
+A header band of 1 to 2 m above, brick or metal. Crew wing at one end with punched windows, its storey 3.2 m. Never doors above the ground storey. Night: the apparatus floor is lit all night (door glass emissive 1.6, cool white), crew wing lit by its share (2.6).
 
 **HOTEL**. Reads as: a tall, very regular room grid. Bay 3.8 m, one window per room 1.5 by 1.5 m with sill at 0.3 storey, adjacent rooms mirrored so windows pair across the party wall. PTAC grille 1.0 by 0.4 m under each window, wall times 0.75 (Tier A only: at Tier B it was the stills' floating dashes).
 

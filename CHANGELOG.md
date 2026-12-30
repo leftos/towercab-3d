@@ -58,7 +58,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Clouds now drift with the reported wind, faster the higher they are, and stand still when it is calm.
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
 - Lit windows on 3D buildings follow the airport's local time: terminals stay lit, while homes, offices, schools and shops go mostly dark late at night.
-- Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
+- Lit windows are calmer: terminals and offices light whole stretches of a floor in one tone, and distant towns still glow at night.
 - Low terminal parts now draw as glass walls, not skybridges, big hangars get taller doors, and lit entry doors glow down to the ground.
 - Round control towers show a window strip on every side, and a tall wall next to a low part now has all its windows.
 - Exporting settings now also includes those shared with remote browsers, except keys, tokens, the server settings, the YAAT address and Graphics Backend.

@@ -243,7 +243,8 @@ describe('facade grammars', () => {
 
     expect(FacadeClass.BRIDGE).toBe(18)
     expect(FACADE_GRAMMARS[FacadeClass.BRIDGE]).toEqual(FACADE_GRAMMARS[FacadeClass.TERMINAL])
-    expect(FACADE_LIGHTS[FacadeClass.BRIDGE]).toEqual(FACADE_LIGHTS[FacadeClass.TERMINAL])
+    const bridge = { ...FACADE_LIGHTS[FacadeClass.TERMINAL], shares: Array(7).fill(0.85), groundRowLit: false }
+    expect(FACADE_LIGHTS[FacadeClass.BRIDGE]).toEqual(bridge)
     expect(FACADE_PALETTES[FacadeClass.BRIDGE]).toEqual(FACADE_PALETTES[FacadeClass.TERMINAL])
     for (const name of [
       'facadeLitLevel',
@@ -256,8 +257,6 @@ describe('facade grammars', () => {
       'facadeCell',
       'facadeOpeningRect',
       'facadeCover',
-      'facadeLitKnotsLo',
-      'facadeLitKnotsHi',
     ]) {
       expect(perClassValue(text, name, FacadeClass.BRIDGE), name).toBe(perClassValue(text, name, FacadeClass.TERMINAL))
     }
@@ -510,9 +509,9 @@ describe('createFacadeShader', () => {
   it('carries each class its own lit share, and the far tint glows by that share', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
 
-    expect(litShareAt(FACADE_LIGHTS[FacadeClass.TERMINAL].shares, 20)).toBe(0.85)
-    expect(litShareAt(FACADE_LIGHTS[FacadeClass.HOTEL].shares, 20)).toBe(0.5)
-    expect(litShareAt(FACADE_LIGHTS[FacadeClass.OFFICE].shares, 20)).toBe(0.25)
+    expect(litShareAt(FACADE_LIGHTS[FacadeClass.TERMINAL].shares, 20)).toBe(0.6)
+    expect(litShareAt(FACADE_LIGHTS[FacadeClass.HOTEL].shares, 20)).toBe(0.375)
+    expect(litShareAt(FACADE_LIGHTS[FacadeClass.OFFICE].shares, 20)).toBe(0.1875)
     expect(text).toContain('float litShare = facadeLitShare(building.x) * glassy;')
     expect(text).toContain('vec3 farEmissive = litEmissive * cover * litShare;')
     expect(text).toContain('vec3 litEmissive = facadeLitMean(building.x) * night;')
@@ -545,10 +544,10 @@ describe('createFacadeShader', () => {
     expect(shader.uniforms.u_localHour.type).toBe(Cesium.UniformType.FLOAT)
     expect(shader.uniforms.u_localHour.value).toBe(20)
     expect(text).toContain(interpolate.join('\n'))
-    expect(text).toContain('facadeClass == 4.0 ? vec4(0.45, 0.25, 0.12, 0.05) :')
-    expect(text).toContain('facadeClass == 4.0 ? vec3(0.04, 0.06, 0.3) :')
-    expect(text).toContain('facadeClass == 17.0 ? vec4(0.2, 0.1, 0.03, 0.02) :')
-    expect(text).toContain('facadeClass == 17.0 ? vec3(0.02, 0.03, 0.25) :')
+    expect(text).toContain('facadeClass == 4.0 ? vec4(0.3375, 0.1875, 0.09, 0.0375) :')
+    expect(text).toContain('facadeClass == 4.0 ? vec3(0.03, 0.045, 0.225) :')
+    expect(text).toContain('facadeClass == 17.0 ? vec4(0.15, 0.075, 0.0225, 0.015) :')
+    expect(text).toContain('facadeClass == 17.0 ? vec3(0.015, 0.0225, 0.1875) :')
     expect(text).toContain('facadeClass == 8.0 ? vec4(0.8, 0.7, 0.1, 0.0) :')
     expect(text).toContain('facadeClass == 8.0 ? vec3(0.0, 0.0, 0.3) :')
   })
@@ -573,10 +572,10 @@ describe('createFacadeShader', () => {
       '  vec2 paneW = max(paneHi - paneLo, vec2(0.01));',
       '  float litShow = facadePaneCover(q.x, paneLo.x, paneHi.x, b, c.m.x) * facadePaneCover(q.y, paneLo.y, paneHi.y, c.size.y, c.m.y)',
       '    * (1.0 - topShadow) * (1.0 - sideShadow) * (1.0 - mullion);',
-      '  float distant = mix(1.0, 2.0, smoothstep(0.5, 1.5, max(c.m.x / paneW.x, c.m.y / paneW.y)));',
+      '  float distant = mix(1.0, 1.6, smoothstep(0.5, 1.5, max(c.m.x / paneW.x, c.m.y / paneW.y)));',
     ]
 
-    expect(LIT_DISTANT_BOOST).toBe(2)
+    expect(LIT_DISTANT_BOOST).toBe(1.6)
     expect(text).toContain(cover.join('\n'))
     expect(text).toContain('float show = pane * (1.0 - topShadow) * (1.0 - sideShadow) * (1.0 - mullion);')
     expect(text).toContain('d.emi += show * c.refl * c.F;')
@@ -762,7 +761,7 @@ describe('createFacadeShader', () => {
       `float litPick = facadeHash12(vec2(facadeHash12(pickId * ${glslFloat(LIT_SEED_SCALE)} + ${glslVec2(LIT_SEED_OFFSET)}), run.z));`,
     )
     expect(context).toContain(
-      'look.lit = facadeWindowLit(near.pickId, near.run.z, near.litPick, far.litShare, near.lightMix.w);',
+      'look.lit = facadeWindowLit(near.pickId, near.run.z, near.litPick, far.litShare, near.lightMix.w, near.building.x);',
     )
   })
 
@@ -841,7 +840,7 @@ describe('createFacadeShader', () => {
       `return facadeHash12(vec2(facadeHash12(vec2(bay * ${glslFloat(BAY_SEED_SCALE)}, ${glslFloat(BAY_SEED_ROW)})), runId));`,
     )
     expect(text).toContain(
-      `  float group = facadeHash12(vec2(facadeHash12(vec2(floor(id.x / groupBays), id.y) * ${glslFloat(LIT_GROUP_SCALE)} + ${glslVec2(GROUP_SEED_OFFSET)}), runId));`,
+      `  vec2 seed = vec2(floor(id.x / groupBays), id.y) * ${glslFloat(LIT_GROUP_SCALE)} + ${glslVec2(GROUP_SEED_OFFSET)};`,
     )
     expect(text).not.toContain('+ vec2(run.z')
   })

@@ -198,6 +198,8 @@ The facade shader's lit windows set the scale. A model joins them; it does not o
 | Everything else | 0 | |
 
 - **A terminal is about 85% lit**, evenly, in runs of whole bays: a glowing ribbon, not a checkerboard. Mix about 20% warm, 40% neutral and 40% cool unless footage shows one colour.
+
+  The generic OSM terminal is lit about 60%, in long stretches of one tone with dark stretches between them, at 0.55 of the facade's base (`FACADE_LIGHTS`, `LIT_BASE`), so this share and section 7's terminal glass level stand above it.
 - **A dark run is one storey high at most** (proposed), and a dark line at each floor parts the storeys, so that a tall wall reads as level ribbons. Blocks of dark bays over several storeys read as a chessboard from the tower.
 - **A wing whose night look is an estimate stays under the part the building is known by** (proposed): its lit panes are at most 3 L* over that part in the same still, even where that takes a level under the table's.
 - **Vary each pane:** 1.0 at the head falling to 0.65 at the sill, for ceiling light. Frames stay dark, and this grid is most of what reads at night.

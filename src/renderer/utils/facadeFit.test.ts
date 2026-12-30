@@ -34,6 +34,9 @@ import {
   fittedRows,
   groupSeed,
   houseBayBlank,
+  LIT_BASE,
+  LIT_BRIGHT,
+  LIT_DIM,
   LIT_KNOT_HOURS,
   LIT_KNOT_OFFSETS,
   litGlow,
@@ -41,6 +44,8 @@ import {
   litShareAt,
   matchFace,
   paneCover,
+  RIBBON,
+  RIBBON_BAYS,
   tintFactor,
   windowHashes,
   windowLit,
@@ -586,6 +591,7 @@ describe('windowLit', () => {
       let lit = 0
       let all = 0
       cells((cell, run) => {
+        if (light.groundRowLit && cell[1] < 1) return
         all++
         if (windowLit(cell, run, light, 20)) lit++
       })
@@ -613,6 +619,67 @@ describe('windowLit', () => {
     expect(mostly[1] / (mostly[0] + mostly[1])).toBeLessThan(0.4)
   })
 
+  /** Every whole stretch of `bays` windows over many runs and rows. */
+  const stretches = (bays: number, visit: (cells: readonly (readonly [number, number])[], run: number) => void) => {
+    for (let run = 0; run < 300; run++) {
+      for (let row = 1; row <= 6; row++) {
+        for (let group = 0; group < 3; group++) {
+          const cells = Array.from({ length: bays }, (_, i) => [group * bays + i + 0.5, row + 0.5] as const)
+          visit(cells, run * 7)
+        }
+      }
+    }
+  }
+
+  it('lights a terminal as ribbons: long stretches, lit but for a few single panes or dark', () => {
+    const terminal = FACADE_LIGHTS[FacadeClass.TERMINAL]
+    const bays = terminal.groupBays
+    const dark: number[] = []
+    stretches(bays, (cells, run) => {
+      dark.push(cells.filter((cell) => !windowLit(cell, run, terminal, 20)).length)
+    })
+    const lit = dark.filter((panes) => panes <= bays / 4)
+
+    expect(bays).toBeGreaterThanOrEqual(RIBBON_BAYS)
+    expect(lit.reduce((sum, panes) => sum + panes, 0) / lit.length, 'dark panes in a lit stretch').toBeLessThan(1.5)
+    expect((dark.length - lit.length) / dark.length, 'dark stretches').toBeGreaterThan(0.15)
+    expect(dark.filter((panes) => panes > bays / 4 && panes < (3 * bays) / 4)).toEqual([])
+  })
+
+  it('gives a ribbon stretch one colour and nearly one level, and the next stretch another', () => {
+    const terminal = FACADE_LIGHTS[FacadeClass.TERMINAL]
+    const spread = LIT_BASE * terminal.level * (LIT_BRIGHT - LIT_DIM) * RIBBON.paneMix
+    const colours = new Set<string>()
+    stretches(terminal.groupBays, (cells, run) => {
+      const glows = cells.map((cell) => litGlow(cell, run, terminal))
+      const own = new Set(glows.map(([red, green, blue]) => [green / red, blue / red].map((c) => c.toFixed(6)).join()))
+      const reds = glows.map(([red]) => red)
+
+      expect(own.size).toBe(1)
+      expect(Math.max(...reds) - Math.min(...reds)).toBeLessThanOrEqual(spread)
+      for (const colour of own) colours.add(colour)
+    })
+
+    expect(colours.size).toBe(3)
+  })
+
+  it("keeps a ribbon class's lit share on average over many runs", () => {
+    for (const code of [FacadeClass.TERMINAL, FacadeClass.BRIDGE, FacadeClass.OFFICE]) {
+      const light = FACADE_LIGHTS[code]
+      let lit = 0
+      let all = 0
+      for (let run = 0; run < 2000; run++) {
+        for (let row = 1; row <= 6; row++) {
+          for (let i = 0; i < 48; i++) {
+            all++
+            if (windowLit([i + 0.5, row + 0.5], run * 7, light, 20)) lit++
+          }
+        }
+      }
+      expect(Math.abs(lit / all - litShareAt(light.shares, 20)), `class ${code}`).toBeLessThan(0.02)
+    }
+  })
+
   it('lights whole floors on an office: every row is on or off together', () => {
     const light = FACADE_LIGHTS[FacadeClass.OFFICE]
     const shares: number[] = []
@@ -631,17 +698,17 @@ describe('litShareAt', () => {
     const terminal = FACADE_LIGHTS[FacadeClass.TERMINAL].shares
 
     for (let hour = 0; hour < 24; hour += 0.25) {
-      expect(litShareAt(terminal, hour), `hour ${hour}`).toBeCloseTo(0.85, 12)
+      expect(litShareAt(terminal, hour), `hour ${hour}`).toBeCloseTo(0.6, 12)
     }
   })
 
   it('thins an office after 20:00', () => {
     const office = FACADE_LIGHTS[FacadeClass.OFFICE].shares
 
-    expect(litShareAt(office, 20)).toBeCloseTo(0.25, 12)
-    expect(litShareAt(office, 22)).toBeCloseTo(0.12, 12)
-    expect(litShareAt(office, 24)).toBeCloseTo(0.05, 12)
-    expect(litShareAt(office, 26)).toBeCloseTo(0.04, 12)
+    expect(litShareAt(office, 20)).toBeCloseTo(0.1875, 12)
+    expect(litShareAt(office, 22)).toBeCloseTo(0.09, 12)
+    expect(litShareAt(office, 24)).toBeCloseTo(0.0375, 12)
+    expect(litShareAt(office, 26)).toBeCloseTo(0.03, 12)
     let previous = litShareAt(office, 20)
     for (let hour = 20.25; hour <= 26; hour += 0.25) {
       const share = litShareAt(office, hour)
@@ -662,31 +729,30 @@ describe('litShareAt', () => {
     }
     const office = FACADE_LIGHTS[FacadeClass.OFFICE].shares
     expect(litShareAt(office, 24)).toBeCloseTo(litShareAt(office, 0), 12)
-    expect(litShareAt(office, 12.5)).toBeGreaterThan(0.3)
-    expect(litShareAt(office, 12.5)).toBeLessThan(0.45)
+    expect(litShareAt(office, 12.5)).toBeCloseTo(0.28125, 12)
   })
 
   it('gives each class its share at every knot hour', () => {
     const expected: Readonly<Record<FacadeClassCode, readonly number[]>> = {
-      [FacadeClass.GENERIC]: [0.25, 0.3, 0.25, 0.1, 0.05, 0.06, 0.2],
+      [FacadeClass.GENERIC]: [0.1875, 0.225, 0.1875, 0.075, 0.0375, 0.045, 0.15],
       [FacadeClass.GARAGE]: [0, 0, 0, 0, 0, 0, 0],
       [FacadeClass.HANGAR]: [0, 0, 0, 0, 0, 0, 0],
-      [FacadeClass.HOUSE]: [0.3, 0.4, 0.3, 0.08, 0.03, 0.05, 0.25],
-      [FacadeClass.OFFICE]: [0.45, 0.25, 0.12, 0.05, 0.04, 0.06, 0.3],
-      [FacadeClass.TERMINAL]: [0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85],
+      [FacadeClass.HOUSE]: [0.225, 0.3, 0.225, 0.06, 0.0225, 0.0375, 0.1875],
+      [FacadeClass.OFFICE]: [0.3375, 0.1875, 0.09, 0.0375, 0.03, 0.045, 0.225],
+      [FacadeClass.TERMINAL]: [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6],
       [FacadeClass.BRIDGE]: [0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85],
       [FacadeClass.PLAIN]: [0, 0, 0, 0, 0, 0, 0],
       [FacadeClass.CANOPY]: [0, 0, 0, 0, 0, 0, 0],
       [FacadeClass.RETAIL]: [0.8, 0.7, 0.1, 0, 0, 0, 0.3],
       [FacadeClass.WAREHOUSE]: [0, 0, 0, 0, 0, 0, 0],
-      [FacadeClass.FIRE_STATION]: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4],
-      [FacadeClass.HOTEL]: [0.4, 0.5, 0.45, 0.25, 0.15, 0.15, 0.35],
+      [FacadeClass.FIRE_STATION]: [0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3],
+      [FacadeClass.HOTEL]: [0.3, 0.375, 0.3375, 0.1875, 0.1125, 0.1125, 0.2625],
       [FacadeClass.TANK]: [0, 0, 0, 0, 0, 0, 0],
       [FacadeClass.CARPORT]: [0, 0, 0, 0, 0, 0, 0],
       [FacadeClass.CARAVAN]: [0, 0, 0, 0, 0, 0, 0],
       [FacadeClass.TOWER]: [0, 0, 0, 0, 0, 0, 0],
       [FacadeClass.TOWER_SHAFT]: [0, 0, 0, 0, 0, 0, 0],
-      [FacadeClass.CIVIC]: [0.2, 0.1, 0.03, 0.02, 0.02, 0.03, 0.25],
+      [FacadeClass.CIVIC]: [0.15, 0.075, 0.0225, 0.015, 0.015, 0.0225, 0.1875],
     }
 
     expect(LIT_KNOT_HOURS).toEqual([18, 20, 22, 0, 2, 5, 7])
@@ -788,7 +854,7 @@ describe('litGlow', () => {
     const colours = (code: keyof typeof FACADE_LIGHTS) => {
       const seen = new Set<string>()
       for (let n = 0; n < 2000; n++) {
-        const glow = litGlow([n, 1], 3, { ...FACADE_LIGHTS[code], curtain: 0 })
+        const glow = litGlow([1, n], 3, { ...FACADE_LIGHTS[code], curtain: 0 })
         seen.add((glow[1] / glow[0]).toFixed(3))
       }
       return seen.size
@@ -802,9 +868,9 @@ describe('litGlow', () => {
     const light = { ...FACADE_LIGHTS[FacadeClass.GENERIC], curtain: 0 }
     const reds = Array.from({ length: 5000 }, (_, n) => litGlow([n, 2], 9, light)[0])
 
-    expect(Math.min(...reds)).toBeGreaterThanOrEqual(1.3 * 0.5 * 0.8)
-    expect(Math.max(...reds)).toBeLessThanOrEqual(1.3 * 1.3)
-    expect(Math.max(...reds) - Math.min(...reds)).toBeGreaterThan(0.5)
+    expect(Math.min(...reds)).toBeGreaterThanOrEqual(0.8 * 0.7 * 0.82)
+    expect(Math.max(...reds)).toBeLessThanOrEqual(0.8 * 1.1)
+    expect(Math.max(...reds) - Math.min(...reds)).toBeGreaterThan(0.35)
   })
 })
 

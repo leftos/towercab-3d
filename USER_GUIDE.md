@@ -1084,7 +1084,7 @@ In the Default column here and on the Weather and Storage & Replay tabs, "iPad" 
 
 **3D buildings at night:** With Globe Lighting on, the sun does not light 3D buildings while it is at or below the horizon, and its direct light fades in over about the first 3 degrees above it. After dusk the sky light on them turns a bluish grey, like the ground, and they reflect little of it. With Night-Time Darkening off (the default), that light is not dimmed further, like the ground. With it on, it dims as much as the ground does, following Darkening Intensity. Lit windows still glow.
 
-How many windows are lit follows the airport's local time (the slider's hour while Fixed time is on).
+How many windows are lit follows the airport's local time (the slider's hour while Fixed time is on). Terminals show long, evenly toned stretches of lit floor with dark stretches between them, about 60% lit at every hour and the lowest floor always lit; bridges and the skybridges mapped as bridges are about 85% lit, and offices light whole floors in one tone.
 
 ### Weather Tab
 
