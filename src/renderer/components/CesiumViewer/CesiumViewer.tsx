@@ -44,6 +44,7 @@ import { useImageryProvider } from '../../hooks/useImageryProvider'
 import { useLabelFollowClick } from '../../hooks/useLabelFollowClick'
 import { useLabelOcclusion } from '../../hooks/useLabelOcclusion'
 import { useMapCreditBand } from '../../hooks/useMapCreditBand'
+import { useNaturalSky } from '../../hooks/useNaturalSky'
 import { useSceneryModels } from '../../hooks/useSceneryModels'
 import { useSunElevation } from '../../hooks/useSunElevation'
 import { useTerrainFlattening } from '../../hooks/useTerrainFlattening'
@@ -372,6 +373,7 @@ function CesiumViewer({
     enabled: enableNightDarkening && enableLighting, // Only works with lighting enabled
     intensity: nightDarkeningIntensity,
   })
+  useNaturalSky(viewer, sunElevation)
 
   // =========================================================================
   // 3c. Hide Stars When OVC Cloud Layer Present
