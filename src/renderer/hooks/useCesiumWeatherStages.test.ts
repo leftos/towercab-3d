@@ -265,6 +265,7 @@ import { getTowerPosition } from '@/utils/towerHeight'
 import { stageFogDensity } from '@/utils/weatherStage'
 
 function fakeViewer() {
+  const noHeight = (_cartographic: Cesium.Cartographic): number | undefined => undefined
   const stages = {
     list: [] as unknown[],
     add(stage: unknown) {
@@ -303,7 +304,8 @@ function fakeViewer() {
       preRender: new Cesium.Event(),
       terrainProviderChanged: new Cesium.Event(),
       logarithmicDepthBuffer: true,
-      globe: { getHeight: (() => undefined) as (cartographic: Cesium.Cartographic) => number | undefined },
+      frameState: { frameNumber: 0 },
+      globe: { enableLighting: true, getHeight: noHeight },
     },
   }
 }
@@ -318,6 +320,7 @@ const OPTIONS: WeatherStagesOptions = {
   viewMode: '3d',
   isInset: false,
   insetAreaShare: null,
+  cloudCover: 0,
 }
 
 let options = OPTIONS
@@ -687,14 +690,12 @@ describe('useCesiumWeatherStages cloud light', () => {
     Cesium.Matrix4.multiplyByPointAsVector(toFixed, enu, viewer.scene.context.uniformState.sunDirectionWC)
   }
 
-  function expectLight(sun: readonly number[], sky: readonly number[]): void {
+  function expectLight(lit: readonly number[], shade: readonly number[]): void {
     const pass = cesiumFakes.created.findLast((created) => created.textureScale !== undefined)
     // Both are read before either is checked, as a draw does.
-    const drawn = [pass?.uniforms?.u_sunColor?.(), pass?.uniforms?.u_skyColor?.()] as (Cesium.Cartesian3 | undefined)[]
-    for (const [i, expected] of [sun, sky].entries()) {
-      expect(drawn[i]?.x).toBeCloseTo(expected[0], 6)
-      expect(drawn[i]?.y).toBeCloseTo(expected[1], 6)
-      expect(drawn[i]?.z).toBeCloseTo(expected[2], 6)
+    const drawn = [pass?.uniforms?.u_cloudLitToward?.(), pass?.uniforms?.u_cloudShade?.()] as Cesium.Cartesian3[]
+    for (const [i, expected] of [lit, shade].entries()) {
+      expect(Cesium.Cartesian3.equalsEpsilon(drawn[i], Cesium.Cartesian3.fromArray([...expected]), 0, 0.005)).toBe(true)
     }
   }
 
@@ -704,13 +705,13 @@ describe('useCesiumWeatherStages cloud light', () => {
 
   it.each([
     ['at noon', 60, [1.0, 0.98, 0.95], [0.58, 0.65, 0.73]],
-    ['at a low sun', 2, [1.07, 0.88, 0.68], [0.595, 0.635, 0.7]],
-    ['at night', -30, [1.0, 0.98, 0.95], [0.62, 0.66, 0.7]],
-  ])('gives the cloud pass the colours of the sun and the sky %s', async (_when, elevationDeg, sun, sky) => {
+    ['at sunset', 0, [0.998, 0.775, 0.648], [0.51, 0.524, 0.587]],
+    ['at night', -30, [0.209, 0.174, 0.153], [0.108, 0.106, 0.118]],
+  ])('gives the cloud pass the colours of the lit and the shadow side %s', async (_when, elevationDeg, lit, shade) => {
     const viewer = fakeViewer()
     setSun(viewer, elevationDeg)
     await renderSettled(viewer)
-    expectLight(sun, sky)
+    expectLight(lit, shade)
   })
 
   it('follows the sun after the stage is added again to stay last', async () => {
@@ -722,8 +723,9 @@ describe('useCesiumWeatherStages cloud light', () => {
     viewer.scene.preRender.raiseEvent()
     await renderSettled(viewer)
     expect(cloudTextures().length).toBeGreaterThan(passes)
-    setSun(viewer, 2)
-    expectLight([1.07, 0.88, 0.68], [0.595, 0.635, 0.7])
+    setSun(viewer, 0)
+    viewer.scene.frameState.frameNumber++
+    expectLight([0.998, 0.775, 0.648], [0.51, 0.524, 0.587])
   })
 })
 
@@ -1548,7 +1550,7 @@ describe('useCesiumWeatherStages drawn fog', () => {
     expect(drawnFog()).toBeNull()
   })
 
-  it('carries the fog tint and glow on both passes', async () => {
+  it('carries the fog colour toward and away from the sun on both passes', async () => {
     weather.currentMetar = { icaoId: 'KOAK', visib: 2, skyObscured: false, obscuration: 'haze' }
     const viewer = fakeViewer()
     await renderSettled(viewer)
@@ -1557,14 +1559,12 @@ describe('useCesiumWeatherStages drawn fog', () => {
     const cloudPass = cesiumFakes.created.find((created) => created.uniforms && 'u_layer0' in created.uniforms)
     const compositePass = cesiumFakes.created.find((created) => created.uniforms && 'cloudTexture' in created.uniforms)
     for (const stage of [cloudPass, compositePass]) {
-      expect(stage).toBeDefined()
       const uniforms = stage?.uniforms
       if (!uniforms) throw new Error('stage has no uniforms')
-      expect(uniforms.u_fogTint).toBeTypeOf('function')
-      expect(uniforms.u_fogGlow).toBeTypeOf('function')
-      const tint = uniforms.u_fogTint() as Cesium.Cartesian3
-      expect([tint.x, tint.y, tint.z]).toEqual([0.7, 0.66, 0.58])
-      expect(uniforms.u_fogGlow()).toBe(0.15)
+      for (const colour of [uniforms.u_fogToward?.(), uniforms.u_fogAway?.()] as Cesium.Cartesian3[]) {
+        expect(Cesium.Cartesian3.equalsEpsilon(colour, new Cesium.Cartesian3(0.7, 0.66, 0.58), 0, 1e-9)).toBe(true)
+      }
+      expect(uniforms.u_lightLevel?.()).toBe(1)
     }
   })
 })

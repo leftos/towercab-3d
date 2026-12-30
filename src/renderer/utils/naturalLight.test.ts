@@ -8,6 +8,7 @@ import {
   groundTint,
   hdrFactor,
   lightFactors,
+  lightLevel,
   lightOutside,
   sunShare,
   undoDisplayFactor,
@@ -109,6 +110,23 @@ describe('groundShare', () => {
   it('is whole in the light of day, whatever the clouds', () => {
     expect(groundShareIn({ sunHeight: null, cloudCover: 1 })).toBe(1)
     expect(groundShareIn({ sunHeight: -6, cloudCover: 1 })).toBe(groundShare(-6, 1))
+  })
+})
+
+describe('lightLevel', () => {
+  // The fourth root of the light over 15,000 lux: 758.6 lux at 0 degrees, 3.412 at -6 and 0.001645 at -18.
+  it.each([
+    [30, 0, 1],
+    [0, 0, 0.474219],
+    [0, 1, 0.350959],
+    [-6, 0, 0.122806],
+    [-18, 0, 0.018198],
+  ])('at %s degrees under a cover of %s is %s', (sunHeight, cloudCover, level) => {
+    expect(lightLevel({ sunHeight, cloudCover })).toBeCloseTo(level, 4)
+  })
+
+  it('is full in the light of day, whatever the clouds', () => {
+    expect(lightLevel({ sunHeight: null, cloudCover: 1 })).toBe(1)
   })
 })
 

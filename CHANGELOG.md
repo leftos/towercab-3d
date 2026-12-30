@@ -31,12 +31,12 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Tower mods no longer draw: turn yours into a scenery package with the guide **Errors** links to. Camera views saved at its airport shift.
 - **Reposition** now moves the cab of your own scenery package, sets its camera and shows the result at once, without a restart.
 - The Mac app is now signed and notarized by Apple, so it opens like any other app, without the Terminal command.
-- Fog, haze and smoke now each have their own colour, no longer turn nearly black at sunrise, and glow softly toward a low sun.
+- Fog, haze and smoke now each have their own colour, no longer turn nearly black at sunrise, and take a soft rose tint toward a low sun.
 - The app runs much smoother, most of all with insets open and while you turn the camera, because undrawn aircraft no longer take up time.
 - With three or more insets open, they now take turns drawing when the main view cannot keep up, which keeps the main view smoother.
 - Buildings now cast shadows on the ground at High and Ultra **Graphics Quality**; the new **Building Shadows** switch replaces **Aircraft Shadows Only**.
 - Shadows now soften as the sun sinks and as clouds come, instead of going all at once at sunset; an overcast casts none.
-- As the sun goes down, the ground, buildings, scenery, aircraft and tower cab now darken together, and heavy cloud dims them too.
+- As the sun goes down, the ground, buildings, scenery, aircraft, tower cab, rain and snow now darken together, and heavy cloud dims them too.
 - 3D buildings now take their light from the airport's own sky: a wall no longer looks darker just for facing south, and buildings match the scenery models.
 - New installs and **Reset** now draw darker shadows (50%); a **Shadow Darkness** you already have stays as it is.
 - New installs and **Reset** now start with settings that suit the device, with 3D buildings on for computers and iPads; your own settings stay as they are.
@@ -52,7 +52,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - The interpolated weather line now marks thunderclouds and towering clouds, as in SCT045CB.
 - Clouds now billow with ragged edges (smooth at Low **Weather Quality**), and drawing them slows the app far less.
 - Clouds now take the shape the report calls for: flat low decks, separate fair-weather clouds, tall towering ones, and thunderclouds with an anvil.
-- Clouds now take the light of the hour: cream under a low sun, orange at sunset, with thin edges that glow toward the sun.
+- Clouds now take the light of the hour: cream under a low sun, orange at sunset, rose at dusk, with thin edges that glow toward the sun.
 - Clouds no longer shimmer, and at High **Weather quality** their edges follow buildings, hills and aircraft exactly.
 - The sun is now a smaller disc with a soft edge and a warm glow, without the green rim it had when low.
 - The sky now goes from day through a deep orange and red sunset to night as a real one does, with a lighter noon blue.

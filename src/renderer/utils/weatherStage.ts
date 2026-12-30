@@ -10,7 +10,6 @@ import {
   STATUTE_MILES_TO_METERS,
   WEATHER_STAGE_AIRPORT_REANCHOR_DISTANCE_M,
   WEATHER_STAGE_FOG_EASE_MS,
-  WEATHER_STAGE_FOG_GLOW,
   WEATHER_STAGE_FOG_TINTS,
   WEATHER_STAGE_FULL_FOG_VISIBILITY_SM,
   WEATHER_STAGE_GROUND_BLEND_MS,
@@ -275,29 +274,10 @@ export function stageFogTint(obscuration: Obscuration | null): FogTint {
   return WEATHER_STAGE_FOG_TINTS[obscuration ?? 'fog']
 }
 
-/**
- * Strength of the low-sun glow in the stage's fog: WEATHER_STAGE_FOG_GLOW,
- * unless the sky is obscured or a drawn cloud layer is broken or overcast.
- *
- * @param input.cloudLayers - Cloud layers the store reports
- * @param input.cloudsOn - Whether the cloud gate is open; with the clouds off the glow shows
- * @param input.skyObscured - Whether the effective METAR reports a vertical visibility group
- * @returns Glow strength, 0 or WEATHER_STAGE_FOG_GLOW
- */
-export function stageFogGlow(input: {
-  cloudLayers: readonly CloudLayer[]
-  cloudsOn: boolean
-  skyObscured: boolean
-}): number {
-  if (input.skyObscured) return 0
-  const staged = stageClouds(input.cloudsOn ? input.cloudLayers : [], [])
-  return staged.overcast ? 0 : WEATHER_STAGE_FOG_GLOW
-}
-
 /** Fog colour in daylight, RGB 0..1 */
 export type FogTint = readonly [number, number, number]
 
-/** The stage's fog values: density, height scale, tint and glow, shown or targeted */
+/** The stage's fog values: density, height scale, tint and cover, shown or targeted */
 export interface FogValues {
   /** Density per meter */
   density: number
@@ -305,8 +285,8 @@ export interface FogValues {
   heightM: number
   /** Daylight fog colour, RGB 0..1 */
   tint: FogTint
-  /** Strength of the low-sun glow */
-  glow: number
+  /** The part of the sky hidden to the fog, 0 to 1: that of the clouds, 1 with the sky obscured */
+  cover: number
 }
 
 /**
@@ -321,15 +301,15 @@ export interface FogEase {
   heightGapM: number
   /** Tint shown minus the new target when the ease started, RGB */
   tintGap: FogTint
-  /** Glow shown minus the new target when the ease started */
-  glowGap: number
+  /** Cover shown minus the new target when the ease started */
+  coverGap: number
   startMs: number
 }
 
 const ZERO_TINT: FogTint = [0, 0, 0]
 
-/** An ease with nothing left to close: the density, height, tint and glow are the targets */
-export const NO_FOG_EASE: FogEase = { gap: 0, heightGapM: 0, tintGap: ZERO_TINT, glowGap: 0, startMs: 0 }
+/** An ease with nothing left to close: the density, height, tint and cover are the targets */
+export const NO_FOG_EASE: FogEase = { gap: 0, heightGapM: 0, tintGap: ZERO_TINT, coverGap: 0, startMs: 0 }
 
 /** The gap left to close at `nowMs`, with a smoothstep over WEATHER_STAGE_FOG_EASE_MS; 0 once the ease has run */
 function remainingGap(gap: number, startMs: number, nowMs: number): number {
@@ -344,7 +324,7 @@ function sameTint(a: FogTint, b: FogTint): boolean {
 
 /**
  * Starts an ease toward new fog values, from what is shown now. With no density
- * shown there is nothing of the old colour on screen, so the tint and the glow
+ * shown there is nothing of the old colour on screen, so the tint and the cover
  * apply at once.
  *
  * @param shown - Fog values shown now (the eased values of the previous ease)
@@ -359,7 +339,7 @@ export function startFogEase(shown: FogValues, target: FogValues, nowMs: number)
     tintGap: onScreen
       ? [shown.tint[0] - target.tint[0], shown.tint[1] - target.tint[1], shown.tint[2] - target.tint[2]]
       : ZERO_TINT,
-    glowGap: onScreen ? shown.glow - target.glow : 0,
+    coverGap: onScreen ? shown.cover - target.cover : 0,
     startMs: nowMs,
   }
 }
@@ -415,18 +395,18 @@ export function easedFogTint(ease: FogEase, targetTint: FogTint, nowMs: number):
 }
 
 /**
- * Fog glow to draw: the target glow plus what is left of the ease's glow gap.
+ * Fog cover to draw: the target cover plus what is left of the ease's cover gap.
  *
  * @param ease - The last METAR step's ease (`startFogEase`), or NO_FOG_EASE
- * @param targetGlow - Glow strength the fog is heading to now
+ * @param targetCover - Cover the fog is heading to now
  * @param nowMs - Current time, on the clock `ease.startMs` was taken on
- * @returns Glow strength, never below 0; exactly the target once the ease has run
+ * @returns Cover, 0 to 1; exactly the target once the ease has run
  */
-export function easedFogGlow(ease: FogEase, targetGlow: number, nowMs: number): number {
-  if (ease.glowGap === 0) {
-    return targetGlow
+export function easedFogCover(ease: FogEase, targetCover: number, nowMs: number): number {
+  if (ease.coverGap === 0) {
+    return targetCover
   }
-  return Math.max(0, targetGlow + remainingGap(ease.glowGap, ease.startMs, nowMs))
+  return Math.min(1, Math.max(0, targetCover + remainingGap(ease.coverGap, ease.startMs, nowMs)))
 }
 
 /**
@@ -435,14 +415,14 @@ export function easedFogGlow(ease: FogEase, targetGlow: number, nowMs: number): 
  * @param ease - The last METAR step's ease (`startFogEase`), or NO_FOG_EASE
  * @param target - The values the fog is heading to now
  * @param nowMs - Current time, on the clock `ease.startMs` was taken on
- * @returns Density, height scale, tint and glow to draw
+ * @returns Density, height scale, tint and cover to draw
  */
 export function easedFog(ease: FogEase, target: FogValues, nowMs: number): FogValues {
   return {
     density: easedFogDensity(ease, target.density, nowMs),
     heightM: easedFogHeightM(ease, target.heightM, nowMs),
     tint: easedFogTint(ease, target.tint, nowMs),
-    glow: easedFogGlow(ease, target.glow, nowMs),
+    cover: easedFogCover(ease, target.cover, nowMs),
   }
 }
 
@@ -460,9 +440,9 @@ export interface FogEaseInput {
   targetHeightM: number
   /** Target tint (`stageFogTint`) */
   targetTint: FogTint
-  /** Target glow strength (`stageFogGlow`) */
-  targetGlow: number
-  /** Whether the cloud gate is open (`gates.clouds`): switching it changes the glow without a weather step */
+  /** Target cover, 1 with the sky obscured, else the clouds' cover */
+  targetCover: number
+  /** Whether the cloud gate is open (`gates.clouds`): switching it is no weather step */
   cloudsOn: boolean
 }
 
@@ -472,7 +452,7 @@ function targetValues(input: FogEaseInput): FogValues {
     density: input.targetDensity,
     heightM: input.targetHeightM,
     tint: input.targetTint,
-    glow: input.targetGlow,
+    cover: input.targetCover,
   }
 }
 
@@ -483,11 +463,11 @@ function easesFog(next: FogEaseInput, previous: FogEaseInput): boolean {
     next.visibilitySM !== previous.visibilitySM ||
     next.skyObscured !== previous.skyObscured ||
     !sameTint(next.targetTint, previous.targetTint) ||
-    (next.cloudsOn === previous.cloudsOn && next.targetGlow !== previous.targetGlow)
+    (next.cloudsOn === previous.cloudsOn && next.targetCover !== previous.targetCover)
   )
 }
 
-/** Whether any target fog value but the glow differs between two runs */
+/** Whether any target fog value but the cover differs between two runs */
 function targetsDiffer(next: FogEaseInput, previous: FogEaseInput): boolean {
   return (
     next.targetDensity !== previous.targetDensity ||
@@ -498,10 +478,10 @@ function targetsDiffer(next: FogEaseInput, previous: FogEaseInput): boolean {
 
 /**
  * Ease to use after the fog's inputs changed. A weather step (the gate open on
- * both runs and the visibility, sky obscuration, obscuration kind or glow
- * changed, METAR or interpolated) eases the density, height scale, tint and
- * glow from what is drawn at this instant; switching the clouds applies the glow
- * at once and leaves the rest of the ease in flight; any other change of a target (the
+ * both runs and the visibility, sky obscuration, obscuration kind or cover
+ * changed, METAR or interpolated) eases the density, height scale, tint and cover
+ * from what is drawn at this instant; switching the clouds applies the cover at
+ * once and leaves the rest of the ease in flight; any other change of a target (the
  * visibility scale, the preset height, the gate opening or closing, a view
  * change) applies at once; with nothing changed the ease in flight is left alone.
  *
@@ -518,8 +498,8 @@ export function nextFogEase(ease: FogEase, previous: FogEaseInput, next: FogEase
   if (targetsDiffer(next, previous)) {
     return NO_FOG_EASE
   }
-  if (next.targetGlow !== previous.targetGlow) {
-    return { ...ease, glowGap: 0 }
+  if (next.targetCover !== previous.targetCover) {
+    return { ...ease, coverGap: 0 }
   }
   return ease
 }

@@ -566,23 +566,6 @@ export const CLOUD_DRIFT_EASE_S = 20
 /** Height above the ground (meters) at which a cloud deck drifts at twice the reported ground wind */
 export const CLOUD_DRIFT_SHEAR_TOP_M = 3000
 
-/** Red, green and blue; 1 is full, and a sun colour may pass it, since the cloud light rolls off */
-type Rgb = readonly [red: number, green: number, blue: number]
-
-/**
- * Colours of the sunlit and of the shadow side of the clouds by the sun's elevation in degrees, ascending, before the
- * dimming toward night. `cloudLightAt` reads between the rows.
- */
-export const CLOUD_LIGHT_COLORS: readonly (readonly [elevationDeg: number, sun: Rgb, sky: Rgb])[] = [
-  [-12, [1.0, 0.98, 0.95], [0.62, 0.66, 0.7]],
-  [-6, [0.9, 0.85, 0.87], [0.58, 0.63, 0.71]],
-  [-3, [1.0, 0.8, 0.7], [0.58, 0.62, 0.7]],
-  [0, [1.12, 0.87, 0.63], [0.6, 0.63, 0.69]],
-  [4, [1.02, 0.89, 0.73], [0.59, 0.64, 0.71]],
-  [10, [1.0, 0.95, 0.87], [0.59, 0.65, 0.72]],
-  [20, [1.0, 0.98, 0.95], [0.58, 0.65, 0.73]],
-]
-
 /** How clouds scatter sunlight by the angle to the sun */
 export const CLOUD_PHASE = {
   /** How narrow the lobe toward the sun is, 0 (even) to 1: it makes the edges round the sun glow */
@@ -608,10 +591,10 @@ export const CLOUD_OCTAVES = {
 /** Brightness of the strongest channel from which cloud light bends toward 1 instead of clipping */
 export const CLOUD_ROLL_OFF_KNEE = 0.9
 
-/** Coverage over which the clouds' shadow side turns from the sky colour to the haze's, so an overcast meets it unseen */
+/** Coverage over which the clouds' shadow side turns from its own colour to the fog's, so an overcast meets it unseen */
 export const CLOUD_HAZE_COVERAGE = { from: 0.5, to: 1 } as const
 
-/** Visibility (meters) over which the clouds' shadow side turns from the sky colour to the haze's as it falls */
+/** Visibility (meters) over which the clouds' shadow side turns from its own colour to the fog's as it falls */
 export const CLOUD_HAZE_VISIBILITY_M = { from: 12000, to: 4000 } as const
 
 /** Sine of the sun's elevation over which light scattered many times fades out as the sun sets */
@@ -642,15 +625,6 @@ export const WEATHER_STAGE_FOG_TINTS: Readonly<Record<Obscuration, readonly [num
   haze: [0.7, 0.66, 0.58],
   smoke: [0.5, 0.43, 0.36],
 }
-
-/** Strength of the stage fog's low-sun glow unless a drawn cloud layer is broken or overcast or the sky is obscured */
-export const WEATHER_STAGE_FOG_GLOW = 0.15
-
-/** Sine of the sun's elevation where daylight starts */
-export const WEATHER_DAYLIGHT_START_SINE = -0.2
-
-/** Sine of the sun's elevation where daylight is full */
-export const WEATHER_DAYLIGHT_END_SINE = 0.1
 
 /** Visibility (statute miles) at and above which the stage draws no fog */
 export const WEATHER_STAGE_NO_FOG_VISIBILITY_SM = 10

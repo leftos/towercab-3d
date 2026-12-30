@@ -2,7 +2,7 @@ import * as Cesium from 'cesium'
 import type { ViewMode } from '@/types'
 import { lerp, smoothstep } from '@/utils/geoMath'
 import { HAZE_STAGE_FS, LUMINANCE } from '@/utils/hazeStage.glsl'
-import { groundShare } from '@/utils/naturalLight'
+import { CLOUD_POWER, groundShare } from '@/utils/naturalLight'
 import { glowPowerAt, MAX_CAMERA_HEIGHT_M, SUN_STEP_DEG } from '@/utils/naturalSky'
 import {
   createSkyColours,
@@ -20,9 +20,6 @@ const DAY_SHARE = 0.7
 
 /** Sun height from which the haze has its share of the day, degrees */
 const DAY_SHARE_SUN_DEG = 2
-
-/** Power of the cloud cover by which the haze turns grey, that of `CLOUD_POWER` in `utils/naturalLight.ts` */
-const GREY_POWER = 3.4
 
 /** The haze's light at one sun height and cloud cover, as the shader reads it */
 export interface HazeLight {
@@ -57,7 +54,7 @@ export function writeHazeLight(sunDeg: number, cloudCover: number, result: HazeL
   result.glowPower = glowPowerAt(sunDeg)
   const clear = lerp(DUSK_SHARE, DAY_SHARE, smoothstep(sunDeg / DAY_SHARE_SUN_DEG))
   result.share = (clear * groundShare(sunDeg, cloudCover)) / groundShare(sunDeg, 0)
-  result.greyness = cloudCover ** GREY_POWER
+  result.greyness = cloudCover ** CLOUD_POWER
 }
 
 /**

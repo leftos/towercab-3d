@@ -380,7 +380,6 @@ function CesiumViewer({
   const isOvercast = cloudLayers.some((layer) => layer.coverage >= 0.95)
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return
-
     if (viewer.scene.skyBox) {
       viewer.scene.skyBox.show = !isOvercast
     }
@@ -405,10 +404,11 @@ function CesiumViewer({
     viewMode,
     isInset,
     insetAreaShare,
+    cloudCover,
   })
   const isFogTuned = useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
   useHaze(viewer, { sunElevation, cloudCover, airportElevationM, viewMode, isFogTuned })
-  useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView: viewMode === 'topdown' })
+  useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView: viewMode === 'topdown', cloudCover })
 
   // Scenery models, drawn as far as this viewport draws 3D buildings. An inset window loads no mods, so
   // the main window sends it the airport's scenery.

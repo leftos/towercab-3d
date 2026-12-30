@@ -1,6 +1,16 @@
 import type * as Cesium from 'cesium'
 import { describe, expect, it } from 'vitest'
-import { createSkyColours, SKY_KNOTS, SKY_ROWS, type SkyColours, writeSkyColours } from '@/utils/naturalSkyColours'
+import {
+  type CloudColours,
+  createCloudColours,
+  createSkyColours,
+  decode,
+  SKY_KNOTS,
+  SKY_ROWS,
+  type SkyColours,
+  writeCloudColours,
+  writeSkyColours,
+} from '@/utils/naturalSkyColours'
 
 type Lab = [number, number, number]
 
@@ -111,5 +121,77 @@ describe('writeSkyColours', () => {
       expect(stars).toBeLessThanOrEqual(1)
     }
     expect(skyAt(-18).stars).toBe(1)
+  })
+})
+
+describe('writeCloudColours', () => {
+  const CLOUD_SIDES = ['litToward', 'litAway', 'shade'] as const
+
+  function cloudsAt(sunDeg: number, lightShare = 1): CloudColours {
+    const clouds = createCloudColours()
+    writeCloudColours(sunDeg, lightShare, clouds)
+    return clouds
+  }
+
+  function expectLab(colour: Cesium.Cartesian3, expected: readonly number[]): void {
+    const seen = toLab(colour)
+    // The red of the lit edge at 2 degrees is 2 percent more than a screen shows, which costs it just under 1.
+    expect(Math.hypot(...seen.map((value, i) => value - expected[i])), `${seen}`).toBeLessThan(1)
+  }
+
+  // Away from the sun the lit edge is 15 L* darker down to -3 degrees, and from -6 it is as dark as the shadow side.
+  it.each([
+    [10, [95, 1, 5], [80, 1, 5], [72, 0, -5]],
+    [5, [94, 3, 14], [79, 3, 14], [68, 0, -8]],
+    [2, [90, 8, 22], [75, 8, 22], [64, 1, -9]],
+    [0, [84, 16, 24], [69, 16, 24], [56, 2, -9]],
+    [-3, [70, 16, 14], [55, 16, 14], [45, 4, -11]],
+    [-6, [52, 14, 6], [35, 4, -12], [35, 4, -12]],
+    [-9, [35, 6, -4], [24, 3, -10], [24, 3, -10]],
+    [-12, [22, 3, 0], [15, 2, -6], [15, 2, -6]],
+    [-18, [19, 3, 5], [10, 1, -2], [10, 1, -2]],
+    [-40, [19, 3, 5], [10, 1, -2], [10, 1, -2]],
+  ])('gives the design at %s degrees', (sunDeg, litToward, litAway, shade) => {
+    const clouds = cloudsAt(sunDeg)
+    expectLab(clouds.litToward, litToward)
+    expectLab(clouds.litAway, litAway)
+    expectLab(clouds.shade, shade)
+  })
+
+  it.each([25, 60])('keeps the look of noon at %s degrees, the same all round', (sunDeg) => {
+    const { litToward, litAway, shade } = cloudsAt(sunDeg)
+    const near = (colour: Cesium.Cartesian3, [x, y, z]: number[]) => {
+      expect(Math.max(Math.abs(colour.x - x), Math.abs(colour.y - y), Math.abs(colour.z - z))).toBeLessThan(0.001)
+    }
+    near(litToward, [1, 0.98, 0.95])
+    near(litAway, [1, 0.98, 0.95])
+    near(shade, [0.58, 0.65, 0.73])
+  })
+
+  it('gives the mean light of two rows half way between them', () => {
+    const [upper, middle, lower] = [cloudsAt(2), cloudsAt(1), cloudsAt(0)]
+    for (const side of CLOUD_SIDES) {
+      for (const key of ['x', 'y', 'z'] as const) {
+        const mean = (decode(upper[side][key]) + decode(lower[side][key])) / 2
+        expect(decode(middle[side][key])).toBeCloseTo(mean, 9)
+      }
+    }
+  })
+
+  it('never steps by more than 1 L* for a tenth of a degree of sun', () => {
+    let before = cloudsAt(HIGHEST_SUN_TENTHS / 10)
+    for (let tenths = HIGHEST_SUN_TENTHS - 1; tenths >= LOWEST_SUN_TENTHS; tenths--) {
+      const now = cloudsAt(tenths / 10)
+      for (const side of CLOUD_SIDES) {
+        const step = Math.abs(toLab(now[side])[0] - toLab(before[side])[0])
+        expect(step, `sun ${tenths / 10}, ${side}`).toBeLessThanOrEqual(1)
+      }
+      before = now
+    }
+  })
+
+  it('takes the share of the light the clouds leave', () => {
+    const [clear, covered] = [cloudsAt(0), cloudsAt(0, 0.8)]
+    for (const side of CLOUD_SIDES) expect(decode(covered[side].y) / decode(clear[side].y)).toBeCloseTo(0.8, 9)
   })
 })

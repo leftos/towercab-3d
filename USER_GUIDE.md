@@ -776,8 +776,8 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Visibility-based fog that limits terrain draw distance
 - Visual fog at the visibility boundary, drawn behind aircraft, buildings and terrain that are closer than the fog (not drawn in top-down view)
 - Fog fades in as visibility drops from 10 to 8 statute miles, and eases over 6 seconds when the report changes (a new METAR, or a move of the interpolated weather); the Visibility Scale slider, the fog toggle and the top-down view apply at once
-- The fog takes its colour from what the report says is in the air: fog, mist (BR), haze (HZ, and dust or sand: DU, SA, SS, DS) or smoke (FU, and volcanic ash: VA), with the neutral fog grey when it names none. With more than one, smoke wins over haze, haze over fog and fog over mist. Recent, vicinity and low drifting groups (REFG, VCFG, DRSA) do not count. Between stations, the nearest one's report decides
-- With a low sun, the fog glows warm towards it. There is no glow under a broken or overcast cloud layer that is being drawn, or with a vertical visibility; with Show Cloud Layers off the glow shows, and switching clouds applies it at once
+- By day the fog takes its colour from what the report says is in the air: fog, mist (BR), haze (HZ, and dust or sand: DU, SA, SS, DS) or smoke (FU, and volcanic ash: VA), with the neutral fog grey when it names none. With more than one, smoke wins over haze, haze over fog and fog over mist. Recent, vicinity and low drifting groups (REFG, VCFG, DRSA) do not count. Between stations, the nearest one's report decides
+- With a low sun, the fog takes its colour from the haze: a soft dusty rose toward the sun, without a glow, and the haze's own colour away from it. Under an overcast or with a vertical visibility it takes none of this and only darkens from its day colour. With Show Cloud Layers off it colours as under a clear sky, and switching clouds applies that at once
 - Fog is as thick as the report says: near the ground, about 5% of the contrast is left at the reported visibility, so things beyond it are practically gone
 - A report with a vertical visibility (`VV002`, or `VV///`) means the sky cannot be seen, and the fog then hides the open sky as well. Shallow or patchy fog (MIFG, BCFG) reported with a good visibility is not drawn
 - Adjustable intensity and visibility scale
@@ -789,7 +789,7 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Clouds have billowing shapes, with torn edges at [Weather Quality](#weather-settings) High and Medium; at Low the edges are smooth
 - Clouds appear once their noise files have loaded; a failed download is tried again every 30 seconds
 - Few (FEW), scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer with a BKN or OVC layer above it gets no direct sun on top, with no bright streaks along the horizon. A CB or TCU counts a layer as above it only when that layer's base is at least halfway up the cloud, so one that rises through a deck stays sunlit
-- Clouds take the light of the hour: the sunlit side turns cream with a low sun and orange at sunset, the shadow side takes a sky colour (the haze's under heavy cover or in low visibility), and thin edges toward the sun glow
+- Clouds take the light of the sky: the lit edge goes from cream to orange to rose to grey as the sun goes down, strongest toward the sun; the shadow side takes a sky colour (the fog's grey under heavy cover, with the fog's own colour in low visibility), and thin edges toward the sun glow
 - The type of cloud follows the report. CB is drawn as tall storm clouds with flat anvils, TCU as towering cumulus. Otherwise BKN and OVC are stratus below 2,000 ft above the ground and stratocumulus from there; FEW and SCT are cumulus below 6,500 ft and flat patches from there
 - A layer above can cut off the clouds under it, and a cut-off CB has no anvil. CB and TCU rise through a layer that is close above their base
 - A layer hovering at one of these limits keeps its type instead of changing back and forth
@@ -802,7 +802,7 @@ TowerCab 3D displays real-time weather based on METAR reports.
 **Rain and Snow:**
 - Drawn for the rain or snow in the METAR; light, moderate and heavy reports differ in how much falls and, for rain, in drop size. Drizzle and hail draw as rain, ice pellets as snow
 - Hidden by buildings, terrain and aircraft in front of them, and never inside the tower cab
-- Drift with the reported wind and gusts, build up and thin out over a few seconds, and are lit by lightning
+- Drift with the reported wind and gusts, build up and thin out over a few seconds, darken with the evening, and are lit by lightning
 - [Weather Quality](#weather-settings) sets how many drops and flakes are drawn: Medium draws 75% and Low 45% of what High draws, in any weather and at any Precipitation Intensity. A change of quality thins them out or builds them up over a few seconds
 - Inset viewports draw them too, fewer the smaller they are: on top of what Weather Quality sets, an inset covering at least 50% of the main view's area draws all the drops and flakes, one covering at least 15% draws half, and a smaller one a quarter
 - Not drawn in the top-down view
@@ -814,7 +814,7 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Not drawn in inset viewports or the top-down view
 
 **Wet Ground:**
-- In rain (drizzle and hail included) the ground gets darker, with a sheen of the sky, puddles, and mirrored buildings, aircraft and lit windows. Snow and ice pellets do not wet it
+- In rain (drizzle and hail included) the ground gets darker, with a sheen of the sky, puddles, and mirrored buildings, aircraft and lit windows; the effect follows the light of the hour. Snow and ice pellets do not wet it
 - Raindrops splash on the wet ground only close to the camera: the splashes fade from 15 m away and end at 25 m, so a camera high above the ground, as in a tall tower cab, shows none. Drizzle and hail make no splashes
 - Heavy rain soaks dry ground in 1 minute, and soaked ground is dry 10 minutes after the rain stops. At an airport where it already rains, the ground is wet at once
 - Reflections show only what is on screen, and the tower cab stays dry
@@ -1082,7 +1082,9 @@ In the Default column here and on the Weather and Storage & Replay tabs, "iPad" 
 - **Real Time**: Uses current UTC time for sun position
 - **Fixed Time**: Set a specific local hour (0-24) at the tower location
 
-**Day and night:** With Globe Lighting on, the ground, 3D buildings, scenery, aircraft and the tower cab darken together as the sun goes down, to about 17% of daylight (the cab to about 7%). Cloud cover in the weather report darkens them too, unless weather effects or cloud layers are switched off. After sunset, roofs, walls, scenery and the cab take the ground's bluish colour. With Globe Lighting off everything keeps its daylight look, and scenery lamps do not glow.
+**Day and night:** With Globe Lighting on, the ground, 3D buildings, scenery, aircraft and the tower cab darken together as the sun goes down, to about 17% of daylight (the cab to about 7%). Cloud cover in the weather report darkens them too, unless weather effects or cloud layers are switched off. After sunset, roofs, walls, scenery and the cab take the ground's bluish colour.
+
+Clouds, METAR fog, rain, snow and wet ground follow the hour too; under cloud cover, clouds and fog get darker from dusk on, and by day cover does not change their light. With Globe Lighting off everything keeps its daylight look, and scenery lamps do not glow.
 
 **3D buildings at night:** With Globe Lighting on, the sun does not light 3D buildings while it is at or below the horizon, and its direct light fades in over about the first 3 degrees above it. After dusk the sky light on them turns a bluish grey, like the ground, and they reflect little of it. With Night-Time Darkening off (the default), that light is not dimmed further, like the ground. With it on, it dims as much as the ground does, following Darkening Intensity. Lit windows still glow.
 

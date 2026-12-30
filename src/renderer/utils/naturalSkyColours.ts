@@ -11,7 +11,9 @@ export interface SkyRow {
   sunDeg: number
   toward: SkyColumn
   away: SkyColumn
-  /** Share of the stars seen high up, 0 to 1 */
+  /** The clouds: their lit edge on the side toward the sun, and their shadow side */
+  clouds: readonly [lit: Lab, shade: Lab]
+  /** How far the stars have come out, 0 (none) to 1 (all the app draws) */
   stars: number
 }
 
@@ -29,7 +31,16 @@ const DAY_COLUMN: SkyColumn = [
  * Each colour is one a screen can show: a brighter one would be cut off there and change its hue.
  */
 export const SKY_ROWS: readonly SkyRow[] = [
-  { sunDeg: 25, toward: DAY_COLUMN, away: DAY_COLUMN, stars: 0 },
+  {
+    sunDeg: 25,
+    toward: DAY_COLUMN,
+    away: DAY_COLUMN,
+    clouds: [
+      [98.43, 0.39, 4.26],
+      [67.29, -1.79, -12.57],
+    ],
+    stars: 0,
+  },
   {
     sunDeg: 10,
     toward: [
@@ -43,6 +54,10 @@ export const SKY_ROWS: readonly SkyRow[] = [
       [86, -3, -9],
       [82, -3, -20],
       [70, 0, -29],
+    ],
+    clouds: [
+      [95, 1, 5],
+      [72, 0, -5],
     ],
     stars: 0,
   },
@@ -60,6 +75,10 @@ export const SKY_ROWS: readonly SkyRow[] = [
       [81, -2, -17],
       [71, 1, -25],
     ],
+    clouds: [
+      [94, 3, 14],
+      [68, 0, -8],
+    ],
     stars: 0,
   },
   {
@@ -75,6 +94,10 @@ export const SKY_ROWS: readonly SkyRow[] = [
       [80, -1, 1],
       [79, -3, -12],
       [69, -2, -20],
+    ],
+    clouds: [
+      [90, 8, 22],
+      [64, 1, -9],
     ],
     stars: 0,
   },
@@ -92,6 +115,10 @@ export const SKY_ROWS: readonly SkyRow[] = [
       [73, -2, -10],
       [65, -2, -19],
     ],
+    clouds: [
+      [84, 16, 24],
+      [56, 2, -9],
+    ],
     stars: 0,
   },
   {
@@ -107,6 +134,10 @@ export const SKY_ROWS: readonly SkyRow[] = [
       [56, 5, -7],
       [57, 4, -10],
       [52, 3, -20],
+    ],
+    clouds: [
+      [70, 16, 14],
+      [45, 4, -11],
     ],
     stars: 0,
   },
@@ -124,6 +155,10 @@ export const SKY_ROWS: readonly SkyRow[] = [
       [45, 4, -18],
       [41, 4, -25],
     ],
+    clouds: [
+      [52, 14, 6],
+      [35, 4, -12],
+    ],
     stars: 0,
   },
   {
@@ -139,6 +174,10 @@ export const SKY_ROWS: readonly SkyRow[] = [
       [31, 3, -14],
       [31, 4, -19],
       [27, 5, -24],
+    ],
+    clouds: [
+      [35, 6, -4],
+      [24, 3, -10],
     ],
     stars: 0.35,
   },
@@ -156,6 +195,10 @@ export const SKY_ROWS: readonly SkyRow[] = [
       [18, 3, -11],
       [12, 3, -15],
     ],
+    clouds: [
+      [22, 3, 0],
+      [15, 2, -6],
+    ],
     stars: 0.75,
   },
   {
@@ -171,6 +214,10 @@ export const SKY_ROWS: readonly SkyRow[] = [
       [16, 2, 2],
       [12, 1, -4],
       [8, 1, -8],
+    ],
+    clouds: [
+      [19, 3, 5],
+      [10, 1, -2],
     ],
     stars: 1,
   },
@@ -241,13 +288,34 @@ function withMiddle([low, glow, middle, high]: SkyColumn): Lab[] {
 const LINEAR_ROWS = SKY_ROWS.map((row) =>
   Float64Array.from([...withMiddle(row.toward), ...withMiddle(row.away)].flatMap(labToLinear)),
 )
+
+/** Sun height down to which the clouds' lit edge away from the sun still stands out, degrees */
+const LAST_LIT_SUN_DEG = -3
+
+/** How much darker the lit edge is away from the sun than toward it, L* */
+const AWAY_DARKER = 15
+
+/** The lit edge away from the sun: by day as light as toward it, and as dark as the shadow side once the sun is gone */
+function litAway({ sunDeg, clouds: [lit, shade] }: SkyRow): Lab {
+  if (sunDeg === DAY_SKY_SUN_DEG) return lit
+  return sunDeg < LAST_LIT_SUN_DEG ? shade : [lit[0] - AWAY_DARKER, lit[1], lit[2]]
+}
+
+/**
+ * Each row's cloud colours in linear light, held to what a screen shows: lit toward the sun, lit away from it and shadow
+ * side, channel by channel
+ */
+const LINEAR_CLOUDS = SKY_ROWS.map((row) =>
+  [row.clouds[0], litAway(row), row.clouds[1]].flatMap(labToLinear).map((light) => Math.min(1, light)),
+)
+
 /** The sky at one sun height, as the shader reads it */
 export interface SkyColours {
   /** Screen colours, 0 to 1: the side toward the sun from low to straight up, then the side away from it */
   readonly colours: Cesium.Cartesian3[]
   /** How fast each colour changes along `SKY_KNOT_HEIGHTS` */
   readonly slopes: Cesium.Cartesian3[]
-  /** Share of the stars seen high up, 0 to 1 */
+  /** How far the stars have come out, 0 (none) to 1 (all the app draws) */
   stars: number
 }
 
@@ -297,6 +365,15 @@ function writeChannel(channel: number, result: SkyColours): void {
   }
 }
 
+/** The rows a sun height lies between, the lower one's index, and how far down it lies toward that one, 0 to 1 */
+function rowsAt(sunDeg: number): { lower: number; share: number } {
+  const last = SKY_ROWS.length - 1
+  let lower = 1
+  while (lower < last && sunDeg < SKY_ROWS[lower].sunDeg) lower++
+  const above = SKY_ROWS[lower - 1].sunDeg
+  return { lower, share: Cesium.Math.clamp((above - sunDeg) / (above - SKY_ROWS[lower].sunDeg), 0, 1) }
+}
+
 /**
  * Writes the clear sky's colours for a sun height, its table rows blended in linear light
  *
@@ -304,15 +381,42 @@ function writeChannel(channel: number, result: SkyColours): void {
  * @param result - Written in place
  */
 export function writeSkyColours(sunDeg: number, result: SkyColours): void {
-  const last = SKY_ROWS.length - 1
-  let lower = 1
-  while (lower < last && sunDeg < SKY_ROWS[lower].sunDeg) lower++
-  const above = SKY_ROWS[lower - 1]
-  const below = SKY_ROWS[lower]
-  const share = Cesium.Math.clamp((above.sunDeg - sunDeg) / (above.sunDeg - below.sunDeg), 0, 1)
+  const { lower, share } = rowsAt(sunDeg)
   const from = LINEAR_ROWS[lower - 1]
   const to = LINEAR_ROWS[lower]
   for (let i = 0; i < ROW_VALUES; i++) mixed[i] = from[i] + (to[i] - from[i]) * share
   for (let channel = 0; channel < CHANNELS; channel++) writeChannel(channel, result)
-  result.stars = above.stars + (below.stars - above.stars) * share
+  result.stars = Cesium.Math.lerp(SKY_ROWS[lower - 1].stars, SKY_ROWS[lower].stars, share)
+}
+
+/** The clouds' screen colours at one sun height, 0 to 1 */
+export interface CloudColours {
+  /** The lit edge on the side toward the sun */
+  readonly litToward: Cesium.Cartesian3
+  /** The lit edge on the side away from it */
+  readonly litAway: Cesium.Cartesian3
+  /** The shadow side, the same all round */
+  readonly shade: Cesium.Cartesian3
+}
+
+export function createCloudColours(): CloudColours {
+  return { litToward: new Cesium.Cartesian3(), litAway: new Cesium.Cartesian3(), shade: new Cesium.Cartesian3() }
+}
+
+/**
+ * Writes the clouds' colours for a sun height, their table rows blended in linear light
+ *
+ * @param sunDeg - Sun height, degrees
+ * @param lightShare - The part of a clear sky's light the clouds leave, 0 to 1
+ * @param result - Written in place
+ */
+export function writeCloudColours(sunDeg: number, lightShare: number, result: CloudColours): void {
+  const { lower, share } = rowsAt(sunDeg)
+  for (const [i, colour] of [result.litToward, result.litAway, result.shade].entries()) {
+    for (const [channel, key] of CHANNEL_KEYS.entries()) {
+      const at = i * CHANNELS + channel
+      const light = Cesium.Math.lerp(LINEAR_CLOUDS[lower - 1][at], LINEAR_CLOUDS[lower][at], share)
+      colour[key] = encode(lightShare * light)
+    }
+  }
 }

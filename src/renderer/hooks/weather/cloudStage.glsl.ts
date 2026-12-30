@@ -1,4 +1,3 @@
-import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
 import {
   CLOUD_HAZE_COVERAGE,
   CLOUD_HAZE_VISIBILITY_M,
@@ -48,8 +47,14 @@ uniform mat3 u_ecefToEnu;
 uniform float u_visibility;
 uniform float u_fogExtinction;
 uniform float u_fogHeightScale;
-uniform vec3 u_fogTint;
-uniform float u_fogGlow;
+// The fog's colours of the hour toward the sun and away from it, the sun's level direction (east, north) and the power
+// that narrows the glow round it.
+uniform vec3 u_fogToward;
+uniform vec3 u_fogAway;
+uniform vec2 u_sunAround;
+uniform float u_glowPower;
+// How much daylight there is: 0 without any light, 1 by day.
+uniform float u_lightLevel;
 // Lightning: strength of the flash (0 for none) and its place, z being the height above the curved datum.
 uniform float u_flash;
 uniform vec3 u_flashPos;
@@ -66,27 +71,14 @@ vec2 cloudDepthUv(vec2 uv) {
 
 ${VIEW_RAY_ENU}
 
-vec3 sunEnu() {
-  return normalize(u_ecefToEnu * czm_sunDirectionWC);
+// How far a ray is turned toward the sun round the horizon, 0 to 1, narrowed as the glow of the sky and the haze is.
+float sunFacing(vec3 rd) {
+  float around = 0.5 + 0.5 * dot(rd.xy, u_sunAround) / max(length(rd.xy), 1.0e-4);
+  return pow(clamp(around, 0.0, 1.0), u_glowPower);
 }
-
-float daylight() {
-  return smoothstep(${WEATHER_DAYLIGHT_START_SINE}, ${WEATHER_DAYLIGHT_END_SINE}, sunEnu().z);
-}
-
-// Neutral fog grey of the clouds' shadow side at night and under an overcast without fog.
-const vec3 FOG_GREY = vec3(0.62, 0.66, 0.70);
-
-// Colour the low sun adds to the fog, round its direction.
-const vec3 GLOW_COLOR = vec3(1.0, 0.72, 0.42);
 
 vec3 fogColor(vec3 rd) {
-  vec3 sun = sunEnu();
-  vec3 fog = u_fogTint * (0.08 + 0.92 * daylight());
-  // The glow lies round the sun's direction, only while the sun is low, and never shows after dusk.
-  float low = smoothstep(-0.12, 0.0, sun.z) * (1.0 - smoothstep(0.06, 0.35, sun.z));
-  fog += GLOW_COLOR * u_fogGlow * low * pow(max(dot(rd, sun), 0.0), 8.0);
-  return min(fog, vec3(1.0));
+  return mix(u_fogAway, u_fogToward, sunFacing(rd));
 }
 
 // Length of the segment from ro over distance d along rd that lies below the anchor ground (z < 0).
@@ -175,9 +167,13 @@ uniform vec4 u_layer2;
 uniform vec4 u_layer3;
 // Per layer (x..w = layer 0..3): 1 when a higher BKN or OVC layer shades it from direct sun.
 uniform vec4 u_layerShade;
-// Colours of the hour, before the dimming toward night: of the sunlit side of the clouds, and of the side the sky lights.
-uniform vec3 u_sunColor;
-uniform vec3 u_skyColor;
+// Colours of the hour: of the clouds' lit edge toward the sun and away from it, and of their shadow side.
+uniform vec3 u_cloudLitToward;
+uniform vec3 u_cloudLitAway;
+uniform vec3 u_cloudShade;
+uniform vec3 u_fogGreyToward, u_fogGreyAway;
+// Direction of the sun the clouds are lit from, in the local frame.
+uniform vec3 u_sunDirection;
 // Per layer (a column each): distance between its clouds in meters (0 for a sheet), size of the billows, how steeply it
 // thickens, how much darker its underside is.
 uniform mat4 u_formShape;
@@ -222,6 +218,9 @@ bool g_storm = false;
 // Of the ray: how much sunlight each octave scatters to the camera against an even spread, and 1 while the sun is up.
 vec3 g_phases = vec3(1.0);
 float g_sunUp = 0.0;
+// Of the ray: the colours of the clouds' lit edge and of the fog where it looks.
+vec3 g_lit = vec3(1.0);
+vec3 g_fog = vec3(1.0), g_fogGrey = vec3(1.0);
 
 ${HASH}
 
@@ -434,7 +433,7 @@ vec3 flashLight(vec3 p, vec4 layer) {
   float lumpsZ = g_shape.x > 0.0 ? deckZ(p) : 0.0;
   float lumps = fbm(vec3(noisePlace(p) + g_drift, lumpsZ) / 1300.0 + 7.0);
   float broken = mix(1.0, 0.3, between) * (0.35 + 1.3 * smoothstep(0.3, 0.7, lumps));
-  return u_flash * glow * broken * mix(1.0, 0.55, daylight()) * vec3(0.80, 0.87, 1.0);
+  return u_flash * glow * broken * mix(1.0, 0.55, u_lightLevel) * vec3(0.80, 0.87, 1.0);
 }
 
 // Henyey-Greenstein scattering against an even spread, which is 1.
@@ -460,16 +459,17 @@ void takeSunAngle(vec3 rd, vec3 sun) {
   float cosAngle = dot(rd, sun);
   g_phases = vec3(phase(cosAngle, 1.0), phase(cosAngle, KEEP), phase(cosAngle, KEEP * KEEP));
   g_sunUp = smoothstep(${glslFloat(CLOUD_SUN_FADE_SINE.to)}, ${glslFloat(CLOUD_SUN_FADE_SINE.from)}, sun.z);
+  g_lit = mix(u_cloudLitAway, u_cloudLitToward, sunFacing(rd));
+  g_fog = fogColor(rd);
+  g_fogGrey = mix(u_fogGreyAway, u_fogGreyToward, sunFacing(rd));
 }
 
-// Colour of the shadow side: the sky's, and the haze's where cover or haze is thick, so the two meet without a seam.
+// Colour of the shadow side: the table's, and the fog's where cover or haze is thick, so the two meet without a seam.
 vec3 shadowColor(float coverage) {
   float overcast = smoothstep(${glslFloat(CLOUD_HAZE_COVERAGE.from)}, ${glslFloat(CLOUD_HAZE_COVERAGE.to)}, coverage);
   float seen = smoothstep(${glslFloat(CLOUD_HAZE_VISIBILITY_M.to)}, ${glslFloat(CLOUD_HAZE_VISIBILITY_M.from)}, u_visibility);
   float hazy = u_visibility > 0.0 ? 1.0 - seen : 0.0;
-  // The tint only as far as fog is drawn: without any, nothing else in the view has it.
-  vec3 haze = mix(FOG_GREY, u_fogTint, hazy * daylight());
-  return mix(u_skyColor, haze, max(max(overcast, hazy), 1.0 - daylight()));
+  return mix(u_cloudShade, mix(g_fogGrey, g_fog, hazy), max(overcast, hazy));
 }
 
 // Sunlight left at an optical depth: scattered once, and in two weaker octaves that reach deeper for light scattered
@@ -508,11 +508,11 @@ vec3 cloudLight(vec3 p, vec4 layer, float shade, vec3 sun) {
   float hf = clamp((deckZ(p) - layer.x) / layer.y, 0.0, 1.0);
   vec3 sky = shadowColor(layer.z);
   vec3 dark = sky * (1.0 - g_shape.w * (1.0 - smoothstep(0.0, 0.7, hf)));
-  vec3 bright = mix(u_sunColor, sky, shade);
+  vec3 bright = mix(g_lit, sky, shade);
   float share = 0.35 * hf + 0.65 * sunlight(tau, layer.z);
   // Toward the sun the share passes 1, and the glow goes on top, but not under higher cover.
   vec3 lit = mix(dark, bright, min(share, 1.0)) + bright * max(share - 1.0, 0.0) * (1.0 - shade);
-  return rollOff(lit * (0.08 + 0.92 * daylight()));
+  return rollOff(lit);
 }
 
 vec4 layerAt(int i) {
@@ -730,7 +730,7 @@ void main() {
   vec3 ro = u_camPosEnu;
   vec3 rd = viewRayEnu(uv);
   float tScene = sceneDistance(cloudDepthUv(uv));
-  vec3 sun = sunEnu();
+  vec3 sun = u_sunDirection;
   float jitter = hash13(vec3(gl_FragCoord.xy, 0.0));
 
   takeSunAngle(rd, sun);
@@ -1117,7 +1117,7 @@ vec3 wetGround(vec3 dry, vec3 p, vec3 rd, float dist, float wet) {
   float grey = dot(dry, vec3(0.299, 0.587, 0.114));
   // Night ground is near black already, so it keeps more of what the lamps give it. White is mostly paint,
   // on aircraft and markings, which takes up no water and hardly darkens.
-  float darken = u_wetLook.x * wet * mix(0.5, 1.0, daylight()) * (1.0 - 0.75 * smoothstep(0.55, 0.8, grey));
+  float darken = u_wetLook.x * wet * mix(0.5, 1.0, u_lightLevel) * (1.0 - 0.75 * smoothstep(0.55, 0.8, grey));
   vec3 ground = max(mix(vec3(grey), dry, 1.0 + 0.5 * darken), 0.0) * (1.0 - darken);
   // Schlick: 0.02 seen from above. At a grazing angle standing water shows nearly all of the sky, while the
   // grain of tarmac and grass, facing every way, never does. Lit things stand out from it far sooner.
@@ -1169,7 +1169,7 @@ void main() {
   }
   if (u_flash > 0.0 && dist > 6.0 && dist < SKY_DISTANCE) {
     float lit = surfaceFlash(p, n, dist);
-    float gain = lit * mix(2.2, 0.5, daylight());
+    float gain = lit * mix(2.2, 0.5, u_lightLevel);
     vec3 added = scene.rgb * gain + vec3(0.045, 0.05, 0.06) * lit;
     // A soft shoulder: dark ground takes the light in full, and nothing passes 0.95 however near the
     // flash, so pavement stays below white and lit windows do not blow out.

@@ -1,6 +1,5 @@
 import * as Cesium from 'cesium'
 import { useEffect, useRef } from 'react'
-import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
 import { lightningStrength } from '@/hooks/useLightning'
 import { CabGlass, drawsGlass, type GlassWeather } from '@/hooks/weather/cabGlass'
 import { PRECIPITATION_FS, PRECIPITATION_VS } from '@/hooks/weather/precipitation.glsl'
@@ -26,6 +25,7 @@ import {
   stepDropWind,
 } from '@/utils/precipitationDrops'
 import { getTowerPosition } from '@/utils/towerHeight'
+import { weatherLevel } from '@/utils/weatherLight'
 import { weatherStageQuality } from '@/utils/weatherStage'
 
 /** Sizes of the three boxes of drops round the camera, metres */
@@ -264,9 +264,9 @@ class DropField {
     }
   }
 
-  light(daylight: number, flash: number): void {
+  light(dayLevel: number, flash: number): void {
     const { color, nightLevel } = this.look
-    const level = nightLevel + (1 - nightLevel) * daylight
+    const level = nightLevel + (1 - nightLevel) * dayLevel
     this.color.x = Math.min(color[0] * level + FLASH_COLOR[0] * flash, 1)
     this.color.y = Math.min(color[1] * level + FLASH_COLOR[1] * flash, 1)
     this.color.z = Math.min(color[2] * level + FLASH_COLOR[2] * flash, 1)
@@ -452,7 +452,8 @@ class PrecipitationPrimitive {
   private gpu: DropGpu | null = null
   private lastMs: number | null = null
   private timeS = 0
-  private daylight = 1
+  /** How much daylight there is, from `weatherLevel` */
+  private dayLevel = 1
   private loggedMissing = false
   private failed = false
   private destroyed = false
@@ -610,13 +611,13 @@ class PrecipitationPrimitive {
     this.viewport.y = context.drawingBufferHeight
 
     const sunSine = Cesium.Cartesian3.dot(context.uniformState.sunDirectionWC, axes.up)
-    const dayRange = WEATHER_DAYLIGHT_END_SINE - WEATHER_DAYLIGHT_START_SINE
-    const day = Cesium.Math.clamp((sunSine - WEATHER_DAYLIGHT_START_SINE) / dayRange, 0, 1)
-    this.daylight = day * day * (3 - 2 * day)
+    const sunDeg = Cesium.Math.toDegrees(Math.asin(Cesium.Math.clamp(sunSine, -1, 1)))
+    const sunHeight = this.viewer.scene.globe.enableLighting ? sunDeg : null
+    this.dayLevel = weatherLevel(sunHeight, this.view.cloudCover())
     const flash = lightningStrength(this.viewer)
     for (const field of this.fields) {
       field.place(cameraEnu, wind.offsetEastM, wind.offsetNorthM)
-      field.light(this.daylight, flash)
+      field.light(this.dayLevel, flash)
     }
   }
 
@@ -661,7 +662,7 @@ class PrecipitationPrimitive {
       u_time: () => this.timeS,
       u_color: () => field.color,
       // At night the drops only add light, so they never draw darker than a lit apron.
-      u_additive: () => 1 - this.daylight,
+      u_additive: () => 1 - this.dayLevel,
       u_rim: () => field.look.rim,
       // Read as the command is drawn: Cesium replaces the texture after `update` when the view is resized.
       u_depth: () => this.depthTexture(),
@@ -686,6 +687,8 @@ interface PrecipitationView {
   isHidden: () => boolean
   /** Share of the weather quality's drops this viewport draws */
   dropShare: () => number
+  /** The part of the sky the drawn clouds cover, 0 to 1 */
+  cloudCover: () => number
 }
 
 /** What `useCesiumPrecipitation` needs to know of its viewport */
@@ -696,6 +699,8 @@ export interface PrecipitationOptions {
   insetAreaShare: number | null
   /** Whether the view looks straight down, where none is drawn */
   isTopDownView: boolean
+  /** The part of the sky the drawn clouds cover, 0 to 1 (`greatestCover`) */
+  cloudCover: number
 }
 
 /**
@@ -723,10 +728,12 @@ export interface PrecipitationOptions {
  * @param options - Kind of viewport and view
  */
 export function useCesiumPrecipitation(viewer: Cesium.Viewer | null, options: PrecipitationOptions): void {
-  const { isInset, insetAreaShare, isTopDownView } = options
+  const { isInset, insetAreaShare, isTopDownView, cloudCover } = options
   const isOn = useSettingsStore((state) => state.weather.showWeatherEffects && state.weather.showPrecipitation)
   const isTopDownRef = useRef(isTopDownView)
   isTopDownRef.current = isTopDownView
+  const cloudCoverRef = useRef(cloudCover)
+  cloudCoverRef.current = cloudCover
   const dropShareRef = useRef(1)
   dropShareRef.current = isInset ? insetDropShare(insetAreaShare) : 1
 
@@ -736,6 +743,7 @@ export function useCesiumPrecipitation(viewer: Cesium.Viewer | null, options: Pr
       isInset,
       isHidden: () => isTopDownRef.current,
       dropShare: () => dropShareRef.current,
+      cloudCover: () => cloudCoverRef.current,
     })
     viewer.scene.primitives.add(primitive)
     return () => {

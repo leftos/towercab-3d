@@ -1,6 +1,5 @@
 import * as Cesium from 'cesium'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
 import type { Precipitation, WeatherQualityPreset } from '@/types'
 
 /**
@@ -167,7 +166,7 @@ vi.mock('@/hooks/useLightning', () => ({
   lightningClock: () => performance.now(),
 }))
 
-import { useCesiumPrecipitation } from '@/hooks/useCesiumPrecipitation'
+import { type PrecipitationOptions, useCesiumPrecipitation } from '@/hooks/useCesiumPrecipitation'
 import { cabGlassHandle } from '@/hooks/weather/cabGlass'
 import { PRECIPITATION_FS, PRECIPITATION_VS } from '@/hooks/weather/precipitation.glsl'
 import { DROP_BUILD_UP_S, DROP_THIN_OUT_S } from '@/utils/precipitationDrops'
@@ -229,6 +228,7 @@ function createViewer() {
           primitive.destroy()
         },
       },
+      globe: { enableLighting: true },
       _view: { globeDepth: { depthStencilTexture: DEPTH as object | undefined } } as {
         globeDepth?: { depthStencilTexture?: object }
       },
@@ -292,13 +292,14 @@ class FakePicture extends gpu.Resource {
   generateMipmap(): void {}
 }
 
-function render(options: { isInset?: boolean; isTopDownView?: boolean; insetAreaShare?: number | null } = {}): void {
+function render(options: Partial<PrecipitationOptions> = {}): void {
   hookState.begin()
   // biome-ignore lint/correctness/useHookAtTopLevel: driven by the minimal renderer above, one render per call
   useCesiumPrecipitation(viewer as unknown as Cesium.Viewer, {
     isInset: false,
     isTopDownView: false,
     insetAreaShare: null,
+    cloudCover: 0,
     ...options,
   })
   hookState.runEffects()
@@ -603,25 +604,25 @@ describe('useCesiumPrecipitation', () => {
 
   function sunAtSine(sine: number): Cesium.Cartesian3 {
     const frame = Cesium.Transforms.eastNorthUpToFixedFrame(eyeInCab)
-    const up = Cesium.Matrix4.getColumn(frame, 2, new Cesium.Cartesian4())
-    const east = Cesium.Matrix4.getColumn(frame, 0, new Cesium.Cartesian4())
-    const horizontal = Math.sqrt(1 - sine * sine)
-    return new Cesium.Cartesian3(
-      sine * up.x + horizontal * east.x,
-      sine * up.y + horizontal * east.y,
-      sine * up.z + horizontal * east.z,
-    )
+    const sun = new Cesium.Cartesian3(Math.sqrt(1 - sine * sine), 0, sine)
+    return Cesium.Matrix4.multiplyByPointAsVector(frame, sun, sun)
   }
 
+  // The fourth root of the light outside over 15,000 lux: 758.6 lux at 0 degrees, 0.3 of it under an overcast, and
+  // 0.001645 at -18 and lower. Under a cover it is read against that of a 25 degree sun under the same cover, 0.859178
+  // under an overcast, so that by day the cover dims nothing.
   it.each([
-    [WEATHER_DAYLIGHT_START_SINE, 0],
-    [(WEATHER_DAYLIGHT_START_SINE + WEATHER_DAYLIGHT_END_SINE) / 2, 0.5],
-    [WEATHER_DAYLIGHT_END_SINE, 1],
-  ])('sets the rain daylight at sun sine %s to %s', (sine, expected) => {
-    render()
+    [0.5, 0, true, 1],
+    [0, 0, true, 0.474219],
+    [0, 1, true, 0.408483],
+    [0.5, 1, true, 1],
+    [-0.5, 0, true, 0.018198],
+    [-0.5, 1, false, 1],
+  ])('lights the rain at sun sine %s, cover %s and Globe Lighting %s by %s', (sine, cloudCover, isLit, expected) => {
+    viewer.scene.globe.enableLighting = isLit
+    render({ cloudCover })
     context.uniformState.sunDirectionWC = sunAtSine(sine)
-    const additive = uniform<number>(run(1)[0], 'u_additive')
-    expect(additive).toBeCloseTo(1 - expected, 12)
+    expect(uniform<number>(run(1)[0], 'u_additive')).toBeCloseTo(1 - expected, 4)
   })
 })
 

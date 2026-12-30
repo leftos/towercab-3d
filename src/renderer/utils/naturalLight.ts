@@ -192,6 +192,16 @@ export function groundShareIn({ sunHeight, cloudCover }: OutsideLight): number {
 }
 
 /**
+ * How much daylight there is, for what looks one way by day and another by night.
+ *
+ * @param light - The light outside
+ * @returns 0 without any light, 1 by day
+ */
+export function lightLevel(light: OutsideLight): number {
+  return (groundShareIn(light) - SHARE_FLOOR) / (1 - SHARE_FLOOR)
+}
+
+/**
  * The sRGB display code of a linear light, which is also the factor that scales a display code by that light.
  *
  * @param linear - Linear light, 0 to 1
