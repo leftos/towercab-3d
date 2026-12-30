@@ -75,7 +75,7 @@ function writeFogColour(
 }
 
 /** The share of its light under a clear sky that the sky keeps under a cover, whatever the Night Brightness setting */
-function coverShare(sunDeg: number, cloudCover: number): number {
+export function coverShare(sunDeg: number, cloudCover: number): number {
   const floor = NIGHT_BRIGHTNESS.default
   return groundShare(sunDeg, cloudCover, floor) / groundShare(sunDeg, 0, floor)
 }

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const cesiumState = vi.hoisted(() => ({
   viewerOptions: [] as Array<Record<string, unknown>>,
+  globes: [] as Array<Record<string, unknown>>,
+  fromWorldTerrain: vi.fn(() => ({})),
   poolSize: 0,
   fromGltfAsync: vi.fn(),
   addPrimitive: vi.fn(),
@@ -74,6 +76,7 @@ vi.mock('cesium', () => {
     creditDisplay = {}
     constructor(_container: unknown, options: Record<string, unknown>) {
       cesiumState.viewerOptions.push(options)
+      cesiumState.globes.push(this.scene.globe)
     }
     isDestroyed() {
       return false
@@ -82,7 +85,7 @@ vi.mock('cesium', () => {
   }
   return {
     Viewer: FakeViewer,
-    Terrain: { fromWorldTerrain: () => ({}) },
+    Terrain: { fromWorldTerrain: cesiumState.fromWorldTerrain },
     Color: FakeColor,
     ScreenSpaceEventType: { LEFT_CLICK: 0, LEFT_DOUBLE_CLICK: 1 },
     ShadowMode: { DISABLED: 0, ENABLED: 1, RECEIVE_ONLY: 3 },
@@ -115,6 +118,8 @@ function viewerSettings(isInset: boolean): CesiumViewerSettings {
 
 beforeEach(() => {
   cesiumState.viewerOptions.length = 0
+  cesiumState.globes.length = 0
+  cesiumState.fromWorldTerrain.mockClear()
   reactState.cleanups.length = 0
   cesiumState.poolSize = 0
   cesiumState.fromGltfAsync.mockReset()
@@ -140,6 +145,15 @@ describe('useCesiumViewer render loop option', () => {
 
     expect(cesiumState.viewerOptions).toHaveLength(1)
     expect(cesiumState.viewerOptions[0].useDefaultRenderLoop).toBe(true)
+  })
+})
+
+describe('useCesiumViewer water', () => {
+  it("asks for the terrain's water mask and keeps CesiumJS's own water off", () => {
+    useCesiumViewer({ current: {} as HTMLDivElement }, 'main', viewerSettings(false))
+
+    expect(cesiumState.fromWorldTerrain).toHaveBeenCalledExactlyOnceWith({ requestWaterMask: true })
+    expect(cesiumState.globes[0].showWaterEffect).toBe(false)
   })
 })
 

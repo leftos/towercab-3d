@@ -15,7 +15,7 @@ const tileRect = tilingScheme.tileXYToRectangle(X, Y, LEVEL)
 const center = Cesium.Rectangle.center(tileRect)
 
 /** A flat two-triangle tile at the raw height. */
-function rawTile(): Cesium.QuantizedMeshTerrainData {
+function rawTile(waterMask?: Uint8Array): Cesium.QuantizedMeshTerrainData {
   return new Cesium.QuantizedMeshTerrainData({
     minimumHeight: RAW_HEIGHT,
     maximumHeight: RAW_HEIGHT,
@@ -23,6 +23,7 @@ function rawTile(): Cesium.QuantizedMeshTerrainData {
     indices: new Uint16Array([0, 1, 2, 2, 1, 3]),
     boundingSphere: Cesium.BoundingSphere.fromRectangle3D(tileRect, Cesium.Ellipsoid.WGS84, RAW_HEIGHT),
     horizonOcclusionPoint: Cesium.Cartesian3.fromRadians(center.longitude, center.latitude, RAW_HEIGHT),
+    waterMask,
     westIndices: [0, 2],
     southIndices: [0, 1],
     eastIndices: [1, 3],
@@ -168,6 +169,23 @@ describe('a tile in flight across a polygon change', () => {
     base.resolve()
     expect(await second).not.toBe(raw)
     expect(base.requestTileGeometry).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('the water mask of a tile', () => {
+  it.each([
+    { name: 'a tile of open water', waterMask: new Uint8Array([1]) },
+    { name: 'a shore tile', waterMask: new Uint8Array([255, 0, 0, 255]) },
+  ])('stays on $name when it is levelled', async ({ waterMask }) => {
+    const base = createBase()
+    const provider = getFlatteningTerrainProvider(base.provider)
+    provider.setFlatteningPolygons(apronAt(20))
+    const tile = request(provider)
+    base.resolve(rawTile(waterMask))
+
+    const levelled = await tile
+    expect(heightOf(levelled)).toBeCloseTo(20, 3)
+    expect(levelled.waterMask).toEqual(waterMask)
   })
 })
 

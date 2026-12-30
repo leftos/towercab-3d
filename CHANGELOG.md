@@ -59,6 +59,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - The sky now goes from day through a deep orange and red sunset to night as a real one does, with a lighter noon blue.
 - At night the brightest stars stand as clear points at their real places, in place of a dusty star picture.
 - Far hills and buildings now fade into a haze in the colour of the sky behind them, instead of standing black against the evening glow.
+- The sea now takes some of the evening sky's colour, instead of lying nearly black under a bright sunset.
 - Clouds now drift with the reported wind, faster the higher they are, and stand still when it is calm.
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
 - Lit windows on 3D buildings follow the airport's local time: terminals stay lit, while homes, offices, schools and shops go mostly dark late at night.

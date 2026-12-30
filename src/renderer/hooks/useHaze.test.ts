@@ -1,5 +1,5 @@
 import * as Cesium from 'cesium'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Keeps refs and effects by call order, since the repo has no React renderer for tests */
 const hooks = vi.hoisted(() => {
@@ -41,6 +41,8 @@ vi.mock('react', () => ({ useRef: hooks.useRef, useEffect: hooks.useEffect }))
 import { type HazeOptions, useHaze } from '@/hooks/useHaze'
 import { MAX_CAMERA_HEIGHT_M } from '@/utils/naturalSky'
 
+const { _shadersGlobeFS: GLOBE_FS } = Cesium as unknown as { _shadersGlobeFS: string }
+
 const OPTIONS: HazeOptions = {
   sunElevation: 0,
   cloudCover: 0,
@@ -53,10 +55,22 @@ function fakeViewer() {
   const state = { destroyed: false }
   const stages: Cesium.PostProcessStage[] = []
   const counts = { added: 0 }
+  const tiles: { materialUniformMap: Record<string, () => unknown> | undefined } = { materialUniformMap: undefined }
   const scene = {
+    context: { uniformState: { sunDirectionWC: new Cesium.Cartesian3(0, -1, 0) } },
+    frameState: { frameNumber: 0 },
+    globe: {
+      enableLighting: true,
+      showWaterEffect: false,
+      _surfaceShaderSet: { baseFragmentShaderSource: { sources: [GLOBE_FS] } },
+      _surface: { _tileProvider: tiles },
+    },
     mode: Cesium.SceneMode.SCENE3D,
     logarithmicDepthBuffer: true,
-    camera: { positionCartographic: { height: 60 } },
+    camera: {
+      positionWC: Cesium.Cartesian3.fromDegrees(0, 0, 60),
+      positionCartographic: { height: 60 },
+    },
     fog: { renderable: true },
     preRender: new Cesium.Event(),
     postProcessStages: {
@@ -71,7 +85,7 @@ function fakeViewer() {
       },
     },
   }
-  return { counts, scene, stages, state, viewer: { isDestroyed: () => state.destroyed, scene } }
+  return { counts, scene, stages, state, tiles, viewer: { isDestroyed: () => state.destroyed, scene } }
 }
 
 type FakeViewer = ReturnType<typeof fakeViewer>
@@ -83,6 +97,7 @@ function render(viewer: object | null, change: Partial<HazeOptions> = {}): void 
 }
 
 function drawFrame({ scene }: FakeViewer): void {
+  scene.frameState.frameNumber++
   scene.preRender.raiseEvent()
 }
 
@@ -108,7 +123,7 @@ describe('useHaze', () => {
       "the camera is above our own sky's limit",
       false,
       {},
-      { camera: { positionCartographic: { height: MAX_CAMERA_HEIGHT_M + 1 } } },
+      { camera: { positionWC: new Cesium.Cartesian3(), positionCartographic: { height: MAX_CAMERA_HEIGHT_M + 1 } } },
     ],
   ])("is off while %s, and CesiumJS's fog is drawn: %s", (_reason, isFogDrawn, change, scene) => {
     const fake = fakeViewer()
@@ -187,5 +202,43 @@ describe('useHaze', () => {
 
   it('does nothing without a viewer', () => {
     expect(() => render(null)).not.toThrow()
+  })
+})
+
+describe('the mirror in the water', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('is switched on once and follows the inputs of a later render', () => {
+    const fake = fakeViewer()
+    render(fake.viewer)
+    drawFrame(fake)
+    const uniforms = fake.tiles.materialUniformMap
+    expect(fake.scene.globe.showWaterEffect).toBe(true)
+    expect(uniforms?.u_seaMirror()).toBe(1)
+
+    render(fake.viewer, { viewMode: 'topdown', cloudCover: 0.5 })
+    drawFrame(fake)
+    expect(fake.scene.globe.showWaterEffect).toBe(true)
+    expect(fake.tiles.materialUniformMap).toBe(uniforms)
+    expect(uniforms?.u_seaMirror()).toBe(0)
+  })
+
+  it("leaves CesiumJS's water off when its shader cannot be changed", () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const fake = fakeViewer()
+    fake.scene.globe._surfaceShaderSet.baseFragmentShaderSource.sources = ['void main() {}']
+    render(fake.viewer)
+    expect(error).toHaveBeenCalledTimes(1)
+    expect(fake.scene.globe.showWaterEffect).toBe(false)
+    expect(fake.tiles.materialUniformMap).toBeUndefined()
+  })
+
+  it('is switched off when it ends', () => {
+    const fake = fakeViewer()
+    render(fake.viewer)
+    hooks.unmount()
+    expect(fake.scene.globe.showWaterEffect).toBe(false)
   })
 })

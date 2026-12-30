@@ -389,6 +389,40 @@ export function writeSkyColours(sunDeg: number, result: SkyColours): void {
   result.stars = Cesium.Math.lerp(SKY_ROWS[lower - 1].stars, SKY_ROWS[lower].stars, share)
 }
 
+/**
+ * The sky's colour at a height on one side, worked out between the knots as the sky's shader does
+ *
+ * @param sky - From `writeSkyColours`
+ * @param side - The side toward the sun or the one away from it
+ * @param deg - Degrees above the horizon; below the lowest knot the colour stays that of the lowest
+ * @param result - Screen colour, 0 to 1, written in place
+ * @returns `result`
+ */
+export function skyColourAt(
+  { colours, slopes }: SkyColours,
+  side: 'toward' | 'away',
+  deg: number,
+  result: Cesium.Cartesian3,
+): Cesium.Cartesian3 {
+  const height = Math.log2(Math.max(deg, KNOT_DEG[0]) + HEIGHT_OFFSET_DEG)
+  let span = 0
+  while (span < SKY_KNOTS - 2 && height >= SKY_KNOT_HEIGHTS[span + 1]) span++
+  const width = SKY_KNOT_HEIGHTS[span + 1] - SKY_KNOT_HEIGHTS[span]
+  const t = Math.min(1, (height - SKY_KNOT_HEIGHTS[span]) / width)
+  const next = t * t * (3 - 2 * t)
+  const slopeHere = width * t * (1 - t) ** 2
+  const slopeNext = width * t * t * (t - 1)
+  const at = (side === 'toward' ? 0 : SKY_KNOTS) + span
+  for (const key of CHANNEL_KEYS) {
+    result[key] =
+      colours[at][key] * (1 - next) +
+      slopes[at][key] * slopeHere +
+      colours[at + 1][key] * next +
+      slopes[at + 1][key] * slopeNext
+  }
+  return result
+}
+
 /** The clouds' screen colours at one sun height, 0 to 1 */
 export interface CloudColours {
   /** The lit edge on the side toward the sun */

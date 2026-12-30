@@ -1038,7 +1038,6 @@ export function createFlatteningTerrainProvider(
         const heightRange = newMaxHeight - newMinHeight
         newBoundingSphere.radius += heightRange / 2
 
-        // Create new QuantizedMeshTerrainData with modified heights
         // Convert Uint16Array to number[] for Cesium's constructor
         const modifiedTerrainData = new Cesium.QuantizedMeshTerrainData({
           minimumHeight: newMinHeight,
@@ -1058,6 +1057,7 @@ export function createFlatteningTerrainProvider(
           northSkirtHeight: mesh._northSkirtHeight,
           childTileMask: terrainData.wasCreatedByUpsampling() ? 0 : 15,
           credits: mesh._credits,
+          waterMask: terrainData.waterMask as Uint8Array | undefined,
         })
 
         return modifiedTerrainData

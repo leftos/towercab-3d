@@ -1,5 +1,6 @@
 import type * as Cesium from 'cesium'
 import { useEffect, useRef } from 'react'
+import { useSeaMirror } from '@/hooks/useSeaMirror'
 import { canDrawHaze, createHazeStage, type HazeInputs, isHazeDrawn } from '@/utils/haze'
 
 /** Inputs of `useHaze` from the viewer component */
@@ -14,6 +15,8 @@ export interface HazeOptions extends HazeInputs {
  * It is light and not weather, so no weather setting switches it. In a scene that can draw it, CesiumJS keeps its fog
  * only to load less far terrain, unless METAR visibility tunes it; this hook alone writes `scene.fog.renderable`.
  *
+ * The mirror in the water follows the same inputs, so it is set up here too.
+ *
  * The stage is added once, as soon as there is a viewer: the aircraft outlines come a few frames later and the weather
  * stage keeps itself last, so both are drawn over the haze.
  *
@@ -23,6 +26,7 @@ export interface HazeOptions extends HazeInputs {
 export function useHaze(viewer: Cesium.Viewer | null, options: HazeOptions): void {
   const latest = useRef(options)
   latest.current = options
+  useSeaMirror(viewer, options)
 
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return

@@ -1,4 +1,4 @@
-import type * as Cesium from 'cesium'
+import * as Cesium from 'cesium'
 import { describe, expect, it } from 'vitest'
 import {
   type CloudColours,
@@ -8,6 +8,7 @@ import {
   SKY_KNOTS,
   SKY_ROWS,
   type SkyColours,
+  skyColourAt,
   writeCloudColours,
   writeSkyColours,
 } from '@/utils/naturalSkyColours'
@@ -121,6 +122,51 @@ describe('writeSkyColours', () => {
       expect(stars).toBeLessThanOrEqual(1)
     }
     expect(skyAt(-18).stars).toBe(1)
+  })
+})
+
+describe('skyColourAt', () => {
+  const SIDE_NAMES = ['toward', 'away'] as const
+  const at = (sunDeg: number, side: (typeof SIDE_NAMES)[number], deg: number) =>
+    skyColourAt(skyAt(sunDeg), side, deg, new Cesium.Cartesian3())
+
+  describe.each([0, -6])('with the sun at %s degrees', (sunDeg) => {
+    it.each(SIDE_NAMES)("gives the table's colours on the side %s", (side) => {
+      const row = SKY_ROWS.find((candidate) => candidate.sunDeg === sunDeg)
+      if (!row) throw new Error(`no row for a sun at ${sunDeg}`)
+      const [low, glow, middle, high] = row[side]
+      const between: Lab = [
+        (middle[0] + high[0]) / 2,
+        Math.max(0, (middle[1] + high[1]) / 2),
+        (middle[2] + high[2]) / 2,
+      ]
+      for (const [deg, expected] of [
+        [1, low],
+        [5, glow],
+        [15, middle],
+        [26, between],
+        [45, high],
+      ] as const) {
+        for (const [i, value] of toLab(at(sunDeg, side, deg)).entries()) {
+          expect(Math.abs(value - expected[i]), `${deg} degrees up, Lab ${i}`).toBeLessThan(0.5)
+        }
+      }
+    })
+
+    it.each(SIDE_NAMES)('lies between its neighbours at 7 degrees on the side %s', (side) => {
+      const [below, between, above] = [5, 7, 15].map((deg) => at(sunDeg, side, deg))
+      for (const key of ['x', 'y', 'z'] as const) {
+        expect(between[key]).toBeGreaterThanOrEqual(Math.min(below[key], above[key]))
+        expect(between[key]).toBeLessThanOrEqual(Math.max(below[key], above[key]))
+      }
+      expect(between).not.toEqual(below)
+    })
+  })
+
+  it('holds the lowest colour below it and the highest straight up', () => {
+    const { colours } = skyAt(0)
+    expect(at(0, 'toward', -3)).toEqual(at(0, 'toward', 1))
+    for (const key of ['x', 'y', 'z'] as const) expect(at(0, 'away', 90)[key]).toBeCloseTo(colours[ZENITH_KNOT][key], 9)
   })
 })
 

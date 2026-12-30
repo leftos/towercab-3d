@@ -1089,6 +1089,8 @@ Cloud cover in the weather report darkens all of these too, unless weather effec
 
 Clouds, METAR fog, rain, snow and wet ground follow the hour too; under cloud cover, clouds and fog get darker from dusk on, and by day cover does not change their light. With Globe Lighting off everything keeps its daylight look, and scenery lamps do not glow.
 
+**The sea:** With Globe Lighting on, water mirrors some of the sky when the sun is low, most toward the horizon and at full strength once the sun is 5 degrees up or lower, except in the top-down view; clouds make the reflection darker and greyer.
+
 **3D buildings at night:** With Globe Lighting on, the sun does not light 3D buildings while it is at or below the horizon, and its direct light fades in over about the first 3 degrees above it. After dusk the sky light on them turns a bluish grey, like the ground, and they reflect little of it. Lit windows still glow.
 
 How many windows are lit follows the airport's local time (the slider's hour while Fixed time is on). Terminals show long, evenly toned stretches of lit floor with dark stretches between them, about 60% lit at every hour and the lowest floor always lit; bridges and the skybridges mapped as bridges are about 85% lit, and offices light whole floors in one tone.

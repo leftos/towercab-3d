@@ -44,6 +44,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Change how clouds are lit (sun, shadow, night, flash, sunset colour) | `hooks/weather/cloudStage.glsl.ts` (`cloudLight`, `cellShade`, `flashLight`, `shadowColor`) → `utils/weatherLight.ts` → `utils/naturalSkyColours.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/weatherStage.ts` (`layerSunShade`) → `constants/weather.ts` → `hooks/weather/cloudStage.glsl.test.ts`, `utils/weatherLight.test.ts` | "Weather Data Flow" below; [measuring the cost](plans/canvases/tc3d-332-cloud-types/RECIPE.md) |
 | What the sky shows (colours, sun, moon, stars, and what hides them) | `hooks/useNaturalSky.ts` → `utils/naturalSky.ts` → `utils/naturalSky.glsl.ts` → `utils/naturalSkyColours.ts` → `utils/naturalStars.ts` and `utils/starCatalogue.ts` (stars) → `components/CesiumViewer/CesiumViewer.tsx` (the effect that hides the stars under an overcast) → `hooks/weather/cloudStage.glsl.ts` → `hooks/useNaturalSky.test.ts`, `utils/naturalSky.test.ts`, `utils/naturalSkyColours.test.ts` | "The Sky" below |
 | How far hills and buildings fade into the distance (haze, engine fog) | `hooks/useHaze.ts` → `utils/haze.ts` → `utils/hazeStage.glsl.ts` → `utils/naturalSkyColours.ts` → `hooks/useCesiumWeather.ts` → `utils/weatherStage.ts` (`sceneFogValues`) → `utils/haze.test.ts`, `hooks/useHaze.test.ts` | "The Haze" below |
+| Draw on water (the sea's colour, the terrain's water mask) | `hooks/useCesiumViewer.ts` → `terrain/FlatteningTerrainProvider.ts` → `hooks/useSeaMirror.ts` → `utils/seaMirror.ts` → `utils/seaMirror.glsl.ts` → `utils/naturalSkyColours.ts` → `hooks/useHaze.ts` → `utils/seaMirror.test.ts` | "The Sea" below |
 | METAR parsing and the values derived from it (precipitation, wind, cover, ceiling culling, drawn layer cap) | `utils/metarParser.ts` → `utils/metarDerived.ts` → `services/MetarService.ts` → `stores/weatherStore.ts` → `utils/weatherInterpolation.ts` → `utils/weatherVisibility.ts` → `utils/weatherStage.ts` → `components/UI/WeatherDebugPanel.tsx` → `utils/metarParser.test.ts`, `utils/metarDerived.test.ts`, `stores/weatherStore.test.ts` | "Weather Data Flow" below |
 | Which aircraft the weather hides (labels, Nearby Aircraft filter, insets) | `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `hooks/useDatablockWeather.ts` → `hooks/useCesiumLabels.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumWeatherStages.ts` → `tests/weatherVisibility.test.ts` | "Weather Data Flow" below |
 | How fast each view draws (frame caps, inset loop, frame timing, inset turns) | `components/CesiumViewer/CesiumViewer.tsx` (`targetFrameRate`, inset loop effect) → `utils/insetRenderLoop.ts` → `utils/insetTurns.ts` → `hooks/useInsetTurns.ts` → `hooks/useFrameListeners.ts` → `utils/performanceMonitor.ts` → `utils/frameStats.ts` → `hooks/useAgentHarness.ts` (`perf`, `insetTurns`) | [inset-architecture.md](inset-architecture.md), "Rendering" |
@@ -912,6 +913,7 @@ CesiumViewer Component Mount
     │
     ├─ 2a. useTerrainFlattening({ viewer, currentAirportIcao, runways, enabled, blendDistance })
     │      ├─ Wraps each terrain provider once, when it arrives (getFlatteningTerrainProvider), and levels the vertices inside the airport's polygons as tiles arrive
+    │      ├─ A levelled tile keeps its water mask ("The Sea")
     │      ├─ Builds the polygons again when the runways or the airport surface data arrive late
     │      ├─ Reloads the globe's tiles in place (reloadGlobeTiles) when the globe may hold tiles of another shape: the ground blinks out once and comes back; the disk cache is kept, and only the Clear Terrain Cache button empties it
     │      └─ Announces a changed ground by raising terrainProviderChanged with the same provider (announceGroundChange), so what stands on the ground samples it again
@@ -985,7 +987,8 @@ CesiumViewer Component Mount
     │      └─ Stage draws no fog (including with no log depth): applies fog density from METAR visibility, with the visual density scalar and screen space error adjusted (pure helper sceneFogValues in utils/weatherStage.ts)
     │
     ├─ 4c. useHaze(viewer, { sunElevation, cloudCover, airportElevationM, viewMode, isFogTuned }) (hooks/useHaze.ts)
-    │      └─ Adds the haze's post-process stage once, before the outlines and the weather stage, and alone writes scene.fog.renderable ("The Haze")
+    │      ├─ Adds the haze's post-process stage once, before the outlines and the weather stage, and alone writes scene.fog.renderable ("The Haze")
+    │      └─ Calls useSeaMirror with the same inputs, which changes the globe's water shader and switches globe.showWaterEffect on ("The Sea")
     │
     ├─ (then) useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView, cloudCover }) (rain, snow and droplets on the cab glass; insets draw no droplets; hidden in top-down)
     │      ├─ Instanced drops in boxes round the camera, one draw command each for rain and snow in Cesium's overlay pass, after every post-process stage (GLSL in hooks/weather/precipitation.glsl.ts; counts, sizes, ramps and wind in utils/precipitationDrops.ts)
@@ -1432,6 +1435,16 @@ The haze has the colour of the sky's lowest row (`SKY_ROWS`) in the direction of
 It is light and not weather, so it draws with weather effects or Cesium fog off too. It does not draw in the top-down view, above `MAX_CAMERA_HEIGHT_M`, before the sun's height is known or without a logarithmic depth buffer. `drawnFog` and the hiding of labels know the METAR fog alone, never the haze.
 
 CesiumJS keeps its fog to load less far terrain, but does not draw it (`scene.fog.renderable`), unless METAR visibility tunes it or the haze cannot draw in this viewer. That flag stays put when the view changes, since CesiumJS rebuilds every model's draw commands when it flips.
+
+### The Sea
+
+Water mirrors some of the evening sky. `useCesiumViewer` asks the world terrain for its water mask (Cesium ion sends it with every tile anyway, so it is no extra download) and makes the globe with `showWaterEffect` off. `useSeaMirror`, called from `useHaze` with the same inputs, replaces the body of CesiumJS's `computeWaterColor` in the globe's shader text, and only then switches `showWaterEffect` on, so CesiumJS's own blue water never shows.
+
+Water takes about a fifth to a third of its colour from the sky (`skyColourAt` in `utils/naturalSkyColours.ts`), more toward the horizon and none when seen from more than 45 degrees above. The mirror is at full strength with the sun 5 degrees up or lower and gone from 20 degrees up. Clouds dim the mirrored sky and turn it grey; Night Brightness does not change it. It is off with Globe Lighting off, in the top-down view, above `MAX_CAMERA_HEIGHT_M` and before the sun's height is known.
+
+Footgun: `FlatteningTerrainProvider` must keep the water mask on the tiles it levels. Without it, CesiumJS borrows the wrong piece of a coarser tile's mask and draws runways as water.
+
+On a CesiumJS update, check `utils/seaMirror.ts`, which also reaches private globe and frame fields. When the shader's `computeWaterColor` is not found exactly once, one `[seaMirror]` console error names the CesiumJS version and the sea draws as before.
 
 ### Reading the Frame's Depth
 

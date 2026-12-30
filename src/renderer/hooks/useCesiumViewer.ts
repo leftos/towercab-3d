@@ -207,7 +207,7 @@ export function useCesiumViewer(
     // Imagery is managed by useImageryProvider hook for runtime switching
     // Insets use reduced quality for performance
     const newViewer = new Cesium.Viewer(containerRef.current, {
-      terrain: Cesium.Terrain.fromWorldTerrain(),
+      terrain: Cesium.Terrain.fromWorldTerrain({ requestWaterMask: true }),
       baseLayer: false, // No default imagery - managed by useImageryProvider
       animation: false,
       baseLayerPicker: false,
@@ -237,6 +237,8 @@ export function useCesiumViewer(
 
     // Configure scene - use settings from store
     newViewer.scene.globe.enableLighting = enableLighting
+    // The mask would switch CesiumJS's own blue water on; useSeaMirror puts the mirrored sky in its place.
+    newViewer.scene.globe.showWaterEffect = false
     newViewer.scene.fog.enabled = true
     newViewer.scene.globe.depthTestAgainstTerrain = true
 
