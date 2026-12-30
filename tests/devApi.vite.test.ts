@@ -67,6 +67,7 @@ async function startVite(
             ionToken: null,
             modsRoot: null,
             sceneryRoot: null,
+            msfsRoot: null,
             bundledTowerPositionsDir: join(dir, 'none'),
             airportSurfacesFile: join(dir, 'none.gz'),
             aerodromesFile: join(dir, 'none.gz'),

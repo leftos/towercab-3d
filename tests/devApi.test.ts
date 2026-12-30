@@ -136,6 +136,7 @@ function options(overrides: Partial<DevApiOptions> = {}): DevApiOptions {
     ionToken: null,
     modsRoot: fixture.modsRoot,
     sceneryRoot: fixture.sceneryRoot,
+    msfsRoot: null,
     bundledTowerPositionsDir: fixture.bundledTowerPositionsDir,
     airportSurfacesFile: fixture.airportSurfacesFile,
     aerodromesFile: fixture.aerodromesFile,

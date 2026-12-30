@@ -4,6 +4,8 @@
 
 Every movement is a preset command in the scenario, so nothing is typed while recording. A replay is untracked; the two in use lie in `X:/dev/towercab-3d.wt/_kept/showcase/replays/`.
 
+The converted FSLTL models these two replays need lie in `X:/dev/towercab-3d.wt/_kept/showcase/fsltl/`, written by `scripts/dev/film/exportModels.ts`. FSLTL has no 737 MAX, E75L, 757-200 or A350-1000: those aircraft are drawn as the closest type of the same airline, which three models named with `--also` are there for.
+
 ## Record a replay
 
 1. Build the server and the client in Release through the gate: `dotnet build -c Release src/Yaat.Server` in `yaat-server`, `dotnet build -c Release src/Yaat.Client` in `yaat`.

@@ -55,7 +55,13 @@ The dev API reads the desktop dev build's settings file (`%APPDATA%\com.towercab
 
 `TC3D_SETTINGS_FILE`, `TC3D_MODS_DIR` and `TC3D_SCENERY_DIR` replace the three defaults. A settings file inside `server.fs.allow` or the project root makes the server refuse to start, since `/@fs/` would serve it.
 
-On a machine without that file (the Windows gate builder) the token comes from `TC3D_ION_TOKEN`, which wins over the file's. A run that needs it goes through `pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout <n> --slot heavy -- <command>`: it reads the token on this PC and forwards it by a bare `--env TC3D_ION_TOKEN`, printing it nowhere. Never write `TC3D_ION_TOKEN=<value>`, and never store the token in a file the run can reach.
+Airline liveries need `TC3D_MSFS_DIR`, a folder of converted FSLTL models with a `manifest.json`; without it every aircraft is drawn with a built-in model. `scripts/dev/film/exportModels.ts` fills one from the desktop development build's conversion cache on this PC, with the models a replay's airlines and types need:
+
+`pnpm exec node scripts/dev/film/exportModels.ts --replay <replay.json> [--also <modelName>] --out <folder>`
+
+For a run on the builder, put the folder under `.tmp/routed/`, name it with the gate's `--env TC3D_MSFS_DIR=<folder>`, and delete it after the run: it is large, and the models are never committed.
+
+On a machine without the settings file (the Windows gate builder) the token comes from `TC3D_ION_TOKEN`, which wins over the file's. A run that needs it goes through `pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout <n> --slot heavy -- <command>`: it reads the token on this PC and forwards it by a bare `--env TC3D_ION_TOKEN`, printing it nowhere. Never write `TC3D_ION_TOKEN=<value>`, and never store the token in a file the run can reach.
 
 `/api/dev-health` answers only `{ settings: found|missing|unreadable, ionToken: boolean, modsRoot: found|missing, sceneryRoot: found|missing }`, and the start-up log prints `mods root: found|missing; scenery root: found|missing`, never the paths.
 

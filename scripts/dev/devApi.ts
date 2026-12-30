@@ -19,6 +19,7 @@ import {
   realFolder,
   towerPositionOverrides,
 } from './mods'
+import { createMsfsAnswers } from './msfsModels'
 import { resolveUnderRoot } from './safePath'
 import { devSettingsFile, ION_PLACEHOLDER, loadSettings, type StoredSettings } from './settingsView'
 import { fetchCapped, metarTarget } from './upstream'
@@ -47,6 +48,8 @@ export interface DevApiOptions {
   modsRoot: string | null
   /** The official scenery folder (the serving tree's scenery/), or null for none. */
   sceneryRoot: string | null
+  /** The folder of converted MSFS models and their manifest, or null for none. */
+  msfsRoot: string | null
   /** The bundled `tower-positions` folder (src-tauri/resources/tower-positions). */
   bundledTowerPositionsDir: string
   /** The bundled `airport-surfaces.json.gz`. */
@@ -67,6 +70,7 @@ LOOPBACK.addAddress('::1', 'ipv6')
 
 const ION_SERVER = 'https://api.cesium.com'
 const ION_ENDPOINT_ROUTE = /^\/api\/ion\/v1\/assets\/(\d+)\/endpoint$/
+const MSFS_ROUTE = '/api/msfs/'
 const MOD_FILE_ROUTES: [prefix: string, subfolder: string][] = [
   ['/api/mods/file/', ''],
   ['/api/mods/aircraft/', 'aircraft'],
@@ -185,6 +189,13 @@ function streamFile(res: ServerResponse, path: string, contentType: string, logg
  */
 export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
   const { logger } = options
+  const msfsAnswer = createMsfsAnswers(options.msfsRoot, (message) => logger.warn(message))
+
+  function serveMsfs(res: ServerResponse, rest: string): void {
+    const answer = msfsAnswer(rest)
+    if (answer.kind === 'file') streamFile(res, answer.path, MOD_FILE_TYPES['.glb'], logger, false)
+    else sendJson(res, answer.status, answer.body)
+  }
 
   /**
    * The settings as this server sees them: the file read fresh, with `options.ionToken` standing in
@@ -361,6 +372,7 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
     for (const [prefix, subfolder] of MOD_FILE_ROUTES) {
       if (path.startsWith(prefix)) return serveModFile(res, subfolder, path.slice(prefix.length))
     }
+    if (path.startsWith(MSFS_ROUTE)) return serveMsfs(res, path.slice(MSFS_ROUTE.length))
     const ionEndpoint = ION_ENDPOINT_ROUTE.exec(path)
     if (ionEndpoint) {
       if (!isSameOriginCall(req)) return sendJson(res, 403, { error: 'Only the page itself may call Cesium ion' })
@@ -486,15 +498,18 @@ export function refuseApiWebSocket(req: IncomingMessage, socket: Duplex): void {
  * The dev API's options from the environment: `TC3D_SETTINGS_FILE`, `TC3D_MODS_DIR` and
  * `TC3D_SCENERY_DIR` when set, else the desktop dev build's settings file and mods folder and the
  * serving tree's `scenery/`; `TC3D_ION_TOKEN` (trimmed; empty or unset as null) as the ion token;
- * and the bundled resources in `repoRoot`.
+ * `TC3D_MSFS_DIR` (trimmed; empty or unset as null) as the folder of converted models; and the bundled
+ * resources in `repoRoot`.
  */
 export function devApiOptionsFromEnv(repoRoot: string, logger: DevApiLogger): DevApiOptions {
   const trimmedIonToken = (process.env.TC3D_ION_TOKEN ?? '').trim()
+  const trimmedMsfsDir = (process.env.TC3D_MSFS_DIR ?? '').trim()
   return {
     settingsFile: devSettingsFile(process.env, process.platform),
     ionToken: trimmedIonToken === '' ? null : trimmedIonToken,
     modsRoot: devModsRoot(process.env, repoRoot),
     sceneryRoot: devSceneryRoot(process.env, repoRoot),
+    msfsRoot: trimmedMsfsDir === '' ? null : trimmedMsfsDir,
     bundledTowerPositionsDir: join(repoRoot, 'src-tauri', 'resources', 'tower-positions'),
     airportSurfacesFile: join(repoRoot, 'src-tauri', 'resources', 'airport-surfaces.json.gz'),
     aerodromesFile: join(repoRoot, 'src-tauri', 'resources', 'aerodromes.json.gz'),
