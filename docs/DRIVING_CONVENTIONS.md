@@ -466,6 +466,8 @@ The page thread's time a frame shows a gain that the 60 fps limit hides. It come
 
 A timing run may also hold the Windows gate builder alone: `tools/gate.ps1 run --log <log> --slot critical --alone --os windows --reason "<why>" --timeout <at most 600> -- pnpm exec node .tmp/routed/<name>/<script>`. In a shared slot there the same view read twice as slow.
 
+The app's own graphics-time reading (`shoot.ts --cost`, `window.__tc3d.perf()`) is too high on a card with little to do, since it also counts time spent waiting for the page: one view read 4.98 ms where the true figure was 3.3 ms. Queue about 10 ms of dummy drawing before each frame, outside the query, and compare only readings taken that way.
+
 Record the processor load of other programs with every reading: in a scene of 20 ms a frame, each percent of it added about 0.3 ms. Let the two builds alternate within one run, and take the spread between two readings of the same build as the noise.
 
 Two traps for a script that wraps the app: `scene.render` is already replaced on the instance (`utils/cesiumDebugPatch.ts`), so do not skip a scene that has its own; and a count of shown `Cesium.Model`s includes scenery and cab, so count aircraft among the pooled ones (`skipUpdateWhileHidden`).
