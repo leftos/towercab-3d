@@ -8,7 +8,7 @@ Read on 2026-12-29. "Page says" is quoted from the source; "Conclusion" is my re
 | --- | --- |
 | 1. Bing imagery through Cesium ion | **Not stated** for online video. Cesium allows it; no Microsoft page read gives permission. Do not publish without a written yes. |
 | 2. Cesium World Terrain, Cesium OSM Buildings, OpenStreetMap | **Allowed with credit** |
-| 3. FSLTL models and liveries | Video: **not stated**. Use outside FSLTL and conversion: **not allowed** without permission per model. Leave them out. |
+| 3. FSLTL models and liveries | Video: **not stated**. Use outside FSLTL and conversion: **not allowed** without permission per model. The owner has the FSLTL team's OK ("Decided" below), so they are shown, with credit. |
 | 4. Music | **Allowed with credit** (or without, by track): five sources below |
 | 5. Other imagery the app offers | Google only: **allowed with credit up to 30 seconds**, so **not allowed** for a 90-second video |
 
@@ -73,7 +73,7 @@ Read on 2026-12-29. "Page says" is quoted from the source; "Conclusion" is my re
 - **Conclusion.** Record the main view with the credit strip visible and never crop it off, add an end card with the full list, and repeat it in the description. The guidelines make no split between commercial and non-commercial video.
 - **Account.** Section 2.2 of the ion terms ties use to the plan. The [pricing page](https://cesium.com/platform/cesium-ion/pricing/) labels the free Community plan "Evaluation Only" and "Best for personal projects, education, and evaluating the platform." Check which plan records the video.
 
-## 3. FSLTL models and liveries: leave them out
+## 3. FSLTL models and liveries: only with the team's OK
 
 - **Source:** the COPYRIGHT entry of the FAQ on [fslivetrafficliveries.com](https://www.fslivetrafficliveries.com/) (undated, © 2026).
 
@@ -131,7 +131,7 @@ Imagery: [exact copyright line shown on screen, and any wording the permission a
 Aircraft models: FSLTL (FS Live Traffic Liveries) - https://www.fslivetrafficliveries.com
 Aircraft models: Flightradar24/fr24-3d-models, from FlightGear and FGMEMBERS (GPL-2.0) - https://github.com/Flightradar24/fr24-3d-models
 Tower cab interiors at KOAK, KSJC, KMRY, KSMF, KLAX and KSFO: DN, used with permission [keep only if shown]
-Music: [Track Title] by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+Music: 'Resolutions' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
 ```
 
 On screen as well: the Cesium ion logo and "© OpenStreetMap contributors" in the recorded strip, and an end card with the terrain, building and imagery lines.
@@ -141,8 +141,7 @@ On screen as well: the Cesium ion logo and "© OpenStreetMap contributors" in th
 By the owner, on 2026-12-29, with these findings in hand:
 
 - **Imagery:** the video shows Bing imagery, credited as section 1 says. No written permission is asked for.
-- **Aircraft:** the owner has the FSLTL team's OK, so the app's conversion feature stays and the video shows FSLTL aircraft with credit. Section 3's "leave them out" does not hold.
-
+- **Aircraft:** the owner has the FSLTL team's OK, so the app's conversion feature stays and the video shows FSLTL aircraft with credit.
 By the orchestrator, open to the owner:
 
-- **Music:** a Scott Buckley track with the credit in the description. The YouTube Audio Library is the fallback, if the video will live only on YouTube.
+- **Music:** a Scott Buckley track with the credit in the description, "Resolutions" by the owner's choice.

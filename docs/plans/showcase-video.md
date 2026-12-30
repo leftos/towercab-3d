@@ -208,7 +208,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 
 **Builds**
 
-- **A test build of the release's own commit.** The hook that sets camera, time and weather is not in the build people download. So the same code is run as a development build ("Decided", below). Shot 13 is filmed in the installed release.
+- **A test build of the release's own commit.** The hook that sets camera, time and weather is not in the build people download. So the same code is built as the release is, with that hook left in by an optional flag ("Decided", below).
 - Official scenery downloaded for KSFO, KLAX, KOAK, KSJC, KMRY, KSMF, KDEN and KRNO, in the released versions. The cabs of KSFO, KLAX and KSMF must be finished. If one is not, its shot falls back to KOAK's cab.
 
 **Saved replays**
@@ -247,11 +247,12 @@ By the owner:
 
 - **The set of test pictures is approved** for filming.
 - **The list stands as written.** Where a view looks poor in its test pictures, the fallback named with the shot is used: shot 8 stands at San Francisco for Seattle, shot 12 at Los Angeles for San Jose.
-- **It is filmed from a development build of the release's exact code,** since the installed app has no way to set camera path, time and weather. Only shot 13 is filmed in the installed app.
-- **The music is calm and builds slowly,** which suits the long camera moves and the night time lapse.
+- **It is filmed from an optimized build of the release's exact code,** with the dev tools built in by an optional flag, since the installed app has no way to set camera path, time and weather. Filming starts once the code is locked and does not wait for the release.
+- **The music is "Resolutions" by Scott Buckley** (free with credit, CC BY 4.0): calm, building slowly into the sunset shot. The cut runs 90 s from 0:11.4 of the track; the file and its sources lie in `X:/dev/towercab-3d.wt/_kept/showcase/music/`.
 - **FSLTL aircraft are shown, with credit in the description.** The owner has the FSLTL team's OK, which their public terms ask for.
 - **The map imagery is Bing,** as the app starts with, so that viewers see what they get. The owner decided this knowing that no Microsoft page read allows or forbids it ([showcase-video-terms.md](showcase-video-terms.md)).
 
 By the orchestrator, open to the owner:
 
-- **The music is a track by Scott Buckley** (free with credit, CC BY 4.0), whose licence travels with the file; the owner hears the choice before the edit.
+- **Shot 13 is filmed in the same build as the others,** not in the installed app.
+- **Airlines whose type FSLTL lacks are drawn as the closest type of the same airline** (a United 737-800 for a 737 MAX 8). The owner sees them in the first renders.
