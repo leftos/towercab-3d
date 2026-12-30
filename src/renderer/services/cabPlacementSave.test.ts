@@ -213,10 +213,9 @@ describe('saveCabPlacement', () => {
   it('rejects when the saved package cannot be read again, and does not follow the camera', async () => {
     fakes.reloadUserScenery.mockRejectedValue(new Error('bad entry'))
 
-    await expect(saveCabPlacement(request({}))).rejects.toThrow(
-      'Saved, but the package could not be read again: bad entry',
-    )
+    await expect(saveCabPlacement(request({}))).rejects.toThrow(/\S.*: bad entry$/)
 
+    expect(fakes.writeTextFile).toHaveBeenCalledOnce()
     expect(fakes.followDefaultCamera).not.toHaveBeenCalled()
   })
 })

@@ -35,7 +35,7 @@ function YourModsPage({ result, switches, onPosition }: YourModsPageProps) {
           <SceneryModItem key={scenery.id} scenery={scenery} switches={switches} onPosition={onPosition} />
         ))}
       </ModSection>
-      <ModSection title="Aircraft Models" emptyText="No aircraft mods installed" defaultExpanded={false}>
+      <ModSection title="Aircraft models" emptyText="No aircraft mods installed" defaultExpanded={false}>
         {result.aircraft.map((aircraft) => (
           <AircraftModItem key={aircraft.id} aircraft={aircraft} switches={switches} />
         ))}
@@ -45,9 +45,9 @@ function YourModsPage({ result, switches, onPosition }: YourModsPageProps) {
       <TowerPositionsSection positions={result.towerPositions} />
       {switches.hasPending && (
         <div className="pending-changes-bar" role="status">
-          <span className="pending-notice">Changes require app restart to take effect</span>
+          <span className="pending-notice">Save, then restart the app to use the changes</span>
           <button type="button" className="control-button primary" onClick={switches.save}>
-            Save Changes
+            Save changes
           </button>
         </div>
       )}
@@ -75,13 +75,13 @@ function VmrSection() {
   const { vmrFiles, defaultRules, airlineRules } = customVMRService.getStats()
 
   return (
-    <CollapsibleSection title={`VMR Files (${vmrFiles})`}>
+    <CollapsibleSection title={`VMR files (${vmrFiles})`}>
       {vmrFiles === 0 ? (
         <p className="mods-hint">No VMR files installed</p>
       ) : (
         <div className="mod-item">
           <div className="mod-details">
-            {defaultRules} default rules, {airlineRules} airline rules
+            Default rules: {defaultRules}. Airline rules: {airlineRules}.
           </div>
           <div className="mod-details">
             {customVMRService.getLoadedFiles().map((file) => (
@@ -101,12 +101,12 @@ function TowerPositionsSection({ positions }: { positions: ModLoadingResult['tow
   const shown = custom.slice(0, CUSTOM_POSITIONS_SHOWN).join(', ')
 
   return (
-    <CollapsibleSection title={`Tower Positions (${builtin})`}>
+    <CollapsibleSection title={`Tower positions (${builtin})`}>
       <div className="mod-item">
-        <div className="mod-details">Built-in: {builtin} airports</div>
+        <div className="mod-details">All airports: {builtin}</div>
         {custom.length > 0 && (
           <div className="mod-details">
-            Custom: {custom.length} airports ({shown}
+            Your own: {custom.length} ({shown}
             {custom.length > CUSTOM_POSITIONS_SHOWN ? '...' : ''})
           </div>
         )}

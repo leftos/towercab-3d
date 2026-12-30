@@ -74,14 +74,20 @@ function CompassRose() {
   )
 }
 
+/** What the settings failure card says: in a remote browser, of a damaged file, and of any other failure */
+export const SETTINGS_FAILURE_TEXT = {
+  remote:
+    'The host PC, which runs TowerCab 3D, could not be reached, or could not read its settings. Trying again usually works.',
+  damaged:
+    'Trying again will not help unless the file is repaired. ' +
+    'Starting over resets your settings, the Cesium Ion token included. ' +
+    'Saved views stay, and the damaged file is kept as a copy.',
+  unavailable: 'Another program may be using the settings file. Trying again usually works.',
+}
+
 function settingsFailureText(remote: boolean, damaged: boolean): string {
-  if (remote) {
-    return 'The computer running TowerCab 3D could not be reached, or could not read its settings. Trying again usually works.'
-  }
-  if (damaged) {
-    return 'Trying again will not help unless the file is repaired. Starting over resets your settings, map key included. Saved views stay, and the damaged file is kept as a copy.'
-  }
-  return 'Another program may be using the settings file. Trying again usually works.'
+  if (remote) return SETTINGS_FAILURE_TEXT.remote
+  return damaged ? SETTINGS_FAILURE_TEXT.damaged : SETTINGS_FAILURE_TEXT.unavailable
 }
 
 export function SettingsFailureCard({ kind, remote, busy, startOverFailed, onRetry, onStartOver }: SettingsFailure) {
@@ -107,7 +113,7 @@ export function SettingsFailureCard({ kind, remote, busy, startOverFailed, onRet
           aria-disabled={busy}
           onClick={press(onRetry)}
         >
-          Retry
+          Try again
         </button>
         {damaged && (
           <button
@@ -173,7 +179,7 @@ function LoadingScreen({ progress, steps, settingsFailure }: LoadingScreenProps)
             </div>
 
             <p className="loading-status">{progress.status}</p>
-            {isStalled && <p className="loading-stalled-hint">This is taking longer than usual…</p>}
+            {isStalled && <p className="loading-stalled-hint">This is taking longer than usual...</p>}
           </>
         )}
       </div>

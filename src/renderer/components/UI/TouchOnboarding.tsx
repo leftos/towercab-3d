@@ -95,7 +95,7 @@ function TouchOnboarding() {
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: modal overlay backdrop
     <div ref={overlayRef} className="touch-onboarding-overlay" role="presentation" onClick={handleBackdropClick}>
-      <div className="touch-onboarding-modal" role="dialog" aria-label="Touch gesture onboarding">
+      <div className="touch-onboarding-modal" role="dialog" aria-label="Touch controls">
         <div className="touch-onboarding-illustration">
           {step === 'pinch' && <PinchIllustration />}
           {step === 'twist' && <TwistIllustration />}
@@ -110,11 +110,13 @@ function TouchOnboarding() {
 
         <p className="touch-onboarding-caption">
           {step === 'pinch' &&
-            'Pinch with two fingers to zoom. The exact effect depends on your view mode — follow zoom in tower follow, distance in orbit, FOV in free camera.'}
+            'A pinch changes the field of view (FOV) in the 3D view, the height in the top-down view, ' +
+              'the distance in orbit, and the follow zoom while you follow an aircraft from the tower.'}
           {step === 'twist' &&
-            'Twist two fingers to rotate the view. One-finger drag rotates in tower view and pans in top-down view.'}
+            'Use two fingers. Dragging with one finger turns the 3D view and pans the top-down view.'}
           {step === 'controls' &&
-            'The joystick walks you forward, back, and side-to-side. Tap the command button for ".NN" bookmark commands. Tap the airport name at the top to switch.'}
+            'The joystick moves you forward, back and sideways. The command button takes ".NN" bookmark commands. ' +
+              'Tap the airport name at the top to switch airports.'}
         </p>
 
         <div className="touch-onboarding-dots" aria-hidden="true">

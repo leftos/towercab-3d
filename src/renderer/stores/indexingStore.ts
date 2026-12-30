@@ -45,7 +45,7 @@ export const useIndexingStore = create<IndexingState>()((set) => ({
     set({
       isIndexing: true,
       progress: 0,
-      status: `Indexing ${source.toUpperCase()} models...`,
+      status: `Reading ${source.toUpperCase()} models...`,
       source,
     })
   },

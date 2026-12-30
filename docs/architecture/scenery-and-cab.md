@@ -1,6 +1,6 @@
 # Scenery and the tower cab
 
-Scenery packages: finding and reading them, the official scenery store and its offers, drawing an airport's models and hiding the buildings they replace, and the tower cab with its wizard. The camera that stands in the cab is in [camera-and-viewports.md](camera-and-viewports.md), and the cab's light in [sky-and-light.md](sky-and-light.md). Back to the [index](../architecture.md).
+Scenery mods: finding and reading them, the official scenery store and its offers, drawing an airport's models and hiding the buildings they replace, and the tower cab with its wizard. The camera that stands in the cab is in [camera-and-viewports.md](camera-and-viewports.md), and the cab's light in [sky-and-light.md](sky-and-light.md). Back to the [index](../architecture.md).
 
 ## Tasks
 
@@ -11,7 +11,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | The tower cab | `utils/sceneryManifest.ts` (role `cab`) → `services/ModService.ts` (`getScenery`, `combineWithCab`, `usedCab`, `hasDefaultCameraInCab`) → `hooks/useAirportScenery.ts` → `hooks/useCabInUse.ts` (whether "Back to Cab" is offered) → `stores/viewportStore.ts` (`goToCab`) → `hooks/useSceneryModels.ts` → `utils/cabView.ts` (`isInsideCab`, `cabParts`) → `utils/groundedModel.ts` (`addGroundedModel`) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `utils/modelOrientation.ts` (`towerModelMatrix`) → `utils/sceneryLight.ts` (`applyCabLight`) → `utils/naturalLight.ts` (`cabShare`) | "Step 4c" below |
 | Move a cab in the app (Reposition) | `components/UI/mods/ModItems.tsx` → `hooks/useTowerPositioningStart.ts` → `stores/towerPositioningStore.ts` → `hooks/useCameraInput.ts` → `hooks/cabWizardPlacement.ts` with `hooks/useSceneryModels.ts` → `components/UI/TowerPositioningOverlay.tsx` → `services/cabPlacementSave.ts` | "Step 4c" below; [MODDING.md](../../MODDING.md#repositioning-a-tower-cab-in-app) |
 | Scenery mods (manifest, discovery, registry, default camera, Mods and Scenery screen) | `utils/sceneryManifest.ts` → `types/mod.ts` → `services/ModService.ts` (`getScenery`, `getDefaultCamera`, `subscribe`, `reloadOfficialScenery`) → `services/sceneryChanges.ts` → `stores/airportStore.ts` (`selectAirport`, `followDefaultCamera`) → `hooks/useAirportScenery.ts` → `src-tauri/src/mods.rs` with `scripts/dev/mods.ts` → `components/UI/ModsModal.tsx` → `components/UI/mods/` → `utils/modsScreen.ts`; the modder's checker: `src-tauri/resources/check_scenery.py` → `scripts/scenery/test_check_scenery.py`, with `tests/fixtures/scenery-manifest-cases.json`, read by its tests and by `tests/sceneryManifest.test.ts` | [MODDING.md](../../MODDING.md) |
-| Name a mod that does not load under Errors | `services/ModService.ts` (`loadDiscoveredMod`, `modError`) → `utils/modsScreen.ts` (`modErrorEntries`) → `components/UI/mods/ModErrorsPage.tsx`; the mod's kind is read by `src-tauri/src/mods.rs`, `scripts/dev/mods.ts` and `src-tauri/resources/check_scenery.py` | [MODDING.md](../../MODDING.md#turn-an-old-tower-mod-into-a-scenery-package) |
+| Name a mod that does not load under Errors | `services/ModService.ts` (`loadDiscoveredMod`, `modError`) → `utils/modsScreen.ts` (`modErrorEntries`) → `components/UI/mods/ModErrorsPage.tsx`; the mod's kind is read by `src-tauri/src/mods.rs`, `scripts/dev/mods.ts` and `src-tauri/resources/check_scenery.py` | [MODDING.md](../../MODDING.md#turn-an-old-tower-mod-into-a-scenery-mod) |
 | Follow or command an official scenery change | `src-tauri/src/scenery/commands.rs` → `src-tauri/src/lib.rs` → `src-tauri/src/server/presence.rs` (`relay_changes`) → `hooks/usePresenceWebSocket.ts` → `services/sceneryChanges.ts` → `services/ModService.ts` (`reloadOfficialScenery`, `staleOfficialScenery`) → `stores/airportStore.ts` (`followDefaultCamera`) → `stores/viewportStore.ts` (`turnMainViewIfUnmoved`, `clearEyeOffsets`) → `hooks/useCesiumCamera.ts` (`takeOff`, `land`) → `services/SettingsSharedWorkerService.ts` → `hooks/useInsetStoreSync.ts` → `tests/viewportStore.defaultCamera.test.ts` | "Step 4c" below |
 | Drawing scenery models, what 3D buildings draws, hiding the buildings they replace, their day and night light, scenery in insets | `utils/buildings3D.ts` → `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `utils/sceneryHiding.ts` → `utils/buildingStyle.ts` (`setHiddenBuildings`) → `utils/sceneryLight.ts` → `utils/cabView.ts` → `services/ModService.ts` (`getInsetScenery`, `reportSceneryModelError`) → `hooks/useInsetStoreSync.ts` → `stores/insetSceneryStore.ts` → `tests/sceneryOnDemand.test.ts` | "Step 4c" below; [inset-architecture.md](../inset-architecture.md) |
 | Animate or gate part of a scenery model | `utils/sceneryLight.ts` → `hooks/useSceneryModels.ts` → `hooks/useLampFlash.ts` → `utils/lampFlash.ts` → `utils/groundedModel.ts` → `tests/useSceneryModels.test.ts` | "Step 4c" below |
@@ -106,7 +106,7 @@ The [index](../architecture.md) lists every store with its area.
 
 ```
 towerPositioningStore (the positioning wizard, not persisted)
-├─ step, the package and cab it is on, the cab's offsets and rotation, the camera to save, the ground under the cab, isSaving
+├─ step, the mod and cab it is on, the cab's offsets and rotation, the camera to save, the ground under the cab, isSaving
 └─ Used by:
      ├─ useCameraInput (wizard keys)
      ├─ TowerPositioningOverlay (panel and save)
@@ -141,12 +141,12 @@ useSceneryModels(viewer, { scenery, buildings, ... }), returning a getter for th
 
   It reports the terrain under the cab to the store, samples it again on leaving Step 1 and on closing, and puts a cancelled cab back on its old ground
 
-- A save (services/cabPlacementSave.ts) writes the manifest through utils/cabPlacementEdit.ts, or a copy under temp-manifests in the app data folder when the package's folder cannot be written
+- A save (services/cabPlacementSave.ts) writes the manifest through utils/cabPlacementEdit.ts, or a copy under temp-manifests in the app data folder when the mod's folder cannot be written
 
-  After a save into the package, modService.reloadUserScenery reads it again and airportStore.followDefaultCamera takes its camera without turning the view
+  After a save into the mod, modService.reloadUserScenery reads it again and airportStore.followDefaultCamera takes its camera without turning the view
 
 - cabParts (utils/cabView.ts) also picks the tower's glass: the preRender listener shows its cab_glass_clear node while the cab is drawn from outside, else its cab_glass node, and neither while the camera is inside, so the sun comes in through the windows, with no reload; an inset passes the setting as off
-- getScenery adds the cab of a user package holding only a cab to the user's other scenery without one, else to the official; getInsetScenery leaves every cab out
+- getScenery adds the cab of a user's scenery mod holding only a cab to the user's other scenery without one, else to the official; getInsetScenery leaves every cab out
 - Scenery is loaded on demand. At start the app reads one manifest per installed airport and no model. Only the shown airport's models are requested, and a switch destroys them, one still loading when it lands
 
   So the number of airports must change neither the start by more than its manifests nor the memory in use. Code that keeps a reference to a scenery model past its airport breaks this rule

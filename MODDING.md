@@ -120,7 +120,7 @@ Share the repository URL with others so they can clone it!
 - The `manifest.json` file determines the mod type (in priority order):
   1. Explicit `"type": "aircraft"` or `"type": "scenery"` field (recommended; required for scenery)
   2. Presence of `aircraftTypes` field → aircraft mod
-  3. `"type": "tower"`, or an `airports` field without a `type` → an old tower mod, which is only named under **Errors** (see [Turn an Old Tower Mod Into a Scenery Package](#turn-an-old-tower-mod-into-a-scenery-package))
+  3. `"type": "tower"`, or an `airports` field without a `type` → an old tower mod, which is only named under **Errors** (see [Turn an Old Tower Mod Into a Scenery Mod](#turn-an-old-tower-mod-into-a-scenery-mod))
 - A manifest the app cannot parse, or that has no type it knows, is left out without a line under **Errors**. The [scenery checker](#8-check-the-mod) reports it for a folder you name, or for any in `mods` when you name none
 - Restart TowerCab 3D after cloning new repos or updating mods
 
@@ -189,7 +189,7 @@ A wheel-spin clip must be exactly one revolution about a single axis, or it is n
 
 ## Scenery Mods
 
-A scenery mod, also called a scenery package, describes the models of one airport: a tower cab, the outside of buildings, or both. TowerCab 3D draws the models, hides the OSM (OpenStreetMap) buildings they replace or remove, and uses the camera position. The mod is listed on the **Mods and Scenery** screen, under **Your mods**.
+A scenery mod describes the models of one airport: a tower cab, the outside of buildings, or both. TowerCab 3D draws the models, hides the OSM (OpenStreetMap) buildings they replace or remove, and uses the camera position. The mod is listed on the **Mods and Scenery** screen, under **Your mods**.
 
 ### Manifest Format
 
@@ -242,7 +242,7 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 
 #### A tower cab alone
 
-A package whose only model has the role `"cab"`, the room the controller looks out from. The airport code and coordinates here are invented:
+A scenery mod whose only model has the role `"cab"`, the room the controller looks out from. The airport code and coordinates here are invented:
 
 ```json
 {
@@ -294,11 +294,11 @@ The outside of buildings and no `"cab"`, as in `scenery/KRNO/manifest.json`, cut
 }
 ```
 
-At an airport with official scenery, a package of your own like this replaces the official one whole: nothing the official one holds is drawn, its cab and camera included.
+At an airport with official scenery, a scenery mod of your own like this replaces the official one whole: nothing the official one holds is drawn, its cab and camera included.
 
 #### A tower cab and exteriors
 
-Both in one package, as in `scenery/KOAK/manifest.json`, cut here to the tower and the cab:
+Both in one mod, as in `scenery/KOAK/manifest.json`, cut here to the tower and the cab:
 
 ```json
 {
@@ -326,7 +326,7 @@ Both in one package, as in `scenery/KOAK/manifest.json`, cut here to the tower a
 }
 ```
 
-At an airport with official scenery, a package of your own like this replaces the official one whole.
+At an airport with official scenery, a scenery mod of your own like this replaces the official one whole.
 
 ### How Scenery Draws
 
@@ -541,9 +541,9 @@ blender --background --factory-startup --python {script} -- {folder}
 
 Restart TowerCab 3D, open **Mods and Scenery** > **Your mods** and find your mod under **Scenery**. Look at the **Errors** page, then go to the airport and look at your models by day and by night, from the cab and from outside.
 
-### Turn an Old Tower Mod Into a Scenery Package
+### Turn an Old Tower Mod Into a Scenery Mod
 
-The app does not draw tower mods: a mod with `"type": "tower"`, or with `airports` and no `type`, is one entry on the **Errors** page, whether it is switched on or off. To bring its model back, rewrite it as a scenery package that holds only a tower cab.
+The app does not draw tower mods: a mod with `"type": "tower"`, or with `airports` and no `type`, is one entry on the **Errors** page, whether it is switched on or off. To bring its model back, rewrite it as a scenery mod that holds only a tower cab.
 
 Keep the folder and the model file with its textures. Replace `manifest.json`; if you keep a copy of the old one, give the copy another name. An old manifest:
 
@@ -587,7 +587,7 @@ The new one, beside it:
 |-----------|----------------------|
 | `type`: `"tower"`, or none | `type`: `"scenery"`, always written |
 | `name`, `author`, `version`, `description` | The same fields. `name`, `author` and `version` must not be empty |
-| `airports` | `airport`, one code. A mod for several airports becomes one package for each, in a folder of its own with a copy of the model |
+| `airports` | `airport`, one code. A mod for several airports becomes one scenery mod for each, in a folder of its own with a copy of the model |
 | `modelFile` | `models[].modelFile` |
 | `scale` | `models[].scale` |
 | `modelPosition`: `lat`, `lon`, `height`, `rotation` | `models[].position`, the same four numbers |
@@ -600,11 +600,11 @@ The new one, beside it:
 
 Heights and rotation count the same way in both formats. `position.height` is in meters above the terrain under the model. `cameraPosition.height` is in meters above the airport's field elevation, also when it comes from `aglHeight`. `models[].id` and `models[].role` are new: write them as shown.
 
-An old mod without `modelPosition` or `position` stood at the airport's tower position, which a scenery package does not do. Copy `view3d.lat` and `view3d.lon` into `position`, with `height` and `rotation` 0. Take them from your `mods/tower-positions/{ICAO}.json`, or else from the bundled file, `tower-positions\{ICAO}.json` in the app's `resources` folder.
+An old mod without `modelPosition` or `position` stood at the airport's tower position, which a scenery mod does not do. Copy `view3d.lat` and `view3d.lon` into `position`, with `height` and `rotation` 0. Take them from your `mods/tower-positions/{ICAO}.json`, or else from the bundled file, `tower-positions\{ICAO}.json` in the app's `resources` folder.
 
-A scenery package takes `.glb` and `.gltf` models only. Open a `.dae`, `.obj` or `.stl` model in Blender and export it as GLB first (see [Export Settings (Blender)](#export-settings-blender)).
+A scenery mod takes `.glb` and `.gltf` models only. Open a `.dae`, `.obj` or `.stl` model in Blender and export it as GLB first (see [Export Settings (Blender)](#export-settings-blender)).
 
-A `"cab"` is drawn while the camera is inside it, and from outside only with **Tower cab from outside** on. If your model is a whole tower that people should see from outside, give it the role `"tower"` instead. The package then replaces the airport's official scenery whole, and the tower has [rules of its own](#5-build-the-tower-the-camera-stands-in).
+A `"cab"` is drawn while the camera is inside it, and from outside only with **Tower cab from outside** on. If your model is a whole tower that people should see from outside, give it the role `"tower"` instead. The mod then replaces the airport's official scenery whole, and the tower has [rules of its own](#5-build-the-tower-the-camera-stands-in).
 
 Check the folder with the [checker](#8-check-the-mod). It reports a folder that still holds an old tower manifest with one error. Then restart the app, and fine-tune a cab's place and the camera with [Repositioning a Tower Cab](#repositioning-a-tower-cab-in-app).
 
@@ -635,7 +635,7 @@ Each file is named after the ICAO code (case-insensitive).
 
 ### Tower Position File Format
 
-Each airport file supports separate 3D and 2D view settings:
+Each airport file supports separate 3D and top-down view settings:
 
 ```json
 {
@@ -668,7 +668,7 @@ Both `view3d` and `view2d` are optional. If only one is provided, the other uses
 
 Bundled files have `viewOrigin` where the position was corrected by measurement, so that saved views keep their place. Saving from the app does not write it to your own file.
 
-### 2D View Fields (`view2d`)
+### Top-Down View Fields (`view2d`)
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -683,12 +683,12 @@ The easiest way to create position files is using the app:
 
 1. Navigate to an airport and position the camera
 2. **Shift+Click "Save My Default"** to save to `mods/tower-positions/{ICAO}.json`
-3. The file is saved based on current view mode (3D or 2D)
-4. Repeat in both view modes to save both 3D and 2D positions
+3. The file is saved based on current view mode (3D or top-down)
+4. Repeat in both view modes to save both 3D and top-down positions
 
 ### Fallback Behavior
 
-- If only `view3d` is defined and you're in 2D mode: Uses 3D heading with default altitude
+- If only `view3d` is defined and you're in the top-down view: Uses 3D heading with default altitude
 - If only `view2d` is defined and you're in 3D mode: Uses built-in 3D defaults
 - If neither is defined: Uses built-in app defaults
 
@@ -762,7 +762,7 @@ The legacy single-file format (`mods/tower-positions.json`) is still supported b
 
 You can easily share your tower positions with the community:
 
-1. **From the app**: After saving with Shift+Click, you'll be asked if you want to contribute to GitHub
+1. **From the app**: After saving with Shift+Click, you'll be asked if you want to share it on GitHub
 2. **Type "yes"** to open your browser to GitHub's file creation page
 3. **The file content is pre-filled** - just review and click "Propose new file"
 4. GitHub will automatically create a fork and pull request for you
@@ -853,9 +853,9 @@ For best results, convert SketchUp models to GLB:
 Click **Mods and Scenery** in the controls bar or the replay bar. In the desktop app, official scenery is on the **Official scenery** page, and **Your mods** shows the other installed mods and their status:
 
 - **Scenery**: Lists scenery mods with their ICAO code, name, author, version, model count and tower cab (with the cab's author, when named); a mod holding only a cab shows no count, and a remote browser lists official scenery here too, with an **Official** badge
-- **Aircraft Models**: Lists all aircraft mods with their aircraft types
-- **VMR Files**: Shows loaded VMR files and rule counts
-- **Tower Positions**: Shows counts of bundled and custom tower positions
+- **Aircraft models**: Lists all aircraft mods with their aircraft types
+- **VMR files**: Shows loaded VMR files and rule counts
+- **Tower positions**: Shows counts of bundled and custom tower positions
 The screen's **Errors** page, with a count in the menu, lists mods that failed to load (bad manifest fields, a model that fails to load, etc.), two scenery mods of your own for one airport that clash, a cab-only mod that is not used, an old tower mod, and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
 
 ### Enabling/Disabling Mods
@@ -864,7 +864,7 @@ You can disable individual mods on the Mods and Scenery screen. Official scenery
 
 1. Open **Mods and Scenery** > **Your mods**
 2. Uncheck the checkbox next to any mod you want to disable
-3. Click **Save Changes**
+3. Click **Save changes**
 4. Restart the application for changes to take effect
 
 Disabled mods will be skipped during loading. This is useful for troubleshooting conflicts or temporarily disabling mods without deleting them.
@@ -931,7 +931,7 @@ manifest.json:
 }
 ```
 
-## VMR Model Matching Rules
+## VMR Model matching Rules
 
 For advanced users, VMR (Visual Model Rules) files allow you to define custom model matching rules. This is the same format used by Microsoft Flight Simulator for traffic liveries.
 
@@ -976,7 +976,7 @@ VMR files enable:
 | `ModelName` | Yes | Model folder name in `mods/aircraft/`. Use `//` to specify alternatives |
 | `CallsignPrefix` | No | ICAO airline code (e.g., "AAL", "UAL"). Omit for default/base livery |
 
-### Model Matching Priority
+### Model matching Priority
 
 When VMR rules are present, they take **highest priority** over other model sources:
 

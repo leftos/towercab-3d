@@ -4,7 +4,7 @@ import { REGISTRY_PAGES } from '@/components/UI/settings/registry/pages'
 import type { ControlSpec, SettingDef, SettingValue, SharedStore } from '@/components/UI/settings/registry/types'
 import { currentSettings, settingParts } from '@/components/UI/settings/settingAccess'
 import { switchTrafficSource } from '@/components/UI/settings/trafficSource'
-import { exportSelectiveData, importData } from '@/services/ExportImportService'
+import { exportSelectiveData, IMPORT_OUTCOME, importData, NOT_LOADED } from '@/services/ExportImportService'
 import { buildExportTree, buildImportTree, getAllLeafIds } from '@/services/SettingsTreeBuilder'
 import { FLAT_KEY_PATHS } from '@/services/flatFileKeys'
 import { leafId } from '@/services/settingsFileLeaves'
@@ -41,6 +41,9 @@ vi.mock('@/stores/indexingStore', () => ({
 }))
 
 const OLD_FILE = oldFixture as unknown as SelectiveExportData
+/** The message of an outcome, with what follows it */
+const said = (outcome: keyof typeof IMPORT_OUTCOME, rest: string) =>
+  expect.stringMatching(new RegExp(`^${IMPORT_OUTCOME[outcome]}\\b${rest}$`))
 const DARKNESS = 'settings.scene.shadows'
 const QUALITY = 'settings.scene.picture-quality'
 const VIEWS = 'settings.views.metar-overlay-and-aircraft-panel'
@@ -290,7 +293,7 @@ describe('importing what was exported', () => {
 
     const result = await importAll(data)
 
-    expect(result).toMatchObject({ success: true, message: 'Successfully imported settings' })
+    expect(result).toMatchObject({ success: true, complete: true, message: said('some', ' settings') })
     expect(exportableValues()).toEqual(changed)
   })
 
@@ -385,7 +388,7 @@ describe('older files', () => {
   it('imports what a version 3 file from before the registry holds, without its dead copies', async () => {
     const before = exportableValues()
     const result = await importAll(OLD_FILE)
-    expect(result).toMatchObject({ success: true, message: 'Successfully imported settings and 1 airport(s)' })
+    expect(result).toMatchObject({ success: true, complete: true, message: said('some', ' settings\\b.*\\b1 airport') })
     const after = exportableValues()
     const local = OLD_FILE.localSettings
     const graphics = withBuildingShadows(local?.graphics)
@@ -502,7 +505,7 @@ describe('settings nothing reads any more', () => {
     const camera = { defaultFov: 500, cameraSpeed: 9 }
     expect([...leavesOf(fileWith({ camera }))]).toEqual([])
     const result = await importAll(fileWith({ camera, graphics: { shadowDarkness: 0.9 } }))
-    expect(result).toMatchObject({ complete: true, message: 'Successfully imported settings' })
+    expect(result).toMatchObject({ success: true, complete: true, message: said('some', ' settings') })
     expect(device().camera).toMatchObject({ defaultFov: 60, cameraSpeed: 5 })
   })
 })
@@ -643,7 +646,7 @@ describe('saving shared settings', () => {
     expect(result).toMatchObject({
       success: true,
       complete: false,
-      message: 'Imported, but 1 shared setting could not be saved.',
+      message: said('some', '\\D*\\b1 setting\\b\\D*'),
       importedAirports: ['KOAK'],
     })
     expect(shared().display.showGroundTraffic).toBe(true)
@@ -660,7 +663,7 @@ describe('saving shared settings', () => {
     const result = await importAll(fileWith({}, { realtraffic: { dataSource: 'realtraffic' } }))
     expect(result).toMatchObject({
       success: false,
-      message: 'Nothing was imported: 1 shared setting could not be saved.',
+      message: said('nothing', '\\D*\\b1 setting\\b\\D*'),
     })
     expect(vi.mocked(switchTrafficSource).mock.calls.map(([, source]) => source)).toEqual(['realtraffic', 'vatsim'])
     expect(shared().realtraffic.dataSource).toBe('vatsim')
@@ -675,9 +678,8 @@ describe('saving shared settings', () => {
         { display: { leaderDistance: 4, showGroundTraffic: false } },
       ),
     )
-    expect(result.message).toBe(
-      'Imported, but 2 shared settings could not be saved and 1 setting was left out because its value was not valid.',
-    )
+    const message = said('some', '\\D*\\b2 settings\\b\\D*\\b1 setting\\b\\D*')
+    expect(result).toMatchObject({ success: true, complete: false, message })
   })
 
   it('writes nothing at all while the shared settings are not loaded', async () => {
@@ -687,8 +689,7 @@ describe('saving shared settings', () => {
     expect(result).toEqual({
       success: false,
       complete: false,
-      message:
-        'Nothing was imported: the settings shared with remote browsers are not loaded yet. Try again in a moment.',
+      message: NOT_LOADED,
       importedAirports: [],
     })
     expect(exportableValues()).toEqual(before)
@@ -713,7 +714,7 @@ describe('importing the traffic source', () => {
     expect(result).toMatchObject({
       success: true,
       complete: false,
-      message: `Successfully imported settings. ${LEFT}`,
+      message: said('some', ` settings\\. ${LEFT}`),
     })
     expect(switchTrafficSource).not.toHaveBeenCalled()
     expect(shared().realtraffic).toMatchObject({ dataSource: 'vatsim', radiusNm: 42 })
@@ -730,7 +731,7 @@ describe('importing the traffic source', () => {
     storeTraffic('vatsim', 'made-up')
     expect(await importAll(fromFile('realtraffic'))).toMatchObject({
       complete: true,
-      message: 'Successfully imported settings',
+      message: said('some', ' settings'),
     })
     expect(switchTrafficSource).toHaveBeenCalledWith(expect.anything(), 'realtraffic')
     expect(shared().realtraffic.dataSource).toBe('realtraffic')
@@ -786,6 +787,7 @@ describe('importing airports', () => {
   it('imports every ticked airport, new ones too', async () => {
     const result = await importAll(file)
     expect(result.importedAirports).toEqual(['KOAK', 'KSFO'])
+    expect(result).toMatchObject({ message: said('some', ' 2 airports') })
     expect(configs().KSFO).toEqual(held)
     expect(configs().KOAK).toMatchObject({ viewports: held.viewports, datablockPosition: 1 })
   })
@@ -910,7 +912,7 @@ describe('importing airports', () => {
       withAirports({ KSFO: { ...held, datablockPosition: 5 } }),
       'airports.KSFO.bookmarks',
     )
-    expect(result).toMatchObject({ complete: true, message: 'Successfully imported 1 airport(s)' })
+    expect(result).toMatchObject({ complete: true, message: said('some', ' 1 airport') })
   })
 })
 

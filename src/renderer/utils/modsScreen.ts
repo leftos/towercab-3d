@@ -82,6 +82,12 @@ function folderName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).pop() ?? path
 }
 
+/** What to do when the mods could not be loaded at all */
+export const LOAD_FAILURE_FIX = {
+  remote: 'Reload the page. If it happens again, check that the app is running on the host PC.',
+  desktop: 'Restart the app. If it happens again, check that the mods folder can be read.',
+}
+
 function loadFailureEntry(problem: string, isRemote: boolean): ModErrorEntry {
   return {
     key: 'load',
@@ -89,9 +95,7 @@ function loadFailureEntry(problem: string, isRemote: boolean): ModErrorEntry {
     kind: null,
     path: null,
     problem,
-    fix: isRemote
-      ? 'Reload the page. If it happens again, check that the app is running on the host.'
-      : 'Restart the app. If it happens again, check that the mods folder can be read.',
+    fix: isRemote ? LOAD_FAILURE_FIX.remote : LOAD_FAILURE_FIX.desktop,
     guideUrl: null,
   }
 }

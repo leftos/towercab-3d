@@ -18,6 +18,25 @@ interface ExportWizardModalProps {
 
 type WizardStep = 'select' | 'summary'
 
+interface ExportNextButtonProps {
+  hasSelection: boolean
+  onNext: () => void
+}
+
+export function ExportNextButton({ hasSelection, onNext }: ExportNextButtonProps) {
+  return (
+    <button
+      type="button"
+      className="control-button primary"
+      onClick={onNext}
+      disabled={!hasSelection}
+      title={hasSelection ? undefined : 'Tick something to export first'}
+    >
+      Next
+    </button>
+  )
+}
+
 function ExportWizardModal({ onClose }: ExportWizardModalProps) {
   const [step, setStep] = useState<WizardStep>('select')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -90,7 +109,7 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
       onClose()
     } catch (error) {
       console.error('Export failed:', error)
-      setExportError(error instanceof Error ? error.message : 'Export failed. Please try again.')
+      setExportError(error instanceof Error ? error.message : 'Could not save the file. Try again.')
     } finally {
       setIsExporting(false)
     }
@@ -103,7 +122,7 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
       <div className="settings-modal export-wizard-modal" role="dialog" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className="settings-header">
-          <h2>Export Settings</h2>
+          <h2>Export settings</h2>
           <button type="button" className="close-button" onClick={onClose}>
             &times;
           </button>
@@ -113,12 +132,12 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
         <div className="wizard-steps">
           <div className={`wizard-step ${step === 'select' ? 'active' : ''} ${step === 'summary' ? 'completed' : ''}`}>
             <span className="wizard-step-number">1</span>
-            <span className="wizard-step-label">Select</span>
+            <span className="wizard-step-label">Contents</span>
           </div>
           <div className="wizard-step-connector" />
           <div className={`wizard-step ${step === 'summary' ? 'active' : ''}`}>
             <span className="wizard-step-number">2</span>
-            <span className="wizard-step-label">Export</span>
+            <span className="wizard-step-label">Summary</span>
           </div>
         </div>
 
@@ -126,7 +145,7 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
         <div className="settings-content">
           {step === 'select' && (
             <div className="export-select-step">
-              <p className="step-description">Choose which settings and airport data to include in the export file.</p>
+              <p className="step-description">Untick what to leave out. Keys and tokens are never put in the file.</p>
               <SettingsTreeView
                 nodes={treeNodes}
                 selectedIds={selectedIds}
@@ -140,7 +159,7 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
           {step === 'summary' && (
             <div className="export-summary-step">
               <div className="export-summary">
-                <h3>Export Summary</h3>
+                <h3>In the file</h3>
                 <div className="summary-grid">
                   {summary.settingsCategoryCount > 0 && (
                     <div className="summary-item">
@@ -160,7 +179,7 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
                         </svg>
                       </span>
                       <span className="summary-label">Settings</span>
-                      <span className="summary-value">{summary.settingsCategoryCount} categories</span>
+                      <span className="summary-value">Categories: {summary.settingsCategoryCount}</span>
                     </div>
                   )}
                   {summary.airportCount > 0 && (
@@ -181,7 +200,7 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
                         </svg>
                       </span>
                       <span className="summary-label">Airports</span>
-                      <span className="summary-value">{summary.airportCount} airports</span>
+                      <span className="summary-value">{summary.airportCount}</span>
                     </div>
                   )}
                   {summary.viewportCount > 0 && (
@@ -201,7 +220,7 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
                           <line x1="12" y1="17" x2="12" y2="21" />
                         </svg>
                       </span>
-                      <span className="summary-label">Viewport Layouts</span>
+                      <span className="summary-label">View layouts</span>
                       <span className="summary-value">{summary.viewportCount}</span>
                     </div>
                   )}
@@ -209,8 +228,7 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
               </div>
 
               <p className="export-info">
-                The export file will be saved as{' '}
-                <code>towercab-export-{new Date().toISOString().slice(0, 10)}.json</code>
+                The file will be saved as <code>towercab-export-{new Date().toISOString().slice(0, 10)}.json</code>
               </p>
 
               {exportError && <div className="export-error">{exportError}</div>}
@@ -225,14 +243,7 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
               <button type="button" className="control-button" onClick={onClose}>
                 Cancel
               </button>
-              <button
-                type="button"
-                className="control-button primary"
-                onClick={() => setStep('summary')}
-                disabled={selectedIds.size === 0}
-              >
-                Next
-              </button>
+              <ExportNextButton hasSelection={selectedIds.size > 0} onNext={() => setStep('summary')} />
             </>
           )}
 
@@ -257,7 +268,7 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
                       <circle cx="12" cy="12" r="10" opacity="0.25" />
                       <path d="M12 2a10 10 0 0 1 10 10" />
                     </svg>
-                    Exporting...
+                    Saving...
                   </>
                 ) : (
                   <>
@@ -274,7 +285,7 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
                       <polyline points="7 10 12 15 17 10" />
                       <line x1="12" y1="15" x2="12" y2="3" />
                     </svg>
-                    Download Export
+                    Save the file
                   </>
                 )}
               </button>

@@ -148,9 +148,9 @@ fn is_websocket_upgrade(headers: &HeaderMap) -> bool {
 }
 
 /// The 403 body for a request whose `Host` is not a local name
-const REFUSED_HOST_MESSAGE: &str = "Access denied: connect using this PC's IP address, its \
-    name, or name.local. To allow other addresses, turn on 'Allow devices outside the local \
-    network' in Settings on the host.";
+const REFUSED_HOST_MESSAGE: &str = "Access denied: open TowerCab 3D at the host PC's IP \
+    address, at its name, or at its name with .local after it. To allow other addresses, turn on \
+    'Allow devices outside the local network' in Settings on the host PC.";
 
 /// Whether `origin` is the same origin as the request's `Host`: an `http`/`https` scheme,
 /// and its host and port, the port omitted for the scheme's default, compared
@@ -518,17 +518,13 @@ mod tests {
         )
     }
 
-    const REFUSED_HOST_TEXT: &str = "Access denied: connect using this PC's IP address, its \
-        name, or name.local. To allow other addresses, turn on 'Allow devices outside the local \
-        network' in Settings on the host.";
-
     #[test]
     fn refused_host_gets_403_with_guidance() {
         let (_runtime, addr) = serve_guarded(test_flag(false));
         assert_eq!(get(addr, "DESKTOP-ABC:8765"), (200, "ok".to_string()));
         assert_eq!(
             get(addr, "evil.example:8765"),
-            (403, REFUSED_HOST_TEXT.to_string())
+            (403, REFUSED_HOST_MESSAGE.to_string())
         );
     }
 

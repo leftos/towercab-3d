@@ -69,10 +69,10 @@ function UpdateNotification() {
           <>
             <span className="update-message">Update available: v{updateInfo.version}</span>
             <button type="button" className="update-button primary" onClick={handleDownload}>
-              Download & Install
+              Download and install
             </button>
             <button type="button" className="update-button secondary" onClick={handleDismiss}>
-              Later
+              Not now
             </button>
           </>
         )}
@@ -100,21 +100,21 @@ function UpdateNotification() {
 
         {status === 'ready' && (
           <>
-            <span className="update-message">Update ready! Restart to apply.</span>
+            <span className="update-message">Update ready. Restart the app to use it.</span>
             <button type="button" className="update-button primary" onClick={handleRestart}>
-              Restart Now
+              Restart now
             </button>
             <button type="button" className="update-button secondary" onClick={handleDismiss}>
-              Later
+              Not now
             </button>
           </>
         )}
 
         {status === 'error' && (
           <>
-            <span className="update-message error">Update failed: {error}</span>
+            <span className="update-message error">Update not finished: {error}</span>
             <button type="button" className="update-button secondary" onClick={handleDismiss}>
-              Dismiss
+              Close
             </button>
           </>
         )}

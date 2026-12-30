@@ -82,7 +82,7 @@ An import never writes `server.allowNonLocalClients`: a file must not be able to
 
 The scenery answers, `ui.sceneryBannerDismissed` and `ui.sceneryAnnounced`, stay on the device: no file holds them, and a reset and an import both keep them (`keepingSceneryAnswers`), since they record what this device's user was asked.
 
-**When the settings file cannot be read at start:** `initializeGlobalSettings` resolves only after a good read, so nothing after the first loading step runs. Until then `saveSettings` writes nothing, no migration runs, and `LoadingScreen` shows `SettingsFailureCard`: Retry, and for a damaged file on the desktop "Start over with defaults".
+**When the settings file cannot be read at start:** `initializeGlobalSettings` resolves only after a good read, so nothing after the first loading step runs. Until then `saveSettings` writes nothing, no migration runs, and `LoadingScreen` shows `SettingsFailureCard`: "Try again", and for a damaged file on the desktop "Start over with defaults".
 
 The host tells the two causes apart (`SettingsReadError` in `settings.rs`: `unavailable` or `damaged`); a remote browser only learns that the read failed. After a good read nothing stops the start: a listener or migration that throws is logged.
 

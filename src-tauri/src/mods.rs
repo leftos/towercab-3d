@@ -660,12 +660,23 @@ fn update_single_repo(repo_path: &PathBuf, repo_name: &str) -> GitUpdateResult {
         .current_dir(repo_path)
         .output();
 
-    if let Err(e) = fetch_result {
+    let fetch_failure = match &fetch_result {
+        Err(e) => Some(format!(
+            "Git could not be started: {}. Check that Git is installed.",
+            e
+        )),
+        Ok(output) if !output.status.success() => Some(format!(
+            "Git could not reach the repository: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )),
+        Ok(_) => None,
+    };
+    if let Some(message) = fetch_failure {
         return GitUpdateResult {
             repo_name: repo_name.to_string(),
             path: path_str,
             success: false,
-            message: format!("Failed to run git fetch: {}", e),
+            message,
             updated: false,
         };
     }
@@ -707,7 +718,7 @@ fn update_single_repo(repo_path: &PathBuf, repo_name: &str) -> GitUpdateResult {
                     repo_name: repo_name.to_string(),
                     path: path_str,
                     success: true,
-                    message: "Updated successfully".to_string(),
+                    message: "Updated".to_string(),
                     updated: true,
                 }
             } else {
@@ -716,7 +727,7 @@ fn update_single_repo(repo_path: &PathBuf, repo_name: &str) -> GitUpdateResult {
                     repo_name: repo_name.to_string(),
                     path: path_str,
                     success: false,
-                    message: format!("git pull failed: {}", stderr.trim()),
+                    message: format!("Git could not update this mod: {}", stderr.trim()),
                     updated: false,
                 }
             }
@@ -725,7 +736,10 @@ fn update_single_repo(repo_path: &PathBuf, repo_name: &str) -> GitUpdateResult {
             repo_name: repo_name.to_string(),
             path: path_str,
             success: false,
-            message: format!("Failed to run git pull: {}", e),
+            message: format!(
+                "Git could not be started: {}. Check that Git is installed.",
+                e
+            ),
             updated: false,
         },
     }
@@ -743,6 +757,30 @@ mod tests {
         let mods_path = mods_relative_path(&dir, &root).expect("folder is under the root");
         assert_eq!(mods_path, "mods/Towers/KOAK/KOAK");
         assert_eq!(mods_path.to_lowercase(), "mods/towers/koak/koak");
+    }
+
+    #[test]
+    fn a_repository_whose_fetch_fails_is_not_up_to_date() {
+        let dir = TempDir::new("mods-fetch-fails");
+        let repo = dir.0.join("repo");
+        for folder in ["objects", "refs"] {
+            fs::create_dir_all(repo.join(".git").join(folder)).expect("create git folder");
+        }
+        fs::write(repo.join(".git/HEAD"), "ref: refs/heads/main\n").expect("write HEAD");
+        fs::write(
+            repo.join(".git/config"),
+            "[core]\n\trepositoryformatversion = 0\n[remote \"origin\"]\n\turl = ../no-such-repository\n\
+             \tfetch = +refs/heads/*:refs/remotes/origin/*\n",
+        )
+        .expect("write git config");
+
+        let result = update_single_repo(&repo, "repo");
+        assert!(!result.success && !result.updated, "{}", result.message);
+        assert!(
+            result.message.contains("no-such-repository"),
+            "the message carries git's own: {}",
+            result.message
+        );
     }
 
     #[cfg(windows)]

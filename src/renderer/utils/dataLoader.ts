@@ -87,7 +87,7 @@ export async function loadDataWithFallback(url: string, bundledFileName: string)
     }
   } catch (error) {
     console.error(`[DataLoader] Failed to load bundled ${bundledFileName}:`, error)
-    throw new Error(`Failed to load data: could not fetch from ${url} or load bundled ${bundledFileName}`)
+    throw new Error(`data could not be read from ${url}, nor from the bundled ${bundledFileName}`)
   }
 }
 

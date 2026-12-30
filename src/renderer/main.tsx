@@ -60,9 +60,9 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Error
             overflow: 'auto',
           }}
         >
-          <h1>Application Error</h1>
+          <h1>TowerCab 3D stopped because of an error. Restart the app, or reload the page in a browser.</h1>
           <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{this.state.error?.message}</pre>
-          <h2>Stack Trace:</h2>
+          <h2>Details for a bug report</h2>
           <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: '12px' }}>
             {this.state.error?.stack}
           </pre>

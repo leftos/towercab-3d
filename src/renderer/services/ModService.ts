@@ -137,15 +137,16 @@ export interface ModError {
   gitInfo?: ModGitInfo
 }
 
-/** What to do about an aircraft manifest that names no model file the app can read */
+/** What is wrong with an aircraft manifest that names no model file the app can read, and what to do about it */
 const MODEL_FILE_TYPES = SUPPORTED_MODEL_FORMATS.join(', ')
 const MODEL_FILE_FIX = `Set modelFile in manifest.json to a model file of one of these types: ${MODEL_FILE_TYPES}.`
+const MODEL_FILE_PROBLEM = 'manifest.json names no model file, or one of a type the app cannot draw'
 
 /** What the Errors page says of a mod of the kind "tower", which draws nothing */
 const OLD_TOWER_MOD = {
   error: 'This is an old tower mod. The app no longer draws tower mods.',
-  fix: 'Turn it into a scenery package that holds only a tower cab.',
-  guideUrl: 'https://github.com/leftos/towercab-3d/blob/main/MODDING.md#turn-an-old-tower-mod-into-a-scenery-package',
+  fix: 'Turn it into a scenery mod that holds only a tower cab.',
+  guideUrl: 'https://github.com/leftos/towercab-3d/blob/main/MODDING.md#turn-an-old-tower-mod-into-a-scenery-mod',
 }
 
 /**
@@ -543,7 +544,7 @@ class ModService {
     } catch (error) {
       const errorMsg = errorText(error)
       const isManifestError = errorMsg.includes('manifest')
-      const problem = isManifestError ? 'Missing or invalid manifest.json' : errorMsg
+      const problem = isManifestError ? 'manifest.json is missing, or is not valid JSON' : errorMsg
       const fix = isManifestError ? 'Check that manifest.json is in this folder and is written as valid JSON.' : null
       this.loadingResult.errors.push(modError(modInfo, problem, fix))
     }
@@ -593,8 +594,8 @@ class ModService {
     registered.set(scenery.icao, winner)
     this.loadingResult.errors.push({
       path: loser.path,
-      error: `Two scenery mods for ${scenery.icao}: ${loser.path} and ${winner.path}. Using ${winner.path}`,
-      fix: 'Keep one: delete the folder of the other, or switch it off in Your mods.',
+      error: `Two scenery mods are for ${scenery.icao}, and only one can be drawn. ${winner.path} is used, ${loser.path} is not.`,
+      fix: 'Keep one: delete the folder of the mod you do not want, or switch that mod off in Your mods.',
       guideUrl: null,
       type: 'scenery',
     })
@@ -631,22 +632,21 @@ class ModService {
     enabled: boolean,
     gitInfo?: ModGitInfo,
   ): Promise<void> {
-    const basePath = modInfo.path
     if (!manifest.modelFile || !this.validateModelFile(manifest.modelFile)) {
-      this.loadingResult.errors.push(modError(modInfo, 'Invalid or missing model file', MODEL_FILE_FIX))
+      this.loadingResult.errors.push(modError(modInfo, MODEL_FILE_PROBLEM, MODEL_FILE_FIX))
       return
     }
 
     if (enabled) {
       // Use joinPath to handle OS-specific separators for Tauri asset protocol
-      const modelUrl = joinPath(basePath, manifest.modelFile)
-      this.registerAircraftMod(manifest, modelUrl, basePath)
+      const modelUrl = joinPath(modInfo.path, manifest.modelFile)
+      this.registerAircraftMod(manifest, modelUrl, modInfo.path)
     }
 
     // Track for Mods UI
     this.loadingResult.aircraft.push({
       id: modInfo.id,
-      path: basePath,
+      path: modInfo.path,
       aircraftTypes: manifest.aircraftTypes || [],
       manifest,
       enabled,

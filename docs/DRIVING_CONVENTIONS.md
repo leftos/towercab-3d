@@ -37,7 +37,7 @@ The no-polling fact was written down long after the frontend-only route was firs
 
 Write down, per driving route, exactly which subsystems are absent, so a run that "shows nothing" is not mistaken for a bug. This file holds that list for each route here (`playwright-headless` has no host WebSockets or aircraft feed, see headless-first-render-checks; `playwright` lacks every `/api/*`).
 
-The frontend-only route: start `pnpm run vite:dev` (port 5173), navigate, and click "Skip for now" on the Cesium token prompt (airports load from GitHub without the token). Start polling by hand with `(await import('/stores/vatsimStore.ts')).useVatsimStore.getState().startPolling()` from `browser_evaluate`.
+The frontend-only route: start `pnpm run vite:dev` (port 5173), navigate, and click "Not now" on the Cesium Ion token prompt (airports load from GitHub without the token). Start polling by hand with `(await import('/stores/vatsimStore.ts')).useVatsimStore.getState().startPolling()` from `browser_evaluate`.
 
 TowerCab has no UI Automation route. Measured in another project, one would return none of the app's errors with the call (read its log instead), could not fill a native file picker, would reach only the app's own windows with posted input and no cloaked window, and would see nothing drawn on the WebGL canvas.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; the `playwright` and `tauri-app` entries in .mcp.json; commits 0275468 (tauri-app server added), 46a4598 (remote-mode/no-polling note). Seen: twice (Wave 1 run moved to the real app; TC3D-5 fix).

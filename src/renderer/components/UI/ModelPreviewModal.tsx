@@ -4,7 +4,14 @@ import type { ModelInfo } from '../../services/AircraftModelService'
 import { useGlobalSettingsStore } from '../../stores/globalSettingsStore'
 import { setIonAccessToken } from '../../utils/devIonServer'
 import { neutralEnvironmentMapOptions } from '../../utils/environmentMap'
+import { isRemoteMode } from '../../utils/remoteMode'
 import './ModelPreviewModal.css'
+
+/** What the preview says without a Cesium Ion token, which a remote browser cannot set */
+export const NO_TOKEN_TEXT = {
+  desktop: 'The preview needs a Cesium Ion token. Add it in Settings, under Connections.',
+  remote: 'The preview needs a Cesium Ion token. Add it in the app on the host PC, in Settings under Connections.',
+}
 
 interface ModelPreviewModalProps {
   modelInfo: ModelInfo
@@ -16,8 +23,10 @@ export function ModelPreviewModal({ modelInfo, onClose }: ModelPreviewModalProps
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<Cesium.Viewer | null>(null)
   const animationFrameRef = useRef<number>(0)
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(cesiumIonToken !== '')
+  const [error, setError] = useState<string | null>(
+    cesiumIonToken ? null : NO_TOKEN_TEXT[isRemoteMode() ? 'remote' : 'desktop'],
+  )
 
   // Initialize Cesium viewer
   useEffect(() => {
@@ -73,7 +82,7 @@ export function ModelPreviewModal({ modelInfo, onClose }: ModelPreviewModalProps
 
       viewerRef.current = viewer
     } catch (err) {
-      setError('Failed to initialize preview viewer')
+      setError('Could not open the preview. Close it and try again.')
       console.error('Cesium viewer creation failed:', err)
     }
 
@@ -159,7 +168,7 @@ export function ModelPreviewModal({ modelInfo, onClose }: ModelPreviewModalProps
       })
       .catch((err: Error) => {
         console.error('Model loading failed:', err)
-        setError(`Failed to load model: ${err.message || 'Unknown error'}`)
+        setError(`Could not load this model: ${err.message || 'unknown error'}`)
         setIsLoading(false)
       })
   }, [modelInfo])
@@ -228,7 +237,7 @@ export function ModelPreviewModal({ modelInfo, onClose }: ModelPreviewModalProps
     if (modelInfo.matchedModel) {
       return modelInfo.matchedModel
     }
-    return 'Aircraft Model'
+    return 'Aircraft model'
   }
 
   return (

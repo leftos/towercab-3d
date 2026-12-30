@@ -34,7 +34,7 @@ export function MSFSIndexingModal() {
   return (
     <div className={styles.overlay}>
       <div className={styles.modal}>
-        <h2 className={styles.title}>Indexing {sourceLabel} Models</h2>
+        <h2 className={styles.title}>Reading {sourceLabel} models</h2>
         <p className={styles.status}>{status}</p>
 
         <div className={styles.progressContainer}>
@@ -44,7 +44,7 @@ export function MSFSIndexingModal() {
           <span className={styles.progressText}>{Math.round(progress)}%</span>
         </div>
 
-        <p className={styles.hint}>This may take a few seconds. The app will resume once indexing is complete.</p>
+        <p className={styles.hint}>This may take a few seconds. The app waits until all models are read.</p>
       </div>
     </div>
   )

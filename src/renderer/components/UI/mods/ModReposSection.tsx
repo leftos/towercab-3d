@@ -5,12 +5,16 @@ import { type GitUpdateAllResult, modApi } from '@/utils/tauriApi'
 
 type Feedback = { message: string; type: 'success' | 'error' }
 
-function updateFeedback({ total, updated, failed }: GitUpdateAllResult): Feedback {
-  if (total === 0) return { message: 'No git repositories found in mods folder', type: 'success' }
-  if (updated > 0) {
-    return { message: `Updated ${updated} of ${total} repositories. Restart to apply changes.`, type: 'success' }
+/** What the message says once an update of the repositories has run */
+export function updateFeedback({ total, updated, failed }: GitUpdateAllResult): Feedback {
+  if (total === 0) return { message: 'The mods folder holds no git repositories', type: 'success' }
+  if (updated > 0 && failed > 0) {
+    return { message: `Updated: ${updated}, not updated: ${failed}. Restart the app.`, type: 'error' }
   }
-  if (failed > 0) return { message: `${failed} repositories failed to update`, type: 'error' }
+  if (updated > 0) {
+    return { message: `Updated: ${updated} of ${total}. Restart the app.`, type: 'success' }
+  }
+  if (failed > 0) return { message: `Not updated: ${failed} of ${total}. See each name.`, type: 'error' }
   return { message: 'All repositories are up to date', type: 'success' }
 }
 
@@ -34,18 +38,20 @@ function ModReposSection({ repoCount }: { repoCount: number }) {
       const { message, type } = updateFeedback(result)
       showFeedback(message, type)
     } catch (error) {
-      showFeedback(`Failed to update repositories: ${error instanceof Error ? error.message : String(error)}`, 'error')
+      showFeedback(
+        `Could not update the repositories: ${error instanceof Error ? error.message : String(error)}`,
+        'error',
+      )
     } finally {
       setIsUpdating(false)
     }
   }, [showFeedback])
 
   return (
-    <CollapsibleSection title={`Git Repositories (${repoCount})`}>
+    <CollapsibleSection title={`Git repositories (${repoCount})`}>
       <div className="git-repos-section">
         <p className="mods-hint">
-          Found {repoCount} git {repoCount === 1 ? 'repository' : 'repositories'} in mods folder. Update to pull latest
-          changes from remote.
+          Mods from a git repository: {repoCount}. The button gets the newest version of each.
         </p>
         <button
           type="button"
@@ -53,7 +59,7 @@ function ModReposSection({ repoCount }: { repoCount: number }) {
           onClick={handleUpdate}
           disabled={isUpdating}
         >
-          {isUpdating ? 'Updating...' : 'Update All Repositories'}
+          {isUpdating ? 'Updating...' : 'Update all repositories'}
         </button>
         {updateResult && (
           <div className="update-result">

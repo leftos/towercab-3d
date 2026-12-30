@@ -13,6 +13,7 @@ import type { LoadedSceneryModel } from '@/types/mod'
 import {
   applyPendingSwitches,
   backdropClose,
+  LOAD_FAILURE_FIX,
   modErrorEntries,
   modRepoNames,
   modsMenuItems,
@@ -165,13 +166,14 @@ describe('the Errors page', () => {
   })
 
   it.each([
-    [false, 'Restart the app. If it happens again, check that the mods folder can be read.'],
-    [true, 'Reload the page. If it happens again, check that the app is running on the host.'],
-  ])('shows a failure of the whole load as an entry of its own (remote browser: %s)', (isRemote, fix) => {
+    [false, LOAD_FAILURE_FIX.desktop, LOAD_FAILURE_FIX.remote],
+    [true, LOAD_FAILURE_FIX.remote, LOAD_FAILURE_FIX.desktop],
+  ])('shows a failure of the whole load as an entry of its own (remote browser: %s)', (isRemote, fix, otherFix) => {
     const failed = result({ loadFailure: 'The mods folder could not be read: no answer' })
     const page = renderToStaticMarkup(createElement(ModErrorsPage, { result: failed, isRemote }))
     expect(page).toContain('The mods folder could not be read: no answer')
     expect(page).toContain(fix)
+    expect(page).not.toContain(otherFix)
     expect(page).not.toContain('No errors')
     expect(page).not.toContain('Everything else works')
   })

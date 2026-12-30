@@ -125,7 +125,7 @@ class CustomVMRServiceClass {
       // Pre-load manifests for all models
       if (rules.length > 0) {
         await this.preloadManifestsForVMR(basePath)
-        this.loadedFiles.push('(HTTP API)')
+        this.loadedFiles.push('the VMR files on the host PC')
       }
     } catch (error) {
       console.warn('[CustomVMRService] Error fetching VMR rules from API:', error)

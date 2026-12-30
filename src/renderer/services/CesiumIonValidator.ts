@@ -39,7 +39,8 @@ export async function validateCesiumIonToken(token: string): Promise<CesiumToken
   if (!JWT_SHAPE.test(trimmed)) {
     return {
       status: 'invalid',
-      message: "Doesn't look like a Cesium Ion token. Tokens have three dot-separated parts.",
+      message:
+        'This is not a Cesium Ion token, which has three parts joined by dots. Copy it again from the Access Tokens page.',
     }
   }
 
@@ -61,13 +62,13 @@ export async function validateCesiumIonToken(token: string): Promise<CesiumToken
     }
     return {
       status: 'unverified',
-      message: `Cesium Ion returned ${response.status}. Couldn't verify the token.`,
+      message: `Cesium Ion could not check the token (it answered ${response.status}). Save it anyway, or try again later.`,
     }
   } catch (error) {
     const reason = error instanceof Error ? error.message : 'unknown error'
     return {
       status: 'unverified',
-      message: `Couldn't reach Cesium Ion (${reason}).`,
+      message: `Could not reach Cesium Ion (${reason}). Check your connection, or save the token anyway.`,
     }
   } finally {
     clearTimeout(timeout)

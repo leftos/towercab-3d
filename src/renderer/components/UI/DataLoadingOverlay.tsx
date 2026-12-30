@@ -39,7 +39,7 @@ export function DataLoadingOverlay() {
   return (
     <div className="data-loading-overlay">
       <div className="data-loading-spinner" />
-      <span className="data-loading-text">Waiting for data updates...</span>
+      <span className="data-loading-text">Waiting for aircraft positions...</span>
     </div>
   )
 }

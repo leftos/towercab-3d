@@ -65,8 +65,8 @@ function TokenPrompt({ onClose, onSave }: TokenPromptProps) {
   return (
     <div className="token-prompt-overlay">
       <div className="token-prompt-modal" role="dialog" aria-labelledby="token-prompt-title">
-        <h2 id="token-prompt-title">Cesium Ion Access Token Required</h2>
-        <p>TowerCab 3D uses Cesium Ion for terrain and satellite imagery. You need a free access token to continue.</p>
+        <h2 id="token-prompt-title">Cesium Ion token</h2>
+        <p>TowerCab 3D uses Cesium Ion for terrain and satellite imagery. It needs a token, which is free.</p>
         <ol>
           <li>
             <a href={SIGNUP_URL} className="external-link" onClick={openExternal(SIGNUP_URL)}>
@@ -85,7 +85,7 @@ function TokenPrompt({ onClose, onSave }: TokenPromptProps) {
           type="text"
           value={tokenInput}
           onChange={onInputChange}
-          placeholder="Paste your Cesium Ion access token here"
+          placeholder="Cesium Ion token"
           className="token-prompt-input"
           spellCheck={false}
           autoComplete="off"
@@ -94,14 +94,14 @@ function TokenPrompt({ onClose, onSave }: TokenPromptProps) {
           aria-describedby={saveState.kind === 'idle' ? undefined : 'token-prompt-status'}
         />
         <div id="token-prompt-status" className={`token-prompt-status status-${saveState.kind}`}>
-          {saveState.kind === 'validating' && <span>Verifying token with Cesium Ion…</span>}
+          {saveState.kind === 'validating' && <span>Checking the token with Cesium Ion...</span>}
           {saveState.kind === 'invalid' && <span>{saveState.message}</span>}
           {saveState.kind === 'unverified' && <span>{saveState.message}</span>}
         </div>
         <div className="token-prompt-actions">
           <div className="token-prompt-skip">
             <button type="button" className="token-button secondary" onClick={onClose}>
-              Skip for now
+              Not now
             </button>
             <p className="token-prompt-warning">Terrain and imagery won't load without a token.</p>
           </div>
@@ -112,7 +112,7 @@ function TokenPrompt({ onClose, onSave }: TokenPromptProps) {
               </button>
             ) : (
               <button type="button" className="token-button primary" onClick={handleSave} disabled={!canSave}>
-                {isBusy ? 'Verifying…' : 'Save Token'}
+                {isBusy ? 'Checking...' : 'Save token'}
               </button>
             )}
           </div>

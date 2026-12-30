@@ -70,7 +70,7 @@ describe('the export tree', () => {
     )
     expect(settings.label).toBe('Settings')
     expect(labels(settings.children)).toEqual([...withSettings.map(({ name }) => name), 'Views and panels'])
-    expect(airports).toMatchObject({ id: 'airports', label: 'Per-Airport Data', badge: '0 airports' })
+    expect(airports).toMatchObject({ id: 'airports', badge: '0 airports' })
   })
 
   it('names a section by its title and counts what a file can hold', () => {

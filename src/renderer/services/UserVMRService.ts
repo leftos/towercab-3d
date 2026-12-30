@@ -156,7 +156,7 @@ class UserVMRServiceClass {
 
     if (!isTauri()) {
       // Browser mode - VMR files must be loaded via server API
-      onProgress?.('Loading VMR rules from API...', 0)
+      onProgress?.('Getting the VMR rules from the host PC...', 0)
       await this.loadFromAPI()
       this.initialized = true
       onProgress?.('VMR rules loaded', 100)
@@ -172,7 +172,7 @@ class UserVMRServiceClass {
       return
     }
 
-    onProgress?.('Parsing VMR files...', 10)
+    onProgress?.('Reading the VMR files...', 10)
 
     try {
       // Use Rust backend for cached VMR parsing
@@ -194,7 +194,7 @@ class UserVMRServiceClass {
       console.warn('[UserVMRService] Failed to parse VMR files:', error)
     }
 
-    onProgress?.(`Loaded ${this.loadedFiles.length} VMR file(s)`, 100)
+    onProgress?.(`VMR files loaded: ${this.loadedFiles.length}`, 100)
     this.initialized = true
 
     if (this.defaultRules.size > 0 || this.airlineRules.size > 0) {

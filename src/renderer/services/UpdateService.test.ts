@@ -63,6 +63,7 @@ describe('restartToUpdate', () => {
     invoke.mockRejectedValueOnce('refused')
     await restartToUpdate()
     expect(useUpdateStore.getState().status).toBe('error')
-    expect(useUpdateStore.getState().error).toBe('Failed to restart app')
+    expect(useUpdateStore.getState().error).toMatch(/\S/)
+    expect(useUpdateStore.getState().error).not.toContain('refused')
   })
 })

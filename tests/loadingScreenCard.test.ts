@@ -1,10 +1,7 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { type SettingsFailure, SettingsFailureCard } from '../src/renderer/components/UI/LoadingScreen'
-
-const DAMAGED_TEXT =
-  'Trying again will not help unless the file is repaired. Starting over resets your settings, map key included. Saved views stay, and the damaged file is kept as a copy.'
+import { SETTINGS_FAILURE_TEXT, type SettingsFailure, SettingsFailureCard } from '../src/renderer/components/UI/LoadingScreen'
 
 interface ButtonProps {
   onClick?: () => void
@@ -94,9 +91,15 @@ describe('the settings failure card', () => {
     expect(props.onRetry).toHaveBeenCalledTimes(1)
   })
 
-  it('says the damaged file is kept and the saved views stay', () => {
-    const { element } = renderCard()
+  it.each([
+    ['damaged', false, 'damaged'],
+    ['damaged', true, 'remote'],
+    ['unavailable', false, 'unavailable'],
+    ['unavailable', true, 'remote'],
+  ] as const)('for a file that is %s (remote browser: %s) shows the text "%s" alone', (kind, remote, key) => {
+    const page = renderToStaticMarkup(renderCard({ kind, remote }).element)
 
-    expect(renderToStaticMarkup(element)).toContain(DAMAGED_TEXT)
+    const shown = Object.entries(SETTINGS_FAILURE_TEXT).filter(([, text]) => page.includes(text))
+    expect(shown.map(([shownKey]) => shownKey)).toEqual([key])
   })
 })

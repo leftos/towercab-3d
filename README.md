@@ -111,7 +111,7 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 
 ### Modding Support
 - Custom aircraft 3D models (glTF/GLB format)
-- Scenery packages for an airport: a tower cab, the outside of its buildings, or both
+- Scenery mods for an airport: a tower cab, the outside of its buildings, or both
 - FSLTL and AIG model support with airline-specific liveries (on-demand conversion)
 - Custom VMR rules for advanced model matching
 - See [MODDING.md](MODDING.md) for details
@@ -182,7 +182,7 @@ Start the server in Settings → Connections → Remote access; it is then reach
    - macOS/Linux: Run `ifconfig` or `ip addr` and look for your network interface
 2. On your iPad or other device, open a web browser and navigate to `http://[your-pc-ip]:8765`
 3. The app will load with the same settings, bookmarks, and mods as the desktop app
-4. On first connection from a touch device, you'll be prompted to apply optimized graphics settings
+4. On first connection from a touch device, you'll be offered a lighter graphics preset
 
 ## Controls
 
@@ -281,7 +281,7 @@ towercab-3d/
 ├── resources/          # Static assets (icons, etc.)
 └── mods/               # Custom models directory
     ├── aircraft/       # Aircraft model mods
-    └── scenery/        # Scenery packages
+    └── scenery/        # Scenery mods
 ```
 
 ## Technology Stack

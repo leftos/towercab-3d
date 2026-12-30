@@ -26,10 +26,10 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Settings has new General, Connections, Traffic & datablocks, Aircraft models, Scene (once Graphics), Weather, Camera & input and Storage & replay pages, where each setting you change gets a button that puts it back.
 - In Settings, a dot marks each page you changed, links jump to its sections, and **Restart now** saves your changes and restarts the app.
 - Advanced settings stay out of the way until you turn on **Show advanced**, and tags show what applies to all devices or needs a restart.
-- The Cesium token, Google Maps key and RealTraffic license key now show as dots until you press **Show**.
+- The Cesium Ion token, Google Maps key and RealTraffic license key now show as dots until you press **Show**.
 - Mods moved from Settings to their own **Mods and Scenery** screen in the bottom bar, which also says how to fix a mod that did not load.
-- Tower mods no longer draw: turn yours into a scenery package with the guide **Errors** links to. Camera views saved at its airport shift.
-- **Reposition** now moves the cab of your own scenery package, sets its camera and shows the result at once, without a restart.
+- Tower mods no longer draw: turn yours into a scenery mod with the guide **Errors** links to. Camera views saved at its airport shift.
+- **Reposition** now moves the cab of your own scenery mod, sets its camera and shows the result at once, without a restart.
 - The Mac app is now signed and notarized by Apple, so it opens like any other app, without the Terminal command.
 - Fog, haze and smoke now each have their own colour, no longer turn nearly black at sunrise, and take a soft rose tint toward a low sun.
 - The app runs much smoother, most of all with insets open and while you turn the camera, because undrawn aircraft no longer take up time.
@@ -74,7 +74,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - The tower and orbit cameras no longer jump up and stay there while the ground loads again after an airport switch or a flattening change.
 - **Flattened airport runways** now also levels the taxiways and aprons it left out at almost every airport, and small airports with a single paved area.
 - Runways whose data lacks a height, as at Chicago O'Hare, no longer sink into a deep trench with **Flattened airport runways** on.
-- A settings file that cannot be read at start is no longer overwritten with defaults: the app waits and offers Retry or a fresh start.
+- A settings file that cannot be read at start is no longer overwritten with defaults: the app waits and offers **Try again** or a fresh start.
 - Label and traffic settings no longer go back to old values each time the app starts.
 - A leader line length with a half in it no longer stops every shared setting from being saved.
 - Aircraft no longer freeze when the PC clock is set back while vNAS updates are coming in.

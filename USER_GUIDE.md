@@ -121,7 +121,7 @@ A new install starts with graphics settings chosen for the device: the desktop a
 
 A new install and a reset also set the replay length: 15 minutes in the desktop app and a desktop browser, 5 on an iPad or other wide touch screen, 3 on a phone.
 
-In a browser on a touch device, you may also be offered optimized settings, but only when applying them would change something; a new iPad or phone already has them and sees no window. The window lists what it sets. **Apply Optimizations** leaves **3D buildings** as you have it, and **Keep My Settings** closes it. The desktop app never shows it.
+In a browser on a touch device, you may also be offered a lighter preset, but only when using it would change something; a new iPad or phone already has them and sees no window. The window lists what it sets. **Use this preset** leaves **3D buildings** as you have it, and **Keep my settings** closes it. The desktop app never shows it.
 
 **iPad or tablet preset** (every iPad, an iPad mini or a slow one included; phones, Android tablets and low-end touch devices other than iPads are offered the phone preset, with Low weather quality):
 - Shadows off for smoother performance
@@ -157,7 +157,7 @@ The following settings are synchronized across all connected devices (stored on 
 - Cesium Ion token
 - Camera bookmarks (100 slots per airport)
 - Datablock positions (per-aircraft datablock positions)
-- Viewport layouts
+- View layouts
 - Recent airports list
 - Traffic filters and datablock settings (all but the datablock font size and Hide datablocks behind buildings); a remote browser shows these read-only
 
@@ -672,7 +672,7 @@ Each viewport maintains its own:
 
 ### Viewport Persistence
 
-Inset viewport positions and sizes are saved per-airport. When you return to an airport, your viewport layout is restored.
+Inset viewport positions and sizes are saved per-airport. When you return to an airport, your view layout is restored.
 
 ---
 
@@ -933,7 +933,7 @@ In a remote browser, Updates, Import / export settings and Repair settings are h
 
 Both windows show a tree with a tick box for each part: the settings by category and section as in the drawer, **Views and panels** (METAR overlay, aircraft panel size, followed-aircraft pinning, answered prompts, default, recent and favorite airports, imagery provider; Google Maps is taken only where a Google key is set), and each airport's saved views.
 
-An export holds what you tick, including settings shared with remote browsers. It never holds keys or tokens, the server settings, the YAAT Local address or Graphics backend, and it does not hold the model folders, VMR files, model cache or your answers to the scenery prompts.
+An export holds what you tick, including the settings for all devices. It never holds keys or tokens, the server settings, the YAAT Local address or Graphics backend, and it does not hold the model folders, VMR files, model cache or your answers to the scenery prompts.
 
 An import reads files from this and earlier versions, changes only what you tick and the file holds, and keeps every ticked airport. For bookmarks, **Merge** adds the file's to yours and **Replace** puts them in place of yours.
 
@@ -1231,9 +1231,9 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 4. Order the sources under **Model sources** to choose which takes precedence when both have a livery
 5. Optionally choose a **Model cache folder** for persistent storage; any `.vmr` files in the folder you choose are added to your VMR files
 
-While the indexing window is open, camera keys and shortcuts wait.
+While the window that reads the models is open, camera keys and shortcuts wait.
 
-### Model Matching
+### Model matching
 
 TowerCab 3D matches aircraft to models in this order:
 
@@ -1251,7 +1251,7 @@ TowerCab 3D matches aircraft to models in this order:
 - **Multiple Engine Variants**: Supports aircraft with GE, PW, or RR engine variants
 - **Texture Scaling**: Choose texture resolution (Full 4K, 2K, 1K, or 512) to balance quality and storage
 - **LRU Cache**: Automatic cleanup when cache limit is reached
-- **3D Preview**: Press F3 to open the Model Matching dialog and preview any aircraft's 3D model
+- **3D Preview**: Press F3 to open the Model matching window and preview any aircraft's 3D model
 
 ### Custom VMR Rules
 
@@ -1286,13 +1286,13 @@ The **Mods and Scenery** button in the controls bar and the replay bar opens thi
 - If the list cannot be fetched, the page says so and offers **Try again**; installed scenery still works
 - The arrow keys move between cards, and **Enter** goes to the card's button
 
-**Your mods** lists what is installed: scenery (your own packages with a tower cab have **Reposition**, desktop app only), aircraft models, VMR files, git repositories (desktop app only, when a mod comes from one) and tower positions.
+**Your mods** lists what is installed: scenery (your own scenery mods with a tower cab have **Reposition**, desktop app only), aircraft models, VMR files, git repositories (desktop app only, when a mod comes from one) and tower positions.
 
-**Scenery** shows each scenery mod's airport, name, author, version, model count and tower cab, with the cab's author where given (a mod holding only a cab shows no count). The desktop app lists only your own here; a remote browser also lists official scenery, with an **Official** badge, no checkbox and no way to disable it. To disable any other mod, uncheck it, click **Save Changes** and restart the application.
+**Scenery** shows each scenery mod's airport, name, author, version, model count and tower cab, with the cab's author where given (a mod holding only a cab shows no count). The desktop app lists only your own here; a remote browser also lists official scenery, with an **Official** badge, no checkbox and no way to disable it. To disable any other mod, uncheck it, click **Save changes** and restart the application.
 
 **Errors**, with a count in the menu, lists what did not load: mods that failed to load, two scenery mods of your own for one airport that clash, a cab-only scenery mod that is not used, a scenery model that fails to load (`Model "<id>" failed to load: <reason>`), an old tower mod, and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
 
-An old tower mod is no longer drawn. Its entry, there whether it is switched off or not, says so, asks you to turn it into a scenery package that holds only a tower cab, and links to [the recipe](MODDING.md#turn-an-old-tower-mod-into-a-scenery-package). Camera views you saved at its airport while the mod's camera was the default shift without it; a package made by the recipe keeps that camera, and with it their place.
+An old tower mod is no longer drawn. Its entry, there whether it is switched off or not, says so, asks you to turn it into a scenery mod that holds only a tower cab, and links to [the recipe](MODDING.md#turn-an-old-tower-mod-into-a-scenery-mod). Camera views you saved at its airport while the mod's camera was the default shift without it; a mod made by the recipe keeps that camera, and with it their place.
 
 **Escape** or the X closes the screen and returns the focus to the **Mods and Scenery** button, and so does a click beside it unless a switch is unsaved. It fills a narrow window. The screen and Settings are never open together, and the command line does not open over it. See [MODDING.md](MODDING.md) for the manifest formats.
 
@@ -1326,15 +1326,15 @@ Parts of a model made to glow come on after dusk (with Day and night light on), 
 
 With **Tower cab from outside** on, the cab is also drawn when you look from outside, while the scenery's tower can be drawn (a mod holding only a cab, drawn alone, needs no tower). A tower made with see-through window glass then shows the cab through its windows; any other tower keeps its opaque glass.
 
-In the desktop app, **Reposition** moves the tower cab of your own scenery package and sets the package's camera. It is on **Your mods**, under **Scenery**, for each of your own packages that holds a cab, never for official scenery. It is off while the package is switched off or its cab is not the one in use, and its tooltip says why.
+In the desktop app, **Reposition** moves the tower cab of your own scenery mod and sets the mod's camera. It is on **Your mods**, under **Scenery**, for each of your own scenery mods that holds a cab, never for official scenery. It is off while the mod is switched off or its cab is not the one in use, and its tooltip says why.
 
 The tool moves the cab and the camera, never the tower or other models. While it is open, the cab shows from everywhere, also with **3D buildings** at **Off**; your settings stay as they were.
 
 Step 1 moves the cab. When you press **Enter**, it settles on the ground at its new place. Its height counts from the ground under it, so a height you set by eye can shift by some metres at that moment.
 
-Step 2 sets the camera; pitch is not saved. **Enter** saves the cab's position and the camera into the package's `manifest.json`, and the change applies at once, without a restart. In a package without a tower, a save while the ground is still loading is refused with a message; press **Enter** again.
+Step 2 sets the camera; pitch is not saved. **Enter** saves the cab's position and the camera into the mod's `manifest.json`, and the change applies at once, without a restart. In a mod without a tower, a save while the ground is still loading is refused with a message; press **Enter** again.
 
-If the package's folder cannot be written, the new manifest goes to `temp-manifests` in the app's data folder, a message names the path, and the package stays as it was. The keys are under [Tower Positioning Mode](#tower-positioning-mode-when-repositioning-a-tower-cab).
+If the mod's folder cannot be written, the new manifest goes to `temp-manifests` in the app's data folder, a message names the path, and the mod stays as it was. The keys are under [Tower Positioning Mode](#tower-positioning-mode-when-repositioning-a-tower-cab).
 
 If you make scenery, a checker for your mod folder comes with the app: see [Making a scenery mod, step by step](MODDING.md#making-a-scenery-mod-step-by-step).
 
@@ -1348,7 +1348,7 @@ Where a bundled position is corrected, a view you have not moved stands at the n
 
 You can override bundled positions or add new ones for airports not included:
 1. Create JSON files in `mods/tower-positions/{ICAO}.json`
-2. Specify 3D view (lat/lon/height/heading) and 2D view (altitude/heading) positions
+2. Specify 3D view (lat/lon/height/heading) and top-down view (altitude/heading) positions
 3. Or use **Shift+Click "Save App Default"** in the app to save your current view
 4. User positions in `mods/tower-positions/` take priority over bundled data
 
@@ -1536,9 +1536,9 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 **Symptom:** The loading screen stays, with a card about the settings
 
 **Solutions:**
-1. "Settings could not be read": another program holds the file. Click **Retry**
-2. "The settings file is damaged": click **Start over with defaults**. Your settings are reset, map key included; saved views stay, and the damaged file is kept beside the new one with `.corrupt-` in its name
-3. In a remote browser: check that the computer running TowerCab 3D is on and reachable, then click **Retry**
+1. "Settings could not be read": another program holds the file. Click **Try again**
+2. "The settings file is damaged": click **Start over with defaults**. Your settings are reset, the Cesium Ion token included; saved views stay, and the damaged file is kept beside the new one with `.corrupt-` in its name
+3. In a remote browser: check that the host PC is on and reachable, then click **Try again**
 
 ### Mods Not Loading
 

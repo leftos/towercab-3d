@@ -34,7 +34,7 @@ export function useTowerPositioningStart(onStart: () => void): (mod: SceneryModI
 
       const icao = mod.icao.toUpperCase()
       if (!airports.has(icao)) {
-        showFeedback(`Airport ${icao} not found`, 'error')
+        showFeedback(`${icao} is not in the airport list`, 'error')
         return
       }
 
@@ -53,7 +53,7 @@ export function useTowerPositioningStart(onStart: () => void): (mod: SceneryModI
         modelPosition: { lat, lon, height, rotation },
         cameraPosition: wizardCamera(mod.manifest),
       })
-      showFeedback(`Positioning mode started for ${icao}`, 'success')
+      showFeedback(`Moving the cab at ${icao}`, 'success')
     },
     [airports, selectAirport, showFeedback, startPositioning, onStart],
   )

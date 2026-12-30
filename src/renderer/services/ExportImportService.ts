@@ -76,13 +76,14 @@ export function validateExportData(data: unknown): data is ExportData | Selectiv
   return true
 }
 
-const NOT_LOADED =
-  'Nothing was imported: the settings shared with remote browsers are not loaded yet. Try again in a moment.'
+/** What the import says while the settings it would write to are not loaded */
+export const NOT_LOADED =
+  'Nothing was imported: the settings for all devices are not loaded yet. Try again in a moment.'
 const KEPT_TRAFFIC_SOURCE = 'The traffic source was left as it is, since RealTraffic needs a license key.'
 
 /** What was not imported, as parts of one sentence */
 function problemsOf({ leftOut, unsaved }: SettingsImportCount): string[] {
-  const failed = `${unsaved} shared ${unsaved === 1 ? 'setting' : 'settings'} could not be saved`
+  const failed = `${unsaved} ${unsaved === 1 ? 'setting' : 'settings'} for all devices could not be saved`
   const refused =
     leftOut === 1
       ? '1 setting was left out because its value was not valid'
@@ -90,15 +91,19 @@ function problemsOf({ leftOut, unsaved }: SettingsImportCount): string[] {
   return [...(unsaved > 0 ? [failed] : []), ...(leftOut > 0 ? [refused] : [])]
 }
 
+/** How the message of an import that ran begins */
+export const IMPORT_OUTCOME = { some: 'Imported', nothing: 'Nothing was imported' }
+
 /** The first sentence, without its full stop: what was imported, or what was not */
 function outcomeText(count: SettingsImportCount, airportCount: number): string {
   const imported = [
     ...(count.taken > 0 ? ['settings'] : []),
-    ...(airportCount > 0 ? [`${airportCount} airport(s)`] : []),
+    ...(airportCount > 0 ? [`${airportCount} ${airportCount === 1 ? 'airport' : 'airports'}`] : []),
   ]
   const problems = problemsOf(count).join(' and ')
-  if (imported.length === 0) return problems ? `Nothing was imported: ${problems}` : 'Nothing was imported'
-  return problems ? `Imported, but ${problems}` : `Successfully imported ${imported.join(' and ')}`
+  const { some, nothing } = IMPORT_OUTCOME
+  if (imported.length === 0) return problems ? `${nothing}: ${problems}` : nothing
+  return problems ? `${some}, but ${problems}` : `${some} ${imported.join(' and ')}`
 }
 
 function importResult(count: SettingsImportCount, importedAirports: string[]): ImportResult {
@@ -128,7 +133,10 @@ export async function importData(
     const { imported, leftOut } = importAirports(contents.airports, selectedIds, mergeMode)
     return importResult({ ...count, leftOut: count.leftOut + leftOut }, imported)
   } catch (error) {
-    return { ...nothing, message: `Import failed: ${error instanceof Error ? error.message : 'Unknown error'}` }
+    return {
+      ...nothing,
+      message: `Could not finish the import: ${error instanceof Error ? error.message : 'unknown error'}. Some settings may already be imported.`,
+    }
   }
 }
 
@@ -162,17 +170,21 @@ export async function readImportFile(file: File): Promise<ExportData | Selective
         const data = JSON.parse(json)
 
         if (!validateExportData(data)) {
-          reject(new Error('Invalid export file format'))
+          reject(new Error('This is not a settings file from TowerCab 3D. Choose one made with Export settings.'))
           return
         }
 
         resolve(data)
       } catch (error) {
-        reject(new Error(`Failed to parse file: ${error instanceof Error ? error.message : 'Unknown error'}`))
+        reject(
+          new Error(
+            `The file is damaged or is not a settings file (${error instanceof Error ? error.message : 'unknown error'}).`,
+          ),
+        )
       }
     }
 
-    reader.onerror = () => reject(new Error('Failed to read file'))
+    reader.onerror = () => reject(new Error('Could not read the file. Choose it again.'))
     reader.readAsText(file)
   })
 }

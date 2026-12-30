@@ -66,7 +66,7 @@ async function applySaved(request: CabSaveRequest): Promise<void> {
   try {
     await modService.reloadUserScenery(modId)
   } catch (error) {
-    throw new Error(`Saved, but the package could not be read again: ${reasonOf(error)}`, { cause: error })
+    throw new Error(`Saved, but the scenery mod could not be read again: ${reasonOf(error)}`, { cause: error })
   }
   takeGround(request)
   useAirportStore.getState().followDefaultCamera(icao, { turnIfUnmoved: false })

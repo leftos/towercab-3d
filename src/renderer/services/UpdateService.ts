@@ -62,7 +62,7 @@ export async function checkForUpdates(): Promise<boolean> {
     }
   } catch (error) {
     console.error('[Update] Check failed:', error)
-    store.setError(error instanceof Error ? error.message : 'Failed to check for updates')
+    store.setError(error instanceof Error ? error.message : 'the check for updates failed')
     return false
   }
 }
@@ -79,7 +79,7 @@ export async function downloadAndInstallUpdate(): Promise<void> {
   const store = useUpdateStore.getState()
 
   if (!currentUpdate) {
-    store.setError('No update available')
+    store.setError('no update is ready to install')
     return
   }
 
@@ -108,7 +108,7 @@ export async function downloadAndInstallUpdate(): Promise<void> {
     console.log('[Update] Update installed, ready to restart')
   } catch (error) {
     console.error('[Update] Download/install failed:', error)
-    store.setError(error instanceof Error ? error.message : 'Failed to download update')
+    store.setError(error instanceof Error ? error.message : 'the download or the installation failed')
   }
 }
 
@@ -132,7 +132,9 @@ export async function restartToUpdate(): Promise<void> {
     await restartApp()
   } catch (error) {
     console.error('[Update] Failed to restart app:', error)
-    useUpdateStore.getState().setError(error instanceof Error ? error.message : 'Failed to restart app')
+    useUpdateStore
+      .getState()
+      .setError(error instanceof Error ? error.message : 'the app could not restart. Close it and start it again')
   }
 }
 

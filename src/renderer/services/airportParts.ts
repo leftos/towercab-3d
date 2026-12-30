@@ -79,10 +79,10 @@ function checkBookmarks({ bookmarks }: AirportParts): CheckedParts {
 export const AIRPORT_PARTS: readonly AirportPart[] = [
   {
     id: 'viewports',
-    label: 'Viewport Layout',
+    label: 'View layout',
     isHeld: ({ viewports }) => isFilled(viewports),
     check: (airport) => wholePart(readViewportLayout(airport)),
-    badge: (airport) => (insetCount(airport) > 0 ? counted(insetCount(airport), 'inset') : 'main only'),
+    badge: (airport) => (insetCount(airport) > 0 ? counted(insetCount(airport), 'inset') : 'main view only'),
     pick: ({ viewports, activeViewportId, defaultConfig }) => ({
       viewports,
       activeViewportId: activeViewportId || 'main',
@@ -91,7 +91,7 @@ export const AIRPORT_PARTS: readonly AirportPart[] = [
   },
   {
     id: 'default3d',
-    label: '3D Default View',
+    label: 'Default 3D view',
     isHeld: ({ default3d }) => isFilled(default3d),
     check: (airport) => {
       const default3d = readDefaultView(airport.default3d)
@@ -101,7 +101,7 @@ export const AIRPORT_PARTS: readonly AirportPart[] = [
   },
   {
     id: 'default2d',
-    label: '2D Default View',
+    label: 'Default top-down view',
     isHeld: ({ default2d }) => isFilled(default2d),
     check: (airport) => {
       const default2d = readDefaultView(airport.default2d)
@@ -111,7 +111,7 @@ export const AIRPORT_PARTS: readonly AirportPart[] = [
   },
   {
     id: 'bookmarks',
-    label: 'Camera Bookmarks',
+    label: 'Bookmarks',
     isHeld: ({ bookmarks }) => isFilled(bookmarks),
     check: checkBookmarks,
     badge: (airport) => counted(bookmarkCount(airport), 'bookmark'),
@@ -119,7 +119,7 @@ export const AIRPORT_PARTS: readonly AirportPart[] = [
   },
   {
     id: 'datablockPosition',
-    label: 'Datablock Position',
+    label: 'Datablock position',
     isHeld: ({ datablockPosition }) => isFilled(datablockPosition),
     check: ({ datablockPosition }) => wholePart(isDatablockPosition(datablockPosition) ? { datablockPosition } : null),
     pick: ({ datablockPosition }) => ({ datablockPosition }),

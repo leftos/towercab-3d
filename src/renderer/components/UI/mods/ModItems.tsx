@@ -90,8 +90,8 @@ function RepositionButton({ scenery, onPosition }: RepositionButtonProps) {
       disabled={!isUsed}
       title={
         isUsed
-          ? "Move this package's cab and set its camera"
-          : 'This cab is not in use: the package is switched off, or another one gives the airport its cab'
+          ? "Move this mod's cab and set its camera"
+          : 'This cab is not in use: the mod is switched off, or another mod gives the airport its cab'
       }
     >
       Reposition

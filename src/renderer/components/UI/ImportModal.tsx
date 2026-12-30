@@ -38,14 +38,26 @@ export function ImportCloseButton({ isImporting, onClose }: ImportCloseButtonPro
   )
 }
 
+/** Why the Import button is off */
+export const IMPORT_BLOCKED = {
+  emptyFile: 'This file holds nothing that can be imported',
+  nothingTicked: 'Tick something to import first',
+}
+
 interface ImportActionsProps {
   isImporting: boolean
-  hasSelection: boolean
+  /** The ids of all the file holds that an import can take */
+  leafIds: readonly string[]
+  /** The ticked ids, some of which may be of a file chosen before */
+  selectedIds: ReadonlySet<string>
   onBack: () => void
   onImport: () => void
 }
 
-export function ImportActions({ isImporting, hasSelection, onBack, onImport }: ImportActionsProps) {
+export function ImportActions({ isImporting, leafIds, selectedIds, onBack, onImport }: ImportActionsProps) {
+  const hasSelection = leafIds.some((id) => selectedIds.has(id))
+  const blocked = leafIds.length === 0 ? IMPORT_BLOCKED.emptyFile : IMPORT_BLOCKED.nothingTicked
+  const reason = hasSelection ? undefined : blocked
   return (
     <div className="import-actions">
       <button type="button" className="control-button" onClick={onBack} disabled={isImporting}>
@@ -56,8 +68,9 @@ export function ImportActions({ isImporting, hasSelection, onBack, onImport }: I
         className="control-button primary"
         onClick={onImport}
         disabled={!hasSelection || isImporting}
+        title={reason}
       >
-        Import Selected
+        Import
       </button>
     </div>
   )
@@ -107,7 +120,7 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
       // Selection will be set after tree is built (via useEffect)
       setStep('select')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to read file')
+      setError(err instanceof Error ? err.message : 'Could not read the file. Choose it again.')
     }
 
     // Reset file input
@@ -145,7 +158,9 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
       await onElectronImport()
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to import from Electron')
+      setError(
+        err instanceof Error ? err.message : 'Could not import the settings of the old Electron version. Try again.',
+      )
     }
   }
 
@@ -165,9 +180,9 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
       <div className="settings-modal import-modal" role="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="settings-header">
           <h2>
-            {step === 'source' && 'Import Settings'}
-            {step === 'select' && 'Select What to Import'}
-            {step === 'complete' && 'Import Complete'}
+            {step === 'source' && 'Import settings'}
+            {step === 'select' && 'Contents of the file'}
+            {step === 'complete' && 'Import finished'}
           </h2>
           <ImportCloseButton isImporting={isImporting} onClose={leave} />
         </div>
@@ -175,10 +190,10 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
         <div className="settings-content">
           {step === 'source' && (
             <div className="settings-section">
-              <h3>Choose Import Source</h3>
+              <h3>Source</h3>
               <p className="setting-hint" style={{ marginBottom: '12px' }}>
-                Settings from the Electron version are automatically imported on first launch. Use these options to
-                manually re-import or import from a file.
+                If you used the old Electron version, its settings were imported at the first start. Here you can import
+                them again, or import a file.
               </p>
 
               <div className="setting-item">
@@ -196,10 +211,10 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
                     <line x1="8" y1="21" x2="16" y2="21" />
                     <line x1="12" y1="17" x2="12" y2="21" />
                   </svg>
-                  Re-import from Electron version
+                  Import from the old Electron version
                 </button>
                 <p className="setting-hint" style={{ marginTop: '8px' }}>
-                  Reads settings from the old Electron app data folder.
+                  Reads the settings that version left behind.
                 </p>
               </div>
 
@@ -223,7 +238,7 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
                     <line x1="12" y1="18" x2="12" y2="12" />
                     <line x1="9" y1="15" x2="15" y2="15" />
                   </svg>
-                  Import from exported file
+                  Import from a file
                 </button>
                 <input
                   ref={fileInputRef}
@@ -233,7 +248,7 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
                   style={{ display: 'none' }}
                 />
                 <p className="setting-hint" style={{ marginTop: '8px' }}>
-                  Select a previously exported towercab-export.json file.
+                  A file made with Export settings, named towercab-export- and its date.
                 </p>
               </div>
 
@@ -244,7 +259,10 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
           {step === 'select' && exportData && (
             <>
               <div className="import-tree-section">
-                <p className="step-description">Select which settings and airport data to import from the file.</p>
+                <p className="step-description">
+                  Untick what to leave out. What stays ticked replaces what you have now, layouts and default views too.
+                  Bookmarks follow the choice below.
+                </p>
                 <SettingsTreeView
                   nodes={treeNodes}
                   selectedIds={selectedIds}
@@ -255,7 +273,7 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
               </div>
 
               <div className="settings-section">
-                <h3>Import Mode</h3>
+                <h3>Bookmarks</h3>
                 <div className="setting-item">
                   <div className="radio-group-vertical">
                     <label>
@@ -266,7 +284,8 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
                         checked={mergeMode === 'merge'}
                         onChange={() => setMergeMode('merge')}
                       />
-                      Merge (keep existing bookmarks, add new ones)
+                      Merge: keep your bookmarks and add the file&apos;s. Where both use a slot, the file&apos;s
+                      bookmark wins.
                     </label>
                     <label>
                       <input
@@ -276,7 +295,7 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
                         checked={mergeMode === 'replace'}
                         onChange={() => setMergeMode('replace')}
                       />
-                      Replace (overwrite existing airport data)
+                      Replace: an airport&apos;s bookmarks in the file take the place of all of yours there.
                     </label>
                   </div>
                 </div>
@@ -284,7 +303,8 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
 
               <ImportActions
                 isImporting={isImporting}
-                hasSelection={selectedIds.size > 0}
+                leafIds={allLeafIds}
+                selectedIds={selectedIds}
                 onBack={unlessImporting(isImporting, () => setStep('source'))}
                 onImport={handleImport}
               />

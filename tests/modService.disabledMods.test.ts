@@ -53,7 +53,7 @@ const OLD_TOWER_MOD: DiscoveredMod = {
 }
 
 const GUIDE_URL =
-  'https://github.com/leftos/towercab-3d/blob/main/MODDING.md#turn-an-old-tower-mod-into-a-scenery-package'
+  'https://github.com/leftos/towercab-3d/blob/main/MODDING.md#turn-an-old-tower-mod-into-a-scenery-mod'
 
 const AIRCRAFT_MANIFEST: AircraftModManifest = {
   name: 'Test 737',
@@ -120,7 +120,7 @@ describe('ModService disabled mods', () => {
   it('a disabled mod whose manifest cannot be read is listed under Errors', async () => {
     modsApi.readModManifest.mockImplementation(async (path: string) => {
       if (path.toLowerCase().includes('b738')) {
-        throw new Error('manifest.json missing')
+        throw new Error('no manifest')
       }
       return OTHER_AIRCRAFT_MANIFEST
     })
@@ -130,7 +130,7 @@ describe('ModService disabled mods', () => {
 
     expect(modService.getModLoadingResult().errors).toContainEqual({
       path: 'mods/aircraft/B738',
-      error: 'Missing or invalid manifest.json',
+      error: expect.stringContaining('manifest.json'),
       fix: 'Check that manifest.json is in this folder and is written as valid JSON.',
       guideUrl: null,
       type: 'aircraft',

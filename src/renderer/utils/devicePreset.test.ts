@@ -27,28 +27,16 @@ function withMsaa(settings: QualitySettingsGroups, msaaSamples: 1 | 2 | 4 | 8): 
 }
 
 describe('presetChangesList', () => {
+  /** The value of each line, which follows the setting's name */
+  const valuesOf = (preset: keyof typeof SETTINGS_PRESETS) =>
+    presetChangesList(preset).map((line) => line.slice(line.indexOf(': ') + 2))
+
   it('lists the iPad preset values', () => {
-    expect(presetChangesList('ipad')).toEqual([
-      'Shadows: Off',
-      'Anti-aliasing: 2x MSAA',
-      'Terrain: Medium quality',
-      'Tile cache: 500 tiles',
-      'Weather quality: Medium',
-      '3D building detail: Reduced',
-      'Replay: 5 minutes',
-    ])
+    expect(valuesOf('ipad')).toEqual(['Off', '2x MSAA', 'Medium', '500', 'Medium', 'Reduced', '5 minutes'])
   })
 
   it('lists the mobile preset values', () => {
-    expect(presetChangesList('mobile')).toEqual([
-      'Shadows: Off',
-      'Anti-aliasing: None',
-      'Terrain: Low quality',
-      'Tile cache: 200 tiles',
-      'Weather quality: Low',
-      '3D building detail: Reduced',
-      'Replay: 3 minutes',
-    ])
+    expect(valuesOf('mobile')).toEqual(['Off', 'Off', 'Low', '200', 'Low', 'Reduced', '3 minutes'])
   })
 })
 

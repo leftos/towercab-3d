@@ -5,7 +5,7 @@ A manual procedure for verifying keyboard-only navigation works without focus tr
 ## Setup
 
 1. `pnpm run vite:dev` (or launch the desktop app via `pnpm run dev`).
-2. Dismiss the Cesium token prompt with the **Skip for now** button (mouse) so the airport list loads.
+2. Dismiss the Cesium Ion token prompt with the **Not now** button (mouse) so the airport list loads.
 3. Pick any airport from the selector. Wait for the loading screen to clear.
 4. Click somewhere harmless (e.g. an empty area of the topbar) so focus is reset, then **press Tab once** to enter the focusable surface.
 
@@ -68,7 +68,7 @@ For each modal, confirm: open via shortcut → focus is sensible inside → Esca
 | KeyboardCheatsheet | `?` | Escape closes (handler at `KeyboardCheatsheet.tsx`). Search input auto-focuses on open; closing returns focus to where it was. |
 | AirportSelector | Click airport button or `Enter` on airport button | Escape or click-outside closes. Search input auto-focuses. |
 | BookmarkManager | `Ctrl+B` | Input auto-focuses. `Enter` saves; `Escape` closes. |
-| TokenPrompt | First launch only (or clear `globalSettings.cesiumIonAccessToken`) | **Known gap — no Escape handler.** Clicking "Skip for now" or "Save Token" closes. |
+| TokenPrompt | First launch only (or clear `globalSettings.cesiumIonAccessToken`) | **Known gap — no Escape handler.** Clicking "Not now" or "Save token" closes. |
 
 **Known gap (do not fix here):** modals do not implement focus traps. Tab past the last element will escape into the page background. Note any drift but do not block on it.
 
@@ -120,7 +120,7 @@ Toggle the setting back to "no preference" — animations resume.
 
 The same Tab walkthrough can be scripted via the Playwright MCP for regression purposes. Outline:
 
-1. `mcp__playwright__browser_navigate` to `http://localhost:5173`, then `mcp__playwright__browser_click` "Skip for now".
+1. `mcp__playwright__browser_navigate` to `http://localhost:5173`, then `mcp__playwright__browser_click` "Not now".
 2. Pick an airport with `mcp__playwright__browser_click`, wait for `mcp__playwright__browser_wait_for` an aircraft-list element.
 3. Loop: `mcp__playwright__browser_press_key Tab`, then `mcp__playwright__browser_evaluate` returning `document.activeElement?.tagName + " " + document.activeElement?.className + " " + (document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.slice(0, 40))`.
 4. Compare the captured sequence against the expected order above.

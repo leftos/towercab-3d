@@ -315,13 +315,13 @@ function SettingsTreeView({ nodes, selectedIds, onSelectionChange, mode, maxHeig
             onClick={handleSelectAll}
             disabled={selectedCount === totalCount}
           >
-            Select All
+            Select all
           </button>
           <button type="button" className="tree-toolbar-btn" onClick={handleClearAll} disabled={selectedCount === 0}>
-            Clear All
+            Clear all
           </button>
           <span className="tree-toolbar-separator" />
-          <button type="button" className="tree-toolbar-btn icon" onClick={handleExpandAll} title="Expand All">
+          <button type="button" className="tree-toolbar-btn icon" onClick={handleExpandAll} title="Expand all">
             <svg
               aria-hidden="true"
               width="14"
@@ -334,7 +334,7 @@ function SettingsTreeView({ nodes, selectedIds, onSelectionChange, mode, maxHeig
               <polyline points="6 9 12 15 18 9" />
             </svg>
           </button>
-          <button type="button" className="tree-toolbar-btn icon" onClick={handleCollapseAll} title="Collapse All">
+          <button type="button" className="tree-toolbar-btn icon" onClick={handleCollapseAll} title="Collapse all">
             <svg
               aria-hidden="true"
               width="14"

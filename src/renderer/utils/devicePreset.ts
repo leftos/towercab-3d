@@ -88,13 +88,13 @@ export function devicePromptChoice(
 }
 
 function antiAliasingWord(msaaSamples: number): string {
-  return msaaSamples <= 1 ? 'None' : `${msaaSamples}x MSAA`
+  return msaaSamples <= 1 ? 'Off' : `${msaaSamples}x MSAA`
 }
 
 function terrainWord(terrainQuality: number): string {
-  if (terrainQuality <= 1) return 'Low quality'
-  if (terrainQuality === 2) return 'Medium quality'
-  return 'High quality'
+  if (terrainQuality <= 1) return 'Low'
+  if (terrainQuality === 2) return 'Medium'
+  return 'High'
 }
 
 function capitalize(word: string): string {
@@ -113,11 +113,11 @@ export function presetChangesList(preset: SettingsPreset): string[] {
   const level = QUALITY_LEVELS[spec.level]
   return [
     `Shadows: ${level.graphics.enableShadows ? 'On' : 'Off'}`,
-    `Anti-aliasing: ${antiAliasingWord(level.graphics.msaaSamples)}`,
-    `Terrain: ${terrainWord(level.cesium.terrainQuality)}`,
-    `Tile cache: ${level.memory.inMemoryTileCacheSize} tiles`,
+    `Edge smoothing: ${antiAliasingWord(level.graphics.msaaSamples)}`,
+    `Terrain quality: ${terrainWord(level.cesium.terrainQuality)}`,
+    `Map tiles in memory: ${level.memory.inMemoryTileCacheSize}`,
     `Weather quality: ${capitalize(level.weather.stageQuality)}`,
-    `3D building detail: ${level.cesium.buildingEffects === 'full' ? 'Full' : 'Reduced'}`,
-    `Replay: ${spec.maxReplayDurationMinutes} minutes`,
+    `Building detail: ${level.cesium.buildingEffects === 'full' ? 'Full' : 'Reduced'}`,
+    `Replay length: ${spec.maxReplayDurationMinutes} minutes`,
   ]
 }

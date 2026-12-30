@@ -67,11 +67,11 @@ function DeviceOptimizationPrompt() {
 
   if (!showPrompt) return null
 
-  const presetDisplayName = suggestedPreset === 'mobile' ? 'Mobile' : 'iPad/Tablet'
+  const presetDisplayName = suggestedPreset === 'mobile' ? 'Phone' : 'iPad or tablet'
   const presetDescription =
     suggestedPreset === 'mobile'
-      ? 'Lower graphics settings for smooth performance on phones'
-      : 'Reduced shadows and tile caching for smooth iPad performance'
+      ? 'Low graphics quality and a shorter replay, so that the view moves smoothly'
+      : 'Medium graphics quality and a shorter replay, so that the view moves smoothly'
 
   return (
     <div className="device-opt-overlay">
@@ -91,30 +91,29 @@ function DeviceOptimizationPrompt() {
           </svg>
         </div>
 
-        <h2 className="device-opt-title">Optimize for {presetDisplayName}?</h2>
+        <h2 className="device-opt-title">Lighter graphics settings</h2>
 
         <p className="device-opt-description">
-          We detected you&apos;re using a touch device. Would you like to apply optimized settings for better
-          performance?
+          TowerCab 3D runs on a touch device here. This preset asks less of it than your settings do now.
         </p>
 
         <div className="device-opt-preset-info">
-          <div className="device-opt-preset-name">{presetDisplayName} Preset</div>
+          <div className="device-opt-preset-name">{presetDisplayName} preset</div>
           <div className="device-opt-preset-desc">{presetDescription}</div>
           <PresetChangesList preset={suggestedPreset} />
         </div>
 
         <div className="device-opt-actions">
           <button type="button" className="device-opt-btn device-opt-btn-primary" onClick={handleApplyOptimizations}>
-            Apply Optimizations
+            Use this preset
           </button>
           <button type="button" className="device-opt-btn device-opt-btn-secondary" onClick={handleDismiss}>
-            Keep My Settings
+            Keep my settings
           </button>
         </div>
 
         <p className="device-opt-note">
-          You can change these later in Settings → Scene, or pick another Graphics Quality there
+          You can change these later in Settings, on the pages Scene, Weather and Storage & replay.
         </p>
       </div>
     </div>

@@ -288,9 +288,9 @@ class MSFSModelConversionServiceClass {
 
     // In remote browser mode, fetch model index from host
     if (!isTauri()) {
-      onProgress?.('Fetching model index from host...', 0)
+      onProgress?.('Getting the list of aircraft models from the host PC...', 0)
       await this.fetchRemoteModelIndex()
-      onProgress?.('Model index loaded', 100)
+      onProgress?.('List of aircraft models loaded', 100)
       console.log('[MSFSConversion] Service initialized (remote mode)')
       return
     }
@@ -298,11 +298,11 @@ class MSFSModelConversionServiceClass {
     // First, load any pre-cached models from disk (makes them immediately available)
     // This phase is ~30% of MSFS init
     if (settings.cacheDirectory) {
-      onProgress?.('Loading cached models...', 0)
+      onProgress?.('Loading converted aircraft models...', 0)
       await this.loadCachedModels(settings.cacheDirectory, (status) => {
         onProgress?.(status, 15)
       })
-      onProgress?.('Cached models loaded', 30)
+      onProgress?.('Converted aircraft models loaded', 30)
     } else {
       console.log('[MSFSConversion] No cacheDirectory set, skipping cache load')
     }
@@ -498,7 +498,7 @@ class MSFSModelConversionServiceClass {
       }
 
       const ownModels = this.modelsWrittenByTowerCab(cachedModels)
-      onProgress?.(`Loading ${ownModels.length} cached models...`)
+      onProgress?.(`Loading converted aircraft models (${ownModels.length})...`)
 
       // Add each cached model to memory cache (delete outdated versions)
       let loadedCount = 0
@@ -564,14 +564,14 @@ class MSFSModelConversionServiceClass {
     try {
       const { invoke } = await import('@tauri-apps/api/core')
 
-      onProgress?.('Scanning Community folder...', 0)
+      onProgress?.('Searching the Community folder...', 0)
       const result = await invoke<MSFSDetectionResult>('detect_msfs_installations', {
         communityPath,
       })
 
       this.lastDetection = result
       console.log('[MSFSConversion] Detection result:', result)
-      onProgress?.('Community folder scanned', 20)
+      onProgress?.('Community folder searched', 20)
 
       // Calculate progress ranges based on what's found
       const hasFsltl = result.fsltlFound && result.fsltlPath
@@ -592,7 +592,7 @@ class MSFSModelConversionServiceClass {
           const pct = 20 + Math.round((subPct / 100) * (fsltlEnd - 20))
           onProgress?.(status, pct)
         })
-        onProgress?.('FSLTL models indexed', fsltlEnd)
+        onProgress?.('FSLTL models read', fsltlEnd)
       }
 
       if (hasAig) {
@@ -600,7 +600,7 @@ class MSFSModelConversionServiceClass {
           const pct = aigStart + Math.round((subPct / 100) * (100 - aigStart))
           onProgress?.(status, pct)
         })
-        onProgress?.('AIG models indexed', 100)
+        onProgress?.('AIG models read', 100)
       }
 
       return result
@@ -628,14 +628,14 @@ class MSFSModelConversionServiceClass {
     try {
       const { invoke } = await import('@tauri-apps/api/core')
 
-      onProgress?.('Scanning Community folder...', 0)
+      onProgress?.('Searching the Community folder...', 0)
       const result = await invoke<MSFSDetectionResult>('detect_msfs_installations', {
         communityPath,
       })
 
       this.lastDetection = result
       console.log('[MSFSConversion] Detection result:', result)
-      onProgress?.('Community folder scanned', 20)
+      onProgress?.('Community folder searched', 20)
 
       // Only index enabled sources
       const willIndexFsltl = enableFsltl && result.fsltlFound && result.fsltlPath
@@ -656,9 +656,9 @@ class MSFSModelConversionServiceClass {
           const pct = 20 + Math.round((subPct / 100) * (fsltlEnd - 20))
           onProgress?.(status, pct)
         })
-        onProgress?.('FSLTL models indexed', fsltlEnd)
+        onProgress?.('FSLTL models read', fsltlEnd)
       } else if (!enableFsltl && result.fsltlFound) {
-        onProgress?.('FSLTL disabled, skipping index', fsltlEnd)
+        onProgress?.('FSLTL is switched off', fsltlEnd)
       }
 
       if (willIndexAig) {
@@ -666,9 +666,9 @@ class MSFSModelConversionServiceClass {
           const pct = aigStart + Math.round((subPct / 100) * (100 - aigStart))
           onProgress?.(status, pct)
         })
-        onProgress?.('AIG models indexed', 100)
+        onProgress?.('AIG models read', 100)
       } else if (!enableAig && result.aigFound) {
-        onProgress?.('AIG disabled, skipping index', 100)
+        onProgress?.('AIG is switched off', 100)
       }
 
       return result
@@ -695,23 +695,23 @@ class MSFSModelConversionServiceClass {
 
     try {
       if (source === 'fsltl' && this.lastDetection.fsltlFound && this.lastDetection.fsltlPath) {
-        onProgress?.(10, 'Scanning FSLTL models...')
+        onProgress?.(10, 'Reading FSLTL models...')
         await this.buildFsltlIndex(this.lastDetection.fsltlPath, (status, progress) => {
           // Map buildFsltlIndex progress (0-100) to our overall progress (10-95)
           const overallProgress = 10 + (progress ?? 50) * 0.85
           onProgress?.(overallProgress, status)
         })
-        onProgress?.(100, 'FSLTL models indexed')
+        onProgress?.(100, 'FSLTL models read')
         console.log('[MSFSConversion] FSLTL indexed on-demand')
         return true
       } else if (source === 'aig' && this.lastDetection.aigFound && this.lastDetection.aigPath) {
-        onProgress?.(10, 'Scanning AIG models...')
+        onProgress?.(10, 'Reading AIG models...')
         await this.buildAigIndex(this.lastDetection.aigPath, (status, progress) => {
           // Map buildAigIndex progress (0-100) to our overall progress (10-95)
           const overallProgress = 10 + (progress ?? 50) * 0.85
           onProgress?.(overallProgress, status)
         })
-        onProgress?.(100, 'AIG models indexed')
+        onProgress?.(100, 'AIG models read')
         console.log('[MSFSConversion] AIG indexed on-demand')
         return true
       } else {
@@ -748,14 +748,14 @@ class MSFSModelConversionServiceClass {
       const { invoke } = await import('@tauri-apps/api/core')
       const { listen } = await import('@tauri-apps/api/event')
 
-      onProgress?.('Indexing FSLTL models...', 0)
+      onProgress?.('Reading FSLTL models...', 0)
 
       // Listen for progress events from Rust backend
       const unlisten = await listen<{ progress: number; processed: number; total: number }>(
         'msfs-indexing-progress',
         (event) => {
           const { progress, processed, total } = event.payload
-          onProgress?.(`Indexing FSLTL models (${processed}/${total})...`, progress)
+          onProgress?.(`Reading FSLTL models (${processed} of ${total})...`, progress)
         },
       )
 
@@ -772,7 +772,7 @@ class MSFSModelConversionServiceClass {
         // A cached match computed from the previous index must not outlive it
         await this.clearModelMatchCache()
 
-        onProgress?.(`Indexed ${models.length.toLocaleString()} FSLTL models`, 100)
+        onProgress?.(`FSLTL models found: ${models.length.toLocaleString()}`, 100)
 
         // Log sample model names to help debug matching
         const sampleNames = Array.from(this.fsltlModels.keys()).slice(0, 10)
@@ -797,14 +797,14 @@ class MSFSModelConversionServiceClass {
       const { invoke } = await import('@tauri-apps/api/core')
       const { listen } = await import('@tauri-apps/api/event')
 
-      onProgress?.('Indexing AIG models...', 0)
+      onProgress?.('Reading AIG models...', 0)
 
       // Listen for progress events from Rust backend
       const unlisten = await listen<{ progress: number; processed: number; total: number }>(
         'msfs-indexing-progress',
         (event) => {
           const { progress, processed, total } = event.payload
-          onProgress?.(`Indexing AIG models (${processed}/${total})...`, progress)
+          onProgress?.(`Reading AIG models (${processed} of ${total})...`, progress)
         },
       )
 
@@ -821,7 +821,7 @@ class MSFSModelConversionServiceClass {
         // A cached match computed from the previous index must not outlive it
         await this.clearModelMatchCache()
 
-        onProgress?.(`Indexed ${models.length.toLocaleString()} AIG models`, 100)
+        onProgress?.(`AIG models found: ${models.length.toLocaleString()}`, 100)
 
         console.log(`[MSFSConversion] Indexed ${this.aigModels.size} AIG models`)
       } finally {

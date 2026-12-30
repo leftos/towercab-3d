@@ -48,7 +48,7 @@ function airportNode(icao: string, airport: AirportParts): TreeNodeData {
 function airportsNode(children: TreeNodeData[]): TreeNodeData {
   return {
     id: 'airports',
-    label: 'Per-Airport Data',
+    label: 'Airports',
     isLeaf: false,
     children,
     badge: `${children.length} airport${children.length !== 1 ? 's' : ''}`,
