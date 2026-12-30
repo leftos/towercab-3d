@@ -77,7 +77,7 @@ Each tier is scaled by `modelInfo.scale` and corrected by the model's `rotationO
 4. TC3D-98. View cycling, free look and panel buttons, with the cheatsheet, user guide and touch table. Blocked by 3.
 5. TC3D-99. Onboard views in insets and the agent handle, including the missing `followMode` in `camera-change`. Blocked by 3.
 
-Each step that a user can see lands with its `CHANGELOG.md` bullet. The Task Index row "add or change a camera mode" waits in a comment on TC3D-15 (reshape `docs/architecture.md` to the entry-point template); step 3 adds it to `docs/architecture.md` if the Task Index exists by then. The terms below wait in a comment on TC3D-16 (add `docs/README.md` with a glossary).
+Each step that a user can see lands with its `CHANGELOG.md` bullet. The Tasks row "Add or change a camera mode" is in `docs/architecture/camera-and-viewports.md`; step 3 brings it up to date. The terms below wait in a comment on TC3D-16 (add `docs/README.md` with a glossary).
 
 ## Risks
 

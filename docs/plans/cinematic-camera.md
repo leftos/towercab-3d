@@ -81,7 +81,7 @@ While the director runs in the main view, the panels and the controls bar hide a
 4. TC3D-103. Director runtime: the `F` toggle and buttons, input hand-back, the idle start setting, insets, the agent handle. Blocked by steps 2 and 3.
 5. TC3D-104. Clean screen and caption in the main view. Blocked by step 4.
 
-Each step that a user can see lands with its `CHANGELOG.md` bullet, `USER_GUIDE.md` and cheatsheet rows. The Task Index row "feed a flight-phase or shot director" waits in a comment on TC3D-15; step 1 adds it to `docs/architecture.md` if the Task Index exists by then. The terms below wait in a comment on TC3D-16.
+Each step that a user can see lands with its `CHANGELOG.md` bullet, `USER_GUIDE.md` and cheatsheet rows. The Tasks row for a flight-phase or shot director is in `docs/architecture/aircraft-drawing.md`; step 1 brings it up to date. The terms below wait in a comment on TC3D-16.
 
 ## Risks
 
