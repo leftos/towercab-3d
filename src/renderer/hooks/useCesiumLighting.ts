@@ -2,7 +2,8 @@ import * as Cesium from 'cesium'
 import { useEffect } from 'react'
 import { SUN_ELEVATION_DAY } from '@/constants'
 import type { InsetGraphicsSettings, ViewMode } from '@/types'
-import { sunShadowStrength, toCesiumShadowDarkness } from '@/utils/shadowDarkness'
+import type { OutsideLight } from '@/utils/naturalLight'
+import { sunShadowDarkness } from '@/utils/shadowDarkness'
 
 export interface CesiumLightingSettings {
   /** Whether this is an inset viewport (disables shadows for performance) */
@@ -23,8 +24,12 @@ export interface CesiumLightingSettings {
   shadowMapSize: number
   /** Maximum distance for shadow rendering (meters) */
   shadowMaxDistance: number
-  /** Shadow darkness (0-1, where 0 is invisible and 1 is black), weakened as the sun nears the horizon */
+  /** Shadow darkness by day (0-1, where 0 is invisible and 1 is black), softened as the sun sinks and clouds come */
   shadowDarkness: number
+  /** The light outside, as the viewport takes it */
+  light: OutsideLight
+  /** Whether the viewport draws in high dynamic range */
+  hdr: boolean
   /** Enable soft shadow edges (PCF filtering) */
   shadowSoftness: boolean
   /** Fade shadows out as the sun nears the horizon (Cesium's fadingEnabled) */
@@ -75,6 +80,8 @@ export interface CesiumLightingSettings {
  *   shadowMapSize: 2048,
  *   shadowMaxDistance: 10000,
  *   shadowDarkness: 0.5,
+ *   light: { sunHeight: null, cloudCover: 0 },
+ *   hdr: false,
  *   shadowSoftness: true,
  *   shadowFadingEnabled: true,
  *   shadowNormalOffset: true,
@@ -100,6 +107,8 @@ export function useCesiumLighting(viewer: Cesium.Viewer | null, settings: Cesium
     shadowPolygonOffsetFactor,
     shadowPolygonOffsetUnits,
     sunElevationDeg,
+    light,
+    hdr,
   } = settings
 
   // Below the horizon Cesium stops drawing the sun shadow map but receivers keep sampling the stale daytime
@@ -107,13 +116,14 @@ export function useCesiumLighting(viewer: Cesium.Viewer | null, settings: Cesium
   // Depend on this boolean, not the degrees: the big effect below resizes the map and rebuilds every shadow command.
   const sunAboveHorizon = sunElevationDeg === null || sunElevationDeg >= SUN_ELEVATION_DAY
 
-  // The strength changes with every sun update near the horizon, so it has an effect of its own: Cesium reads the
+  // The darkness changes with every sun update of a low sun, so it has an effect of its own: Cesium reads the
   // darkness each frame, and writing it rebuilds nothing.
-  const shadowStrength = sunShadowStrength(sunElevationDeg)
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return
-    viewer.shadowMap.darkness = toCesiumShadowDarkness(shadowDarkness * shadowStrength)
-  }, [viewer, shadowDarkness, shadowStrength])
+    // A graphics card without high dynamic range draws as without it, whatever the setting says
+    const isHdr = hdr && viewer.scene.highDynamicRange
+    viewer.shadowMap.darkness = sunShadowDarkness({ sunElevationDeg, light, shadowDarkness, isHdr })
+  }, [viewer, sunElevationDeg, light, shadowDarkness, hdr])
 
   // Update lighting and shadows when settings change
   useEffect(() => {

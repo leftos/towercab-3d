@@ -35,7 +35,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - The app runs much smoother, most of all with insets open and while you turn the camera, because undrawn aircraft no longer take up time.
 - With three or more insets open, they now take turns drawing when the main view cannot keep up, which keeps the main view smoother.
 - Buildings now cast shadows on the ground at High and Ultra **Graphics Quality**; the new **Building Shadows** switch replaces **Aircraft Shadows Only**.
-- Shadows now fade out shortly before sunset and fade in after sunrise, instead of going and coming all at once.
+- Shadows now soften as the sun sinks and as clouds come, instead of going all at once at sunset; an overcast casts none.
 - As the sun goes down, the ground, buildings, scenery, aircraft and tower cab now darken together, and heavy cloud dims them too.
 - 3D buildings now take their light from the airport's own sky: a wall no longer looks darker just for facing south, and buildings match the scenery models.
 - New installs and **Reset** now draw darker shadows (50%); a **Shadow Darkness** you already have stays as it is.

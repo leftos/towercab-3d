@@ -346,6 +346,12 @@ function CesiumViewer({
   // =========================================================================
   // Sun elevation at camera position, from Cesium's clock: sun shadows are off below the horizon, and the scene darkens
   const sunElevation = useSunElevation(viewer)
+  // One light for the ground, buildings, scenery, aircraft and cab, by the sun's height and the clouds drawn
+  const cloudCover = greatestCover(cloudLayers, showWeatherEffects && showClouds)
+  const outsideLight = useMemo<OutsideLight>(
+    () => ({ sunHeight: enableLighting ? sunElevation : null, cloudCover }),
+    [enableLighting, sunElevation, cloudCover],
+  )
 
   useCesiumLighting(viewer, {
     isInset,
@@ -364,17 +370,10 @@ function CesiumViewer({
     shadowDepthBias,
     shadowPolygonOffsetFactor,
     shadowPolygonOffsetUnits,
+    light: outsideLight,
+    hdr,
   })
 
-  // =========================================================================
-  // 3a. The Light Outside
-  // =========================================================================
-  // One light for the ground, buildings, scenery, aircraft and cab, by the sun's height and the clouds drawn
-  const cloudCover = greatestCover(cloudLayers, showWeatherEffects && showClouds)
-  const outsideLight = useMemo<OutsideLight>(
-    () => ({ sunHeight: enableLighting ? sunElevation : null, cloudCover }),
-    [enableLighting, sunElevation, cloudCover],
-  )
   useNaturalLight(viewer, outsideLight, hdr)
 
   // 3c. An overcast hides the stars, the sun and the moon, with cloud drawing off too. The moon also has its own setting.

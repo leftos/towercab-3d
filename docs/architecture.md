@@ -915,7 +915,7 @@ CesiumViewer Component Mount
     │      ├─ Configures sun position and lighting
     │      ├─ Sets up shadow maps (size, distance, darkness)
     │      ├─ The ground only receives shadows, casting none, and takes no depth bias: CesiumJS scales the bias with distance, which would cut the lower parts of far shadows away
-    │      ├─ Shadow darkness is weakened by sunShadowStrength (utils/shadowDarkness.ts), whole from SUN_SHADOW_FADE_DEG of sun and none at the horizon, in an effect of its own that rebuilds nothing
+    │      ├─ Shadow darkness comes from sunShadowDarkness (utils/shadowDarkness.ts), in an effect of its own that rebuilds nothing: a shadow takes away only the sun's own part of the light (sunShare), so it softens as the sun sinks or clouds come, and is none at the horizon or under an overcast. The Shadow Darkness setting is the value by day; Globe Lighting off changes nothing in it
     │      ├─ Sun shadows are off while sunElevationDeg is below the horizon (null keeps them on)
     │      └─ Updates runtime when settings change
     │
@@ -1571,7 +1571,7 @@ Building detail (`cesium.buildingEffects`, `full` or `reduced`) sets `u_fade` th
 
 Night light on the tileset: `useBuildingNightLight` calls `applySceneryLight`, which also gives the sky and reflections of "Environment-Map Lighting", and applies `lightFactors` with `groundShare` (`utils/naturalLight.ts`) through `applySurfaceLight` (`utils/surfaceLight.ts`). A model takes its light from there, never from `scene.light`, which holds the ground's darkness.
 
-The sun's direct light follows the sun's own part of the light on flat ground (`sunShare`), none at and below the horizon, so it cannot light walls through the earth, and takes the ground's colour (`groundTint`). The ambient factor, which can pass 1, makes up the rest of the layer's share.
+The sun's direct light follows the sun's own part of the light on flat ground (`sunShare`), none at and below the horizon or under a full overcast, so it cannot light walls through the earth, and takes the ground's colour (`groundTint`). The ambient factor, which can pass 1, makes up the rest of the layer's share.
 
 The facade shader adds light that no factor of CesiumJS reaches, so the hook tells it the light outside (`applyFacadeLight`, `utils/facadeLight.ts`): `u_dayShare`, the ground's share, scales the glass's reflection of the day sky and the day fills of caravans and canopies, and `u_nightOn` is 0 without a sun height, when no window is lit and the reflected sky takes no warm tint.
 

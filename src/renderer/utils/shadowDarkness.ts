@@ -1,6 +1,6 @@
 /**
- * Conversion between the app's shadow darkness setting and Cesium's `ShadowMap.darkness`, and the fade of sun
- * shadows near the horizon.
+ * Conversion between the app's shadow darkness setting and Cesium's `ShadowMap.darkness`, and how sun shadows
+ * soften as the sun sinks.
  *
  * The two run in opposite directions. The setting is how dark a shadow is drawn:
  * 0 makes shadows invisible and 1 makes them black. Cesium's value is the light left
@@ -8,7 +8,16 @@
  * 1 is no shadow at all.
  */
 
-import { SUN_ELEVATION_DAY, SUN_SHADOW_FADE_DEG } from '@/constants'
+import {
+  displayFactor,
+  FULL_SUN_SHARE,
+  groundShareIn,
+  hdrFactor,
+  type OutsideLight,
+  sunShare,
+  undoDisplayFactor,
+  undoHdrFactor,
+} from '@/utils/naturalLight'
 
 /**
  * Converts the app's shadow darkness setting to Cesium's `ShadowMap.darkness`.
@@ -24,17 +33,33 @@ export function toCesiumShadowDarkness(shadowDarkness: number): number {
   return Math.min(1, Math.max(0, 1 - shadowDarkness))
 }
 
+/** What the darkness of a viewport's sun shadows follows from. */
+export interface SunShadowInput {
+  /** The real sun's elevation in degrees, or null until it is known. */
+  sunElevationDeg: number | null
+  /** The light outside, as the viewport takes it. */
+  light: OutsideLight
+  /** The setting, 0 (invisible shadows) to 1 (black shadows), as it is by day. */
+  shadowDarkness: number
+  /** Whether the viewport draws in high dynamic range, where Cesium darkens linear light and not display codes. */
+  isHdr: boolean
+}
+
 /**
- * How much of the shadow darkness setting the sun's shadows have, so that they fade out before sunset and in after
- * sunrise instead of ending at once.
+ * Cesium's darkness for sun shadows. A shadow takes away only the sun's own part of the light, so it takes less of the
+ * ground's as that part falls with a sinking sun or coming clouds, and none with the sun down.
  *
  * Args:
- *   sunElevationDeg: Sun elevation above the horizon in degrees, or null until it is known.
+ *   input: The sun, the light outside, the setting and the range drawn in.
  *
  * Returns:
- *   1 (whole) from `SUN_SHADOW_FADE_DEG` up and while the elevation is not known, falling evenly to 0 at the horizon.
+ *   Cesium's darkness, 1 (no shadow) to 0 (black); the setting's own while the sun's elevation is not known.
  */
-export function sunShadowStrength(sunElevationDeg: number | null): number {
-  if (sunElevationDeg === null) return 1
-  return Math.min(1, Math.max(0, (sunElevationDeg - SUN_ELEVATION_DAY) / SUN_SHADOW_FADE_DEG))
+export function sunShadowDarkness({ sunElevationDeg, light, shadowDarkness, isHdr }: SunShadowInput): number {
+  const byDay = toCesiumShadowDarkness(shadowDarkness)
+  if (sunElevationDeg === null) return byDay
+  const [factor, undo] = isHdr ? [hdrFactor, undoHdrFactor] : [displayFactor, undoDisplayFactor]
+  const ground = groundShareIn(light)
+  const loss = ((1 - undo(byDay)) * sunShare(sunElevationDeg, light.cloudCover)) / FULL_SUN_SHARE
+  return factor(ground * (1 - loss)) / factor(ground)
 }

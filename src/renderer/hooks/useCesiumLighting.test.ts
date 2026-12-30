@@ -2,7 +2,7 @@ import * as Cesium from 'cesium'
 import { describe, expect, it, vi } from 'vitest'
 import { type CesiumLightingSettings, useCesiumLighting } from '@/hooks/useCesiumLighting'
 import { DEFAULT_SETTINGS } from '@/types/settings'
-import { toCesiumShadowDarkness } from '@/utils/shadowDarkness'
+import { sunShadowDarkness, toCesiumShadowDarkness } from '@/utils/shadowDarkness'
 
 // Run the hook's effect at once: the repo has no React renderer for tests, and the effect is the behaviour under test.
 vi.mock('react', async (importOriginal) => ({
@@ -81,6 +81,8 @@ function settings(
     shadowPolygonOffsetFactor: g.shadowPolygonOffsetFactor,
     shadowPolygonOffsetUnits: g.shadowPolygonOffsetUnits,
     sunElevationDeg,
+    light: { sunHeight: sunElevationDeg, cloudCover: 0 },
+    hdr: false,
   }
 }
 
@@ -143,13 +145,43 @@ describe('useCesiumLighting shadow strength near the horizon', () => {
     ['the 3D view', '3d', undefined],
     ['the top-down view', 'topdown', undefined],
     ['an inset with shadows', '3d', true],
-  ] as const)('halves the shadows of %s at 1.5 degrees and keeps them whole at 30', (_name, viewMode, insetShadows) => {
+  ] as const)(
+    'softens the shadows of %s at 1.5 degrees and keeps the setting at 30',
+    (_name, viewMode, insetShadows) => {
+      const { shadowDarkness } = DEFAULT_SETTINGS.graphics
+      const light = { sunHeight: 1.5, cloudCover: 0 }
+      const viewer = fakeViewer({ ...DEFAULT_FAKE_SHADOW_MAP })
+      useCesiumLighting(viewer, settings(1.5, viewMode, insetShadows))
+      expect(viewer.shadowMap.darkness).toBe(
+        sunShadowDarkness({ sunElevationDeg: 1.5, light, shadowDarkness, isHdr: false }),
+      )
+      useCesiumLighting(viewer, settings(30, viewMode, insetShadows))
+      expect(viewer.shadowMap.darkness).toBeCloseTo(toCesiumShadowDarkness(shadowDarkness), 9)
+    },
+  )
+
+  it('fades them by the real sun with Globe Lighting off, where the light stays that of day', () => {
     const { shadowDarkness } = DEFAULT_SETTINGS.graphics
     const viewer = fakeViewer({ ...DEFAULT_FAKE_SHADOW_MAP })
-    useCesiumLighting(viewer, settings(1.5, viewMode, insetShadows))
-    expect(viewer.shadowMap.darkness).toBe(toCesiumShadowDarkness(shadowDarkness / 2))
-    useCesiumLighting(viewer, settings(30, viewMode, insetShadows))
-    expect(viewer.shadowMap.darkness).toBe(toCesiumShadowDarkness(shadowDarkness))
+    expect(shadowDarkness).toBe(0.5)
+    useCesiumLighting(viewer, { ...settings(1.5), enableLighting: false, light: { sunHeight: null, cloudCover: 0 } })
+    expect(viewer.shadowMap.darkness).toBeCloseTo(0.9638, 4)
+  })
+
+  it('draws no shadow under a full overcast', () => {
+    const viewer = fakeViewer({ ...DEFAULT_FAKE_SHADOW_MAP })
+    useCesiumLighting(viewer, { ...settings(30), light: { sunHeight: 30, cloudCover: 1 } })
+    expect(viewer.shadowMap.darkness).toBeCloseTo(1, 12)
+  })
+
+  it.each([
+    ['darkens linear light where the scene draws in high dynamic range', true, 0.75],
+    ['darkens display codes where the graphics card has no high dynamic range', false, 0.779],
+  ])('%s', (_name, highDynamicRange, darkness) => {
+    const viewer = fakeViewer({ ...DEFAULT_FAKE_SHADOW_MAP })
+    viewer.scene.highDynamicRange = highDynamicRange
+    useCesiumLighting(viewer, { ...settings(5), hdr: true })
+    expect(Math.abs(viewer.shadowMap.darkness - darkness)).toBeLessThan(0.002)
   })
 })
 

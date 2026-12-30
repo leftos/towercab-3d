@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   cabShare,
+  displayFactor,
   greatestCover,
   groundShare,
   groundShareIn,
@@ -9,6 +10,8 @@ import {
   lightFactors,
   lightOutside,
   sunShare,
+  undoDisplayFactor,
+  undoHdrFactor,
 } from '@/utils/naturalLight'
 
 /** Every tenth of a degree from 25 degrees below the horizon to straight overhead. */
@@ -141,7 +144,23 @@ describe('sunShare', () => {
     [0, 0],
     [-10, 0],
   ])('at %s degrees is %s', (height, share) => {
-    expect(sunShare(height)).toBeCloseTo(share, 9)
+    expect(sunShare(height, 0)).toBeCloseTo(share, 9)
+  })
+
+  it.each([60, 10, 2])('at %s degrees loses the sun’s part to clouds as the light falls', (height) => {
+    expect(sunShare(height, 1)).toBe(0)
+    expect(sunShare(height, 0.75) / sunShare(height, 0)).toBeCloseTo(0.624, 3)
+  })
+})
+
+describe.each([
+  ['undoDisplayFactor', displayFactor, undoDisplayFactor],
+  ['undoHdrFactor', hdrFactor, undoHdrFactor],
+])('%s', (_name, factor, undo) => {
+  it('gives back the share its factor was made from', () => {
+    for (let step = 0; step <= 100; step++) {
+      expect(Math.abs(undo(factor(step / 100)) - step / 100)).toBeLessThan(1e-9)
+    }
   })
 })
 

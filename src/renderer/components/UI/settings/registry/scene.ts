@@ -466,7 +466,7 @@ const SHADOWS: SettingSection = {
       id: 'scene.shadows.darkness',
       fileKeys: ['graphics.shadowDarkness'],
       label: 'Shadow Darkness',
-      hint: 'Shadow intensity. 0% = invisible, 100% = black.',
+      hint: 'Shadow intensity by day, less as the sun sinks. 0% = invisible, 100% = black.',
       dependsOn: needsShadows,
       get: (settings) => settings.graphics.shadowDarkness,
       set: (store, shadowDarkness) => store.updateGraphicsSettings({ shadowDarkness }),

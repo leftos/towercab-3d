@@ -322,7 +322,6 @@ export {
   SUN_ELEVATION_DAY,
   // Performance
   SUN_POSITION_UPDATE_INTERVAL,
-  SUN_SHADOW_FADE_DEG,
 } from './lighting'
 
 // ============================================================================

@@ -51,7 +51,7 @@ const OVERCAST_SHARE: Curve = [
  * measurements at Hamburg, N being the covered part of the sky. In place of their 0.25 of the clear light under a full
  * overcast stands `OVERCAST_SHARE`, which is this app's own design.
  */
-const CLOUD_POWER = 3.4
+export const CLOUD_POWER = 3.4
 
 /** Light in lux from which the ground looks fully lit. */
 const FULL_DAY_LUX = 15000
@@ -69,7 +69,7 @@ const SUN_SHARE: Curve = [
 ]
 
 /** The sun's part of the light on flat ground at `FULL_SUN_HEIGHT` and above. */
-const FULL_SUN_SHARE = 0.75
+export const FULL_SUN_SHARE = 0.75
 
 /** The sun's height at and above which models keep their light of day. */
 const FULL_SUN_HEIGHT = 30
@@ -201,6 +201,11 @@ export function displayCode(linear: number): number {
   return linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055
 }
 
+/** The linear light of an sRGB display code, the inverse of `displayCode`. */
+function linearLight(code: number): number {
+  return code <= 0.0031308 * 12.92 ? code / 12.92 : ((code + 0.055) / 1.055) ** 2.4
+}
+
 /** Linear light of the ground's middle tones by day, on airfields and towns at KLAX and KSFO. */
 const MIDDLE_TONE = 0.17
 
@@ -212,6 +217,16 @@ const MIDDLE_TONE = 0.17
  */
 export function displayFactor(share: number): number {
   return displayCode(MIDDLE_TONE * share) / displayCode(MIDDLE_TONE)
+}
+
+/**
+ * The share of linear light a factor of `displayFactor` stands for.
+ *
+ * @param factor - Factor on the ground's display codes, 0 to 1
+ * @returns Share of linear light, 1 at full light
+ */
+export function undoDisplayFactor(factor: number): number {
+  return linearLight(factor * displayCode(MIDDLE_TONE)) / MIDDLE_TONE
 }
 
 /** Below twice the offset the tone mapping draws a grey x at this times x squared. */
@@ -232,6 +247,18 @@ export function hdrFactor(share: number): number {
 }
 
 /**
+ * The share of linear light a factor of `hdrFactor` stands for.
+ *
+ * @param factor - Factor on the ground's linear light, 0 to 1
+ * @returns Share of linear light, 1 at full light
+ */
+export function undoHdrFactor(factor: number): number {
+  const light = factor * MIDDLE_TONE
+  const drawn = light >= 2 * TONE_MAPPING_OFFSET ? light - TONE_MAPPING_OFFSET : TONE_MAPPING_TOE * light ** 2
+  return drawn / (MIDDLE_TONE - TONE_MAPPING_OFFSET)
+}
+
+/**
  * The share of its light of day inside a tower cab, which darkens faster than the ground.
  *
  * @param height - The sun's height in degrees
@@ -244,13 +271,14 @@ export function cabShare(height: number, cloudCover: number): number {
 }
 
 /**
- * The sun's own part of the light on flat ground; the sky gives the rest. Clouds do not change it.
+ * The sun's own part of the light on flat ground; the sky gives the rest. Clouds take it away as they take the light.
  *
  * @param height - The sun's height in degrees
- * @returns 0 with the sun down, 0.75 with it high
+ * @param cloudCover - The part of the sky the clouds cover, 0 to 1
+ * @returns 0 with the sun down or under a full overcast, 0.75 with it high in a clear sky
  */
-export function sunShare(height: number): number {
-  return valueAt(SUN_SHARE, height)
+export function sunShare(height: number, cloudCover: number): number {
+  return valueAt(SUN_SHARE, height) * (1 - cloudCover ** CLOUD_POWER)
 }
 
 /** The inverse of CIE Lab's lightness function. */
@@ -309,7 +337,7 @@ export function lightFactors(
 ): LightFactors {
   if (sunHeight === null) return { direct: 1, ambient: 1, tint: WHITE }
   const share = lerp(shareAt(sunHeight, cloudCover), 1, TONE_MAPPING_LOSS)
-  const direct = (share * sunShare(sunHeight)) / FULL_SUN_SHARE
+  const direct = (share * sunShare(sunHeight, cloudCover)) / FULL_SUN_SHARE
   const ambient = share + (share - direct * flatSun(sunHeight)) / ambientRatio
   return { direct, ambient, tint: groundTint(sunHeight) }
 }
