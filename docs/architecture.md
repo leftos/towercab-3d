@@ -42,6 +42,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Change which cloud a METAR layer is drawn as, the shape of the clouds or their noise | `constants/weather.ts` (`CLOUD_NOISE`, `CLOUD_THICKNESS_M`, `CLOUD_SHEETS`, `CLOUD_CELLS`, `CLOUD_STORM`) → `utils/cloudForm.ts` → `utils/weatherStage.ts` → `utils/cloudNoise.ts` → `scripts/dev/cloudNoise.ts` → `public/cloud-noise/` → `utils/cloudNoiseTexture.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/cloudForm.test.ts`, `utils/cloudNoiseTexture.test.ts`, `hooks/useCesiumWeatherStages.test.ts`, `hooks/weather/cloudStage.glsl.test.ts`, `tests/cloudNoise.test.ts` at the repo root | "Hook Call Order" step 4 below; [cloud types: rules, shares and cost](plans/canvases/tc3d-332-cloud-types/RECIPE.md); [the noise change](plans/canvases/tc3d-335-clouds/RECIPE.md) |
 | Change the cloud pass's resolution, jitter or upsample | `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) → `hooks/useCesiumWeatherStages.ts` (`createStage`, `useWeatherStageComposite`) → `hooks/weather/cloudStage.glsl.ts` (cloud `main`, `sceneDistance`, composite `main`) → `utils/weatherStage.ts` (`stagePresetForViewport`) → `hooks/weather/cloudStage.glsl.test.ts`, `hooks/useCesiumWeatherStages.test.ts` | "Hook Call Order" step 4 below; [cost](plans/canvases/tc3d-332-cloud-types/RECIPE.md) |
 | Change how clouds are lit (sun, shadow, night, flash, sunset colour) | `hooks/weather/cloudStage.glsl.ts` (`cloudLight`, `gather`, `cellShade`, `flashLight`, `daylight`, `fogColor`) → `utils/cloudLight.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/weatherStage.ts` (`layerSunShade`) → `constants/weather.ts` → `hooks/weather/cloudStage.glsl.test.ts` | "Weather Data Flow" below; [measuring the cost](plans/canvases/tc3d-332-cloud-types/RECIPE.md) |
+| What the sky shows (colours, sun, moon, stars, and what hides them) | `hooks/useNaturalSky.ts` → `utils/naturalSky.ts` → `utils/naturalSky.glsl.ts` → `utils/naturalSkyColours.ts` → `components/CesiumViewer/CesiumViewer.tsx` (the effect that hides the stars under an overcast) → `hooks/weather/cloudStage.glsl.ts` → `hooks/useNaturalSky.test.ts`, `utils/naturalSky.test.ts`, `utils/naturalSkyColours.test.ts` | "The Sky" below |
 | METAR parsing and the values derived from it (precipitation, wind, cover, ceiling culling, drawn layer cap) | `utils/metarParser.ts` → `utils/metarDerived.ts` → `services/MetarService.ts` → `stores/weatherStore.ts` → `utils/weatherInterpolation.ts` → `utils/weatherVisibility.ts` → `utils/weatherStage.ts` → `components/UI/WeatherDebugPanel.tsx` → `utils/metarParser.test.ts`, `utils/metarDerived.test.ts`, `stores/weatherStore.test.ts` | "Weather Data Flow" below |
 | Which aircraft the weather hides (labels, Nearby Aircraft filter, insets) | `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `hooks/useDatablockWeather.ts` → `hooks/useCesiumLabels.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumWeatherStages.ts` → `tests/weatherVisibility.test.ts` | "Weather Data Flow" below |
 | How fast each view draws (frame caps, inset loop, frame timing, inset turns) | `components/CesiumViewer/CesiumViewer.tsx` (`targetFrameRate`, inset loop effect) → `utils/insetRenderLoop.ts` → `utils/insetTurns.ts` → `hooks/useInsetTurns.ts` → `hooks/useFrameListeners.ts` → `utils/performanceMonitor.ts` → `utils/frameStats.ts` → `hooks/useAgentHarness.ts` (`perf`, `insetTurns`) | [inset-architecture.md](inset-architecture.md), "Rendering" |
@@ -915,6 +916,9 @@ CesiumViewer Component Mount
     │      ├─ Sun shadows are off while sunElevationDeg is below the horizon (null keeps them on)
     │      └─ Updates runtime when settings change
     │
+    ├─ 3c. useNaturalSky(viewer, sunElevation) (hooks/useNaturalSky.ts)
+    │      └─ Stands a NaturalSky in scene.skyAtmosphere and puts CesiumJS's sky back when it ends ("The Sky")
+    │
     ├─ 4. useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset, insetAreaShare }), returning its gates
     │      ├─ Adds the cloud, fog, lightning and wet ground post-process stage (GLSL in hooks/weather/cloudStage.glsl.ts; pure helpers in utils/weatherStage.ts), kept after the silhouette stage so aircraft in cloud get no outline
     │      ├─ Knobs come from a quality preset (WEATHER_STAGE_PRESETS in constants/weather.ts, resolved by weatherStageQuality): the `weather.stageQuality` setting in the main view, `insetStageQuality` in an inset (the share of the main viewport its picture covers, title bar left out: at least 50% the main preset, at least 15% one step down, else Low). The main window measures the share (utils/insetAreaShare.ts): the first goes in the inset's URL, a changed one by `set-area-share` message once a resize settles.
@@ -1382,6 +1386,16 @@ requestAnimationFrame
     │
     └─ performanceMonitor.endFrame()
 ```
+
+### The Sky
+
+The app draws its own sky in place of CesiumJS's. `useNaturalSky` puts a `NaturalSky` (`utils/naturalSky.ts`) in `scene.skyAtmosphere`, whose `update` returns its own draw command, with the shaders in `utils/naturalSky.glsl.ts`. It is drawn after the stars and before the sun, the moon, the ground and the weather.
+
+`SKY_ROWS` (`utils/naturalSkyColours.ts`), colours by sun height, is the one home of the sky's colour and of how many stars show through; the stars are let through only well above the horizon.
+
+With Globe Lighting off the sky of `DAY_SKY_SUN_DEG` is drawn at every hour. The light round the sun's disc goes when `scene.sun` is hidden, as under an overcast. With HDR on, the brightest colours near the sun are dimmed below the table on purpose (`beforeTonemapping`), so that orange does not turn yellow.
+
+CesiumJS's own sky is drawn while the sun's height is unknown, outside the 3D scene mode, above `MAX_CAMERA_HEIGHT_M`, and when ours cannot be built, which logs "[NaturalSky] The sky could not be built, so CesiumJS's own is drawn". The renderer classes it needs are private to CesiumJS.
 
 ### Reading the Frame's Depth
 

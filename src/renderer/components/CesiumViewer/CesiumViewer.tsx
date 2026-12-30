@@ -45,6 +45,7 @@ import { useImageryProvider } from '../../hooks/useImageryProvider'
 import { useLabelFollowClick } from '../../hooks/useLabelFollowClick'
 import { useLabelOcclusion } from '../../hooks/useLabelOcclusion'
 import { useMapCreditBand } from '../../hooks/useMapCreditBand'
+import { useNaturalSky } from '../../hooks/useNaturalSky'
 import { useSceneryModels } from '../../hooks/useSceneryModels'
 import { useSunElevation } from '../../hooks/useSunElevation'
 import { useTerrainFlattening } from '../../hooks/useTerrainFlattening'
@@ -399,6 +400,7 @@ function CesiumViewer({
       viewer.scene.moon.show = showMoon && !hasOvcLayer
     }
   }, [viewer, cloudLayers, showMoon])
+  useNaturalSky(viewer, sunElevation)
 
   // =========================================================================
   // 4. Weather Effects (Fog)

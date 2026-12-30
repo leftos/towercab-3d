@@ -1,0 +1,313 @@
+import * as Cesium from 'cesium'
+import { NATURAL_SKY_FS, NATURAL_SKY_VS } from '@/utils/naturalSky.glsl'
+import { createSkyColours, DAY_SKY_SUN_DEG, writeSkyColours } from '@/utils/naturalSkyColours'
+
+interface GpuResource {
+  destroy(): void
+}
+
+interface ShaderProgram extends GpuResource {
+  /** Reading it links the program */
+  readonly allUniforms: object | undefined
+}
+
+/** Cesium's renderer classes: exported by the engine, absent from its types */
+interface PrivateEngine {
+  Buffer: { createVertexBuffer(options: object): unknown }
+  BufferUsage: { STATIC_DRAW: number }
+  DrawCommand: new (options: object) => object
+  Pass: { ENVIRONMENT: number | undefined }
+  RenderState: { fromCache(options: object): unknown }
+  ShaderProgram: { fromCache(options: object): ShaderProgram }
+  ShaderSource: new (options: object) => unknown
+  VertexArray: new (options: object) => GpuResource
+}
+
+const engine = Cesium as unknown as PrivateEngine
+
+const ENGINE_FIELDS = [
+  'Buffer',
+  'BufferUsage',
+  'DrawCommand',
+  'Pass',
+  'RenderState',
+  'ShaderProgram',
+  'ShaderSource',
+  'VertexArray',
+] as const satisfies readonly (keyof PrivateEngine)[]
+
+interface PrivateFrameState {
+  mode: Cesium.SceneMode
+  passes: { render: boolean }
+  camera: Cesium.Camera
+  context: { uniformState: { sunDirectionWC: Cesium.Cartesian3 } }
+}
+
+/** What a sky asks its viewer in every frame, so that a change shows in the next one */
+export interface SkySource {
+  /** Whether the sun's height is known; until then CesiumJS's own sky is drawn */
+  isSunKnown(): boolean
+  /** Whether the sun's disc is drawn; without it there is no light round it either */
+  isSunShown(): boolean
+  /** Whether the frame is drawn in high dynamic range */
+  isHdr(): boolean
+}
+
+/** CesiumJS's sky with the methods its scene calls, which its types leave out */
+interface SceneSky {
+  show: boolean
+  setDynamicLighting(lighting: number): void
+  update(frame: PrivateFrameState, globe: Cesium.Globe | undefined): object | undefined
+  isDestroyed(): boolean
+  destroy(): void
+}
+
+/**
+ * Above this height CesiumJS's own sky is drawn, metres
+ *
+ * It lies above every height a camera of the app reaches, so that no view changes its sky as it climbs: the highest is
+ * the top-down view, at most `TOPDOWN_ALTITUDE_MAX` (50 km) over the ground.
+ */
+const MAX_CAMERA_HEIGHT_M = 60_000
+
+/** How far below the level a tower's own horizon lies, which the colours already count in, degrees */
+const TOWER_DIP_DEG = 0.4
+
+/** Most of the star picture that is let through at full night */
+const STAR_SHARE = 0.33
+
+/** Power that narrows the glow: with the sun up, and once it is well down */
+const GLOW_POWER_DAY = 2
+const GLOW_POWER_DUSK = 3.5
+const GLOW_DAY_SUN_DEG = 10
+const GLOW_DUSK_SUN_DEG = -6
+
+/** Strength of the light round the sun's disc, and the sun heights it comes in between, degrees */
+const HALO_STRENGTH = 0.85
+const HALO_FROM_SUN_DEG = -1
+const HALO_FULL_SUN_DEG = 1
+
+/** Screen colour of that light with the sun on the horizon, and once it is up */
+const HALO_LOW = new Cesium.Cartesian3(1, 0.86, 0.58)
+const HALO_HIGH = new Cesium.Cartesian3(1, 0.99, 0.95)
+const HALO_HIGH_SUN_DEG = 10
+
+/** Reach of that light's faint outer part and its share of the strength, at a low sun and by day */
+const HALO_WIDE_LOW = { reachDeg: 8, share: 0.25 }
+const HALO_WIDE_DAY = { reachDeg: 12, share: 0.5 }
+const HALO_DAY_FROM_SUN_DEG = 5
+
+/** Sun height changes smaller than this keep the colours, degrees */
+const SUN_STEP_DEG = 0.001
+
+function smoothstep(from: number, to: number, value: number): number {
+  const t = Cesium.Math.clamp((value - from) / (to - from), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+/** Degrees the horizon lies below the level at a height */
+function horizonDipDeg(heightM: number): number {
+  const radiusM = Cesium.Ellipsoid.WGS84.maximumRadius
+  return Cesium.Math.toDegrees(Math.acos(radiusM / (radiusM + Math.max(heightM, 0))))
+}
+
+function createVertexArray(context: object): GpuResource {
+  const typedArray = new Float32Array([-1, -1, 3, -1, -1, 3])
+  return new engine.VertexArray({
+    context,
+    attributes: [
+      {
+        index: 0,
+        vertexBuffer: engine.Buffer.createVertexBuffer({ context, typedArray, usage: engine.BufferUsage.STATIC_DRAW }),
+        componentsPerAttribute: 2,
+        componentDatatype: Cesium.ComponentDatatype.FLOAT,
+      },
+    ],
+  })
+}
+
+function createShaderProgram(context: object): ShaderProgram {
+  // The triangle has no depth of its own. Without this Cesium adds a depth test that throws its pixels away.
+  const defines = ['LOG_DEPTH_READ_ONLY']
+  return engine.ShaderProgram.fromCache({
+    context,
+    vertexShaderSource: new engine.ShaderSource({ defines, sources: [NATURAL_SKY_VS] }),
+    fragmentShaderSource: new engine.ShaderSource({ defines, sources: [NATURAL_SKY_FS] }),
+    attributeLocations: { corner: 0 },
+  })
+}
+
+/**
+ * A clear sky drawn from a table of colours by the sun's height, in the place of CesiumJS's own.
+ *
+ * It stands in `scene.skyAtmosphere`, so the scene draws it after the stars and before the sun, the moon, the ground
+ * and the weather. The sky it replaces is kept: it is drawn while the sun's height is unknown, above
+ * `MAX_CAMERA_HEIGHT_M` and when this one cannot be built, and is destroyed with this one by the scene.
+ */
+export class NaturalSky implements SceneSky {
+  private readonly original: SceneSky
+  private readonly source: SkySource
+  private vertexArray: GpuResource | null = null
+  private program: ShaderProgram | null = null
+  private command: object | null = null
+  private hasFailed = false
+  private destroyed = false
+  private readonly sky = createSkyColours()
+  private writtenSunDeg = Number.NaN
+  private readonly up = new Cesium.Cartesian3()
+  private readonly sunAround = new Cesium.Cartesian3(1, 0, 0)
+  private readonly halo = new Cesium.Cartesian4()
+  private readonly haloWide = new Cesium.Cartesian2()
+  private readonly haloColour = new Cesium.Cartesian3()
+  private glowPower = GLOW_POWER_DAY
+  private dipDeg = 0
+
+  /**
+   * @param original - The sky to stand in for
+   * @param source - Asked in every frame
+   */
+  constructor(original: Cesium.SkyAtmosphere, source: SkySource) {
+    this.original = original as unknown as SceneSky
+    this.source = source
+  }
+
+  get show(): boolean {
+    return this.original.show
+  }
+
+  set show(value: boolean) {
+    this.original.show = value
+  }
+
+  setDynamicLighting(lighting: number): void {
+    this.original.setDynamicLighting(lighting)
+  }
+
+  /** Called by the scene once a frame; what it returns is drawn as the sky */
+  update(frame: PrivateFrameState, globe: Cesium.Globe | undefined): object | undefined {
+    if (!this.isDrawn(frame)) return this.original.update(frame, globe)
+    if (!this.show || !frame.passes.render) return undefined
+    const command = this.build(frame.context)
+    if (!command) return this.original.update(frame, globe)
+    this.prepare(frame, globe?.enableLighting ?? true)
+    return command
+  }
+
+  isDestroyed(): boolean {
+    return this.destroyed
+  }
+
+  /** Called by the scene as it goes: the sky this one replaced goes with it */
+  destroy(): void {
+    this.release()
+    this.original.destroy()
+  }
+
+  /** Frees what is on the graphics card and leaves the sky this one replaced alone */
+  release(): void {
+    this.freeGpu()
+    this.destroyed = true
+  }
+
+  private freeGpu(): void {
+    this.vertexArray?.destroy()
+    this.program?.destroy()
+    this.vertexArray = null
+    this.program = null
+    this.command = null
+  }
+
+  private isDrawn(frame: PrivateFrameState): boolean {
+    return (
+      this.source.isSunKnown() &&
+      !this.hasFailed &&
+      frame.mode === Cesium.SceneMode.SCENE3D &&
+      frame.camera.positionCartographic.height <= MAX_CAMERA_HEIGHT_M
+    )
+  }
+
+  private build(context: object): object | null {
+    if (this.command) return this.command
+    try {
+      const missing = ENGINE_FIELDS.find((name) => engine[name] === undefined)
+      if (missing) throw new Error(`Cesium's private field ${missing} is missing`)
+      this.vertexArray = createVertexArray(context)
+      this.program = createShaderProgram(context)
+      // Links now: at the first draw a shader that fails would stop the whole view.
+      if (!this.program.allUniforms)
+        throw new Error('ShaderProgram.allUniforms is missing, so the shader cannot be checked')
+      this.command = new engine.DrawCommand({
+        owner: this,
+        primitiveType: Cesium.PrimitiveType.TRIANGLES,
+        vertexArray: this.vertexArray,
+        count: 3,
+        cull: false,
+        occlude: false,
+        pass: engine.Pass.ENVIRONMENT,
+        shaderProgram: this.program,
+        renderState: engine.RenderState.fromCache({
+          depthTest: { enabled: false },
+          depthMask: false,
+          blending: Cesium.BlendingState.PRE_MULTIPLIED_ALPHA_BLEND,
+        }),
+        uniformMap: this.uniformMap(),
+      })
+    } catch (error) {
+      this.hasFailed = true
+      this.freeGpu()
+      console.error("[NaturalSky] The sky could not be built, so CesiumJS's own is drawn", error)
+    }
+    return this.command
+  }
+
+  private uniformMap(): Record<string, () => unknown> {
+    return {
+      u_colours: () => this.sky.colours,
+      u_slopes: () => this.sky.slopes,
+      u_up: () => this.up,
+      u_sunAround: () => this.sunAround,
+      u_glowPower: () => this.glowPower,
+      u_halo: () => this.halo,
+      u_haloWide: () => this.haloWide,
+      u_starShare: () => STAR_SHARE * this.sky.stars,
+      u_horizonDip: () => this.dipDeg,
+      u_isHdr: () => this.source.isHdr(),
+    }
+  }
+
+  private prepare(frame: PrivateFrameState, isLit: boolean): void {
+    const { camera, context } = frame
+    const sun = context.uniformState.sunDirectionWC
+    Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(camera.positionWC, this.up)
+    this.dipDeg = Math.max(0, horizonDipDeg(camera.positionCartographic.height) - TOWER_DIP_DEG)
+
+    const sine = Cesium.Math.clamp(Cesium.Cartesian3.dot(sun, this.up), -1, 1)
+    const sunDeg = Cesium.Math.toDegrees(Math.asin(sine))
+    Cesium.Cartesian3.multiplyByScalar(this.up, -sine, this.sunAround)
+    Cesium.Cartesian3.add(this.sunAround, sun, this.sunAround)
+    // Right under the sun no direction is toward it; the day sky is the same all round.
+    if (Cesium.Cartesian3.magnitude(this.sunAround) > Cesium.Math.EPSILON6) {
+      Cesium.Cartesian3.normalize(this.sunAround, this.sunAround)
+    }
+
+    const skySunDeg = isLit ? sunDeg : DAY_SKY_SUN_DEG
+    this.placeHalo(sunDeg, skySunDeg)
+    const dusk = 1 - smoothstep(GLOW_DUSK_SUN_DEG, GLOW_DAY_SUN_DEG, skySunDeg)
+    this.glowPower = Cesium.Math.lerp(GLOW_POWER_DAY, GLOW_POWER_DUSK, dusk)
+    if (Math.abs(skySunDeg - this.writtenSunDeg) < SUN_STEP_DEG) return
+    writeSkyColours(skySunDeg, this.sky)
+    this.writtenSunDeg = skySunDeg
+  }
+
+  /** The light round the disc comes and goes with the drawn disc, in the colour and the reach of the drawn sky's hour */
+  private placeHalo(sunDeg: number, skySunDeg: number): void {
+    Cesium.Cartesian3.lerp(HALO_LOW, HALO_HIGH, smoothstep(0, HALO_HIGH_SUN_DEG, skySunDeg), this.haloColour)
+    const day = smoothstep(HALO_DAY_FROM_SUN_DEG, DAY_SKY_SUN_DEG, skySunDeg)
+    const reach = Cesium.Math.toRadians(Cesium.Math.lerp(HALO_WIDE_LOW.reachDeg, HALO_WIDE_DAY.reachDeg, day))
+    this.haloWide.x = -0.5 / (reach * reach)
+    this.haloWide.y = Cesium.Math.lerp(HALO_WIDE_LOW.share, HALO_WIDE_DAY.share, day)
+    const rise = smoothstep(HALO_FROM_SUN_DEG, HALO_FULL_SUN_DEG, sunDeg)
+    const strength = this.source.isSunShown() ? HALO_STRENGTH * rise : 0
+    Cesium.Cartesian4.fromElements(this.haloColour.x, this.haloColour.y, this.haloColour.z, strength, this.halo)
+  }
+}

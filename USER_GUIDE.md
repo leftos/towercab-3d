@@ -51,6 +51,13 @@ Once configured, you'll see:
 - Aircraft displayed as 3D models with callsign labels (datablocks)
 - Aircraft physics emulation: pitch during climbs/descents, banking in turns, landing flare
 
+### The Sky
+
+- The sky follows the sun from day to night: blue at noon, deep orange and red toward the sun at sunset, and a pink to plum upper sky at dusk
+- Stars come out only once the sun is more than 6 degrees below the horizon, and none show within 10 degrees of the horizon
+- Under an overcast the sun, moon and stars are hidden, and no bright spot shows where the sun stands
+- With Globe Lighting off, the sky is the day sky at every hour
+
 ---
 
 ## Remote Browser Access
