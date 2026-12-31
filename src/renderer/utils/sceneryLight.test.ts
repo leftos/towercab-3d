@@ -10,6 +10,8 @@ import { CAB_SHADOW_DARKNESS_UNIFORM, CAB_SHADOW_MARKER } from '@/utils/cabShado
 import { facadeNightAt } from '@/utils/facadeNight'
 import { groundTint, type OutsideLight } from '@/utils/naturalLight'
 import {
+  aircraftLight,
+  applyAircraftLight,
   applyCabLight,
   applySceneryLight,
   createSceneryShader,
@@ -551,5 +553,64 @@ describe('the tint of the night sky’s light', () => {
     expect(sceneryUnder(5, defaults.slice())).toEqual(defaults)
     expect(sceneryUnder(5)).toEqual(sceneryUnder(60))
     expect(cabUnder(5)).toEqual(cabUnder(60))
+  })
+})
+
+/** Lights an aircraft in a clear light with the sun at a height. */
+const lightAircraft = (model: ReturnType<typeof modelUnder>, sun: number | null) =>
+  applyAircraftLight(model as unknown as Cesium.Model, aircraftLight(clear(sun)), sceneryNightGlow(sun))
+
+/** An aircraft's day sky under CesiumJS's sky: greyed by 0.7, lifted by the ground bounce of 0.1, then 1.3 times. */
+const aircraftDaySky = (own: Cesium.Cartesian3[]) =>
+  own.map((c, i) => {
+    const luminance = 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z
+    const bounce = [0.1, -0.1][i] ?? 0
+    const channel = (value: number) => (value + (luminance - value) * 0.7 + bounce) * 1.3
+    return new Cesium.Cartesian3(channel(c.x), channel(c.y), channel(c.z))
+  })
+
+const expectSky = (drawn: Cesium.Cartesian3[] | undefined, expected: Cesium.Cartesian3[]) => {
+  expect(drawn).toHaveLength(9)
+  expected.forEach((c, i) => {
+    expect(drawn?.[i].x).toBeCloseTo(c.x, 12)
+    expect(drawn?.[i].y).toBeCloseTo(c.y, 12)
+    expect(drawn?.[i].z).toBeCloseTo(c.z, 12)
+  })
+}
+
+describe('applyAircraftLight', () => {
+  it('writes the aircraft’s day sky and a white sun by day', () => {
+    const model = modelUnder(daySky())
+    lightAircraft(model, null)
+    expect([model.lightColor.x, model.lightColor.y, model.lightColor.z]).toEqual([2.5, 2.5, 2.5])
+    expect(model.imageBasedLighting.imageBasedLightingFactor).toMatchObject({ x: 1, y: 1 })
+    expectSky(model.imageBasedLighting.sphericalHarmonicCoefficients, aircraftDaySky(daySky()))
+  })
+
+  it('takes the scenery’s sky and nearly its ambient light at night', () => {
+    const aircraft = modelUnder(daySky())
+    lightAircraft(aircraft, -18)
+    const scenery = modelUnder(daySky())
+    light(scenery, -18)
+    expectSky(aircraft.imageBasedLighting.sphericalHarmonicCoefficients, drawnSky(scenery))
+    const ambient = aircraft.imageBasedLighting.imageBasedLightingFactor.x
+    const sceneryAmbient = scenery.imageBasedLighting.imageBasedLightingFactor.x
+    expect(Math.abs(ambient / sceneryAmbient - 1)).toBeLessThan(0.03)
+  })
+
+  it('takes CesiumJS’s default harmonics by day while its map is not built', () => {
+    const defaults = Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS
+    const model = modelUnder(defaults.slice())
+    lightAircraft(model, null)
+    expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toEqual(defaults)
+  })
+
+  it('follows a map that changed between two calls', () => {
+    const model = modelUnder(daySky())
+    lightAircraft(model, null)
+    const changed = daySky().map((c) => Cesium.Cartesian3.multiplyByScalar(c, 2, c))
+    model.environmentMapManager.sphericalHarmonicCoefficients = changed
+    lightAircraft(model, null)
+    expectSky(model.imageBasedLighting.sphericalHarmonicCoefficients, aircraftDaySky(changed))
   })
 })

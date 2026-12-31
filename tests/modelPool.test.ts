@@ -114,6 +114,10 @@ vi.mock('@/utils/gltfAnimationParser', () => ({
   parseGroundDataFromUrl: async () => null,
 }))
 vi.mock('@/utils/modelOrientation', () => ({ aircraftModelHeading: (heading: number) => heading }))
+vi.mock('@/utils/cabShadow', () => ({
+  CAB_SHADOW_MARKER: 'TC3D_CAB_SUN_SHADOW',
+  CAB_SHADOW_DARKNESS_UNIFORM: 'u_cabShadowDarkness',
+}))
 vi.mock('@/utils/environmentMap', () => ({
   keepSkyAboveEllipsoid: hookState.keepSkyAboveEllipsoid,
   neutralEnvironmentMapOptions: () => ({}),

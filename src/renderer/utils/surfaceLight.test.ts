@@ -1,11 +1,15 @@
 import * as Cesium from 'cesium'
 import { describe, expect, it } from 'vitest'
 import { groundShare, groundShareIn, groundTint, hdrFactor, type OutsideLight } from '@/utils/naturalLight'
-import { applyCabLight, applySceneryLight } from '@/utils/sceneryLight'
 import {
-  AIRCRAFT_DAY_LIGHT,
-  aircraftColorShare,
   aircraftLight,
+  applyAircraftLight,
+  applyCabLight,
+  applySceneryLight,
+  sceneryNightGlow,
+} from '@/utils/sceneryLight'
+import {
+  aircraftColorShare,
   applySurfaceLight,
   DAY_LIGHT,
   isDrawnUnlit,
@@ -104,26 +108,56 @@ describe('the layers at one sun height', () => {
     [-6, 0],
     [-6, 0.6875],
     [-18, 1],
-  ])(
-    'draw buildings, scenery and aircraft at the ground’s share at %s degrees under a cover of %s',
-    (sunHeight, cloudCover) => {
-      const outside: OutsideLight = { sunHeight, cloudCover, nightFloor: 0.16 }
-      const share = withToneMapping(groundShare(sunHeight, cloudCover, 0.16))
-      // The buildings’ tileset and the scenery models go through the same call.
-      const building = newModel()
-      applySceneryLight(building, outside)
-      expect(drawnShare(building, sunHeight, DAY_LIGHT, 0.92)).toBeCloseTo(share, 9)
-
-      const aircraft = newModel()
-      applySurfaceLight(aircraft, aircraftLight(outside), AIRCRAFT_DAY_LIGHT)
-      expect(drawnShare(aircraft, sunHeight, AIRCRAFT_DAY_LIGHT, 1.73)).toBeCloseTo(share, 9)
-    },
-  )
+  ])('draw buildings and scenery at the ground’s share at %s degrees under a cover of %s', (sunHeight, cloudCover) => {
+    const outside: OutsideLight = { sunHeight, cloudCover, nightFloor: 0.16 }
+    const share = withToneMapping(groundShare(sunHeight, cloudCover, 0.16))
+    // The buildings’ tileset and the scenery models go through the same call.
+    const building = newModel()
+    applySceneryLight(building, outside)
+    expect(drawnShare(building, sunHeight, DAY_LIGHT, 0.92)).toBeCloseTo(share, 9)
+  })
 
   it.each(Object.entries(CAB_SHARES))('draw the cab at its own share at %s degrees', (sunHeight, share) => {
     const cab = newModel()
     applyCabLight(cab, { sunHeight: Number(sunHeight), cloudCover: 0, nightFloor: 0.16 })
     expect(drawnShare(cab, Number(sunHeight), DAY_LIGHT, 0.92 * 2.2)).toBeCloseTo(withToneMapping(share), 5)
+  })
+})
+
+/** The sky CesiumJS lights models with at every hour, measured at KSFO: blue above, grey below. */
+const daySky = () =>
+  [
+    [0.108, 0.1364, 0.1766],
+    [0.0841, 0.1071, 0.1441],
+    [-0.0008, -0.0007, -0.0007],
+    [0.0009, 0.0009, 0.0009],
+    [-0.0003, -0.0003, -0.0003],
+    [0.0003, 0.0002, 0.0001],
+    [-0.0126, -0.0101, -0.0103],
+    [0.0014, 0.0011, 0.0008],
+    [-0.03, -0.0258, -0.0258],
+  ].map(([r, g, b]) => new Cesium.Cartesian3(r, g, b))
+
+const luminanceOf = (c: Cesium.Cartesian3) => 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z
+
+/** The light on the flat top of an aircraft: the sun's on the slant, and the sky's on a surface facing up. */
+function flatTopLight(sunHeight: number, cloudCover: number): number {
+  const model = { ...newModel(), environmentMapManager: { sphericalHarmonicCoefficients: daySky() } }
+  const outside: OutsideLight = { sunHeight, cloudCover, nightFloor: 0.16 }
+  applyAircraftLight(model as unknown as Cesium.Model, aircraftLight(outside), sceneryNightGlow(sunHeight))
+  // lightColor carries the day strength, and the ground's tint has a luminance of 1.
+  const sun = luminanceOf(model.lightColor) * Math.sin((sunHeight * Math.PI) / 180)
+  const sky = model.imageBasedLighting.sphericalHarmonicCoefficients ?? []
+  const basis = [1, 1, 0, 0, 0, 0, -1, 0, -1]
+  const onTop = basis.reduce((sum, b, i) => sum + b * luminanceOf(sky[i]), 0)
+  return sun + model.imageBasedLighting.imageBasedLightingFactor.x * onTop
+}
+
+describe('the light on an aircraft’s flat top', () => {
+  it.each([0, 1])('never rises as the sun sinks, under a cover of %s', (cloudCover) => {
+    const lights = Array.from({ length: 49 }, (_, i) => flatTopLight(30 - i, cloudCover))
+    const rises = lights.flatMap((value, i) => (i > 0 && value > lights[i - 1] ? [[30 - i, lights[i - 1], value]] : []))
+    expect(rises).toEqual([])
   })
 })
 

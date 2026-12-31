@@ -56,6 +56,15 @@ export const CAB_DAY_BOUNCE = 0.17
 /** How far the day sky on scenery models is drained of its blue, 0 (CesiumJS's own) to 1 (grey) */
 export const SCENERY_SKY_GREY = 0.5
 
+/** Neutral light from the ground on aircraft by day, placed as the scenery's: it sets how light their shaded side is */
+export const AIRCRAFT_DAY_BOUNCE = 0.1
+
+/** How far the day sky on aircraft is drained of its blue, 0 (CesiumJS's own) to 1 (grey): more keeps white paint white */
+export const AIRCRAFT_SKY_GREY = 0.7
+
+/** How much brighter the day sky on aircraft is than CesiumJS's greyed one with the bounce; the night sky stays as it is */
+export const AIRCRAFT_SKY_GAIN = 1.3
+
 /**
  * Share of their night light scenery models' windows and lamps keep, which brings their panes to the level of the other
  * terminals'; red lamps keep all of it

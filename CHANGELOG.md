@@ -68,7 +68,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Round control towers show a window strip on every side, and a tall wall next to a low part now has all its windows.
 - Exporting settings now also includes those shared with remote browsers, except keys, tokens, the server settings, the YAAT address and Graphics backend.
 - Settings, hints and messages now use plainer words, with one name for each thing; searching Settings for an old name still finds it.
-- FSLTL and AIG aircraft are now shaded by the sun, without stripes by day or a white glow at night; each converts again once.
+- FSLTL and AIG aircraft are now shaded by the sun, with white paint that looks white by day and no glow at night; each converts again once.
 - Buttons that cannot be used now say why when you point at them, such as **Look at RWY** without an airport.
 
 ### Fixed

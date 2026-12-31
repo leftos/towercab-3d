@@ -293,6 +293,10 @@ export {
 // ============================================================================
 
 export {
+  // Day sky of aircraft
+  AIRCRAFT_DAY_BOUNCE,
+  AIRCRAFT_SKY_GAIN,
+  AIRCRAFT_SKY_GREY,
   // Ground bounce in a tower cab
   CAB_DAY_BOUNCE,
   // Cesium environment map

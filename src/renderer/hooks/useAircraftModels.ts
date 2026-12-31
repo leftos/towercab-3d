@@ -13,22 +13,14 @@ import {
   slotNeedsLoad,
 } from '@/utils/aircraft/modelPool'
 import type { OutsideLight } from '@/utils/naturalLight'
+import { aircraftLight, applyAircraftLight, sceneryNightGlow } from '@/utils/sceneryLight'
 import {
   clearSurfaceState,
   surfaceFrameFor,
   updateSurfaceAnimation,
   wheelRadiusForWingspan,
 } from '@/utils/surfaceAnimationController'
-import {
-  AIRCRAFT_DAY_LIGHT,
-  aircraftColorShare,
-  aircraftLight,
-  applySurfaceLight,
-  isDrawnUnlit,
-  type MixedColour,
-  unlitColorShare,
-  unlitColour,
-} from '@/utils/surfaceLight'
+import { aircraftColorShare, isDrawnUnlit, type MixedColour, unlitColorShare, unlitColour } from '@/utils/surfaceLight'
 import {
   FSLTL_MODEL_HEIGHT_OFFSET,
   getFsltlModelColorBlendAmount,
@@ -327,6 +319,7 @@ export function useAircraftModels(
     const viewModeScale = 1.0
 
     const light = aircraftLight(outsideLight)
+    const glow = sceneryNightGlow(outsideLight.sunHeight)
     // CesiumJS mixes a model's colour in after lighting it, so the colour has to darken by itself.
     // The scene's own switch is read, which holds the setting where the graphics card can draw it, so a switch shows at once.
     const colorShare = aircraftColorShare(outsideLight, viewer.scene.highDynamicRange)
@@ -590,7 +583,7 @@ export function useAircraftModels(
           // Show the model
           model.show = true
 
-          applySurfaceLight(model, light, AIRCRAFT_DAY_LIGHT)
+          applyAircraftLight(model, light, glow)
 
           // Apply landing gear animation for FSLTL models
           // We check for isFsltl flag instead of hasAnimations flag because:

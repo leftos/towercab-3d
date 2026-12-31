@@ -1,13 +1,17 @@
 /**
- * Light on scenery models and the OSM buildings tileset: their day sky greyed with ground bounce,
+ * Light on scenery models, the OSM buildings tileset and aircraft: their day sky greyed with ground bounce,
  * their light darkening with the ground, dimmer reflections at night, and, on scenery models, the glTF
- * emissive channel as the lights that come on after dusk.
+ * emissive channel as the lights that come on after dusk. An aircraft has a stronger sun and a brighter,
+ * greyer day sky than a building.
  * A tower cab is lit for the eye inside it: the same sky with more ground bounce, lifted, and darkening faster than the
  * ground outside.
  */
 
 import * as Cesium from 'cesium'
 import {
+  AIRCRAFT_DAY_BOUNCE,
+  AIRCRAFT_SKY_GAIN,
+  AIRCRAFT_SKY_GREY,
   CAB_DAY_BOUNCE,
   SCENERY_DAY_BOUNCE,
   SCENERY_NIGHT_REFLECTION,
@@ -20,8 +24,15 @@ import {
 import { CAB_SHADOW_DARKNESS_UNIFORM, CAB_SHADOW_MARKER } from '@/utils/cabShadow'
 import { facadeNightAt } from '@/utils/facadeNight'
 import { lampLit } from '@/utils/lampFlash'
-import { cabShare, groundShare, type LinearRgb, lightFactors, type OutsideLight } from '@/utils/naturalLight'
-import { applySurfaceLight, DAY_LIGHT } from '@/utils/surfaceLight'
+import {
+  cabShare,
+  groundShare,
+  type LightFactors,
+  type LinearRgb,
+  lightFactors,
+  type OutsideLight,
+} from '@/utils/naturalLight'
+import { AIRCRAFT_DAY_LIGHT, applySurfaceLight, DAY_LIGHT } from '@/utils/surfaceLight'
 
 /** Shader uniform holding the share of the emissive light that shows, 0 to 1. */
 export const NIGHT_GLOW_UNIFORM = 'u_nightGlow'
@@ -39,6 +50,26 @@ const CAB_SKY_GAIN = 2.2
  * little darker than the ground at night. A cab's ratio is higher by its sky's gain.
  */
 const ROOF_AMBIENT_RATIO = 0.92
+
+/** An aircraft's ambient light over its direct light: a building's, with its own sky's gain and sun. */
+const AIRCRAFT_AMBIENT_RATIO = (ROOF_AMBIENT_RATIO * AIRCRAFT_SKY_GAIN * DAY_LIGHT) / AIRCRAFT_DAY_LIGHT
+
+/** What is done to a model's own day sky: the light from the ground, how grey it is and how bright. */
+interface DaySky {
+  /** Neutral light from the ground: full on undersides, half on walls, none on roofs. */
+  bounce: number
+  /** How far the sky is drained of its blue, 0 to 1. */
+  grey: number
+  /** Factor on the greyed sky with its bounce. */
+  gain: number
+}
+
+const SCENERY_DAY_SKY: DaySky = { bounce: SCENERY_DAY_BOUNCE, grey: SCENERY_SKY_GREY, gain: 1 }
+
+/** A cab's own gain, `CAB_SKY_GAIN`, is not here, since it lifts the night sky too. */
+const CAB_DAY_SKY: DaySky = { bounce: CAB_DAY_BOUNCE, grey: SCENERY_SKY_GREY, gain: 1 }
+
+const AIRCRAFT_DAY_SKY: DaySky = { bounce: AIRCRAFT_DAY_BOUNCE, grey: AIRCRAFT_SKY_GREY, gain: AIRCRAFT_SKY_GAIN }
 
 /**
  * How far scenery lights are on: the facade shader's night curve, so they come on with the windows
@@ -313,14 +344,14 @@ function nightSky(i: number): number {
 }
 
 /**
- * Blends the model's own day sky, greyed and lifted by ground bounce, into the grey night sky as the
+ * Blends the model's own day sky, greyed, lifted by ground bounce and brightened, into the grey night sky as the
  * glow rises. The night sky takes the tint of the light on the ground; the day sky has a colour of its own.
  */
 function writeSky(
   target: Cesium.Cartesian3[],
   own: Cesium.Cartesian3[] | undefined,
   weight: number,
-  dayBounce: number,
+  { bounce: dayBounce, grey, gain }: DaySky,
   [red, green, blue]: LinearRgb,
 ): void {
   for (let i = 0; i < target.length; i++) {
@@ -331,9 +362,9 @@ function writeSky(
     const luminance = 0.2126 * x + 0.7152 * y + 0.0722 * z
     const bounce = groundBounce(i, dayBounce)
     const night = nightSky(i)
-    const dayX = x + (luminance - x) * SCENERY_SKY_GREY + bounce
-    const dayY = y + (luminance - y) * SCENERY_SKY_GREY + bounce
-    const dayZ = z + (luminance - z) * SCENERY_SKY_GREY + bounce
+    const dayX = (x + (luminance - x) * grey + bounce) * gain
+    const dayY = (y + (luminance - y) * grey + bounce) * gain
+    const dayZ = (z + (luminance - z) * grey + bounce) * gain
     target[i].x = dayX + (night * red - dayX) * weight
     target[i].y = dayY + (night * green - dayY) * weight
     target[i].z = dayZ + (night * blue - dayZ) * weight
@@ -341,19 +372,19 @@ function writeSky(
 }
 
 /**
- * Applies the sky on a scenery model or tileset: its own day sky by day, greyed and lifted by ground
- * bounce, and the grey night sky as the glow rises. By day, a target whose map is not built gets a
+ * Applies the sky on a model or tileset: its own day sky by day, greyed, lifted by ground
+ * bounce and brightened, and the grey night sky as the glow rises. By day, a target whose map is not built gets a
  * copy of Cesium's default harmonics, which is what Cesium draws without an array of its own.
  *
  * Each target keeps one coefficient array, set on the first call and edited in place from then on: a
  * tile's draw commands hold the array they were built with, and only tiles updated in the frame where
  * it appears or goes are rebuilt. It is never set back to undefined.
  *
- * @param dayBounce - Neutral light from the ground by day
+ * @param daySky - What is done to the model's own day sky
  * @param tint - Colour of the light on the ground, of luminance 1
  * @returns Whether it wrote the model's coefficients afresh
  */
-function applySky(model: SceneryLightModel, glow: number, dayBounce: number, tint: LinearRgb): boolean {
+function applySky(model: SceneryLightModel, glow: number, daySky: DaySky, tint: LinearRgb): boolean {
   const lighting = model.imageBasedLighting as unknown as SceneryLighting
   const manager = model.environmentMapManager as EnvironmentMapManager | undefined
   if (!manager) return false
@@ -370,7 +401,7 @@ function applySky(model: SceneryLightModel, glow: number, dayBounce: number, tin
     for (let i = 0; i < target.length; i++) Cesium.Cartesian3.clone(own[i], target[i])
     return false
   }
-  writeSky(target, own, isUnbuilt ? 1 : glow, dayBounce, tint)
+  writeSky(target, own, isUnbuilt ? 1 : glow, daySky, tint)
   return true
 }
 
@@ -392,7 +423,30 @@ export function applySceneryLight(model: SceneryLightModel, light: OutsideLight)
   const glow = sceneryNightGlow(light.sunHeight)
   // Cesium's factor holds the diffuse part in x and the reflected part in y.
   model.imageBasedLighting.imageBasedLightingFactor.y *= reflectionShare(glow)
-  applySky(model, glow, SCENERY_DAY_BOUNCE, factors.tint)
+  applySky(model, glow, SCENERY_DAY_SKY, factors.tint)
+}
+
+/**
+ * Factors on an aircraft's light of day, which darken it with the ground.
+ *
+ * @param light - The light outside
+ * @returns The factors for `applyAircraftLight`, all 1 in the light of day
+ */
+export function aircraftLight(light: OutsideLight): LightFactors {
+  return lightFactors(light, groundShare, AIRCRAFT_AMBIENT_RATIO)
+}
+
+/**
+ * Lights an aircraft: a stronger sun than a building's by day, a brighter and greyer day sky, and a building's night.
+ *
+ * @param model - Aircraft model to light
+ * @param factors - From `aircraftLight`
+ * @param glow - From `sceneryNightGlow`, for the same sun height
+ */
+export function applyAircraftLight(model: SceneryLightModel, factors: LightFactors, glow: number): void {
+  applySurfaceLight(model, factors, AIRCRAFT_DAY_LIGHT)
+  model.imageBasedLighting.imageBasedLightingFactor.y *= reflectionShare(glow)
+  applySky(model, glow, AIRCRAFT_DAY_SKY, factors.tint)
 }
 
 /**
@@ -407,7 +461,7 @@ export function applyCabLight(model: SceneryLightModel, light: OutsideLight): vo
   const factors = lightFactors(light, cabShare, ROOF_AMBIENT_RATIO * CAB_SKY_GAIN)
   const glow = sceneryNightGlow(light.sunHeight)
   // The sky is written afresh before the gain, so the gain never lands on an already lifted sky.
-  if (applySky(model, glow, CAB_DAY_BOUNCE, factors.tint)) {
+  if (applySky(model, glow, CAB_DAY_SKY, factors.tint)) {
     const lighting = model.imageBasedLighting as unknown as SceneryLighting
     for (const coefficient of lighting.sphericalHarmonicCoefficients ?? []) {
       Cesium.Cartesian3.multiplyByScalar(coefficient, CAB_SKY_GAIN, coefficient)

@@ -156,7 +156,7 @@ useAircraftModels(viewer, modelPoolRefs, interpolatedAircraft, ...)
 - Updates model positions/rotations every frame
 - Dynamically loads aircraft-specific models
 - Applies non-uniform scaling per aircraft type
-- Darkens each model with the ground: `aircraftLight` (utils/surfaceLight.ts) for its light, and its colour by the same share, since CesiumJS mixes the colour in after lighting. A model whose glTF has no normals is drawn unlit (`isDrawnUnlit`; the MSFS converter keeps them): its light changes nothing, so the mixed-in colour alone darkens it (`unlitColour`, `unlitColorShare`)
+- Lights each model and darkens it with the ground: `aircraftLight` and `applyAircraftLight` (utils/sceneryLight.ts) for its light ("Environment-Map Lighting" in [sky-and-light.md](sky-and-light.md)), and its colour by the same share, since CesiumJS mixes the colour in after lighting. A model whose glTF has no normals is drawn unlit (`isDrawnUnlit`; the MSFS converter keeps them): its light changes nothing, so the mixed-in colour alone darkens it (`unlitColour`, `unlitColorShare`)
 
 #### Step 7: useDatablockLayer and useDatablockWeather
 

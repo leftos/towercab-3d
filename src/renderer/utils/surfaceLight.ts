@@ -3,15 +3,7 @@
  */
 
 import * as Cesium from 'cesium'
-import {
-  displayCode,
-  groundShare,
-  groundShareIn,
-  hdrFactor,
-  type LightFactors,
-  lightFactors,
-  type OutsideLight,
-} from '@/utils/naturalLight'
+import { displayCode, groundShareIn, hdrFactor, type LightFactors, type OutsideLight } from '@/utils/naturalLight'
 
 /**
  * Strength of the sun's white light by day on buildings, scenery and cabs: that of CesiumJS's own sun light. It is a
@@ -19,21 +11,8 @@ import {
  */
 export const DAY_LIGHT = 2
 
-/** Strength of the sun's white light by day on aircraft. */
-export const AIRCRAFT_DAY_LIGHT = 1
-
-/** An aircraft's ambient light over its direct light, on a flat white surface with the sun at 30 degrees. */
-const AIRCRAFT_AMBIENT_RATIO = 1.73
-
-/**
- * Factors on an aircraft's light of day, which darken it with the ground.
- *
- * @param light - The light outside
- * @returns The factors for `applySurfaceLight`, all 1 in the light of day
- */
-export function aircraftLight(light: OutsideLight): LightFactors {
-  return lightFactors(light, groundShare, AIRCRAFT_AMBIENT_RATIO)
-}
+/** Strength of the sun's white light by day on aircraft, stronger than on buildings so that white paint looks white. */
+export const AIRCRAFT_DAY_LIGHT = 2.5
 
 /**
  * The factor on the colour CesiumJS mixes into an aircraft after lighting it, which darkens it to the ground's share.
