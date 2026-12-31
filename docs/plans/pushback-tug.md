@@ -35,7 +35,7 @@ These are written procedures and accident reports. No video was watched for this
 ## Where the code stands
 
 - **A push rule exists.** `isPushingBack` (`utils/aircraft/pushback.ts`) is true between 0.5 and 8 kt with the track more than 90 degrees off the heading. It is a one-frame test for the phase label and the wheel spin, with no memory, so it flickers where a tug may not.
-- **The gear code does not know where the wheels are,** contrary to the issue's sketch. `ModelGroundData` holds only the lowest point of the model, gear up and gear down. The wheel clips and node tree it reads do hold the position ("Where the nose wheel is").
+- **The nose wheel is read from the model.** `ModelGroundData` holds the lowest point of the model, gear up and gear down, and the nose wheel with its steering ("Where the nose wheel is").
 - **Aircraft are pooled primitives.** `useAircraftModels` poses up to `AIRCRAFT_POOL_SIZE` (100) `Cesium.Model` primitives in `preRender`; `utils/aircraft/modelPool.ts` holds the bookkeeping, and a hidden model skips most updates.
 - **Every window works out motion itself.** Insets and remote browsers get raw observations and run the same timeline store and hook, so a tug worked out from observations needs no new message to an inset.
 - **The drawn state has no source.** `InterpolatedAircraftState` does not say which feed drew it, and `TimelineInterpolationResult.source` is the newest report's, which reads `vatsim` just after a VATSIM report even while vNAS samples are drawn. The tug must look at the samples.
@@ -133,12 +133,16 @@ Lengths come from `aircraft-dimensions.json`, which has 394 types, helicopters a
 Read once per model file, beside the ground data, from the bytes already fetched for it:
 
 1. **The wheel clip.** The node turned by a centre wheel clip (`c_tire`, `CENTER_WHEEL_ROTATION_ANGLE` and the like), placed with the gear down.
-2. **The lowest centre part.** Without such a clip, the frontmost small part on the centreline that reaches the ground.
+2. **The lowest centre part.** Without such a clip, the frontmost small part on the centreline that ends within 0.3 m of the model's lowest point.
 3. **The nose tip.** Without either, 10.5% of the model's length behind its tip, the median of the models measured.
 
-Measured over the 244 converted FSLTL and AIG models in this PC's two caches: rule 1 finds 223, rule 2 finds 20, and the one miss is a Cessna 170, a tail-wheel type. Where both rules answer (164 models) they differ by 3 mm in the median and 0.94 m at most. The B738's wheelbase comes out at 15.58 m.
+Of the 404 converted model files, rule 1 finds 368, rule 2 finds 36 and rule 3 none; 203 of them steer.
 
-The 39 built-in models are old-format files whose axes and origins differ from one to the next, with no wheel clips. The four plotted for the picture page (A320, 777-200, 777-300, CRJ900) have no landing gear at all, so the table takes the place of their nose wheel from the type's real wheelbase, not from the model. They never change, so a small table holds each one's nose wheel and tip, measured once by a script. A mod's aircraft goes through the three rules.
+The 39 built-in models are old-format files whose axes and origins differ from one to the next, with no wheel clips, and the ones plotted for the picture page (A320, 777-200, 777-300, CRJ900) have no landing gear at all.
+
+They never change, so a small table holds each one's nose wheel and tip, written by `scripts/dev/builtin-nose-wheels.ts`. It goes by the real distance from nose tip to nose gear, from the manufacturers' airport planning documents, as a share of the real length, applied to the model's length. The wheelbase is not used.
+
+The citation, PA-28, helicopter and glider have no row and go by rule 3; the A300-600ST Beluga's row uses the 10.5% share, no figure being found. A mod's glTF 2.0 aircraft goes through the three rules, and an old-format one through rule 3.
 
 The position is scaled by the model's own length scale. For an aircraft with no usable model yet, the tug waits until one is loaded.
 
@@ -156,6 +160,7 @@ A pushed aircraft pivots near its main wheels, so its nose swings wide and the t
 - **The bar and the towbarless tug** point along the nose wheel's path: from where it is to where it was 1 m of travel ago, averaged over the last second.
 - **The tow-bar tug** hangs on the bar's end and points along that end's path over its last 2 m, so tug and bar bend against each other, as real ones do.
 - The angle is held within 60 degrees of the centreline.
+- The nose wheels turn by the model's steering clip, whose neutral is the middle of the clip's sweep. Many clips reach 90 to 180 degrees, so what draws them holds the wheel within 60.
 - Before 1 m has been travelled the angle is blended in from straight. Once stopped it holds, since the look back runs along the path, not the clock.
 
 Worked out with one sample a second, averaging keeps the angle within 2 degrees on average and turns it at 22 degrees a second at most. Without averaging it is 1.3 degrees and 51: a visible twitch at each sample. The largest error, about 21 degrees, comes at the final braking.
@@ -294,5 +299,5 @@ Made from the [picture page](canvases/tc3d-363-tug/index.html), whose recipe is 
 - **How the tug arrives:** it fades in, hitched, as the push begins.
 - **How it leaves:** it waits 25 s, backs off, drives 30 m toward the stand and fades.
 - **Which aircraft get one:** fixed-wing types from 19.5 m long.
-- **The nose wheels turn with the tug** on models that have a steering clip (144 of the 244 measured); on the others they stay straight. Two A320s side by side may differ in that.
+- **The nose wheels turn with the tug** on models that have a steering clip (203 of the 404 converted model files); on the others they stay straight. Two A320s side by side may differ in that.
 - **The recording of real pushes** comes after the build and before the tug is switched on for users.

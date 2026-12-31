@@ -21,28 +21,14 @@ export type {
   ExtendedNodeData,
   MeshBounds,
   ModelGroundData,
-  ModelWingData,
   NodeData,
 } from './gltf'
+export { type AnimationClipClass, classifyAnimationClip, isGearClip } from './gltf/clipNames'
 
-import type {
-  Animation,
-  AnimationKey,
-  AnimationSet,
-  AnimationTrack,
-  ModelGroundData,
-  ModelWingData,
-  NodeData,
-} from './gltf'
-
-import {
-  computeMinYAtGearState,
-  computeWingData,
-  getKeysAtTime,
-  parseExtendedNodes,
-  parseGroundDataGltf1,
-  parseWingDataGltf1,
-} from './gltf'
+import type { Animation, AnimationKey, AnimationSet, AnimationTrack, ModelGroundData, NodeData } from './gltf'
+import { computeMinYAtGearState, getKeysAtTime, parseExtendedNodes, parseGroundDataGltf1 } from './gltf'
+import { type AnimationClipClass, classifyAnimationClip, isGearClip } from './gltf/clipNames'
+import { readNoseWheel } from './gltf/noseWheelReader'
 
 // =============================================================================
 // Caches
@@ -96,15 +82,6 @@ const pendingGroundDataParses = new Map<string, Promise<ModelGroundData | null>>
 
 /** URLs that failed to fetch (avoid repeated fetch attempts) */
 const failedGroundDataUrls = new Set<string>()
-
-/** Cache of wing data by model URL */
-const wingDataCache = new Map<string, ModelWingData>()
-
-/** Pending wing data parse promises */
-const pendingWingDataParses = new Map<string, Promise<ModelWingData | null>>()
-
-/** URLs that failed to fetch for wing data */
-const failedWingDataUrls = new Set<string>()
 
 // =============================================================================
 // Animation Set Parsing
@@ -393,90 +370,6 @@ function setNodePose(node: PosedNode, pose: NodePoseDelta): void {
   node.matrix = Cesium.Matrix4.multiply(node._originalMatrix, transformMatrix, new Cesium.Matrix4())
 }
 
-/** The motion that drives an animation clip */
-export type AnimationClipClass = 'gear' | 'spoiler' | 'reverser' | 'wheelSpin'
-
-/** A clip-name suffix of per-model numbers, as FSLTL `custom_anim_*` names carry (`_09`, `_1_08`) */
-const NUMBERED = '(?:_\\d+)+'
-
-/** Clip names that look like a class but are not driven: steering, wheel RPM, tyre contact points, flap swings */
-const EXCLUDED_CLIP_PATTERNS: RegExp[] = [
-  /STEER/i,
-  /^custom_anim_C_WHEEL_LR$/i,
-  /^c_wheel(?:_key)?$/i,
-  new RegExp(`^custom_anim_ROTATION_VELOCITY_BODY_Y${NUMBERED}$`, 'i'),
-  new RegExp(`^custom_anim_(?:LEFT|RIGHT|CENTER)_WHEEL_RPM${NUMBERED}$`, 'i'),
-  /^fx_tire_contactPoint_/i,
-  new RegExp(`^custom_anim_GROUND_VELOCITY${NUMBERED}$`, 'i'),
-  /^spoiler_UTT787_aileron$/i,
-]
-
-/** Ground spoilers and speedbrakes */
-const SPOILER_CLIP_PATTERNS: RegExp[] = [
-  new RegExp(`^custom_anim_SPOILERS_(?:LEFT|RIGHT)_POSITION${NUMBERED}$`, 'i'),
-  /^[lr]_spoiler_key$/i,
-  /^SPO(?:IL|LI)ERS(?:_(?:left|right))?$/i,
-  /^HANDLING_Spoilers_(?:Ground|l|r)$/i,
-  /^[\w-]+_Spoiler_(?:L|R|LR)\d*$/i,
-  /^Spoiler_[LR]\d+(?:[LR]\d+)?$/i,
-  /^spoiler_Q_new$/i,
-  /^TFS_777_Spoiler_(?:Inner_[LR]|Out_(?:L|R|LR)[\d-]+)$/i,
-  /^TFS_A380_spoiler_(?:inner|[LR]_outer)$/i,
-  /^UTT_787_spoiler_[lr]_(?:in|out\d)$/i,
-  /^AIA_Fokker_TailSpeedBrake$/i,
-]
-
-/** Thrust reverser sleeves and buckets */
-const REVERSER_CLIP_PATTERNS: RegExp[] = [
-  /^custom_anim_REV_THRUST$/i,
-  /^reverse_thrust$/i,
-  /^REVERSERS?$/i,
-  /^thrust_rev_\d+$/i,
-  /^engine_rev$/i,
-  new RegExp(`^custom_anim_TURB_ENG_REVERSE_NOZZLE_PERCENT${NUMBERED}$`, 'i'),
-]
-
-/** Wheel rotation about the axle */
-const WHEEL_SPIN_CLIP_PATTERNS: RegExp[] = [
-  new RegExp(`^custom_anim_(?:CENTER|LEFT|RIGHT)_WHEEL_ROTATION_ANGLE${NUMBERED}$`, 'i'),
-  /^WHEEL_ROLL_(?:center|left|right)$/i,
-  /^[clr]_tire(?:_anim|_blurred_key|_still_key|_roll|_key)?$/i,
-  /^center_tire_roll$/i,
-  /^tire_anim$/i,
-  /^GEAR_(?:Center|Left|Right)_Tire$/i,
-]
-
-const matchesAny = (patterns: RegExp[], name: string): boolean => patterns.some((p) => p.test(name))
-
-/**
- * The motion that drives an animation clip, from its name. Spoiler, reverser and wheel-spin clips come from a checked
- * allowlist of the names in the converted FSLTL and AIG models; every other clip with GEAR in its name is gear.
- * Steering clips (GEAR_STEER, custom_anim_C_WHEEL_LR and the like) and the near misses in EXCLUDED_CLIP_PATTERNS are
- * driven by nothing.
- *
- * @param name - The glTF animation name
- * @returns The clip's class, or null for a clip nothing drives
- */
-export function classifyAnimationClip(name: string): AnimationClipClass | null {
-  if (matchesAny(EXCLUDED_CLIP_PATTERNS, name)) return null
-  if (matchesAny(WHEEL_SPIN_CLIP_PATTERNS, name)) return 'wheelSpin'
-  if (matchesAny(SPOILER_CLIP_PATTERNS, name)) return 'spoiler'
-  if (matchesAny(REVERSER_CLIP_PATTERNS, name)) return 'reverser'
-  return /GEAR/i.test(name) ? 'gear' : null
-}
-
-/**
- * Whether gear progress drives this animation clip.
- * MSFS models name nose-wheel steering clips with GEAR too (GEAR_STEER and the like), and some name wheel spins
- * GEAR_*_Tire; neither is driven by gear progress.
- *
- * @param name - The glTF animation name
- * @returns True for gear extension/retraction clips
- */
-export function isGearClip(name: string): boolean {
-  return classifyAnimationClip(name) === 'gear'
-}
-
 /** A clip class driven by a progress from 0 to 1, through the progress cache */
 export type ProgressClipClass = Exclude<AnimationClipClass, 'wheelSpin'>
 
@@ -760,18 +653,14 @@ export function clearAnimationCache(url?: string): void {
   if (url) {
     animationSetCache.delete(url)
     groundDataCache.delete(url)
-    wingDataCache.delete(url)
     clipTransformCache.delete(url)
     failedGroundDataUrls.delete(url)
-    failedWingDataUrls.delete(url)
     failedAnimationUrls.delete(url)
   } else {
     animationSetCache.clear()
     groundDataCache.clear()
-    wingDataCache.clear()
     clipTransformCache.clear()
     failedGroundDataUrls.clear()
-    failedWingDataUrls.clear()
     failedAnimationUrls.clear()
   }
 }
@@ -826,12 +715,8 @@ export async function parseGroundDataFromUrl(glbUrl: string): Promise<ModelGroun
       }
 
       const arrayBuffer = await response.arrayBuffer()
-      const groundData = parseGroundDataFromArrayBuffer(arrayBuffer)
-
-      if (groundData) {
-        groundDataCache.set(glbUrl, groundData)
-      }
-
+      const groundData = parseGroundDataFromArrayBuffer(arrayBuffer, glbUrl)
+      groundDataCache.set(glbUrl, groundData)
       return groundData
     } catch (error) {
       console.error(`[GroundData] Error parsing ${glbUrl}:`, error)
@@ -852,150 +737,45 @@ export async function parseGroundDataFromUrl(glbUrl: string): Promise<ModelGroun
  * Handles both glTF 2.0 (arrays, Y-up) and glTF 1.0 (objects, Z-up) formats.
  * FR24/FlightGear models use glTF 1.0 with Z as vertical axis.
  * FSLTL models use glTF 2.0 with Y as vertical axis.
+ *
+ * @throws When the bytes are no glTF binary
  */
-function parseGroundDataFromArrayBuffer(arrayBuffer: ArrayBuffer): ModelGroundData | null {
-  try {
-    // Parse glTF JSON from GLB
-    const dv = new DataView(arrayBuffer, 12, 4)
-    const jsonChunkLength = dv.getUint32(0, true)
+function parseGroundDataFromArrayBuffer(arrayBuffer: ArrayBuffer, glbUrl: string): ModelGroundData {
+  // Parse glTF JSON from GLB
+  const dv = new DataView(arrayBuffer, 12, 4)
+  const jsonChunkLength = dv.getUint32(0, true)
 
-    const jsonDataChunk = arrayBuffer.slice(20, 20 + jsonChunkLength)
-    const decoder = new TextDecoder('UTF-8')
-    const jsonText = decoder.decode(jsonDataChunk)
-    const gltfJson = JSON.parse(jsonText)
+  const jsonDataChunk = arrayBuffer.slice(20, 20 + jsonChunkLength)
+  const decoder = new TextDecoder('UTF-8')
+  const jsonText = decoder.decode(jsonDataChunk)
+  const gltfJson = JSON.parse(jsonText)
 
-    // Detect glTF version: 1.0 uses object-based collections, 2.0 uses arrays
-    const isGltf1 = gltfJson.meshes && !Array.isArray(gltfJson.meshes)
+  // Detect glTF version: 1.0 uses object-based collections, 2.0 uses arrays
+  const isGltf1 = gltfJson.meshes && !Array.isArray(gltfJson.meshes)
 
-    if (isGltf1) {
-      // glTF 1.0 format (FR24/FlightGear models)
-      return parseGroundDataGltf1(gltfJson)
-    }
-
-    // glTF 2.0 format (FSLTL models)
-    // Get binary data chunk for animation parsing
-    const binOffset = 20 + jsonChunkLength
-    const binDv = new DataView(arrayBuffer, binOffset, 4)
-    const binChunkLength = binDv.getUint32(0, true)
-    const binDataChunk = arrayBuffer.slice(binOffset + 8, binOffset + 8 + binChunkLength)
-
-    // Parse extended node data with hierarchy and mesh bounds
-    const extendedNodes = parseExtendedNodes(gltfJson)
-
-    // Parse animations to identify gear-related nodes
-    const animations = parseAnimations(gltfJson, binDataChunk)
-    const gearAnimations = animations.filter((a) => isGearClip(a.name))
-
-    // Compute ground data at both gear states
-    const gearUpMinY = computeMinYAtGearState(extendedNodes, gearAnimations, 0.0, gltfJson)
-    const gearDownMinY = computeMinYAtGearState(extendedNodes, gearAnimations, 1.0, gltfJson)
-
-    return { gearUpMinY, gearDownMinY }
-  } catch (error) {
-    console.error('[GroundData] Failed to parse GLB:', error)
-    return null
-  }
-}
-
-// =============================================================================
-// Wing Data Computation
-// =============================================================================
-
-/**
- * Get cached wing data for a model URL, or null if not yet computed
- */
-export function getModelWingData(modelUrl: string): ModelWingData | null {
-  return wingDataCache.get(modelUrl) ?? null
-}
-
-/**
- * Parse wing data from a GLB URL
- * Results are cached by URL to avoid re-parsing
- */
-export async function parseWingDataFromUrl(glbUrl: string): Promise<ModelWingData | null> {
-  // Skip empty URLs (pending conversions have no URL yet)
-  if (!glbUrl || glbUrl === '') {
-    return null
+  if (isGltf1) {
+    // glTF 1.0 format (FR24/FlightGear models)
+    return { ...parseGroundDataGltf1(gltfJson), noseWheel: readNoseWheel(glbUrl, { version: 1, json: gltfJson }) }
   }
 
-  // Check cache first
-  if (wingDataCache.has(glbUrl)) {
-    return wingDataCache.get(glbUrl)!
-  }
+  // glTF 2.0 format (FSLTL models)
+  // Get binary data chunk for animation parsing
+  const binOffset = 20 + jsonChunkLength
+  const binDv = new DataView(arrayBuffer, binOffset, 4)
+  const binChunkLength = binDv.getUint32(0, true)
+  const binDataChunk = arrayBuffer.slice(binOffset + 8, binOffset + 8 + binChunkLength)
 
-  // Skip URLs that have already failed
-  if (failedWingDataUrls.has(glbUrl)) {
-    return null
-  }
+  // Parse extended node data with hierarchy and mesh bounds
+  const extendedNodes = parseExtendedNodes(gltfJson)
 
-  // Check if already parsing
-  if (pendingWingDataParses.has(glbUrl)) {
-    return pendingWingDataParses.get(glbUrl)!
-  }
+  // Parse animations to identify gear-related nodes
+  const animations = parseAnimations(gltfJson, binDataChunk)
+  const gearAnimations = animations.filter((a) => isGearClip(a.name))
 
-  // Start parsing
-  const parsePromise = (async () => {
-    try {
-      const response = await fetch(glbUrl)
-      if (!response.ok) {
-        if (!glbUrl.includes('asset.localhost')) {
-          console.warn(`[WingData] Failed to fetch ${glbUrl}: ${response.statusText}`)
-        }
-        failedWingDataUrls.add(glbUrl)
-        return null
-      }
+  // Compute ground data at both gear states
+  const gearUpMinY = computeMinYAtGearState(extendedNodes, gearAnimations, 0.0, gltfJson)
+  const gearDownMinY = computeMinYAtGearState(extendedNodes, gearAnimations, 1.0, gltfJson)
 
-      const arrayBuffer = await response.arrayBuffer()
-      const wingData = parseWingDataFromArrayBuffer(arrayBuffer)
-
-      if (wingData) {
-        wingDataCache.set(glbUrl, wingData)
-      }
-
-      return wingData
-    } catch (error) {
-      console.error(`[WingData] Error parsing ${glbUrl}:`, error)
-      failedWingDataUrls.add(glbUrl)
-      return null
-    } finally {
-      pendingWingDataParses.delete(glbUrl)
-    }
-  })()
-
-  pendingWingDataParses.set(glbUrl, parsePromise)
-  return parsePromise
-}
-
-/**
- * Parse wing data from a GLB array buffer
- */
-function parseWingDataFromArrayBuffer(arrayBuffer: ArrayBuffer): ModelWingData | null {
-  try {
-    // Parse glTF JSON from GLB
-    const dv = new DataView(arrayBuffer, 12, 4)
-    const jsonChunkLength = dv.getUint32(0, true)
-
-    const jsonDataChunk = arrayBuffer.slice(20, 20 + jsonChunkLength)
-    const decoder = new TextDecoder('UTF-8')
-    const jsonText = decoder.decode(jsonDataChunk)
-    const gltfJson = JSON.parse(jsonText)
-
-    // Detect glTF version: 1.0 uses object-based collections, 2.0 uses arrays
-    const isGltf1 = gltfJson.meshes && !Array.isArray(gltfJson.meshes)
-
-    if (isGltf1) {
-      // glTF 1.0 format (FR24/FlightGear models)
-      return parseWingDataGltf1(gltfJson)
-    }
-
-    // glTF 2.0 format (FSLTL models)
-    // Parse extended node data with hierarchy and mesh bounds
-    const extendedNodes = parseExtendedNodes(gltfJson)
-
-    // Compute wing positions from model geometry
-    return computeWingData(extendedNodes)
-  } catch (error) {
-    console.error('[WingData] Failed to parse GLB:', error)
-    return null
-  }
+  const noseWheel = readNoseWheel(glbUrl, { version: 2, json: gltfJson, bin: binDataChunk })
+  return { gearUpMinY, gearDownMinY, noseWheel }
 }

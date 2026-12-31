@@ -9,7 +9,8 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Task | Files, in order | Deep doc |
 |---|---|---|
 | Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/aircraft/modelPool.ts` (slot choice, release, load bookkeeping, hidden-model updates) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useCesiumLabels.ts` → `tests/modelPool.test.ts` → `tests/motion/` | "The model pool" and "Step 5" below; [aircraft-timeline.md](aircraft-timeline.md); [aircraft-contact.md](aircraft-contact.md) |
-| Change aircraft model orientation, scale or anchors (the ground and wing points measured on a model) | `hooks/interpolation/timelineState.ts` (pitch and roll) → `hooks/interpolation/flareAttitude.ts` → `hooks/useAircraftModels.ts` (the model matrix and height offset) → `utils/aircraft/modelPool.ts` (`drawnPlacement`) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `services/AircraftModelService.ts` (`scale`, `rotationOffset`) → `utils/aircraft/closestScale.ts` (`closestMatchScale`) → `services/MSFSModelConversionService.ts` (its closest matches) → `services/AircraftDimensionsService.ts` → `public/aircraft-dimensions.json` → `utils/gltfAnimationParser.ts` (`getModelGroundData`, `getModelWingData`) → `types/mod.ts` → `MODDING.md` → `hooks/useAircraftModels.test.ts`, `tests/modelPool.test.ts`, `utils/aircraft/closestScale.test.ts` | "The model pool" and "Step 5" below; "Task Index" in the [index](../architecture.md) for the axes |
+| Change aircraft model orientation, scale or anchors (the ground points measured on a model) | `hooks/interpolation/timelineState.ts` (pitch and roll) → `hooks/interpolation/flareAttitude.ts` → `hooks/useAircraftModels.ts` (the model matrix and height offset) → `utils/aircraft/modelPool.ts` (`drawnPlacement`) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `services/AircraftModelService.ts` (`scale`, `rotationOffset`) → `utils/aircraft/closestScale.ts` (`closestMatchScale`) → `services/MSFSModelConversionService.ts` (its closest matches) → `services/AircraftDimensionsService.ts` → `public/aircraft-dimensions.json` → `utils/gltfAnimationParser.ts` (`getModelGroundData`) → `types/mod.ts` → `MODDING.md` → `hooks/useAircraftModels.test.ts`, `tests/modelPool.test.ts`, `utils/aircraft/closestScale.test.ts` | "The model pool" and "Step 5" below; "Task Index" in the [index](../architecture.md) for the axes |
+| Read something from a model file (ground height, nose wheel, clips) | `utils/gltfAnimationParser.ts` → `utils/gltf/groundDataComputation.ts` → `utils/gltf/noseWheelReader.ts` → `utils/gltf/noseWheel.ts` → `utils/gltf/types.ts` → `hooks/useAircraftModels.ts` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `tests/modelGroundData.test.ts`, `tests/builtinNoseWheels.test.ts`, `utils/gltf/noseWheel.test.ts`, `utils/gltf/noseSteering.test.ts`, `utils/gltf/noseWheelFaults.test.ts` | "What is read from a model file" below |
 | Which aircraft a window processes and draws (range and distance filters) | `hooks/useAircraftInterpolation.ts` → `stores/aircraftTimelineStore.ts` (`getInterpolatedStates`) → `stores/vatsimStore.ts` (`setReferencePosition`, `refilterPilots`) → `components/CesiumViewer/CesiumViewer.tsx` (`setRefPosIfChanged`) → `stores/viewportStore.ts` (`followAircraft`) → `hooks/useRenderCulling.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumLabels.ts` → `tests/motion/interpolationRange.test.ts` | "Which aircraft are drawn" below |
 | Change when VATSIM reads touchdown and Rollout | `utils/aircraft/flightPhaseDetector.ts` (`isTouchedDown`) → `utils/aircraft/phaseStabilization.ts` (`readGround`) → `utils/aircraft/drawnContact.ts` (`isDrawnOnTerrain`) → `utils/aircraft/phaseStabilization.ts` (`reportedMotion`) → `hooks/interpolation/groundBlend.ts` (`groundBlendWeightFor`) → `tests/motion/harness.ts` → `tests/motion/vatsimTouchdown.test.ts` → `tests/motion/motion.test.ts` → `tests/motion/phase.test.ts` | "Flight phases and runway labels" below |
 | Change a runway label (Lined up, Rolling, Rollout) | `utils/aircraft/runwayStay.ts` → `utils/aircraft/phaseStabilization.ts` → `tests/motion/rollLabels.test.ts` | "Flight phases and runway labels" below |
@@ -80,6 +81,28 @@ Model Loading Failure
     ├─ Restores the slot's record of the model it still holds (an emptied URL stays empty)
     └─ Retries on the next frame
 ```
+
+## What is read from a model file
+
+`parseGroundDataFromUrl` (`utils/gltfAnimationParser.ts`) downloads a model file once and caches a `ModelGroundData` by URL: the lowest point with the gear up and down, and the nose wheel (`noseWheel`) with its steering. `useAircraftModels` uses the heights; nothing draws from the nose wheel.
+
+The nose wheel (`utils/gltf/noseWheelReader.ts`) of a glTF 2.0 file is found with the gear down, by the first of three rules that answers (`findNoseWheels`, `utils/gltf/noseWheel.ts`):
+
+1. The node a centre wheel clip turns.
+2. The frontmost small part on the centreline that ends within `GROUND_REACH_M` of the model's lowest point.
+3. A share of the length behind the tip (`TIP_TO_WHEEL_SHARE`).
+
+A file does not say which way its nose points, so both ends of both horizontal axes are kept, and `noseWheelAt` picks one by the model's yaw offset.
+
+A glTF 1.0 file has no steering and goes by rule 3, unless it is a built-in file: `constants/builtinNoseWheels.ts` holds their wheels, matched by file name and both ends of the model. `scripts/dev/builtin-nose-wheels.ts` writes it from the model files and each type's real distance from nose tip to nose gear.
+
+The steering (`utils/gltf/noseSteering.ts`) is the sweep of a nose steering clip, with its neutral at the middle of the sweep. It can reach far past a real nose wheel's limit, so what draws it holds the angle.
+
+What a failure costs, each with a line in the log:
+
+- A file that cannot be fetched or read is remembered until `clearAnimationCache` and not downloaded again; its aircraft stand at the fallback height offset.
+- A nose wheel that cannot be read leaves `noseWheel` null, and the ground heights stand.
+- A steering clip that cannot be read costs only the steering. A gear clip that the nose wheel reading cannot read leaves its parts at rest.
 
 ## Coordinate Transform Pipeline
 
@@ -199,6 +222,9 @@ useLabelFollowClick(viewer, areClicksTaken)
 - `services/AircraftModelService.ts`: model lookup and matching
 - `services/MSFSModelConversionService.ts`: FSLTL/AIG model conversion
 - `services/AircraftDimensionsService.ts`: aircraft size data for scaling
+- `utils/gltfAnimationParser.ts`: animation and ground data of a model file, cached by URL
+- `utils/gltf/`: reading a model file: clip names (`clipNames.ts`), ground heights, parts, nose wheel and steering
+- `constants/builtinNoseWheels.ts`: the built-in models' nose wheels, written by `scripts/dev/builtin-nose-wheels.ts`
 - `types/settings.ts`: MSFSModelSettings and the model sources
 - `constants/rendering.ts`: model pool, shadows, colors
 
@@ -206,3 +232,4 @@ useLabelFollowClick(viewer, areClicksTaken)
 
 - `tests/motion/`: which aircraft are worked out, phases and runway labels; `.claude/rules/motion-tests.md` has its rules.
 - `tests/modelPool.test.ts`, `tests/labelLayout.bounds.test.ts` and the `*.test.ts` files beside the hooks and utils: the pool, label layout and label occlusion.
+- `tests/modelGroundData.test.ts`, `tests/builtinNoseWheels.test.ts` and `utils/gltf/*.test.ts`: what is read from a model file.

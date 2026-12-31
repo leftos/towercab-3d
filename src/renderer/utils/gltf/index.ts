@@ -11,16 +11,14 @@ export {
   interpolateVec3,
   slerpQuat,
 } from './animationInterpolation'
-// Ground and wing data computation
+// Ground data computation
 export {
   computeGearAnimationTransforms,
   computeMinYAtGearState,
-  computeWingData,
   getMeshBounds,
   getWorldMatrix,
   parseExtendedNodes,
   parseGroundDataGltf1,
-  parseWingDataGltf1,
 } from './groundDataComputation'
 // Matrix math utilities
 export {
@@ -39,6 +37,5 @@ export type {
   ExtendedNodeData,
   MeshBounds,
   ModelGroundData,
-  ModelWingData,
   NodeData,
 } from './types'
