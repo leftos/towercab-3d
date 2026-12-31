@@ -12,7 +12,6 @@
 - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
 - [ ] TC3D-470 Model KJFK scenery: current control tower and the TWA Flight Center · release vNext
-- [ ] TC3D-469 Model KIAD scenery: current control tower and the Saarinen main terminal · release vNext
 - [ ] TC3D-480 List a scenery model that only an inset fails to load on the Mods and Scenery screen · release vNext
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
 - [ ] TC3D-595 Remove the faint lines on KOAK's base building seen from 1 km · release vNext+1
@@ -45,8 +44,8 @@
   - [ ] TC3D-889 Model KLGA scenery: New York LaGuardia · release vNext+1
   - [ ] TC3D-890 Model KMIA scenery: Miami · release vNext+1
 - [ ] TC3D-904 Correct the bundled tower eyes measured on laser scans for the coordinate shift
-- [ ] TC3D-905 Hide one part of an OSM building outline that covers several buildings · release vNext
 - [ ] TC3D-906 Let two scenery scripts finish their manifest check again
+- [ ] TC3D-917 Polish KIAD's main terminal: end glass by day, the north lip · release vNext+1
 
 ## Babylon to Cesium migration
 
@@ -74,7 +73,6 @@
 ### No milestone
 - [ ] TC3D-606 Tint the sheen on wet ground with the clearing sky, not the fog grey · release vNext
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext
-- [ ] TC3D-659 Give an inset the main view's cloud drift when it opens · release vNext
 - [ ] TC3D-688 Remove the still speckle in low clouds at High weather quality · release vNext
 - [ ] TC3D-786 Build up rain and snow on the ground, and let taxiing and departing aircraft kick it up · release vNext
   - [ ] TC3D-795 Work out how much snow and water lies from the last day's weather reports · release vNext
@@ -84,7 +82,6 @@
   - [ ] TC3D-799 Throw sheets of water from the wheels in standing water · release vNext
   - [ ] TC3D-800 Draw snow clouds and mist behind aircraft that take off, land and taxi · release vNext
 - [ ] TC3D-791 Stop copying the camera state before every frame for crash logs
-- [ ] TC3D-809 Draw no rain above the clouds · release vNext
 
 ## OSM buildings
 
@@ -130,6 +127,7 @@
 - [ ] TC3D-365 Crate connect: close two failed-connect state windows
 - [ ] TC3D-664 Send the session's airports to remote browsers when the vNAS session changes · release vNext
 - [ ] TC3D-705 Keep a failed or replaced vNAS sign-in from ending the newer one · release vNext
+- [ ] TC3D-916 Keep vNAS updates for the other windows when one browser leaves an airport · release vNext+1
 
 ## MSFS model converter
 
@@ -231,7 +229,13 @@
 - [ ] TC3D-596 Reconnect a browser whose aircraft feed went silent after a lag or a server restart · release vNext
 - [ ] TC3D-601 Recommend a server address other devices can use · release vNext
 - [ ] TC3D-877 Show the real port when the remote server starts with the app
-- [ ] TC3D-880 Let a remote browser choose the airport around which RealTraffic is loaded · release vNext
+- [ ] TC3D-880 Load real-world traffic around the airport of every open window, with a setting for one shared airport · release vNext
+  - [ ] TC3D-910 Notice lost browsers and let them reconnect by themselves · release vNext
+  - [ ] TC3D-911 Rebuild the RealTraffic poller so one failed request cannot stop it · release vNext
+  - [ ] TC3D-912 Keep aircraft drawn while several airports take turns · release vNext
+  - [ ] TC3D-913 Let every window have its own airport with real-world traffic · release vNext
+  - [ ] TC3D-914 Add a setting for one shared airport in all windows · release vNext
+  - [ ] TC3D-915 Keep browsers live while the desktop plays a saved replay · release vNext
 
 ## Settings drawer
 
@@ -327,7 +331,7 @@
 - [ ] TC3D-56 Native glTF gear animation (E1)
 - [ ] TC3D-57 Spike: do converted models keep nav and strobe light meshes (E2-c)
 - [ ] TC3D-58 Aircraft custom shaders for tint and night boost (E2)
-- [ ] TC3D-69 Design a binoculars key for a quick zoom on the selected aircraft
+- [ ] TC3D-69 Design a binoculars key for a quick zoom on the selected aircraft · release vNext
 - [ ] TC3D-70 Design METAR-accurate visibility: RVR, vertical visibility and calibrated fog
 - [ ] TC3D-71 Design airport lighting: runway, approach and taxiway lights and stop bars · release vNext+1
 - [ ] TC3D-72 Design replay clips: marks, trimmed export and video
@@ -343,10 +347,10 @@
 - [ ] TC3D-871 Remove the regular streaks in a closed cloud layer at sunset · release vNext
 - [ ] TC3D-872 Add free live real-world traffic from adsb.fi and other ADS-B sources · release vNext
   - [ ] TC3D-897 ADS-B stage 2: draw the source with a fixed delay and hold silent aircraft · release vNext
-    - [ ] TC3D-900 ADS-B stage 2b: hold stopped aircraft for 5 minutes and slow silent ones · release vNext
     - [ ] TC3D-901 ADS-B stage 2c: bring silent aircraft back without a glide, and never mix them with another source · release vNext
   - [ ] TC3D-898 ADS-B stage 3: let users pick the source, with settings, status, sync and credits · release vNext
 - [ ] TC3D-874 Read live traffic from the user's own ADS-B receiver · release vNext
+- [ ] TC3D-909 Show the runways in use from the VATSIM or real-world ATIS beside the METAR · release vNext+1
 
 ## Cleanup singles
 
@@ -381,7 +385,6 @@
 - [ ] TC3D-597 Draw aircraft outlines again when Aircraft Outlines is on · release vNext
 - [ ] TC3D-598 Smooth the rough edges of the Aircraft Models settings: brightness, cache count, small arrows · release vNext
 - [ ] TC3D-603 Keep the ground dark at night when an imagery colour slider moves · release vNext
-- [ ] TC3D-626 Stop showing the last airport's rain, clouds and fog at an airport without a METAR · release vNext
 - [ ] TC3D-627 Save pending changes and sign RealTraffic out before an app update restarts · release vNext
 - [ ] TC3D-629 Check the lightning against flash-safety guidance
 - [ ] TC3D-633 Say what was imported when the browser storage is full · release vNext
@@ -414,6 +417,8 @@
 - [ ] TC3D-878 Give aircraft that first appear during a replay their own models in insets
 - [ ] TC3D-879 Keep the insets of two browser tabs apart
 - [ ] TC3D-895 Stand parked aircraft on the ground in insets, not under it · release vNext
+- [ ] TC3D-907 Keep interpolated weather while following an aircraft without an airport · release vNext+1
+- [ ] TC3D-908 Fetch the weather of all stations around the active airports in one request · release vNext
 
 ## No project
 
@@ -422,14 +427,14 @@
 ## Design files
 
 - [adsb-fi.md](adsb-fi.md) — TC3D-872, TC3D-874, TC3D-875
-- [adsb-stage2.md](adsb-stage2.md) — TC3D-900, TC3D-901
+- [adsb-stage2.md](adsb-stage2.md) — TC3D-901
 - [aircraft-motion-review.md](aircraft-motion-review.md) — TC3D-52, TC3D-53, TC3D-181, Aircraft motion model
 - [aircraft-orientation-yaat-data.md](aircraft-orientation-yaat-data.md) — TC3D-52
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-159, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [canvases/tc3d-787-ground-snow/RECIPE.md](canvases/tc3d-787-ground-snow/RECIPE.md) — TC3D-795, TC3D-796, TC3D-797, TC3D-798, TC3D-799, TC3D-800
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, Cinematic camera
-- [custom-scenery.md](custom-scenery.md) — TC3D-469, TC3D-470, TC3D-515, TC3D-634, TC3D-882, Custom scenery
+- [custom-scenery.md](custom-scenery.md) — TC3D-470, TC3D-515, TC3D-634, TC3D-882, Custom scenery
 - [ground-snow-and-water.md](ground-snow-and-water.md) — TC3D-786, TC3D-795, TC3D-796, TC3D-797, TC3D-798, TC3D-799, TC3D-800
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
@@ -442,3 +447,4 @@
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
 - [terrain-flattening-review.md](terrain-flattening-review.md) — TC3D-593, TC3D-635
 - [terrain-smoothing-greenfield.md](terrain-smoothing-greenfield.md) — TC3D-210, TC3D-635
+- [traffic-several-airports.md](traffic-several-airports.md) — TC3D-910, TC3D-911, TC3D-912, TC3D-913, TC3D-914, TC3D-915
