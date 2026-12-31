@@ -9,7 +9,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Task | Files, in order | Deep doc |
 |---|---|---|
 | Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudForm.ts` → `utils/weatherInterpolation.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
-| Change the weather fog's colour | `hooks/weather/cloudStage.glsl.ts` (`fogColor`, `sunFacing`) → `hooks/useCesiumWeatherStages.ts` → `utils/weatherLight.ts` (`ViewWeatherLight`) → `utils/haze.ts` → `utils/naturalSkyColours.ts` → `utils/weatherStage.ts` → `constants/weather.ts` → `utils/weatherLight.test.ts` → `hooks/weather/cloudStage.glsl.test.ts` | "Weather Data Flow" below |
+| Change the weather fog's colour, or the sky colour wet ground mirrors | `hooks/weather/cloudStage.glsl.ts` (`fogColor`, `sunFacing`) → `hooks/useCesiumWeatherStages.ts` → `utils/weatherLight.ts` (`ViewWeatherLight`) → `utils/haze.ts` → `utils/naturalSkyColours.ts` → `utils/weatherStage.ts` → `constants/weather.ts` → `utils/weatherLight.test.ts` → `hooks/weather/cloudStage.glsl.test.ts` | "Weather Data Flow" below |
 | Change how fog is drawn or mapped from visibility | `utils/weatherStage.ts` (`stageFogFade`, `stageFogDensity`, `stageFogHeightM`, `stageFogExtinction`) → `constants/weather.ts` (`METAR_VISIBILITY_OPTICAL_DEPTH`, `WEATHER_STAGE_PRESETS`) → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/drawnFog.ts` (the fog labels are hidden by); where the stage draws no fog: `utils/metarDerived.ts` (`visibilityToFogDensity`) → `utils/weatherStage.ts` (`sceneFogValues`) → `hooks/useCesiumWeather.ts`; tests: `utils/weatherStage.test.ts`, `utils/metarDerived.test.ts`, `utils/drawnFog.test.ts`, `hooks/useCesiumWeatherStages.test.ts` | "Weather Data Flow", "Step 4" and "Step 4b" below |
 | Carry a new METAR field to the stage and insets | `utils/metarParser.ts` → `services/MetarService.ts` → `types/weather.ts` → `utils/weatherInterpolation.ts` → `stores/weatherStore.ts` → `services/SettingsSharedWorkerService.ts` → `utils/serializedWeather.ts` → `utils/serializedWeather.test.ts` → `types/shared-worker.ts` → `hooks/useInsetStoreSync.ts` → `hooks/useCesiumWeatherStages.ts` | "Weather Data Flow" below |
 | Ask the weather API for something new, or hold weather for tests and stills | `services/MetarService.ts` → `scripts/dev/upstream.ts` → `src-tauri/src/server/proxy.rs` → `tests/devApi.test.ts` → `hooks/useAgentHarness.ts` → `types/harness.ts` → `scripts/dev/stills/plan.ts` → `scripts/dev/stills/page.ts` → `scripts/dev/film/filmPage.ts` | "Weather Data Flow" below |
@@ -166,11 +166,15 @@ useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset,
 
 - Wet ground: useGroundWetness (hooks/useGroundWetness.ts, pure model in utils/groundWetness.ts) steps the wetness in `preRender` with no timers, ahead of the stage's own listeners, whether or not it is drawn; the stage's uniforms only read it
 
-  The composite pass (`wetGround`, `mirroredLight`, `puddles`; strengths in `WET_GROUND_LOOK`) darkens level surfaces, roofs included, and adds a sheen of the fog colour, puddles and mirrored light, which shows only what is on screen
+  The composite pass (`wetGround`, `mirroredLight`, `puddles`; strengths in `WET_GROUND_LOOK`) darkens level surfaces, roofs included, and adds a sheen (below), puddles and mirrored light, which shows only what is on screen
 
   It also draws rain splashes (`splashLight`; `WET_GROUND_SPLASHES`) on the wet ground, from rain alone (not drizzle or hail), only near the camera (gone at `endM`) and near the terrain height sampled along the view line (`splashGround`), so roofs and high wings get none
 
-  The splash rate ramps with the falling drops' build-up and thin-out times (`stepSplashRamp`), stepped with the wetness
+  The sheen is the fog's colour, turned at most halfway (`SHEEN_MOST_SHARE`) to the clear sky's low colour as the cloud cover and the rain allow (`writeSheen` in `utils/weatherLight.ts`; the cover is the drawn fog's, and eases by itself where no fog is drawn, `utils/sheenCover.ts`; `u_sheenToward`, `u_sheenAway`)
+
+  It takes that most up to 2/8 cover and none from 5/8 or with the sky obscured, and fades with rain, drizzle or hail, gone at 1 mm/h (`rainRamp`); with Day and night light off it still goes by the drawn cover
+
+  The splash rate ramps with the falling drops' build-up and thin-out times (`stepSplashRamp`), stepped with the wetness; `rainRamp` does the same for all the rain, drizzle and hail
 
   It shares `surfaceNormal` with the lightning flash, and `placeCab` (hooks/useCesiumPrecipitation.ts) with the drops, so the tower cab the camera is in stays dry
 
@@ -183,7 +187,7 @@ useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset,
 - Reads the live scene.logarithmicDepthBuffer, not graphics.enableLogDepth: without it the stage is hidden, one warning is logged if clouds or fog are wanted, and the view shows only the globe's distance fog, with no clouds, METAR fog, lightning or wet ground
 - Cloud frame anchored on the airport (re-anchors past 100 m within it), or on the followed aircraft every 5 km in orbit-follow; terrain is resampled on terrainProviderChanged and retried each second on failure; ground changes between samples slide over 5 s
 - Cloud noise is world-stable: the cloud pass looks it up in the axes of the noise origin, so a re-anchor does not move the pattern; puddles and splashes use the frame's own axes; the origin resets past 50 km
-- Cloud shapes and torn edges (none at Low) come from tileable 3D noise: `utils/cloudNoise.ts` makes it, `scripts/dev/cloudNoise.ts` writes `public/cloud-noise/*.bin`; lightning lumps and puddles use value noise
+- Cloud shapes and torn edges (none at Low) come from tileable 3D noise: `utils/cloudNoise.ts` makes it, `scripts/dev/cloudNoise.ts` writes `public/cloud-noise/*.bin`; lightning lumps and puddles use value noise (`hooks/weather/valueNoise.glsl.ts`)
 
   The cell map (`cloudCellMap`) and the storm map (`cloudStormMap`, `storms-512.bin`: per texel how near the middle of its storm and how strong that storm is) are 2D; the storm map's bytes also serve the CPU search for a flash's storm
 
@@ -201,7 +205,7 @@ useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset,
 
   It also publishes the main view's drift and noise origin as `window.__mainCloudDrift(layers)`, the drift stepped on to now with the caller's layers. An inset copies both once, in one read, at its first step with a layer (`copyMainDrift`), and goes on by its own clock. It leaves the origin when the reset rule would not keep it at its own anchor, as at another airport
 
-- useWeatherStageDriveAids runs after useCesiumCamera (dev camera and test-aircraft aids)
+- useWeatherStageDriveAids (hooks/useWeatherStageDriveAids.ts) runs after useCesiumCamera (dev camera and test-aircraft aids)
 
 #### Step 4b: useCesiumWeather
 

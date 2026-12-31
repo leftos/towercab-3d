@@ -345,6 +345,15 @@ describe('wet ground shader', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b))
   })
 
+  it('mirrors the sheen colours on wet ground and keeps the splashes to the fog', () => {
+    const ground = glslFunction(WEATHER_COMPOSITE_FS, 'vec3 wetGround(')
+    expect(ground).toContain('vec3 sky = mix(u_sheenAway, u_sheenToward, sunFacing(up));')
+    expect(WEATHER_COMPOSITE_FS).toContain('uniform vec3 u_sheenToward, u_sheenAway;')
+    const splash = glslFunction(WEATHER_COMPOSITE_FS, 'vec3 splashLight(')
+    expect(splash).toContain('fogColor(')
+    expect(splash).not.toContain('u_sheen')
+  })
+
   it('rebuilds the normal once for the flash and the wet ground', () => {
     expect(composite.match(/surfaceNormal\(/g)).toHaveLength(1)
     expect(WEATHER_COMPOSITE_FS.match(/surfaceNormal\(/g)).toHaveLength(2)

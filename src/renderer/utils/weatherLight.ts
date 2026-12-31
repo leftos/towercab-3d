@@ -1,11 +1,20 @@
 import * as Cesium from 'cesium'
 import { NIGHT_BRIGHTNESS } from '@/constants/lighting'
-import { lerp } from '@/utils/geoMath'
+import { lerp, smoothstep } from '@/utils/geoMath'
 import { createHazeLight, type HazeLight, hazeColour, writeHazeLight } from '@/utils/haze'
 import { LUMINANCE } from '@/utils/hazeStage.glsl'
 import { groundShare, lightLevel } from '@/utils/naturalLight'
 import { SUN_STEP_DEG } from '@/utils/naturalSky'
-import { createCloudColours, DAY_SKY_SUN_DEG, decode, encode, writeCloudColours } from '@/utils/naturalSkyColours'
+import {
+  createCloudColours,
+  createSkyColours,
+  DAY_SKY_SUN_DEG,
+  decode,
+  encode,
+  skyColourAt,
+  writeCloudColours,
+  writeSkyColours,
+} from '@/utils/naturalSkyColours'
 import { type FogTint, stageFogTint } from '@/utils/weatherStage'
 
 /**
@@ -26,6 +35,10 @@ export interface WeatherLightInputs {
   fog: { density: number; tint: FogTint; cover: number }
   /** The part of the sky the clouds cover, 0 to 1 */
   cloudCover: number
+  /** The cover the wet ground's sheen goes by, 0 to 1 (`SheenCover`) */
+  sheenCover: number
+  /** The rain, drizzle and hail falling, on its way to the weather's rate, millimetres an hour */
+  rainMmH: number
 }
 
 /** The colour wet ground and an overcast's underside go by without any fog */
@@ -39,6 +52,16 @@ const DAY_SUN_SINE = Math.sin(Cesium.Math.toRadians(DAY_SKY_SUN_DEG))
 const FOG_TOWARD_SHARE = 0.35
 const FOG_GREY_SHARE = 0.5
 
+// The wet ground mirrors the clear sky in full up to a few clouds and none of it from a broken deck on.
+const SHEEN_CLEAR_COVER = 2 / 8
+const SHEEN_GREY_COVER = 5 / 8
+const SHEEN_GREY_RAIN_MM_H = 1
+/** The most of the clear sky's colour the sheen takes in place of the fog's */
+const SHEEN_MOST_SHARE = 0.5
+/** Height at which the sky is taken for the sheen: what ground seen at a low angle mirrors, degrees */
+const SHEEN_SKY_DEG = 10
+
+const clearSky = new Cesium.Cartesian3()
 const fogNow = new Cesium.Cartesian3()
 const fogByDay = new Cesium.Cartesian3()
 const hazeAway = new Cesium.Cartesian3()
@@ -72,6 +95,13 @@ function writeFogColour(
   result.x = encode((decode(tint[0]) * now.x) / day.x)
   result.y = encode((decode(tint[1]) * now.y) / day.y)
   result.z = encode((decode(tint[2]) * now.z) / day.z)
+}
+
+/** How much of the clear sky the wet ground mirrors in place of the fog's colour, 0 to 1 */
+function sheenShare(cover: number, rainMmH: number): number {
+  const deck = (cover - SHEEN_CLEAR_COVER) / (SHEEN_GREY_COVER - SHEEN_CLEAR_COVER)
+  const dry = 1 - Math.min(rainMmH / SHEEN_GREY_RAIN_MM_H, 1)
+  return SHEEN_MOST_SHARE * (1 - smoothstep(Cesium.Math.clamp(deck, 0, 1))) * dry
 }
 
 /** The share of its light under a clear sky that the sky keeps under a cover, whatever the Night Brightness setting */
@@ -119,6 +149,15 @@ interface Written {
   tint: FogTint
   fogCover: number
   cloudCover: number
+  /** The sheen's cover, also while the light goes by a clear day */
+  sheenCover: number
+  rainMmH: number
+}
+
+/** Whether nothing but the sun and the clouds' cover that the fog's colours and the sheen go by has changed */
+function isFogSame(next: Written, written: Written): boolean {
+  const isColourSame = next.tint === written.tint && next.fogCover === written.fogCover
+  return isColourSame && next.sheenCover === written.sheenCover && next.rainMmH === written.rainMmH
 }
 
 /** The light of one viewport's weather, worked out at the first uniform asked for in a frame, when the sun is in place */
@@ -129,6 +168,9 @@ export class ViewWeatherLight {
   /** The same two for a fog without a tint of its own */
   readonly fogGreyToward = new Cesium.Cartesian3()
   readonly fogGreyAway = new Cesium.Cartesian3()
+  /** Screen colours of the sky that wet ground mirrors toward the sun and away from it, 0 to 1 */
+  readonly sheenToward = new Cesium.Cartesian3()
+  readonly sheenAway = new Cesium.Cartesian3()
   readonly clouds = createCloudColours()
   /** The sun's direction the clouds are lit from */
   readonly sunDirection = new Cesium.Cartesian3()
@@ -140,7 +182,15 @@ export class ViewWeatherLight {
   level = 1
   private frameNumber = Number.NaN
   private day = 1
-  private written: Written = { sunDeg: Number.NaN, tint: [0, 0, 0], fogCover: 0, cloudCover: 0 }
+  private written: Written = {
+    sunDeg: Number.NaN,
+    tint: [0, 0, 0],
+    fogCover: 0,
+    cloudCover: 0,
+    sheenCover: 0,
+    rainMmH: 0,
+  }
+  private readonly sky = createSkyColours()
   private readonly haze = createHazeLight()
   private readonly hazeByDay = createHazeLight()
   private readonly scene: Cesium.Scene
@@ -160,15 +210,15 @@ export class ViewWeatherLight {
     const { context, frameState } = this.scene as unknown as PrivateScene
     if (frameState.frameNumber === this.frameNumber) return this
     this.frameNumber = frameState.frameNumber
-    const { rotation, fog, cloudCover } = this.inputs()
+    const { rotation, fog, cloudCover, sheenCover, rainMmH } = this.inputs()
     // Without any fog drawn, nothing else in the view has its tint.
     const tint = fog.density > 0 ? fog.tint : NO_FOG_TINT
     const sunDeg = this.placeSun(rotation, context.uniformState.sunDirectionWC)
     if (this.scene.globe.enableLighting) {
-      this.write({ sunDeg, tint, fogCover: fog.cover, cloudCover })
+      this.write({ sunDeg, tint, fogCover: fog.cover, cloudCover, sheenCover, rainMmH })
     } else {
       this.raiseSun()
-      this.write({ sunDeg: DAY_SKY_SUN_DEG, tint, fogCover: 0, cloudCover: 0 })
+      this.write({ sunDeg: DAY_SKY_SUN_DEG, tint, fogCover: 0, cloudCover: 0, sheenCover, rainMmH })
     }
     return this
   }
@@ -195,13 +245,24 @@ export class ViewWeatherLight {
     const { written } = this
     const hasSunMoved = !(Math.abs(next.sunDeg - written.sunDeg) < SUN_STEP_DEG)
     const isCloudsSame = !hasSunMoved && next.cloudCover === written.cloudCover
-    if (isCloudsSame && next.tint === written.tint && next.fogCover === written.fogCover) return
+    if (isCloudsSame && isFogSame(next, written)) return
     // Within a step of the sun the colours stay those of one height, whatever else changes.
     if (!hasSunMoved) next.sunDeg = written.sunDeg
     this.written = next
     // An eased cover changes the fog in every frame, which the clouds do not follow.
     if (!isCloudsSame) this.writeClouds(this.written)
+    if (hasSunMoved) writeSkyColours(next.sunDeg, this.sky)
     this.writeFog(this.written)
+    this.writeSheen(this.written)
+  }
+
+  /** The fog's colours, turned toward the clear sky's as far as the clouds and the rain let it show */
+  private writeSheen({ sheenCover, rainMmH }: Written): void {
+    const share = sheenShare(sheenCover, rainMmH)
+    skyColourAt(this.sky, 'toward', SHEEN_SKY_DEG, clearSky)
+    Cesium.Cartesian3.lerp(this.fogToward, clearSky, share, this.sheenToward)
+    skyColourAt(this.sky, 'away', SHEEN_SKY_DEG, clearSky)
+    Cesium.Cartesian3.lerp(this.fogAway, clearSky, share, this.sheenAway)
   }
 
   private writeClouds({ sunDeg, cloudCover }: Written): void {

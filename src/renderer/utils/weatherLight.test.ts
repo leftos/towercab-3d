@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { WEATHER_STAGE_FOG_TINTS } from '@/constants'
 import { groundShare, lightLevel } from '@/utils/naturalLight'
 import { glowPowerAt } from '@/utils/naturalSky'
-import { decode } from '@/utils/naturalSkyColours'
+import { createSkyColours, decode, skyColourAt, writeSkyColours } from '@/utils/naturalSkyColours'
 import { ViewWeatherLight, type WeatherLightInputs, weatherLevel } from '@/utils/weatherLight'
 import type { FogTint } from '@/utils/weatherStage'
 
@@ -11,6 +11,8 @@ const CLEAR: WeatherLightInputs = {
   rotation: Cesium.Matrix3.IDENTITY,
   fog: { density: 0.001, tint: WEATHER_STAGE_FOG_TINTS.fog, cover: 0 },
   cloudCover: 0,
+  sheenCover: 0,
+  rainMmH: 0,
 }
 const OVERCAST = { cloudCover: 1 }
 
@@ -19,7 +21,8 @@ const fogOf = (tint: FogTint, cover: number) => ({ density: 0.001, tint, cover }
 /** The light of a view with the sun in the west at a height, and what it reads */
 function viewAt(sunDeg: number, changes: Partial<WeatherLightInputs> = {}, enableLighting = true) {
   // Unless a test says otherwise, the sky shows and so the fog has the clouds' cover.
-  const inputs = { ...CLEAR, fog: { ...CLEAR.fog, cover: changes.cloudCover ?? 0 }, ...changes }
+  const cover = changes.cloudCover ?? 0
+  const inputs = { ...CLEAR, fog: { ...CLEAR.fog, cover }, sheenCover: cover, ...changes }
   const sunDirectionWC = new Cesium.Cartesian3()
   const scene = {
     context: { uniformState: { sunDirectionWC } },
@@ -95,6 +98,41 @@ describe('the colour of the fog', () => {
     view.setSun(-6)
     view.scene.frameState.frameNumber++
     expect(view.current().fogToward.x).toBeLessThan(covered[0])
+  })
+})
+
+describe('the sheen on wet ground', () => {
+  it('lies halfway from the fog to the clear sky under few clouds without rain', () => {
+    const { sheenToward, sheenAway, fogToward, fogAway } = viewAt(30, { cloudCover: 0.1875 }).current()
+    const sky = createSkyColours()
+    writeSkyColours(30, sky)
+    for (const [side, sheen, fog] of [
+      ['toward', sheenToward, fogToward],
+      ['away', sheenAway, fogAway],
+    ] as const) {
+      const clear = skyColourAt(sky, side, 10, new Cesium.Cartesian3())
+      expectNear(sheen, rgb(Cesium.Cartesian3.midpoint(fog, clear, clear)), 1e-9)
+    }
+  })
+
+  it.each([
+    ['under a broken deck', { cloudCover: 0.6875 }, true],
+    ['in rain under few clouds', { cloudCover: 0.1875, rainMmH: 4 }, true],
+    ['under an overcast with Day and night light off', OVERCAST, false],
+  ])('is the fog %s', (_case, changes, enableLighting) => {
+    const { sheenToward, sheenAway, fogToward, fogAway } = viewAt(30, changes, enableLighting).current()
+    expectNear(sheenToward, rgb(fogToward), 1e-9)
+    expectNear(sheenAway, rgb(fogAway), 1e-9)
+  })
+
+  it('follows the rain ramp alone in the next frame', () => {
+    const view = viewAt(30, { cloudCover: 0.1875 })
+    const dry = rgb(view.current().sheenAway)
+    view.inputs.rainMmH = 4
+    view.scene.frameState.frameNumber++
+    const wet = view.current()
+    expect(rgb(wet.sheenAway)).not.toEqual(dry)
+    expectNear(wet.sheenAway, rgb(wet.fogAway), 1e-9)
   })
 })
 

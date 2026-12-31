@@ -7,7 +7,6 @@ import {
   WEATHER_STAGE_REANCHOR_CHECK_MS,
   type WeatherStageQuality,
 } from '@/constants'
-import { HAS_DEV_TOOLS } from '@/constants/devTools'
 import { CLOUD_NOISE, CLOUD_NOISE_RETRY_MS, CLOUD_STORM, WET_GROUND_SPLASHES } from '@/constants/weather'
 import { DropAxes, placeCab } from '@/hooks/useCesiumPrecipitation'
 import { drawnSplashRate, drawnWetness, useGroundWetness, type WetGround } from '@/hooks/useGroundWetness'
@@ -36,7 +35,6 @@ import {
   stageRainShare,
 } from '@/hooks/weather/rainShare'
 import { useSettingsStore } from '@/stores/settingsStore'
-import { useWeatherStageStore } from '@/stores/weatherStageStore'
 import { useWeatherStore } from '@/stores/weatherStore'
 import type { ViewMode, WeatherQualityPreset, WindState } from '@/types'
 import { createCloudDrift } from '@/utils/cloudDrift'
@@ -50,7 +48,7 @@ import {
 } from '@/utils/cloudNoiseTexture'
 import { setDrawnFogSource } from '@/utils/drawnFog'
 import { cloudForFlash, type FlashSetting, flashSetting } from '@/utils/lightning'
-import { aircraftModelHeading } from '@/utils/modelOrientation'
+import { SheenCover, type SheenCoverSource } from '@/utils/sheenCover'
 import { ViewWeatherLight } from '@/utils/weatherLight'
 import {
   anchorGround,
@@ -221,6 +219,8 @@ interface StageRefs extends DriftRefs {
   formMemory: { current: FormMemory }
   /** Stepped by `useGroundWetness`; only read here */
   wetGround: WetGround
+  /** The cover the wet ground's sheen goes by */
+  sheen: SheenCover
   /** The noise the clouds are shaped from, on this viewer's context; null while there is none to draw clouds with */
   noise: { current: CloudNoiseTextures | null }
   /** The storm map's bytes, for finding a storm on the CPU; null while there is none */
@@ -385,6 +385,7 @@ function splashGroundUniform(viewer: Cesium.Viewer, wetGround: WetGround, frame:
 function compositeUniforms(
   viewer: Cesium.Viewer,
   { inputs, wetGround, lightning, frame: frameRef, quality }: StageRefs,
+  light: ViewWeatherLight,
 ) {
   const scratchLook = new Cesium.Cartesian4()
   const cabAxes = new DropAxes()
@@ -400,6 +401,8 @@ function compositeUniforms(
       const { darken, sheen, mirror, puddles } = wetGround.look
       return Cesium.Cartesian4.fromElements(darken, sheen, mirror, puddles, scratchLook)
     },
+    u_sheenToward: () => light.current().sheenToward,
+    u_sheenAway: () => light.current().sheenAway,
     u_splashRate: () => drawnSplashRate(wetGround),
     u_splashTime: () => splashTimeS(lightning),
     u_splashGround: splashGroundUniform(viewer, wetGround, frameRef),
@@ -479,6 +482,8 @@ function createStage(
     rotation: frame().ecefToEnuRotation,
     fog: fogRef.current,
     cloudCover: inputsRef.current.cloudCover,
+    sheenCover: refs.sheen.at(performance.now()),
+    rainMmH: refs.wetGround.rainRamp.rateMmH,
   }))
 
   const shared = {
@@ -530,7 +535,7 @@ function createStage(
     fragmentShader: WEATHER_COMPOSITE_FS,
     uniforms: {
       ...shared,
-      ...compositeUniforms(viewer, refs),
+      ...compositeUniforms(viewer, refs, light),
       u_noiseOffset: () => frame().noiseOffset,
       u_splashOffset: () => {
         const current = frame()
@@ -847,7 +852,8 @@ function initialStageRefs(
   quality: WeatherStageQuality,
   isInset: boolean,
 ): StageRefs {
-  return {
+  const refs: StageRefs = {
+    sheen: new SheenCover(() => sheenSource(refs)),
     frame: { current: null },
     inputs: { current: NO_INPUTS },
     fog: {
@@ -875,6 +881,14 @@ function initialStageRefs(
     stormMap: { current: null },
     quality: { current: quality },
   }
+  return refs
+}
+
+/** What the sheen's cover is worked out from, out of the stage's refs */
+function sheenSource({ fog, inputs, wetGround }: StageRefs): SheenCoverSource {
+  const { airportIcao, hasWeather } = wetGround.weather
+  const { density: fogDensity, cover: fogCover } = fog.current
+  return { fogDensity, fogCover, targetCover: inputs.current.fogCover, airportIcao, hasWeather }
 }
 
 /**
@@ -988,6 +1002,10 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     wetGround.enabled = gates.wetGround
   }, [wetGround, gates.wetGround])
   useEffect(() => (viewer && !viewer.isDestroyed() ? runDrift(viewer, refs) : undefined), [viewer, refs])
+  useEffect(() => {
+    if (!viewer || viewer.isDestroyed()) return
+    return viewer.scene.preRender.addEventListener(() => refs.sheen.step(performance.now()))
+  }, [viewer, refs])
   useEffect(() => (viewer ? registerRainShare(viewer, stageRainShare(viewer, refs)) : undefined), [viewer, refs])
   const warnedLogDepthRef = useRef(false)
   const anchor = useWeatherAnchor(viewer, options)
@@ -1081,54 +1099,4 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   useWeatherStageFrame(viewer, anchor, gates.stage, refs)
   useWeatherStageComposite(viewer, gates.stage, refs, quality.resolutionScale, noise)
   return useDrawnFogSource(viewer, stageDrawsFog(gates.fog, anchor !== null), refs)
-}
-
-/**
- * Dev-only drive aids for the stage: a fixed camera pose and a fixed test aircraft from `weatherStageStore`, so occlusion
- * cases can be framed without live traffic or the app's camera modes. Set from `window.__tc3d.weatherStage`.
- *
- * Mount after `useCesiumCamera`, so the override's `preRender` listener runs
- * after the app's and its pose wins each frame.
- *
- * @param viewer - Main viewport's Cesium viewer, or null to do nothing
- */
-export function useWeatherStageDriveAids(viewer: Cesium.Viewer | null): void {
-  const cameraOverride = useWeatherStageStore((state) => state.cameraOverride)
-  const testAircraft = useWeatherStageStore((state) => state.testAircraft)
-
-  useEffect(() => {
-    if (!HAS_DEV_TOOLS || !viewer || viewer.isDestroyed() || !cameraOverride) return
-    const { lat, lon, heightM, heading, pitch } = cameraOverride
-    const destination = Cesium.Cartesian3.fromDegrees(lon, lat, heightM)
-    const orientation = { heading: Cesium.Math.toRadians(heading), pitch: Cesium.Math.toRadians(pitch), roll: 0 }
-    return viewer.scene.preRender.addEventListener(() => {
-      viewer.camera.setView({ destination, orientation })
-    })
-  }, [viewer, cameraOverride])
-
-  useEffect(() => {
-    if (!HAS_DEV_TOOLS || !viewer || viewer.isDestroyed() || !testAircraft) return
-    let model: Cesium.Model | null = null
-    let cancelled = false
-    const position = Cesium.Cartesian3.fromDegrees(testAircraft.lon, testAircraft.lat, testAircraft.heightM)
-    const hpr = new Cesium.HeadingPitchRoll(aircraftModelHeading(testAircraft.heading, 0), 0, 0)
-    Cesium.Model.fromGltfAsync({
-      url: './b738.glb',
-      modelMatrix: Cesium.Transforms.headingPitchRollToFixedFrame(position, hpr),
-    })
-      .then((loaded) => {
-        if (cancelled || viewer.isDestroyed()) {
-          loaded.destroy()
-          return
-        }
-        model = viewer.scene.primitives.add(loaded) as Cesium.Model
-      })
-      .catch((error) => console.error('[WeatherStage] Test aircraft failed to load:', error))
-    return () => {
-      cancelled = true
-      if (model && !viewer.isDestroyed()) {
-        viewer.scene.primitives.remove(model)
-      }
-    }
-  }, [viewer, testAircraft])
 }

@@ -12,6 +12,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 ### Changed
 - Going back to the main menu now closes the insets; they come back when you choose the airport again.
 - RealTraffic's real-world aircraft stop while you are in a vNAS session, and come back when you leave it.
+- After a shower, wet runways and aprons now take on a little of the clearing sky's blue instead of a flat grey haze.
 
 ### Fixed
 - The official scenery of all ten airports now stands where the satellite picture has it, about 1.5 m further west.

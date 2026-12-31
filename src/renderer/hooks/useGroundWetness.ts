@@ -4,7 +4,13 @@ import { WET_GROUND_LOOK, type WetGroundLook } from '@/constants'
 import { useWeatherStore } from '@/stores/weatherStore'
 import type { PrecipitationState } from '@/types'
 import type { WetGroundHandle } from '@/types/harness'
-import { type GroundWetness, groundRainRate, nextGroundWetness, type WetnessWeather } from '@/utils/groundWetness'
+import {
+  type GroundWetness,
+  groundRainRate,
+  nextGroundWetness,
+  type RainStep,
+  type WetnessWeather,
+} from '@/utils/groundWetness'
 import { DROP_BUILD_UP_S, DROP_FRAME_MAX_S, DROP_THIN_OUT_S } from '@/utils/precipitationDrops'
 
 /** A rain rate on its way to the weather's target, millimetres an hour */
@@ -40,6 +46,8 @@ export interface WetGround {
   splashTargetMmH: number
   /** The ramp the splash rate is drawn along, stepped in `preRender` */
   splashRamp: SplashRamp
+  /** The ramp of all the rain, drizzle and hail, which greys what the wet ground mirrors; stepped with the first */
+  rainRamp: SplashRamp
   /** Rain rate the splashes come at, millimetres an hour; 0 for precipitation that does not splash */
   readonly splashRateMmH: number
 }
@@ -48,6 +56,10 @@ export interface WetGround {
 function splashingRainRate(precipitation: PrecipitationState): number {
   if (!precipitation.active) return 0
   return groundRainRate({ ...precipitation, types: precipitation.types.filter(({ type }) => type === 'rain') })
+}
+
+function createRamp(): SplashRamp {
+  return { rateMmH: 0, startMmH: 0, targetMmH: 0, elapsedS: 0, durationS: 0 }
 }
 
 function createWetGround(): WetGround {
@@ -60,7 +72,8 @@ function createWetGround(): WetGround {
     look: WET_GROUND_LOOK,
     splashes: true,
     splashTargetMmH: 0,
-    splashRamp: { rateMmH: 0, startMmH: 0, targetMmH: 0, elapsedS: 0, durationS: 0 },
+    splashRamp: createRamp(),
+    rainRamp: createRamp(),
     get splashRateMmH() {
       return this.splashRamp.rateMmH
     },
@@ -92,7 +105,7 @@ export function drawnSplashRate(wetGround: WetGround): number {
 }
 
 /**
- * Steps the splash rate towards the target the weather asks for: over DROP_BUILD_UP_S to
+ * Steps a rain rate, the splashes' or all the rain's, towards the target the weather asks for: over DROP_BUILD_UP_S to
  * rise, over DROP_THIN_OUT_S to fall. A new target starts a new ramp from the rate drawn
  * now, so the rate never jumps. A frame counts for at most DROP_FRAME_MAX_S, as the drops do.
  *
@@ -118,12 +131,20 @@ export function stepSplashRamp(ramp: SplashRamp, targetMmH: number, dtS: number)
   ramp.rateMmH = ramp.startMmH * (1 - t) + ramp.targetMmH * t
 }
 
+/** Steps the ramp of the rain as the ground's frame says: at once, along the ramp, or not at all */
+function stepRain(ramp: SplashRamp, { mmH, atOnce }: RainStep, dtS: number): void {
+  if (mmH === null) return
+  if (atOnce) Object.assign(ramp, { rateMmH: mmH, startMmH: mmH, targetMmH: mmH, elapsedS: 0, durationS: 0 })
+  else stepSplashRamp(ramp, mmH, dtS)
+}
+
 function stepFrame(wetGround: WetGround): void {
   const nowMs = performance.now()
   const dtS = wetGround.steppedAtMs === null ? 0 : (nowMs - wetGround.steppedAtMs) / 1000
   wetGround.steppedAtMs = nowMs
   wetGround.ground = nextGroundWetness(wetGround.ground, wetGround.weather, dtS)
   stepSplashRamp(wetGround.splashRamp, wetGround.splashTargetMmH, dtS)
+  stepRain(wetGround.rainRamp, wetGround.ground.rain, dtS)
 }
 
 /** The wet ground of each mounted viewer */

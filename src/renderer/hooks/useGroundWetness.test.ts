@@ -93,6 +93,7 @@ describe('useGroundWetness', () => {
     nowMs = 5000
     vi.spyOn(performance, 'now').mockImplementation(() => nowMs)
     weather.cameraPosition = { lat: 37.62, lon: -122.38 }
+    weather.currentMetar = {}
     write(HEAVY_RAIN)
     return () => vi.restoreAllMocks()
   })
@@ -121,6 +122,85 @@ describe('useGroundWetness', () => {
     runFrames(DROP_BUILD_UP_S)
     return drawnSplashRate(wetGround)
   }
+
+  /** A view of `airportIcao` after its first frame */
+  function viewAfterFirstFrame(airportIcao: string | null): { wetGround: WetGround; rate: () => number } {
+    const wetGround = render(airportIcao)
+    frame()
+    return { wetGround, rate: () => wetGround.rainRamp.rateMmH }
+  }
+
+  /** One frame counted in full, of `airportIcao` with what the store holds now */
+  function step(airportIcao: string | null): void {
+    render(airportIcao)
+    nowMs += DROP_FRAME_MAX_S * 1000
+    frame()
+  }
+
+  it.each(['rain', 'drizzle', 'hail'])('ramps the rain rate up and down as %s starts and stops later', (type) => {
+    write(DRY)
+    const { rate } = viewAfterFirstFrame('KSFO')
+    write({ active: true, types: [{ type, intensity: 'heavy', code: 'X' }], hasThunderstorm: false })
+    step('KSFO')
+    const first = rate()
+    runFrames(DROP_BUILD_UP_S)
+    const full = rate()
+    expect(first).toBeGreaterThan(0)
+    expect(first).toBeCloseTo((full * DROP_FRAME_MAX_S) / DROP_BUILD_UP_S, 9)
+    write(DRY)
+    step('KSFO')
+    expect(rate()).toBeCloseTo(full * (1 - DROP_FRAME_MAX_S / DROP_THIN_OUT_S), 9)
+    runFrames(DROP_THIN_OUT_S)
+    expect(rate()).toBe(0)
+  })
+
+  it('has the rain of the first weather at once when the app starts', () => {
+    expect(viewAfterFirstFrame('KSFO').rate()).toBe(12)
+  })
+
+  it('has the rain of a first weather that comes after the view at once', () => {
+    Object.assign(weather, { currentMetar: null, lastFetchTime: 0, precipitation: DRY })
+    const { rate } = viewAfterFirstFrame('KSFO')
+    expect(rate()).toBe(0)
+    weather.currentMetar = {}
+    write(HEAVY_RAIN)
+    step('KSFO')
+    expect(rate()).toBe(12)
+  })
+
+  it('drops the rain at once at another airport and has its weather at once', () => {
+    const { rate } = viewAfterFirstFrame('KSFO')
+    step('KOAK')
+    expect(rate()).toBe(0)
+    step('KOAK')
+    expect(rate()).toBe(0)
+    write(HEAVY_RAIN)
+    step('KOAK')
+    expect(rate()).toBe(12)
+  })
+
+  it('ramps the rain out with a cleared store and has the next weather at once', () => {
+    const { rate } = viewAfterFirstFrame('KSFO')
+    Object.assign(weather, { currentMetar: null, lastFetchTime: 0, precipitation: DRY })
+    step('KSFO')
+    expect(rate()).toBeCloseTo(12 * (1 - DROP_FRAME_MAX_S / DROP_THIN_OUT_S), 9)
+    weather.currentMetar = {}
+    write(HEAVY_RAIN)
+    step('KSFO')
+    expect(rate()).toBe(12)
+  })
+
+  it('holds the rain through a camera jump without an airport and has the next weather at once', () => {
+    const { rate } = viewAfterFirstFrame(null)
+    weather.cameraPosition = { lat: 33.94, lon: -118.4 }
+    weather.precipitation = DRY
+    step(null)
+    step(null)
+    expect(rate()).toBe(12)
+    write(DRY)
+    step(null)
+    expect(rate()).toBe(0)
+  })
 
   it('has the splashes on by default and reports the switch', () => {
     render('KSFO')

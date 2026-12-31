@@ -62,6 +62,14 @@ export interface WetnessWeather {
   rainRateMmH: number
 }
 
+/** What one frame gives the ramp of the rain drawn */
+export interface RainStep {
+  /** Rate the ramp goes by, millimetres an hour; null to hold it where it is */
+  mmH: number | null
+  /** Whether the rate applies at once, as the first weather of a place does */
+  atOnce: boolean
+}
+
 /** The wetness of the ground where the viewer is */
 export interface GroundWetness {
   /** 0 (dry) to 1 (soaked) */
@@ -73,6 +81,13 @@ export interface GroundWetness {
   settled: boolean
   /** The last `lastFetchTime` that belonged to the ground's state: the one to differ from while not settled */
   fetchTimeMs: number
+  rain: RainStep
+}
+
+/** The rain of a frame that waits for the next weather: none at a new airport at once, drying with a cleared store */
+function waitingRain(switched: boolean, dries: boolean): RainStep {
+  if (switched) return { mmH: 0, atOnce: true }
+  return { mmH: dries ? 0 : null, atOnce: false }
 }
 
 /** Whether the store was emptied and holds no weather */
@@ -100,17 +115,24 @@ function jumpedAway(previous: GroundWetness, { airportIcao, cameraPosition }: We
 export function nextGroundWetness(previous: GroundWetness | null, weather: WetnessWeather, dtS: number): GroundWetness {
   const { airportIcao, fetchTimeMs, hasWeather, rainRateMmH } = weather
   const cameraPosition = weather.cameraPosition ?? previous?.cameraPosition ?? null
-  const settledAt = (wetness: number) => ({ airportIcao, cameraPosition, settled: true, fetchTimeMs, wetness })
-  if (!previous) return { ...settledAt(hasWeather ? steadyWetness(rainRateMmH) : 0), settled: hasWeather }
+  const settledAt = (wetness: number, atOnce: boolean) => {
+    const rain = { mmH: rainRateMmH, atOnce }
+    return { airportIcao, cameraPosition, settled: true, fetchTimeMs, wetness, rain }
+  }
+  if (!previous) {
+    const first = settledAt(hasWeather ? steadyWetness(rainRateMmH) : 0, true)
+    return hasWeather ? first : { ...first, settled: false, rain: { mmH: 0, atOnce: true } }
+  }
 
   const switched = airportIcao !== null && airportIcao !== previous.airportIcao
   const jumped = jumpedAway(previous, weather)
   const cleared = isCleared(weather)
   if (previous.settled && !switched && !jumped && !cleared) {
-    return settledAt(stepGroundWetness(previous.wetness, rainRateMmH, dtS))
+    return settledAt(stepGroundWetness(previous.wetness, rainRateMmH, dtS), false)
   }
-  if (fetchTimeMs > 0 && fetchTimeMs !== previous.fetchTimeMs) return settledAt(steadyWetness(rainRateMmH))
-  const waiting = { ...previous, airportIcao, cameraPosition, settled: false }
+  if (fetchTimeMs > 0 && fetchTimeMs !== previous.fetchTimeMs) return settledAt(steadyWetness(rainRateMmH), true)
+  const dries = cleared && !jumped
+  const waiting = { ...previous, airportIcao, cameraPosition, settled: false, rain: waitingRain(switched, dries) }
   if (switched) return { ...waiting, wetness: 0 }
-  return cleared && !jumped ? { ...waiting, wetness: stepGroundWetness(previous.wetness, 0, dtS) } : waiting
+  return dries ? { ...waiting, wetness: stepGroundWetness(previous.wetness, 0, dtS) } : waiting
 }

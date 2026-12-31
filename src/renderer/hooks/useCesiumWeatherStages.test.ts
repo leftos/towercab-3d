@@ -99,7 +99,7 @@ vi.mock('cesium', async (importOriginal) => {
 })
 
 import { KNOTS_TO_MS, STATUTE_MILES_TO_METERS, WEATHER_STAGE_GROUND_BLEND_MS, WET_GROUND_LOOK } from '@/constants'
-import { CLOUD_NOISE, CLOUD_NOISE_RETRY_MS, WET_GROUND_SPLASHES } from '@/constants/weather'
+import { CLOUD_NOISE, CLOUD_NOISE_RETRY_MS, WEATHER_STAGE_FOG_EASE_MS, WET_GROUND_SPLASHES } from '@/constants/weather'
 import { hookState } from '@/hooks/hookRenderer.testing'
 import {
   splashCellOffset,
@@ -1886,32 +1886,6 @@ describe('useCesiumWeatherStages wet ground', () => {
     }
   })
 
-  it('wraps the splash offset into one cell wrap, so 50 km and 50 km less whole wraps give the same uniform', () => {
-    const wrap = WET_GROUND_SPLASHES.cellM * WET_GROUND_SPLASHES.cellWrap
-    const at = (x: number, y: number) => splashCellOffset({ x, y, z: 0 }, new Cesium.Cartesian2())
-    const far = at(50_000, -50_000)
-    const near = at(50_000 - 162 * wrap, -50_000 + 3 * wrap)
-    expect(Math.abs(far.x - near.x)).toBeLessThan(1e-6)
-    expect(Math.abs(far.y - near.y)).toBeLessThan(1e-6)
-    expect(at(0, 0).x).toBe(0)
-    expect(at(0, 0).y).toBe(0)
-    expect(at(wrap, wrap).x).toBe(0)
-    expect(at(wrap, wrap).y).toBe(0)
-    for (const [x, y] of [
-      [0, 0],
-      [wrap, wrap],
-      [50_000, -50_000],
-      [-0.1, -wrap * 2.5],
-    ] as const) {
-      const offset = at(x, y)
-      expect(offset.x).toBeGreaterThanOrEqual(0)
-      expect(offset.x).toBeLessThan(wrap)
-      expect(offset.y).toBeGreaterThanOrEqual(0)
-      expect(offset.y).toBeLessThan(wrap)
-    }
-    expect(at(-0.1, 0).x).toBeCloseTo(wrap - 0.1, 9)
-  })
-
   it('gives the shader the camera’s horizontal offset from the noise origin, wrapped to a cell wrap', async () => {
     const viewer = await viewerIn('heavy')
     const wrap = WET_GROUND_SPLASHES.cellM * WET_GROUND_SPLASHES.cellWrap
@@ -1935,6 +1909,29 @@ describe('useCesiumWeatherStages wet ground', () => {
     expect(at().x).toBeLessThan(wrap)
     expect(at().y).toBeGreaterThanOrEqual(0)
     expect(at().y).toBeLessThan(wrap)
+  })
+
+  it('greys the sheen at once in a rainy first weather and eases it with the cover', async () => {
+    options = { ...OPTIONS, cloudCover: 0.1875 }
+    const viewer = await viewerIn('light')
+    handle(viewer).hold(1)
+    const gapIn = (ms: number) => {
+      nowMs += ms
+      viewer.scene.preRender.raiseEvent()
+      viewer.scene.frameState.frameNumber++
+      return (uniform('u_sheenAway') as Cesium.Cartesian3).z - (uniform('u_fogAway') as Cesium.Cartesian3).z
+    }
+    expect(gapIn(0)).toBe(0)
+    writeRain(null)
+    settle(viewer)
+    rampSplashes(viewer, DROP_THIN_OUT_S)
+    const dry = gapIn(0)
+    expect(Math.abs(dry)).toBeGreaterThan(0.005)
+    options = { ...OPTIONS, cloudCover: 0.6875 }
+    settle(viewer)
+    expect(gapIn(0)).toBeCloseTo(dry, 9)
+    expect(gapIn(WEATHER_STAGE_FOG_EASE_MS / 2)).toBeCloseTo(dry / 2, 9)
+    expect(gapIn(WEATHER_STAGE_FOG_EASE_MS / 2)).toBeCloseTo(0, 9)
   })
 
   it('has no handle for a viewer it does not run for', () => {

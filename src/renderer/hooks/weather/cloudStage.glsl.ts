@@ -11,6 +11,7 @@ import {
   WET_GROUND_SPLASHES,
 } from '@/constants/weather'
 import { SCENE_DISTANCE, VIEW_RAY_ENU } from '@/hooks/weather/sceneRay.glsl'
+import { VALUE_NOISE } from '@/hooks/weather/valueNoise.glsl'
 import { CLOUD_CELL_MAP_CELLS, STORM_MAP_REACH } from '@/utils/cloudNoise'
 
 /**
@@ -123,26 +124,6 @@ const HASH = /* glsl */ `float hash13(vec3 p3) {
   p3 = fract(p3 * 0.1031);
   p3 += dot(p3, p3.zyx + 31.32);
   return fract((p3.x + p3.y) * p3.z);
-}`
-
-/** Value noise, 0 to 1, for the puddles */
-const VALUE_NOISE = /* glsl */ `float valueNoise(vec3 x) {
-  vec3 i = floor(x);
-  vec3 f = fract(x);
-  f = f * f * (3.0 - 2.0 * f);
-  float n000 = hash13(i);
-  float n100 = hash13(i + vec3(1.0, 0.0, 0.0));
-  float n010 = hash13(i + vec3(0.0, 1.0, 0.0));
-  float n110 = hash13(i + vec3(1.0, 1.0, 0.0));
-  float n001 = hash13(i + vec3(0.0, 0.0, 1.0));
-  float n101 = hash13(i + vec3(1.0, 0.0, 1.0));
-  float n011 = hash13(i + vec3(0.0, 1.0, 1.0));
-  float n111 = hash13(i + vec3(1.0, 1.0, 1.0));
-  float nx00 = mix(n000, n100, f.x);
-  float nx10 = mix(n010, n110, f.x);
-  float nx01 = mix(n001, n101, f.x);
-  float nx11 = mix(n011, n111, f.x);
-  return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
 }`
 
 /** The most the detail can add to a density and take from it, as shares of `u_erosion` */
@@ -847,6 +828,8 @@ uniform float u_skyGlowPeak;
 // Wet ground: 0 (dry) to 1 (soaked), and its look: x darkening, y sky sheen, z mirrored light, w puddles.
 uniform float u_wetness;
 uniform vec4 u_wetLook;
+// The sky's colours that wet ground mirrors toward the sun and away from it.
+uniform vec3 u_sheenToward, u_sheenAway;
 // The cab the drops keep out of: radius, reach below and above, meters, and 1 while the camera is inside it.
 uniform vec4 u_cab;
 // Camera minus tower viewpoint, east-north-up, meters.
@@ -1124,7 +1107,7 @@ vec3 wetGround(vec3 dry, vec3 p, vec3 rd, float dist, float wet) {
   float grazing = pow(1.0 - down, 5.0);
   float fresnel = 0.02 + mix(0.45, 0.98, pool) * grazing;
   vec3 up = vec3(rd.xy, abs(rd.z));
-  vec3 sky = fogColor(up);
+  vec3 sky = mix(u_sheenAway, u_sheenToward, sunFacing(up));
   float shine = fresnel * wet;
   float skyShare = clamp(shine * u_wetLook.y, 0.0, 0.9);
   vec3 shown = mix(ground, sky, skyShare);
