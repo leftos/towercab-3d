@@ -23,6 +23,20 @@
       ]
     },
     {
+      "id": "main-terminal",
+      "modelFile": "main-terminal.glb",
+      "scale": 1,
+      "position": {
+        "lat": 38.951985,
+        "lon": -77.447816,
+        "height": 0,
+        "rotation": 90.65
+      },
+      "replaces": [
+        "way/22739577"
+      ]
+    },
+    {
       "id": "old-tower",
       "modelFile": "old-tower.glb",
       "scale": 1,

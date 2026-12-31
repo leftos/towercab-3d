@@ -305,7 +305,7 @@ The laser scan gives the top (L, middle over the whole length, two scans within 
 - **The low line is off centre,** at v 77.3: 24 m from the south edge and 41 from the north one.
 - The two long edges turn up into a thick rounded lip, and the outside of the lip is what the kerb and the apron see.
 - **Along its length** the low line changes by 0.25 m only, with three low points, at u -150, 0 and 150 (L). Wikipedia's single fall from both ends to one drain in the middle does not show.
-- **The shell is about 0.65 m thick** (M, at the glass heads), and its edge at both ends 0.95 m deep (M, night photo of 1 November 2024).
+- **The shell is about 0.65 m thick** (M, at the glass heads), and its edge at both ends about 1.3 m deep with the curb that stands on it, up to 0.65 m high (L, both scans; M, night photo of 1 November 2024).
 - **The published 26 ft for the lowest point is the top of the roof:** 8.05 m over the departures floor. The underside is at about 7.4 m.
 - The section drawing of [1959](https://www.loc.gov/item/2008680883/) (no known restrictions) shows the shape, but its edges are 1 to 2 m too high.
 - Build: 1,792 precast panels between cables 10 ft (3.05 m) apart, ribs over the cables, P Wikipedia. From outside the top reads as one smooth white sheet.
@@ -330,10 +330,10 @@ The laser scan gives the top (L, middle over the whole length, two scans within 
 
 | Part | Where | What | Basis |
 |---|---|---|---|
-| Airside corridor | u -127.6 to 127.6, south face at v 44.4 | low roof at h 9.33 with three rows of long skylights up to 9.6; 9 m of it shows beyond the main roof | L |
+| Airside corridor | \|u\| 11.0 (11.5 north of v 48) to 127.6, south face at v 44.4 | low roof at h 9.33 as far as v 47, 9.0 at 50, 8.8 at 57; three rows of long skylights up to 9.5, \|u\| 12.6 to 127.0, cut 1.9 m wide in line with the columns and left out from 85.0 to 92.4; 9 m of it shows beyond the main roof | L |
 | Open terraces | from there to u -199.8 and 199.5, same depth | bare concrete deck at h 4.75 | L |
 | Sawtooth skylights | south of the corridor, four fields | pointed glass prisms rising 0.75 m from the paved yard | L |
-| South wing | u -13.4 to 13.4, from the corridor to the Saarinen tower | roof at h 7.75, white strips at 8.8, and between them a glass roof with a tooth every 6.1 m, 8.0 to 9.2 | L |
+| South wing | u -13.4 to 13.4, from the Saarinen tower to v 44.4; within \|u\| 11.0 it runs on through the corridor to v 57 | side roofs at h 7.75; white strips at 8.8, \|u\| 5.5 to 9.55; gutters at 7.92, 4.5 to 5.5; between them a glass roof with a tooth every 6.1 m, 8.0 to 9.2. Its roofs and the corridor's have the same white in NAIP | L, N |
 | Lounge docks | south-west and south of the tower | boxy grey building, white roofs at h 7.4 to 8.6, docks for mobile lounges | L, February 2020 photo |
 | Z Gates | u 41 to 180, v -18 to -3.5 | 139 m long, about 14 m deep, white roof, four boarding bridges | N |
 | Arrivals Building | west end, wall to wall | low, flat, two fields of 24 pyramid skylights, white roof on its south part | N |

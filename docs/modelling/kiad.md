@@ -129,8 +129,9 @@ Built by `scripts/scenery/kiad/old_tower.py` from its [brief](briefs/kiad-old-to
 
 ### The joint with the main terminal
 
-- **The wing ends at v 44.35,** the terminal begins at 44.4. The raised strips are at 8.8 (|u| 5.5 to 9.55), the gutters at 7.92 (|u| 4.5 to 5.5), the side roofs at 7.72, 3 cm under the podium's 7.75 so that the two do not flicker.
+- **The wing ends at v 44.35,** the terminal's middle 1 mm north of it and its corridor at 44.4. The raised strips are at 8.8 (|u| 5.5 to 9.55), the gutters at 7.92 (|u| 4.5 to 5.5), the side roofs at 7.72, 3 cm under the podium's 7.75 so that the two do not flicker.
 - **The glass roof** stands at 8.94 at v 44.35 and climbs to 9.2 at v 44.7, in the terminal: 8.975 at 44.4.
+- **Seen from 40 m** by day, in low sun and at night there is no gap, no flicker and no step in colour, with terrain flattening on and off. The first joint, 0.10 m wide, did show: see [the terminal](#main-terminal).
 
 ### Looked at and left
 
@@ -140,6 +141,84 @@ Built by `scripts/scenery/kiad/old_tower.py` from its [brief](briefs/kiad-old-to
 
 ### Still open
 
-- **The joint with the main terminal** has been judged by its numbers alone. Look for a gap or a flicker from 40 m, with terrain flattening on and off, once the terminal stands.
 - **The fourth red lamp:** the photo of 1 November 2024 shows three lit.
 - **The north and west faces** of podium and docks from close by: built as the south and east ones, without openings.
+
+## Main terminal
+
+Built by `scripts/scenery/kiad/main_terminal.py` from its [brief](briefs/kiad-main-terminal.md): 81,340 triangles, 4.8 MB, 12 materials, 5 images. The two road decks, the airside corridor and the block at the east end are part of it. The script is split by part, as `terminal_*.py`: sizes, shapes, pictures, roof, columns, glass, base, checks and stills. The build with its measures takes about 45 s on a builder.
+
+### Measuring the real terminal
+
+- **The photo straight from the south has two cameras.** The first solution counted the northern fins one bay too far west, and showed it only on the southern columns, half a bay off. The brief has one for roof and tower, which lies 0.6 m too low near the ground, and one solved with ten near points as well, for corridor, terraces and base.
+- **Check a solved camera on points it was not given, at another distance.** Equal bays let a whole row slip by one without a large error.
+- **The kerb photo of 2023 has no good camera.** The best one misses eleven points by 27 pixels, good enough to compare shapes but not sizes.
+- **Count a scan's holes over all the slots to get their width.** The slots are 2.0 m wide with a square outer end. Built 1.2 m wide and round, they showed no sky beside the 1.0 m fins.
+- **A slot's outer end stands square to the shell.** At v 116.7 below, against 115.65 on top, that wall lay nearly level and showed from the kerb as a pale ledge. At 116.0 there is sky up to the rim, as in the photo of 2023.
+- **The corridor's roof runs further in than the wing is wide:** from |u| 11.0 as far as v 48 and from 11.5 beyond, in both scans, while the wing south of it is 13.4 wide.
+
+### Building it
+
+- **Fit top, underside and curb each as a line of its own that begins and ends on a corner,** with a cost on the change of bend. Points that lie too far off pull harder, round by round, until all are inside their tolerance. One closed loop through both lips rounds the tips and cannot give a flat cap.
+- **Take the underside's middle from the finished top, not from the table,** or the two lines wander against each other.
+- **Check that the lips bend one way by adding up the turns that go back,** not by eye.
+- **Give the lowest line a row of its own.** The roof is so flat there that the lowest corner of the mesh stood 0.8 m beside the true low point.
+- **A slot has rows of its own on each face of the shell,** the same number on both, so that its walls lean and still close without a loose corner.
+- **Let the shell run on into the column at a slot's inner end.** The southern columns taper to their back edge there, so a slot as wide as the column left a hole behind it.
+- **Fill the end faces and the curb's inner side by triangulation, with every row's point on the outline.** Joining the two lines pair by pair folds over at the tips.
+- **Several sections, one shape.** Terraces, corridor and middle are sections carried along u with the same roads, and a wall closes each step between two of them. Each needs the others' corners on the lines they share, those under the ground too: one left out opened 16 edges.
+- **A hard line in vertex colour needs a row of the mesh and one factor for each face,** not one for each corner. The base's dark foot under h 1.6 is made so.
+- **The hall's floor sinks 0.4 m behind the glass,** and the kerbs rise 5 cm at the parapets. Level faces there would show through as dashes.
+- **A normal map only where something stands out.** Without one, roof, lips and hall glass need no tangents in the file, which took it from 6.6 to 4.6 MB.
+- **A thirteenth material can often be a tint.** The canopies are the shell's paint darkened by vertex colour, lit from the sheet, which left room for the glass of the ends.
+- **Two proofs guard the measures.** `--break low` moves the lowest line and fails checks 3 and 4, `--break slot` closes a slot in each row and fails check 8.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Concrete tile, colour and relief | `column_concrete`, `column_lit`, `deck_concrete`, `wall_concrete` | 6.8 m with a level joint every 3.4 m; on decks the joints run across the road, on the airside base they stand upright |
+| Sheet, colour and light | `roof_white` (colour only), `shell_paint`, `hall_glass`, `end_glass`, `low_glass` | Lit and dark corridor panes, skylights, the glass teeth, twelve hall panes, eight door panes, the shell's joints and its light by place |
+| Sheet, relief | `low_glass` | Bars of the corridor, skylights and teeth |
+
+- **The wall under the departures deck is `shell_paint` darkened to the concrete's colour by vertex colour.** It gives light, and the concrete tile has none.
+- **The hall's panes lie on the sheet by their height over the apron,** not from sill to head, so that north, south and both ends grow darker toward the floor at the same heights.
+
+### Seen in the app
+
+- **The ground at the origin** is at 54.88 m over the ellipsoid with terrain flattening on, 55.03 m with it off. With it off the corners of the plan stand between 49.5 and 55.3 m, the south-west one lowest. A skirt of 5 m, from the 4.4 m the lidar gives, ended 0.6 m over the ground there, so it goes down 6.5 m. Read the app's own ground at every corner before setting a skirt.
+- **Colours,** medians, noon in late December unless the row says otherwise:
+
+  | Surface | Measured | Range in the brief |
+  |---|---|---|
+  | Roof | L\* 77, C\* 1; 70 in low sun; 82 in June | 66 to 80, under 4 |
+  | North lip, inner side, facing the sun | L\* 81 to 82 | 62 to 78 |
+  | South lip | L\* 68 to 75 | 62 to 78 |
+  | Columns, south side | L\* 56 to 57, C\* 3 | 55 to 70, under 8 |
+  | Bays, south side | L\* 25 to 27; 33 in low sun | 8 to 32 |
+  | Glass of the ends and doors | L\* 7 to 11, C\* 7 to 8; 15 to 23 in low sun | 8 to 32 |
+  | Strips of terminal and wing at the joint | L\* 66.9 and 66.8 | no step |
+  | Bays at night, 300 m | L\* 56, beside OSM panes of 60 | at most 3 over them |
+  | North lip and columns' sides at night | L\* 46 to 47, and 34, beside panes of 60 | lip at least 8 under the panes |
+  | Corridor glass at night | L\* 42 | under the hall's |
+
+- **Upright glass flashes where leaning glass does not.** The hall's bays lean out and mirror the ground, so a reflection of 5.5 suits them. The same glass in the upright ends turned white in a low sun (L\* 99.7 over most of the wall), and the door fronts stood pale at noon. At roughness 0.60 and strength 1 both are dark in either light.
+- **That cure takes the bars with it.** At noon the ends stand at L\* 7 to 10 and their `frame_dark` bars at 8, so the grid shows in low sun and at night but hardly by day. A strength between 1 and 5.5, or paler bars, is the next thing to try.
+- **A white roof's lightness follows the season.** The same roof measured L\* 79 in December and 85 in June. A `prepare` script that sets `viewer.clock.currentTime` shows the summer in winter.
+- **A gap between two models shows the sunlit wall inside it.** 0.10 m between wing and terminal drew a pale line across every roof from 40 m by day, and a dark one at night. At 1 mm it is gone but for faint single pixels at five times enlargement.
+- **Glass that goes on from one model to the next needs the same bars.** The teeth had dark bars every 1.17 m beside the wing's pale ones every 1.5 m, and the joint showed by that alone.
+- **A face under a pixel wide breaks into dashes unless it is as light as what lies beside it.** The curbs' upright inner sides did so from the cab at 15 degrees. Bent normals, most of the way toward the roof's own, cured it without moving a corner.
+- **The end faces do not read as a black rim at night.** Unlit, they stand at L\* 28 between the lit soffit and a sky of 17, so they were left without light.
+- **A dark foot that stops at a corner looks like a mistake.** The east block now has the one of the terraces' ends beside it.
+
+### Looked at and left
+
+- **Pale dots beside the heads of the southern columns,** from the cab at 15 degrees: daylight through the slots, as built.
+- **The glass teeth flash white from straight above** at noon in winter, on the wing and on the terminal alike.
+- **The bars of the hall** are 0.6 of a pixel wide from the cab at 15 degrees and look uneven there at night. They do not vanish.
+
+### Still open
+
+- **The glass of the ends by day,** as above.
+- **The north lip's inner side** is a little too light at noon, and roof and lips pass L\* 80 in June, as the OSM roofs do (83).
+- **The night light on the south side** is chosen: no photo shows it.
