@@ -19,6 +19,7 @@ import {
 import { recordedObservations, withRunEnd } from '@/stores/recordedObservations'
 import { useReplayStore } from '@/stores/replayStore'
 import { useSettingsStore } from '@/stores/settingsStore'
+import { adsbSilenceMs, isStoppedAdsb } from '@/stores/timeline/adsbStillness'
 import { measuredDelay } from '@/stores/timeline/displayDelay'
 import { isLivePlayback } from '@/stores/timeline/drawnSamples'
 import { isNewestStopped } from '@/stores/timeline/vnasStillness'
@@ -50,6 +51,26 @@ export function keepPruned(
   if (removed.length > 0 && !isInsetContext()) appendDropped(callsign, removed, latest)
 }
 
+/** Whether an aircraft stood at its newest sample, by the rule of that sample's source. */
+function stoodAtNewest(observations: AircraftObservation[], { callsign, metadata }: AircraftTimeline): boolean {
+  const newest = observations.at(-1)
+  if (newest?.source === 'adsb') return isStoppedAdsb(newest)
+  return isNewestStopped(observations, callsign, metadata.aircraftType)
+}
+
+/**
+ * The samples of a run with its end marked (`withRunEnd`). An ADS-B run ends on the source's clock, by which its silence
+ * is judged: its last position was already some time old when it was received.
+ */
+function endedRun(
+  run: AircraftObservation[],
+  end: { stood: boolean; gone: boolean },
+  now: number,
+): AircraftObservation[] {
+  const last = run.at(-1)
+  return withRunEnd(run, end, last?.source === 'adsb' ? last.receivedAt + adsbSilenceMs(last, now) : now)
+}
+
 /**
  * Keeps the samples of one source that a drop is about to strip from a timeline, for the files saved later and for an
  * instant replay.
@@ -57,11 +78,11 @@ export function keepPruned(
 export function keepDroppedRun(timeline: AircraftTimeline, source: AircraftDataSource, now: number): void {
   const { callsign, observations, metadata, lastSource, lastReceivedAt } = timeline
   const isSourceNewest = observations[observations.length - 1]?.source === source
-  const stood = isSourceNewest && isNewestStopped(observations, callsign, metadata.aircraftType)
+  const stood = isSourceNewest && stoodAtNewest(observations, timeline)
   const run = asRecorded(observations.filter((obs) => obs.source === source))
   const limit = keptLimit(now)
   const kept = droppedOf(callsign, limit)?.observations ?? []
-  const all = [...kept, ...withRunEnd(run, { stood, gone: false }, now)]
+  const all = [...kept, ...endedRun(run, { stood, gone: false }, now)]
   const sourceDroppedAt = run[run.length - 1].receivedAt
   keepDropped(callsign, { observations: all, metadata, lastSource, lastReceivedAt, sourceDroppedAt }, limit)
 }
@@ -83,8 +104,8 @@ export function keepRemoved(timeline: AircraftTimeline, now: number, isDropped: 
   if (isInsetContext() && !kept && !isDropped) return timeline
   const hadDrop = isDropped || hadSourceDropWithin(callsign, now, MAX_OBSERVATION_AGE_MS)
   const recorded = recordedObservations(kept?.observations ?? [], asRecorded(timeline.observations))
-  const stood = isNewestStopped(recorded, callsign, metadata.aircraftType)
-  const observations = withRunEnd(recorded, { stood, gone: true }, now)
+  const stood = stoodAtNewest(recorded, timeline)
+  const observations = endedRun(recorded, { stood, gone: true }, now)
   const sourceDroppedAt = hadDrop ? lastReceivedAt : null
   keepDropped(callsign, { observations, metadata, lastSource, lastReceivedAt, sourceDroppedAt }, limit)
   return hadDrop ? { ...timeline, observations, drawnWhole: true } : timeline

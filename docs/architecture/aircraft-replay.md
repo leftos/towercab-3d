@@ -15,6 +15,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 ## How long traffic is kept
 
 **Pruning.** `pruneStaleAircraft` removes an aircraft 30 s (`AIRCRAFT_TIMEOUT`) after its last stored data. An aircraft VATSIM still lists is kept longer: a VATSIM report observed no later than the newest stored sample is not stored (`isStaleVatsimReport`), but sets `lastListedAt`. While that is under 30 s old, a stopped aircraft (`isNewestStopped`) stays, and any other stays up to `LISTED_AIRCRAFT_TIMEOUT_MS` (60 s), long enough for VATSIM's next newer report (`survivesPrune`).
+A timeline whose newest sample is an ADS-B one is kept by its silence alone ("Silent ADS-B aircraft" in [aircraft-timeline.md](aircraft-timeline.md)).
 
 Within a timeline, adding a sample drops those observed more than 5 minutes (`MAX_OBSERVATION_AGE_MS`) before it was received; where that leaves fewer than two, the two received last stay (`pruneObservations` in `stores/pruneObservations.ts`). What is pruned goes to the kept samples ("What a saved file or a buffer replay holds of a dropped aircraft", below), except in an inset.
 
@@ -48,7 +49,7 @@ A replay export writes the recorded lists, from the buffer's duration plus `KEPT
 
 `frameTiming` reads the track in place of the anchor sample and the display delay. An aircraft is absent before its stretch's first sample was received, and one first seen moving until its second report (`isAbsentFromRecording`, `isBeforeSecondReport`).
 
-The last sample of an ended run carries `sourceEnd { at, gone }`: `at` is when the run ended, later than the sample for an aircraft that stood, and `gone` says the aircraft was removed with it.
+The last sample of an ended run carries `sourceEnd { at, gone }`: `at` is when the run ended, later than the sample for an aircraft that stood, and `gone` says the aircraft was removed with it. For an ADS-B run, `isStoppedAdsb` says whether it stood, and the end is counted on the source's clock.
 
 Import marks a timeline with a `sourceEnd`, or with vNAS and another source, `drawnWhole` (in memory only; `importedPlayback`), as is every recorded one a buffer replay draws. It is drawn from all its samples, without the 30 s preference for vNAS, so it follows its vNAS track to the drop and then goes to the first VATSIM report.
 

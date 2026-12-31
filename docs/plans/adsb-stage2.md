@@ -74,7 +74,7 @@ Fixed delay in calculateTargetDelay (ST/displayDelay.ts:68) and applyDelayTransi
 
 **When it applies.** All of:
 - the source is adsb and the reported speed is under 30 kt (SAMPLES_END_MAX_SPEED_KTS);
-- the last sample is flagged ground, or it is a fixed-wing type and the ADS-B sample before it, at most 10 s older, was (the KDEN 757);
+- the last sample is flagged ground, or its type does not hover and the ADS-B sample before it, at most 10 s older, was (the KDEN 757);
 - it is not on a takeoff roll: it has not gained 4 kt or more, at 1.33 kt/s or more, on the newest ADS-B sample 2 to 6 s older. That is the vNAS rate (4 kt in 3 s). With no such sample it is taken as taxiing.
 
 Use the reported speed, not measured steps: it was 0.5 kt off the steps in the median (*measured*), while steps 2 to 5 s apart are old. Under 2 kt it stands at its report, as travelPastSamplesEnd already does.
@@ -91,9 +91,9 @@ All go at 30 s. Until then:
 
 | Phase at the last report | Drawn | Limit, and what a controller sees |
 |---|---|---|
-| Ground, 30 kt or more, gaining (test above) | Constant speed, along the ground | Slower than the real one and never lifts off. When heard again it is redrawn in the air |
-| Ground, 30 kt or more, not gaining | 1 s on, then 3 kt a second slower until it stands | 1.5 m/s2, about autobrake 2 on a Boeing 737 (*estimate* from memory, not looked up). From 80 kt: 584 m by 30 s |
-| Ground, 30 kt or more, no earlier sample | Constant speed | Cannot tell a takeoff from a landing. Late rather than wrong |
+| Ground, 30 kt or more, the same speed as the report 2 to 6 s before, or rising | Constant speed, along the ground | Slower than the real one and never lifts off. When heard again it is redrawn in the air |
+| Ground, 30 kt or more, fallen since the report 2 to 6 s before | 1 s on, then 3 kt a second slower until it stands | 1.5 m/s2, about autobrake 2 on a Boeing 737 (*estimate* from memory, not looked up). From 80 kt: 584 m by 30 s |
+| Ground, 30 kt or more, no report 2 to 6 s before with a measured speed | Constant speed | Cannot tell a takeoff from a landing. Late rather than wrong |
 | Airborne flag, any speed (approach, flare, climb) | Constant speed, track and vertical rate; the terrain stops the descent | A rollout still flagged airborne (above 40 to 99 kt) does not slow. From 110 kt it covers 1,415 m in 25 s and may pass the runway end |
 | Hover or air taxi | The same: still if it was still | Gone at 30 s: a hover is never "stopped", since its flag says airborne |
 
@@ -167,8 +167,8 @@ So holdsUntilLastCadence (ST/vnasStillness.ts:333) gets an ADS-B arm: the earlie
 ## Adapter changes (SR/services/adsbFeed.ts, constants/adsb.ts)
 
 1. **answeredAt** = nowSeconds x 1000 on each observation. Stage 3 relays it to remote browsers.
-2. **A missing gs:** the speed from the remembered position to this one. With none remembered, 0 with groundspeedIsSeed. A wrong "moving" costs 30 s, a wrong "stopped" 5 minutes.
-3. **Pushback:** on the ground, when the step from the remembered position is 3 m or more and points over 90 degrees away from the heading, groundTrack is the opposite of the heading.
+2. **A missing gs:** the speed from the remembered position to this one, measured when 1 to 10 s lie between them. Over 10 s it is a seed (groundspeedIsSeed); under 1 s the last speed stays. With none remembered, 0 with groundspeedIsSeed. A wrong "moving" costs 30 s, a wrong "stopped" 5 minutes.
+3. **Pushback:** on the ground at 10 kt or less, judged from a reference position kept until the aircraft is 3 m away, at most 10 s old. A step from it that points over 90 degrees away from the heading makes groundTrack the opposite of the heading; the last verdict holds in between.
 4. **ADSB_MEMORY_S from 300 to 360 s.** It equals the hold today, so an aircraft back in the last seconds of its hold could get another name and be drawn twice.
 
 ## Case table
@@ -259,7 +259,7 @@ The motion harness takes three sources (tests/motion/harness.ts:247), so it need
 - **A hovering helicopter drawn on the ground** under 5 kt is a fault of every source without a height above ground. It has its own issue and is no part of this stage.
 - **A helicopter parked without a ground flag** goes at 30 s.
 - **An outage** empties the moving traffic and leaves the parked aircraft. Stage 3 says on screen that adsb.fi does not answer, and separately that this PC's clock is over a minute off.
-- **Three parts,** each landing on its own: the clock (rules 1 and 5), the silence (rules 2 and 3, the stopped test, adapter changes 2 to 4), then the returns and the mixing of sources (rules 4 and 6).
+- **Three parts,** each landing on its own: the clock (rules 1 and 5; built), the silence (rules 2 and 3, the stopped test, adapter changes 2 to 4; built), then the returns and the mixing of sources (rules 4 and 6).
 
 ## Simplifications
 

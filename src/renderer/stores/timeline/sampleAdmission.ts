@@ -16,6 +16,7 @@ import { onTimeGoingBack } from '@/stores/observationSearch'
 import { type AdmissionRules, type AircraftState, takeOlderUpdates } from '@/stores/olderUpdates'
 import { pruneObservations } from '@/stores/pruneObservations'
 import { byObservedAt } from '@/stores/recordedObservations'
+import { outlastsAdsbSilence } from '@/stores/timeline/adsbStillness'
 import { delayOnSteppedClock, updateDynamicDelayState } from '@/stores/timeline/displayDelay'
 import { stepSpeedKts } from '@/stores/timeline/motionMath'
 import { keepPruned } from '@/stores/timeline/recordedTimelines'
@@ -258,10 +259,13 @@ export function carriedListedAt(existing: AircraftTimeline | undefined): number 
  * Whether the prune keeps a timeline: it received data within AIRCRAFT_TIMEOUT, or VATSIM listed it within
  * AIRCRAFT_TIMEOUT (`lastListedAt`) and either its newest stored observation is stopped (`isNewestStopped`) or it
  * received data within LISTED_AIRCRAFT_TIMEOUT_MS. So a parked aircraft stays while it is listed, and a moving one
- * long enough for VATSIM's next newer report.
+ * long enough for VATSIM's next newer report. One whose newest sample is an ADS-B one is kept by its silence alone
+ * (`outlastsAdsbSilence`).
  */
 export function survivesPrune(timeline: AircraftTimeline, now: number): boolean {
   const { callsign, observations, metadata, lastReceivedAt, lastListedAt } = timeline
+  const newest = observations[observations.length - 1]
+  if (newest?.source === 'adsb') return outlastsAdsbSilence(newest, now)
   if (now - lastReceivedAt <= AIRCRAFT_TIMEOUT) return true
   if (lastListedAt === null || now - lastListedAt > AIRCRAFT_TIMEOUT) return false
   return (

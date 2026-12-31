@@ -7,6 +7,7 @@ import { findBracketingObservations, indexOfObservation } from '@/stores/observa
 import { stoodUntilEnd } from '@/stores/recordedObservations'
 import { useReplayStore } from '@/stores/replayStore'
 import { useSettingsStore } from '@/stores/settingsStore'
+import { isStoppedAdsb } from '@/stores/timeline/adsbStillness'
 import { bracketAltitude, bracketPriorFrame, withBracketGap } from '@/stores/timeline/bracketGaps'
 import { delayAfterFrame, displayDelayFor } from '@/stores/timeline/displayDelay'
 import {
@@ -433,11 +434,13 @@ export function interpolateTimeline(
     before &&
     before === observations[observations.length - 1] &&
     (stoodUntilEnd(before) ||
+      isStoppedAdsb(before) ||
       isStoppedVnasSample(observations, observations.length - 1, callsign, metadata.aircraftType))
   ) {
     // PARKED: vNAS goes silent for an aircraft that stands still, so the silence after a stopped sample (only the
-    // newest observation) is held at that sample, not extrapolated. A recording marks it (`stoodUntilEnd`), as it can
-    // lack the samples that showed the stop. Report what is drawn: no speed, no track, and no bump of the display delay.
+    // newest observation) is held at that sample, not extrapolated, and so is that after a stopped ADS-B one. A recording
+    // marks it (`stoodUntilEnd`), as it can lack the samples that showed the stop. Report what is drawn: no speed, no
+    // track, and no bump of the display delay.
     latitude = before.latitude
     longitude = before.longitude
     newReconciliation = parkedReconciliation(before, reportFrame, prior)

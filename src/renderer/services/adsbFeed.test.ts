@@ -300,6 +300,141 @@ describe('ground track, vertical rate and roll', () => {
   })
 })
 
+describe('a speed the record does not give', () => {
+  /** The degrees of longitude a distance east takes at LAT */
+  const eastDeg = (meters: number) => meters / (111_195 * Math.cos((LAT * Math.PI) / 180))
+  const unsaid = (fields: Partial<AdsbRecord> = {}) => ground({ gs: undefined, ...fields })
+
+  it('is the one from the remembered position to this one, and no seed', () => {
+    one(unsaid())
+    const { observation } = one(unsaid({ lon: LON + eastDeg(20) }), NOW + 2)
+    expect(observation.groundspeed).toBeCloseTo(19.44, 1)
+    expect(observation).not.toHaveProperty('groundspeedIsSeed')
+    expect(observation.groundTrack).toBe(90)
+  })
+
+  it('is 0 and a seed with no remembered position', () => {
+    expect(one(unsaid()).observation).toMatchObject({ groundspeed: 0, groundspeedIsSeed: true, groundTrack: null })
+  })
+
+  it('is 0 and a seed when no time lies between the two positions', () => {
+    one(unsaid())
+    const { observation } = one(unsaid({ lon: LON + eastDeg(20) }))
+    expect(observation).toMatchObject({ groundspeed: 0, groundspeedIsSeed: true })
+  })
+
+  it('is the last one sent, marked as it was, within a second of the last position', () => {
+    one(ground({ gs: 12 }))
+    const { observation } = one(unsaid({ lon: LON + eastDeg(2) }), NOW + 0.1)
+    expect(observation.groundspeed).toBe(12)
+    expect(observation).not.toHaveProperty('groundspeedIsSeed')
+    one(unsaid({ hex: 'b00001' }), NOW + 1)
+    const seeded = one(unsaid({ hex: 'b00001', lon: LON + eastDeg(2) }), NOW + 1.1).observation
+    expect(seeded).toMatchObject({ groundspeed: 0, groundspeedIsSeed: true })
+  })
+
+  it('is a seed when it is measured over a long gap', () => {
+    one(unsaid())
+    const { observation } = one(unsaid({ lon: LON + eastDeg(100) }), NOW + 240)
+    expect(observation.groundspeed).toBeCloseTo(0.81, 2)
+    expect(observation.groundspeedIsSeed).toBe(true)
+  })
+
+  it('is not measured when the record gives one', () => {
+    one(ground())
+    const { observation } = one(ground({ gs: 0, lon: LON + eastDeg(20) }), NOW + 2)
+    expect(observation.groundspeed).toBe(0)
+    expect(observation).not.toHaveProperty('groundspeedIsSeed')
+  })
+})
+
+describe('pushback', () => {
+  /** The observation of an aircraft with its nose to the east after a step of so many metres to the east */
+  const afterStep = (meters: number, fields: Partial<AdsbRecord> = {}) => {
+    const record = ground({ gs: 3, true_heading: 90, ...fields })
+    one(record)
+    const lon = LON + meters / (111_195 * Math.cos((LAT * Math.PI) / 180))
+    return one({ ...record, lon }, NOW + 2).observation
+  }
+
+  it('goes tail first after a step of 3 m or more behind the nose', () => {
+    expect(afterStep(-3.01)).toMatchObject({ heading: 90, groundTrack: 270 })
+  })
+
+  it.each<[string, number, Partial<AdsbRecord>, number | null]>([
+    ['after a step under 3 m', -2.99, {}, 90],
+    ['after a step ahead', 20, {}, 90],
+    ['at a standstill', -20, { gs: 0.9 }, null],
+    ['in the air', -20, { alt_baro: 900, alt_geom: 1000, track: 95 }, 95],
+  ])('goes nowhere else %s', (_name, meters, fields, track) => {
+    expect(afterStep(meters, fields).groundTrack).toBe(track)
+  })
+})
+
+describe('the direction of an aircraft with its nose to the east', () => {
+  /** A fix this long after the last one (s), at this speed (kt) all the way from it, backwards when negative */
+  type Leg = [seconds: number, speedKts: number, fields?: Partial<AdsbRecord>]
+
+  /** The ground tracks of a first fix and of one after each leg */
+  const tracks = (legs: Leg[]) => {
+    let now = NOW
+    let eastM = 0
+    return [[0, legs[0][1]] as Leg, ...legs].map(([seconds, speedKts, fields]) => {
+      now += seconds
+      eastM += speedKts * 0.514444 * seconds
+      const lon = LON + eastM / (111_195 * Math.cos((LAT * Math.PI) / 180))
+      const record = ground({ gs: Math.abs(speedKts), true_heading: 90, lon, ...fields })
+      return one(record, now).observation.groundTrack
+    })
+  }
+  const times = (count: number, leg: Leg) => Array.from({ length: count }, () => leg)
+
+  it('is backwards from the second step of a pushback at 2.5 kt on', () => {
+    expect(tracks(times(6, [2, -2.5]))).toEqual([90, 90, 270, 270, 270, 270, 270])
+  })
+
+  it('does not flip in a pushback at 2 and 3.2 kt in turn', () => {
+    const turns: Leg[] = [
+      [2, -2],
+      [2, -3.2],
+    ]
+    expect(tracks([...turns, ...turns, ...turns])).toEqual([90, 90, 270, 270, 270, 270, 270])
+  })
+
+  it('turns forwards at the first 3 m after a tug stopped for 6 s', () => {
+    const legs = [...times(4, [2, -2.5]), ...times(3, [2, 0]), ...times(2, [2, 2.5])]
+    expect(tracks(legs)).toEqual([90, 90, 270, 270, 270, null, null, null, 270, 90])
+  })
+
+  it.each([
+    { fixes: 'one under 3 m on', dropped: [3] },
+    { fixes: 'one 3 m on', dropped: [4] },
+    { fixes: 'two in turn', dropped: [3, 4] },
+  ])('stays backwards while the true heading drops out: $fixes', ({ dropped }) => {
+    const trackOnly = { true_heading: undefined, track: 270 }
+    const legs = times(6, [2, -2.5]).map(([seconds, speedKts], i): Leg => {
+      return [seconds, speedKts, dropped.includes(i + 1) ? trackOnly : {}]
+    })
+    expect(tracks(legs)).toEqual([90, 90, 270, 270, 270, 270, 270])
+  })
+
+  it('stays forwards while the true heading drops out', () => {
+    const dropout: Leg = [2, 2.5, { true_heading: undefined, track: 90 }]
+    expect(tracks([...times(2, [2, 2.5]), dropout, dropout, [2, 2.5]])).toEqual([90, 90, 90, 90, 90, 90])
+  })
+
+  it('is forwards after a gap of 20 s', () => {
+    expect(tracks([[20, -3]])).toEqual([90, 90])
+  })
+
+  it.each([
+    [10, 270],
+    [11, 90],
+  ])('at %d kt behind the nose is %d degrees', (speedKts, track) => {
+    expect(tracks([[2, -speedKts]])).toEqual([90, track])
+  })
+})
+
 describe('name', () => {
   const names = (records: AdsbRecord[], now = NOW) => run(records, now).map((item) => item.callsign)
 
@@ -326,16 +461,16 @@ describe('name', () => {
 })
 
 describe('memory', () => {
-  it('forgets an aircraft not sent for 5 minutes', () => {
+  it('forgets an aircraft not sent for 6 minutes, a minute after its hold', () => {
     run([airborne({ r: 'N1' })])
-    run([], NOW + 299)
+    run([], NOW + 359)
     expect(context.memory.has('a1b2c3')).toBe(true)
-    run([], NOW + 300)
+    run([], NOW + 360)
     expect(context.memory.has('a1b2c3')).toBe(false)
   })
 
   it('gives a forgotten aircraft a new name', () => {
     run([airborne({ r: 'N1' })])
-    expect(one(airborne({ flight: 'UAL1' }), NOW + 300).callsign).toBe('UAL1')
+    expect(one(airborne({ flight: 'UAL1' }), NOW + 360).callsign).toBe('UAL1')
   })
 })

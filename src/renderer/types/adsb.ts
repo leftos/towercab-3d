@@ -2,6 +2,8 @@
  * ADS-B feed types: the records a readsb-style answer lists, and what the adapter needs beside them.
  */
 
+import type { AircraftObservation } from '@/types/aircraft-timeline'
+
 /** One aircraft as the feed sends it. The data is untrusted: every field is checked before use. */
 export interface AdsbRecord {
   hex?: string
@@ -28,18 +30,36 @@ export interface AdsbRecord {
   roll?: number
 }
 
-/** What the adapter keeps about an aircraft it has sent */
-export interface AdsbAircraftMemory {
-  /** The callsign it was first sent with */
-  name: string
+/** A place an aircraft was at */
+export interface AdsbPlace {
   latitude: number
   longitude: number
-  /** Observed time of the last position sent (ms) */
+  /** When it was there (ms) */
   observedAt: number
+}
+
+/** A speed as it is sent */
+export type AdsbSpeed = Pick<AircraftObservation, 'groundspeed' | 'groundspeedIsSeed'>
+
+/** Which way an aircraft goes on the ground, told by its steps from a place kept until it is far enough away */
+export interface AdsbDirection {
+  isBackwards: boolean
+  /** The heading that was told by, or null when none was known */
+  nose: number | null
+  reference: AdsbPlace
+}
+
+/** What the adapter keeps about an aircraft it has sent */
+export interface AdsbAircraftMemory extends AdsbPlace {
+  /** The callsign it was first sent with */
+  name: string
   /** The answer's time when it was last sent (s) */
   sentAtSeconds: number
   /** The last heading taken from the feed, or null when it has given none */
   heading: number | null
+  /** The last speed sent */
+  speed: AdsbSpeed
+  direction: AdsbDirection
 }
 
 /** What the adapter knows beside the records */

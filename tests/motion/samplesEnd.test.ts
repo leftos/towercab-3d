@@ -5,7 +5,7 @@
  * 2 kt is held at its last sample. A takeoff roll, an airborne aircraft and every other source extrapolate straight on.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { FEET_TO_METERS } from '@/constants'
+import { FEET_TO_METERS, SAMPLES_END_GRACE_MS, SAMPLES_END_RAMP_MS } from '@/constants'
 import { SOURCE_DISPLAY_DELAYS } from '@/constants/aircraft-timeline'
 import type { AircraftDataSource, AircraftObservation, TimelineInterpolationResult } from '@/types/aircraft-timeline'
 import { haversineDistanceFt } from '@/utils/aircraft/geoMath'
@@ -161,8 +161,10 @@ describe('the speed an aircraft carries past its last sample', () => {
 
 describe('travel past the last sample', () => {
   const metres = (speedKts: number, elapsedS: number) =>
-    knotsToMps(speedKts) * (travelPastSamplesEnd(speedKts, elapsedS * 1000).travelMs / 1000)
-  const speed = (speedKts: number, elapsedS: number) => travelPastSamplesEnd(speedKts, elapsedS * 1000).drawnSpeedKts
+    knotsToMps(speedKts) *
+    (travelPastSamplesEnd(speedKts, elapsedS * 1000, SAMPLES_END_GRACE_MS, SAMPLES_END_RAMP_MS).travelMs / 1000)
+  const speed = (speedKts: number, elapsedS: number) =>
+    travelPastSamplesEnd(speedKts, elapsedS * 1000, SAMPLES_END_GRACE_MS, SAMPLES_END_RAMP_MS).drawnSpeedKts
 
   it.each([
     [0, 0, 15],
@@ -182,8 +184,14 @@ describe('travel past the last sample', () => {
   })
 
   it('is none under 2 kt, and at 2 kt covers 2.5 s of travel', () => {
-    expect(travelPastSamplesEnd(1.99, 500)).toEqual({ travelMs: 0, drawnSpeedKts: 0 })
-    expect(travelPastSamplesEnd(2, 10_000)).toEqual({ travelMs: 2500, drawnSpeedKts: 0 })
+    expect(travelPastSamplesEnd(1.99, 500, SAMPLES_END_GRACE_MS, SAMPLES_END_RAMP_MS)).toEqual({
+      travelMs: 0,
+      drawnSpeedKts: 0,
+    })
+    expect(travelPastSamplesEnd(2, 10_000, SAMPLES_END_GRACE_MS, SAMPLES_END_RAMP_MS)).toEqual({
+      travelMs: 2500,
+      drawnSpeedKts: 0,
+    })
   })
 })
 

@@ -5,20 +5,23 @@
 import {
   MAX_EXTRAPOLATION_TIME,
   REPEAT_DELIVERY_MAX_MS,
+  SAMPLES_END_GRACE_MS,
   SAMPLES_END_MAX_GAIN_KTS,
   SAMPLES_END_MAX_SPEED_KTS,
   SAMPLES_END_MIN_STEP_LEAD_KTS,
+  SAMPLES_END_RAMP_MS,
   SPEED_GAP_MS,
   STOPPED_SPEED_KTS,
   VNAS_STOP_WINDOW_MS,
 } from '@/constants'
 import { newestVnasSampleIn } from '@/stores/observationSearch'
+import { adsbSlowDown } from '@/stores/timeline/adsbStillness'
 import { stepMeters, stepSpeedKts } from '@/stores/timeline/motionMath'
 import { isAtRestingHeight, isStoppedVnasSample, vnasSampleOneStepBefore } from '@/stores/timeline/vnasStillness'
 import type { AircraftObservation } from '@/types/aircraft-timeline'
 import type { SilenceAround } from '@/utils/aircraft/hoverContact'
 import { restingHeightFor } from '@/utils/aircraft/restingHeight'
-import { type EndSpeeds, speedAtSamplesEnd, travelPastSamplesEnd } from '@/utils/aircraft/samplesEnd'
+import { type EndSpeeds, type SlowDown, speedAtSamplesEnd, travelPastSamplesEnd } from '@/utils/aircraft/samplesEnd'
 import { knotsToMps } from '@/utils/coordinates'
 
 /** How an aircraft is drawn past the sample it is extrapolated from. */
@@ -124,15 +127,28 @@ export function silenceAround(
  */
 function isBeyondRollOut(previous: AircraftObservation, sample: AircraftObservation, taxiKts: number | null): boolean {
   const elapsedMs = sample.observedAt - previous.observedAt
-  const rollOutMeters =
-    taxiKts === null ? 0 : (knotsToMps(taxiKts) * travelPastSamplesEnd(taxiKts, elapsedMs).travelMs) / 1000
+  const travelMs =
+    taxiKts === null ? 0 : travelPastSamplesEnd(taxiKts, elapsedMs, SAMPLES_END_GRACE_MS, SAMPLES_END_RAMP_MS).travelMs
+  const rollOutMeters = (knotsToMps(taxiKts ?? 0) * travelMs) / 1000
   return stepMeters(previous, sample) >= rollOutMeters + (knotsToMps(STOPPED_SPEED_KTS) * elapsedMs) / 1000
+}
+
+/** How an aircraft slows down past `before` by its source's rule, or null when it moves on at its stored speed. */
+function slowDownPast(
+  observations: AircraftObservation[],
+  before: AircraftObservation,
+  rest: number | null,
+  aircraftType: string | null,
+): SlowDown | null {
+  if (before.source === 'adsb') return adsbSlowDown(observations, before, aircraftType)
+  const speedKts = taxiSpeedAtSamplesEnd(observations, before, rest, aircraftType)
+  return speedKts === null ? null : { speedKts, graceMs: SAMPLES_END_GRACE_MS, rampMs: SAMPLES_END_RAMP_MS }
 }
 
 /**
  * How an aircraft is drawn `elapsedMs` of display time past `before`, the sample it is extrapolated from. A taxiing vNAS
- * aircraft (`taxiSpeedAtSamplesEnd`) slows and stands (`travelPastSamplesEnd`); any other moves on at its stored speed
- * for up to MAX_EXTRAPOLATION_TIME.
+ * aircraft (`taxiSpeedAtSamplesEnd`) and an ADS-B one that taxis or rolls out (`adsbSlowDown`) slow and stand
+ * (`travelPastSamplesEnd`); any other moves on at its stored speed for up to MAX_EXTRAPOLATION_TIME.
  */
 export function motionPastSample(
   observations: AircraftObservation[],
@@ -141,13 +157,14 @@ export function motionPastSample(
   aircraftType: string | null,
   elapsedMs: number,
 ): ForwardMotion {
-  const taxiKts = taxiSpeedAtSamplesEnd(observations, before, rest, aircraftType)
-  if (taxiKts === null) {
+  const slowDown = slowDownPast(observations, before, rest, aircraftType)
+  if (slowDown === null) {
     const travelMs = Math.min(elapsedMs, MAX_EXTRAPOLATION_TIME)
     return { speedKts: before.groundspeed, travelMs, drawnSpeedKts: before.groundspeed, stands: false, waits: false }
   }
-  const travel = travelPastSamplesEnd(taxiKts, elapsedMs)
-  return { speedKts: taxiKts, ...travel, stands: travel.drawnSpeedKts === 0, waits: false }
+  const { speedKts, graceMs, rampMs } = slowDown
+  const travel = travelPastSamplesEnd(speedKts, elapsedMs, graceMs, rampMs)
+  return { speedKts, ...travel, stands: travel.drawnSpeedKts === 0, waits: false }
 }
 
 /** The speed, track and vertical rate an extrapolated aircraft reports: none of them once it stands. */

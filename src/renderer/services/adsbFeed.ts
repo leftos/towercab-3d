@@ -11,14 +11,21 @@ import {
   ADSB_MAX_POSITION_AGE_S,
   ADSB_MEMORY_S,
   ADSB_MOVING_KTS,
+  ADSB_PUSHBACK_MAX_KTS,
+  ADSB_PUSHBACK_MIN_STEP_M,
+  ADSB_PUSHBACK_REFERENCE_MAX_AGE_MS,
   ADSB_REPEAT_AFTER_MS,
+  ADSB_SPEED_MAX_INTERVAL_MS,
+  ADSB_SPEED_MIN_INTERVAL_MS,
   ADSB_STANDARD_PRESSURE_HPA,
 } from '@/constants/adsb'
 import { SOURCE_DISPLAY_DELAYS } from '@/constants/aircraft-timeline'
 import { FEET_TO_METERS } from '@/constants/realtraffic'
 import { geoidService } from '@/services/GeoidService'
-import type { AdsbAircraftMemory, AdsbFeedContext, AdsbRecord } from '@/types/adsb'
+import type { AdsbAircraftMemory, AdsbDirection, AdsbFeedContext, AdsbPlace, AdsbRecord, AdsbSpeed } from '@/types/adsb'
 import type { AircraftMetadata, AircraftObservation } from '@/types/aircraft-timeline'
+import { calculateBearing, haversineDistanceFt, headingDifference } from '@/utils/aircraft/geoMath'
+import { mpsToKnots } from '@/utils/coordinates'
 
 /** One item of the batch `addObservationBatch` takes */
 export interface AdsbObservationItem {
@@ -92,6 +99,26 @@ function airborneAltitude(record: AdsbRecord, fix: Fix, context: AdsbFeedContext
   return geoidService.mslToEllipsoidal(fix.latitude, fix.longitude, (pressure + correction) * FEET_TO_METERS)
 }
 
+/** How far (m) it is from one place to another */
+function stepMeters(from: AdsbPlace, to: AdsbPlace): number {
+  return haversineDistanceFt(from.latitude, from.longitude, to.latitude, to.longitude) * FEET_TO_METERS
+}
+
+/**
+ * The speed (kt): the record's, else the one from the last position sent to this one. Too soon after that position it is
+ * the last speed sent. One measured over ADSB_SPEED_MAX_INTERVAL_MS, or 0 with no position sent before, is marked as a
+ * seed, so that the aircraft is not taken as stopped.
+ */
+function speedOf(record: AdsbRecord, fix: Fix, sent: AdsbAircraftMemory | undefined): AdsbSpeed {
+  const reported = finite(record.gs)
+  if (reported !== null) return { groundspeed: reported }
+  if (!sent) return { groundspeed: 0, groundspeedIsSeed: true }
+  const intervalMs = fix.observedAt - sent.observedAt
+  if (intervalMs < ADSB_SPEED_MIN_INTERVAL_MS) return sent.speed
+  const groundspeed = mpsToKnots(stepMeters(sent, fix) / (intervalMs / 1000))
+  return intervalMs > ADSB_SPEED_MAX_INTERVAL_MS ? { groundspeed, groundspeedIsSeed: true } : { groundspeed }
+}
+
 /** The heading to draw, and what to remember of it */
 interface Heading {
   heading: number
@@ -104,25 +131,93 @@ interface Heading {
  * On the move the track leads, and the remembered heading stands in for a missing one. At a standstill any remembered
  * heading holds and is sent as true, so that a scattering position turns nothing.
  */
-function headingOf(record: AdsbRecord, sent: AdsbAircraftMemory | undefined): Heading {
+function headingOf(record: AdsbRecord, sent: AdsbAircraftMemory | undefined, speedKts: number): Heading {
   const trueHeading = finite(record.true_heading)
   if (trueHeading !== null) return { heading: trueHeading, headingIsTrue: true, known: trueHeading }
   const remembered = sent?.heading ?? null
-  const standing = record.alt_baro === 'ground' && (finite(record.gs) ?? 0) < ADSB_MOVING_KTS
+  const standing = record.alt_baro === 'ground' && speedKts < ADSB_MOVING_KTS
   if (standing && remembered !== null) return { heading: remembered, headingIsTrue: true, known: remembered }
   const known = finite(record.track) ?? remembered
   return { heading: known ?? 0, headingIsTrue: false, known }
 }
 
-/** Direction of travel, vertical rate and roll, which the ground and the air read differently */
-function motionOf(record: AdsbRecord): Pick<AircraftObservation, 'groundTrack' | 'verticalRate' | 'roll'> {
-  const track = finite(record.track)
+/** The heading of an aircraft on the ground, and whether it is the record's true heading or only stands in for it */
+interface Nose {
+  heading: number
+  isTrue: boolean
+}
+
+/** Whether two directions lie over 90 degrees apart */
+function pointsAway(from: number, to: number): boolean {
+  return Math.abs(headingDifference(from, to)) > 90
+}
+
+/**
+ * The heading a step is judged by: the nose now known, or the remembered one when a track that only stands in for the true
+ * heading points away from it, as it does in a pushback.
+ */
+function judgingHeading(nose: Nose, remembered: number | null): number {
+  if (nose.isTrue || remembered === null) return nose.heading
+  return pointsAway(remembered, nose.heading) ? remembered : nose.heading
+}
+
+/**
+ * Whether an aircraft goes backwards, as in a pushback, by which heading, and the place its next step is measured from.
+ * That place stays until the aircraft is ADSB_PUSHBACK_MIN_STEP_M away, and what was told there is kept until then, so that
+ * a slow pushback is seen too. `nose` is null in the air or while no heading is known.
+ */
+function directionOf(
+  fix: Fix,
+  sent: AdsbAircraftMemory | undefined,
+  nose: Nose | null,
+  speedKts: number,
+): AdsbDirection {
+  const { latitude, longitude, observedAt } = fix
+  const place = { latitude, longitude, observedAt }
+  const forwards = { isBackwards: false, nose: nose?.heading ?? null, reference: place }
+  if (!sent || nose === null || speedKts > ADSB_PUSHBACK_MAX_KTS) return forwards
+  const { reference } = sent.direction
+  if (observedAt - reference.observedAt > ADSB_PUSHBACK_REFERENCE_MAX_AGE_MS) return forwards
+  if (stepMeters(reference, fix) < ADSB_PUSHBACK_MIN_STEP_M) return sent.direction
+  const judgedBy = judgingHeading(nose, sent.direction.nose)
+  const bearing = calculateBearing(reference.latitude, reference.longitude, latitude, longitude)
+  return { isBackwards: pointsAway(judgedBy, bearing), nose: judgedBy, reference: place }
+}
+
+/**
+ * The heading an aircraft goes backwards from, or null when it goes forwards. Null also when the heading now known points
+ * away from the one that was told by: it is a track, which already gives the way the aircraft goes.
+ */
+function backwardsHeading({ isBackwards, nose: judgedBy }: AdsbDirection, heading: number | null): number | null {
+  if (!isBackwards || heading === null || judgedBy === null) return null
+  return pointsAway(judgedBy, heading) ? null : heading
+}
+
+/**
+ * Direction of travel on the ground: none at a standstill, else the way the nose points, or the opposite when the aircraft
+ * goes backwards.
+ */
+function groundTrackOf(record: AdsbRecord, speedKts: number, backwardsFrom: number | null): number | null {
+  if (speedKts < ADSB_MOVING_KTS) return null
+  if (backwardsFrom !== null) return (backwardsFrom + 180) % 360
+  return finite(record.true_heading) ?? finite(record.track)
+}
+
+/**
+ * Direction of travel, vertical rate and roll, which the ground and the air read differently. `backwardsFrom` is the
+ * heading of an aircraft that goes backwards, else null.
+ */
+function motionOf(
+  record: AdsbRecord,
+  speedKts: number,
+  backwardsFrom: number | null,
+): Pick<AircraftObservation, 'groundTrack' | 'verticalRate' | 'roll'> {
   if (record.alt_baro !== 'ground') {
+    const track = finite(record.track)
     const verticalRate = finite(record.baro_rate) ?? finite(record.geom_rate)
     return { groundTrack: track, verticalRate, roll: finite(record.roll) }
   }
-  const moving = (finite(record.gs) ?? 0) >= ADSB_MOVING_KTS
-  return { groundTrack: moving ? (finite(record.true_heading) ?? track) : null, verticalRate: null, roll: null }
+  return { groundTrack: groundTrackOf(record, speedKts, backwardsFrom), verticalRate: null, roll: null }
 }
 
 /** The callsign of an aircraft not yet remembered: one no other remembered aircraft holds */
@@ -166,7 +261,11 @@ function observe(record: AdsbRecord, nowSeconds: number, context: AdsbFeedContex
   const fix = placedFix(record, nowSeconds, context)
   if (!fix) return null
   const sent = context.memory.get(fix.hex)
-  const { heading, headingIsTrue, known } = headingOf(record, sent)
+  const speed = speedOf(record, fix, sent)
+  const { heading, headingIsTrue, known } = headingOf(record, sent, speed.groundspeed)
+  const onGround = record.alt_baro === 'ground'
+  const nose = onGround && known !== null ? { heading: known, isTrue: finite(record.true_heading) !== null } : null
+  const direction = directionOf(fix, sent, nose, speed.groundspeed)
   const callsign = sent?.name ?? newName(record, fix.hex, context.memory)
   const { latitude, longitude, observedAt } = fix
   context.memory.set(fix.hex, {
@@ -176,16 +275,18 @@ function observe(record: AdsbRecord, nowSeconds: number, context: AdsbFeedContex
     observedAt,
     sentAtSeconds: nowSeconds,
     heading: known,
+    speed,
+    direction,
   })
   const observation: AircraftObservation = {
     latitude,
     longitude,
     altitude: fix.altitude,
     heading,
-    groundspeed: finite(record.gs) ?? 0,
-    ...motionOf(record),
+    ...speed,
+    ...motionOf(record, speed.groundspeed, backwardsHeading(direction, known)),
     headingIsTrue,
-    onGround: record.alt_baro === 'ground',
+    onGround,
     pitch: null,
     observedAt,
     answeredAt: Math.round(nowSeconds * 1000),
