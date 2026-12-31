@@ -13,10 +13,6 @@ export interface AircraftDimensions {
   length: number // meters
 }
 
-// Reference aircraft for default scaling (B738 - common medium jet)
-const REF_WINGSPAN = 35.78 // B738 wingspan in meters
-const REF_LENGTH = 39.47 // B738 length in meters
-
 class AircraftDimensionsServiceClass {
   private dimensions: Map<string, AircraftDimensions> = new Map()
   private loaded = false
@@ -85,35 +81,6 @@ class AircraftDimensionsServiceClass {
     }
 
     return null
-  }
-
-  /**
-   * Get scale factors for an aircraft type relative to reference aircraft (B738)
-   * @param aircraftType ICAO aircraft type code
-   * @returns Scale factors for X (wingspan) and Z (length), or 1.0 for unknown types
-   */
-  getScaleFactors(aircraftType: string | null | undefined): { scaleX: number; scaleZ: number } {
-    const dims = this.getDimensions(aircraftType)
-
-    if (!dims) {
-      return { scaleX: 1.0, scaleZ: 1.0 }
-    }
-
-    return {
-      scaleX: dims.wingspan / REF_WINGSPAN,
-      scaleZ: dims.length / REF_LENGTH,
-    }
-  }
-
-  /**
-   * Get a uniform scale factor (average of wingspan and length ratios)
-   * Useful for models that should scale uniformly
-   * @param aircraftType ICAO aircraft type code
-   * @returns Uniform scale factor, or 1.0 for unknown types
-   */
-  getUniformScale(aircraftType: string | null | undefined): number {
-    const { scaleX, scaleZ } = this.getScaleFactors(aircraftType)
-    return (scaleX + scaleZ) / 2
   }
 
   /**

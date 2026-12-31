@@ -336,9 +336,6 @@ interface GlobalSettingsState extends GlobalSettings {
   /** Set the GPU rendering backend (desktop app, applied on next restart) */
   setRenderingBackend: (backend: RenderingBackend) => Promise<void>
 
-  /** Update FSLTL configuration (deprecated, use updateMsfsModels) */
-  updateFsltl: (updates: Partial<GlobalSettings['fsltl']>) => Promise<void>
-
   /** Update MSFS model configuration (on-the-fly conversion) */
   updateMsfsModels: (updates: Partial<MSFSModelSettings>) => Promise<void>
 
@@ -767,20 +764,6 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
 
   setRenderingBackend: async (backend: RenderingBackend) => {
     set({ renderingBackend: backend })
-    await saveSettings(get().getSettings())
-  },
-
-  updateFsltl: async (updates: Partial<GlobalSettings['fsltl']>) => {
-    const state = get()
-    const newFsltl = {
-      ...state.fsltl,
-      ...updates,
-      // Validate texture scale
-      textureScale: (updates.textureScale && ['full', '2k', '1k', '512'].includes(updates.textureScale)
-        ? updates.textureScale
-        : state.fsltl.textureScale) as FSLTLTextureScale,
-    }
-    set({ fsltl: newFsltl })
     await saveSettings(get().getSettings())
   },
 

@@ -17,7 +17,6 @@
  * 3. getCachedModel() - Get converted GLB path (memory or disk cache)
  *
  * @see AircraftModelService - Uses this for FSLTL/AIG model lookup
- * @see FSLTLService - Legacy service (being replaced)
  */
 
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'

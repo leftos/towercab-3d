@@ -742,22 +742,6 @@ export function useAircraftModels(
     }
   }, [viewer]) // Only depends on viewer, not updateAircraftModels
 
-  // Listen for FSLTL model updates to clear URL cache
-  // This forces models to re-fetch from AircraftModelService which will pick up new FSLTL models
-  useEffect(() => {
-    const handleFsltlUpdate = () => {
-      // Clear all URL mappings to force model refresh on next frame
-      for (const [idx] of modelPoolUrls.current.entries()) {
-        modelPoolUrls.current.set(idx, '')
-      }
-    }
-
-    window.addEventListener('fsltl-models-updated', handleFsltlUpdate)
-    return () => {
-      window.removeEventListener('fsltl-models-updated', handleFsltlUpdate)
-    }
-  }, [modelPoolUrls])
-
   // Listen for MSFS settings changes (enable/disable FSLTL/AIG, priority changes, etc.)
   // This clears the model pool URLs so aircraft re-fetch models with new settings
   useEffect(() => {

@@ -2,7 +2,7 @@
  * Custom VMR Service
  *
  * Manages VMR (Visual Model Rules) files placed in the mods folder for custom
- * model matching rules. Works alongside ModService and FSLTLService.
+ * model matching rules. Works alongside ModService.
  *
  * VMR files allow users to define:
  * - Base liveries for aircraft types (TypeCode + ModelName)

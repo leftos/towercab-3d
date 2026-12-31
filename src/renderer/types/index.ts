@@ -262,37 +262,6 @@ export {
 } from './realtraffic'
 
 // ============================================================================
-// FSLTL (FS Live Traffic Liveries) TYPES
-// ============================================================================
-
-export type {
-  FSLTLAircraftInfo,
-  FSLTLAirlineInfo,
-  // Model types
-  FSLTLModel,
-  // Registry
-  FSLTLRegistry,
-  FSLTLRegistryJSON,
-  FSLTLTypeInfo,
-  // Texture scaling
-  TextureScale,
-  // VMR parsing
-  VMRRule,
-} from './fsltl'
-
-export {
-  createEmptyRegistry,
-  // Default values
-  DEFAULT_FSLTL_SETTINGS,
-  parseModelName,
-  registryFromJSON,
-  // Registry utilities
-  registryToJSON,
-  // Texture scale mapping
-  TEXTURE_SCALE_PIXELS,
-} from './fsltl'
-
-// ============================================================================
 // MODDING TYPES
 // ============================================================================
 
@@ -515,10 +484,6 @@ export type {
  * 8. **Babylon.js types** → `babylon.ts`
  *    - Babylon rendering, weather visibility culling, ENU transforms
  *    - Used by: useBabylonOverlay, useBabylonScene
- *
- * 9. **FSLTL types** → `fsltl.ts`
- *    - FSLTL model conversion, registry, VMR parsing
- *    - Used by: FSLTLService, AircraftModelService, FSLTLImportPanel
  *
  * Always add comprehensive JSDoc comments with:
  * - Purpose and description

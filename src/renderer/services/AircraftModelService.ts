@@ -424,41 +424,6 @@ export interface ModelInfo {
   msfsConversionPending?: boolean
 }
 
-/**
- * Airline livery information for future texture/color support
- * When we have proper liveries, this will include texture URLs
- */
-export interface AirlineLivery {
-  airlineCode: string // ICAO airline code (e.g., "UAL", "SWA", "DAL")
-  primaryColor: { r: number; g: number; b: number } // RGB 0-1
-  secondaryColor?: { r: number; g: number; b: number }
-  name?: string // Airline name for display
-}
-
-// Placeholder airline colors - will be expanded with proper liveries
-// These are approximate brand colors for major airlines
-const AIRLINE_COLORS: Record<string, AirlineLivery> = {
-  UAL: { airlineCode: 'UAL', primaryColor: { r: 0.0, g: 0.2, b: 0.5 }, name: 'United Airlines' },
-  DAL: { airlineCode: 'DAL', primaryColor: { r: 0.0, g: 0.15, b: 0.4 }, name: 'Delta Air Lines' },
-  AAL: { airlineCode: 'AAL', primaryColor: { r: 0.7, g: 0.7, b: 0.75 }, name: 'American Airlines' },
-  SWA: { airlineCode: 'SWA', primaryColor: { r: 0.9, g: 0.5, b: 0.1 }, name: 'Southwest Airlines' },
-  JBU: { airlineCode: 'JBU', primaryColor: { r: 0.0, g: 0.3, b: 0.6 }, name: 'JetBlue Airways' },
-  ASA: { airlineCode: 'ASA', primaryColor: { r: 0.0, g: 0.3, b: 0.4 }, name: 'Alaska Airlines' },
-  FDX: { airlineCode: 'FDX', primaryColor: { r: 0.3, g: 0.0, b: 0.5 }, name: 'FedEx Express' },
-  UPS: { airlineCode: 'UPS', primaryColor: { r: 0.4, g: 0.25, b: 0.1 }, name: 'UPS Airlines' },
-  BAW: { airlineCode: 'BAW', primaryColor: { r: 0.0, g: 0.1, b: 0.3 }, name: 'British Airways' },
-  DLH: { airlineCode: 'DLH', primaryColor: { r: 0.0, g: 0.15, b: 0.35 }, name: 'Lufthansa' },
-  AFR: { airlineCode: 'AFR', primaryColor: { r: 0.0, g: 0.2, b: 0.45 }, name: 'Air France' },
-  CPA: { airlineCode: 'CPA', primaryColor: { r: 0.0, g: 0.4, b: 0.35 }, name: 'Cathay Pacific' },
-  SIA: { airlineCode: 'SIA', primaryColor: { r: 0.9, g: 0.75, b: 0.3 }, name: 'Singapore Airlines' },
-  QFA: { airlineCode: 'QFA', primaryColor: { r: 0.8, g: 0.1, b: 0.1 }, name: 'Qantas' },
-  ANA: { airlineCode: 'ANA', primaryColor: { r: 0.0, g: 0.2, b: 0.5 }, name: 'All Nippon Airways' },
-  JAL: { airlineCode: 'JAL', primaryColor: { r: 0.8, g: 0.1, b: 0.2 }, name: 'Japan Airlines' },
-  EIN: { airlineCode: 'EIN', primaryColor: { r: 0.0, g: 0.5, b: 0.3 }, name: 'Aer Lingus' },
-  RYR: { airlineCode: 'RYR', primaryColor: { r: 0.0, g: 0.2, b: 0.5 }, name: 'Ryanair' },
-  EZY: { airlineCode: 'EZY', primaryColor: { r: 1.0, g: 0.5, b: 0.0 }, name: 'easyJet' },
-}
-
 class AircraftModelServiceClass {
   /**
    * Cache of ModelInfo results by cache key: `{type}_{airline}`, `{type}@{CALLSIGN}` for an
@@ -1015,21 +980,6 @@ class AircraftModelServiceClass {
   }
 
   /**
-   * Check if a specific model exists for an aircraft type (exact or mapped)
-   */
-  hasSpecificModel(aircraftType: string | null | undefined): boolean {
-    const info = this.getModelInfo(aircraftType)
-    return info.matchType === 'exact'
-  }
-
-  /**
-   * Get list of all available model types
-   */
-  getAvailableModels(): string[] {
-    return [...AVAILABLE_MODELS]
-  }
-
-  /**
    * Extract airline ICAO code from callsign
    * Airline callsigns typically have 3-letter code followed by flight number
    * e.g., "UAL730" -> "UAL", "SWA3803" -> "SWA"
@@ -1074,34 +1024,6 @@ class AircraftModelServiceClass {
     // If it's not an airline callsign (3 letters + digits), treat as GA
     // This catches other registration formats
     return this.extractAirlineCode(callsign) === null
-  }
-
-  /**
-   * Get airline livery information for a callsign
-   * Returns undefined if airline not recognized or GA flight
-   *
-   * TODO: This currently returns placeholder colors. When proper liveries
-   * are implemented, this will return texture URLs and more detailed info.
-   */
-  getAirlineLivery(callsign: string | null | undefined): AirlineLivery | undefined {
-    const airlineCode = this.extractAirlineCode(callsign)
-    if (!airlineCode) return undefined
-
-    return AIRLINE_COLORS[airlineCode]
-  }
-
-  /**
-   * Check if an airline has livery information available
-   */
-  hasAirlineLivery(callsign: string | null | undefined): boolean {
-    return this.getAirlineLivery(callsign) !== undefined
-  }
-
-  /**
-   * Get all registered airline codes
-   */
-  getRegisteredAirlines(): string[] {
-    return Object.keys(AIRLINE_COLORS)
   }
 
   /**

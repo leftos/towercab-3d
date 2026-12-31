@@ -170,9 +170,10 @@ measureStore
 
 ```
 indexingStore
-├─ fsltlProgress: number (0-100)
-├─ aigProgress: number (0-100)
+├─ isIndexing: boolean
+├─ progress: number (0-100)
 ├─ status: string
+├─ source: the source being read (FSLTL or AIG), or null
 └─ Used by:
      └─ InitializationOverlay (show MSFS indexing progress)
 ```

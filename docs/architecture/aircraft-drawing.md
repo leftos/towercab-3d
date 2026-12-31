@@ -199,7 +199,7 @@ useLabelFollowClick(viewer, areClicksTaken)
 - `services/AircraftModelService.ts`: model lookup and matching
 - `services/MSFSModelConversionService.ts`: FSLTL/AIG model conversion
 - `services/AircraftDimensionsService.ts`: aircraft size data for scaling
-- `types/fsltl.ts`: MSFS model types, MSFSModelSettings
+- `types/settings.ts`: MSFSModelSettings and the model sources
 - `constants/rendering.ts`: model pool, shadows, colors
 
 ## Tests
