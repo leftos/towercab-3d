@@ -9,7 +9,7 @@ import {
   POSITION_CHANGE_THRESHOLD,
   WEATHER_REFRESH_INTERVAL,
 } from '../constants'
-import { type MetarData, metarService } from '../services/MetarService'
+import { type MetarData, type MetarPosition, metarService } from '../services/MetarService'
 import type { CloudLayer, DistancedMetar, InterpolatedWeather, PrecipitationState, WindState } from '../types'
 import { interpolateWeather } from '../utils/weatherInterpolation'
 
@@ -51,11 +51,12 @@ interface WeatherState {
   isDebugOverriding: boolean
 
   // Actions
-  fetchWeather: (icao: string) => Promise<void>
+  /** With the airport's position, the reports of the stations around it are fetched along with its own */
+  fetchWeather: (icao: string, position?: MetarPosition) => Promise<void>
   fetchNearestWeather: (lat: number, lon: number) => Promise<void>
   fetchInterpolatedWeather: (lat: number, lon: number) => Promise<void>
   updateCameraPosition: (lat: number, lon: number) => void
-  startAutoRefresh: (icao: string) => void
+  startAutoRefresh: (icao: string, position?: MetarPosition) => void
   startNearestAutoRefresh: () => void
   startInterpolatedAutoRefresh: () => void
   stopAutoRefresh: () => void
@@ -243,6 +244,9 @@ function interpolatedAnswerUpdate(state: WeatherState, answer: InterpolatedAnswe
 
 export const useWeatherStore = create<WeatherState>((set, get) => {
   let latestRequest = 0
+  /** The newest request made when the refresh was last stopped; one that fails later is not asked again */
+  let stoppedRequest = 0
+  let retryTimer: ReturnType<typeof setTimeout> | null = null
   let heldFor: WeatherOwner = null
   const groundHistory = createGroundHistory((groundState) => set({ groundState }))
 
@@ -258,6 +262,51 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
     heldFor = null
     groundHistory.release(airport)
     set({ ...droppedWeather(get().isDebugOverriding), isLoading: false, error })
+  }
+
+  function endRetry(): void {
+    if (retryTimer) clearTimeout(retryTimer)
+    retryTimer = null
+  }
+
+  /** Makes every request in flight void, and the retry that waits for one */
+  function nextRequest(): number {
+    endRetry()
+    return ++latestRequest
+  }
+
+  /** While a rate limit holds requests off, sets the one retry for the moment it ends */
+  function retryAfterHold(ask: () => void): void {
+    endRetry()
+    const wait = metarService.heldOffUntil - Date.now()
+    if (wait <= 0) return
+    retryTimer = setTimeout(() => {
+      retryTimer = null
+      ask()
+    }, wait)
+  }
+
+  /** Asks for the weather of the camera's place in the mode now on; `asked` is used while no camera place is known */
+  function askForPlace(asked: { lat: number; lon: number } | null): void {
+    const { cameraPosition, useInterpolation, useNearestMetar, fetchInterpolatedWeather, fetchNearestWeather } = get()
+    const place = cameraPosition ?? asked
+    if (!place) return
+    if (useInterpolation) {
+      // The attempt that was held off must not keep this one waiting for a refresh interval
+      set({ lastInterpolationTime: 0 })
+      void fetchInterpolatedWeather(place.lat, place.lon)
+    } else if (useNearestMetar) {
+      void fetchNearestWeather(place.lat, place.lon)
+    }
+  }
+
+  /** After a request that gave no weather: `ask` runs once a rate limit's hold is over, if its refresh still runs */
+  function retryFailed(request: number, ask: () => void): void {
+    if (request > stoppedRequest) {
+      retryAfterHold(ask)
+    } else if (get().refreshIntervalId) {
+      retryAfterHold(() => askForPlace(null))
+    }
   }
 
   function isHeldForAirport(icao: string): boolean {
@@ -302,13 +351,14 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
     refreshIntervalId: null,
     isDebugOverriding: false,
 
-    fetchWeather: async (icao: string) => {
-      const request = ++latestRequest
+    fetchWeather: async (icao: string, position?: MetarPosition) => {
+      const request = nextRequest()
+      const askAgain = () => void get().fetchWeather(icao, position)
       set({ isLoading: true, error: null, useNearestMetar: false })
       groundHistory.ask(icao)
 
       try {
-        const metar = await metarService.fetchMetar(icao)
+        const metar = await metarService.fetchMetar(icao, position)
         if (request !== latestRequest) return
 
         if (metar) {
@@ -342,15 +392,18 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
           }
         } else {
           failRequest(isHeldForAirport(icao), icao, 'No METAR data available')
+          retryFailed(request, askAgain)
         }
       } catch (error) {
         if (request !== latestRequest) return
         failRequest(isHeldForAirport(icao), icao, error instanceof Error ? error.message : 'Failed to fetch weather')
+        retryFailed(request, askAgain)
       }
     },
 
     fetchNearestWeather: async (lat: number, lon: number) => {
-      const request = ++latestRequest
+      const request = nextRequest()
+      const askAgain = () => askForPlace({ lat, lon })
       set({ isLoading: true, error: null, useNearestMetar: true })
 
       try {
@@ -389,11 +442,13 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
           }
         } else {
           failRequest(isHeldNear(lat, lon), null, 'No nearby METAR stations')
+          retryFailed(request, askAgain)
         }
       } catch (error) {
         if (request !== latestRequest) return
         const message = error instanceof Error ? error.message : 'Failed to fetch nearest weather'
         failRequest(isHeldNear(lat, lon), null, message)
+        retryFailed(request, askAgain)
       }
     },
 
@@ -402,7 +457,8 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
       if (shouldSkipInterpolationFetch(get(), lat, lon, now)) return
 
       const attemptPosition = { lat, lon }
-      const request = ++latestRequest
+      const request = nextRequest()
+      const askAgain = () => askForPlace(attemptPosition)
       set({
         isLoading: true,
         error: null,
@@ -435,6 +491,7 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
             isLoading: false,
             error: 'No nearby METAR stations for interpolation',
           })
+          retryFailed(request, askAgain)
         }
       } catch (error) {
         if (request !== latestRequest) {
@@ -445,6 +502,7 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
           isLoading: false,
           error: error instanceof Error ? error.message : 'Failed to fetch interpolated weather',
         })
+        retryFailed(request, askAgain)
       }
     },
 
@@ -487,7 +545,7 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
       }
     },
 
-    startAutoRefresh: (icao: string) => {
+    startAutoRefresh: (icao: string, position?: MetarPosition) => {
       const state = get()
 
       // Clear any existing interval
@@ -497,7 +555,7 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
 
       // Start new refresh interval
       const intervalId = setInterval(() => {
-        get().fetchWeather(icao)
+        get().fetchWeather(icao, position)
       }, WEATHER_REFRESH_INTERVAL)
 
       set({ refreshIntervalId: intervalId, useNearestMetar: false })
@@ -520,6 +578,7 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
       }, WEATHER_REFRESH_INTERVAL)
 
       set({ refreshIntervalId: intervalId, useNearestMetar: true })
+      retryAfterHold(() => askForPlace(null))
     },
 
     startInterpolatedAutoRefresh: () => {
@@ -541,9 +600,12 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
       }, WEATHER_REFRESH_INTERVAL)
 
       set({ refreshIntervalId: intervalId, useInterpolation: true, useNearestMetar: false })
+      retryAfterHold(() => askForPlace(null))
     },
 
     stopAutoRefresh: () => {
+      endRetry()
+      stoppedRequest = latestRequest
       const state = get()
       if (state.refreshIntervalId) {
         clearInterval(state.refreshIntervalId)
@@ -552,7 +614,7 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
     },
 
     clearWeather: () => {
-      ++latestRequest
+      nextRequest()
       heldFor = null
       groundHistory.release(null)
       const state = get()

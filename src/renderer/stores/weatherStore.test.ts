@@ -692,3 +692,242 @@ describe('weatherStore weather of another place', () => {
     expect(state().error).toBeNull()
   })
 })
+
+describe('weatherStore METAR box', () => {
+  const KJFK = { icaoId: 'KJFK', lat: 40.6398, lon: -73.7789, visib: 10, rawOb: 'KJFK 121200Z 27010KT 10SM SKC' }
+  const KLGA = { icaoId: 'KLGA', lat: 40.7772, lon: -73.8726, visib: 2, rawOb: 'KLGA 121200Z 27010KT 2SM +TSRA' }
+  const state = () => useWeatherStore.getState()
+
+  /** Answers a box with the stations given and any request by id with nothing */
+  function stubBox(stations: object[]) {
+    const fetched = vi.fn(async (url: string) => new Response(url.includes('bbox') ? JSON.stringify(stations) : ''))
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('fetch', fetched)
+    return fetched
+  }
+
+  beforeEach(() => {
+    state().clearWeather()
+    state().setDebugOverriding(false)
+  })
+
+  afterEach(() => {
+    state().clearWeather()
+    metarService.clearCache()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it("hands the airport's position to the METAR request", async () => {
+    vi.useFakeTimers()
+    const position = { lat: KJFK.lat, lon: KJFK.lon }
+    const spy = vi.spyOn(metarService, 'fetchMetar').mockResolvedValue(makeMetar('KJFK', false))
+
+    await state().fetchWeather('KJFK', position)
+    state().startAutoRefresh('KJFK', position)
+    vi.advanceTimersByTime(WEATHER_REFRESH_INTERVAL)
+
+    expect(spy.mock.calls).toEqual([
+      ['KJFK', position],
+      ['KJFK', position],
+    ])
+  })
+
+  it("never shows a neighbour's report at an airport without its own", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    stubBox([KLGA])
+
+    await state().fetchWeather('KJFK', KJFK)
+
+    expect(state().currentMetar).toBeNull()
+    expect(state().precipitation.hasThunderstorm).toBe(false)
+    expect(state().nearbyMetars).toEqual([])
+    expect(state().error).toBe('No METAR data available')
+  })
+
+  it('writes nothing from a held box once the weather is cleared', async () => {
+    const fetched = stubBox([KJFK, KLGA])
+    await state().fetchWeather('KJFK', KJFK)
+
+    const fromHeldBox = state().fetchWeather('KLGA', KLGA)
+    expect(state().isLoading).toBe(true)
+    state().clearWeather()
+    await fromHeldBox
+
+    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(state().currentMetar).toBeNull()
+  })
+
+  it("keeps the second airport's weather when both were answered by one box", async () => {
+    const fetched = stubBox([KJFK, KLGA])
+
+    await Promise.all([state().fetchWeather('KLGA', KLGA), state().fetchWeather('KJFK', KJFK)])
+
+    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(state().currentMetar?.icaoId).toBe('KJFK')
+    expect(state().precipitation.hasThunderstorm).toBe(false)
+  })
+})
+
+describe('weatherStore after a rate limit', () => {
+  const EGLL = { icaoId: 'EGLL', lat: 51.4775, lon: -0.4614, visib: 10, rawOb: 'EGLL 121200Z 27010KT 9999' }
+  const KLGA = { icaoId: 'KLGA', lat: 40.7772, lon: -73.8726, visib: 2, rawOb: 'KLGA 121200Z 27010KT 2SM' }
+  const START = 1_800_000_000_000
+  const state = () => useWeatherStore.getState()
+  /** Each weather request as its second and the latitude of its box, each history as its second and station */
+  let asked: string[] = []
+  let refusals = 0
+
+  function answer(proxyUrl: string) {
+    const query = new URL(decodeURIComponent(proxyUrl.replace('/api/proxy?url=', ''))).searchParams
+    const [south, , north] = (query.get('bbox') ?? '').split(',').map(Number)
+    const what = query.has('hours') ? `history ${query.get('ids')}` : `box ${((south + north) / 2).toFixed(2)}`
+    asked.push(`${(Date.now() - START) / 1000} ${what}`)
+    if (refusals > 0) {
+      refusals--
+      return { ok: false, status: 429 }
+    }
+    const found = query.has('hours') ? [] : [EGLL, KLGA].filter(({ lat }) => lat > south && lat < north)
+    return { ok: true, status: 200, text: async () => JSON.stringify(found) }
+  }
+
+  const until = (second: number) => vi.advanceTimersByTimeAsync(START + second * 1000 - Date.now())
+
+  /** Has the history of KJFK refused at 0 s, and opens EGLL at 10 s */
+  async function openDuringHold() {
+    refusals = 1
+    await expect(metarService.fetchHistory('KJFK')).rejects.toThrow()
+    await until(10)
+    void state().fetchWeather('EGLL', EGLL)
+    state().startAutoRefresh('EGLL', EGLL)
+    await until(20)
+    asked = []
+  }
+
+  beforeEach(() => {
+    vi.mocked(metarService.fetchHistory).mockRestore()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.useFakeTimers({ now: START })
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('fetch', async (url: string) => answer(url))
+    asked = []
+    refusals = 0
+    state().clearWeather()
+  })
+
+  afterEach(() => {
+    state().clearWeather()
+    metarService.clearCache()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('asks for the airport and its history once the hold is over', async () => {
+    await openDuringHold()
+    expect(state().currentMetar).toBeNull()
+    await until(59.999)
+    expect(asked).toEqual([])
+
+    await until(100)
+
+    expect(asked).toEqual(['60 history EGLL', '60 box 51.48'])
+    expect(state().currentMetar?.icaoId).toBe('EGLL')
+  })
+
+  it('asks only for the airport picked last', async () => {
+    await openDuringHold()
+    void state().fetchWeather('KLGA', KLGA)
+
+    await until(100)
+
+    expect(asked).toEqual(['60 history KLGA', '60 box 40.78'])
+    expect(state().currentMetar?.icaoId).toBe('KLGA')
+  })
+
+  it.each(['clearWeather', 'stopAutoRefresh'] as const)('asks nothing after %s', async (end) => {
+    await openDuringHold()
+    state()[end]()
+
+    await until(200)
+
+    expect(asked).toEqual([])
+  })
+
+  it('asks again after each further refusal', async () => {
+    await openDuringHold()
+    refusals = 2
+
+    await until(150)
+
+    expect(asked).toEqual(['60 history EGLL', '60 box 51.48', '120 history EGLL', '120 box 51.48'])
+    expect(state().currentMetar?.icaoId).toBe('EGLL')
+  })
+
+  it.each([
+    ['without a request of its own', () => {}],
+    ['with one held off', () => void state().fetchNearestWeather(40.5, -73.9)],
+  ])('asks for the nearest station where the camera is, switched to it %s', async (_case, ask) => {
+    await openDuringHold()
+    state().updateCameraPosition(40.5, -73.9)
+    state().stopAutoRefresh()
+    state().startNearestAutoRefresh()
+    ask()
+    await until(40)
+    state().updateCameraPosition(40.54, -73.9)
+
+    await until(100)
+
+    expect(asked).toEqual(['60 box 40.54'])
+    expect(state().currentMetar?.icaoId).toBe('KLGA')
+  })
+
+  it('asks for interpolated weather where the camera is, whatever its throttle', async () => {
+    await openDuringHold()
+    state().setUseInterpolation(true)
+    state().updateCameraPosition(40.5, -73.9)
+    await until(40)
+    state().updateCameraPosition(40.54, -73.9)
+
+    await until(100)
+
+    expect(asked).toEqual(['60 box 40.54'])
+    expect(state().nearbyMetars.map(({ icao }) => icao)).toEqual(['KLGA'])
+  })
+
+  it('asks for interpolated weather when its refresh starts again after a held-off request', async () => {
+    await openDuringHold()
+    state().setUseInterpolation(true)
+    state().updateCameraPosition(40.5, -73.9)
+    await until(30)
+    state().stopAutoRefresh()
+    state().startInterpolatedAutoRefresh()
+
+    await until(100)
+
+    expect(asked).toEqual(['60 box 40.50'])
+  })
+
+  it('does not ask again for an airport whose refresh stopped before the refusal came', async () => {
+    refusals = 2
+    void state().fetchWeather('EGLL', EGLL)
+    state().stopAutoRefresh()
+
+    await until(200)
+
+    expect(asked).toEqual(['0 history EGLL', '0 box 51.48'])
+  })
+
+  it('asks for the nearest station when the refusal of the airport left comes after the switch', async () => {
+    state().updateCameraPosition(40.5, -73.9)
+    refusals = 2
+    void state().fetchWeather('EGLL', EGLL)
+    state().stopAutoRefresh()
+    state().startNearestAutoRefresh()
+
+    await until(100)
+
+    expect(asked.slice(2)).toEqual(['60 box 40.50'])
+  })
+})

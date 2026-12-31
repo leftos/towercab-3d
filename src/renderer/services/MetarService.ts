@@ -1,41 +1,15 @@
 // METAR weather service
-// Handles fetching and parsing METAR data from Aviation Weather API
+// Answers weather by airport, by nearest station and for interpolation, from one cache of station reports
 
-import { invoke } from '@tauri-apps/api/core'
-import { INTERPOLATION_RADIUS_NM, INTERPOLATION_STATION_COUNT } from '@/constants'
-import type { Convective, DistancedMetar, Obscuration, Precipitation, PrecipitationState, WindState } from '@/types'
+import { INTERPOLATION_RADIUS_NM, INTERPOLATION_STATION_COUNT, METAR_FALLBACK_MAX_AGE_MS } from '@/constants'
+import { MetarBoxCache, type StationReport } from '@/services/metarBoxCache'
+import type { Convective, DistancedMetar, Obscuration, Precipitation, WindState } from '@/types'
+import { calculateDistanceNM } from '@/utils/geoMath'
 import type { WeatherReport } from '@/utils/groundSnow'
-import { toCloudLayers, visibilityToFogDensity } from '@/utils/metarDerived'
-import {
-  parseConvectiveClouds,
-  parseObscuration,
-  parsePresentWeather,
-  parseSkyObscured,
-  parseVisibilitySM,
-  parseWind,
-} from '@/utils/metarParser'
-import { isTauri } from '@/utils/tauriApi'
+import { toDistancedMetar } from '@/utils/metarReport'
 
-const METAR_API_URL = 'https://aviationweather.gov/api/data/metar'
-
-/**
- * Fetch a URL using Tauri backend (bypasses CORS) or CORS proxy in browser mode
- */
-async function fetchUrl(url: string): Promise<string> {
-  if (isTauri()) {
-    // Use Tauri command (available in desktop mode)
-    const response = await invoke<string>('fetch_url', { url })
-    return response
-  } else {
-    // In browser mode, use the CORS proxy endpoint
-    const proxyUrl = `/api/proxy?url=${encodeURIComponent(url)}`
-    const response = await fetch(proxyUrl)
-    if (!response.ok) {
-      throw new Error(`HTTP error: ${response.status}`)
-    }
-    return await response.text()
-  }
-}
+/** How long a report asked for by id is given again without a request */
+const STATION_MAX_AGE_MS = 60_000
 
 export interface MetarCloudLayer {
   cover: string // SKC, FEW, SCT, BKN, OVC
@@ -57,93 +31,55 @@ export interface MetarData {
   wind: WindState // Parsed wind data
 }
 
-interface CachedMetar {
-  data: MetarData
-  fetchTime: number
-}
-
-interface NearestMetarCache {
-  data: MetarData
-  fetchTime: number
+/** A place in decimal degrees */
+export interface MetarPosition {
   lat: number
   lon: number
 }
 
-// Haversine distance calculation (duplicated from interpolation.ts for service isolation)
-function haversineDistanceNM(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 3440.065 // Earth radius in nautical miles
-  const dLat = ((lat2 - lat1) * Math.PI) / 180
-  const dLon = ((lon2 - lon1) * Math.PI) / 180
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2)
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-  return R * c
+interface NearbyStation extends MetarPosition {
+  metar: MetarData
+  distanceNM: number
+}
+
+/** The stations within the radius of a place, nearest first */
+function nearestFirst(stations: StationReport[], place: MetarPosition, radiusNM: number): NearbyStation[] {
+  return stations
+    .flatMap(({ metar, lat, lon }) => {
+      if (lat === null || lon === null) return []
+      return [{ metar, lat, lon, distanceNM: calculateDistanceNM(place.lat, place.lon, lat, lon) }]
+    })
+    .filter(({ distanceNM }) => distanceNM <= radiusNM)
+    .sort((a, b) => a.distanceNM - b.distanceNM)
 }
 
 class MetarService {
-  private cache: Map<string, CachedMetar> = new Map()
-  private nearestCache: NearestMetarCache | null = null
-  private nearestCacheGridSize = 0.1 // ~6nm grid for position caching
-  private minFetchInterval = 60000 // 60 seconds minimum between fetches per ICAO
-  private nearestFetchInterval = 60000 // 60 seconds minimum for nearest queries
+  private readonly cache = new MetarBoxCache()
+
+  /** When requests are made again after a rate limit, epoch ms; a time gone by when none are held off */
+  get heldOffUntil(): number {
+    return this.cache.heldOffUntil
+  }
 
   /**
    * Fetch METAR for an airport
-   * Returns null if no data available or on error
+   *
+   * @param position - Where the airport is: its report then comes with those of the stations around it, and is asked for
+   *   by id only when it is not among them
+   * @returns When the request fails, the last report known if it was asked for within the hour; null when there is none
    */
-  async fetchMetar(icao: string): Promise<MetarData | null> {
+  async fetchMetar(icao: string, position?: MetarPosition): Promise<MetarData | null> {
     const normalizedIcao = icao.toUpperCase()
-    const now = Date.now()
-
-    // Check cache first
-    const cached = this.cache.get(normalizedIcao)
-    if (cached && now - cached.fetchTime < this.minFetchInterval) {
-      return cached.data
-    }
 
     try {
-      const url = `${METAR_API_URL}?ids=${normalizedIcao}&format=json`
-      const responseText = await fetchUrl(url)
-      const data = JSON.parse(responseText)
-
-      // API returns an array, take the first (most recent) observation
-      if (!Array.isArray(data) || data.length === 0) {
-        console.warn(`No METAR data available for ${normalizedIcao}`)
-        return null
-      }
-
-      const raw = data[0]
-      const rawOb = raw.rawOb || ''
-
-      // Parse precipitation, wind and sky obscuration from raw METAR
-      const { precipitation, hasThunderstorm } = parsePresentWeather(rawOb)
-      const wind = parseWind(rawOb)
-      const skyObscured = parseSkyObscured(rawOb)
-      const obscuration = parseObscuration(rawOb)
-
-      // Parse the response into our format
-      const metar: MetarData = {
-        icaoId: raw.icaoId || normalizedIcao,
-        visib: parseVisibilitySM(raw.visib),
-        skyObscured,
-        obscuration,
-        clouds: this.parseClouds(raw.clouds, rawOb),
-        fltCat: raw.fltCat || 'VFR',
-        obsTime: raw.obsTime ? new Date(raw.obsTime * 1000).getTime() : now,
-        rawOb,
-        precipitation,
-        hasThunderstorm,
-        wind,
-      }
-
-      // Cache the result
-      this.cache.set(normalizedIcao, { data: metar, fetchTime: now })
-
-      return metar
+      const station =
+        (position && (await this.stationInBox(normalizedIcao, position))) ?? (await this.stationById(normalizedIcao))
+      if (!station) console.warn(`No METAR data available for ${normalizedIcao}`)
+      return station?.metar ?? null
     } catch (error) {
       console.warn(`Failed to fetch METAR for ${normalizedIcao}:`, error)
-      return cached?.data ?? null
+      const known = this.cache.station(normalizedIcao)
+      return known && Date.now() - known.askedAt <= METAR_FALLBACK_MAX_AGE_MS ? known.metar : null
     }
   }
 
@@ -151,131 +87,33 @@ class MetarService {
    * Fetch one station's METARs and SPECIs of the last 24 hours, newest first as the API sends them; not cached
    *
    * @returns An empty list when the API has no data (an empty body)
-   * @throws When the request fails or the reply is not a list
+   * @throws When the request fails or is held off after a rate limit, or the reply is not a list
    */
   async fetchHistory(icao: string): Promise<WeatherReport[]> {
-    const responseText = await fetchUrl(`${METAR_API_URL}?ids=${icao.toUpperCase()}&format=json&hours=24`)
-    if (!responseText.trim()) return []
-
-    const data: unknown = JSON.parse(responseText)
-    if (!Array.isArray(data)) {
-      throw new Error(`METAR history for ${icao} is not a list of reports`)
-    }
-    return data
-      .filter((raw) => raw.rawOb && raw.obsTime)
-      .map((raw) => ({
-        obsTime: raw.obsTime * 1000,
-        rawOb: raw.rawOb,
-        tempC: typeof raw.temp === 'number' ? raw.temp : null,
-      }))
+    const entries = await this.cache.ask(`ids=${icao.toUpperCase()}&format=json&hours=24`)
+    return entries.flatMap(({ obsTime, rawOb, temp }) =>
+      rawOb && obsTime ? [{ obsTime: obsTime * 1000, rawOb, tempC: typeof temp === 'number' ? temp : null }] : [],
+    )
   }
 
   /**
-   * Fetch the nearest METAR to given coordinates
-   * Uses Aviation Weather API's distance query feature
-   * Returns the closest station's METAR within maxDistanceNM
+   * Fetch the METAR of the station nearest to given coordinates
    *
    * @param latitude Latitude in decimal degrees
    * @param longitude Longitude in decimal degrees
    * @param maxDistanceNM Maximum search radius in nautical miles (default: 100)
+   * @returns Null when no station is within the radius, or the request fails and no held box has one
    */
   async fetchNearestMetar(latitude: number, longitude: number, maxDistanceNM: number = 100): Promise<MetarData | null> {
-    const now = Date.now()
-
-    // Round position to grid for cache lookup (~6nm grid)
-    const roundedLat = Math.round(latitude / this.nearestCacheGridSize) * this.nearestCacheGridSize
-    const roundedLon = Math.round(longitude / this.nearestCacheGridSize) * this.nearestCacheGridSize
-
-    // Check cache - use cached result if within grid cell and not expired
-    if (this.nearestCache) {
-      const cachedLat = Math.round(this.nearestCache.lat / this.nearestCacheGridSize) * this.nearestCacheGridSize
-      const cachedLon = Math.round(this.nearestCache.lon / this.nearestCacheGridSize) * this.nearestCacheGridSize
-
-      if (
-        cachedLat === roundedLat &&
-        cachedLon === roundedLon &&
-        now - this.nearestCache.fetchTime < this.nearestFetchInterval
-      ) {
-        return this.nearestCache.data
-      }
-    }
-
+    const place = { lat: latitude, lon: longitude }
+    let nearby: NearbyStation[]
     try {
-      // Aviation Weather API uses bbox parameter for geographic queries
-      // bbox format: lat0,lon0,lat1,lon1 (SW corner to NE corner)
-      // Calculate bounding box from center point and radius
-      // 1 degree latitude ≈ 60 nautical miles
-      // 1 degree longitude ≈ 60 * cos(latitude) nautical miles
-      const latOffset = maxDistanceNM / 60
-      const lonOffset = maxDistanceNM / (60 * Math.cos((latitude * Math.PI) / 180))
-
-      const lat0 = (latitude - latOffset).toFixed(4)
-      const lon0 = (longitude - lonOffset).toFixed(4)
-      const lat1 = (latitude + latOffset).toFixed(4)
-      const lon1 = (longitude + lonOffset).toFixed(4)
-
-      const url = `${METAR_API_URL}?bbox=${lat0},${lon0},${lat1},${lon1}&format=json`
-      const responseText = await fetchUrl(url)
-      const data = JSON.parse(responseText)
-
-      if (!Array.isArray(data) || data.length === 0) {
-        console.warn(`No METAR stations within ${maxDistanceNM}nm of ${latitude.toFixed(2)}, ${longitude.toFixed(2)}`)
-        return null
-      }
-
-      // Find the nearest station by calculating distance to each
-      let nearestStation = data[0]
-      let nearestDistance = Infinity
-
-      for (const station of data) {
-        if (typeof station.lat === 'number' && typeof station.lon === 'number') {
-          const distance = haversineDistanceNM(latitude, longitude, station.lat, station.lon)
-          if (distance < nearestDistance) {
-            nearestDistance = distance
-            nearestStation = station
-          }
-        }
-      }
-
-      const rawOb = nearestStation.rawOb || ''
-
-      // Parse precipitation, wind and sky obscuration from raw METAR
-      const { precipitation, hasThunderstorm } = parsePresentWeather(rawOb)
-      const wind = parseWind(rawOb)
-      const skyObscured = parseSkyObscured(rawOb)
-      const obscuration = parseObscuration(rawOb)
-
-      // Parse the response into our format
-      const metar: MetarData = {
-        icaoId: nearestStation.icaoId || 'UNKNOWN',
-        visib: parseVisibilitySM(nearestStation.visib),
-        skyObscured,
-        obscuration,
-        clouds: this.parseClouds(nearestStation.clouds, rawOb),
-        fltCat: nearestStation.fltCat || 'VFR',
-        obsTime: nearestStation.obsTime ? new Date(nearestStation.obsTime * 1000).getTime() : now,
-        rawOb,
-        precipitation,
-        hasThunderstorm,
-        wind,
-      }
-
-      // Cache the result with position
-      this.nearestCache = {
-        data: metar,
-        fetchTime: now,
-        lat: latitude,
-        lon: longitude,
-      }
-
-      // Also cache by ICAO for future direct lookups
-      this.cache.set(metar.icaoId, { data: metar, fetchTime: now })
-
-      return metar
+      nearby = await this.stationsWithin(place, maxDistanceNM)
     } catch (error) {
       console.warn(`Failed to fetch nearest METAR:`, error)
-      return this.nearestCache?.data ?? null
+      nearby = nearestFirst(this.cache.stationsHeldAt(latitude, longitude), place, maxDistanceNM)
     }
+    return nearby[0]?.metar ?? null
   }
 
   /**
@@ -295,101 +133,11 @@ class MetarService {
     maxDistanceNM: number = INTERPOLATION_RADIUS_NM,
     maxStations: number = INTERPOLATION_STATION_COUNT,
   ): Promise<DistancedMetar[]> {
-    const now = Date.now()
-
     try {
-      // Calculate bounding box
-      // 1 degree latitude ≈ 60 nautical miles
-      // 1 degree longitude ≈ 60 * cos(latitude) nautical miles
-      const latOffset = maxDistanceNM / 60
-      const lonOffset = maxDistanceNM / (60 * Math.cos((latitude * Math.PI) / 180))
-
-      const lat0 = (latitude - latOffset).toFixed(4)
-      const lon0 = (longitude - lonOffset).toFixed(4)
-      const lat1 = (latitude + latOffset).toFixed(4)
-      const lon1 = (longitude + lonOffset).toFixed(4)
-
-      const url = `${METAR_API_URL}?bbox=${lat0},${lon0},${lat1},${lon1}&format=json`
-      const responseText = await fetchUrl(url)
-      const data = JSON.parse(responseText)
-
-      if (!Array.isArray(data) || data.length === 0) {
-        console.warn(`No METAR stations within ${maxDistanceNM}nm of ${latitude.toFixed(2)}, ${longitude.toFixed(2)}`)
-        return []
-      }
-
-      // Process all stations and calculate distances
-      const stationsWithDistance: Array<{
-        station: (typeof data)[0]
-        distance: number
-      }> = []
-
-      for (const station of data) {
-        if (typeof station.lat === 'number' && typeof station.lon === 'number') {
-          const distance = haversineDistanceNM(latitude, longitude, station.lat, station.lon)
-          if (distance <= maxDistanceNM) {
-            stationsWithDistance.push({ station, distance })
-          }
-        }
-      }
-
-      // Sort by distance and take top N
-      stationsWithDistance.sort((a, b) => a.distance - b.distance)
-      const topStations = stationsWithDistance.slice(0, maxStations)
-
-      // Convert to DistancedMetar format
-      const results: DistancedMetar[] = topStations.map(({ station, distance }) => {
-        const rawOb = station.rawOb || ''
-        const { precipitation, hasThunderstorm } = parsePresentWeather(rawOb)
-        const wind = parseWind(rawOb)
-        const visibility = parseVisibilitySM(station.visib)
-        const skyObscured = parseSkyObscured(rawOb)
-        const obscuration = parseObscuration(rawOb)
-        const metarClouds = this.parseClouds(station.clouds, rawOb)
-
-        // Build MetarData for caching
-        const metar: MetarData = {
-          icaoId: station.icaoId || 'UNKNOWN',
-          visib: visibility,
-          skyObscured,
-          obscuration,
-          clouds: metarClouds,
-          fltCat: station.fltCat || 'VFR',
-          obsTime: station.obsTime ? new Date(station.obsTime * 1000).getTime() : now,
-          rawOb,
-          precipitation,
-          hasThunderstorm,
-          wind,
-        }
-
-        // Cache by ICAO for future direct lookups
-        this.cache.set(metar.icaoId, { data: metar, fetchTime: now })
-
-        // Build precipitation state
-        const precipitationState: PrecipitationState = {
-          active: precipitation.length > 0,
-          types: precipitation,
-          hasThunderstorm,
-        }
-
-        return {
-          icao: metar.icaoId,
-          lat: station.lat,
-          lon: station.lon,
-          distanceNM: distance,
-          visibility,
-          skyObscured,
-          obscuration,
-          fogDensity: visibilityToFogDensity(visibility),
-          cloudLayers: toCloudLayers(metarClouds),
-          precipitation: precipitationState,
-          wind,
-          rawMetar: rawOb,
-          obsTime: metar.obsTime,
-        }
-      })
-
-      return results
+      const nearby = await this.stationsWithin({ lat: latitude, lon: longitude }, maxDistanceNM)
+      return nearby
+        .slice(0, maxStations)
+        .map(({ metar, lat, lon, distanceNM }) => toDistancedMetar(metar, lat, lon, distanceNM))
     } catch (error) {
       console.warn(`Failed to fetch nearest METARs:`, error)
       return []
@@ -397,49 +145,45 @@ class MetarService {
   }
 
   /**
-   * Parse cloud layers array, carrying each layer's convective suffix from the raw report
-   */
-  private parseClouds(clouds: unknown, rawOb: string): MetarCloudLayer[] {
-    if (!Array.isArray(clouds)) return []
-
-    const convective = parseConvectiveClouds(rawOb)
-    const used = new Set<number>()
-
-    return clouds
-      .filter(
-        (c): c is { cover: string; base: number } =>
-          typeof c === 'object' && c !== null && typeof c.cover === 'string' && typeof c.base === 'number',
-      )
-      .map((c) => {
-        const cover = c.cover.toUpperCase()
-        const index = convective.findIndex((g, i) => !used.has(i) && g.cover === cover && g.base === c.base)
-        if (index !== -1) used.add(index)
-        const match = index === -1 ? null : convective[index]
-        return {
-          cover,
-          base: c.base,
-          convective: match?.convective ?? null,
-        }
-      })
-  }
-
-  /**
    * Get cached METAR without fetching
    */
   getCachedMetar(icao: string): MetarData | null {
-    const cached = this.cache.get(icao.toUpperCase())
-    return cached?.data ?? null
+    return this.cache.station(icao.toUpperCase())?.metar ?? null
   }
 
   /**
-   * Clear cache for an airport
+   * Clear one station's report, or all reports and boxes
    */
   clearCache(icao?: string): void {
-    if (icao) {
-      this.cache.delete(icao.toUpperCase())
-    } else {
-      this.cache.clear()
+    this.cache.clear(icao?.toUpperCase())
+  }
+
+  private async stationInBox(icao: string, { lat, lon }: MetarPosition): Promise<StationReport | undefined> {
+    const { stations } = await this.cache.stationsAround(lat, lon, INTERPOLATION_RADIUS_NM)
+    return stations.find(({ metar }) => metar.icaoId.toUpperCase() === icao)
+  }
+
+  private async stationById(icao: string): Promise<StationReport | null> {
+    const known = this.cache.station(icao)
+    if (known && Date.now() - known.askedAt < STATION_MAX_AGE_MS) return known
+    return await this.cache.askStation(icao)
+  }
+
+  private async stationsWithin(place: MetarPosition, radiusNM: number): Promise<NearbyStation[]> {
+    let answer = await this.cache.stationsAround(place.lat, place.lon, radiusNM)
+    // Which stations a full answer leaves out is not known: a smaller box may hold them all
+    if (!answer.isComplete) {
+      try {
+        answer = await this.cache.stationsAround(place.lat, place.lon, radiusNM, radiusNM)
+      } catch (error) {
+        console.warn('Failed to fetch a smaller METAR box, going on with a full answer that may miss stations:', error)
+      }
     }
+    const nearby = nearestFirst(answer.stations, place, radiusNM)
+    if (nearby.length === 0) {
+      console.warn(`No METAR stations within ${radiusNM}nm of ${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`)
+    }
+    return nearby
   }
 }
 

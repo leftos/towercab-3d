@@ -536,6 +536,8 @@ function App() {
   // Fetch weather data when airport changes or weather effects are enabled
   // When no airport is selected but orbit-following an aircraft, use nearest METAR mode
   const currentIcao = currentAirport?.icao
+  const currentLat = currentAirport?.lat
+  const currentLon = currentAirport?.lon
   const orbitWithoutAirport = isOrbitWithoutAirport(currentAirport, followMode, followingCallsign)
 
   useEffect(() => {
@@ -547,8 +549,10 @@ function App() {
 
     if (currentIcao) {
       // Airport selected - use airport's METAR
-      fetchWeather(currentIcao)
-      startAutoRefresh(currentIcao)
+      const position =
+        currentLat !== undefined && currentLon !== undefined ? { lat: currentLat, lon: currentLon } : undefined
+      fetchWeather(currentIcao, position)
+      startAutoRefresh(currentIcao, position)
     } else if (orbitWithoutAirport) {
       // No airport but following aircraft - use nearest METAR mode
       // The actual position updates will come from CesiumViewer
@@ -563,6 +567,8 @@ function App() {
     }
   }, [
     currentIcao,
+    currentLat,
+    currentLon,
     showWeatherEffects,
     orbitWithoutAirport,
     fetchWeather,

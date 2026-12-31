@@ -12,7 +12,7 @@ import type { Obscuration, WeatherQualityPreset } from '@/types'
 
 /**
  * Number of METAR stations to use for interpolation
- * More stations = smoother transitions but more API calls
+ * More stations = smoother transitions, for the same requests: one box brings every station in reach
  */
 export const INTERPOLATION_STATION_COUNT = 3
 
@@ -53,6 +53,44 @@ export const INTERPOLATION_UPDATE_THROTTLE_MS = 2000
  * Approximately 0.05 degrees = 3 nautical miles
  */
 export const INTERPOLATION_POSITION_THRESHOLD_DEG = 0.05
+
+// ============================================================================
+// METAR REQUESTS
+// ============================================================================
+
+/**
+ * How far the box of a METAR request reaches from its centre, in nautical miles
+ * The part beyond INTERPOLATION_RADIUS_NM is how far a place may lie from the centre and still be answered by the box
+ */
+export const METAR_BOX_HALF_SIDE_NM = 150
+
+/**
+ * How long a box of METARs is used after it was asked for (ms)
+ * Shorter than WEATHER_REFRESH_INTERVAL, so that each refresh asks for new reports
+ */
+export const METAR_BOX_MAX_AGE_MS = 240_000
+
+/**
+ * How long a METAR request that has no answer yet is waited on for a later question too (ms)
+ * After that the question is asked again, so that a stalled request holds up nobody else
+ */
+export const METAR_SHARED_REQUEST_MAX_AGE_MS = 15_000
+
+/**
+ * How long ago a report may have been asked for that is given when the request for a newer one fails (ms)
+ */
+export const METAR_FALLBACK_MAX_AGE_MS = 3_600_000
+
+/**
+ * The most reports the API gives in one answer
+ * An answer with this many may leave stations out
+ */
+export const METAR_BOX_MAX_ENTRIES = 400
+
+/**
+ * How long no METAR request is made after the API refused one for its rate limit (ms)
+ */
+export const METAR_RATE_LIMIT_HOLD_MS = 60_000
 
 // ============================================================================
 // AUTO-AIRPORT SWITCHING

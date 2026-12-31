@@ -87,6 +87,7 @@ describe('visibilityToFogDensity', () => {
 
 describe('MetarService cloud cover', () => {
   afterEach(() => {
+    metarService.clearCache()
     vi.unstubAllGlobals()
   })
 
@@ -167,6 +168,7 @@ describe('MetarService cloud cover', () => {
 
 describe('MetarService obscuration', () => {
   afterEach(() => {
+    metarService.clearCache()
     vi.unstubAllGlobals()
   })
 
@@ -212,6 +214,7 @@ describe('MetarService obscuration', () => {
 
 describe('MetarService history', () => {
   afterEach(() => {
+    metarService.clearCache()
     vi.unstubAllGlobals()
   })
 

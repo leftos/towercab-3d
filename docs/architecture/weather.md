@@ -11,8 +11,9 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudForm.ts` → `utils/weatherInterpolation.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
 | Change the weather fog's colour, or the sky colour wet ground mirrors | `hooks/weather/cloudStage.glsl.ts` (`fogColor`, `sunFacing`) → `hooks/useCesiumWeatherStages.ts` → `utils/weatherLight.ts` (`ViewWeatherLight`) → `utils/haze.ts` → `utils/naturalSkyColours.ts` → `utils/weatherStage.ts` → `constants/weather.ts` → `utils/weatherLight.test.ts` → `hooks/weather/cloudStage.glsl.test.ts` | "Weather Data Flow" below |
 | Change how fog is drawn or mapped from visibility | `utils/weatherStage.ts` (`stageFogFade`, `stageFogDensity`, `stageFogHeightM`, `stageFogExtinction`) → `constants/weather.ts` (`METAR_VISIBILITY_OPTICAL_DEPTH`, `WEATHER_STAGE_PRESETS`) → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/drawnFog.ts` (the fog labels are hidden by); where the stage draws no fog: `utils/metarDerived.ts` (`visibilityToFogDensity`) → `utils/weatherStage.ts` (`sceneFogValues`) → `hooks/useCesiumWeather.ts`; tests: `utils/weatherStage.test.ts`, `utils/metarDerived.test.ts`, `utils/drawnFog.test.ts`, `hooks/useCesiumWeatherStages.test.ts` | "Weather Data Flow", "Step 4" and "Step 4b" below |
-| Carry a new METAR field to the stage and insets | `utils/metarParser.ts` → `services/MetarService.ts` → `types/weather.ts` → `utils/weatherInterpolation.ts` → `stores/weatherStore.ts` → `services/SettingsSharedWorkerService.ts` → `utils/serializedWeather.ts` → `utils/serializedWeather.test.ts` → `types/shared-worker.ts` → `hooks/useInsetStoreSync.ts` → `hooks/useCesiumWeatherStages.ts` | "Weather Data Flow" below |
-| Ask the weather API for something new, or hold weather for tests and stills | `services/MetarService.ts` → `scripts/dev/upstream.ts` → `src-tauri/src/server/proxy.rs` → `tests/devApi.test.ts` → `hooks/useAgentHarness.ts` → `types/harness.ts` → `scripts/dev/stills/plan.ts` → `scripts/dev/stills/page.ts` → `scripts/dev/film/filmPage.ts` | "Weather Data Flow" below |
+| Carry a new METAR field to the stage and insets | `utils/metarParser.ts` → `utils/metarReport.ts` → `services/MetarService.ts` → `types/weather.ts` → `utils/weatherInterpolation.ts` → `stores/weatherStore.ts` → `services/SettingsSharedWorkerService.ts` → `utils/serializedWeather.ts` → `utils/serializedWeather.test.ts` → `types/shared-worker.ts` → `hooks/useInsetStoreSync.ts` → `hooks/useCesiumWeatherStages.ts` | "Weather Data Flow" below |
+| Change when the weather API is asked, or which station answers | `services/MetarService.ts` → `services/metarBoxCache.ts` → `utils/metarBox.ts` → `constants/weather.ts` (`METAR_BOX_*`) → `stores/weatherStore.ts` → `App.tsx` → `components/CesiumViewer/CesiumViewer.tsx` → `services/metarBoxCache.test.ts`, `utils/metarBox.test.ts`, `stores/weatherStore.test.ts` | "Which requests are made" below |
+| Ask the weather API for something new, or hold weather for tests and stills | `services/MetarService.ts` → `services/metarBoxCache.ts` → `scripts/dev/upstream.ts` → `src-tauri/src/server/proxy.rs` → `tests/devApi.test.ts` → `hooks/useAgentHarness.ts` → `types/harness.ts` → `scripts/dev/stills/plan.ts` → `scripts/dev/stills/page.ts` → `scripts/dev/film/filmPage.ts` | "Weather Data Flow" below |
 | Rain, snow, lightning and wet ground | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumPrecipitation.ts` → `hooks/weather/rainShare.ts` → `utils/rainCeiling.ts` → `utils/cloudForm.ts` → `utils/weatherStage.ts` → `utils/weatherLight.ts` (`weatherLevel`) → `utils/naturalSkyColours.ts` → `utils/precipitationDrops.ts` → `hooks/weather/precipitation.glsl.ts` (rain and snow) → `hooks/useLightning.ts` (insets read the main window's flashes through `window.__mainLightning`) → `utils/lightning.ts` → `utils/cloudNoise.ts` (`stormsWithin`) → `hooks/useGroundWetness.ts` → `utils/groundWetness.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `constants/weather.ts` (lightning, `WET_GROUND_LOOK`) | "Weather Data Flow", "Step 4" and "Step 4b" below |
 | Change the snow and water lying on the ground (its reports, reckoning or hold) | `services/MetarService.ts` (`fetchHistory`) → `utils/groundSnow.ts` → `stores/weather/groundHistory.ts` → `stores/weather/groundState.ts` → `stores/weatherStore.ts` → `utils/serializedWeather.ts` → `hooks/useInsetStoreSync.ts` → `hooks/weather/groundSnowHandle.ts` → `components/UI/GroundStateLine.tsx` → `stores/weatherStore.groundState.test.ts` | "Snow and water on the ground" below |
 | Give an inset what the main view's weather holds (lightning, cloud drift) | `hooks/useLightning.ts` → `hooks/weather/mainDrift.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/cloudDrift.ts` → `hooks/useCesiumWeatherStages.test.ts` | "Step 4" below; [insets](../inset-architecture.md) |
@@ -22,7 +23,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Change which cloud a METAR layer is drawn as, the shape of the clouds or their noise | `constants/weather.ts` (`CLOUD_NOISE`, `CLOUD_THICKNESS_M`, `CLOUD_SHEETS`, `CLOUD_CELLS`, `CLOUD_STORM`) → `utils/cloudForm.ts` → `utils/weatherStage.ts` → `utils/cloudNoise.ts` → `scripts/dev/cloudNoise.ts` → `public/cloud-noise/` → `utils/cloudNoiseTexture.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/cloudForm.test.ts`, `utils/cloudNoiseTexture.test.ts`, `hooks/useCesiumWeatherStages.test.ts`, `hooks/weather/cloudStage.glsl.test.ts`, `tests/cloudNoise.test.ts` at the repo root | "Step 4" below; [cloud types: rules, shares and cost](../plans/canvases/tc3d-332-cloud-types/RECIPE.md); [the noise change](../plans/canvases/tc3d-335-clouds/RECIPE.md) |
 | Change the cloud pass's resolution, jitter or upsample | `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) → `hooks/useCesiumWeatherStages.ts` (`createStage`, `useWeatherStageComposite`) → `hooks/weather/cloudStage.glsl.ts` (cloud `main`, `sceneDistance`, composite `main`) → `utils/weatherStage.ts` (`stagePresetForViewport`) → `hooks/weather/cloudStage.glsl.test.ts`, `hooks/useCesiumWeatherStages.test.ts` | "Step 4" below; [cost](../plans/canvases/tc3d-332-cloud-types/RECIPE.md) |
 | Change how clouds are lit (sun, shadow, night, flash, sunset colour) | `hooks/weather/cloudStage.glsl.ts` (`cloudLight`, `cellShade`, `flashLight`, `shadowColor`) → `utils/weatherLight.ts` → `utils/naturalSkyColours.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/weatherStage.ts` (`layerSunShade`) → `constants/weather.ts` → `hooks/weather/cloudStage.glsl.test.ts`, `utils/weatherLight.test.ts` | "Weather Data Flow" below; [measuring the cost](../plans/canvases/tc3d-332-cloud-types/RECIPE.md) |
-| METAR parsing and the values derived from it (precipitation, wind, cover, ceiling culling, drawn layer cap) | `utils/metarParser.ts` → `utils/metarDerived.ts` → `services/MetarService.ts` → `stores/weatherStore.ts` → `utils/weatherInterpolation.ts` → `utils/weatherVisibility.ts` → `utils/weatherStage.ts` → `components/UI/WeatherDebugPanel.tsx` → `utils/metarParser.test.ts`, `utils/metarDerived.test.ts`, `stores/weatherStore.test.ts` | "Weather Data Flow" below |
+| METAR parsing and the values derived from it (precipitation, wind, cover, ceiling culling, drawn layer cap) | `utils/metarParser.ts` → `utils/metarDerived.ts` → `utils/metarReport.ts` → `services/MetarService.ts` → `stores/weatherStore.ts` → `utils/weatherInterpolation.ts` → `utils/weatherVisibility.ts` → `utils/weatherStage.ts` → `components/UI/WeatherDebugPanel.tsx` → `utils/metarParser.test.ts`, `utils/metarDerived.test.ts`, `stores/weatherStore.test.ts` | "Weather Data Flow" below |
 | Which aircraft the weather hides (labels, Nearby aircraft filter, insets) | `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `hooks/useDatablockWeather.ts` → `hooks/useCesiumLabels.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumWeatherStages.ts` → `tests/weatherVisibility.test.ts` | "Weather Data Flow" below |
 
 ## Weather Data Flow
@@ -31,7 +32,8 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 Aviation Weather API (METAR)
     ↓ [fetch every 5 minutes]
 metarService (services/MetarService.ts): fetchMetar, fetchNearestMetar, fetchNearestMetars
-    │  present weather, wind, obscuration kind, sky obscuration (VV) and the CB and TCU suffix of a cloud group are read from the raw report, and visibility from the API's visib field ("6+" and "10+" read as 10 SM), by utils/metarParser.ts
+    │  present weather, wind, obscuration kind, sky obscuration (VV) and the CB and TCU suffix of a cloud group are read from the raw report, and visibility from the API's visib field ("6+" and "10+" read as 10 SM), by utils/metarParser.ts into one report a station by utils/metarReport.ts
+    │  the requests and the station reports they bring are in services/metarBoxCache.ts ("Which requests are made" below)
     ↓
 weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchInterpolatedWeather
     ├─ currentMetar (visibility in statute miles) or interpolatedWeather (obscuration and sky obscuration from the nearest station)
@@ -55,6 +57,18 @@ weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchI
          └──→ useDatablockWeather
                 └─ Datablock weather visibility culling (utils/weatherVisibility.ts, off with weather effects off; the distance cull follows the fog the weather stage draws now, from utils/drawnFog.ts; the cloud cull follows showClouds and never applies in top-down)
 ```
+
+### Which requests are made
+
+`MetarBoxCache` (`services/metarBoxCache.ts`) makes every METAR request. Stations are asked for by a box reaching `METAR_BOX_HALF_SIDE_NM` each way from a place (`metarBoxes`, utils/metarBox.ts), and each entry is kept by station.
+
+A held box answers, without a request, any place whose `INTERPOLATION_RADIUS_NM` circle lies inside it, for `METAR_BOX_MAX_AGE_MS`: a nearby airport, the nearest station and interpolated weather share it. Asks for the same ground while a request is on its way share that request, while it is younger than `METAR_SHARED_REQUEST_MAX_AGE_MS`.
+
+- An airport with a position reads its own station from the box, and is asked for by id only when the box does not hold it. Without a position (the film page's refresh) it is asked for by id.
+- The nearest station and interpolated weather take only stations within their radius; the box's corners reach farther.
+- A full answer (`METAR_BOX_MAX_ENTRIES`) may leave stations out, so it is not held, and the nearest station and interpolation ask once more with a box only as wide as their radius; if that request fails, they use the full answer's stations.
+- A box across the 180th meridian is two requests; one that reaches a pole takes every longitude.
+- `fetchHistory` asks by id and is not cached.
 
 The stage's fog density follows the reported visibility alone; its colour by day follows the obscuration kind (`stageFogTint`, `WEATHER_STAGE_FOG_TINTS`; none draws the `fog` grey).
 
@@ -238,7 +252,13 @@ useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView, cloudCo
 
 ### When the weather API fails
 
-A request that fails or finds no report is asked again at the next refresh. What the store holds meanwhile depends on the place it belongs to, which `weatherStore` records in its closure (`WeatherOwner`):
+A request that fails or finds no report is asked again at the next refresh. After a 429 or 503 no METAR request of any kind, the history included, goes out for `METAR_RATE_LIMIT_HOLD_MS`.
+
+A request that gave the store no weather during that hold is asked again when it ends (`metarService.heldOffUntil`), by one timer in `weatherStore`, as is a nearest or interpolated refresh started during it. Any newer request, `stopAutoRefresh` and `clearWeather` end the timer.
+
+`MetarService` answers a failed request from what it holds: an airport gets its station's last known report if it was asked for within `METAR_FALLBACK_MAX_AGE_MS`, the nearest station one from a box still fresh that the place lies in, and interpolation none. A held box or report still serves without a request.
+
+What the store holds meanwhile depends on the place it belongs to, which `weatherStore` records in its closure (`WeatherOwner`):
 
 - An airport request keeps only weather held for that airport.
 - A nearest-station request keeps only nearest-station or blended weather whose own request was for a place within `NEAREST_METAR_RADIUS_NM`.
@@ -248,7 +268,10 @@ Anything not kept is dropped with the reports, fog, rain, clouds and wind (`fail
 
 ## File map
 
-- `services/MetarService.ts`: METAR weather parsing
+- `services/MetarService.ts`: weather by airport, by nearest station and for interpolation (`metarService`)
+- `services/metarBoxCache.ts`: the METAR requests, the held boxes and station reports, the rate-limit hold
+- `utils/metarBox.ts`: the boxes stations are asked for by
+- `utils/metarReport.ts`: one entry of the API's answer read into a report, and a report with its distance
 - `utils/groundSnow.ts`: snow and water lying on the ground, reckoned from a day of reports (`groundStateFrom`)
 - `stores/weather/groundHistory.ts`: the last day's reports of the airport's station and the state from them
 - `stores/weather/groundState.ts`: `StationGroundState`, which state is in force (`groundStateInForce`), equality
@@ -261,7 +284,7 @@ Anything not kept is dropped with the reports, fog, rain, clouds and wind (`fail
 
 ## Tests
 
-- The `*.test.ts` files beside `utils/`, `hooks/`, `hooks/weather/` and `stores/weatherStore.ts`: parsing, derived values, light, the shaders' text.
+- The `*.test.ts` files beside `utils/`, `services/`, `hooks/`, `hooks/weather/` and `stores/weatherStore.ts`: parsing, requests and their reuse, derived values, light, the shaders' text.
 - `stores/weatherStore.groundState.test.ts`: the ground state through requests, failures, airports and holds; `components/UI/WeatherDebugPanel.test.ts`: its line in the panel.
 - `tests/weatherVisibility.test.ts` and `tests/cloudNoise.test.ts`: what the weather hides, and the cloud noise files.
 - `hooks/hookRenderer.testing.ts` and `hooks/weather/stageViewer.testing.ts`: the React stand-in and the fake viewer for hook tests.
