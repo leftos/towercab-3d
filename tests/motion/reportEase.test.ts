@@ -1140,11 +1140,11 @@ describe('one report left after a vNAS drop (TC3D-408)', () => {
     ])('$name, 200 m of height goes on closing at 4,000 ft/min', ({ leadS }) => {
       const { frames, at, dropMs, left, held } = heldFrom([...path, point], leadS)
       expect(30 - frames[at].displayS, 'display time left to the point (s)').toBeCloseTo(leadS, 1)
-      expect(left(frames[at - 1]), 'height left as the hold starts (m)').toBeGreaterThan(180)
+      expect(left(frames[at - 1]), 'height left as the hold starts (m)').toBeGreaterThan(175)
       expect(fastestClimb(held), 'fastest descent (m/s)').toBeLessThanOrEqual(CLIMB_MPS)
       const reached = held.find((f) => Math.abs(left(f)) < TOLERANCE_M)
       const reachedS = ((reached?.ms ?? Number.NaN) - dropMs) / 1000
-      expect(reachedS, 'seconds to the height of the point').toBeGreaterThan(9)
+      expect(reachedS, 'seconds to the height of the point').toBeGreaterThan(8.5)
       expect(reachedS, 'seconds to the height of the point').toBeLessThan(10.5)
     })
 
@@ -1165,16 +1165,16 @@ describe('one report left after a vNAS drop (TC3D-408)', () => {
       const moved = frames.findIndex((f) => f.ms > dropMs + 1000 && f.displayS > 30)
       expect(frames[moved].ms, 'held until the report (ms)').toBeGreaterThanOrEqual(dropMs + 3000 - 1)
       const released = frames.find((f) => f.displayS > 32)
-      expect(left(released as Frame), 'height left as the hold is released (m)').toBeGreaterThan(50)
+      expect(left(released as Frame), 'height left as the hold is released (m)').toBeGreaterThan(40)
       expect(fastestClimb(held), 'fastest descent (m/s)').toBeLessThanOrEqual(CLIMB_MPS)
       expect(left(frames[frames.length - 1]), 'height left at the end (m)').toBeCloseTo(0, 6)
     })
 
     describe('that expires on the way to a newer report', () => {
       it.each([
-        { name: 'its height part open', up: -800, reportS: 49, groundSeed: false, leftM: [60, 240], offLineM: 0 },
+        { name: 'its height part open', up: -800, reportS: 49, groundSeed: false, leftM: [40, 240], offLineM: 0 },
         { name: 'its height part closed', up: -500, reportS: 49, groundSeed: false, leftM: [0, 0.01], offLineM: 100 },
-        { name: 'over 914 m off the new line', up: 850, reportS: 120, groundSeed: true, leftM: [100, 290], offLineM: 915 },
+        { name: 'over 914 m off the new line', up: 850, reportS: 120, groundSeed: true, leftM: [80, 290], offLineM: 915 },
       ])('with $name, it does not step the height', (c) => {
         const target = onPath(30, 30.08, { up: c.up })
         const report = onPath(c.reportS, 0, { source: 'vatsim', up: c.up })

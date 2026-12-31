@@ -99,6 +99,10 @@ While held it reports groundspeed 0, no track and vertical rate 0, as the parked
 
 A moving vNAS aircraft that goes quiet is extrapolated or, when taxiing, slowed to a stand (below); VATSIM and RealTraffic aircraft extrapolate (a slow one with a single report waits at it: "One report left", below). `tests/motion/` covers it (`vnasSilence`, `parkedVnas`).
 
+**Height within a bracket.** Between two vNAS samples the altitude is a straight line, since samples 1 s apart carry a change of climb rate themselves.
+
+Any other bracket blends that line toward a smoothstep, the more the climb rate changes at either of its ends (`phaseChangeBlend` in `stores/timeline/interpolateTimeline.ts`), so a level-off or the start of a climb is not a corner.
+
 **Late samples after a stop.** A stopped vNAS aircraft whose next sample comes late, whose hold begins or ends, or that VATSIM drew meanwhile eases in heading and height straight to the later sample (`HoldGap.toLater`, `openLaterGap` in `utils/aircraft/reportEase.ts`). The ease waits while the bracket is held, turns at most 12 degrees a second, climbs or descends at most 4,000 ft/min and a new one takes at least 1 s. Carried onto the next sample, it closes no sooner than that sample.
 
 A height more than 100 ft off is drawn there at once, and a sample more than 150 m away gets no ease. After a VATSIM report or with another gap still open, either case closes as under "Gaps between two reports" below.

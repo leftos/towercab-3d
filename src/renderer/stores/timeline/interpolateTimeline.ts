@@ -59,6 +59,36 @@ import type {
 import { calculateBearing, haversineDistanceFt } from '@/utils/aircraft/geoMath'
 import { isHoveringType, restingHeightSourceFor } from '@/utils/aircraft/restingHeight'
 
+/** A change of climb rate (m/min) between two brackets that marks a change of phase */
+const RATE_CHANGE_THRESHOLD = 100
+
+/** The climb rate (m/min) from one report to the next; null without either or when they are not in order of time. */
+function climbRateBetween(from: AircraftObservation | undefined, to: AircraftObservation | undefined): number | null {
+  if (from === undefined || to === undefined) return null
+  const intervalMs = to.observedAt - from.observedAt
+  return intervalMs > 0 ? (to.altitude - from.altitude) / (intervalMs / 60000) : null
+}
+
+/**
+ * How far a bracket's height moves by a smoothstep rather than a straight line (0 = straight, at most 0.7): the more, the
+ * more the climb rate changes at either end of the bracket, so a level-off or a climb's start in a VATSIM bracket
+ * matches the limited pitch rate. Always 0 between two vNAS samples: 1 s apart, they carry the change themselves, and an
+ * eased bracket would hold the climb back at each of them.
+ */
+function phaseChangeBlend(
+  observations: AircraftObservation[],
+  before: AircraftObservation,
+  after: AircraftObservation,
+): number {
+  if (before.source === 'vnas' && after.source === 'vnas') return 0
+  const rate = climbRateBetween(before, after)
+  if (rate === null || observations.length < 2) return 0
+  const prevRate = climbRateBetween(observations[indexOfObservation(observations, before) - 1], before) ?? rate
+  const nextRate = climbRateBetween(after, observations[indexOfObservation(observations, after) + 1]) ?? rate
+  const rateChange = Math.max(Math.abs(rate - prevRate), Math.abs(rate - nextRate))
+  return Math.min(0.7, rateChange / (RATE_CHANGE_THRESHOLD * 3))
+}
+
 /**
  * Compute interpolated/extrapolated state for an aircraft
  *
@@ -362,52 +392,7 @@ export function interpolateTimeline(
     latitude = lerp(newReconciliation.startLat, after.latitude, reconT)
     longitude = lerp(newReconciliation.startLon, after.longitude, reconT)
 
-    // Phase-aware altitude interpolation: use easing only at phase transitions
-    // to match pitch rate-limiting behavior. During steady climbs/descents, use linear.
-    //
-    // Calculate vertical rates for adjacent segments to detect phase changes:
-    // - If rate changes significantly (level→climb, climb→level), use smoothstep
-    // - If rate is consistent (steady climb), use linear
-    let altitudeBlend = 0 // 0 = linear, 1 = full smoothstep
-    if (observations.length >= 2 && interval > 0) {
-      // Current segment vertical rate (m/min)
-      const currentRate = (after.altitude - before.altitude) / (interval / 60000)
-
-      // Check segment BEFORE current (if exists)
-      const beforeIdx = indexOfObservation(observations, before)
-      let prevRate = currentRate // Default to same rate if no previous segment
-      if (beforeIdx > 0) {
-        const prevObs = observations[beforeIdx - 1]
-        const prevInterval = before.observedAt - prevObs.observedAt
-        if (prevInterval > 0) {
-          prevRate = (before.altitude - prevObs.altitude) / (prevInterval / 60000)
-        }
-      }
-
-      // Check segment AFTER current (if exists)
-      const afterIdx = indexOfObservation(observations, after)
-      let nextRate = currentRate // Default to same rate if no next segment
-      if (afterIdx < observations.length - 1) {
-        const nextObs = observations[afterIdx + 1]
-        const nextInterval = nextObs.observedAt - after.observedAt
-        if (nextInterval > 0) {
-          nextRate = (nextObs.altitude - after.altitude) / (nextInterval / 60000)
-        }
-      }
-
-      // Calculate how much the rate is changing at segment boundaries
-      // Large changes = phase transition, apply more easing
-      // Small changes = steady state, stay linear
-      const RATE_CHANGE_THRESHOLD = 100 // m/min - significant change threshold
-      const prevRateChange = Math.abs(currentRate - prevRate)
-      const nextRateChange = Math.abs(currentRate - nextRate)
-
-      // Apply easing proportional to rate change, capped at 0.7 (not full smoothstep)
-      // Use the larger of the two boundary changes
-      const maxRateChange = Math.max(prevRateChange, nextRateChange)
-      altitudeBlend = Math.min(0.7, maxRateChange / (RATE_CHANGE_THRESHOLD * 3))
-    }
-
+    const altitudeBlend = phaseChangeBlend(observations, before, after)
     // A heading, or a height after extrapolation, drawn off the bracket's closes on it
     const place = { before, after, t, reconT, altitudeBlend }
     newReconciliation = withBracketGap(newReconciliation, place, reportFrame, prior)

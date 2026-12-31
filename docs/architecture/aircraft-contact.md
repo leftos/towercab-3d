@@ -57,8 +57,19 @@ The rule's per-aircraft memory (`sharedLaneBStateRef`) restarts as at first sigh
 
 The same seek also clears the contact hold below, with or without a learned R and on any switch into or out of replay or imported mode; the drawn resting offset (`sharedRestOffsetStateRef`) restarts with it, so an aircraft with no learned R is drawn at its raw height at once rather than easing a stale offset out.
 
-A backward seek also restarts the drawn offset of an aircraft with a learned R; a forward one does not (hovering types, below, restart on either). While an aircraft has no R, or only an unconfirmed type R, a change of contact eases the drawn height by a smoothstep over 1 s of elapsed display time (`DROP_CONTACT_EASE_MS`, `transitionProgress`); with an own or confirmed type R it eases by a fixed step per frame. A raised rest changes both (below).
-Display time that goes back before the start of the timed ease starts it anew from the last drawn height (`rewindClampEase`). More than `DROP_CONTACT_SEEK_MS` before the start it first had, in one step or many, the ease is dropped and the target drawn; entering or leaving replay drops it too. An ease that starts while another runs takes the last drawn height as its source.
+A backward seek also restarts the drawn offset of an aircraft with a learned R; a forward one does not (hovering types, below, restart on either).
+
+The drawn height eases across a change between clamped to the terrain and not (`hooks/interpolation/clampTransition.ts`), in one of three ways; an ease that starts while another runs takes the last drawn height as its source.
+
+While an aircraft has no R, or only an unconfirmed type R, and on entering contact over a raised rest (below), it eases by a smoothstep over 1 s of elapsed display time (`DROP_CONTACT_EASE_MS`, `easesContactChange`, `transitionProgress`).
+
+Else an aircraft that leaves the ground within 30 m (`LIFTOFF_EASE_MAX_GAP_METERS`) of the height it heads for follows that height at once, and only the gap from its last drawn height closes, by a smoothstep on frame time (`entry.timestamp`) from the last frame on the ground.
+
+That liftoff ease takes 500 ms a metre of gap, from 250 ms to 3 s (`LIFTOFF_EASE_*`), and never draws under sampled terrain unless the height headed for is under it. Frame time back before its start drops it. Every other change eases by a fixed step per frame.
+
+Display time that goes back before the start of the 1 s ease starts it anew from the last drawn height (`rewindEase`). More than `DROP_CONTACT_SEEK_MS` before the start it first had, in one step or many, that ease is dropped and the target drawn.
+
+Frame time moving more than `DROP_CONTACT_SEEK_MS` either way drops any of the three, starts none and draws the target (`applyCorrectedHeight`); entering or leaving replay drops them too. `tests/motion/liftoffEase.test.ts` and `tests/motion/liftoffClimb.test.ts` cover the liftoff.
 
 Contact hold (`contactHoldAt`, `startsHold` in `interpolation/contactHold.ts`; `heldOrRuledContact`, `startsInContact` in `groundContact.ts`; for an aircraft with a height, learned R or not): when an aircraft in contact first has its height go over the contact exit height, it stays in contact if the bracket's earlier sample is a still vNAS sample and the bracket moved under 500 m (`CONTACT_HOLD_MAX_ARM_STEP_M`; `TimelineInterpolationResult.bracketStartStopped`, `bracketStartsStopped` in `stores/timeline/vnasStillness.ts`).
 

@@ -32,6 +32,7 @@ function terrainStateFor(callsign: string, entry: InterpolatedAircraftState): Te
       prevClampState: startsClamped(entry),
       transition: null,
       prevCorrectedHeight: entry.interpolatedAltitude,
+      lastFrameAt: null,
     }
     sharedTerrainStateRef.current.set(callsign, terrainState)
   }

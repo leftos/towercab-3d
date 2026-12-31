@@ -212,6 +212,22 @@ export const CONTACT_HOLD_MAX_ARM_STEP_M = 500
 export const DROP_CONTACT_EASE_MS = 1000
 
 /**
+ * As an aircraft leaves the ground, what is left between its drawn height and the height it heads for closes over this
+ * long for each metre of it (ms), so closing it adds at most 3 m/s to the climb up to the gap LIFTOFF_EASE_MAX_MS
+ * stands for
+ */
+export const LIFTOFF_EASE_MS_PER_METER = 500
+
+/** The gap of a liftoff closes over at least this long (ms), however small it is */
+export const LIFTOFF_EASE_MIN_MS = 250
+
+/** The gap of a liftoff closes over at most this long (ms), so a wrong height does not last through the climb */
+export const LIFTOFF_EASE_MAX_MS = 3000
+
+/** A gap over this (m) as an aircraft leaves the ground is a seek, not a liftoff, and closes within a few frames */
+export const LIFTOFF_EASE_MAX_GAP_METERS = 30
+
+/**
  * A named fixed-wing aircraft under this speed (kt) is not flying. While it is, and no higher than
  * RAISED_REST_MAX_HEIGHT_METERS, a contact hold does not end at CONTACT_HOLD_MS, a steady wrong height is taken as its
  * raised rest and contact over that rest is not left. An estimate between the fastest taxi and the slowest flight seen

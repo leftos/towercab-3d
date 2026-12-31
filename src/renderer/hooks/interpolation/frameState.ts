@@ -8,24 +8,43 @@ import type { InterpolatedAircraftState } from '@/types/vatsim'
 /** Per aircraft in the data, the state it is drawn in; one Map for every caller of the hook */
 export const sharedInterpolatedStates = new Map<string, InterpolatedAircraftState>()
 
+/**
+ * The height easing from `source` to `target`: by HEIGHT_TRANSITION_LERP_FACTOR a frame, or, for a change of contact
+ * while the aircraft has no resting height or into contact over a raised rest, by a smoothstep over
+ * DROP_CONTACT_EASE_MS of display time from `easeStartedAt`
+ */
+export interface ClampTransition {
+  kind: 'clamp'
+  source: number
+  target: number
+  progress: number
+  easeStartedAt: number | null
+  /** `easeStartedAt` as the transition began, which no restart moves */
+  firstStartedAt: number | null
+}
+
+/**
+ * The height of an aircraft that left the ground: the height it heads for, followed at once, plus what is left of
+ * `gap`, which closes by a smoothstep over `durationMs` of frame time from `startedAt`
+ */
+export interface LiftoffTransition {
+  kind: 'liftoff'
+  /** The last drawn height over the one headed for as the ease started (m), negative below it */
+  gap: number
+  durationMs: number
+  /** Frame time (ms) of the last frame on the ground */
+  startedAt: number
+}
+
 /** Consolidated terrain correction state per aircraft */
 export interface TerrainCorrectionState {
   smoothedTerrainHeight: number
   prevClampState: boolean
-  /**
-   * The height easing from `source` to `target`: by HEIGHT_TRANSITION_LERP_FACTOR a frame, or, for a change of contact
-   * while the aircraft has no resting height or into contact over a raised rest, by a smoothstep over
-   * DROP_CONTACT_EASE_MS of display time from `easeStartedAt`
-   */
-  transition: {
-    source: number
-    target: number
-    progress: number
-    easeStartedAt: number | null
-    /** `easeStartedAt` as the transition began, which no restart moves */
-    firstStartedAt: number | null
-  } | null
+  /** The running ease of the drawn height; null without one */
+  transition: ClampTransition | LiftoffTransition | null
   prevCorrectedHeight: number
+  /** Frame time (ms) of the last frame drawn; null before the first */
+  lastFrameAt: number | null
 }
 
 /** Per aircraft, its terrain correction state */
