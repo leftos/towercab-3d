@@ -144,12 +144,11 @@
 - [ ] TC3D-594 Scan a model source once when it is switched on, not twice · release vNext+1
 - [ ] TC3D-617 Show newly converted aircraft models after Clear Cache · release vNext+1
 - [ ] TC3D-684 End the whole converter process tree on macOS and Linux
-- [ ] TC3D-851 Convert MSFS aircraft with the right paint, shading and see-through propellers · release vNext
 - [ ] TC3D-853 Move the converted model cache into the Rust host · release vNext+1
 - [ ] TC3D-854 Match aircraft to models in one tested function, with failures that expire · release vNext+1
 - [ ] TC3D-855 Mend the converter's smaller faults: A380 wings, stuck rudders, refused models, unused data · release vNext+1
 - [ ] TC3D-858 Stand the stand-in for a converting aircraft on the ground · release vNext+1
-- [ ] TC3D-859 Delete the unused FSLTL service and the model functions nothing calls · ships when ready
+- [ ] TC3D-866 Say why FSLTL or AIG counts as not installed when its folder is there · release vNext+1
 
 ## Aircraft motion model
 
@@ -204,7 +203,8 @@
 - [ ] TC3D-817 Move an aircraft smoothly when its data changes between VATSIM and vNAS, without a jump and a stand · release vNext+1
 - [ ] TC3D-828 Let the replay bar offer only what can be played, also during a replay and after opening a file · release vNext+1
 - [ ] TC3D-829 Spread the jump of all aircraft about 5 minutes into an instant replay · release vNext+1
-- [ ] TC3D-861 Draw a departure's climb evenly from the runway on · release vNext
+- [ ] TC3D-865 Draw a VATSIM departure's first climb no faster than its reports say · release vNext+1
+- [ ] TC3D-869 Run the 1 s ease of a contact change on frame time, so a source switch does not cut it short · release vNext+1
 
 ## Remote server hardening
 
@@ -328,6 +328,8 @@
 - [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext+1
 - [ ] TC3D-725 Show live CRC displays on the monitors of the tower cab, and zoom to the real window · release vNext+1
   - [ ] TC3D-727 Try out live capture of a CRC window for the cab monitors · release vNext+1
+- [ ] TC3D-870 Draw the lights of aircraft at night: beacon, strobes, wingtips, then landing and taxi lights · release vNext+2
+- [ ] TC3D-871 Remove the regular streaks in a closed cloud layer at sunset · release vNext+1
 
 ## Cleanup singles
 
@@ -392,6 +394,8 @@
 - [ ] TC3D-856 Review the prose of the user guide, the modding guide and the changelog · release vNext+1
 - [ ] TC3D-862 Mend cut and overlapping controls, most of them on phones · release vNext+1
 - [ ] TC3D-863 Read the settings of the old Electron version in the desktop app, or drop the import · release vNext+1
+- [ ] TC3D-864 Delete the six FSLTL and file commands of the host that nothing calls · ships when ready
+- [ ] TC3D-867 Add a diagnostic logging switch to Settings, with a way to send the log · release vNext+1
 
 ## Design files
 
