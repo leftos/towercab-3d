@@ -11,12 +11,12 @@ paths:
 
 # MSFS model conversion and mods
 
-The pipeline, the model matching flow and the `msfsModels` settings are in `docs/msfs-model-conversion.md`. Mod folders (each a `manifest.json` with its models, such as `mods/aircraft/{TYPE}/`) and the manifest formats are in `MODDING.md`; mods load at startup, so a new mod needs a restart.
+The pipeline is in `docs/msfs-model-conversion.md` and `docs/msfs-conversion-steps.md`; the model matching flow and the `msfsModels` settings are in `docs/msfs-model-index.md`. Mod folders (each a `manifest.json` with its models, such as `mods/aircraft/{TYPE}/`) and the manifest formats are in `MODDING.md`; mods load at startup, so a new mod needs a restart.
 
-- **One owner.** `ConversionOwner` in `src-tauri/src/conversion.rs` is the only place a converter is started; never start `fsltl_converter` anywhere else. Its limits, timeouts and shared jobs are in the doc's "Conversion Owner".
+- **One owner.** `ConversionOwner` in `src-tauri/src/conversion.rs` is the only place a converter is started; never start `fsltl_converter` anywhere else. Its limits, timeouts and shared jobs are in `docs/msfs-model-index.md`, "Conversion Owner".
 - **FSLTL's permission.** FSLTL's public FAQ prohibits converting its models without permission; the owner has the FSLTL team's OK for the app's conversion. The clause is quoted in `docs/plans/showcase-video-terms.md`.
 - **Package rule.** The converter opens only files inside the model's MSFS package (the folder holding `SimObjects/Airplanes`), with junctions and symlinks followed, and accepts a glTF buffer or image URI only as a plain file name. A whole-package junction (how AIG is installed on some machines) works; a junction on only `SimObjects` or `Airplanes` fails. Details in the doc's "Job file".
-- **MSFS source traps.** A mesh's primitives share one index list (`extras.ASOBO_primitive` says which part is whose), triangles are wound clockwise, and the alpha of `OPAQUE` paint is a day and night switch, not transparency. Details in the doc's "Conversion Steps".
+- **MSFS source traps.** A mesh's primitives share one index list (`extras.ASOBO_primitive` says which part is whose), triangles are wound clockwise, and the alpha of `OPAQUE` paint is a day and night switch, not transparency. Details in `docs/msfs-conversion-steps.md`, "Conversion Steps".
 - **Converter tests.** Stdlib `unittest` in `scripts/shipping/conversion/` (needs Pillow and numpy), run through the gate:
 
   ```bash

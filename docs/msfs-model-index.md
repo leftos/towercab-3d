@@ -1,0 +1,136 @@
+# MSFS Model Index
+
+How converted models are identified, indexed, converted on request, matched to aircraft and configured; the entry doc is [MSFS Model Conversion Pipeline](msfs-model-conversion.md).
+
+## Embedded Source Metadata
+
+Converted GLB files contain embedded source metadata in `asset.extras.towercab3d`:
+
+```json
+{
+  "asset": {
+    "version": "2.0",
+    "extras": {
+      "towercab3d": {
+        "converterVersion": 10,
+        "source": "aig",
+        "liveryTitle": "AIGAIM_United Airlines Boeing 737 MAX 8",
+        "folderName": "AIGAIM_AIA_B737-MAX8",
+        "aircraftType": "B38M",
+        "icaoAirline": null,
+        "gltfPath": "X:/Games/.../AIA_737-8_MAX_MSFS_LOD0.gltf",
+        "textureDirs": ["X:/Games/.../texture.UAL-United Airlines", ...],
+        "aircraftFolder": null
+      }
+    }
+  }
+}
+```
+
+This metadata allows tracing a converted GLB back to its source files without needing filesystem access. The host source paths (`source`, `liveryTitle`, `gltfPath`, `textureDirs`) are what the app and `lookup_glb_source.py` read; the file name is only a name.
+
+### Converter Version System
+
+The `converterVersion` field tracks which version of the conversion logic was used. When conversion bugs are fixed (e.g., animation baking for misaligned parts), this version is incremented to invalidate old cached models:
+
+**Version History:**
+- **Version 1**: Initial version with source metadata embedding
+- **Version 2**: Added animation baking for MSFS models (fixes misaligned flaps, slats, gear, spoilers, etc.)
+- **Version 3**: Fixed steering animations by using identity quaternion frame instead of frame 0
+- **Version 4**: Fixed model.cfg parsing to read GLTF filename from XML (fixes wrong engine variant textures causing white models)
+- **Version 5**: Fixed base_container resolution for FSLTL freighter variants (e.g., B77LF, B744F)
+- **Version 6**: Rust handles model.cfg parsing and hands the converter its resolved paths (fixes wrong engine variant for liveries)
+- **Version 7**: FROST materials (MSFS 2024 GeoDecalFrosted) replaced with solid color sampled from livery texture
+- **Version 8**: Exclude cargo/attachment GTLFs from model selection; fix single-digit LOD matching (fixes invisible hulls on freighter models)
+- **Version 9**: The app hands over a JSON job; output names are a sanitized title plus a hash of it (every GLB converted earlier is converted again once)
+- **Version 10**: Each material draws its own part of a mesh, normals are kept with the winding they belong to, see-through materials stay see-through, frost layers and parts the livery hides are left out
+
+**Implementation:**
+- Python converter: `CONVERTER_VERSION` constant in `convert_fsltl_batch.py`
+- TypeScript frontend: `CONVERTER_VERSION` constant in `MSFSModelConversionService.ts`
+- Rust owner and remote route: `CONVERTER_VERSION` constant in `conversion.rs`
+
+All three must match; the Rust test `conversion::tests::converter_versions_match` checks it.
+
+When loading cached models on startup, the frontend deletes GLBs of its own with an old or missing converter version, or with no `source` or `liveryTitle` in their extras, so the model is converted again once when it is next requested. A GLB without `asset.extras.towercab3d` is not the converter's: the scan marks it (`is_ours`), and neither the start, the size limit nor Clear Cache deletes it, since a user may pick a folder that holds other models.
+
+### Cache Integrity
+
+- **Atomic GLB writes**: the converter writes each GLB to `.{name}.{pid}.tmp` beside the final name and renames it into place, so a failed or killed conversion never leaves a truncated GLB under the loaded name. At start the converter removes `.*.tmp` files older than one hour from its output folder.
+- **Atomic index writes**: `save_model_cache` in `msfs.rs` writes the model index to a temp file in the cache folder and renames it over `{source}_model_cache.json`.
+- **Damaged GLBs**: `scan_cache_directory` compares the length in each GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no converter version (and logs a warning), so the app deletes it and converts the model again. One too damaged for its JSON to be read cannot be told from a foreign file and stays until its livery is converted again.
+- **Index path form**: every path in the index is joined by name, as the `model.cfg` or `base_container` spells it, never resolved through junctions. Canonical paths serve only comparisons and the package rule. `normalize_path_string` turns `\\?\UNC\server\share` into `\\server\share`, so a Community folder on a network share works.
+- **Index cache version**: `MODEL_CACHE_VERSION` in `msfs.rs` names the cache format. The listing does not use a cache of another version and rebuilds it once with a full scan.
+
+  The indexed contents match aircraft.cfg keys exactly (`atc_id_enable` does not overwrite `atc_id`, and `model = "X"` with spaces is read), and each livery lists only its own texture folders (see [Livery Texture Folder Order](msfs-conversion-steps.md#livery-texture-folder-order-fixed)).
+
+## Model Index Cache
+
+`index_source` in `msfs.rs` keeps one index per source (FSLTL and AIG), with a fingerprint per aircraft folder: the folder's own modification time and its `aircraft.cfg`'s modification time and size. The cache also records the package path and the `Airplanes` folder's modification time.
+
+`ModelIndexStore`, held in Tauri managed state, keeps each source's index in memory, with the cache file as its persistence. The file is read once, on first use; a file that is missing or cannot be parsed gives no index, and a corrupt one is logged as a warning. A read that fails is tried again on the next use.
+
+One listing of a source runs at a time. It puts its index in memory first and then saves the file, and keeps it only when the listed package is the one in the Community folder the settings name. `plan_index` picks what a listing does:
+
+- **Reuse**: nothing changed, so the cached models are returned.
+- **Full scan**: there is no usable cache (none, unreadable, another version or another package), an aircraft folder was added or removed, or the `Airplanes` folder's time changed.
+- **Partial re-index**: some folders' fingerprints changed. `scan_package` still reads every aircraft folder, but resolves liveries again only for the changed folders, the folders of their old and new ICAO types, and the folders that borrow a model or texture from them or name them (`base_container`, `model.cfg`). The other folders keep their cached models.
+
+A livery added inside an existing aircraft folder appears on the next start when it changes that folder's fingerprint, as an edit to `aircraft.cfg` does. An in-place edit of a `texture.cfg` or `model.cfg` alone changes no fingerprint and is not noticed.
+
+A folder that could not be read in full (its listing, its `aircraft.cfg` or a `model.cfg`) is saved so that the next start reads it again. A missing or unlistable `Airplanes` folder, at any point of the scan, returns no models and saves nothing.
+
+## Conversion Owner
+
+Every conversion, from the host window (`convert_msfs_model`) or a remote browser (`POST /api/msfs/convert`), runs through `ConversionOwner` in `src-tauri/src/conversion.rs`, held in Tauri managed state.
+
+It owns the converter lookup (`find_converter`), the job writer, the output-name function, and the Windows job object that kills the converter's whole process tree. On other systems a kill ends only the converter's direct child, so a process it started can outlive the kill. There is no other way to start a converter: the batch start, cancel and progress commands, `get_converter_path` and their TypeScript wrappers are gone.
+
+- **Job and result**: the owner writes a JSON job (`job.json`: version, source, texture scale, `gltf_path`, `texture_dirs`, and each livery's title and absolute output path) into a fresh `tc3d-convert-*` folder under the system temp folder and runs `fsltl_converter --job <job> --result <result>`.
+
+  The converter writes a JSON result (a `title`, `path`, `ok` and `error` per livery, plus `errors`) and exits 0 when every livery converted, 1 when one failed, 2 when the job is invalid. The folder is removed after the run; a folder older than a day, left by a crash, is swept when an owner starts. The converter reconfigures stdout and stderr to UTF-8, so a title outside the ANSI code page does not fail a finished conversion.
+- **Output names**: `conversion::output_file_name` is the one function naming a GLB: `{fsltl|aig}_{sanitized title}-{hash}.glb`. The title keeps `[A-Za-z0-9._-]`, every other character becomes `_`, runs of `_` collapse, edge `.`, `_` and `-` go, and it is cut at 80 characters; `hash` is the FNV-1a 32-bit hash of the unsanitized title as 8 hex digits, so titles that sanitize alike stay apart. The Python never names a file; it writes the `output` path it is given.
+
+  The prefix is the model index's `source` for the livery, which `convert_msfs_model` takes as an argument; the owner refuses any source but `fsltl` and `aig`.
+- **Finding a cached GLB**: the file name cannot be read back as the title, so the app reads each GLB's embedded `source` and `liveryTitle`: `scan_cache_directory` lists the key `{source}_{liveryTitle}` from them, and `find_cached_model` (Tauri command; `source` must be `fsltl` or `aig`, else null) returns the GLB `output_file_name` names, or null.
+
+  `read_glb_extras` in `msfs.rs` reads the JSON chunk at the length its header declares, and reads no extras from a chunk declaring more than 64 MiB or running past the end of the file.
+
+- **Limits**: at most 2 converters at once in all; remote browsers share 1 of them, so the host always has a slot. A remote caller is allowed 1 conversion in flight per device (IP) and at most 8 remote requests waiting; a request past either is refused at once.
+- **Timeouts**: a converter running past 5 minutes is killed (with its whole process tree on Windows, the direct child only elsewhere) and its callers get "timed out". A remote request waiting past 2 minutes for a slot is refused. The host has no queue wait, since its queue is the frontend's (2 at a time).
+
+  A killed converter that has not ended within 10 s (`KILL_DEADLINE`) is given up: an error is logged and its slot is freed.
+- **Shared jobs**: callers asking for the same output file (cache directory plus file name), host or remote, share one job; a job runs on a task the owner spawns. A host joining a remote browser's job promotes it and is never refused; a joining remote takes no remote slot.
+
+  Closing or reloading a browser tab cancels its conversion only while it is still queued, no other device waits for it and no host ever asked for it. A running conversion finishes and leaves its model.
+- **Verified output**: a conversion succeeds only when the output file exists, passes the cache scan's GLB check (`is_accepted_glb` in `msfs.rs`: the header length matches the file size), embeds the requested `liveryTitle` and is of the current converter version.
+
+  A verified file found after a timeout kill counts as success; a timed-out job that finds only an older file reports the timeout.
+- **Remote requests**: the model is looked up in the host's index first (enabled sources installed in the current Community folder), and a GLB already in the cache that passes the cache scan's check and is of the current converter version is answered without a converter. Any other cached file is converted again.
+
+  A model not found while such a source is not yet listed in this session is HTTP 503 with `Retry-After: 30`. A refusal for load is HTTP 503 with `Retry-After: 30`. Remote conversions always use the host's `msfsModels.textureScale`, whatever the request says.
+- **Browser retries**: on a 503 the frontend re-queues that model after `Retry-After` seconds (30 when absent), up to 3 times, then gives up for now without marking the model failed. A remote browser converts 1 model at a time; the desktop converts 2.
+
+## Model Matching Flow
+
+`AircraftModelService.checkMsfsModel` tries, in order, the first that matches winning:
+
+1. **User VMR rules**: the rule's alternatives, the first one with a cached or convertible model.
+2. **Registration match**: the callsign equals a private livery's `atc_id` for the type. For an aircraft with no airline code the result is cached per callsign (`{type}@{CALLSIGN}`), so two aircraft of one type do not share a livery.
+3. **Type + airline**: the exact livery.
+4. **Closest for the airline**: the airline's model closest in wingspan and length, with a scale factor.
+5. **Generic**: the type's ZZZZ (no-airline) livery.
+6. **Closest of any airline**: closest by size, skipping liveries registered to a private aircraft (no airline code, non-empty registration).
+
+With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapped or direct model, the built-in closest by size, then PA28 (GA) or B738. Reloading the MSFS model index clears the cached matches.
+
+## Settings (`GlobalSettings.msfsModels`)
+
+- `communityPath`: the MSFS Community folder.
+- `enableFsltl` / `enableAig`: turn each source on or off.
+- `priority`: source priority order (`['fsltl', 'aig']`).
+- `textureScale`: texture downscaling (`'full'` | `'2k'` | `'1k'` | `'512'`); remote conversions always use the host's.
+- `cacheDirectory`: where converted GLB files are stored.
+- `cacheLimitMB`: the cache's size limit, with LRU eviction past it.
+
+`enableFsltl`, `enableAig`, `textureScale` and `cacheLimitMB` are host-owned (a remote write keeps the host's values); `communityPath`, `cacheDirectory` and `vmrFiles` are host-private.
