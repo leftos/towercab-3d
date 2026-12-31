@@ -799,25 +799,16 @@ export interface WeatherSettings {
   /** Show Cesium fog (reduces terrain draw distance, default: true) */
   showCesiumFog: boolean
 
-  /** Show Babylon fog dome (visual fog atmosphere, default: true) */
-  showBabylonFog: boolean
+  /** Show the visible fog over aircraft, buildings and terrain (default: true) */
+  showFog: boolean
 
-  /** Show cloud layer planes based on METAR (default: true) */
+  /** Show the cloud layers of the METAR (default: true) */
   showClouds: boolean
 
-  /** Cloud plane opacity (0.3-0.8, default: 0.5) */
-  cloudOpacity: number
-
-  /**
-   * Fog dome opacity multiplier (0.5-2.0, default: 1.0)
-   * 0.5 = half opacity, 1.0 = default, 2.0 = double opacity
-   */
+  /** Scales the fog's optical depth (0.5-2.0, default: 1.0); higher is thicker */
   fogIntensity: number
 
-  /**
-   * Fog dome radius multiplier (0.5-2.0, default: 1.0)
-   * 0.5 = half METAR visibility, 1.0 = match METAR, 2.0 = double METAR visibility
-   */
+  /** Scales the METAR visibility that the fog and the hiding of datablocks use (0.5-2.0, default: 1.0) */
   visibilityScale: number
 
   /** Show rain/snow particle effects based on METAR (default: true) */
@@ -2033,9 +2024,8 @@ export const DEFAULT_SETTINGS: Omit<
   weather: {
     showWeatherEffects: true,
     showCesiumFog: true,
-    showBabylonFog: true,
+    showFog: true,
     showClouds: true,
-    cloudOpacity: 0.5,
     fogIntensity: 1.0,
     visibilityScale: 1.0,
     showPrecipitation: true,

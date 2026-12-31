@@ -75,7 +75,7 @@ const OLD_LABELS = [
   ['Interpolate Weather from Nearby Stations', 'weather.report.enableInterpolation'],
   ['Show Cloud Layers', 'weather.clouds.showClouds'],
   ['Cesium Fog (Distance Fade)', 'weather.fog.cesiumFog'],
-  ['Babylon Fog (Visual Atmosphere)', 'weather.fog.babylonFog'],
+  ['Babylon Fog (Visual Atmosphere)', 'weather.fog.visibleFog'],
   ['Visibility Scale', 'weather.fog.visibilityScale'],
   ['Show Precipitation (Rain/Snow)', 'weather.precipitation.show'],
   ['Droplets on the glass', 'weather.precipitation.glassDroplets'],

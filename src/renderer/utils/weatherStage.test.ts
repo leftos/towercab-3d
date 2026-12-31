@@ -1029,7 +1029,7 @@ describe('weatherStageGates', () => {
   const allOn: WeatherStageGateInput = {
     showWeatherEffects: true,
     showClouds: true,
-    showBabylonFog: true,
+    showFog: true,
     viewMode: '3d',
     logDepth: true,
     showLightning: true,
@@ -1051,9 +1051,9 @@ describe('weatherStageGates', () => {
     })
   })
 
-  it('maps showClouds to clouds and showBabylonFog to fog', () => {
+  it('maps showClouds to clouds and showFog to fog', () => {
     expect(weatherStageGates({ ...allOn, showClouds: false })).toMatchObject({ stage: true, clouds: false, fog: true })
-    expect(weatherStageGates({ ...allOn, showBabylonFog: false })).toMatchObject({
+    expect(weatherStageGates({ ...allOn, showFog: false })).toMatchObject({
       stage: true,
       clouds: true,
       fog: false,
@@ -1061,7 +1061,7 @@ describe('weatherStageGates', () => {
   })
 
   it('drops the stage when neither clouds nor fog are wanted', () => {
-    expect(weatherStageGates({ ...allOn, showClouds: false, showBabylonFog: false }).stage).toBe(false)
+    expect(weatherStageGates({ ...allOn, showClouds: false, showFog: false }).stage).toBe(false)
   })
 
   it.each([
@@ -1099,18 +1099,18 @@ describe('weatherStageGates', () => {
     [true, false],
     [false, true],
     [false, false],
-  ])('draws flashes in a storm with clouds %s and fog %s', (showClouds, showBabylonFog) => {
-    expect(weatherStageGates({ ...storm, showClouds, showBabylonFog })).toEqual({
+  ])('draws flashes in a storm with clouds %s and fog %s', (showClouds, showFog) => {
+    expect(weatherStageGates({ ...storm, showClouds, showFog })).toEqual({
       stage: true,
       clouds: showClouds,
-      fog: showBabylonFog,
+      fog: showFog,
       lightning: true,
       wetGround: false,
       missingLogDepth: false,
     })
   })
 
-  const noClouds = { showClouds: false, showBabylonFog: false }
+  const noClouds = { showClouds: false, showFog: false }
   it.each([
     ['without a storm', { stormActive: false }],
     ['with lightning off', { showLightning: false }],
@@ -1143,11 +1143,11 @@ describe('weatherStageGates', () => {
     [true, false],
     [false, true],
     [false, false],
-  ])('draws wet ground with clouds %s and fog %s', (showClouds, showBabylonFog) => {
-    expect(weatherStageGates({ ...wet, showClouds, showBabylonFog })).toEqual({
+  ])('draws wet ground with clouds %s and fog %s', (showClouds, showFog) => {
+    expect(weatherStageGates({ ...wet, showClouds, showFog })).toEqual({
       stage: true,
       clouds: showClouds,
-      fog: showBabylonFog,
+      fog: showFog,
       lightning: false,
       wetGround: true,
       missingLogDepth: false,

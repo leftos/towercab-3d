@@ -3,7 +3,7 @@ import { WeatherSourcesPanel } from '@/components/UI/settings/panels/WeatherSour
 import { deviceSetting } from '@/components/UI/settings/registry/defineSetting'
 import type { AllSettings, SettingDependency, SettingSection } from '@/components/UI/settings/registry/types'
 
-const NEEDS_BABYLON_FOG = 'Needs Visible fog'
+const NEEDS_VISIBLE_FOG = 'Needs Visible fog'
 const NEEDS_PRECIPITATION = 'Needs Rain and snow'
 
 const weatherEffects: SettingDependency = {
@@ -22,7 +22,7 @@ function withWeatherEffects(met: (settings: AllSettings) => boolean, innerReason
   }
 }
 
-const needsBabylonFog = withWeatherEffects(({ device }) => device.weather.showBabylonFog, NEEDS_BABYLON_FOG)
+const needsVisibleFog = withWeatherEffects(({ device }) => device.weather.showFog, NEEDS_VISIBLE_FOG)
 const needsPrecipitation = withWeatherEffects(({ device }) => device.weather.showPrecipitation, NEEDS_PRECIPITATION)
 
 export const WEATHER_SECTIONS: readonly SettingSection[] = [
@@ -110,14 +110,14 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
         control: { kind: 'toggle' },
       }),
       deviceSetting({
-        id: 'weather.fog.babylonFog',
-        fileKeys: ['weather.showBabylonFog'],
+        id: 'weather.fog.visibleFog',
+        fileKeys: ['weather.showFog'],
         label: 'Visible fog',
         hint: 'Draws fog over aircraft, buildings and terrain, and hides the datablocks of aircraft lost in it.',
         keywords: ['haze', 'mist', 'babylon', 'visual atmosphere', 'label'],
         dependsOn: weatherEffects,
-        get: (settings) => settings.weather.showBabylonFog,
-        set: (store, showBabylonFog) => store.updateWeatherSettings({ showBabylonFog }),
+        get: (settings) => settings.weather.showFog,
+        set: (store, showFog) => store.updateWeatherSettings({ showFog }),
         control: { kind: 'toggle' },
       }),
       deviceSetting({
@@ -126,7 +126,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
         label: 'Fog intensity',
         hint: 'How thick the fog looks. Lower is clearer.',
         keywords: ['haze', 'mist', 'foggy', 'opaque', 'dome'],
-        dependsOn: needsBabylonFog,
+        dependsOn: needsVisibleFog,
         get: (settings) => settings.weather.fogIntensity,
         set: (store, fogIntensity) => store.updateWeatherSettings({ fogIntensity }),
         control: { kind: 'slider', min: 0.5, max: 2, step: 0.1, unit: 'x' },
@@ -137,7 +137,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
         label: 'Fog distance',
         hint: 'How far you see in fog. At 2.0x it is twice the METAR visibility.',
         keywords: ['haze', 'mist', 'fog', 'far', 'scale'],
-        dependsOn: needsBabylonFog,
+        dependsOn: needsVisibleFog,
         get: (settings) => settings.weather.visibilityScale,
         set: (store, visibilityScale) => store.updateWeatherSettings({ visibilityScale }),
         control: { kind: 'slider', min: 0.5, max: 2, step: 0.1, unit: 'x' },

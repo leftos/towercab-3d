@@ -427,19 +427,19 @@ describe('a row whose setting depends on another', () => {
 describe('a row whose reason depends on the settings', () => {
   const FOG_INTENSITY = settingById('weather.fog.intensity')
   const EFFECTS = `Needs ${settingById('weather.report.enableWeatherEffects').label}`
-  const BABYLON = `Needs ${settingById('weather.fog.babylonFog').label}`
+  const VISIBLE_FOG = `Needs ${settingById('weather.fog.visibleFog').label}`
 
   it('shows the outer condition that fails, and the inner one once the outer holds', () => {
-    useSettingsStore.getState().updateWeatherSettings({ showWeatherEffects: false, showBabylonFog: false })
+    useSettingsStore.getState().updateWeatherSettings({ showWeatherEffects: false, showFog: false })
     expect(html(FOG_INTENSITY)).toContain(EFFECTS)
-    expect(html(FOG_INTENSITY)).not.toContain(BABYLON)
+    expect(html(FOG_INTENSITY)).not.toContain(VISIBLE_FOG)
 
     useSettingsStore.getState().updateWeatherSettings({ showWeatherEffects: true })
-    expect(html(FOG_INTENSITY)).toContain(BABYLON)
+    expect(html(FOG_INTENSITY)).toContain(VISIBLE_FOG)
     expect(html(FOG_INTENSITY)).not.toContain(EFFECTS)
 
-    useSettingsStore.getState().updateWeatherSettings({ showBabylonFog: true })
-    expect(html(FOG_INTENSITY)).not.toContain(BABYLON)
+    useSettingsStore.getState().updateWeatherSettings({ showFog: true })
+    expect(html(FOG_INTENSITY)).not.toContain(VISIBLE_FOG)
     expect(html(FOG_INTENSITY)).not.toMatch(/<input[^>]*disabled=""/)
   })
 })

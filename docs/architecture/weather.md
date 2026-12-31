@@ -160,7 +160,7 @@ useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset,
   It shares `surfaceNormal` with the lightning flash, and `placeCab` (hooks/useCesiumPrecipitation.ts) with the drops, so the tower cab the camera is in stays dry
 
 - Split in one file into useWeatherAnchor, useCloudNoise, useWeatherStageFrame and useWeatherStageComposite
-- Reads showWeatherEffects, showClouds, showBabylonFog, showLightning, showPrecipitation, stageQuality, visibilityScale, fogIntensity (scales the fog's optical depth, which is ln 20 over the reported visibility at 1: `METAR_VISIBILITY_OPTICAL_DEPTH`, 5% contrast left), weatherStore.useInterpolation / interpolatedWeather.visibility
+- Reads showWeatherEffects, showClouds, showFog, showLightning, showPrecipitation, stageQuality, visibilityScale, fogIntensity (scales the fog's optical depth, which is ln 20 over the reported visibility at 1: `METAR_VISIBILITY_OPTICAL_DEPTH`, 5% contrast left), weatherStore.useInterpolation / interpolatedWeather.visibility
 
   Disabled when there is nothing to draw (no anchor frame, or no layers, no fog, no storm that can flash and no wet ground); it stays enabled between flashes, since Cesium frees a disabled stage's shaders
 

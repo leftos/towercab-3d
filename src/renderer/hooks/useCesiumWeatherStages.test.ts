@@ -114,7 +114,7 @@ const settings = vi.hoisted(() => ({
   weather: {
     showWeatherEffects: true,
     showClouds: true,
-    showBabylonFog: true,
+    showFog: true,
     visibilityScale: 1,
     fogIntensity: 1,
     stageQuality: 'high' as string,
@@ -394,7 +394,7 @@ beforeEach(() => {
     stageQuality: 'high',
     showWeatherEffects: true,
     showClouds: true,
-    showBabylonFog: true,
+    showFog: true,
     showLightning: true,
     showPrecipitation: true,
     visibilityScale: 1,
@@ -892,7 +892,7 @@ describe('useCesiumWeatherStages lightning', () => {
 
   /** A viewer with neither clouds nor fog, in a storm, with a flash just started to the east */
   async function litViewer(): Promise<FakeViewer> {
-    Object.assign(settings.weather, { showClouds: false, showBabylonFog: false })
+    Object.assign(settings.weather, { showClouds: false, showFog: false })
     writeMetar('KOAK', true)
     const viewer = fakeViewer()
     await renderSettled(viewer)
@@ -944,7 +944,7 @@ describe('useCesiumWeatherStages lightning', () => {
 
   it('disables the stage in a storm while lightning is off and there is no cloud and no fog', async () => {
     const viewer = await litViewer()
-    Object.assign(settings.weather, { showLightning: false, showBabylonFog: true })
+    Object.assign(settings.weather, { showLightning: false, showFog: true })
     settle(viewer)
     frame(viewer, 16)
     expect(weatherStage(viewer)?.enabled).toBe(false)
@@ -1506,7 +1506,7 @@ describe('useCesiumWeatherStages drawn fog', () => {
     frame(viewer, 6000)
     expect(drawnFog()).not.toBeNull()
 
-    settings.weather.showBabylonFog = false
+    settings.weather.showFog = false
     settle(viewer)
     expect(drawnFog()).toBeNull()
   })
@@ -1594,7 +1594,7 @@ describe('useCesiumWeatherStages wet ground', () => {
   beforeEach(() => {
     nowMs = 100000
     vi.spyOn(performance, 'now').mockImplementation(() => nowMs)
-    Object.assign(settings.weather, { showClouds: false, showBabylonFog: false })
+    Object.assign(settings.weather, { showClouds: false, showFog: false })
     return () => vi.restoreAllMocks()
   })
 

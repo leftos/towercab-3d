@@ -946,7 +946,7 @@ function initialStageRefs(
  *
  * Reads `weatherStore` (cloud layers; METAR visibility, sky obscuration and
  * obscuration kind, or the interpolated ones while weather interpolation is on)
- * and the weather settings: `showClouds` gates the clouds, `showBabylonFog` the
+ * and the weather settings: `showClouds` gates the clouds, `showFog` the
  * fog and `visibilityScale` scales the fog visibility while `fogIntensity`
  * scales its optical depth, under `showWeatherEffects`. The fog fades in between
  * 10 and 8 SM (`stageFogFade`); a change of the visibility, sky-obscuration or
@@ -988,7 +988,7 @@ function initialStageRefs(
 export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: WeatherStagesOptions): boolean {
   const showWeatherEffects = useSettingsStore((state) => state.weather.showWeatherEffects)
   const showClouds = useSettingsStore((state) => state.weather.showClouds)
-  const showBabylonFog = useSettingsStore((state) => state.weather.showBabylonFog)
+  const showFog = useSettingsStore((state) => state.weather.showFog)
   const showLightning = useSettingsStore((state) => state.weather.showLightning ?? true)
   const showPrecipitation = useSettingsStore((state) => state.weather.showPrecipitation)
   const visibilityScale = useSettingsStore((state) => state.weather.visibilityScale)
@@ -1013,7 +1013,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const gates = weatherStageGates({
     showWeatherEffects,
     showClouds,
-    showBabylonFog,
+    showFog,
     viewMode,
     logDepth,
     showLightning,

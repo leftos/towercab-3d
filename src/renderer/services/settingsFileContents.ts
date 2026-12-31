@@ -2,6 +2,7 @@
 
 import { FLAT_KEY_PATHS } from '@/services/flatFileKeys'
 import { isRecord, type Values, valueAt, withValueAt } from '@/services/settingsFileValues'
+import { withVisibleFog } from '@/stores/fogSettingsMigration'
 import { migrateOldSettings } from '@/stores/settingsStore'
 import type { AirportParts, ExportData, ExportedAirportData, SelectiveExportData } from '@/types/exportImport'
 import { withBuildingShadows } from '@/utils/buildingShadows'
@@ -34,13 +35,14 @@ function flatDeviceValues(settings: Values): Values {
   return given.reduce((values, path) => withValueAt(values, path, valueAt(migrated, path)), refused)
 }
 
-/** The device store's values of a file that holds them in groups, with older building switches as today's settings */
+/** The device store's values of a file that holds them in groups, with older keys and building switches as today's settings */
 function groupedDeviceValues(settings: Values): Values {
-  const { cesium, graphics } = settings
+  const { cesium, graphics, weather } = settings
   return {
     ...settings,
     ...(isRecord(cesium) && { cesium: withBuildings3D(cesium) }),
     ...(isRecord(graphics) && { graphics: withBuildingShadows(graphics) }),
+    ...(isRecord(weather) && { weather: withVisibleFog(weather) }),
   }
 }
 

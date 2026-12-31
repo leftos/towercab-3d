@@ -82,7 +82,7 @@ describe('matchQualityLevel', () => {
         maxFramerate: 144,
         insetGraphics: { ...high.graphics.insetGraphics, maxFramerate: 60, buildings: true },
       },
-      weather: { ...high.weather, cloudOpacity: 0.8 },
+      weather: { ...high.weather, precipitationIntensity: 1.8 },
       memory: { ...high.memory, maxReplayDurationMinutes: 30 },
     }
     expect(matchQualityLevel(settings)).toBe('high')
@@ -119,13 +119,13 @@ describe('withQualityValues', () => {
         maxFramerate: 144,
         insetGraphics: { ...DEFAULT_SETTINGS.graphics.insetGraphics, maxFramerate: 30, buildings: true },
       },
-      weather: { ...DEFAULT_SETTINGS.weather, cloudOpacity: 0.8 },
+      weather: { ...DEFAULT_SETTINGS.weather, precipitationIntensity: 1.8 },
       memory: { ...DEFAULT_SETTINGS.memory, maxReplayDurationMinutes: 30 },
     }
     const written = withQualityValues(base, QUALITY_LEVELS[level])
     expect(written.graphics.maxFramerate).toBe(144)
     expect(written.graphics.insetGraphics).toMatchObject({ maxFramerate: 30, buildings: true })
-    expect(written.weather.cloudOpacity).toBe(0.8)
+    expect(written.weather.precipitationIntensity).toBe(1.8)
     expect(written.memory.maxReplayDurationMinutes).toBe(30)
   })
 

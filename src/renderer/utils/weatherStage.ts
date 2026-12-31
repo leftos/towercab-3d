@@ -682,7 +682,7 @@ export function sceneFogValues(input: {
 export interface WeatherStageGateInput {
   showWeatherEffects: boolean
   showClouds: boolean
-  showBabylonFog: boolean
+  showFog: boolean
   viewMode: ViewMode
   /** Whether the scene uses the logarithmic depth buffer the stage's depth path needs */
   logDepth: boolean
@@ -713,7 +713,7 @@ export interface WeatherStageGates {
 
 /**
  * Settings gating of the stage: `showClouds` gates the clouds and
- * `showBabylonFog` the fog, under the `showWeatherEffects` master switch; the
+ * `showFog` the fog, under the `showWeatherEffects` master switch; the
  * top-down view draws none, and without the logarithmic depth buffer the
  * stage hides itself. A thunderstorm brings the stage in for its flashes even
  * with clouds and fog off, unless `showLightning` is off; an inset draws the main
@@ -725,13 +725,13 @@ export interface WeatherStageGates {
  */
 export function weatherStageGates(input: WeatherStageGateInput): WeatherStageGates {
   const active = input.showWeatherEffects && input.viewMode !== 'topdown'
-  const wanted = active && (input.showClouds || input.showBabylonFog)
+  const wanted = active && (input.showClouds || input.showFog)
   const lightning = active && flashesWanted(input)
   const wetGround = active && wetGroundWanted(input)
   if (!input.logDepth || !(wanted || lightning || wetGround)) {
     return { stage: false, clouds: false, fog: false, lightning: false, wetGround: false, missingLogDepth: wanted }
   }
-  const { showClouds: clouds, showBabylonFog: fog } = input
+  const { showClouds: clouds, showFog: fog } = input
   return { stage: true, clouds, fog, lightning, wetGround, missingLogDepth: false }
 }
 

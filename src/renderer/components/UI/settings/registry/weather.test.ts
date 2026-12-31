@@ -7,7 +7,7 @@ import { DEFAULT_GLOBAL_SETTINGS, DEFAULT_SETTINGS } from '@/types/settings'
 
 const needs = (id: string) => `Needs ${SETTINGS.find((setting) => setting.id === id)?.label}`
 const EFFECTS = needs('weather.report.enableWeatherEffects')
-const BABYLON = needs('weather.fog.babylonFog')
+const VISIBLE_FOG = needs('weather.fog.visibleFog')
 const PRECIPITATION = needs('weather.precipitation.show')
 
 const withWeather = (weather: Partial<WeatherSettings>): AllSettings => ({
@@ -34,7 +34,7 @@ describe('the Weather page', () => {
         'weather.report.stageQuality',
       ],
       ['weather.clouds.showClouds'],
-      ['weather.fog.cesiumFog', 'weather.fog.babylonFog', 'weather.fog.intensity', 'weather.fog.visibilityScale'],
+      ['weather.fog.cesiumFog', 'weather.fog.visibleFog', 'weather.fog.intensity', 'weather.fog.visibilityScale'],
       [
         'weather.precipitation.show',
         'weather.precipitation.glassDroplets',
@@ -61,7 +61,7 @@ describe('the Weather page', () => {
       'weather.report.stageQuality',
       'weather.clouds.showClouds',
       'weather.fog.cesiumFog',
-      'weather.fog.babylonFog',
+      'weather.fog.visibleFog',
       'weather.fog.intensity',
       'weather.fog.visibilityScale',
       'weather.precipitation.show',
@@ -80,16 +80,16 @@ describe('the Weather page', () => {
     ['weather.clouds.showClouds', { showWeatherEffects: false }, false, EFFECTS],
     ['weather.fog.cesiumFog', { showWeatherEffects: true }, true, null],
     ['weather.fog.cesiumFog', { showWeatherEffects: false }, false, EFFECTS],
-    ['weather.fog.babylonFog', { showWeatherEffects: true }, true, null],
-    ['weather.fog.babylonFog', { showWeatherEffects: false }, false, EFFECTS],
-    ['weather.fog.intensity', { showWeatherEffects: true, showBabylonFog: true }, true, null],
-    ['weather.fog.intensity', { showWeatherEffects: true, showBabylonFog: false }, false, BABYLON],
-    ['weather.fog.intensity', { showWeatherEffects: false, showBabylonFog: true }, false, EFFECTS],
-    ['weather.fog.intensity', { showWeatherEffects: false, showBabylonFog: false }, false, EFFECTS],
-    ['weather.fog.visibilityScale', { showWeatherEffects: true, showBabylonFog: true }, true, null],
-    ['weather.fog.visibilityScale', { showWeatherEffects: true, showBabylonFog: false }, false, BABYLON],
-    ['weather.fog.visibilityScale', { showWeatherEffects: false, showBabylonFog: true }, false, EFFECTS],
-    ['weather.fog.visibilityScale', { showWeatherEffects: false, showBabylonFog: false }, false, EFFECTS],
+    ['weather.fog.visibleFog', { showWeatherEffects: true }, true, null],
+    ['weather.fog.visibleFog', { showWeatherEffects: false }, false, EFFECTS],
+    ['weather.fog.intensity', { showWeatherEffects: true, showFog: true }, true, null],
+    ['weather.fog.intensity', { showWeatherEffects: true, showFog: false }, false, VISIBLE_FOG],
+    ['weather.fog.intensity', { showWeatherEffects: false, showFog: true }, false, EFFECTS],
+    ['weather.fog.intensity', { showWeatherEffects: false, showFog: false }, false, EFFECTS],
+    ['weather.fog.visibilityScale', { showWeatherEffects: true, showFog: true }, true, null],
+    ['weather.fog.visibilityScale', { showWeatherEffects: true, showFog: false }, false, VISIBLE_FOG],
+    ['weather.fog.visibilityScale', { showWeatherEffects: false, showFog: true }, false, EFFECTS],
+    ['weather.fog.visibilityScale', { showWeatherEffects: false, showFog: false }, false, EFFECTS],
     ['weather.precipitation.show', { showWeatherEffects: true }, true, null],
     ['weather.precipitation.show', { showWeatherEffects: false }, false, EFFECTS],
     ['weather.precipitation.glassDroplets', { showWeatherEffects: true, showPrecipitation: true }, true, null],

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { QUALITY_LEVELS, SETTINGS_PRESETS } from '@/constants'
+import { renameVisibleFog, withVisibleFog } from '@/stores/fogSettingsMigration'
 import { dropNightDarkening, withoutNightDarkening } from '@/stores/nightSettingsMigration'
 import type {
   BuildingEffects,
@@ -170,6 +171,7 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
   [49, migrateBuildings3D],
   [52, migrateBuildingShadows],
   [53, dropNightDarkening],
+  [54, renameVisibleFog],
 ]
 
 /**
@@ -292,9 +294,6 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
             ...state.weather,
             ...updates,
             // Clamp numeric values
-            ...(updates.cloudOpacity !== undefined && {
-              cloudOpacity: Math.max(0.3, Math.min(0.8, updates.cloudOpacity)),
-            }),
             ...(updates.fogIntensity !== undefined && {
               fogIntensity: Math.max(0.5, Math.min(2.0, updates.fogIntensity)),
             }),
@@ -434,7 +433,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
           if (imported.weather && typeof imported.weather === 'object') {
             updates.weather = {
               ...DEFAULT_SETTINGS.weather,
-              ...imported.weather,
+              ...withVisibleFog(imported.weather),
               stageQuality: isWeatherQualityPreset(imported.weather.stageQuality)
                 ? imported.weather.stageQuality
                 : defaultWeatherQuality(),
@@ -505,7 +504,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 53,
+      version: 54,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -916,9 +915,8 @@ export function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
     weather: {
       showWeatherEffects: oldSettings.showWeatherEffects ?? DEFAULT_SETTINGS.weather.showWeatherEffects,
       showCesiumFog: oldSettings.showCesiumFog ?? DEFAULT_SETTINGS.weather.showCesiumFog,
-      showBabylonFog: oldSettings.showBabylonFog ?? DEFAULT_SETTINGS.weather.showBabylonFog,
+      showFog: oldSettings.showBabylonFog ?? DEFAULT_SETTINGS.weather.showFog,
       showClouds: oldSettings.showClouds ?? DEFAULT_SETTINGS.weather.showClouds,
-      cloudOpacity: oldSettings.cloudOpacity ?? DEFAULT_SETTINGS.weather.cloudOpacity,
       fogIntensity: oldSettings.fogIntensity ?? DEFAULT_SETTINGS.weather.fogIntensity,
       visibilityScale: oldSettings.visibilityScale ?? DEFAULT_SETTINGS.weather.visibilityScale,
       showPrecipitation: oldSettings.showPrecipitation ?? DEFAULT_SETTINGS.weather.showPrecipitation,
