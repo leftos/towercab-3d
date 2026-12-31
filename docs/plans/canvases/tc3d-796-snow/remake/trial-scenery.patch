@@ -1,0 +1,43 @@
+diff --git a/scenery/KDEN/manifest.json b/scenery/KDEN/manifest.json
+index 7560436e1..1cb856235 100644
+--- a/scenery/KDEN/manifest.json
++++ b/scenery/KDEN/manifest.json
+@@ -50,6 +50,17 @@
+       "replaces": [
+         "way/348668321"
+       ]
++    },
++    {
++      "id": "trial-vehicles",
++      "modelFile": "trial-vehicles.glb",
++      "scale": 1,
++      "position": {
++        "lat": 39.8617,
++        "lon": -104.6725,
++        "height": 0,
++        "rotation": 20
++      }
+     }
+   ],
+   "cameraPosition": {
+diff --git a/src/renderer/hooks/useSceneryModels.ts b/src/renderer/hooks/useSceneryModels.ts
+index c042976d1..4e8723371 100644
+--- a/src/renderer/hooks/useSceneryModels.ts
++++ b/src/renderer/hooks/useSceneryModels.ts
+@@ -24,6 +24,7 @@ import * as Cesium from 'cesium'
+ import { type RefObject, useCallback, useEffect, useRef } from 'react'
+ import { addWizardCab } from '@/hooks/cabWizardPlacement'
+ import { useLampFlash } from '@/hooks/useLampFlash'
++import { snowTrial } from '@/hooks/useSnowCover'
+ import { modService } from '@/services/ModService'
+ import type { SceneryHandle } from '@/types/harness'
+ import type { LoadedScenery, LoadedSceneryModel, OsmBuildingPart } from '@/types/mod'
+@@ -389,7 +390,7 @@ function loadSceneryModel(
+   return addGroundedModel({
+     ...load,
+     // The tower stands round the viewpoint, so it must not count as something that hides an aircraft.
+-    inSceneDepth: !model.isTower,
++    inSceneDepth: model.isTower ? snowTrial().towerWhite === true : !(snowTrial().smallClean && id.startsWith('trial-')),
+     position: () => ({ lat, lon }),
+     matrixAt: (ground) => towerModelMatrix(lon, lat, ground + height, rotation, scale),
+     onGround: undefined,

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Snow on the ground</title>
+<style>
+body{font:17px/1.45 system-ui,sans-serif;margin:0 auto;max-width:1800px;padding:24px;background:#14171b;color:#e6e9ec}
+h1{font-size:26px;margin:0}h2{font-size:21px;margin:40px 0 10px}h3{font-size:17px;margin:0 0 8px}p{margin:6px 0 0;color:#c3cad1}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px}.lane{margin:0}img{width:100%;display:block;border-radius:4px;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:90px repeat(3,1fr);gap:10px;align-items:center}.grid img{margin:0}.grid span{color:#c3cad1}
+@media(max-width:900px){.pair{grid-template-columns:1fr}}
+</style>
+<h1>Snow on the ground</h1>
+<h2>1. The control tower's roof?</h2>
+<div class="pair">
+<article class="lane" id="1A"><h3>A. Bare</h3><img src="img/q1-den-bare.webp" alt="Denver tower, bare roof"><img src="img/q1-sfo-bare.webp" alt="San Francisco tower, bare roof"><p>Works: snow skips the tower.</p><p>Worst: one grey roof among white ones.</p></article>
+<article class="lane" id="1B"><h3>B. White</h3><img src="img/q1-den-white.webp" alt="Denver tower, white roof"><img src="img/q1-sfo-white.webp" alt="San Francisco tower, white roof"><p>Works: the tower counts as a building.</p><p>Worst: red lamps turn half white; labels may hide behind window posts.</p></article>
+</div>
+<h2>2. Runways, until clearing is built?</h2>
+<div class="pair">
+<article class="lane" id="2A"><h3>A. White</h3><img src="img/q2-white.webp" alt="Boston, everything white"><p>Works: snow covers all ground alike.</p><p>Worst: no runway to see.</p></article>
+<article class="lane" id="2B"><h3>B. Clear (painted in)</h3><img src="img/q2-cleared.webp" alt="Boston, pavement clear"><p>Works: snow stays off paved areas.</p><p>Worst: some airports list only runways, so taxiways stay white.</p></article>
+</div>
+<h2>3. The view from above?</h2>
+<div class="pair">
+<article class="lane" id="3A"><h3>A. As in summer</h3><img src="img/q3-summer.webp" alt="Boston from above, green"><p>Works: no snow from above.</p><p>Worst: the two views disagree.</p></article>
+<article class="lane" id="3B"><h3>B. White</h3><img src="img/q3-white2.webp" alt="Boston from above, white"><p>Works: same snow in both.</p><p>Worst: runways vanish until cleared; shores look jagged.</p></article>
+</div>
+<h2>4. Vehicles? (box stand-ins)</h2>
+<div class="pair">
+<article class="lane" id="4A"><h3>A. White</h3><img src="img/q4-white.webp" alt="Vehicles with white tops"><p>Works: all scenery alike.</p><p>Worst: busy trucks look abandoned.</p></article>
+<article class="lane" id="4B"><h3>B. Clean</h3><img src="img/q4-clean.webp" alt="Clean vehicles"><p>Works: small models are marked to skip snow.</p><p>Worst: unmarked ones turn white.</p></article>
+</div>
+<h2>5. This look: yes or no?</h2>
+<div class="grid lane" id="5">
+<span>5 mm</span><img src="img/g-5-noon.webp" alt="Boston, 5 mm, noon"><img src="img/g-5-dusk.webp" alt="Boston, 5 mm, dusk"><img src="img/g-5-night.webp" alt="Boston, 5 mm, night">
+<span>30 mm</span><img src="img/g-30-noon.webp" alt="Boston, 30 mm, noon"><img src="img/g-30-dusk.webp" alt="Boston, 30 mm, dusk"><img src="img/g-30-night.webp" alt="Boston, 30 mm, night">
+<span>200 mm</span><img src="img/g-200-noon.webp" alt="Boston, 200 mm, noon"><img src="img/g-200-dusk.webp" alt="Boston, 200 mm, dusk"><img src="img/g-200-night.webp" alt="Boston, 200 mm, night">
+<span>30 mm, far haze</span><img src="img/far-noon.webp" alt="Denver, far haze, noon"><img src="img/far-dusk.webp" alt="Denver, far haze, dusk"><img src="img/far-night.webp" alt="Denver, far haze, night">
+</div>
+</html>
