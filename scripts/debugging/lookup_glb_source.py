@@ -5,7 +5,7 @@ GLB Source Lookup Tool
 Given a converted GLB file, finds the original MSFS source files. The source and livery
 title come from the metadata the converter embeds in the GLB (asset.extras.towercab3d),
 never from the file name. When the GLB embeds no host paths, the source is found by
-searching the Community folder with the same discovery logic as msfs.rs.
+searching the Community folder with the same discovery logic as src-tauri/src/msfs/.
 
 Usage:
     python lookup_glb_source.py "X:/cache/aig_AIGAIM_United_Airlines_Boeing_737_MAX_8-3f9a1c2e.glb"
@@ -37,7 +37,7 @@ def parse_aircraft_cfg_all_liveries(aircraft_dir: Path) -> list[dict]:
     Parse FLTSIM sections from aircraft.cfg.
     Returns list of dicts with: title, texture_folder, icao_airline, icao_type
 
-    Mirrors the Rust function in msfs.rs
+    Mirrors the Rust functions in src-tauri/src/msfs/aircraft_cfg.rs
     """
     cfg_path = aircraft_dir / "aircraft.cfg"
     if not cfg_path.exists():

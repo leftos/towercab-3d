@@ -3,7 +3,7 @@
  *
  * These utilities replicate the Rust backend functionality for use in Node.js tests:
  * - VMR file parsing (from vmr.rs)
- * - MSFS model directory scanning (from msfs.rs)
+ * - MSFS model directory scanning (from src-tauri/src/msfs/)
  *
  * This allows running model matching tests without the Tauri runtime.
  */
@@ -117,7 +117,7 @@ export function parseVMRFiles(filePaths: string[]): ParsedVmrRule[] {
 }
 
 // =============================================================================
-// AIRCRAFT.CFG PARSING (replicates msfs.rs logic)
+// AIRCRAFT.CFG PARSING (replicates msfs/aircraft_cfg.rs logic)
 // =============================================================================
 
 interface AircraftCfgLivery {
@@ -320,7 +320,7 @@ function findGltfInDir(aircraftDir: string): string | null {
 }
 
 // =============================================================================
-// MODEL SCANNING (replicates msfs.rs logic)
+// MODEL SCANNING (replicates msfs/listing.rs logic)
 // =============================================================================
 
 interface SourceConfig {
@@ -330,7 +330,7 @@ interface SourceConfig {
 
 /**
  * Scan an MSFS model source directory and build a model index
- * Replicates list_models_unified from msfs.rs
+ * Replicates list_models_unified from msfs/listing.rs
  */
 export function scanMSFSModels(
   basePath: string,

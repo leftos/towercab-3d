@@ -4,7 +4,7 @@ paths:
   - "src/renderer/services/AircraftModelService.ts"
   - "src/renderer/services/ModService.ts"
   - "src-tauri/src/conversion.rs"
-  - "src-tauri/src/msfs.rs"
+  - "src-tauri/src/msfs/**"
   - "scripts/shipping/conversion/**"
   - "scripts/shipping/build/build_converter.py"
 ---
