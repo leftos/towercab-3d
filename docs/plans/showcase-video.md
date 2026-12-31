@@ -138,7 +138,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Traffic:** None.
 - **What could go wrong:** The tower is about 870 m away, so at 1 mile it is pale and below that it is gone. Fog changes ease in, so start the change early. Fog forced by hand is lost when the next weather report loads; force it again just before.
 
-### Shot 7, 0:42 to 0:47 (5 s): "Rain streaks the tower cab windows"
+### Shot 7, 0:42 to 0:47 (5 s): "Raindrops on the tower cab windows"
 
 - **Place:** KSMF, inside the tower cab, looking north along the airfield (bearing 2).
 - **Camera:** A slow turn of 10 degrees to the right over the 6 s of the take, slow at both ends; the cut shows its first 5 s.

@@ -64,7 +64,7 @@
     {
       "name": "7 rain on glass",
       "airport": "KSMF",
-      "caption": "Rain streaks the tower cab windows",
+      "caption": "Raindrops on the tower cab windows",
       "parts": [{ "take": "s07-rain", "seconds": 5 }]
     },
     {
