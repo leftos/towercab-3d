@@ -1,6 +1,6 @@
 # Pushback tug
 
-Status: design drafted for the owner, not started. TC3D-363 (Draw a pushback tug hitched to an aircraft that is pushing back). Nothing is built before the owner approves it; a picture page for the choices at the end comes next.
+The approved design of TC3D-363 (Draw a pushback tug hitched to an aircraft that is pushing back), built in the parts named under "Steps to build it".
 
 An aircraft that is pushed back is drawn today sliding backwards on its own. This design draws a tug at its nose for the push, lets it unhitch and drive off, and says when no tug may appear.
 
@@ -87,7 +87,7 @@ How often a parked aircraft would raise a false tug, worked out with random posi
 | RealTraffic, 10 m in 20 s, three steps in a row | 2 m | 0 |
 | RealTraffic, 10 m in 20 s, three steps in a row | 3 m | 1.5 |
 
-**Unmeasured:** no recorded push from either feed was found on this machine, so the real noise, the share of RealTraffic aircraft with a true heading and the speeds of simulator push tools are unknown. Step 1 records some and may move the thresholds.
+**Unmeasured:** no recorded push from either feed was found on this machine, so the real noise, the share of RealTraffic aircraft with a true heading and the speeds of simulator push tools are unknown. The recording before the switch-on may move the thresholds.
 
 ### What must not be taken for a push
 
@@ -138,7 +138,7 @@ Read once per model file, beside the ground data, from the bytes already fetched
 
 Measured over the 244 converted FSLTL and AIG models in this PC's two caches: rule 1 finds 223, rule 2 finds 20, and the one miss is a Cessna 170, a tail-wheel type. Where both rules answer (164 models) they differ by 3 mm in the median and 0.94 m at most. The B738's wheelbase comes out at 15.58 m.
 
-The 39 built-in models are old-format files whose axes and origins differ from one to the next, with no wheel clips. They never change, so a small table holds each one's nose wheel and tip, measured once by a script. A mod's aircraft goes through the three rules.
+The 39 built-in models are old-format files whose axes and origins differ from one to the next, with no wheel clips. The four plotted for the picture page (A320, 777-200, 777-300, CRJ900) have no landing gear at all, so the table takes the place of their nose wheel from the type's real wheelbase, not from the model. They never change, so a small table holds each one's nose wheel and tip, measured once by a script. A mod's aircraft goes through the three rules.
 
 The position is scaled by the model's own length scale. For an aircraft with no usable model yet, the tug waits until one is loaded.
 
@@ -200,20 +200,20 @@ vNAS often goes quiet for an aircraft that stands still, so silence after a push
 - **Pool:** 24 tugs per window, loaded at the first push rather than at the start, hidden and reused like the aircraft pool. Past 24, the nearest to the camera are drawn.
 - **Working it out:** the push is searched again only when an aircraft gets a new sample, about once a second. Per frame only aircraft with a tug do any work.
 - A window with no push loads no tug and does only the once-a-second search.
-- **Unmeasured:** the frame time. Step 4 reads it with twenty test pushes, through the harness's `perf`. The target is under 0.5 ms of page time in the main view.
+- **Unmeasured:** the frame time. The drawing part reads it with twenty test pushes, through the harness's `perf`. The target is under 0.5 ms of page time in the main view.
 
 ## The model
 
 | Route | For | Against |
 |---|---|---|
 | **Build two here, scripted Blender** (recommended) | Both kinds, one look, our own parts for bar, beacon and lamps, within budget, no licence question | Two modelling runs and an art review |
-| [3DAssets Pushback Tug](https://3dassets.dev/assets/airport-terminal-and-ground-operations-pushback-tug-92c14e4b), [CC0](https://3dassets.dev/license) | Free to ship with no credit; 5.32 x 2.76 x 2.53 m, 1,320 triangles, 56 KB | Tow-bar kind only, no bar; 14 draw parts; toy-like flat colours; 2.5 m high |
+| [3DAssets Pushback Tug](https://3dassets.dev/assets/airport-terminal-and-ground-operations-pushback-tug-92c14e4b), [CC0](https://3dassets.dev/license) | Its site did not answer when the picture page was made. Free to ship with no credit; 5.32 x 2.76 x 2.53 m, 1,320 triangles, 56 KB | Tow-bar kind only, no bar; 14 draw parts; toy-like flat colours; 2.5 m high |
 | [Polyfork Pushback Tug](https://polyfork.dev/asset/pushback-tug-8eab46), CC BY 4.0 for the file | 5.96 x 2.74 x 2.51 m, 2,579 triangles, 7 draw parts | Needs a credit; tow-bar kind only, no bar |
 | [Aircraft tractor by propmaker1](https://sketchfab.com/3d-models/aircraft-tractor-lowpoly-model-2e9a078c365243c888f4c70f85be7b85), CC BY | 3,000 triangles | Needs a credit; not opened: Sketchfab wants a sign-in |
-| [FlightGear's Goldhofert and Douglas tugs](https://gitlab.com/flightgear/fgdata/-/tree/next/Models/Airport/Pushback) | From the project our built-in aircraft come from, and this app is GPL-2.0 too | An old format to convert; the files' own authorship and licence notes are unread |
+| [FlightGear's Goldhofert and Douglas tugs](https://gitlab.com/flightgear/fgdata/-/tree/next/Models/Airport/Pushback) | From the project our built-in aircraft come from, and this app is GPL-2.0 too | Detailed low tugs of 19,119 and 21,932 triangles, over the budget; company names on them; one credits another author, whose licence is unread |
 | [Airport pushback tug by Pilot_WL](https://sketchfab.com/3d-models/airport-pushback-tug-d165180208494a90a604d3811c94a1a6) | Towbarless and detailed | **Out:** non-commercial licence, 54,100 triangles |
 
-No free towbarless tug that the app may ship was found, and the towbarless kind is the one that fits under a wide-body's nose. The free models stay a fallback for the tow-bar tug, and the CC0 one can stand in while the code is built.
+No free towbarless tug that the app may ship was found, and the towbarless kind is the one that fits under a wide-body's nose. The two are built here. A plain block of the true size stands in while the code is built.
 
 **Brief for the two models:**
 
@@ -256,26 +256,24 @@ No free towbarless tug that the app may ship was found, and the towbarless kind 
 
 ## Steps to build it
 
-Tool calls are a rough guess per implementer run.
+One issue a part, under TC3D-363; what waits on what is on the issues.
 
-| # | Step | Files | Calls |
-|---|---|---|---|
-| 1 | Record real pushes from vNAS and RealTraffic and set the thresholds from them. Needs the owner's sign-in and live traffic | A dev script in `scripts/dev/`; this document | 30 |
-| 2 | The push rule and phases, with their tests | `utils/aircraft/pushbackTug.ts`, `constants/pushbackTug.ts`, `aircraftTimelineStore.ts` (reading a callsign's drawn samples), `tests/motion/pushbackTug.test.ts` | 60 |
-| 3 | The nose wheel: three rules, the built-in table and its script | `utils/gltf/groundDataComputation.ts`, `utils/gltf/types.ts`, `utils/gltfAnimationParser.ts`, `constants/builtinNoseWheels.ts`, `scripts/dev/` | 50 |
-| 4 | Drawing: placement, pool, fades, the harness, with the CC0 tug as a stand-in; the cost reading | `utils/tugPlacement.ts`, `hooks/usePushbackTugs.ts`, `CesiumViewer.tsx`, `useAircraftModels.ts` (says which aircraft it drew), `useAgentHarness.ts`, `types/harness.ts` | 90 |
-| 5 | The relay carries `headingIsTrue` | `src-tauri/src/server.rs`, `types/remote.ts`, `SettingsSharedWorkerService.ts`, `useRemoteObservations.ts`, their tests | 25 |
-| 6 | The two tug models, by the modeller, then an art review | `scripts/ground-vehicles/`, `src/renderer/public/`, `CREDITS.md` | 120 |
-| 7 | Night lights and beacon | `hooks/usePushbackTugs.ts`, `utils/sceneryLight.ts` | 25 |
-| 8 | The setting, the user guide, the changelog, a Task Index row | `types/settings.ts`, `settingsStore.ts`, `registry/models.ts`, `USER_GUIDE.md`, `CHANGELOG.md`, `docs/architecture/aircraft-drawing.md` | 30 |
+| Part | Issue | Files |
+|---|---|---|
+| The push rule and phases, with their tests | TC3D-928 | `utils/aircraft/pushbackTug.ts`, `constants/pushbackTug.ts`, `aircraftTimelineStore.ts` (reading a callsign's drawn samples), `tests/motion/pushbackTug.test.ts` |
+| The nose wheel: three rules, the built-in table and its script, and which models can steer | TC3D-929 | `utils/gltf/groundDataComputation.ts`, `utils/gltf/types.ts`, `utils/gltfAnimationParser.ts`, `constants/builtinNoseWheels.ts`, `scripts/dev/` |
+| Drawing: placement, pool, fades, the turning nose wheels, the harness, with a plain block as a stand-in; the cost reading | TC3D-932 | `utils/tugPlacement.ts`, `hooks/usePushbackTugs.ts`, `CesiumViewer.tsx`, `useAircraftModels.ts` (says which aircraft it drew), `useAgentHarness.ts`, `types/harness.ts` |
+| The relay carries `headingIsTrue` | TC3D-930 | `src-tauri/src/server/observations.rs`, `types/remote.ts`, `SettingsSharedWorkerService.ts`, `useRemoteObservations.ts`, their tests |
+| The two tug models, by the modeller, then an art review | TC3D-931 | `scripts/ground-vehicles/`, `src/renderer/public/`, `CREDITS.md` |
+| Night lights and beacon | TC3D-933 | `hooks/usePushbackTugs.ts`, `utils/sceneryLight.ts` |
+| Record real pushes from vNAS and RealTraffic and set the thresholds from them; needs the owner's sign-in and live traffic | TC3D-934 | A dev script in `scripts/dev/`; this document |
+| The setting, the user guide, the changelog, a Tasks row; the tug is switched on | TC3D-935 | `types/settings.ts`, `settingsStore.ts`, `registry/models.ts`, `USER_GUIDE.md`, `CHANGELOG.md`, `docs/architecture/aircraft-drawing.md` |
 
-- 2 and 3 can run side by side; 4 needs both. 5 stands alone.
-- 6 and 7 need `feat/custom-scenery` on `main`: the Blender helpers and the light shader live there. 8 is best after `feat/settings-drawer`.
-- Step 4 brings the setting's field, off, so users see nothing. Step 8 adds its row and turns it on.
+The drawing part brings the setting's field, off, so users see nothing until the last part adds its row and turns it on.
 
 ## Risks
 
-- **Real feeds may differ from the sums here.** Step 1 comes first for that reason.
+- **Real feeds may differ from the sums here.** The recording before the switch-on may change the thresholds, and a few tests with them.
 - **Simulator push tools are not real tugs.** Some turn an aircraft almost on the spot; the 60 degree limit then leaves the tug at an angle the movement does not match.
 - **A fading model is drawn see-through** for about a second, and its far side may show through its near side.
 - **Close neighbours:** the tug drives off without looking and can pass through another aircraft or a building.
@@ -287,41 +285,14 @@ Tool calls are a rough guess per implementer run.
 - *Push*: one unbroken pushback, pauses under 25 s included.
 - *Towbarless tug*: a low tug that grips the nose wheels itself.
 
-## OPEN CHOICES FOR THE OWNER
+## The owner's choices
 
-The recommendation comes first in each. **[picture]** marks a choice to make from the picture page.
+Made from the [picture page](canvases/tc3d-363-tug/index.html), whose recipe is beside it.
 
-### 1. Which tugs **[picture]**
-
-- **A. Two kinds:** a small tug with a tow bar up to the B757-200, a wide low towbarless one for wide-bodies. Worst case: two models to build, and an airport known for towbarless tugs shows tow bars on its A320s.
-- **B. One tow-bar tug, scaled up for wide-bodies.** Worst case: at a B777 it looks like a toy blown up, with a cab door three metres high.
-- **C. Towbarless for all, in two sizes.** Worst case: on a 737 or a regional jet its body cuts into the low nose.
-
-### 2. Where the models come from **[picture]**
-
-- **A. Build them here.** Worst case: about 120 agent calls and a second round after the art review.
-- **B. Ship the free CC0 tug, and build only the wide-body one.** Worst case: the two look like they come from different games.
-- **C. Convert FlightGear's tugs.** Worst case: old, coarse models that need as much work as new ones.
-
-### 3. How the tug arrives **[picture]**
-
-- **A. Fades in, hitched, as the push begins:** about 2 s in on vNAS, 10 s on RealTraffic. Worst case: on RealTraffic the aircraft slides alone for 10 s, then a tug appears at its nose.
-- **B. Stands hitched at every parked airliner.** Worst case: tugs at 60 gates all evening, most of which never push, and three times the cost.
-- **C. Vanishes and appears with no fade.** Worst case: it pops in and out in plain sight of the tower.
-
-### 4. How the tug leaves **[picture]**
-
-- **A. Waits 25 s, backs off, drives 30 m toward the stand, fades;** about 50 s in all. Worst case: it drives through a parked neighbour.
-- **B. Fades in place 10 s after the stop.** Worst case: every push ends with a tug dissolving at the nose.
-- **C. Stays at the nose until the aircraft taxis.** Worst case: it stands there for ten minutes, then vanishes as the aircraft rolls through it.
-
-### 5. Which aircraft get one
-
-- **A. 19.5 m and longer:** airliners, regional turboprops and large business jets. Worst case: a Challenger at a small field, moved by hand in real life, gets an airline tug.
-- **B. Airliners only.** Worst case: a hand-kept list of types, and a Gulfstream slides back alone.
-- **C. Every jet and twin turboprop from 13 m.** Worst case: a tug as big as the King Air it pushes.
-
-### 6. Turn the nose wheels with the tug **[picture]**
-
-- **A. Not in the first version:** the wheels stay straight. Worst case: close up in a tight turn, the bar stands 30 degrees off the wheels it is fixed to.
-- **B. Turn them on models that can:** 144 of the 244 measured have a steering clip. Worst case: about 40 more agent calls, and two A320s side by side behave differently.
+- **Which tugs:** two kinds, as in "Which aircraft, and which tug".
+- **Where the models come from:** both are built here.
+- **How the tug arrives:** it fades in, hitched, as the push begins.
+- **How it leaves:** it waits 25 s, backs off, drives 30 m toward the stand and fades.
+- **Which aircraft get one:** fixed-wing types from 19.5 m long.
+- **The nose wheels turn with the tug** on models that have a steering clip (144 of the 244 measured); on the others they stay straight. Two A320s side by side may differ in that.
+- **The recording of real pushes** comes after the build and before the tug is switched on for users.

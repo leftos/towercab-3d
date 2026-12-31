@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TC3D-363 Pushback tug: five choices</title>
+<style>
+:root{--page:#f4f5f3;--ink:#1c2226;--muted:#59636a;--panel:#fff;--line:#d5d9d6;--accent:#b07c00}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1640px;padding:28px 24px 60px;background:var(--page);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",sans-serif}
+h1{margin:0;font-size:28px}
+body>section{margin-top:44px}
+h2{margin:0 0 4px;font-size:22px}
+.note{margin:0 0 14px;color:var(--muted)}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.lanes.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lane,body .mt-lane{padding:14px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:6px}
+h3,body .mt-lane h2{margin:0;font-size:18px}
+.lane>img{margin-top:10px}
+.lane p,body .mt-lane p{margin:3px 0 0;color:var(--ink)}
+.lane .worst,body .mt-lane .worst{color:var(--muted)!important}
+figure{margin:12px 0 0}
+.lane img{display:block;width:100%;height:auto;margin-top:4px}
+.lane img.far{width:480px;max-width:100%;margin:4px auto 0}
+.lane a{color:#7a5600}
+body .mt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+body .mt-bar output{display:none}
+.clock{margin:0 0 10px;font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:1000px){.lanes,.lanes.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>Pushback tug: five choices</h1>
+<p class="note">A is the design's pick. Grey lines: worst cases. Our tugs are rough.</p>
+
+<section id="s1"><h2>1. Which tugs?</h2>
+<p class="note">A320, B777, CRJ900: at 30 m, then 600 m from the tower.</p>
+<div class="lanes">
+<div class="lane" id="1A"><h3>A. Two kinds</h3><p>Tow bar up to the B757, low tug above.</p><p class="worst">Wrong where airports use low tugs.</p><figure><img src="media/1_a320_bar_30.webp" alt="A320, 30 m"><img class="far" src="media/1_a320_bar_600.webp" alt="A320, 600 m"></figure><figure><img src="media/1_b772_lowbig_30.webp" alt="B777, 30 m"><img class="far" src="media/1_b772_lowbig_600.webp" alt="B777, 600 m"></figure><figure><img src="media/1_crj900_bar_30.webp" alt="CRJ900, 30 m"><img class="far" src="media/1_crj900_bar_600.webp" alt="CRJ900, 600 m"></figure></div>
+<div class="lane" id="1B"><h3>B. One tug, scaled</h3><p>Doubled for wide-bodies.</p><p class="worst">A blown-up toy, three-metre cab door.</p><figure><img src="media/1_a320_bar_30.webp" alt="A320, 30 m"><img class="far" src="media/1_a320_bar_600.webp" alt="A320, 600 m"></figure><figure><img src="media/1_b772_bigbar_30.webp" alt="B777, 30 m"><img class="far" src="media/1_b772_bigbar_600.webp" alt="B777, 600 m"></figure><figure><img src="media/1_crj900_bar_30.webp" alt="CRJ900, 30 m"><img class="far" src="media/1_crj900_bar_600.webp" alt="CRJ900, 600 m"></figure></div>
+<div class="lane" id="1C"><h3>C. Low tugs</h3><p>Two sizes, no bar.</p><p class="worst">Tight under a 737’s nose.</p><figure><img src="media/1_a320_low_30.webp" alt="A320, 30 m"><img class="far" src="media/1_a320_low_600.webp" alt="A320, 600 m"></figure><figure><img src="media/1_b772_lowbig_30.webp" alt="B777, 30 m"><img class="far" src="media/1_b772_lowbig_600.webp" alt="B777, 600 m"></figure><figure><img src="media/1_crj900_low_30.webp" alt="CRJ900, 30 m"><img class="far" src="media/1_crj900_low_600.webp" alt="CRJ900, 600 m"></figure></div>
+</div></section>
+
+<section id="s2"><h2>2. Whose models?</h2>
+<div class="lanes">
+<div class="lane" id="2A"><h3>A. Ours</h3><p>One look, no licence question.</p><p class="worst">120 agent calls.</p><img src="media/2_ours_n.webp" alt="Our tow-bar tug at an A320"><img src="media/2_ours_w.webp" alt="Our low tug at a B777"></div>
+<div class="lane" id="2B"><h3>B. A free one, plus ours</h3><p><a href="https://3dassets.dev/assets/airport-terminal-and-ground-operations-pushback-tug-92c14e4b">Site</a> down: block shows its size.</p><p class="worst">Two clashing styles.</p><img src="media/2_cc0_n.webp" alt="A block of the free tug’s size at an A320"><img src="media/2_ours_w.webp" alt="Our low tug at a B777"></div>
+<div class="lane" id="2C"><h3>C. FlightGear’s</h3><p>Low tugs, as they are.</p><p class="worst">Four times too heavy, company logos, licence unread.</p><img src="media/2_fg_n.webp" alt="FlightGear’s Douglas tug at an A320"><img src="media/2_fg_w.webp" alt="FlightGear’s Goldhofer tug at a B777"></div>
+</div></section>
+
+<section id="s3"><h2>3. How does it arrive?</h2></section>
+
+<section id="s4"><h2>4. How does it leave?</h2></section>
+
+<section id="s6"><h2>6. Turn the nose wheels?</h2>
+<div class="lanes two">
+<div class="lane" id="6A"><h3>A. No</h3><p>Straight, for now.</p><p class="worst">Bar stands 30 degrees off.</p><img src="media/6_straight_near.webp" alt="Straight wheels, bar 30 degrees off"><img src="media/6_straight_30.webp" alt="The same from 30 m"></div>
+<div class="lane" id="6B"><h3>B. Yes</h3><p>144 of 244 models can.</p><p class="worst">40 more agent calls; A320s may differ.</p><img src="media/6_turned_near.webp" alt="Wheels turned with the bar"><img src="media/6_turned_30.webp" alt="The same from 30 m"></div>
+</div></section>
+
+<a hidden id="model" href="push.glb"></a>
+<script src="mock-three.js"></script>
+<script src="motion.js"></script>
+</body>
+</html>
