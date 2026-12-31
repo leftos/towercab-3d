@@ -82,9 +82,11 @@ CesiumJS reads glTF base colour, metallic-roughness, normal and emissive maps, v
 
 ## 4. Glass
 
-**Glass is an opaque, dark, smooth surface that reflects the sky.** It is never transparent. With glTF alpha mode `BLEND` the renderer draws both sides of a face, so a transparent cab window would tint the controller's own view, and panes would sort wrongly. Every glass material uses alpha mode `OPAQUE`.
+**Glass is an opaque, dark, smooth surface that reflects the sky.** It is never transparent, but for the two cases below. With glTF alpha mode `BLEND` the renderer draws both sides of a face, so a transparent cab window would tint the controller's own view, and panes would sort wrongly. Every glass material uses alpha mode `OPAQUE`.
 
-The one exception is a tower's `cab_glass_clear`, the see-through copy of the cab panes that the app shows only while it draws the cab seen from outside ([MODDING.md](../MODDING.md#5-build-the-tower-the-camera-stands-in)). It uses alpha mode `BLEND` and stays single-sided.
+The first exception is a tower's `cab_glass_clear`, the see-through copy of the cab panes that the app shows only while it draws the cab seen from outside ([MODDING.md](../MODDING.md#5-build-the-tower-the-camera-stands-in)). It uses alpha mode `BLEND` and stays single-sided.
+
+The second, by the owner's choice, is the cab panes of the [pushback tugs](modelling/briefs/pushback-tugs.md), so that one can look into the cab. They use alpha mode `BLEND`, single-sided.
 
 - Give glass its own material, shared with no other surface.
 - Set reflection strength with `KHR_materials_specular`: `specularColorFactor` 2 on all three channels for clear glass (8% reflected head-on) and 5.5 for coated glass (22%), as the OSM glass has. An index of refraction set in Blender has no effect, so check the exported file for the specular values.
@@ -267,6 +269,6 @@ Measure L*, b* and C* as medians over a patch of one surface, never over a whole
 | 17 | Replaced OSM buildings | None shows through; no uncovered patch |
 | 18 | View from the cab, at the set eye height and 1 m above and below | Only frames, railings and deck cross the view (section 4); no line at the sill |
 | 19 | Logos and photographs | No photographs, no airline or company logos; the airport's own logo only where the building has it. [A tower cab](modelling/README.md#bringing-in-another-authors-tower-cab) keeps a few checked photographs |
-| 20 | Budgets, single-sided materials, opaque glass (section 4 has the one exception), no required unsupported extension | All met |
+| 20 | Budgets, single-sided materials, opaque glass (section 4 has the exceptions), no required unsupported extension | All met |
 
 A finding names the row it fails, the still and the part. A row that could not be checked is reported as unchecked, never as passed.

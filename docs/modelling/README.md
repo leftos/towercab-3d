@@ -50,7 +50,7 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 
   A pale roof behind a parapet draws such dashes from 1 km even where it begins more than 0.6 m behind the wall, which is as far as `hidden_levels` looks. Let its first metres rise toward the wall, more steeply than the camera looks down, and check stills from 1 km.
 - **The app's 4x anti-aliasing draws a hidden edge that touches a wall as 1-pixel dashes through it.** Turn the hidden edge away from the viewer, or set it back from the wall. With anti-aliasing off the dashes are gone, so a still with `msaaSamples` at 1 tells them from other lines; [KSMF](ksmf.md#seen-in-the-app) has the measurements.
-- **Glass is opaque.** Cesium draws both sides of a see-through face, so a transparent cab window would tint the controller's view. The look guide's glass section says how opaque glass still reads as glass. The one exception is a tower's `cab_glass_clear` pane, hidden whenever the camera is in the cab.
+- **Glass is opaque.** Cesium draws both sides of a see-through face, so a transparent cab window would tint the controller's view. The look guide's glass section says how opaque glass still reads as glass. The exceptions are a tower's `cab_glass_clear` pane, hidden whenever the camera is in the cab, and the pushback tugs' cab panes.
 - **Export tangents.** A material with a normal map needs a tangent (the direction the map's own x runs in) at every vertex. Without them CesiumJS works them out from the texture coordinates, and faces that sit on one spot of the texture come out speckled; Blender's stills never show it. `export` in `scripts/scenery/common/glb.py` writes and mends them, and `measure.standard` fails the build when one is missing, not of unit length, or not at right angles to its normal.
 - **Emissive means lit at night.** The app fades it out by day, so a surface that should glow only after dusk needs nothing else, and one that is merely bright in daylight must not use it.
 - **A cab's bytes can differ between the two builders** (three vertex colours one count apart), so compare builds only from the same one, pinned with the gate's `--builder`.
@@ -64,6 +64,20 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 - **A box with its foot below ground and its top under 1.4 m opens up.** `extrude` in `common/mesh.py` adds the rows for the ground darkening at 0, 0.15, 0.30 and 1.40 m even over the top. Start a low block at 0, or cut its walls at the rows under its top only.
 - **The load of the app can change a model's colour.** It loads under one of two sky colours. Take the readings of one load together, and compare two builds on several loads.
 - **Wait a few seconds between the app's start and choosing the airport.** On a busy machine a script that chose it at once left the model unloaded for ten minutes; after a pause of 4 s it loaded every time.
+
+## Small vehicles
+
+Learned on the two pushback tugs, `scripts/ground-vehicles/`, which are seen from 15 m where a building is seen from 100.
+
+- **Build the massing first, and lay it beside photos from the photo's own side.** The first tugs met every size and still read as a pickup and a flat car: the cab stood over the wrong axle. The second massing read as tugs with no detail on it at all.
+- **Cut detail out of closed shapes with Blender's own Boolean, solver `MANIFOLD`.** Arches, windows, grooves, louvres and pockets come out closed every time, and a face number (an integer attribute on the faces) goes with each cutter, so a cut takes the cutter's paint. `tug_shapes.py` does this.
+- **Paint lines and stripes on a part's own faces,** by splitting the faces along planes (`repaint` and `striped`). A line laid on a wall needs 0.02 m of air or it flickers; a painted one needs none.
+- **`np.asarray` of a vertex's place looks into Blender's memory in 5.3.** After `bm.free()` it holds rubbish, with no error: copy with `np.array`.
+- **Most faces that lie too close are hidden ones:** the foot of a bolt, the end of a tube in its flange, a floor just over the one below. Join the two parts, or bury the foot 0.02 m deeper. The note "where faces lie too close" in the measures names the places.
+- **Shade corners by the size of the faces round them.** A narrow bevel then catches the light and the large faces stay flat, with no more triangles.
+- **Two outlines side by side can cross between their given points.** The low tug's deck and arm each met their figures, and the deck still stood 0.04 m over the arm where one rose before the other. Cast rays down on both every 0.01 m; the gate `deck` in `tug_checks.py` does.
+- **A turned part needs air in every hinge.** A pin that touches its barrel counts as a contact at every angle: leave 4 mm, which no view shows.
+- **About 38 bytes a triangle** with many small parts, against 34 on plain ones. A wheel with five hand holes and eight nuts takes 1,330 triangles, and four of them a third of a tug.
 
 ## Bringing in another author's tower cab
 

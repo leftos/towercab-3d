@@ -53,7 +53,7 @@ These are written procedures and accident reports. No video was watched for this
 | Which aircraft | Fixed-wing types 19.5 m or longer, with vNAS or RealTraffic samples. |
 | Sizes | A tow-bar tug under 48 m of aircraft length, a wide towbarless tug from 48 m. |
 | Where it stands | At the nose wheel read from the model; it points along the path the nose wheel takes. |
-| After the push | Waits hitched 25 s, backs off, turns, drives about 30 m toward the stand side, fades. |
+| After the push | Waits hitched 25 s, lets go, drives about 30 m toward the stand side, fades. The tow-bar tug backs away; the low one drives off forward. |
 | Aircraft moves early | The tug fades in 0.5 s, wherever it is. |
 | Asset | Two models built here with scripted Blender. |
 | Setting | One toggle, on, per device. |
@@ -175,10 +175,12 @@ The tug's position always hangs on the pose the aircraft is drawn at that frame,
 |---|---|---|
 | Appearing | Push found, first 1 s | Fades in, already hitched |
 | Hitched | To 25 s after the last backward step | Pushes, or stands with the aircraft |
-| Letting go | Next 6 s | Backs straight off by 6 m; the bar goes with it |
-| Leaving | About 20 s | Backs through a quarter turn (radius 7.7 m; 10.5 m for the large one), then drives about 30 m to the side at up to 3 m/s |
+| Letting go | Next 6 s | The tow-bar tug backs straight off by 6 m, the bar with it. The low tug opens its gates, then drives 6 m straight ahead, cab first |
+| Leaving | About 20 s | The tow-bar tug backs through a quarter turn (radius 7.7 m), the low one curves forward through it (radius 10.5 m); then about 30 m to the side at up to 3 m/s |
 | Gone | Last 1.5 s of leaving | Fades out |
 
+- **The low tug never backs.** It leaves cab first, straight ahead, then curves forward toward the stand, and its gates are open before it moves.
+- **The wheels roll** by the distance driven along the path.
 - **Which side:** the side the push came from, where the stand is. After a straight push (under 5 m to either side) it is the aircraft's right, as in the Heathrow report.
 - Real crews need longer than 25 s, but the aircraft may taxi at any time, and a tug that is late to leave gets driven through. The whole exit takes about 50 s after the stop.
 - **Nothing tells the push beforehand.** The feeds carry no "about to push", so a tug that waits hitched before the push would have to stand at every parked airliner.
@@ -200,18 +202,25 @@ vNAS often goes quiet for an aircraft that stands still, so silence after a push
 
 ## Cost
 
-- **Budget per tug:** 4 draw parts at most (body, glass, lamps, bar) and 5,000 triangles, no textures, under 200 KB.
-- **Twenty pushes at once:** 80 draw parts and 100,000 triangles at the most, once more for each pass of the shadow map. One built-in B738 is 145 parts and 25,000 triangles, so twenty tugs cost about half of one such aircraft in draw calls and four in triangles.
+- **Budget per tug:** 15,000 triangles and 600 KB at most, no textures ([brief](../modelling/briefs/pushback-tugs.md)).
+- **As built:**
+
+| Tug | Draw parts | Triangles | File |
+|---|---|---|---|
+| Tow-bar | 9 | 14,766 | 555 KB |
+| Towbarless | 8 | 14,824 | 577 KB |
+
+- **Twenty pushes at once:** up to 180 draw parts and about 300,000 triangles, once more for each pass of the shadow map. One built-in B738 is 145 parts and 25,000 triangles, so twenty tugs cost a little more than one such aircraft in draw calls and about twelve in triangles.
 - **Pool:** 24 tugs per window, loaded at the first push rather than at the start, hidden and reused like the aircraft pool. Past 24, the nearest to the camera are drawn.
 - **Working it out:** the push is searched again only when an aircraft gets a new sample, about once a second. Per frame only aircraft with a tug do any work.
 - A window with no push loads no tug and does only the once-a-second search.
-- **Unmeasured:** the frame time. The drawing part reads it with twenty test pushes, through the harness's `perf`. The target is under 0.5 ms of page time in the main view.
+- **Unmeasured:** the frame time. The drawing part reads it with twenty test pushes, through the harness's `perf`. The target is still under 0.5 ms of page time in the main view.
 
 ## The model
 
 | Route | For | Against |
 |---|---|---|
-| **Build two here, scripted Blender** (recommended) | Both kinds, one look, our own parts for bar, beacon and lamps, within budget, no licence question | Two modelling runs and an art review |
+| **Build two here, scripted Blender** (chosen) | Both kinds, one look, our own parts for bar, beacon and lamps, a budget we set, no licence question | Two modelling runs and an art review |
 | [3DAssets Pushback Tug](https://3dassets.dev/assets/airport-terminal-and-ground-operations-pushback-tug-92c14e4b), [CC0](https://3dassets.dev/license) | Its site did not answer when the picture page was made. Free to ship with no credit; 5.32 x 2.76 x 2.53 m, 1,320 triangles, 56 KB | Tow-bar kind only, no bar; 14 draw parts; toy-like flat colours; 2.5 m high |
 | [Polyfork Pushback Tug](https://polyfork.dev/asset/pushback-tug-8eab46), CC BY 4.0 for the file | 5.96 x 2.74 x 2.51 m, 2,579 triangles, 7 draw parts | Needs a credit; tow-bar kind only, no bar |
 | [Aircraft tractor by propmaker1](https://sketchfab.com/3d-models/aircraft-tractor-lowpoly-model-2e9a078c365243c888f4c70f85be7b85), CC BY | 3,000 triangles | Needs a credit; not opened: Sketchfab wants a sign-in |
@@ -220,12 +229,12 @@ vNAS often goes quiet for an aircraft that stands still, so silence after a push
 
 No free towbarless tug that the app may ship was found, and the towbarless kind is the one that fits under a wide-body's nose. The two are built here. A plain block of the true size stands in while the code is built.
 
-**Brief for the two models:**
+**The two models,** whose full specification is [the brief](../modelling/briefs/pushback-tugs.md):
 
-- **Look:** `docs/scenery-art-direction.md` on `feat/custom-scenery`: plain, clean and in service, no logos. White body, dark glass and bumper, one yellow accent.
+- **Look:** the [look guide](../scenery-art-direction.md): plain, clean and in service, no logos. White body, dark bumper, one yellow accent, and dark see-through glass with seats and a steering wheel behind it.
 - **Shape:** sized from the TLD TMX-150 and the Goldhofer AST-1X, but no copy of either. Metres, origin at the hitch on the ground, the hitch end facing the aircraft.
-- **Parts:** the tow-bar tug has `bar_head`, `bar_tube` and `bar_eye` as nodes of their own. Lamps use a `lamps` material, the beacon one named `beacon`.
-- **Route:** a script under `scripts/ground-vehicles/`, run by `blender-job.ps1`. The files go to `src/renderer/public/` beside the built-in aircraft, so remote browsers and insets load them the same way.
+- **Parts:** each is a node: `tug`, `wheels_front` and `wheels_rear` in both, `bar_head`, `bar_tube` and `bar_eye` in the tow-bar tug, the gates `gate_left` and `gate_right` in the low one. Lamps use a `lamps` material, the beacon one named `beacon`.
+- **Route:** `scripts/ground-vehicles/tugs.py`, run by `blender-job.ps1`. The files, `tug-towbar.glb` and `tug-towbarless.glb`, go to `src/renderer/public/` beside the built-in aircraft, so remote browsers and insets load them the same way.
 
 ## Night
 
@@ -297,7 +306,7 @@ Made from the [picture page](canvases/tc3d-363-tug/index.html), whose recipe is 
 - **Which tugs:** two kinds, as in "Which aircraft, and which tug".
 - **Where the models come from:** both are built here.
 - **How the tug arrives:** it fades in, hitched, as the push begins.
-- **How it leaves:** it waits 25 s, backs off, drives 30 m toward the stand and fades.
+- **How it leaves:** it waits 25 s, lets go, drives 30 m toward the stand and fades; the low tug goes cab first and never backs.
 - **Which aircraft get one:** fixed-wing types from 19.5 m long.
 - **The nose wheels turn with the tug** on models that have a steering clip (203 of the 404 converted model files); on the others they stay straight. Two A320s side by side may differ in that.
 - **The recording of real pushes** comes in the release after the one that switches the tug on.

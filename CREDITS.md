@@ -95,6 +95,11 @@ The inside of San Francisco's tower cab in the official KSFO scenery.
 - **Modifications:** Changed by TowerCab 3D: cut from 1,097,619 triangles, fitted into the measured tower, screens and signs redrawn.
 - **Recreate:** `scripts/scenery/ksfo/cab.py` rebuilds it from the author's file, which is not published.
 
+## Our own models
+
+- **`src/renderer/public/tug-towbar.glb`:** the tow-bar pushback tug, our own work with no third-party part, built by `scripts/ground-vehicles/tugs.py`.
+- **`src/renderer/public/tug-towbarless.glb`:** the towbarless pushback tug, our own work with no third-party part, built by the same script.
+
 ## Map data
 
 Every data source the globe shows. The main view shows the credits in a strip at its bottom-right corner, and the full per-provider attributions, including those Cesium collects for the terrain and imagery in use, are in Settings > About.
