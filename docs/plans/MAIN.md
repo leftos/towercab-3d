@@ -205,6 +205,7 @@
 - [ ] TC3D-829 Spread the jump of all aircraft about 5 minutes into an instant replay · release vNext+1
 - [ ] TC3D-865 Draw a VATSIM departure's first climb no faster than its reports say · release vNext+1
 - [ ] TC3D-869 Run the 1 s ease of a contact change on frame time, so a source switch does not cut it short · release vNext+1
+- [ ] TC3D-875 Draw RealTraffic aircraft at the right height when the pressure is not standard · release vNext+1
 
 ## Remote server hardening
 
@@ -261,7 +262,6 @@
 - [ ] TC3D-109 Fix architecture.md's stale camera, store and inset sections
 - [ ] TC3D-261 Boil settled decision mocks down to a decision record and a rebuild recipe
 - [ ] TC3D-439 Add an Integration Footguns section to docs/architecture.md
-- [ ] TC3D-495 Make a showcase video for the next release: buildings, weather and scenery · release vNext
 - [ ] TC3D-573 Write the art director's overlay for this repo
 - [ ] TC3D-658 Correct the Tab order in docs/testing/keyboard-nav.md
 - [ ] TC3D-844 Correct the architecture docs where the code has moved on: stores, camera state, hook order
@@ -330,6 +330,8 @@
   - [ ] TC3D-727 Try out live capture of a CRC window for the cab monitors · release vNext+1
 - [ ] TC3D-870 Draw the lights of aircraft at night: beacon, strobes, wingtips, then landing and taxi lights · release vNext+2
 - [ ] TC3D-871 Remove the regular streaks in a closed cloud layer at sunset · release vNext+1
+- [ ] TC3D-872 Add free live real-world traffic from adsb.fi and other ADS-B sources · release vNext+1
+- [ ] TC3D-874 Read live traffic from the user's own ADS-B receiver · release vNext+1
 
 ## Cleanup singles
 
@@ -399,6 +401,7 @@
 
 ## Design files
 
+- [adsb-fi.md](adsb-fi.md) — TC3D-872, TC3D-874, TC3D-875
 - [aircraft-motion-review.md](aircraft-motion-review.md) — TC3D-52, TC3D-53, TC3D-181, Aircraft motion model
 - [aircraft-orientation-yaat-data.md](aircraft-orientation-yaat-data.md) — TC3D-52
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, Babylon to Cesium migration
@@ -415,8 +418,6 @@
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
 - [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58
-- [showcase-video-terms.md](showcase-video-terms.md) — TC3D-495
-- [showcase-video.md](showcase-video.md) — TC3D-495
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
 - [terrain-flattening-review.md](terrain-flattening-review.md) — TC3D-593, TC3D-635
 - [terrain-smoothing-greenfield.md](terrain-smoothing-greenfield.md) — TC3D-210, TC3D-635
