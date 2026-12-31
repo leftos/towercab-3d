@@ -27,6 +27,7 @@ import {
   type MatchCandidate,
   type ModelIndex,
   matchCandidates,
+  registrationModel,
 } from '@/utils/aircraft/matchModel'
 import { isTauri } from '@/utils/tauriApi'
 import { aircraftDimensionsService } from './AircraftDimensionsService'
@@ -885,6 +886,11 @@ class MSFSModelConversionServiceClass {
     return matchCandidates(request, this.modelIndex, alternatives, (type) =>
       aircraftDimensionsService.getDimensions(type),
     )
+  }
+
+  /** Whether an enabled source has a private livery of this type for this callsign */
+  hasRegistration(aircraftType: string, callsign: string): boolean {
+    return registrationModel(this.modelIndex, aircraftType, callsign) !== null
   }
 
   /**

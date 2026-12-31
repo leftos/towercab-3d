@@ -31,7 +31,6 @@
     "lint": "biome check src/ --error-on-warnings",
     "lint:fix": "biome check src/ --fix --error-on-warnings",
     "test": "vitest",
-    "test:matching": "vitest run tests/model-matching.test.ts --reporter=verbose",
     "test:ui": "vitest --ui"
   },
   "keywords": [
@@ -53,7 +52,6 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
     "@vitest/ui": "^5.0.5",
-    "fast-xml-parser": "^5.11.1",
     "geist": "1.7.0",
     "http-cache-semantics": "^4.3.0",
     "sharp": "^0.34.5",

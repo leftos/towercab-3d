@@ -30,6 +30,7 @@ type DimensionsInternals = { dimensions: Map<string, { wingspan: number; length:
 let aircraftModelService: (typeof import('@/services/AircraftModelService'))['aircraftModelService']
 let msfs: (typeof import('@/services/MSFSModelConversionService'))['MSFSModelConversionService']
 let dimensions: (typeof import('@/services/AircraftDimensionsService'))['aircraftDimensionsService']
+let userVMRService: (typeof import('@/services/UserVMRService'))['userVMRService']
 
 /** Build an indexed source model; the conversion fields are irrelevant to matching. */
 function sourceModel(overrides: Partial<SourceModelInfo> & { modelName: string }): SourceModelInfo {
@@ -74,6 +75,7 @@ beforeAll(async () => {
   ;({ aircraftModelService } = await import('@/services/AircraftModelService'))
   ;({ MSFSModelConversionService: msfs } = await import('@/services/MSFSModelConversionService'))
   ;({ aircraftDimensionsService: dimensions } = await import('@/services/AircraftDimensionsService'))
+  ;({ userVMRService } = await import('@/services/UserVMRService'))
 })
 
 beforeEach(() => {
@@ -119,6 +121,49 @@ describe('AircraftModelService model cache', () => {
 
     expect(matchCandidates).toHaveBeenCalledTimes(1)
     expect(second.matchedModel).toBe(first.matchedModel)
+  })
+
+  it.each([
+    ['the registered one first', ['CUT1234', 'CUT5678']],
+    ['the registered one second', ['CUT5678', 'CUT1234']],
+  ])('two callsigns of one prefix, one registered, each get their own answer: %s', (_order, callsigns) => {
+    seedFsltlModels(sourceModel({ modelName: 'FSLTL_C172_CUT1234', atcId: 'CUT1234' }))
+    stubSourceLookup(['FSLTL_C172_CUT1234'])
+
+    const drawn = new Map(
+      callsigns.map((callsign) => [callsign, aircraftModelService.getModelInfo('C172', callsign).matchedModel]),
+    )
+
+    expect(drawn.get('CUT1234')).toBe('FSLTL_C172_CUT1234')
+    expect(drawn.get('CUT5678')).not.toBe('FSLTL_C172_CUT1234')
+  })
+
+  it('unregistered callsigns of an airline share one lookup', () => {
+    seedFsltlModels(sourceModel({ modelName: 'FSLTL_C172_CUT1234', atcId: 'CUT1234' }))
+    stubSourceLookup(['FSLTL_C172_CUT1234'])
+    const matchCandidates = vi.spyOn(msfs, 'matchCandidates')
+
+    aircraftModelService.getModelInfo('C172', 'CUT5678')
+    aircraftModelService.getModelInfo('C172', 'CUT9999')
+
+    expect(matchCandidates).toHaveBeenCalledTimes(1)
+  })
+
+  it('a rule draws the converted file of a name whose first source failed to convert', () => {
+    const shared = { modelName: 'SHARED_B738_UAL', aircraftType: 'B738', airlineCode: 'UAL' }
+    seedFsltlModels(sourceModel(shared))
+    indexInternals().setSourceModels('aig', new Map([[shared.modelName, sourceModel({ ...shared, source: 'aig' })]]))
+    stubSourceLookup()
+    vi.spyOn(msfs, 'hasConversionFailed').mockImplementation((_name, source) => source === 'fsltl')
+    vi.spyOn(msfs, 'getCachedModel').mockImplementation((name, source) =>
+      source === 'aig' ? `C:/cache/aig/${name}.glb` : null,
+    )
+    vi.spyOn(userVMRService, 'getAlternatives').mockReturnValue([shared.modelName])
+
+    const drawn = aircraftModelService.getModelInfo('B738', 'UAL123')
+
+    expect(drawn.matchedModel).toBe(shared.modelName)
+    expect(drawn.matchType).toBe('exact')
   })
 
   it('unknown-type airline aircraft checks the cache before scanning', () => {

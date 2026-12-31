@@ -11,6 +11,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - A scenery mod can now replace one part of a map building whose outline covers several, and the rest stays; the modding guide shows how.
 
 ### Changed
+- A livery you have installed for an aircraft's registration, or its exact type and airline, now wins over a VMR rule; rules fill the gaps.
 - Weather now loads with that of the stations around the airport, so an airport close by shows its own at once.
 - Going back to the main menu now closes the insets; they come back when you choose the airport again.
 - RealTraffic's real-world aircraft stop while you are in a vNAS session, and come back when you leave it.

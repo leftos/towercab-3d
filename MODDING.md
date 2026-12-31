@@ -984,14 +984,12 @@ VMR files enable:
 
 ### Model matching Priority
 
-When VMR rules are present, they take **highest priority** over other model sources:
+VMR files in `mods/` are asked only when no FSLTL or AIG model matches the aircraft:
 
-1. **Custom VMR** - Airline+type specific match
-2. **Custom VMR** - Type-only (base livery)
-3. **FSLTL/AIG** - Converted airline models (priority order configurable in Settings)
-4. **FSLTL/AIG** - Base liveries
-5. **Custom Mods** - manifest.json based (no VMR)
-6. **Built-in** - Default models
+1. **FSLTL/AIG** - Every match among the installed models, in the order [USER_GUIDE.md](USER_GUIDE.md#model-matching) gives; VMR files imported in the settings take part here
+2. **VMR in `mods/`** - Airline+type specific match
+3. **VMR in `mods/`** - Type-only (base livery)
+4. **Built-in** - Default models
 
 **Note:** You can configure whether FSLTL or AIG takes priority in **Settings > Aircraft models > Model sources**.
 

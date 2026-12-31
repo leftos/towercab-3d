@@ -115,12 +115,14 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 
 `AircraftModelService.checkMsfsModel` tries, in the order `matchCandidates` in `utils/aircraft/matchModel.ts` gives them, the first that matches winning:
 
-1. **User VMR rules**: the rule's alternatives, the first one with a cached or convertible model.
-2. **Registration match**: the callsign equals a private livery's `atc_id` for the type. For an aircraft with no airline code the result is cached per callsign (`{type}@{CALLSIGN}`), so two aircraft of one type do not share a livery.
-3. **Type + airline**: the exact livery.
+1. **Registration match**: the callsign equals a private livery's `atc_id` for the type.
+2. **Type + airline**: an installed livery of the exact type and airline. Those a user VMR rule names come first, in the rule's order, then the first one indexed.
+3. **User VMR rules**: the rule's alternatives, the first one with a cached or convertible model. A converted GLB of a named model answers even when no source lists it or a source's conversion of it failed.
 4. **Closest for the airline**: the airline's model closest in wingspan and length, with a scale factor.
 5. **Generic**: the type's ZZZZ (no-airline) livery.
 6. **Closest of any airline**: closest by size, skipping liveries registered to a private aircraft (no airline code, non-empty registration).
+
+The result is cached per callsign (`{type}@{CALLSIGN}`) for an aircraft with no airline code or with a private livery of its own, so it does not share a livery with others of its type.
 
 With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapped or direct model, the built-in closest by size, then PA28 (GA) or B738. Reloading the MSFS model index clears the cached matches.
 

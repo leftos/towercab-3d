@@ -472,8 +472,8 @@ function findCachedModel(modelName: string): string | null {
 
 class AircraftModelServiceClass {
   /**
-   * Cache of ModelInfo results by cache key: `{type}_{airline}`, `{type}@{CALLSIGN}` for an
-   * aircraft with no airline code, or the bare type when neither is known
+   * Cache of ModelInfo results by cache key: `{type}_{airline}`, `{type}@{CALLSIGN}` for an aircraft
+   * with no airline code or with a private livery of its own, or the bare type when neither is known
    */
   private modelInfoCache = new Map<string, ModelInfo>()
 
@@ -481,14 +481,13 @@ class AircraftModelServiceClass {
   private pendingConversions = new Set<string>()
 
   /**
-   * Get the cache key for a model lookup
-   *
-   * A registration match depends on the callsign, not the type: two C172s with different
-   * registrations resolve to different liveries, so an aircraft with no airline code is
-   * keyed by its callsign. Callers with no callsign pass null or undefined.
+   * The cache key of a model lookup. A registration match depends on the callsign, so an aircraft
+   * with no airline code, or with a private livery of its own, is keyed by it.
    */
   private getCacheKey(aircraftType: string, airlineCode: string | null, callsign: string | null | undefined): string {
-    if (!airlineCode && callsign) return `${aircraftType}@${callsign.toUpperCase()}`
+    if (callsign && (!airlineCode || MSFSModelConversionService.hasRegistration(aircraftType, callsign))) {
+      return `${aircraftType}@${callsign.toUpperCase()}`
+    }
     return airlineCode ? `${aircraftType}_${airlineCode}` : aircraftType
   }
 
@@ -588,7 +587,7 @@ class AircraftModelServiceClass {
 
   /**
    * Check for MSFS model match
-   * Tries the candidates of the match in order until one can be used
+   * Tries registration, exact type and airline, VMR rule, then nearest match, until one can be used
    *
    * @param cacheKey Cache key for tracking pending conversions
    * @param callsign Optional callsign for registration matching

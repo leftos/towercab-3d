@@ -1260,12 +1260,16 @@ While the window that reads the models is open, camera keys and shortcuts wait.
 
 ### Model matching
 
-TowerCab 3D matches aircraft to models in this order:
+TowerCab 3D takes the first of these that it finds among your FSLTL and AIG models:
 
-1. **Exact Match**: Aircraft type + airline code (e.g., B738 + UAL → United B738)
-2. **Airline Fallback**: Any model for the airline (when exact type unavailable)
-3. **Dimension Match**: Closest model by wingspan/length with automatic scaling
-4. **Generic Fallback**: Built-in B738 model
+1. **Registration**: A livery made for the aircraft's own registration and type
+2. **Exact Match**: An installed livery of the exact type and airline (e.g., B738 + UAL → United B738). When a VMR rule names one of several such liveries, that one is used
+3. **VMR Rule**: A model that one of your imported VMR files names for the type and airline
+4. **Airline Fallback**: The airline's model nearest in size, scaled to fit
+5. **Plain Livery**: The type's livery with no airline (ZZZZ)
+6. **Dimension Match**: The model of any airline nearest in size, scaled to fit
+
+When none of these fits, VMR files in the `mods/` folder are tried, then the built-in models.
 
 ### Features
 
@@ -1280,7 +1284,7 @@ TowerCab 3D matches aircraft to models in this order:
 
 ### Custom VMR Rules
 
-For advanced model matching control, you can add custom VMR (Visual Model Rules) files. These are XML files that map specific airlines and aircraft types to model folders. Place `.vmr` files in your `mods/` folder.
+For advanced model matching control, you can add custom VMR (Visual Model Rules) files. These are XML files that map specific airlines and aircraft types to model folders. To have a rule choose among your FSLTL and AIG models, import the file under **Settings > Aircraft models > VMR files**. A `.vmr` file in your `mods/` folder is used only when no FSLTL or AIG model matches the aircraft.
 
 See [MODDING.md](MODDING.md) for VMR file format documentation.
 

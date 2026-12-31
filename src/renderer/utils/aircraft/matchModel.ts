@@ -140,16 +140,37 @@ function closestBySize(
   return { model: best.model, scale: closestMatchScale(target, best.dimensions) }
 }
 
-/** The private livery of the callsign, then the airline's livery of the exact type */
-function* liveryCandidates(request: MatchRequest, index: ModelIndex): Generator<MatchCandidate> {
-  const { aircraftType, airlineCode, callsign } = request
+/** The private livery the index holds for a callsign, of exactly this type */
+export function registrationModel(index: ModelIndex, aircraftType: string, callsign: string): SourceModelInfo | null {
+  return index.byRegistration.get(pairKey(aircraftType, callsign.toUpperCase())) ?? null
+}
+
+/**
+ * The airline's liveries of the exact type: those the alternatives name, in their order, then the
+ * first indexed one
+ */
+function* exactCandidates(request: MatchRequest, index: ModelIndex, alternatives: string[]): Generator<MatchCandidate> {
+  const { aircraftType, airlineCode } = request
+  if (!airlineCode) return
+  const named = alternatives
+    .map((name) => index.byName.get(name))
+    .filter((model) => model?.aircraftType === aircraftType && model.airlineCode === airlineCode)
+  const exact = new Set([...named, index.byTypeAndAirline.get(pairKey(aircraftType, airlineCode))])
+  for (const model of exact) {
+    if (model) yield { step: 'exact', model }
+  }
+}
+
+/** The private livery of the callsign, the airline's liveries of the exact type, then the alternatives */
+function* namedCandidates(request: MatchRequest, index: ModelIndex, alternatives: string[]): Generator<MatchCandidate> {
+  const { aircraftType, callsign } = request
   if (callsign) {
-    const model = index.byRegistration.get(pairKey(aircraftType, callsign.toUpperCase()))
+    const model = registrationModel(index, aircraftType, callsign)
     if (model) yield { step: 'registration', model }
   }
-  if (airlineCode) {
-    const model = index.byTypeAndAirline.get(pairKey(aircraftType, airlineCode))
-    if (model) yield { step: 'exact', model }
+  yield* exactCandidates(request, index, alternatives)
+  for (const modelName of alternatives) {
+    yield { step: 'rule', modelName, model: index.byName.get(modelName) ?? null }
   }
 }
 
@@ -182,10 +203,7 @@ export function* matchCandidates(
   alternatives: string[],
   dimensionsOf: DimensionsOf,
 ): Generator<MatchCandidate> {
-  for (const modelName of alternatives) {
-    yield { step: 'rule', modelName, model: index.byName.get(modelName) ?? null }
-  }
-  yield* liveryCandidates(request, index)
+  yield* namedCandidates(request, index, alternatives)
   yield* standInCandidates(request, index, dimensionsOf)
 }
 

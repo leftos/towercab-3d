@@ -65,12 +65,83 @@ describe('matchCandidates', () => {
     expect(steps([[only]], A320_UAL, rules)).toEqual(expected)
   })
 
+  const WHITE = model('WHITE', 'A320', null)
+  const SECOND = model('SECOND', 'A320', 'UAL')
+  const NO_AIRLINE: MatchRequest = { ...A320_UAL, airlineCode: null }
+
+  it.each([
+    [
+      'airline rule names another type and the exact livery is installed: exact first, rule next',
+      { models: [RULE, EXACT], rules: ['RULE'] },
+      ['exact:EXACT', 'rule:RULE', 'closestAirline:EXACT', 'closestAny:EXACT'],
+    ],
+    [
+      'type-only rule and the exact livery is installed: exact first, rule next',
+      { models: [EXACT, GENERIC], rules: ['GENERIC'] },
+      ['exact:EXACT', 'rule:GENERIC', 'closestAirline:EXACT', 'generic:GENERIC', 'closestAny:EXACT'],
+    ],
+    [
+      'no exact livery: the rule before closestAirline',
+      { models: [RULE, AIRLINE], rules: ['RULE'] },
+      ['rule:RULE', 'closestAirline:AIRLINE', 'closestAny:AIRLINE'],
+    ],
+    [
+      'the rule names the second of two exact liveries: that one, then the first, then the name as a rule',
+      { models: [EXACT, SECOND], rules: ['SECOND'] },
+      ['exact:SECOND', 'exact:EXACT', 'rule:SECOND', 'closestAirline:EXACT', 'closestAny:EXACT'],
+    ],
+    [
+      'the rule names a livery of the exact type and another airline: a rule, not exact',
+      { models: [ANY, EXACT], rules: ['ANY'] },
+      ['exact:EXACT', 'rule:ANY', 'closestAirline:EXACT', 'closestAny:ANY'],
+    ],
+    [
+      'the rule names a model the index lacks: at the place of a rule',
+      { models: [EXACT], rules: ['MISSING'] },
+      ['exact:EXACT', 'rule:-', 'closestAirline:EXACT', 'closestAny:EXACT'],
+    ],
+    [
+      'registration and a rule: registration first',
+      { models: [RULE, REGISTRATION], rules: ['RULE'] },
+      ['registration:REG', 'rule:RULE'],
+    ],
+    [
+      'a callsign with an airline and a registration of its own: registration, then exact',
+      { models: [EXACT, REGISTRATION], rules: [] },
+      ['registration:REG', 'exact:EXACT', 'closestAirline:EXACT', 'closestAny:EXACT'],
+    ],
+    [
+      'no airline: registration, rule, generic, closestAny',
+      { models: [REGISTRATION, WHITE, GENERIC], rules: ['WHITE'], request: NO_AIRLINE },
+      ['registration:REG', 'rule:WHITE', 'generic:GENERIC', 'closestAny:WHITE'],
+    ],
+    [
+      'two alternatives, one exact and one not: exact, then both as rules',
+      { models: [RULE, EXACT], rules: ['RULE', 'EXACT'] },
+      ['exact:EXACT', 'rule:RULE', 'rule:EXACT', 'closestAirline:EXACT', 'closestAny:EXACT'],
+    ],
+    [
+      'the rule names the registration livery: registration, then the name as a rule',
+      { models: [REGISTRATION], rules: ['REG'] },
+      ['registration:REG', 'rule:REG'],
+    ],
+  ])(
+    '%s',
+    (_case, {
+      models,
+      rules,
+      request = A320_UAL,
+    }: { models: SourceModelInfo[]; rules: string[]; request?: MatchRequest }, expected) => {
+      expect(steps([models], request, rules)).toEqual(expected)
+    },
+  )
+
   it('orders the six steps', () => {
     const all = [ANY, GENERIC, AIRLINE, EXACT, REGISTRATION, RULE]
     expect(steps([all], A320_UAL, ['RULE'])).toEqual([
-      'rule:RULE',
       'registration:REG',
       'exact:EXACT',
+      'rule:RULE',
       'closestAirline:EXACT',
       'generic:GENERIC',
       'closestAny:ANY',
@@ -88,7 +159,7 @@ describe('matchCandidates', () => {
   it('knows nothing of a source switched off, one that is not passed', () => {
     const fsltl = [model('F', 'A320', 'UAL')]
 
-    expect(steps([fsltl], A320_UAL, ['A'])).toEqual(['rule:-', 'exact:F', 'closestAirline:F', 'closestAny:F'])
+    expect(steps([fsltl], A320_UAL, ['A'])).toEqual(['exact:F', 'rule:-', 'closestAirline:F', 'closestAny:F'])
   })
 
   it('gives a tie in distance to the model met first', () => {
