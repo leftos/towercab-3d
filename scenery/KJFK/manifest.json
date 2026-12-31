@@ -1,0 +1,31 @@
+{
+  "type": "scenery",
+  "name": "KJFK",
+  "author": "TowerCab 3D",
+  "version": "1.0.0",
+  "airport": "KJFK",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "scale": 1,
+      "position": {
+        "lat": 40.642518,
+        "lon": -73.781309,
+        "height": 0,
+        "rotation": 150.7
+      },
+      "replaces": [
+        "way/284907735"
+      ]
+    }
+  ],
+  "cameraPosition": {
+    "lat": 40.642518,
+    "lon": -73.781309,
+    "height": 89.6,
+    "heightAboveGround": 89.9,
+    "heading": 75
+  }
+}

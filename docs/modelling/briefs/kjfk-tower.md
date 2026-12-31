@@ -23,6 +23,31 @@ Issue TC3D-470 (Model KJFK scenery). What this model needs beyond the [look guid
 | Gutter walk behind the coping, 88.0 m | Not built: the coping's top runs level to the glass |
 | Rail infill | None: posts and one rail |
 
+## Last build
+
+The first build passed all its measured checks. The art review of its stills asks for these changes and no others, in one run, in order of worth. The changed rows further down carry the same marks and already hold the new numbers. Tune only where a row says so.
+
+| Mark | Seen from | Change | Pass in the app |
+|---|---|---|---|
+| **[C1]** Glass of bulge, ramp floor, base, bridge and roof light | Every distance. The photos show dark glass between pale bands. Built, glass and bands are one grey (bulge front at 300 m: L* 33 to 36 on bands of 35), side panes reach 51 at 1 km, and one pane a floor turns white at noon (96 to 99) | `bulge_glass`: `#1E252A`. `base_glass` keeps `#1E3034`. Both: roughness 0.60, `specularFactor` 0.3 with `specularColorFactor` 5.0 (1.5 seen squarely), as KIAD's `band_glass` ended. Pane tones, drawn bars and their alpha stay | Noon, 40 m to 1 km: L* 8 to 28, b* under 0; no pane over 35, the one that mirrors the sun included. Bulge glass at least 10 L* under the band beside it, in sun and in shade. Low sun: at least 15 under the band. Night, unlit: 2 to 12. One correction allowed: `specularFactor` down to 0.15 at the same product |
+| **[C2]** Bulge, narrower toward its foot | Outline, to 3 km, from the front, the rear and the quarters | New half widths cv in the table of the bulge: 12.5 at the deck as before, 9.75 at the underside, not 10.25, one set fitted to all three solved photos. f, cu, the ends of the side arcs and their radius stay | Near corners within 0.35 m in views 1, 2 and 3, or the worst named: 0.40 at 77.9 m in view 3, 0.36 in two others. Far corners in view 3 within 0.55 m |
+| **[C3]** Radome at night | To 1 km. Grey bowl with four red patches; the photo of October 2026 has it red almost all round | One red ring on the bowl in place of the patches, as in the table of the night | From 300 m on bearing 230: facing a lamp L* 36 to 48, C* 42 or more; midway between two lamps C* 20 or more; no grey part on the bowl; the lamps stay the brightest red |
+| **[C4]** Rails | To 300 m, and the nearest thing outside the cab. Dark lines on the sky (L* 35); in both photos of 2012 they are pale, with a post at every pane | The rails' strip, with what else reads it (rail and lamp posts, the box, the radar's post): `#B9BDBF`. Posts of the bulge's and the ramp floor's rails at every pane joint, not every second | Noon: sun L* 56 to 70, shade 40 to 56. Night, from the cab: 24 at most |
+| **[C5]** Shaft and rear block | To 1 km. Warm concrete against cool metal is weaker than in the photos: C* 3 to 3.5 on the shaft, 0.7 to 1.8 on the rear block | `shaft_concrete`: `#D1C8B5`. `rear_panel`: `#BAB1A0` | Noon, sunlit: shaft L* 54 to 68, C* 4 to 9; rear block C* 2 to 8. Low sun: C* 11 at most. Night: C* 7 at most |
+| **[C6]** Floor of the open parking | 40 m to 1 km. A pale floor (L* 47 to 52) under a dark back wall (6); the photo is dark throughout | The recess floor takes `dark_gap`, not `matt_top` | L* 30 at most, noon and low sun |
+
+**Kept, after looking:**
+
+- **Underside of the ramp floor: level at 34.0 m.** A camera solved from the photo of July 2012, which looks up at it from near the ground, puts the far lower corner at 33.5 to 34.1 m, the near one at 34.0 to 34.1 and the line on the shaft at 33.6 to 34.1. The 1.2 m read in March 2024 is that camera's error, and so is the 1.3 m sideways, which the bulge's far corner shows as well.
+- **Lamps and dark panels in the sun.** L* 47 to 50 and 47 to 48 do not show beside their neighbours. Their ranges are widened below; no colour moves. The lamps' base is the look guide's for every airport.
+- **Base building.** From under 30 m it is plain, and so is the real one in July 2012: flat panels with thin joints. No detail is added.
+- **Cab glass, day and night.** At night its panes measure L* 7 to 8 seen squarely, close by and from 300 m, and the one sliver seen along the wall 13.5, against 5 to 13.
+- **Undersides, fascia, whips, radar bar, lit panes, louvres, bridge and coping** stay as built.
+
+**Checks that change with it:** the corners of the bulge, the colours of shaft and rear block, the bowl's light, the posts of the two rails, the paint of the recess floor, and roughness and reflection of both glasses, where strength is `specularFactor` times `specularColorFactor`. All others stay and must pass; the look guide's 5.5 for coated glass does not hold for this model.
+
+**Stills to take again in the app:** bulge and ramp floor from 40 to 45 m, base from 75 m, 300 m on bearings 105 and 240, 1 km at 15 degrees on bearings 60, 150 and 240, each at noon; 300 m on bearing 150 and 1 km on bearing 240 in low sun; 300 m on bearing 230 and 1 km on bearing 240 at night; from the cab on headings 75 and 315, day and night. Aim the night still from bearing 105 at the tower: the last one shows only Terminal 4.
+
 ## Six things that must be right
 
 1. **The lopsided top:** the glass bulge to one side, the blank block to the other, the small cab above both.
@@ -42,7 +67,7 @@ Every level of the cab is a square with cut corners: **A** is from the axis to a
 | 97.2 | radius 2.95 | | Radome's widest line | L |
 | 95.45 | 4.15 | 1.8 | Ring, top; the radome's foot has radius 2.4 | L, M |
 | 93.73 | 5.80 | 3.07 | Eave, top of the fascia | L |
-| 92.72 | 5.1 | 2.7 | Roof deck inside the eave, foot of the ring | L |
+| 92.95 to 92.60 | 5.2 to 4.15 | 2.8 to 1.8 | Roof deck inside the eave, falling inward to the foot of the ring. The scan has it level at 92.72 m; level, it would draw dashes through the fascia | L, slope S |
 | 91.3 | 5.11 | 2.70 | Glass head | M |
 | 88.95 | 4.45 | 2.35 | Glass foot, on the coping's top | L, M |
 | 88.95 to -3.0 | square, 5.08 | | Shaft | L |
@@ -66,24 +91,25 @@ Every level of the cab is a square with cut corners: **A** is from the axis to a
 
 In plan each level is an arc through the front point (f, 0) and both corners (cu, +-cv), and on each side an arc of radius 27.5 m from the corner back to the shaft's side at v +-5.08, bulging outward.
 
-| Height | What | f | cu | cv | Side arc ends at u | Basis |
+| Height | What | f | cu | cv **[C2]** | Side arc ends at u | Basis |
 |---|---|---|---|---|---|---|
 | 85.85 | Band 1, top, and the deck | 14.6 | 11.85 | 12.5 | -3.9 | L, M |
-| 85.2 | Band 1, foot | 14.6 | 11.7 | 12.45 | -3.9 | M |
-| 82.2 | Band 2, top | 14.5 | 11.3 | 12.2 | -3.5 | M |
-| 81.55 | Band 2, foot | 14.4 | 11.15 | 12.1 | -3.4 | M |
-| 78.6 | Band 3, top | 14.0 | 10.75 | 11.65 | -2.4 | M |
-| 77.9 | Band 3, foot | 13.8 | 10.6 | 11.5 | -2.3 | M |
-| 74.95 | Band 4, top | 12.9 | 10.1 | 10.45 | -0.4 | M |
-| 74.2 | Band 4, foot, and the underside | 12.6 | 9.9 | 10.25 | 0.0 | M |
+| 85.2 | Band 1, foot | 14.6 | 11.7 | 12.4 | -3.9 | M |
+| 82.2 | Band 2, top | 14.5 | 11.3 | 11.9 | -3.5 | M |
+| 81.55 | Band 2, foot | 14.4 | 11.15 | 11.75 | -3.4 | M |
+| 78.6 | Band 3, top | 14.0 | 10.75 | 11.1 | -2.4 | M |
+| 77.9 | Band 3, foot | 13.8 | 10.6 | 10.9 | -2.3 | M |
+| 74.95 | Band 4, top | 12.9 | 10.1 | 9.95 | -0.4 | M |
+| 74.2 | Band 4, foot, and the underside | 12.6 | 9.9 | 9.75 | 0.0 | M |
 
+- **The widths cv below the deck** are one set fitted by least squares to the solved photos of April 2012, July 2012 and March 2024, each weighted by its camera's error and the near corners held to 0.35 m, good to 0.3 m **[C2]**. The photos disagree: April 2012 and March 2024 alone give 10.2 at the underside, the near corner of July 2012 alone 9.15 to 9.3.
 - **Between two levels** the skin is ruled straight, so each storey is one lean and the whole curves in going down.
 - **Glass stops at u 0.8** on both sides, on every storey (M). From there a dark return wall, `bulge_glass`, runs parallel to v straight in to the shaft.
 - **Behind u 0.8 only the bands go on,** each as a closed plate as high as its band, level above and below, tapering to nothing at the shaft. Two neighbouring plates have open air between them.
 - **Bands** stand 0.05 m proud of the glass.
 - **Bars** in each storey: two level ones, 0.55 m under the band above and 0.65 m over the band below. Uprights divide the front arc into **14** equal panes (M, about) and each side, from the corner back to u 0.8, into **6** (M). They are pale, 0.12 m wide and 0.10 m deep: geometry. The level bars go on the glass picture, without its reflection.
 - **Corner posts:** 0.25 m wide, pale, over the full height.
-- **Deck** at 85.85 m, matt. **Rail** at 86.95 m, 0.08 m thick, 0.25 m inside the edge, posts every second pane.
+- **Deck** at 85.85 m, matt. **Rail** at 86.95 m, 0.08 m thick, 0.25 m inside the edge, a post at every pane joint **[C4]**.
 - **Underside** level at 74.2 m, panel joints every 1.9 m in the texture.
 
 ## Ramp control floor
@@ -97,7 +123,7 @@ The same build with one storey (L for the plan, M for the levels).
 | 34.75 | Lower band, top | 14.6 | 11.6 | 12.25 | -3.7 |
 | 34.0 | Lower band, foot, and the underside | 14.4 | 11.45 | 12.15 | -3.5 |
 
-- Glass stops at u -0.8. Panes and bars as on the bulge. Rail at 39.7 m.
+- Glass stops at u -0.8. Panes and bars as on the bulge. Rail at 39.7 m, posts as on the bulge **[C4]**.
 - **Radar bar:** 3.4 m long, 0.25 m high, on a post 0.15 m thick at u 7.5, v -5, its middle at 41.7 m (M, 2012). It stands still.
 - Everything else on this deck is left out.
 
@@ -120,12 +146,16 @@ The same build with one storey (L for the plan, M for the levels).
 |---|---|---|---|
 | Upper block | u -2.8 to 19.5, v +-16.9; its front bows out to u 20.9 at v 0 | roof 13.8, parapet 14.15 | L |
 | Terrace block | on to u 25.6, straight | roof 9.55, parapet 9.9 | L |
-| Rear wings | u -13.1 to 0.5, v +-18.5 | roof 6.2, parapet 6.8 | L |
+| Rear wings | u -13.1 to -4.6, v +-18.5 | roof 6.2, parapet 6.8 on all sides, the front one too | L |
+| Trough behind them | u -4.6 to -2.8, v +-18.5, and on to u 0.5 outside v +-16.9 | roof 4.7, parapet 6.8 on the outer sides | L |
+| Raised roofs on the wings | u -12.7 to -6.9, v 3.3 to 6.4 on both sides of the bridge | 7.1 | L |
+| Annexe at the wings' back wall | u -17.0 to -13.1, v -17 to -3: a plain closed block | 3.8 | L, 2014 and 2017; NAIP 2024 |
+| Box on the upper roof | u 3 to 6, v 12 to 14 | 15.35 | L |
 | Plant block | u 25.6 to 33.3, v +-6.6 | roof 4.95, parapet 5.3 | L |
 | Unit on the plant block | u 26.7 to 29.8, v -4.0 to 1.9 | 7.0 | L |
 | Foot of the shaft, rear | u -6.9 to -5.08, v +-5.1 | 15.45 | L |
-| Roof light, upper roof | u 14 to 17, v -9 to -5 | 15.4 | M, 1 m |
-| Bridge | u -68.7 to -6.9, v -2.65 to 2.65 | roof 13.55, eaves 13.3 | L; end O |
+| Roof light, upper roof | u 12 to 15, v -3 to 3 | 16.2 | L for front edge, sides and top; its 3 m length M |
+| Bridge | u -68.7 to -6.9, v -2.65 to 2.65 | eaves 13.3; roof 13.3 from the far end to u -34.5, 13.7 from there to the tower, a plain step between | L; end O |
 | Box at the far end of the bridge | u -70.0 to -62.5, v +-2.2 | 15.95 | L |
 
 **Walls of the upper and terrace blocks,** from the top (M, 0.3 m):
@@ -139,7 +169,7 @@ The same build with one storey (L for the plan, M for the levels).
 | 9.9 to 8.55 | Pale band, on the terrace's front too |
 | 8.55 to 5.2 | Dark panel, blank |
 | 5.2 to 4.0 | Pale band, on the plant block too |
-| under 4.0 | Open parking: a recess 5 m deep with a dark back wall and a floor at 0.3 m |
+| under 4.0 | Open parking: a recess 5 m deep with a dark back wall and a floor at 0.3 m, both `dark_gap` **[C6]** |
 
 - **The recess** runs along both sides from u -1.5 to 25.6 and along the front beside the plant block. Round columns 0.9 m across at v +-16.3, u 24.5, 17.5, 10.5 and 3.5 (M on one side, 0.7 m).
 - **Rear wings and plant block:** plain dark panel; the plant block's front has two louvres 5 m wide, 0.6 to 3.6 m, flush.
@@ -189,22 +219,22 @@ Twelve, opaque, single-sided, metallic 0. The base is worked back through the ap
 
 | Material | Used on | Base | Roughness | Reflection | In the app, sunlit |
 |---|---|---|---|---|---|
-| `shaft_concrete` | Shaft, bridge columns | `#CFC9BE` | 0.85 | 1 | L* 54 to 68, C* 4 to 9, warm |
+| `shaft_concrete` **[C5]** | Shaft, bridge columns | `#D1C8B5` | 0.85 | 1 | L* 54 to 68, C* 4 to 9, warm |
 | `pale_band` | All bands, pale bars and posts, bridge fascia | `#B9BDBF` | 0.55 | 1 | L* 50 to 64, C* under 6 |
-| `rear_panel` | Rear block, undersides | `#B7B1A8` | 0.60 | 1 | L* 46 to 60, C* 2 to 8 |
+| `rear_panel` **[C5]** | Rear block, undersides | `#BAB1A0` | 0.60 | 1 | L* 46 to 60, C* 2 to 8 |
 | `cab_fascia` | Fascia, ring | `#8F9498` | 0.60 | 1 | L* 34 to 48 |
-| `dark_panel` | Dark walls of the base, louvres | `#888B8F` | 0.60 | 1 | L* 32 to 46 |
+| `dark_panel` | Dark walls of the base, louvres | `#888B8F` | 0.60 | 1 | L* 32 to 48 |
 | `matt_top` | Coping, decks, roofs | `#BDB8AE` | 0.90 | 1 | L* 50 to 66, never over 80 |
 | `cab_glass` | Cab panes only | `#14191C` at the foot to `#2A3338` at the head | 0.10 | 2 | L* 5 to 25 |
-| `bulge_glass` | Bulge, ramp floor, return walls | `#2B3138` | 0.15 | 5.5 | L* 10 to 32, b* under 0 |
-| `base_glass` | Base band, bridge, roof light | `#1E3034` | 0.15 | 5.5 | L* 8 to 32 |
+| `bulge_glass` **[C1]** | Bulge, ramp floor, return walls | `#1E252A` | 0.60 | 1.5, as 0.3 times 5.0 | L* 8 to 28, b* under 0 |
+| `base_glass` **[C1]** | Base band, bridge, roof light | `#1E3034` | 0.60 | 1.5, as 0.3 times 5.0 | L* 8 to 28, b* under 0 |
 | `radome_white` | Radome, white whips, radar bar | `#E4E5E3` | 0.85 | 1 | L* 65 to 80, C* under 3 |
-| `dark_gap` | Mullions, ceiling, recess, deck cells, dark whips, rails by a paler strip (`#7F858A`) | `#3A3C3E` | 0.90 | 1 | L* under 25 |
-| `obstruction_light` | The lamps, nothing else | `#C4756F` | 0.50 | 1 | L* 30 to 45 |
+| `dark_gap` | Mullions, ceiling, recess and its floor **[C6]**, deck cells, dark whips, rails by a pale strip (`#B9BDBF`) **[C4]** | `#3A3C3E` | 0.90 | 1 | L* under 25; recess floor 30 at most; rails 56 to 70 in sun, 40 to 56 in shade |
+| `obstruction_light` | The lamps, nothing else | `#C4756F` | 0.50 | 1 | L* 30 to 52 |
 
 - The shaft read `#EBE3D5` in full sun (July 2012), C* 8. No other material goes over C* 8 but the lamps.
-- **Images, five at most:** a shaft tile, base and normal, 1024 px, that wraps both ways and holds one joint pair (3.72 m high); one trim sheet, base, normal and glow, 2048 px at most.
-- The upright joints of the shaft are placed by its own texture coordinates, not by the tile's repeat.
+- **Images, five at most:** a shaft tile, base and normal, 1024 px, that wraps both ways and holds one joint pair (3.72 m high) and one side's width; one white panel tile with a joint on its edges, which the painted panels multiply by their colours; one trim sheet, base and glow, 2048 px at most.
+- The upright joints of the shaft are drawn at their places on that tile, which is as wide as one side, 10.16 m.
 
 ## Night
 
@@ -217,7 +247,7 @@ Linear values, before the app's own 0.65.
 | Ramp floor | 0.40 neutral on six panes round the v positive corner (March 2024) |
 | Base glass band | 0.40 cool, a third of the panes, in runs of three to five (S) |
 | Bridge, clear glass | 0.45 neutral, even |
-| Radome's bowl | Red (0.30, 0.012, 0.008) in four soft patches facing the lamps, each 1.6 m wide, fading to 0; none on the dome |
+| Radome's bowl **[C3]** | Red (0.42, 0.012, 0.006), an unbroken ring: 1.0 facing each lamp pair, falling smoothly to 0.45 midway between two pairs. Upward 0.50 at the foot, 95.45 m, rising to 1.0 at 96.4 m and on to the widest line; none on the dome |
 | Lamps | (1.0, 0.05, 0.02), steady |
 | Everything else | 0. No violet and no floodlight |
 
@@ -228,7 +258,7 @@ Linear values, before the app's own 0.65.
 - **Left out:** cameras, dishes and boxes on the rails, the drum on the ring, cables, ladders, doors, stairs, vehicles. At 1 km whips and rails may break up; nothing else may.
 - **Floats free:** none.
 
-**Triangles:** aim for 28,000, limit 60,000. Cab, radome, whips and lamps 7,000; bulge 9,000; ramp floor 3,500; shaft and rear block 1,500; base and bridge 7,000. GLB under 5 MB, aim 2.
+**Triangles:** limit 60,000; the model takes about 12,700. GLB under 5 MB, aim 2.
 
 ## Stills
 
@@ -238,7 +268,7 @@ Photos are local copies in `.tmp/refs/photos/` of the worktree, swept after a we
 |---|---|---|
 | 1. Side, square on | Solved: eye -3.9, 137.9, 20.1; yaw -89.25, pitch 2.81, roll 1.18; focal 1187 px on 1920 by 1440. Error 0.2 m | 10 March 2024, `tw24a.jpg`. **The main view:** outline, levels, fins, base, bridge. Not its colours |
 | 2. Rear quarter | Solved: eye -100.0, -211.7, 36.9; yaw 65.71, pitch 0.98, roll -0.68; focal 5765 px on 2736 by 3648. Error 0.15 m | 13 April 2012, `tw12cfull.jpg`. Cab, rear block, panes |
-| 3. Front quarter | Bearing 105, 120 m, 2 m high, aimed at 50 m, 55 degrees (estimate) | 16 July 2012, `tw12full.jpg`. Level undersides, base building, colours |
+| 3. Front quarter **[C2]** | Solved: eye 91.4, 113.3, 7.9; yaw -127.24, pitch 15.27, roll -0.24 (the other sign puts the near corners 0.3 m off); focal 3750 px on 1686 by 3000. Error 0.3 m at the bulge | 16 July 2012, `tw12full.jpg`. Width of the bulge, level undersides, base building, colours |
 | 4. Plan | Straight down, 130 m wide | Figures above |
 | 5. Night | Bearing 230, 400 m, 2 m high, aimed at 85 m, 8 degrees (estimate) | October 2026, `pries.jpg`. Red bowl, lamps, one lit storey |
 | 6. From the cab | Eye 0, 0, 89.9, a full turn in six stills of 60 degrees, day and night; again at 89.1 and 90.9 | The table above |
@@ -258,17 +288,22 @@ On the GLB read back from disk, beside `measure.standard` (60,000 triangles), `f
 | Shaft across, both ways, at 20, 45, 60 and 72 m | 10.16 |
 | Rays down at u, v: 0, 0; 13, 0; 10, 11; -8, 0; 13, 0 from 60 m | 97.80; 85.85; 85.85; 85.85; 38.6 |
 | Rays up at 9, 0 from 45 m and from 20 m; -13, 0 from 45 m | 74.2; 34.0; 77.95 |
-| Corners at 85.85, 78.6 and 74.2 m | (11.85, +-12.5), (10.75, +-11.65), (9.9, +-10.25) |
-| Level ray toward the axis from u 20, v 0 at 83.7, 80.1, 76.4 and 36.3 m; at 81.9 m | `bulge_glass`; `pale_band` |
+| Corners at 85.85, 78.6 and 74.2 m **[C2]** | (11.85, +-12.5), (10.75, +-11.1), (9.9, +-9.75) |
+| Level ray toward the axis from u 20, v 0.9 (v 0 is a bar) at 83.7, 80.1, 76.4 and 36.3 m; at 81.9 m | `bulge_glass`; `pale_band` |
 | Level ray along -v from v 20, u -1.5, at 83.7 m; at 82.0 m | The shaft, v 5.08; a fin |
 | Panes: cab; front of each storey; each side | 12; 14; 6 |
+| Rail posts over the pane joints of the bulge, and of the ramp floor **[C4]** | 27 on each |
 | Cab glass A at 91.3 and 88.95 m; edges shared by glass and coping | 5.11 and 4.45; 8 |
 | Radome radius at 95.45, 97.2 m | 2.4, 2.95 |
-| Roofs: upper; terrace; rear wings; plant; bridge | 13.8; 9.55; 6.2; 4.95; 13.55 |
+| Roofs: upper; terrace; rear wings; plant; bridge, both parts | 13.8; 9.55; 6.2; 4.95; 13.3 and 13.7 |
+| Trough; annexe; both raised roofs; box; roof light, each by a ray down | 4.7; 3.8; 7.1; 15.35; 16.2 |
+| Edges of those parts and the bridge roof's step, by level rays | As in the table of the base, within 0.05 |
 | Rays every 2 degrees round from 89.9 m, 9.5 below to 15 above on the main sides | Only mullions, whips, rear rail, lamps' posts; nothing else within 20 m |
 | Faces turned to the eye within 6 m of the axis, 80 to 95 m, coping, ceiling and mullions apart | 0 |
 | `obstruction_light` balls | 8, centres at 96.9 m |
 | Glow over mullions; materials that give light by factor | 0; `obstruction_light` alone |
+| Bowl's light at 96.8 m, red channel, facing a lamp pair and midway between two; lowest round the ring there, and at the foot, 95.5 m **[C3]** | 0.42 and 0.19, within 0.02; 0.17; 0.09 |
+| Ray down into the recess at u 15, v 14, from 3 m **[C6]** | `dark_gap` at 0.3 m |
 | Pieces that touch nothing | 0 |
 
 **In the app:** eye 89.9 m above the model's ground within 0.05, flattening on and off; colours as in the table; cab at night L* 5 to 13; lamps red at 1 km from four sides; nothing glows at noon; no level top over L* 80 in low sun; no gap or floating edge at the foot, and none where the bridge meets Terminal 4.
@@ -282,5 +317,6 @@ On the GLB read back from disk, beside `measure.standard` (60,000 triangles), `f
 | Cab floor and eye | Eye 89.9 m, good to 0.5 m; no published figure |
 | Two main sides of the cab, the shaft's rear joints | As the sides that were seen |
 | Exact pane count of the front | 14 |
-| Bridge columns, roof light, base's v negative side | S as above |
+| Bridge columns, base's v negative side | S as above |
+| Undersides of bulge and ramp floor | Level. For the ramp floor the photo of July 2012 confirms it within 0.5 m ("Last build", "Kept") |
 | Radome after March 2027 | As in October 2026 |

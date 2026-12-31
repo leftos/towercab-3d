@@ -73,7 +73,7 @@ John F. Kennedy International as it stands: the control tower on the ramp side o
 | Whole top, front of the bulge to the rear block | a -17.2 to 14.6 | L |
 | Rear block, width | 10.2 m, as wide as the shaft | L |
 | Rear block, reach behind the shaft | 12.1 m at the deck, 10.4 m at the underside | L, M |
-| Front bulge, corner to corner | 25.0 m at the deck, 20.5 m at the underside | L, M |
+| Front bulge, corner to corner | 25.0 m at the deck, 19.5 m at the underside, fitted to three solved photos | L, M |
 | Front bulge, reach before the shaft | 9.5 m, to a 14.6; the ramp floor to a 15.05 | L |
 | Shaft, typical level | 1,070 sq ft (99.4 sq m) | P, [architect](https://web.archive.org/web/20120223141137/http:/www.pcfandp.com/a/p/8412/s.html) |
 | Shaft, sides | 10.16 m each way, the same at every height | L |
