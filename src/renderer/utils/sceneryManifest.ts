@@ -1,6 +1,6 @@
 // Validation of a scenery mod's manifest.json
 
-import type { SceneryModManifest } from '../types/mod'
+import type { OsmBuildingPart, SceneryBuildingPart, SceneryModManifest } from '../types/mod'
 
 /** The parsed manifest, or a message per bad field. */
 export type ParsedSceneryManifest = { ok: true; manifest: SceneryModManifest } | { ok: false; errors: string[] }
@@ -125,6 +125,46 @@ function refuseSharedBuildings(
   })
 }
 
+/** What names each building whole: the first model that replaces it, else `removes`. */
+function wholeOwners(models: ReturnType<typeof readModel>[], removes: unknown[] | undefined): Map<unknown, string> {
+  const owners = new Map<unknown, string>()
+  const own = (ids: unknown[] | undefined, owner: string) => {
+    for (const id of ids ?? []) if (!owners.has(id)) owners.set(id, owner)
+  }
+  models.forEach((model, index) => {
+    own(model?.replaces, `models[${index}]`)
+  })
+  own(removes, 'removes')
+  return owners
+}
+
+/** Keeps a message for each part of a building that is also named whole, or at a place already used for that building. */
+function refuseSharedParts(
+  reader: FieldReader,
+  models: ReturnType<typeof readModel>[],
+  removes: unknown[] | undefined,
+): void {
+  const whole = wholeOwners(models, removes)
+  const users = new Map<string, number>()
+  const refuseShared = (model: number, field: string, { id, lat, lon }: Partial<SceneryBuildingPart>) => {
+    if (id === undefined) return
+    const owner = whole.get(id)
+    if (owner !== undefined) {
+      reader.errors.push(`${field}.id: ${JSON.stringify(id)} is already used whole by ${owner}`)
+    }
+    if (lat === undefined || lon === undefined) return
+    const place = `${JSON.stringify(id)} at ${lat}, ${lon}`
+    const user = users.get(place)
+    if (user === undefined) users.set(place, model)
+    else reader.errors.push(`${field}: ${place} is already used by models[${user}]`)
+  }
+  models.forEach((model, index) => {
+    model?.replacesParts?.forEach((part, at) => {
+      if (part) refuseShared(index, `models[${index}].replacesParts[${at}]`, part)
+    })
+  })
+}
+
 /** Keeps a message for each model whose flashing material differs from the first model's in the same file. */
 function refuseFlashingMaterialConflicts(reader: FieldReader, models: ReturnType<typeof readModel>[]): void {
   const owner = new Map<string, { index: number; material: string }>()
@@ -147,6 +187,26 @@ function refuseFlashingMaterialConflicts(reader: FieldReader, models: ReturnType
 function readBuildings(reader: FieldReader, field: string, raw: unknown) {
   const ids = reader.optional(LIST, field, raw, [])
   return ids?.map((id, index) => reader.required(BUILDING_ID, `${field}[${index}]`, id))
+}
+
+function readPart(reader: FieldReader, field: string, raw: unknown) {
+  const part = reader.required(OBJECT, field, raw)
+  if (!part) return undefined
+  return {
+    id: reader.required(BUILDING_ID, `${field}.id`, part.id),
+    lat: reader.required(LATITUDE, `${field}.lat`, part.lat),
+    lon: reader.required(LONGITUDE, `${field}.lon`, part.lon),
+  }
+}
+
+/** A model's `replacesParts`, or undefined when it is missing or bad; a cab may not have it. */
+function readParts(reader: FieldReader, field: string, raw: unknown, role: string | undefined) {
+  if (raw === undefined) return undefined
+  if (role === 'cab') {
+    reader.errors.push(`${field}: not allowed for a model with the role "cab"`)
+    return undefined
+  }
+  return reader.required(LIST, field, raw)?.map((part, index) => readPart(reader, `${field}[${index}]`, part))
 }
 
 function readPosition(reader: FieldReader, field: string, raw: unknown) {
@@ -193,7 +253,7 @@ function readModel(reader: FieldReader, field: string, raw: unknown) {
   const role = reader.optional(ROLE, `${field}.role`, model.role, undefined)
   const flashingLight = readFlashingLight(reader, field, model.flashingLight)
   const author = reader.optional(MODEL_AUTHOR, `${field}.author`, model.author, undefined)?.trim()
-  return {
+  const entry = {
     id: reader.required(TEXT, `${field}.id`, model.id),
     ...(role && { role }),
     ...(author && { author }),
@@ -203,6 +263,8 @@ function readModel(reader: FieldReader, field: string, raw: unknown) {
     position: readPosition(reader, `${field}.position`, model.position),
     replaces: readBuildings(reader, `${field}.replaces`, model.replaces),
   }
+  const replacesParts = readParts(reader, `${field}.replacesParts`, model.replacesParts, role)
+  return { ...entry, ...(replacesParts && { replacesParts }) }
 }
 
 /**
@@ -235,6 +297,7 @@ export function parseSceneryManifest(raw: unknown): ParsedSceneryManifest {
   const removes = readBuildings(reader, 'removes', source.removes)
   const replaces = models.map((model) => model?.replaces)
   refuseSharedBuildings(reader, replaces, removes)
+  refuseSharedParts(reader, models, removes)
   refuseFlashingMaterialConflicts(reader, models)
   const cameraPosition = readCamera(reader, source.cameraPosition)
 
@@ -247,10 +310,19 @@ export function parseSceneryManifest(raw: unknown): ParsedSceneryManifest {
 }
 
 /**
- * The keys `elementKey()` in buildingStyle.ts gives OSM buildings: `way/123` is `w123`, `relation/456` is `r456`.
+ * The keys `elementKey()` in buildingTags.ts gives OSM buildings: `way/123` is `w123`, `relation/456` is `r456`.
  *
  * @param ids - Ids a parsed manifest lists under `replaces` or `removes`
  */
 export function osmBuildingKeys(ids: string[]): string[] {
-  return ids.map((id) => id.replace(OSM_ID, (_match, type: string, number: string) => type[0] + number))
+  return ids.map(osmBuildingKey)
+}
+
+function osmBuildingKey(id: string): string {
+  return id.replace(OSM_ID, (_match, type: string, number: string) => type[0] + number)
+}
+
+/** A part a parsed manifest lists under `replacesParts`, with its building's key in place of the id. */
+export function osmBuildingPart({ id, lat, lon }: SceneryBuildingPart): OsmBuildingPart {
+  return { key: osmBuildingKey(id), lat, lon }
 }

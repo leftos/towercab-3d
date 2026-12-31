@@ -2,7 +2,11 @@
  * Which OSM buildings an airport's scenery hides.
  */
 
-import type { LoadedScenery } from '@/types/mod'
+import type { LoadedScenery, LoadedSceneryModel, OsmBuildingPart } from '@/types/mod'
+
+function loadedModels({ models }: LoadedScenery, loadedModelKeys: ReadonlySet<string>): readonly LoadedSceneryModel[] {
+  return models.filter((model) => loadedModelKeys.has(model.key))
+}
 
 /**
  * The OSM buildings to hide for the scenery as it stands.
@@ -22,6 +26,21 @@ export function hiddenBuildingKeys(
   loadedModelKeys: ReadonlySet<string>,
 ): Set<string> {
   if (!scenery || !drawn) return new Set()
-  const loaded = scenery.models.filter((model) => loadedModelKeys.has(model.key))
+  const loaded = loadedModels(scenery, loadedModelKeys)
   return new Set([...scenery.removesKeys, ...loaded.flatMap((model) => model.replacesKeys)])
+}
+
+/**
+ * The parts of OSM buildings to hide for the scenery as it stands: those a model replaces, only while that model can
+ * draw. The parameters are those of `hiddenBuildingKeys`.
+ *
+ * @returns The parts as `setHiddenBuildingParts` takes them
+ */
+export function hiddenBuildingParts(
+  scenery: LoadedScenery | null,
+  drawn: boolean,
+  loadedModelKeys: ReadonlySet<string>,
+): OsmBuildingPart[] {
+  if (!scenery || !drawn) return []
+  return loadedModels(scenery, loadedModelKeys).flatMap((model) => model.replacesParts ?? [])
 }

@@ -26,8 +26,9 @@ import { addWizardCab } from '@/hooks/cabWizardPlacement'
 import { useLampFlash } from '@/hooks/useLampFlash'
 import { modService } from '@/services/ModService'
 import type { SceneryHandle } from '@/types/harness'
-import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
+import type { LoadedScenery, LoadedSceneryModel, OsmBuildingPart } from '@/types/mod'
 import type { Buildings3D } from '@/types/settings'
+import { buildingPartName, setHiddenBuildingParts } from '@/utils/buildingPartHiding'
 import { setHiddenBuildings } from '@/utils/buildingStyle'
 import { setCabBounds } from '@/utils/cabBounds'
 import { type CabParts, cabParts, isInsideCab } from '@/utils/cabView'
@@ -35,7 +36,7 @@ import { addGroundedModel, type GroundedModel, type GroundedModelOptions } from 
 import { markFlashingMaterial } from '@/utils/lampFlash'
 import { towerModelMatrix } from '@/utils/modelOrientation'
 import type { OutsideLight } from '@/utils/naturalLight'
-import { hiddenBuildingKeys } from '@/utils/sceneryHiding'
+import { hiddenBuildingKeys, hiddenBuildingParts } from '@/utils/sceneryHiding'
 import { applyCabLight, applySceneryLight, SceneryShaders, sceneryNightGlow, watchSkyMap } from '@/utils/sceneryLight'
 import { convertToAssetUrlSync } from '@/utils/tauriApi'
 
@@ -129,6 +130,17 @@ function sameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   return a.size === b.size && [...a].every((key) => b.has(key))
 }
 
+/** The OSM buildings hidden for the scenery: whole, by key, and in part. */
+interface HiddenBuildings {
+  keys: ReadonlySet<string>
+  parts: readonly OsmBuildingPart[]
+}
+
+function sameHidden(a: HiddenBuildings, b: HiddenBuildings): boolean {
+  const names = ({ parts }: HiddenBuildings) => new Set(parts.map(buildingPartName))
+  return sameKeys(a.keys, b.keys) && sameKeys(names(a), names(b))
+}
+
 /** A model in the scene, and whether it is a cab. */
 interface LandedModel {
   model: Cesium.Model
@@ -154,16 +166,21 @@ function requestFrame(viewer: Cesium.Viewer): void {
 function syncHiddenBuildings(
   viewer: Cesium.Viewer,
   drawn: DrawnScenery | null,
-  hiddenRef: RefObject<ReadonlySet<string>>,
+  hiddenRef: RefObject<HiddenBuildings>,
   tileset: Cesium.Cesium3DTileset | null,
 ): void {
   const loadedKeys = new Set((drawn?.entries ?? []).filter(({ ready }) => ready).map(({ key }) => key))
-  const keys = hiddenBuildingKeys(drawn?.scenery ?? null, drawn !== null, loadedKeys)
-  if (sameKeys(keys, hiddenRef.current)) {
+  const scenery = drawn?.scenery ?? null
+  const hidden: HiddenBuildings = {
+    keys: hiddenBuildingKeys(scenery, drawn !== null, loadedKeys),
+    parts: hiddenBuildingParts(scenery, drawn !== null, loadedKeys),
+  }
+  if (sameHidden(hidden, hiddenRef.current)) {
     return
   }
-  hiddenRef.current = keys
-  setHiddenBuildings(keys)
+  hiddenRef.current = hidden
+  setHiddenBuildings(hidden.keys)
+  setHiddenBuildingParts(hidden.parts)
   if (tileset && !tileset.isDestroyed()) {
     tileset.makeStyleDirty()
     requestFrame(viewer)
@@ -400,7 +417,7 @@ function towerGroup({ scenery, buildings, positionedCab }: UseSceneryModelsOptio
 /** The hook's refs that a load of models works with. */
 interface SceneryRefs {
   drawnRef: RefObject<DrawnScenery | null>
-  hiddenRef: RefObject<ReadonlySet<string>>
+  hiddenRef: RefObject<HiddenBuildings>
   shaderRef: RefObject<SceneryShaders | null>
   latestRef: RefObject<UseSceneryModelsOptions>
 }
@@ -465,7 +482,7 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
   const latestRef = useRef(options)
   latestRef.current = options
   const drawnRef = useRef<DrawnScenery | null>(null)
-  const hiddenRef = useRef<ReadonlySet<string>>(new Set())
+  const hiddenRef = useRef<HiddenBuildings>({ keys: new Set(), parts: [] })
   const shaderRef = useRef<SceneryShaders | null>(null)
 
   // Two effects, so that a change between all and the tower and cab leaves those two loaded. This one stands first:
@@ -534,7 +551,10 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
     }
   }, [])
 
-  return useCallback(() => sceneryState(drawnRef.current, hiddenRef.current, latestRef.current.light.sunHeight), [])
+  return useCallback(
+    () => sceneryState(drawnRef.current, hiddenRef.current.keys, latestRef.current.light.sunHeight),
+    [],
+  )
 }
 
 /** The scenery's state as the dev harness shows it, its models in the package's order. */

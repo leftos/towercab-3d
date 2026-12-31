@@ -209,6 +209,42 @@ def refuse_shared_buildings(reader, replaces, removes):
             _refuse_owned(reader, owners, f"removes[{index}]", building, None)
 
 
+def _whole_owners(models, removes):
+    """What names each building whole: the first model that replaces it, else removes."""
+    owners = {}
+    for index, model in enumerate(models):
+        for building in (model and model["replaces"]) or []:
+            owners.setdefault(building, f"models[{index}]")
+    for building in removes or []:
+        owners.setdefault(building, "removes")
+    return owners
+
+
+def refuse_shared_parts(reader, models, removes):
+    """Keeps a message for each part of a building that is also named whole, or at a place already used for it."""
+    whole = _whole_owners(models, removes)
+    users = {}
+    for index, model in enumerate(models):
+        for at, part in enumerate((model and model.get("replacesParts")) or []):
+            if part is not None and part["id"] is not None:
+                _refuse_shared_part(reader, whole, users, (index, at), part)
+
+
+def _refuse_shared_part(reader, whole, users, position, part):
+    index, at = position
+    field = f"models[{index}].replacesParts[{at}]"
+    shown = js_stringify(part["id"])
+    if part["id"] in whole:
+        reader.errors.append(f"{field}.id: {shown} is already used whole by {whole[part['id']]}")
+    if part["lat"] is None or part["lon"] is None:
+        return
+    place = f"{shown} at {js_number_str(part['lat'])}, {js_number_str(part['lon'])}"
+    if place in users:
+        reader.errors.append(f"{field}: {place} is already used by models[{users[place]}]")
+    else:
+        users[place] = index
+
+
 def refuse_flashing_material_conflicts(reader, models):
     """Keeps a message for each model whose flashing material differs from the first model's in the same file."""
     owner = {}
@@ -233,6 +269,30 @@ def read_buildings(reader, field, raw):
     if ids is None:
         return None
     return [reader.required(BUILDING_ID, f"{field}[{index}]", item) for index, item in enumerate(ids)]
+
+
+def read_part(reader, field, raw):
+    part = reader.required(OBJECT, field, raw)
+    if part is None:
+        return None
+    return {
+        "id": reader.required(BUILDING_ID, f"{field}.id", part.get("id", MISSING)),
+        "lat": reader.required(LATITUDE, f"{field}.lat", part.get("lat", MISSING)),
+        "lon": reader.required(LONGITUDE, f"{field}.lon", part.get("lon", MISSING)),
+    }
+
+
+def read_parts(reader, field, raw, role):
+    """A model's replacesParts, or None when it is missing or bad; a cab may not have it."""
+    if raw is MISSING:
+        return None
+    if role == "cab":
+        reader.errors.append(f'{field}: not allowed for a model with the role "cab"')
+        return None
+    parts = reader.required(LIST, field, raw)
+    if parts is None:
+        return None
+    return [read_part(reader, f"{field}[{index}]", part) for index, part in enumerate(parts)]
 
 
 def read_position(reader, field, raw):
@@ -291,6 +351,9 @@ def read_model(reader, field, raw):
         "position": read_position(reader, f"{field}.position", model.get("position", MISSING)),
         "replaces": read_buildings(reader, f"{field}.replaces", model.get("replaces", MISSING)),
     }
+    parts = read_parts(reader, f"{field}.replacesParts", model.get("replacesParts", MISSING), role)
+    if parts is not None:
+        entry["replacesParts"] = parts
     if role is not None:
         entry["role"] = role
     if author is not None:
@@ -338,6 +401,7 @@ def parse_manifest(raw):
     removes = read_buildings(reader, "removes", source.get("removes", MISSING))
     replaces = [model.get("replaces") if model else None for model in models]
     refuse_shared_buildings(reader, replaces, removes)
+    refuse_shared_parts(reader, models, removes)
     refuse_flashing_material_conflicts(reader, models)
     camera = read_camera(reader, source.get("cameraPosition", MISSING))
     if reader.errors:

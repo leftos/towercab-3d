@@ -2023,5 +2023,621 @@
     "errors": [
       "cameraPosition.heightAboveGround: null is not a number"
     ]
+  },
+  {
+    "name": "valid parts of one building in two models",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "way/2"
+          ],
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": 40.645819,
+              "lon": -73.777588
+            },
+            {
+              "id": "way/1",
+              "lat": -90,
+              "lon": 180
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": 40.65,
+              "lon": -73.777588
+            }
+          ]
+        }
+      ],
+      "removes": [
+        "way/3"
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "valid empty list of parts",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": []
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "parts as an object",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": {
+            "id": "relation/9077350",
+            "lat": 40.645819,
+            "lon": -73.777588
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts: {\"id\":\"relation/9077350\",\"lat\":40.645819,\"lon\":-73.777588} is not a list"
+    ]
+  },
+  {
+    "name": "part as a string",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            "relation/9077350"
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[0]: \"relation/9077350\" is not an object"
+    ]
+  },
+  {
+    "name": "part of a node",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": "node/1",
+              "lat": 40.645819,
+              "lon": -73.777588
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[0].id: \"node/1\" is not way/<number> or relation/<number>"
+    ]
+  },
+  {
+    "name": "part id without a number",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": "relation/",
+              "lat": 40.645819,
+              "lon": -73.777588
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[0].id: \"relation/\" is not way/<number> or relation/<number>"
+    ]
+  },
+  {
+    "name": "part id as a number",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": 9077350,
+              "lat": 40.645819,
+              "lon": -73.777588
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[0].id: 9077350 is not way/<number> or relation/<number>"
+    ]
+  },
+  {
+    "name": "part without an id",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "lat": 40.645819,
+              "lon": -73.777588
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[0].id: missing, must be way/<number> or relation/<number>"
+    ]
+  },
+  {
+    "name": "part latitude 91",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": 91,
+              "lon": -73.777588
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[0].lat: 91 is not a number from -90 to 90"
+    ]
+  },
+  {
+    "name": "part latitude as text",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": "40.6",
+              "lon": -73.777588
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[0].lat: \"40.6\" is not a number from -90 to 90"
+    ]
+  },
+  {
+    "name": "part latitude null",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": null,
+              "lon": -73.777588
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[0].lat: null is not a number from -90 to 90"
+    ]
+  },
+  {
+    "name": "part without a longitude",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": 40.645819
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[0].lon: missing, must be a number from -180 to 180"
+    ]
+  },
+  {
+    "name": "part longitude -181",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": 40.645819,
+              "lon": -181
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[0].lon: -181 is not a number from -180 to 180"
+    ]
+  },
+  {
+    "name": "part of a building another model replaces whole",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": 40.645819,
+              "lon": -73.777588
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "relation/9077350"
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[0].id: \"relation/9077350\" is already used whole by models[1]"
+    ]
+  },
+  {
+    "name": "part of a building the same model replaces whole",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "relation/9077350"
+          ],
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": 40.645819,
+              "lon": -73.777588
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[0].id: \"relation/9077350\" is already used whole by models[0]"
+    ]
+  },
+  {
+    "name": "part of a removed building",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": 40.645819,
+              "lon": -73.777588
+            }
+          ]
+        }
+      ],
+      "removes": [
+        "relation/9077350"
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[0].id: \"relation/9077350\" is already used whole by removes"
+    ]
+  },
+  {
+    "name": "one part in two models",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": 40.645819,
+              "lon": -73.777588
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": 40.645819,
+              "lon": -73.777588
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[1].replacesParts[0]: \"relation/9077350\" at 40.645819, -73.777588 is already used by models[0]"
+    ]
+  },
+  {
+    "name": "one part twice in a model",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": 40,
+              "lon": -73
+            },
+            {
+              "id": "relation/9077350",
+              "lat": 40,
+              "lon": -73
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts[1]: \"relation/9077350\" at 40, -73 is already used by models[0]"
+    ]
+  },
+  {
+    "name": "cab with parts",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "role": "cab",
+          "replacesParts": [
+            {
+              "id": "relation/9077350",
+              "lat": 40.645819,
+              "lon": -73.777588
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replacesParts: not allowed for a model with the role \"cab\""
+    ]
   }
 ]

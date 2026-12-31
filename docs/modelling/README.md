@@ -54,7 +54,7 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 - **Export tangents.** A material with a normal map needs a tangent (the direction the map's own x runs in) at every vertex. Without them CesiumJS works them out from the texture coordinates, and faces that sit on one spot of the texture come out speckled; Blender's stills never show it. `export` in `scripts/scenery/common/glb.py` writes and mends them, and `measure.standard` fails the build when one is missing, not of unit length, or not at right angles to its normal.
 - **Emissive means lit at night.** The app fades it out by day, so a surface that should glow only after dusk needs nothing else, and one that is merely bright in daylight must not use it.
 - **A cab's bytes can differ between the two builders** (three vertex colours one count apart), so compare builds only from the same one, pinned with the gate's `--builder`.
-- **The OSM id is hidden whole.** When the dossier says one id covers more than this building, the model covers that footprint too, or a hole is left.
+- **The OSM id is hidden whole.** When the dossier says one id covers more than this building, the model covers that footprint too, or a hole is left. Where the tiles draw the outline's buildings as separate features, `replacesParts` hides one alone ([MODDING.md](../../MODDING.md#how-scenery-draws)).
 
 ## Checking a build
 

@@ -144,10 +144,14 @@ type Manifest = Record<string, unknown>
 const KSFO = 'mods/scenery/KSFO'
 const KOAK = 'mods/scenery/KOAK'
 const KLGB = 'mods/scenery/KLGB'
+const KJFK = 'mods/scenery/KJFK'
+
+/** A place in one part of an OSM building whose outline covers several. */
+const HEAD_HOUSE = { lat: 40.645819, lon: -73.777588 }
 
 function sceneryManifest(
   airport: string,
-  models: Array<{ id: string; role?: 'tower'; replaces?: string[] }>,
+  models: Array<{ id: string; role?: 'tower'; replaces?: string[]; replacesParts?: object[] }>,
   removes: string[] = [],
 ): Manifest {
   return {
@@ -156,12 +160,13 @@ function sceneryManifest(
     author: 'x',
     version: '1.0.0',
     airport,
-    models: models.map(({ id, role, replaces }) => ({
+    models: models.map(({ id, role, replaces, replacesParts }) => ({
       id,
       ...(role ? { role } : {}),
       modelFile: `${id}.glb`,
       position: { lat: 37.6, lon: -122.3 },
       ...(replaces ? { replaces } : {}),
+      ...(replacesParts ? { replacesParts } : {}),
     })),
     removes,
   }
@@ -193,6 +198,10 @@ const MODS: Record<string, Manifest> = {
     ],
     ['way/22'],
   ),
+  [KJFK]: sceneryManifest('KJFK', [
+    { id: 'headhouse', replacesParts: [{ id: 'relation/9077350', ...HEAD_HOUSE }] },
+    { id: 'hangar', replaces: ['way/30'] },
+  ]),
 }
 
 // The mods load is started here and held open until the first test releases the manifests, so that test can
@@ -220,6 +229,7 @@ modsApi.getCustomTowerPositionIcaos.mockResolvedValue([])
 const { modService } = await import('@/services/ModService')
 const { useAirportScenery } = await import('@/hooks/useAirportScenery')
 const { useSceneryModels } = await import('@/hooks/useSceneryModels')
+const { isInHiddenPart, resolveHiddenParts } = await import('@/utils/buildingPartHiding')
 
 let viewer: ReturnType<typeof fakeViewer>
 let tileset: ReturnType<typeof fakeTileset>
@@ -311,6 +321,28 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/** A tile whose one feature of relation 9077350 is a triangle round the head house's place. */
+function headHouseTile() {
+  const tags: Record<string, unknown> = { elementType: 'relation', elementId: 9077350 }
+  const content = {
+    featuresLength: 1,
+    getFeature: () => ({ getProperty: (name: string) => tags[name] }),
+  } as unknown as Cesium.Cesium3DTileContent
+  const primitive = {
+    positions: new Float32Array([-10, -10, 8, 10, -10, 8, 0, 10, 8]),
+    featureIds: [0, 0, 0],
+    indices: [0, 1, 2],
+    modelMatrix: Cesium.Transforms.eastNorthUpToFixedFrame(
+      Cesium.Cartesian3.fromDegrees(HEAD_HOUSE.lon, HEAD_HOUSE.lat),
+    ),
+  }
+  /** Whether the feature is hidden, once the tile was read for what is wanted now. */
+  return () => {
+    resolveHiddenParts(content, () => [primitive])
+    return isInHiddenPart(content, 0)
+  }
+}
+
 describe('scenery on demand', () => {
   it('draws the models of an airport selected before the mods loaded, hiding the buildings they remove', async () => {
     const getState = render({ icao: 'KOAK' })
@@ -330,7 +362,7 @@ describe('scenery on demand', () => {
     expect(getState()).toMatchObject({ icao: 'KOAK', hiddenKeys: ['w10', 'w11', 'w12'] })
   })
 
-  it('requests nothing with three airports’ mods loaded and no airport selected', async () => {
+  it('requests nothing with the airports’ mods loaded and no airport selected', async () => {
     expect(modService.getScenery('KLGB')).not.toBeNull()
     const getState = render({ icao: undefined })
     await flush()
@@ -407,5 +439,35 @@ describe('scenery on demand', () => {
     expect(loadSpy).toHaveBeenCalledTimes(calls)
     expect(viewer.scene.primitives.remove).not.toHaveBeenCalled()
     for (const model of models) expect(model.destroy).not.toHaveBeenCalled()
+  })
+
+  it('hides a part of a building once its model can draw, restyling for the part alone, until the airport changes', async () => {
+    const isHidden = headHouseTile()
+    const held = holdLoad('KJFK/headhouse.glb')
+    render({ icao: 'KJFK' })
+    await flush()
+    expect(isHidden()).toBe(false)
+    expect(tileset.makeStyleDirty).toHaveBeenCalledTimes(1)
+
+    held.land()
+    await flush()
+    expect(isHidden()).toBe(true)
+    expect(tileset.makeStyleDirty).toHaveBeenCalledTimes(2)
+
+    announceRegistryChange()
+    await flush()
+    expect(tileset.makeStyleDirty).toHaveBeenCalledTimes(2)
+
+    render({ icao: 'KHWD' })
+    await flush()
+    expect(isHidden()).toBe(false)
+    expect(tileset.makeStyleDirty).toHaveBeenCalledTimes(3)
+  })
+
+  it('gives an inset the parts a model replaces, and no list to a model without any', () => {
+    for (const scenery of [modService.getScenery('KJFK'), modService.getInsetScenery('KJFK')]) {
+      expect(scenery?.models[0].replacesParts).toEqual([{ key: 'r9077350', ...HEAD_HOUSE }])
+      expect(Object.keys(scenery?.models[1] ?? {})).not.toContain('replacesParts')
+    }
   })
 })

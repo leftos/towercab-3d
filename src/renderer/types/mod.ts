@@ -54,6 +54,15 @@ export interface SceneryFlashingLight {
 }
 
 /**
+ * One part of an OSM building whose outline covers several: the part that holds the place
+ */
+export interface SceneryBuildingPart {
+  id: string // the whole building's id, e.g., "relation/456"
+  lat: number // a place inside the part
+  lon: number
+}
+
+/**
  * One model of a scenery mod, as parsed: defaults filled in
  */
 export interface SceneryModelEntry {
@@ -64,6 +73,7 @@ export interface SceneryModelEntry {
   scale: number // scale factor for the model (default 1)
   position: Required<TowerModelPosition> // height and rotation default to 0
   replaces: string[] // OSM buildings the model stands in for, e.g., ["way/123", "relation/456"]
+  replacesParts?: SceneryBuildingPart[] // parts of OSM buildings the model stands in for; a cab has none
   flashingLight?: SceneryFlashingLight // material that flashes as an obstruction light, and its rate
 }
 
@@ -83,6 +93,15 @@ export interface SceneryModManifest {
 }
 
 /**
+ * A part of an OSM building to hide: the features of the building's key that hold the place
+ */
+export interface OsmBuildingPart {
+  key: string // the whole building, as `elementKey()` names it, e.g., "r456"
+  lat: number
+  lon: number
+}
+
+/**
  * A scenery model ready to draw
  */
 export interface LoadedSceneryModel {
@@ -98,6 +117,7 @@ export interface LoadedSceneryModel {
   rotation: number // model rotation in degrees (0=north, 90=east)
   scale: number
   replacesKeys: string[] // the OSM buildings it stands in for, as `elementKey()` names them, e.g., ["w123", "r456"]
+  replacesParts?: OsmBuildingPart[] // parts of OSM buildings it stands in for
   flashingLight?: SceneryFlashingLight // material that flashes as an obstruction light, and its rate
 }
 

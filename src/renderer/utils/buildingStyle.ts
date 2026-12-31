@@ -22,7 +22,8 @@
 import * as Cesium from 'cesium'
 import type { BuildingTypeHint, BuildingTypeLookup } from '@/types'
 import { getTileFeatureStats } from '@/utils/buildingBaseLookup'
-import { isBuildingPart, tagValueNumber } from '@/utils/buildingTags'
+import { isInHiddenPart } from '@/utils/buildingPartHiding'
+import { elementKey, hasValue, isBuildingPart, ownPartKey, tagValueNumber, typedKey } from '@/utils/buildingTags'
 
 /** Facade grammar a building gets, by its OSM tags. */
 export const FacadeClass = {
@@ -289,39 +290,6 @@ let hiddenBuildings: ReadonlySet<string> = new Set()
  */
 export function setHiddenBuildings(keys: ReadonlySet<string>): void {
   hiddenBuildings = keys
-}
-
-/**
- * The key prefix per unprefixed `elementType` value of the OSM Buildings tileset, read headless at
- * KSFO: a way building reads `way`; a multipolygon relation and every part of a building relation
- * read `relation`. Ways and relations share one number space, so the type letter is in the key.
- */
-const ELEMENT_KEY_PREFIX: ReadonlyMap<string, string> = new Map([
-  ['way', 'w'],
-  ['relation', 'r'],
-])
-
-/**
- * A feature's building-type lookup key: `w<id>` for a way, `r<id>` for a relation, from the
- * unprefixed `elementType` and `elementId` (a part's are its parent building's, so all parts of
- * a building share its key).
- *
- * @param feature - A tile feature of the OSM Buildings tileset
- * @returns The key, or '' when the element type is unknown or either property is missing
- */
-export function elementKey(feature: Feature): string {
-  return typedKey(feature.getProperty('elementType'), feature.getProperty('elementId'))
-}
-
-/** Whether a property cell holds a value: a property id can exist on a feature that lacks the tag. */
-function hasValue(cell: unknown): boolean {
-  return cell !== undefined && cell !== null && cell !== ''
-}
-
-/** The type letter and number of an OSM element, or '' when the type is unknown or the number missing. */
-function typedKey(type: unknown, id: unknown): string {
-  const prefix = ELEMENT_KEY_PREFIX.get(String(type))
-  return prefix === undefined || !hasValue(id) ? '' : prefix + String(id)
 }
 
 /**
@@ -689,16 +657,16 @@ class BuildingColour extends Cesium.StyleExpression {
   }
 }
 
-/** The building style's visibility: false for a building or part named in `hiddenBuildings`. */
+/** The building style's visibility: false for a building or part named in `hiddenBuildings`, or found for `setHiddenBuildingParts`. */
 class BuildingShow extends Cesium.StyleExpression {
   override evaluate(feature: Feature | undefined): boolean {
+    if (feature === undefined) return true
+    if (isInHiddenPart(featureContent(feature), feature.featureId)) return false
     // The empty set returns first: most airports hide nothing, and each read costs time per feature.
-    if (feature === undefined || hiddenBuildings.size === 0) return true
+    if (hiddenBuildings.size === 0) return true
     if (hiddenBuildings.has(elementKey(feature))) return false
     // A part's unprefixed id is its parent's, so its own id needs a second look.
-    return !hiddenBuildings.has(
-      typedKey(feature.getProperty('part#elementType'), feature.getProperty('part#elementId')),
-    )
+    return !hiddenBuildings.has(ownPartKey(feature))
   }
 }
 
@@ -707,7 +675,7 @@ class BuildingShow extends Cesium.StyleExpression {
  * `cesium#color` tint the facade palette supersedes.
  *
  * @returns A new style packing class, storeys and wall height into each feature's colour, and hiding
- * the buildings of `setHiddenBuildings`
+ * the buildings of `setHiddenBuildings` and the parts of `setHiddenBuildingParts`
  */
 export function createBuildingStyle(): Cesium.Cesium3DTileStyle {
   const style = new Cesium.Cesium3DTileStyle()

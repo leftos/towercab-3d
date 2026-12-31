@@ -26,6 +26,19 @@
 import * as Cesium from 'cesium'
 import { BUILDING_LOOKUP_BUILD_BUDGET_MS, FACE_BUILD_CHUNK_PLANE_TESTS, FACE_BUILD_CHUNK_TRIANGLES } from '@/constants'
 import { capTileRuns, FACE_TEXELS, FaceBuilder, faceTexels, type Run } from '@/utils/buildingFaces'
+import {
+  missingGeometryField,
+  type PrimitiveGeometry,
+  type PrivateModel,
+  readTileGeometry,
+} from '@/utils/buildingGeometryRead'
+import {
+  arePartsWanted,
+  forgetHiddenParts,
+  resolveHiddenParts,
+  wantedPartsVersion,
+  warnMissedParts,
+} from '@/utils/buildingPartHiding'
 import { isBuildingPart, tagValueNumber } from '@/utils/buildingTags'
 
 /** The sampler the patched stage declares and the facade shader reads. */
@@ -69,18 +82,6 @@ export function emptyLookupTexels(): Float32Array {
 /** The face table bound where a tile has none: one face of zeros, which no feature's range reaches. */
 export function emptyFaceTexels(): Float32Array {
   return new Float32Array(FACE_TEXELS * 4)
-}
-
-/** One triangle-list primitive of a tile, read back from the GPU. */
-export interface PrimitiveGeometry {
-  /** xyz per vertex, in the primitive's model coordinates. */
-  readonly positions: Float32Array
-  /** The feature id of each vertex. */
-  readonly featureIds: ArrayLike<number>
-  /** Three vertex indices per triangle, counter-clockwise seen from the front. */
-  readonly indices: ArrayLike<number>
-  /** Model coordinates to Earth-fixed coordinates. */
-  readonly modelMatrix: Cesium.Matrix4
 }
 
 /** Per-feature geometry of one tile, indexed by feature id. */
@@ -339,41 +340,6 @@ export function lookupTexels(stats: TileFeatureStats): Float32Array {
 
 // ---- Cesium private surface -------------------------------------------------------------------
 
-interface PrivateBuffer {
-  readonly _buffer: WebGLBuffer
-  readonly sizeInBytes: number
-}
-
-interface PrivateAttribute {
-  readonly semantic: string
-  readonly setIndex?: number
-  readonly buffer?: PrivateBuffer
-  readonly count: number
-  readonly byteOffset?: number
-  readonly byteStride?: number
-  readonly componentDatatype: number
-  readonly quantization?: unknown
-}
-
-interface PrivatePrimitive {
-  readonly attributes: readonly PrivateAttribute[]
-  readonly indices?: { readonly buffer?: PrivateBuffer; readonly count: number; readonly indexDatatype: number }
-  readonly primitiveType: number
-}
-
-interface PrivateRuntimeNode {
-  readonly runtimePrimitives?: readonly {
-    readonly primitive: PrivatePrimitive
-    readonly drawCommand?: { readonly modelMatrix: Cesium.Matrix4 }
-  }[]
-}
-
-interface PrivateModel {
-  readonly ready: boolean
-  /** Cesium leaves a slot empty for a node it skips, so the list can be sparse. */
-  readonly _sceneGraph?: { readonly _runtimeNodes?: readonly (PrivateRuntimeNode | undefined)[] }
-}
-
 /** A Cesium texture, as far as the lookup uses it. */
 export interface LookupTexture {
   destroy(): void
@@ -452,6 +418,12 @@ function restyleTile(tile: Cesium.Cesium3DTile, style: Cesium.Cesium3DTileStyle)
       error,
     )
   }
+}
+
+/** Restyles the tiles, or none while the tileset has no style. */
+function restyleTiles(tiles: Iterable<Cesium.Cesium3DTile>, style: Cesium.Cesium3DTileStyle | undefined): void {
+  if (style === undefined) return
+  for (const tile of tiles) restyleTile(tile, style)
 }
 
 function modelOf(content: Cesium.Cesium3DTileContent | undefined): (PrivateModel & object) | undefined {
@@ -549,148 +521,6 @@ export function installBuildingLookupStage(): void {
   stage.process = wrapper
 }
 
-function readBack(gl: WebGL2RenderingContext, buffer: PrivateBuffer): ArrayBuffer {
-  const bytes = new Uint8Array(buffer.sizeInBytes)
-  gl.bindBuffer(gl.COPY_READ_BUFFER, buffer._buffer)
-  gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, bytes)
-  gl.bindBuffer(gl.COPY_READ_BUFFER, null)
-  return bytes.buffer
-}
-
-/** Why an attribute cannot be read as tightly packed floats, or undefined when it can. */
-function attributeProblem(
-  attribute: PrivateAttribute | undefined,
-  name: string,
-  components: number,
-): string | undefined {
-  if (attribute === undefined) return `${name} missing`
-  if (attribute.buffer === undefined) return `${name} has no GPU buffer`
-  if (attribute.quantization !== undefined) return `${name} quantized`
-  if (attribute.componentDatatype !== Cesium.ComponentDatatype.FLOAT) return `${name} not float`
-  const stride = attribute.byteStride
-  if (stride !== undefined && stride !== components * 4) return `${name} interleaved`
-  return undefined
-}
-
-/** Bytes of one index of `datatype`. */
-function indexBytes(datatype: number): number {
-  if (datatype === Cesium.IndexDatatype.UNSIGNED_INT) return 4
-  if (datatype === Cesium.IndexDatatype.UNSIGNED_BYTE) return 1
-  return 2
-}
-
-function readIndices(gl: WebGL2RenderingContext, indices: NonNullable<PrivatePrimitive['indices']>): ArrayLike<number> {
-  const bytes = readBack(gl, indices.buffer as PrivateBuffer)
-  const width = indexBytes(indices.indexDatatype)
-  if (width === 4) return new Uint32Array(bytes, 0, indices.count)
-  if (width === 1) return new Uint8Array(bytes, 0, indices.count)
-  return new Uint16Array(bytes, 0, indices.count)
-}
-
-/** The primitive's geometry, or why it cannot be read. */
-function readPrimitive(
-  gl: WebGL2RenderingContext,
-  primitive: PrivatePrimitive,
-  modelMatrix: Cesium.Matrix4,
-): PrimitiveGeometry | string {
-  const position = primitive.attributes.find((a) => a.semantic === 'POSITION')
-  const featureId = primitive.attributes.find((a) => a.semantic === '_FEATURE_ID' && a.setIndex === 0)
-  const indices = primitive.indices
-  if (primitive.primitiveType !== Cesium.PrimitiveType.TRIANGLES) return 'not a triangle list'
-  if (indices?.buffer === undefined) return 'no index buffer'
-  const problem = attributeProblem(position, 'POSITION', 3) ?? attributeProblem(featureId, '_FEATURE_ID_0', 1)
-  if (problem !== undefined) return problem
-  return readVertices(gl, position as PrivateAttribute, featureId as PrivateAttribute, indices, modelMatrix)
-}
-
-/**
- * Reads the indices, then every vertex they or the attributes' counts reach. A Draco-decoded
- * attribute keeps its glTF accessor's count while its buffer holds every decoded vertex, so the
- * largest index can pass `count`; the buffer's size is not the count either, since attributes can
- * share one buffer at different offsets.
- */
-function readVertices(
-  gl: WebGL2RenderingContext,
-  position: PrivateAttribute,
-  featureId: PrivateAttribute,
-  indexBuffer: NonNullable<PrivatePrimitive['indices']>,
-  modelMatrix: Cesium.Matrix4,
-): PrimitiveGeometry | string {
-  const needed = indexBuffer.count * indexBytes(indexBuffer.indexDatatype)
-  const has = (indexBuffer.buffer as PrivateBuffer).sizeInBytes
-  if (needed !== has) {
-    return `index count ${indexBuffer.count} does not match its buffer (needs ${needed} bytes, has ${has})`
-  }
-  const indices = readIndices(gl, indexBuffer)
-  let largest = -1
-  for (let i = 0; i < indices.length; i++) largest = Math.max(largest, indices[i])
-  const vertices = Math.max(position.count, featureId.count, largest + 1)
-  const overrun =
-    bufferOverrun(position, 'POSITION', 3, vertices) ?? bufferOverrun(featureId, '_FEATURE_ID_0', 1, vertices)
-  if (overrun !== undefined) return overrun
-  return {
-    positions: readFloats(gl, position, 3, vertices),
-    featureIds: readFloats(gl, featureId, 1, vertices),
-    indices,
-    modelMatrix,
-  }
-}
-
-/** Why `vertices` vertices of `name` do not fit in its buffer, or undefined when they do. */
-function bufferOverrun(
-  attribute: PrivateAttribute,
-  name: string,
-  components: number,
-  vertices: number,
-): string | undefined {
-  const needed = (attribute.byteOffset ?? 0) + vertices * components * 4
-  const has = (attribute.buffer as PrivateBuffer).sizeInBytes
-  return needed > has ? `${name} past its buffer (needs ${needed} bytes, has ${has})` : undefined
-}
-
-/** `vertices` vertices of an attribute `attributeProblem` and `bufferOverrun` passed, as `components` floats each. */
-function readFloats(
-  gl: WebGL2RenderingContext,
-  attribute: PrivateAttribute,
-  components: number,
-  vertices: number,
-): Float32Array {
-  const bytes = readBack(gl, attribute.buffer as PrivateBuffer)
-  return new Float32Array(bytes, attribute.byteOffset ?? 0, vertices * components)
-}
-
-/** A model's readable triangle primitives, and why each other one could not be read. */
-export interface TileGeometry {
-  readonly primitives: PrimitiveGeometry[]
-  readonly unreadable: string[]
-}
-
-/**
- * Reads a ready model's triangle primitives back from the GPU.
- *
- * @returns The geometry, or undefined when a private field the read relies on (`_sceneGraph`,
- *   `_runtimeNodes` or a primitive's `drawCommand`) is missing, as when a Cesium upgrade renames it
- */
-export function readTileGeometry(model: PrivateModel, gl: WebGL2RenderingContext): TileGeometry | undefined {
-  const nodes = model._sceneGraph?._runtimeNodes
-  if (nodes === undefined) return undefined
-  const geometry: TileGeometry = { primitives: [], unreadable: [] }
-  for (const node of nodes) {
-    if (node === undefined) continue
-    if (node.runtimePrimitives === undefined) {
-      geometry.unreadable.push('runtime node has no primitive list')
-      continue
-    }
-    for (const runtime of node.runtimePrimitives) {
-      if (runtime.drawCommand === undefined) return undefined
-      const read = readPrimitive(gl, runtime.primitive, runtime.drawCommand.modelMatrix)
-      if (typeof read === 'string') geometry.unreadable.push(read)
-      else geometry.primitives.push(read)
-    }
-  }
-  return geometry
-}
-
 /** The stats of a tile's features, their properties and twins included, and each feature's `featureKey`. */
 export function tileFeatureStats(
   content: Cesium.Cesium3DTileContent,
@@ -726,6 +556,14 @@ interface Attachment {
   readonly built: Set<object>
   /** Each tile whose build has started and not yet published. */
   readonly jobs: Map<Cesium.Cesium3DTile, BuildJob>
+  /** Each loaded tile whose geometry was read. */
+  readonly readTiles: Set<Cesium.Cesium3DTile>
+  /** The `wantedPartsVersion` that `readTiles` were last queued for. */
+  partsVersion: number
+  /** The read tiles in which the wanted building parts are still to be looked for. */
+  partsDue: Set<Cesium.Cesium3DTile>
+  /** The tiles in which this pass found a building part to hide, whether or not their build succeeds. */
+  readonly partsFound: Set<Cesium.Cesium3DTile>
   readonly createTexture: LookupTextureFactory
   /** The clock each frame's build budget is measured on. */
   readonly now: () => number
@@ -772,13 +610,6 @@ function warnDifferentFrames(attachment: Attachment): void {
   console.warn(
     "[buildingBaseLookup] a building tile's primitives use different frames; such tiles show no floor lines and get no shape types",
   )
-}
-
-/** The private field whose absence leaves `readTileGeometry` undefined. */
-function missingGeometryField(model: PrivateModel): string {
-  if (model._sceneGraph === undefined) return '_sceneGraph'
-  if (model._sceneGraph._runtimeNodes === undefined) return '_runtimeNodes'
-  return 'drawCommand'
 }
 
 /** The model's readable primitives; undefined while it is not ready, empty when the tile must be left unbuilt. */
@@ -843,6 +674,26 @@ function publishTables(
   attachment.built.add(model)
 }
 
+/**
+ * Looks for the wanted building parts in a tile and queues the tile for a restyle where it finds one. A throw is
+ * logged naming the tile, which then shows them.
+ */
+function findParts(
+  tile: Cesium.Cesium3DTile,
+  attachment: Attachment,
+  readPrimitives: () => readonly PrimitiveGeometry[] | undefined,
+): void {
+  try {
+    if (resolveHiddenParts(tile.content, readPrimitives)) attachment.partsFound.add(tile)
+  } catch (error) {
+    console.error(
+      `[buildingBaseLookup] looking for building parts to hide failed for tile ${tile.content?.url ?? '(no content)'}; ` +
+        'it shows them',
+      error,
+    )
+  }
+}
+
 /** The first step of a tile's build: read-back, stats, tags, twins, and the face builder that steps through the rest. */
 function startBuild(tile: Cesium.Cesium3DTile, attachment: Attachment): BuildJob | 'skipped' | 'waiting' {
   const model = modelOf(tile.content)
@@ -863,6 +714,8 @@ function startBuild(tile: Cesium.Cesium3DTile, attachment: Attachment): BuildJob
   if (primitives === undefined) return 'waiting'
   if (primitives.length === 0) return 'skipped'
   const { stats, keys } = tileFeatureStats(tile.content, primitives)
+  findParts(tile, attachment, () => primitives)
+  attachment.readTiles.add(tile)
   return { model, stats, keys, faces: new FaceBuilder(primitives, stats) }
 }
 
@@ -925,17 +778,64 @@ function buildWithin(tile: Cesium.Cesium3DTile, attachment: Attachment, start: n
   }
 }
 
+/** Steps the pending tiles' builds within the pass's budget; returns the tiles whose build it finished. */
+function buildPending(pending: Set<Cesium.Cesium3DTile>, attachment: Attachment, start: number): Cesium.Cesium3DTile[] {
+  const built: Cesium.Cesium3DTile[] = []
+  for (const tile of pending) {
+    const outcome = buildWithin(tile, attachment, start)
+    if (outcome === 'out of budget') break
+    if (outcome !== 'waiting') pending.delete(tile)
+    if (outcome === 'built') built.push(tile)
+  }
+  return built
+}
+
+/** Looks for the wanted building parts in a tile read before, reading its geometry again if it holds their buildings. */
+function findPartsAgain(tile: Cesium.Cesium3DTile, attachment: Attachment): void {
+  findParts(tile, attachment, () => {
+    const model = modelOf(tile.content)
+    const primitives = model && readableGeometry(model, attachment)
+    return primitives && primitives.length > 0 ? primitives : undefined
+  })
+}
+
+/** Looks for the wanted building parts in the tiles read before the list of them changed, within the pass's budget. */
+function findDueParts(attachment: Attachment, start: number): void {
+  const version = wantedPartsVersion()
+  if (attachment.partsVersion !== version) {
+    attachment.partsVersion = version
+    attachment.partsDue = new Set(arePartsWanted() ? attachment.readTiles : [])
+  }
+  for (const tile of attachment.partsDue) {
+    if (attachment.now() - start > BUILDING_LOOKUP_BUILD_BUDGET_MS) break
+    attachment.partsDue.delete(tile)
+    findPartsAgain(tile, attachment)
+  }
+}
+
+/** Drops what the attachment holds of a tile that unloads, or of any tile once it detaches. */
+function forgetTile(tile: Cesium.Cesium3DTile, attachment: Attachment): void {
+  attachment.jobs.delete(tile)
+  attachment.readTiles.delete(tile)
+  attachment.partsDue.delete(tile)
+  attachment.partsFound.delete(tile)
+  forgetHiddenParts(tile.content)
+}
+
 /**
  * Builds a lookup and a face table for each tile of the tileset as it loads, a step at a time
  * within each frame's budget, and releases both as the tile unloads. `installBuildingLookupStage`
  * must have run for the facade shader to see them. A tile shows no floor lines until both are
  * built, and none at all on WebGL1.
  *
+ * It also finds the building parts to hide (`buildingPartHiding.ts`) in each tile it reads, and looks again in the
+ * tiles already read when the list of parts changes.
+ *
  * @param tileset - The OSM Buildings tileset
  * @param scene - The scene drawing it
  * @param createTexture - Makes each tile's lookup texture (`createLookupTexture`)
  * @param restyleWhen - Whether new stats can change the style (`isShapeFallbackOn`); when it
- *   holds, each tile whose lookup a render pass built is restyled
+ *   holds, or while building parts are to be hidden, each tile whose lookup a render pass built is restyled
  * @param now - The clock, in milliseconds, each frame's build budget is measured on
  *   (`performance.now`); the build reads no other
  * @returns A function that stops listening and releases every lookup it built
@@ -959,6 +859,10 @@ export function attachBuildingLookup(
     maxTextureSize: context._gl.getParameter(context._gl.MAX_TEXTURE_SIZE),
     built: new Set(),
     jobs: new Map(),
+    readTiles: new Set(),
+    partsVersion: wantedPartsVersion(),
+    partsDue: new Set(),
+    partsFound: new Set(),
     createTexture,
     now,
     unreadableLogged: false,
@@ -968,28 +872,26 @@ export function attachBuildingLookup(
   }
   factories.set(context, createTexture)
   const pending = new Set<Cesium.Cesium3DTile>()
-  // Restyles only the tiles a pass built, while `restyleWhen` holds, so the style's shape fallback
-  // sees their new stats without re-evaluating every visible feature.
+  // Restyles only the tiles a pass built or found a part to hide in, so the style sees their new stats and hidden
+  // features without re-evaluating every visible feature.
   const drain = () => {
     const start = now()
-    const built: Cesium.Cesium3DTile[] = []
-    for (const tile of pending) {
-      const outcome = buildWithin(tile, attachment, start)
-      if (outcome === 'out of budget') break
-      if (outcome !== 'waiting') pending.delete(tile)
-      if (outcome === 'built') built.push(tile)
-    }
-    // Request a frame for the next pass, or to show what this one built.
-    if (pending.size > 0 || built.length > 0) scene.requestRender()
-    const style = tileset.style
-    if (built.length === 0 || style === undefined || !restyleWhen()) return
-    for (const tile of built) restyleTile(tile, style)
+    findDueParts(attachment, start)
+    const built = buildPending(pending, attachment, start)
+    const left = pending.size + attachment.partsDue.size
+    if (left === 0) warnMissedParts()
+    const stale = new Set(attachment.partsFound)
+    attachment.partsFound.clear()
+    // Request a frame for the next pass, or to show what this one built or found.
+    if (left + built.length + stale.size > 0) scene.requestRender()
+    if (built.length > 0 && (arePartsWanted() || restyleWhen())) for (const tile of built) stale.add(tile)
+    restyleTiles(stale, tileset.style)
   }
   const removers = [
     tileset.tileLoad.addEventListener((tile: Cesium.Cesium3DTile) => pending.add(tile)),
     tileset.tileUnload.addEventListener((tile: Cesium.Cesium3DTile) => {
       pending.delete(tile)
-      attachment.jobs.delete(tile)
+      forgetTile(tile, attachment)
       const model = modelOf(tile.content)
       if (model !== undefined) release(model, attachment)
     }),
@@ -998,6 +900,7 @@ export function attachBuildingLookup(
   return () => {
     for (const remove of removers) remove()
     for (const model of [...attachment.built]) release(model, attachment)
+    for (const tile of [...attachment.readTiles]) forgetTile(tile, attachment)
     pending.clear()
     attachment.jobs.clear()
     if (factories.get(context) === createTexture) factories.delete(context)

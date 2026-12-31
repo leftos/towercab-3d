@@ -24,9 +24,10 @@ import {
   isSupportedModelFormat,
   SUPPORTED_MODEL_FORMATS,
 } from '../types/mod'
-import { osmBuildingKeys, parseSceneryManifest } from '../utils/sceneryManifest'
+import { parseSceneryManifest } from '../utils/sceneryManifest'
 import { convertToAssetUrlSync, type DiscoveredMod, joinPath, modApi } from '../utils/tauriApi'
 import { customVMRService } from './CustomVMRService'
+import { combineWithCab, isCabOnly, resolveScenery, withoutCab } from './sceneryResolution'
 
 /** What to do about official scenery with an error; downloading it over an equal version would change nothing */
 const OFFICIAL_SCENERY_FIX = 'Remove it and download it again.'
@@ -44,63 +45,6 @@ function officialPaths(mods: readonly DiscoveredMod[]): Map<string, string> {
     if (airport !== null) paths.set(airport, modInfo.path)
   }
   return paths
-}
-
-/** A scenery mod's models and camera, with the URLs and keys drawing them needs */
-function resolveScenery(
-  manifest: SceneryModManifest,
-  modInfo: Pick<DiscoveredMod, 'id' | 'path' | 'official'>,
-): LoadedScenery {
-  const models = manifest.models.map((model) => ({
-    id: model.id,
-    modId: modInfo.id,
-    key: `${modInfo.id}/${model.id}`,
-    isTower: model.role === 'tower',
-    isCab: model.role === 'cab',
-    // Use joinPath to handle OS-specific separators for Tauri asset protocol
-    modelUrl: joinPath(modInfo.path, model.modelFile),
-    ...model.position,
-    scale: model.scale,
-    replacesKeys: osmBuildingKeys(model.replaces),
-    ...(model.flashingLight && { flashingLight: model.flashingLight }),
-  }))
-  const groundModel = models.find((model) => model.isTower) ?? models.find((model) => model.isCab)
-  return {
-    icao: manifest.airport,
-    modId: modInfo.id,
-    official: modInfo.official === true,
-    models,
-    cameraPosition: manifest.cameraPosition ?? null,
-    removesKeys: osmBuildingKeys(manifest.removes),
-    groundPlace: groundModel ? { lat: groundModel.lat, lon: groundModel.lon } : null,
-  }
-}
-
-/** Whether a scenery mod holds nothing but a tower cab, and so is combined with others */
-function isCabOnly(scenery: LoadedScenery): boolean {
-  return scenery.models.every((model) => model.isCab)
-}
-
-/** A scenery without its cab models, with the buildings they replace among the removed ones */
-function withoutCab(scenery: LoadedScenery): LoadedScenery {
-  const replaced = scenery.models.filter((model) => model.isCab).flatMap((model) => model.replacesKeys)
-  return {
-    ...scenery,
-    models: scenery.models.filter((model) => !model.isCab),
-    removesKeys: [...new Set([...scenery.removesKeys, ...replaced])],
-  }
-}
-
-/** A scenery without its own cab, with the cab of a package that holds nothing else */
-function combineWithCab(base: LoadedScenery, cab: LoadedScenery): LoadedScenery {
-  const rest = withoutCab(base)
-  return {
-    ...rest,
-    models: [...rest.models, ...cab.models],
-    removesKeys: [...new Set([...rest.removesKeys, ...cab.removesKeys])],
-    cameraPosition: cab.cameraPosition ?? base.cameraPosition,
-    groundPlace: cab.cameraPosition ? cab.groundPlace : base.groundPlace,
-  }
 }
 
 /** Whether two cameras have the same value in every field */

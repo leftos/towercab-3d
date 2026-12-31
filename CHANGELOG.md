@@ -7,6 +7,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 ### Added
 - KIAD joins the official scenery with its real control tower and the old one of 1962; you look out from the height of the new cab.
 - KJFK joins the official scenery with its real control tower; you look out from the height of its cab.
+- A scenery mod can now replace one part of a map building whose outline covers several, and the rest stays; the modding guide shows how.
 
 ### Changed
 - Going back to the main menu now closes the insets; they come back when you choose the airport again.

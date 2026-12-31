@@ -9,7 +9,6 @@ import {
   applyBuildingStyle,
   createBuildingStyle,
   decodePackedColour,
-  elementKey,
   FacadeClass,
   FenceSide,
   PACK_CHANNEL_MIN,
@@ -21,6 +20,7 @@ import {
   setHiddenBuildings,
   setShapeFallbackArea,
 } from '@/utils/buildingStyle'
+import { elementKey } from '@/utils/buildingTags'
 
 /** A batch-table cell: a column can hold null or '' where a building lacks the tag. */
 type Tags = Record<string, string | number | null>

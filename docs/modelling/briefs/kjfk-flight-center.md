@@ -185,23 +185,14 @@ Smooth plaster, no hard edge but at the ground. Each is two arms that meet, with
   "modelFile": "flight-center.glb",
   "scale": 1,
   "position": { "lat": 40.645819, "lon": -73.777588, "height": 0, "rotation": 84.8 },
-  "replaces": ["way/284907419", "way/1556624966", "way/1556624967"]
+  "replaces": ["way/284907419", "way/1556624966", "way/1556624967"],
+  "replacesParts": [{ "id": "relation/9077350", "lat": 40.645819, "lon": -73.777588 }]
 }
 ```
 
-- **Stay drawn:** way/284907689 (Terminal 5), way/284907731 (Yellow garage), way/1556624971 (Terminal 6).
-- **relation/9077350 is the trap:** one outline over the head house, Terminal 5 and the garage together. Settle it in the app before the first still is judged, with a trial manifest and four pictures from one load each, weather and hour held:
-
-| Picture | `replaces` | Look for |
-|---|---|---|
-| T0 | No KJFK scenery | What stands on the five ways and on the relation |
-| T1 | The three ways above | A flat block 13.6 m high through the shells: the relation is drawn |
-| T2 | The same and relation/9077350 | Terminal 5 and the garage still whole |
-| T3 | The relation alone | Which outlines vanish with it |
-
-  Cameras: straight down, 350 m wide, and bearing 264, 250 m off, 60 m high, aimed at the origin.
-
-- **Then:** no block in T1, leave the relation out. A block in T1 and both neighbours whole in T2, add the relation. A block in T1 and a neighbour gone in T2, leave the relation out, stop and report: the app must learn to hide one part of an outline. Write the result into `docs/modelling/kjfk.md`.
+- **relation/9077350 is one outline over the head house, Terminal 5 and the garage together.** The tiles draw all three from it alone, as three features with equal tags, and hold none of way/284907419, way/284907689 and way/284907731. The head house's block stands about 4 m high.
+- So the entry names the relation in `replacesParts`, at the origin, which lies in the head house's ring only. It never goes into `replaces`, which takes Terminal 5 and the garage away too.
+- **Stay drawn:** Terminal 5 and the Yellow garage (the relation's other two features), way/1556624971 (Terminal 6).
 - If the tiles hold no way for a tube, its id stays in the list; it does no harm.
 - **Skirt** 5 m on every wall, pier and column. No forecourt, kerb, lawn or apron is built.
 
@@ -251,7 +242,7 @@ Aim for 65,000; the limit is 150,000. Shells 30,000, glass and frames 12,000, pi
 
 | Stage | Builds | Done when |
 |---|---|---|
-| 1 | Ids settled in the app; shells, rims, slots, tubes, flat colours; the entry | Height gates pass; T0 to T3 reported |
+| 1 | Shells, rims, slots, tubes, flat colours; the entry | Height gates pass |
 | 2 | Piers, glass, side wings, annexe | Every still in shape; no open edge |
 | 3 | Materials, sign, night, notes in `docs/modelling/kjfk.md` | All gates; installed |
 
@@ -308,7 +299,6 @@ On the GLB read back from disk, beside `measure.standard` (150,000 triangles) an
 
 | Item | Build |
 |---|---|
-| What the app draws for relation/9077350 and the tubes | Settled by T0 to T3 |
 | Annexe's height and walls; rear walls of the wings | 4.78 m, plain |
 | Which tube columns stand beyond those seen | All seven |
 | Floodlight on the shells | None |

@@ -25,10 +25,9 @@ import {
   LOOKUP_ROW_GROUND,
   LOOKUP_ROW_TOP,
   lookupTexels,
-  type PrimitiveGeometry,
-  readTileGeometry,
 } from '@/utils/buildingBaseLookup'
 import { FaceBuilder, type FaceStepWork } from '@/utils/buildingFaces'
+import { type PrimitiveGeometry, readTileGeometry } from '@/utils/buildingGeometryRead'
 import {
   BOX_TRIANGLES,
   ENU,

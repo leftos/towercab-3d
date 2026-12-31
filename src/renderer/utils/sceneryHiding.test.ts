@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
-import { hiddenBuildingKeys } from '@/utils/sceneryHiding'
+import { hiddenBuildingKeys, hiddenBuildingParts } from '@/utils/sceneryHiding'
 
 const MOD = 'mods/scenery/ksfo'
 
@@ -57,5 +57,28 @@ describe('hiddenBuildingKeys', () => {
     expect(models[0].key).not.toBe(models[1].key)
     const both = { ...SCENERY, models, removesKeys: [] }
     expect([...hiddenBuildingKeys(both, true, new Set([models[0].key]))]).toEqual(['w1'])
+  })
+})
+
+describe('hiddenBuildingParts', () => {
+  const [ONE, OTHER] = [40.1, 40.2].map((lat) => ({ key: 'r9', lat, lon: -73 }))
+  const models = [
+    { ...model('a', ['w1']), replacesParts: [ONE] },
+    { ...model('b', []), replacesParts: [OTHER] },
+  ]
+  const WITH_PARTS = { ...SCENERY, models: [...models, model('c', ['w3'])] }
+  const partsOf = (scenery: LoadedScenery | null, drawn: boolean, loaded: string[]) =>
+    hiddenBuildingParts(scenery, drawn, new Set(loaded.map((id) => `${MOD}/${id}`)))
+
+  it('hides no part without scenery, or where no 3D buildings are drawn', () => {
+    expect(partsOf(null, true, ['a'])).toEqual([])
+    expect(partsOf(WITH_PARTS, false, ['a'])).toEqual([])
+  })
+
+  it('hides the parts of the models that can draw alone, never the whole building', () => {
+    expect(partsOf(WITH_PARTS, true, [])).toEqual([])
+    expect(partsOf(WITH_PARTS, true, ['b', 'c'])).toEqual([OTHER])
+    expect(partsOf(WITH_PARTS, true, ['a', 'b'])).toEqual([ONE, OTHER])
+    expect(hidden(WITH_PARTS, true, ['a', 'b'])).toEqual(['w1', 'w90'])
   })
 })

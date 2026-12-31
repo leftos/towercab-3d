@@ -233,10 +233,11 @@ The OSM ids above are placeholders.
 | `models[].position` | object | Yes | `lat` and `lon` (required), `height` in meters above terrain and `rotation`, a clockwise turn in degrees: at 0 the model's +X axis faces north, and 90 turns it to face east (both default 0) |
 | `models[].flashingLight` | object | No | A flashing obstruction light (see [Model Lighting](#model-lighting)): `material`, the name of a glTF material, and `flashesPerMinute`, above 0 and at most 60 (both required) |
 | `models[].replaces` | string[] | No | OSM buildings the model stands in for, as `way/<number>` or `relation/<number>` |
+| `models[].replacesParts` | object[] | No | Parts of OSM buildings the model stands in for, where one outline covers several: each has `id`, `lat` and `lon`, all required (see [How Scenery Draws](#how-scenery-draws)). Not allowed for a `"cab"` |
 | `removes` | string[] | No | OSM buildings that no longer exist and that no model replaces, in the same form |
 | `cameraPosition` | object | No | `lat`, `lon` and `height` above the field elevation in meters (required), `heightAboveGround` in meters above the ground under the `"tower"` model, or under the `"cab"` in a mod without one (optional, see [Place the camera](#4-place-the-camera)), `heading` (default 0) |
 
-An OSM building can be named by one model's `replaces` or by `removes`, not by two models or by both. Models that share a `modelFile` and have a `flashingLight` must name the same `material`. One bad field refuses the whole mod, and **Errors** on the Mods and Scenery screen names each bad field.
+An OSM building can be named by one model's `replaces` or by `removes`, not by two models or by both. An id named whole in either cannot also be named in `replacesParts`, and `replacesParts` cannot list one building at one place twice. Models that share a `modelFile` and have a `flashingLight` must name the same `material`. One bad field refuses the whole mod, and **Errors** on the Mods and Scenery screen names each bad field.
 
 ### Three Kinds of Scenery Mod
 
@@ -335,6 +336,11 @@ At an airport with official scenery, a scenery mod of your own like this replace
 - A `"cab"` is drawn while the camera is inside it: within the sphere that bounds the loaded model, or at most 0.5 m outside it. With **Tower cab from outside** on, it is drawn from outside too, while the `"tower"` model can be drawn (a cab with no tower needs none), and the tower's [see-through glass](#5-build-the-tower-the-camera-stands-in) takes the place of its dark glass
 - An id in `removes` hides its building as soon as the scenery is drawn. An id in `replaces` hides its building once the model can draw, so a damaged model file leaves the OSM building standing. A loaded cab keeps its `replaces` hidden while it is not shown. A cab that is left out (in insets, or for another cab) has its `replaces` hidden as if they were in `removes`
 - An id hides a building with all its parts, or the one building part that has that id
+- Where one OSM outline covers several buildings and the model stands in for only one of them, name that one in `replacesParts`: `"replacesParts": [{ "id": "relation/456", "lat": 40.6413, "lon": -73.7781 }]`. `id` is the whole building's id, as in `replaces`, and `lat` and `lon` are a place that must lie inside the part, seen from above
+
+  The part that holds the place is hidden once the model can draw, and the rest of the building stays. The building is shown whole until the app has read the map tile that holds it, and stays so if it cannot read the tile. A place that lies in no part hides nothing and is reported in the console
+
+  An app version that does not know `replacesParts` ignores it and draws the building inside the model
 - A model that fails to load is listed under **Errors** on the Mods and Scenery screen as `Model "<id>" failed to load: <reason>`
 
 ### Model Lighting
@@ -399,7 +405,7 @@ Copy the folder into the `mods` folder under a name of your own, such as `mods/M
 2. Choose the **Query features** tool (the arrow with a question mark) and click the building
 3. Open the result: its page is headed **Way** or **Relation** with a number. In the manifest that is `way/<number>` or `relation/<number>`
 
-An id is hidden whole. If your model covers a small part of a large outline and you name that outline, all of it goes, so model everything inside it or leave the id out.
+An id is hidden whole. If your model covers a small part of a large outline and you name that outline, all of it goes, so model everything inside it or leave the id out. Where the tiles draw the outline's buildings as separate parts, `replacesParts` hides one of them alone (see [How Scenery Draws](#how-scenery-draws)).
 
 In the KSFO example, the tower's `replaces` holds `way/462265110` and `way/554547693`, the two parts that make up the tower in OSM. `way/550704745` is in `removes`: a block that no longer stands.
 

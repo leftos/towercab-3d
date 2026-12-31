@@ -190,6 +190,17 @@ describe('parseSceneryManifest', () => {
     ])
   })
 
+  it('keeps the parts of buildings a model replaces, and adds none', () => {
+    const part = { id: 'relation/9077350', lat: 40.645819, lon: -73.777588 }
+    const partsOf = (overrides: Record<string, unknown>) => {
+      const parsed = parseSceneryManifest(manifest({ models: [model(overrides)] }))
+      if (!parsed.ok) throw new Error(parsed.errors.join('; '))
+      return parsed.manifest.models[0]
+    }
+    expect(partsOf({ replacesParts: [{ ...part, note: 'x' }] }).replacesParts).toEqual([part])
+    expect(Object.keys(partsOf({}))).not.toContain('replacesParts')
+  })
+
   it('lists every bad field', () => {
     expect(errorsOf(manifest({ name: 1, models: [model(), model({ id: 'b', scale: -1 })] }))).toEqual([
       'name: 1 is not text',
