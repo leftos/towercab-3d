@@ -28,6 +28,7 @@ export const VIEW_KEYS = [
   'waitMs',
   'hideUi',
   'wetness',
+  'ground',
 ]
 
 export interface CameraOverride {
@@ -79,6 +80,19 @@ export interface AircraftPlan {
   heading: number
 }
 
+/** Snow and water on the ground, as the app's own ground state has them */
+export interface GroundPlan {
+  /** Water held in the lying snow, millimetres */
+  waterMm: number
+  /** Snow depth, millimetres */
+  depthMm: number
+  isLoose: boolean
+  /** 0 (dry) to 1 (soaked) */
+  wetness: number
+  /** Standing water, millimetres */
+  standingMm: number
+}
+
 type SettingsPlan = Record<string, Record<string, unknown>>
 
 export interface ViewPlan {
@@ -93,6 +107,8 @@ export interface ViewPlan {
   waitMs?: number
   hideUi?: boolean
   wetness?: number
+  /** Absent for bare, dry ground */
+  ground?: GroundPlan
 }
 
 export interface StillsPlan {
@@ -366,6 +382,23 @@ function validateTestAircraft(raw: unknown, base: string, errors: string[]): Air
   return errors.length > before ? undefined : aircraft
 }
 
+function validateGround(raw: unknown, base: string, errors: string[]): GroundPlan | undefined {
+  if (!isPlainObject(raw)) {
+    errors.push(`${base}: must be an object`)
+    return undefined
+  }
+  const before = errors.length
+  checkUnknownKeys(raw, ['waterMm', 'depthMm', 'isLoose', 'wetness', 'standingMm'], base, errors)
+  const ground: GroundPlan = {
+    waterMm: numField(raw, 'waterMm', base, errors, { min: 0 }),
+    depthMm: numField(raw, 'depthMm', base, errors, { min: 0 }),
+    isLoose: optionalBoolean(raw, 'isLoose', base, errors) as boolean,
+    wetness: numField(raw, 'wetness', base, errors, { min: 0, max: 1 }),
+    standingMm: numField(raw, 'standingMm', base, errors, { min: 0 }),
+  }
+  return errors.length > before ? undefined : ground
+}
+
 function validateSettings(raw: unknown, base: string, errors: string[]): SettingsPlan | undefined {
   if (!isPlainObject(raw)) {
     errors.push(`${base}: must be an object`)
@@ -447,6 +480,9 @@ function validateMiscViewFields(raw: Record<string, unknown>, base: string, erro
   }
   if (hasOptional(raw, 'wetness')) {
     fields.wetness = numField(raw, 'wetness', base, errors, { min: 0, max: 1 })
+  }
+  if (hasOptional(raw, 'ground')) {
+    fields.ground = validateGround(raw.ground, fieldPath(base, 'ground'), errors) as GroundPlan
   }
   return fields
 }

@@ -9,6 +9,7 @@ import { WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
 import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
 import { cabGlassHandle } from '@/hooks/weather/cabGlass'
+import { groundSnowHandle } from '@/hooks/weather/groundSnowHandle'
 import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import { useAirportStore } from '@/stores/airportStore'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
@@ -61,7 +62,7 @@ function weatherStageHandle(viewer: Cesium.Viewer): WeatherStageHandle {
  * Installs the dev-only `window.__tc3d` agent test harness.
  *
  * The global exposes the Cesium viewer and the viewport/weather/settings store hooks, plus `camera`, `lookAt`,
- * `project`, `perf`, `insetTurns` and `aircraft` helpers and the `weatherStage`, `lightning`, `wetGround`
+ * `project`, `perf`, `insetTurns` and `aircraft` helpers and the `weatherStage`, `lightning`, `wetGround`, `groundSnow`
  * and `scenery` handles. Agent-driven tests use it to inspect and drive the running app through
  * the `tauri-app` and `playwright` MCP servers.
  *
@@ -143,6 +144,7 @@ export function useAgentHarness(
           modelRetries: aircraftModelLoads.retries,
         },
         weatherStage: weatherStageHandle(viewer),
+        groundSnow: groundSnowHandle,
         get lightning() {
           return lightningHandle(viewer)
         },

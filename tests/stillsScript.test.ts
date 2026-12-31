@@ -10,7 +10,7 @@ import {
   startInOrder,
   whenSpawned,
 } from '../scripts/dev/stills/browser'
-import { pageBuildPrecip } from '../scripts/dev/stills/page'
+import { pageBuildPrecip, pageHoldSnow, pageScript } from '../scripts/dev/stills/page'
 import {
   buildStillsMetar,
   cameraOutcome,
@@ -172,6 +172,66 @@ describe('stills ground wetness held', () => {
     expect(wetnessToHold({ wetness: 0.35 }, rain, groundRainRate, steadyWetness)).toBe(0.35)
     expect(wetnessToHold({ wetness: 0 }, rain, groundRainRate, steadyWetness)).toBe(0)
     expect(wetnessToHold({ wetness: 0.8 }, noRain, groundRainRate, steadyWetness)).toBe(0.8)
+  })
+})
+
+describe('stills ground block', () => {
+  const ground = { waterMm: 4.8, depthMm: 46, isLoose: true, wetness: 0.2, standingMm: 0.5 }
+  const planned = (over: Record<string, unknown>) => basePlan([baseView({ ground: { ...ground, ...over } })])
+
+  it('keeps the five values of a view', () => {
+    const result = validatePlan(planned({}))
+    if ('errors' in result) throw new Error(result.errors.join(' | '))
+    expect(result.plan.views[0].ground).toEqual(ground)
+  })
+
+  it.each([
+    ['waterMm', -1],
+    ['depthMm', -1],
+    ['depthMm', '46'],
+    ['isLoose', 1],
+    ['wetness', 1.1],
+    ['wetness', -0.1],
+    ['standingMm', -0.5],
+    ['snow', 3],
+  ])('refuses %s of %s with its path', (field, value) => {
+    expectRefusal(planned({ [field]: value }), `views[0].ground.${field}`)
+  })
+
+  it.each(Object.keys(ground))('refuses a block without %s', (field) => {
+    expectRefusal(planned({ [field]: undefined }), `views[0].ground.${field}`)
+  })
+
+  it('refuses a block that is no object', () => {
+    expectRefusal(basePlan([baseView({ ground: null })]), 'views[0].ground')
+  })
+
+  const heldBy = (view: Record<string, unknown>, foundGround: unknown = null): unknown => {
+    let held: unknown = null
+    const groundSnow = {
+      hold: (state: unknown) => {
+        held = state
+      },
+    }
+    pageHoldSnow({ app: { groundSnow }, state: { foundGround } }, view)
+    return held
+  }
+
+  it("holds a view's block at its airport", () => {
+    expect(heldBy(baseView({ ground }))).toEqual({ stationIcao: 'KSFO', ...ground })
+  })
+
+  it('holds bare, dry ground for a view without one', () => {
+    const bare = { waterMm: 0, depthMm: 0, isLoose: false, wetness: 0, standingMm: 0 }
+    expect(heldBy(baseView())).toEqual({ stationIcao: 'KSFO', ...bare })
+  })
+
+  it('says so when the app has no handle to hold it with', () => {
+    expect(() => pageHoldSnow({ app: {}, state: {} }, baseView())).toThrow('groundSnow')
+  })
+
+  it('sends the page what holds it', () => {
+    expect(pageScript()).toContain('function pageHoldSnow(')
   })
 })
 

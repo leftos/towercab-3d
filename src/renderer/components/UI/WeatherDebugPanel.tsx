@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GroundStateLine } from '@/components/UI/GroundStateLine'
 import { useWeatherStore } from '@/stores/weatherStore'
 import type { CloudLayer, Convective, PrecipitationType } from '@/types'
 import { cloudCoverage } from '@/utils/metarDerived'
@@ -268,6 +269,8 @@ export function WeatherDebugPanel() {
             </div>
           ))}
         </div>
+
+        <GroundStateLine />
 
         {/* Unified Apply/Clear buttons at the bottom */}
         <div className="weather-debug-buttons">

@@ -20,7 +20,7 @@ export function pageBootstrap(win: any, setters: Record<string, string>): any {
     viewport: app.stores.viewport,
     setters,
     pause,
-    state: { weatherBaseline: null, cameraTarget: null, wetnessTarget: 0, view: null },
+    state: { weatherBaseline: null, cameraTarget: null, wetnessTarget: 0, foundGround: null, view: null },
     settingsBackup: {},
     terrainReady: false,
     helpers: app.helpers,
@@ -291,6 +291,7 @@ export async function pageSetState(rt: any, view: any, expected: any): Promise<{
   if (view.weather) await pageApplyWeather(rt, view.weather, expected)
   else pageClearWeather(rt)
   await pageHoldGround(rt, view)
+  pageHoldSnow(rt, view)
   pageSetHideUi(rt, view.hideUi !== false)
   return { ok: true }
 }
@@ -307,6 +308,18 @@ export async function pageHoldGround(rt: any, view: any): Promise<void> {
   }
   handle.hold(held)
   rt.state.wetnessTarget = held
+}
+
+/**
+ * Holds the snow and water of the view's `ground` block, so that the app's live reports never show; without one the
+ * state a film found at its start, else bare, dry ground.
+ */
+export function pageHoldSnow(rt: any, view: any): void {
+  const handle = rt.app.groundSnow
+  if (!handle) throw new Error('the agent harness has no groundSnow handle')
+  const bare = { waterMm: 0, depthMm: 0, isLoose: false, wetness: 0, standingMm: 0 }
+  const found = view.ground ? null : rt.state.foundGround
+  handle.hold(found ?? { stationIcao: view.airport, ...(view.ground ?? bare) })
 }
 
 export function pageDrawsWetGround(rt: any): boolean {
@@ -561,6 +574,7 @@ export const PAGE_FUNCTIONS = [
   pageFrames,
   pageSettleWeather,
   pageHoldGround,
+  pageHoldSnow,
   pageDrawsWetGround,
   pageCheckWetness,
   pageSetState,

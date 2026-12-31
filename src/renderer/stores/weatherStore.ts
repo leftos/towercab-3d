@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { createGroundHistory } from '@/stores/weather/groundHistory'
+import type { StationGroundState } from '@/stores/weather/groundState'
 import { calculateDistanceNM } from '@/utils/geoMath'
 import { toCloudLayers, visibilityToFogDensity } from '@/utils/metarDerived'
 import {
@@ -25,6 +27,11 @@ interface WeatherState {
   // Precipitation and wind state (for particle effects)
   precipitation: PrecipitationState
   wind: WindState
+
+  /** Snow and water on the ground, from the last day's reports of the airport whose weather is held; else null */
+  groundState: StationGroundState | null
+  /** A state that is read in its place, as `groundStateInForce` does; clearing the weather keeps it */
+  heldGroundState: StationGroundState | null
 
   // Camera position for nearest METAR mode
   cameraPosition: { lat: number; lon: number } | null
@@ -54,6 +61,8 @@ interface WeatherState {
   stopAutoRefresh: () => void
   clearWeather: () => void
   setUseInterpolation: (useInterpolation: boolean) => void
+  /** Holds a ground state in place of the one worked out; null lets go of it */
+  holdGroundState: (state: StationGroundState | null) => void
 
   // Debug overrides (for development)
   setDebugOverriding: (isOverriding: boolean) => void
@@ -106,6 +115,7 @@ function noWeather() {
     cloudLayers: [],
     precipitation: DEFAULT_PRECIPITATION,
     wind: DEFAULT_WIND,
+    groundState: null,
     nearbyMetars: [],
     interpolatedWeather: null,
   } satisfies Partial<WeatherState>
@@ -117,8 +127,8 @@ function noWeather() {
  */
 function droppedWeather(isDebugOverriding: boolean): Partial<WeatherState> {
   if (!isDebugOverriding) return noWeather()
-  const { currentMetar, fogDensity, nearbyMetars, interpolatedWeather } = noWeather()
-  return { currentMetar, fogDensity, nearbyMetars, interpolatedWeather }
+  const { currentMetar, fogDensity, groundState, nearbyMetars, interpolatedWeather } = noWeather()
+  return { currentMetar, fogDensity, groundState, nearbyMetars, interpolatedWeather }
 }
 
 /**
@@ -234,14 +244,19 @@ function interpolatedAnswerUpdate(state: WeatherState, answer: InterpolatedAnswe
 export const useWeatherStore = create<WeatherState>((set, get) => {
   let latestRequest = 0
   let heldFor: WeatherOwner = null
+  const groundHistory = createGroundHistory((groundState) => set({ groundState }))
 
-  /** Records that a request gave no weather; unless what is held is of the same place, it is dropped too */
-  function failRequest(isSamePlace: boolean, error: string): void {
+  /**
+   * Records that a request gave no weather; unless what is held is of the same place, it is dropped too.
+   * `airport` is the one the request was for, null for a request by place.
+   */
+  function failRequest(isSamePlace: boolean, airport: string | null, error: string): void {
     if (isSamePlace) {
       set({ isLoading: false, error })
       return
     }
     heldFor = null
+    groundHistory.release(airport)
     set({ ...droppedWeather(get().isDebugOverriding), isLoading: false, error })
   }
 
@@ -275,6 +290,8 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
     cloudLayers: [],
     precipitation: DEFAULT_PRECIPITATION,
     wind: DEFAULT_WIND,
+    groundState: null,
+    heldGroundState: null,
     cameraPosition: null,
     useNearestMetar: false,
     nearbyMetars: [],
@@ -288,6 +305,7 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
     fetchWeather: async (icao: string) => {
       const request = ++latestRequest
       set({ isLoading: true, error: null, useNearestMetar: false })
+      groundHistory.ask(icao)
 
       try {
         const metar = await metarService.fetchMetar(icao)
@@ -295,11 +313,13 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
 
         if (metar) {
           heldFor = { kind: 'airport', icao: icao.toUpperCase() }
+          const groundState = groundHistory.hold(icao, metar)
           const state = get()
-          // When debug override is active, only update METAR data and fog density
+          // When debug override is active, only update METAR data, fog density and ground state
           // Don't overwrite precipitation, wind, or cloud layers
           if (state.isDebugOverriding) {
             set({
+              groundState,
               currentMetar: metar,
               lastFetchTime: Date.now(),
               isLoading: false,
@@ -309,6 +329,7 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
           } else {
             const newPrecip = parsePrecipitationState(metar)
             set({
+              groundState,
               currentMetar: metar,
               lastFetchTime: Date.now(),
               isLoading: false,
@@ -320,11 +341,11 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
             })
           }
         } else {
-          failRequest(isHeldForAirport(icao), 'No METAR data available')
+          failRequest(isHeldForAirport(icao), icao, 'No METAR data available')
         }
       } catch (error) {
         if (request !== latestRequest) return
-        failRequest(isHeldForAirport(icao), error instanceof Error ? error.message : 'Failed to fetch weather')
+        failRequest(isHeldForAirport(icao), icao, error instanceof Error ? error.message : 'Failed to fetch weather')
       }
     },
 
@@ -338,11 +359,13 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
 
         if (metar) {
           heldFor = { kind: 'nearest', lat, lon }
+          groundHistory.release(null)
           const state = get()
           // When debug override is active, only update METAR data and fog density
           // Don't overwrite precipitation, wind, or cloud layers
           if (state.isDebugOverriding) {
             set({
+              groundState: null,
               currentMetar: metar,
               lastFetchTime: Date.now(),
               isLoading: false,
@@ -352,6 +375,7 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
             })
           } else {
             set({
+              groundState: null,
               currentMetar: metar,
               lastFetchTime: Date.now(),
               isLoading: false,
@@ -364,11 +388,12 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
             })
           }
         } else {
-          failRequest(isHeldNear(lat, lon), 'No nearby METAR stations')
+          failRequest(isHeldNear(lat, lon), null, 'No nearby METAR stations')
         }
       } catch (error) {
         if (request !== latestRequest) return
-        failRequest(isHeldNear(lat, lon), error instanceof Error ? error.message : 'Failed to fetch nearest weather')
+        const message = error instanceof Error ? error.message : 'Failed to fetch nearest weather'
+        failRequest(isHeldNear(lat, lon), null, message)
       }
     },
 
@@ -401,7 +426,9 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
           const interpolated = interpolateWeather(nearbyMetars)
           if (interpolated) {
             heldFor = { kind: 'interpolated', lat, lon }
-            set(interpolatedAnswerUpdate(get(), { nearbyMetars, interpolated, lat, lon, now }))
+            groundHistory.release(null)
+            const update = interpolatedAnswerUpdate(get(), { nearbyMetars, interpolated, lat, lon, now })
+            set({ ...update, groundState: null })
           }
         } else {
           set({
@@ -527,6 +554,7 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
     clearWeather: () => {
       ++latestRequest
       heldFor = null
+      groundHistory.release(null)
       const state = get()
       if (state.refreshIntervalId) {
         clearInterval(state.refreshIntervalId)
@@ -551,6 +579,10 @@ export const useWeatherStore = create<WeatherState>((set, get) => {
         return
       }
       set({ useInterpolation, useNearestMetar: false })
+    },
+
+    holdGroundState: (heldGroundState: StationGroundState | null) => {
+      set({ heldGroundState })
     },
 
     // Debug overrides - allow dev panel to set weather state directly

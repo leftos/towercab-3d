@@ -14,6 +14,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Carry a new METAR field to the stage and insets | `utils/metarParser.ts` → `services/MetarService.ts` → `types/weather.ts` → `utils/weatherInterpolation.ts` → `stores/weatherStore.ts` → `services/SettingsSharedWorkerService.ts` → `utils/serializedWeather.ts` → `utils/serializedWeather.test.ts` → `types/shared-worker.ts` → `hooks/useInsetStoreSync.ts` → `hooks/useCesiumWeatherStages.ts` | "Weather Data Flow" below |
 | Ask the weather API for something new, or hold weather for tests and stills | `services/MetarService.ts` → `scripts/dev/upstream.ts` → `src-tauri/src/server/proxy.rs` → `tests/devApi.test.ts` → `hooks/useAgentHarness.ts` → `types/harness.ts` → `scripts/dev/stills/plan.ts` → `scripts/dev/stills/page.ts` → `scripts/dev/film/filmPage.ts` | "Weather Data Flow" below |
 | Rain, snow, lightning and wet ground | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumPrecipitation.ts` → `hooks/weather/rainShare.ts` → `utils/rainCeiling.ts` → `utils/cloudForm.ts` → `utils/weatherStage.ts` → `utils/weatherLight.ts` (`weatherLevel`) → `utils/naturalSkyColours.ts` → `utils/precipitationDrops.ts` → `hooks/weather/precipitation.glsl.ts` (rain and snow) → `hooks/useLightning.ts` (insets read the main window's flashes through `window.__mainLightning`) → `utils/lightning.ts` → `utils/cloudNoise.ts` (`stormsWithin`) → `hooks/useGroundWetness.ts` → `utils/groundWetness.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `constants/weather.ts` (lightning, `WET_GROUND_LOOK`) | "Weather Data Flow", "Step 4" and "Step 4b" below |
+| Change the snow and water lying on the ground (its reports, reckoning or hold) | `services/MetarService.ts` (`fetchHistory`) → `utils/groundSnow.ts` → `stores/weather/groundHistory.ts` → `stores/weather/groundState.ts` → `stores/weatherStore.ts` → `utils/serializedWeather.ts` → `hooks/useInsetStoreSync.ts` → `hooks/weather/groundSnowHandle.ts` → `components/UI/GroundStateLine.tsx` → `stores/weatherStore.groundState.test.ts` | "Snow and water on the ground" below |
 | Give an inset what the main view's weather holds (lightning, cloud drift) | `hooks/useLightning.ts` → `hooks/weather/mainDrift.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/cloudDrift.ts` → `hooks/useCesiumWeatherStages.test.ts` | "Step 4" below; [insets](../inset-architecture.md) |
 | The cost of rain and snow, its quality preset, or a new rain effect (wet ground, glass) | `hooks/useCesiumPrecipitation.ts` → `hooks/weather/precipitation.glsl.ts` → `utils/precipitationDrops.ts` → `hooks/useGroundWetness.ts` → `utils/groundWetness.ts` → `constants/qualityLevels.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`, `WET_GROUND_LOOK`) → `utils/weatherStage.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/towerHeight.ts` → `hooks/useInsetStoreSync.ts` | "Weather Data Flow", "Step 4" and "Step 4b" below |
 | Draw something on the tower cab glass, or ask whether the camera is in the cab | `hooks/useCesiumPrecipitation.ts` (`placeCab`) → `utils/cabBounds.ts` (`cabMiddle`, `setCabBounds`) → `hooks/weather/cabGlass.ts` → `utils/towerHeight.ts` → `utils/precipitationDrops.ts` | "Weather Data Flow" and "After step 4c: useCesiumPrecipitation" below |
@@ -73,6 +74,16 @@ Rain wets the ground; snow and ice pellets do not. `nextGroundWetness` (utils/gr
 
 Another airport's ground is dry until its weather comes, and leaving an airport keeps the ground. A camera jump without an airport holds it until the next weather, and a cleared weather store dries it by the ramp.
 
+### Snow and water on the ground
+
+Nothing draws it yet. The weather debug panel shows it (`GroundStateLine`), and the inset's weather payload carries it as `groundState`.
+
+In airport mode each weather request also asks for the last day's reports of the airport (`fetchHistory`), at each refresh too, and each report that comes joins them (`stores/weather/groundHistory.ts`, 24 hours at most). A history takes the place of the reports kept, but for those newer than its newest; a failed or empty reply keeps them.
+
+`groundStateFrom` reckons the state from them, once a history request for the station has ended, if only by failing. `weatherStore.groundState` goes with the airport's weather: another station starts from its own reports, and nearest-station and blended weather have none. A debug override leaves it to the reports.
+
+Readers take `groundStateInForce` (`stores/weather/groundState.ts`): `heldGroundState` while `holdGroundState` holds one, else `groundState`. Clearing the weather keeps the held one. A failed history request, or reports the state cannot be worked out from, log a console warning.
+
 ## Contracts
 
 ### Stores
@@ -87,6 +98,8 @@ weatherStore
 ├─ precipitation: PrecipitationState
 ├─ wind: WindState
 ├─ fogDensity: number (0-0.015)
+├─ groundState: StationGroundState | null (the airport's; see "Snow and water on the ground")
+├─ heldGroundState: StationGroundState | null (read in its place; holdGroundState)
 ├─ cameraPosition: { lat, lon } | null (written each frame through updateCameraPosition, which skips the write, and so the subscribers' re-render, when the position equals the stored one)
 └─ Used by:
      ├─ useCesiumWeather (fog effects)
@@ -227,12 +240,16 @@ A request that fails or finds no report is asked again at the next refresh. What
 - A nearest-station request keeps only nearest-station or blended weather whose own request was for a place within `NEAREST_METAR_RADIUS_NM`.
 - A blended request (`fetchInterpolatedWeather`) drops nothing.
 
-Anything not kept is dropped with the reports, fog, rain, clouds and wind (`failRequest`). Under a debug override the rain, clouds, wind and their fetch time stay (`droppedWeather`), and releasing the override with no weather held clears the rain, clouds and wind.
+Anything not kept is dropped with the reports, fog, rain, clouds and wind (`failRequest`). The ground state is dropped with them. Under a debug override the rain, clouds, wind and their fetch time stay (`droppedWeather`), and releasing the override with no weather held clears the rain, clouds and wind.
 
 ## File map
 
 - `services/MetarService.ts`: METAR weather parsing
-- `utils/groundSnow.ts`: snow and water lying on the ground, reckoned from a day of reports (`groundStateFrom`); nothing calls it yet
+- `utils/groundSnow.ts`: snow and water lying on the ground, reckoned from a day of reports (`groundStateFrom`)
+- `stores/weather/groundHistory.ts`: the last day's reports of the airport's station and the state from them
+- `stores/weather/groundState.ts`: `StationGroundState`, which state is in force (`groundStateInForce`), equality
+- `hooks/weather/groundSnowHandle.ts`: the test hook's `groundSnow` handle
+- `components/UI/GroundStateLine.tsx`: the weather debug panel's line on the ground
 - `stores/weatherStore.ts`
 - `stores/weatherStageStore.ts`: dev-only drive aids of the cloud and fog stage, not persisted
 - `types/weather.ts`: CloudLayer, FlightCategory, precipitation, etc.
@@ -241,5 +258,6 @@ Anything not kept is dropped with the reports, fog, rain, clouds and wind (`fail
 ## Tests
 
 - The `*.test.ts` files beside `utils/`, `hooks/`, `hooks/weather/` and `stores/weatherStore.ts`: parsing, derived values, light, the shaders' text.
+- `stores/weatherStore.groundState.test.ts`: the ground state through requests, failures, airports and holds; `components/UI/WeatherDebugPanel.test.ts`: its line in the panel.
 - `tests/weatherVisibility.test.ts` and `tests/cloudNoise.test.ts`: what the weather hides, and the cloud noise files.
 - `hooks/hookRenderer.testing.ts` and `hooks/weather/stageViewer.testing.ts`: the React stand-in and the fake viewer for hook tests.

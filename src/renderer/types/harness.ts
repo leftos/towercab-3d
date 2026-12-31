@@ -19,6 +19,7 @@ import type { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import type { useReplayStore } from '@/stores/replayStore'
 import type { useSettingsStore } from '@/stores/settingsStore'
 import type { useViewportStore } from '@/stores/viewportStore'
+import type { StationGroundState } from '@/stores/weather/groundState'
 import type { useWeatherStageStore } from '@/stores/weatherStageStore'
 import type { useWeatherStore } from '@/stores/weatherStore'
 import type { FlightPhase } from '@/utils/aircraft/types'
@@ -237,6 +238,9 @@ export interface AgentHarness {
   /** The main viewport's wet ground, read live on each access */
   readonly wetGround: WetGroundHandle
 
+  /** The snow and water on the ground of the airport */
+  groundSnow: GroundSnowHandle
+
   /** The rain droplets on the main viewport's tower cab glass, read live on each access */
   readonly cabGlass: CabGlassHandle
 
@@ -357,6 +361,14 @@ export interface WetGroundHandle {
     look: WetGroundLook
     splashes: boolean
   }
+}
+
+/** Dev handle on the snow and water on the ground, which the insets share */
+export interface GroundSnowHandle {
+  /** The state in force: the held one, else the one worked out from the station's reports; null without one */
+  state: () => StationGroundState | null
+  /** Holds a state; null returns to the reports', which went on meanwhile */
+  hold: (state: StationGroundState | null) => void
 }
 
 /** Dev handle on the rain droplets on the tower cab glass of the main viewport */

@@ -93,6 +93,8 @@ The browser is the newest Playwright headless shell (under `PLAYWRIGHT_BROWSERS_
 
 Each view stands alone: settings and weather go back to the start-up state before it, and a `weather` block replaces the real weather whole (`thunderstorm: true` in it reports a thunderstorm). The ground is held as wet as the view's rain keeps it, or at the view's `wetness` (0 to 1). The picture waits for tiles, buildings, the test aircraft and the fog, and the camera and the canvas size are checked. A view that fails or never settles, or an uncaught error in the page, makes the run exit 1.
 
+Snow and water on the ground are held too, so the live reports never show: at the view's `ground` block (`waterMm`, `depthMm`, `isLoose`, `wetness`, `standingMm`, all required), or bare and dry without one.
+
 No field of view carries over: a camera given by its place (`lat`, `lon`, `heightM`) takes no `fov`, and its view starts at 60 degrees whatever the view before it had. To zoom it, give that view `"prepare": "window.__tc3d.camera.set({ fov: 15 });"` and `"waitMs": 3000`.
 
 The first view of a run can be taken with CesiumJS's default sky light still on the models. When the light on models is what is judged, put a view ahead of the ones that count.
@@ -121,6 +123,8 @@ That build is a release's in all but the test hook, which `TC3D_DEV_TOOLS=1` lea
 
 A take holds a stills view's fields, `seconds`, a `path` (`from` and `to` poses, an `ease` of `linear` or `smooth`, an optional `aim` point that sets heading and pitch), and optionally `clock` (hours run over the take), `cues` (JavaScript run in the page at a time `at`) and `rehearse` (one unmarked run first, so that what the path passes is loaded). A `camera`, a secret setting or `camera.enableAutoAirportSwitch` refuses the plan.
 
+A take without a `ground` block holds the snow and water the app had when the film started, or bare, dry ground where it had no state.
+
 A take with `replay` (`{"file": "<path from the repo's root>", "fromSeconds": <0 or more>}`) shows that replay through the app's own import and moves it frame by frame like the clock. The run refuses before it starts an absolute path, an unreadable file, a version other than 2, no timed samples, and a take that runs past the replay's end.
 
 **`--render` makes the clip itself, frame by frame,** at 30 or 60 frames a second on any machine, however slow. The page gets a clock of its own (`filmClock.ts`: `performance.now`, `Date`, frames, timers, CSS animations), held and stepped once a frame; a frame counts only once terrain, tiles, models and their textures have loaded. The result is an H.264 `<take>.mp4` beside `takes.json`.
@@ -135,7 +139,9 @@ Code in a plan (`prepare`, `cues`) reaches the app through `window.__tc3d.stores
 
 Cues carry whatever the script does not know (visibility, `window.__tc3d.lightning.trigger`, following), and one calls `window.__film.releaseCamera()` when the app's own camera takes over.
 
-`--port` attaches to a running development build and never starts, resizes or closes it; its window must be at the plan's `size`. The run then gives the app back as it was, which takes about 10 to 15 s. What could not be given back is named on stderr, and a second Ctrl+C skips the put-back. What a cue changes beyond settings (the datablock settings included), weather, views, the camera hold and the wet ground (a replay the cue itself opens, the lightning clock) is the cue's own to put back.
+`--port` attaches to a running development build and never starts, resizes or closes it; its window must be at the plan's `size`.
+
+The run then gives the app back as it was, which takes about 10 to 15 s. What could not be given back is named on stderr, and a second Ctrl+C skips the put-back. What a cue changes beyond settings (the datablock settings included), weather, views, the camera hold, the wet ground and the ground-snow hold (a replay the cue itself opens, the lightning clock) is the cue's own to put back.
 
 A take with `replay` clears the traffic an attached app has recorded and any replay open in it, which cannot be given back; the run says so before it starts.
 
@@ -513,6 +519,7 @@ Measured on headless Edge in checks driven over raw CDP (or `playwright-headless
 - Insets draw the main window's flashes, so trigger and hold them in the main window, which works with it top-down too (its own `state().strength` is then 0). In an inset frame `trigger` throws, `state()` gives the main storm and the strength the inset draws (bearing and next time `null`), and `setClock` holds only that frame's cloud drift.
 - Wet ground is in the Cesium frame too. Rain forced with `setState` soaks the ground over about a minute, so `__tc3d.wetGround.hold(1)` sets the wetness at once (0 to 1; `null` returns it to the weather's).
 - `__tc3d.wetGround.setLook(look)` replaces the strengths (`null` returns to `WET_GROUND_LOOK`), `setSplashes(false)` turns the rain splashes off (on by default), and `state()` reads back the drawn, weather and held wetness, the look and `splashes`. A `drawn` of 0 under a held value means wet ground is gated off, as at Low weather quality.
+- Snow and water on the ground: `__tc3d.groundSnow.hold(state)` holds a state (`stationIcao`, `waterMm`, `depthMm`, `isLoose`, `wetness`, `standingMm`), which insets get too, and `state()` reads the one in force (held, else from the reports, else null); `hold(null)` returns to the reports'. Nothing is drawn from it yet.
 - Droplets on the cab glass: `__tc3d.cabGlass.hold(1)` sets their wetness at once, in dry weather too (0 to 1; `null` returns it to the weather's, which went on meanwhile), and `state()` reads back the drawn, weather and held wetness and `inCab`. A `drawn` of 0 under a held value means they are gated off (Low quality or a switch) or not drawn this frame, as outside the cab.
 - `__tc3d.aircraft.list()` and `.get(callsign)` give the aircraft as drawn on the last frame: position, drawn and reported height, height above ground, ground contact, speed, heading and the instant shown. `phase` comes from the aircraft list's sort, which runs every second even while the list is hidden; it is null for an aircraft the list's filters leave out (label distance, traffic type, weather, search, airport, display limit) and while no airport is selected. Each inset's frame has its own.
 - Some tileset features are duplicates with no vertices; pick the one that has geometry.

@@ -7,6 +7,7 @@
  * - hooks/useSharedWorkerConsumer.ts (inset consumer)
  */
 
+import type { StationGroundState } from '@/stores/weather/groundState'
 import type { LoadedScenery } from './mod'
 import type {
   AircraftSettings,
@@ -139,6 +140,8 @@ export interface SerializedWeather {
   wind: WindState
   /** Rain, snow and storm the inset draws */
   precipitation: PrecipitationState
+  /** Snow and water on the ground, held or worked out; null when nothing is known of it */
+  groundState: StationGroundState | null
 }
 
 /**

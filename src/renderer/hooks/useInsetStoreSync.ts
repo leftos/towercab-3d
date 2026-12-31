@@ -18,6 +18,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useInsetSceneryStore } from '@/stores/insetSceneryStore'
+import { groundStateEqual } from '@/stores/weather/groundState'
 import { precipitationEqual, useWeatherStore } from '@/stores/weatherStore'
 import type { PrecipitationState } from '@/types'
 import { useAirportStore } from '../stores/airportStore'
@@ -61,6 +62,53 @@ function useScenerySync(airport: SerializedAirport | null): void {
       useInsetSceneryStore.setState({ scenery })
     }
   }, [airport])
+}
+
+/**
+ * Writes the weather received into the inset's weather store.
+ *
+ * Like the precipitation, a ground state counts as none in a payload without the field, and the store keeps its own
+ * object while every value is equal.
+ */
+function useWeatherSync(weather: SerializedWeather | null): void {
+  useEffect(() => {
+    if (!weather) return
+
+    // Update fog density, cloud layers, wind, precipitation, ground state and minimal METAR carrying visibility
+    const receivedPrecipitation = weather.precipitation ?? DRY_PRECIPITATION
+    const { precipitation: ownPrecipitation, groundState: ownGroundState } = useWeatherStore.getState()
+    const receivedGroundState = weather.groundState ?? null
+    useWeatherStore.setState({
+      fogDensity: weather.fogDensity,
+      cloudLayers: weather.cloudLayers.map((layer) => ({
+        altitude: layer.altitude,
+        coverage: layer.coverage,
+        type: layer.type,
+        convective: layer.convective,
+      })),
+      wind: weather.wind,
+      // Keep the store's own object while the value is unchanged: readers take a new object as a new report
+      precipitation: precipitationEqual(ownPrecipitation, receivedPrecipitation)
+        ? ownPrecipitation
+        : receivedPrecipitation,
+      groundState: groundStateEqual(ownGroundState, receivedGroundState) ? ownGroundState : receivedGroundState,
+      // Set minimal METAR with the visibility this inset's weather stage draws fog from
+      // Only the visib, skyObscured and obscuration fields are needed
+      currentMetar: {
+        icaoId: '',
+        visib: weather.visibility,
+        skyObscured: weather.skyObscured,
+        obscuration: weather.obscuration,
+        clouds: [],
+        fltCat: 'VFR',
+        obsTime: Date.now(),
+        rawOb: '',
+        precipitation: [],
+        hasThunderstorm: false,
+        wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false },
+      },
+    })
+  }, [weather])
 }
 
 /**
@@ -132,43 +180,7 @@ export function useInsetStoreSync({ settings, weather, cesiumToken, imagery, air
     }
   }, [settings])
 
-  // Sync weather to weatherStore
-  useEffect(() => {
-    if (!weather) return
-
-    // Update fog density, cloud layers, wind, precipitation and minimal METAR carrying visibility
-    const receivedPrecipitation = weather.precipitation ?? DRY_PRECIPITATION
-    const ownPrecipitation = useWeatherStore.getState().precipitation
-    useWeatherStore.setState({
-      fogDensity: weather.fogDensity,
-      cloudLayers: weather.cloudLayers.map((layer) => ({
-        altitude: layer.altitude,
-        coverage: layer.coverage,
-        type: layer.type,
-        convective: layer.convective,
-      })),
-      wind: weather.wind,
-      // Keep the store's own object while the value is unchanged: readers take a new object as a new report
-      precipitation: precipitationEqual(ownPrecipitation, receivedPrecipitation)
-        ? ownPrecipitation
-        : receivedPrecipitation,
-      // Set minimal METAR with the visibility this inset's weather stage draws fog from
-      // Only the visib, skyObscured and obscuration fields are needed
-      currentMetar: {
-        icaoId: '',
-        visib: weather.visibility,
-        skyObscured: weather.skyObscured,
-        obscuration: weather.obscuration,
-        clouds: [],
-        fltCat: 'VFR',
-        obsTime: Date.now(),
-        rawOb: '',
-        precipitation: [],
-        hasThunderstorm: false,
-        wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false },
-      },
-    })
-  }, [weather])
+  useWeatherSync(weather)
 
   // Sync airport to airportStore
   useEffect(() => {

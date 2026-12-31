@@ -71,6 +71,11 @@ const STORM_STATION: DistancedMetar = {
   rawMetar: 'KOAK 121200Z 27010KT 2SM +TSRA BKN010',
 }
 
+beforeEach(() => {
+  // The ground state has tests of its own: here the history never comes
+  vi.spyOn(metarService, 'fetchHistory').mockReturnValue(new Promise(() => {}))
+})
+
 describe('weatherStore.updateCameraPosition', () => {
   it('does not write cameraPosition when the position is unchanged', () => {
     useWeatherStore.setState({

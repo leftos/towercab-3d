@@ -119,6 +119,8 @@ const noWeather = {
   cloudLayers: [],
   precipitation: { active: false, types: [], hasThunderstorm: false },
   wind: { direction: 90, speed: 7, gustSpeed: null, isVariable: false },
+  groundState: null,
+  heldGroundState: null,
   useInterpolation: false,
   useNearestMetar: false,
   interpolatedWeather: null,
@@ -130,6 +132,9 @@ const noWeather = {
   refreshIntervalId: null,
 }
 
+/** What the reports of an airport's station say lies on the ground */
+const snowAt = (stationIcao: string): Fields => ({ stationIcao, waterMm: 3, depthMm: 30, isLoose: true, wetness: 0, standingMm: 0 })
+
 /** The weather store: its refresh is a flag, and `report` is the write of one that came round. */
 function createWeather() {
   const refresh = (mode: string) => ({ refreshIntervalId: mode })
@@ -139,6 +144,7 @@ function createWeather() {
     setPrecipitation: (precipitation: unknown) => set({ precipitation }),
     setWind: (wind: unknown) => set({ wind }),
     setCloudLayers: (cloudLayers: unknown) => set({ cloudLayers }),
+    holdGroundState: (heldGroundState: unknown) => set({ heldGroundState }),
     stopAutoRefresh: () => set({ refreshIntervalId: null }),
     startAutoRefresh: (icao: string) => set({ ...refresh(icao), useNearestMetar: false }),
     startNearestAutoRefresh: () => set({ ...refresh('nearest'), useNearestMetar: true }),
@@ -326,7 +332,8 @@ function createAirports(page: FakePage) {
       else placeCamera(page)
     }, 20)
     setTimeout(() => {
-      weather.setState({ isLoading: false, currentMetar: { icaoId: 'LIVE', visib: 3 }, fogDensity: 0.2 })
+      const report = { currentMetar: { icaoId: 'LIVE', visib: 3 }, fogDensity: 0.2 }
+      weather.setState({ isLoading: false, ...report, groundState: snowAt(icao) })
     }, 700)
   }
   return createStore((set, get) => ({
@@ -388,6 +395,11 @@ function loadPage(page: FakePage): void {
       },
       state: () => ({ held: wet.held, drawn: wet.held ?? 0 }),
     },
+  }
+  const { weather } = page.app.stores
+  page.app.groundSnow = {
+    hold: (state: unknown) => weather.getState().holdGroundState(state),
+    state: () => weather.getState().heldGroundState ?? weather.getState().groundState,
   }
   modules.airports = createAirports(page)
   page.app.stores.airport = modules.airports

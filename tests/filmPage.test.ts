@@ -122,6 +122,47 @@ describe('film put-back in the page', () => {
   })
 })
 
+describe('film ground snow', () => {
+  const ground = { waterMm: 20, depthMm: 200, isLoose: true, wetness: 0, standingMm: 0 }
+  const own = { stationIcao: 'KDEN', ...ground }
+  const held = (): unknown => app.app.stores.weather.getState().heldGroundState
+
+  it('keeps the state found at its start held, and lets go of it in the end', async () => {
+    await atAirport('KSJC')
+    const found = app.app.groundSnow.state()
+    expect(found.stationIcao).toBe('KSJC')
+    await start()
+    expect(held()).toEqual(found)
+    await arrive()
+    expect(app.app.stores.weather.getState().groundState).not.toEqual(found)
+    expect(held()).toEqual(found)
+    expect(await putBack()).toEqual([])
+    expect(held()).toBeNull()
+    expect(app.app.groundSnow.state()).toEqual(found)
+  })
+
+  it("holds a take's own ground for that take, and puts back what a person held", async () => {
+    await atAirport('KSFO')
+    app.app.groundSnow.hold(own)
+    await start()
+    await finish(stills().setState({ ...view, ground: { ...ground, depthMm: 5 } }, expected))
+    expect(held()).toEqual({ ...own, stationIcao: 'KSFO', depthMm: 5 })
+    await arrive()
+    expect(held()).toEqual(own)
+    app.app.groundSnow.hold(null)
+    expect(await putBack()).toEqual([])
+    expect(held()).toEqual(own)
+  })
+
+  it('films bare ground where none was found', async () => {
+    await atAirport(null)
+    await start()
+    expect(held()).toBeNull()
+    await arrive()
+    expect(held()).toMatchObject({ stationIcao: 'KSFO', waterMm: 0, depthMm: 0, wetness: 0, standingMm: 0 })
+  })
+})
+
 describe('film put-back at the airport', () => {
   const stops = ['before a flight', 'during a flight', 'after a flight']
   const airports = [['the filmed airport', 'KSFO'], ['another airport', 'KSJC'], ['no airport', null]] as const

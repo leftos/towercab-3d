@@ -37,7 +37,7 @@ By the orchestrator, open to the owner:
 
 ## 1. How much lies
 
-`groundStateFrom(reports, now)`, pure, in `utils/groundSnow.ts`. It steps through the reports oldest first, at most an hour a step, and gives: snow water (mm), depth (mm), whether the top is loose, wetness, and standing water. The reckoning is built, with the history request (`metarService.fetchHistory`) that feeds it, but nothing calls it yet.
+`groundStateFrom(reports, now)`, pure, in `utils/groundSnow.ts`. It steps through the reports oldest first, at most an hour a step, and gives: snow water (mm), depth (mm), whether the top is loose, wetness, and standing water. The weather store works the state out from the history request (`metarService.fetchHistory`) and each report, and carries it to the insets; nothing is drawn from it yet.
 
 - **Reports:** the ground is bare and dry before the first one, and none at all gives no state, not a bare one. A report's conditions hold until the next, 75 minutes at most; after that nothing falls, and the last temperature goes on melting. A report without a temperature keeps the last known one. Of two with one time the corrected one counts.
 - **Falls:** a rate by type and intensity, which measured amounts replace: the last-hour group first (not that of a SPECI), then the three- and six-hour ones over the time no hourly amount covers. An amount in whose time no precipitation is reported is ignored.

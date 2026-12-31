@@ -71,6 +71,7 @@ import type { PrecipitationState } from '@/types'
 import type { View3dPosition } from '@/types/mod'
 import type { SerializedAirport, SerializedWeather } from '@/types/shared-worker'
 import { applyPositionOffsets, type GeoPosition, type PositionOffset } from '@/utils/cameraGeometry'
+import { serializedWeather } from '@/utils/serializedWeather'
 import { getTowerPosition, resolveCameraPoint } from '@/utils/towerHeight'
 
 await import('@/stores/vnasStore')
@@ -86,7 +87,10 @@ const WEATHER = {
   cloudLayers: [{ altitude: 1000, coverage: 0.6875, type: 'BKN', convective: 'CB' as const }],
   wind: WIND,
   precipitation: { active: false, types: [], hasThunderstorm: false },
+  groundState: null,
 }
+
+const SNOW = { stationIcao: 'KJFK', waterMm: 4.8, depthMm: 45.7, isLoose: true, wetness: 0, standingMm: 0 }
 
 const DRY_PRECIPITATION: PrecipitationState = { active: false, types: [], hasThunderstorm: false }
 
@@ -120,8 +124,82 @@ afterEach(() => {
   useWeatherStore.setState({
     wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false },
     precipitation: DRY_PRECIPITATION,
+    groundState: null,
   })
   vi.unstubAllGlobals()
+})
+
+/** Renders the hook once with a weather payload */
+function syncWeather(weather: SerializedWeather): void {
+  hookState.begin()
+  // biome-ignore lint/correctness/useHookAtTopLevel: driven by the minimal renderer above, one render per call
+  useInsetStoreSync({ settings: null, weather, cesiumToken: null, imagery: null, airport: null })
+  hookState.runEffects()
+}
+
+describe('the ground state an inset gets', () => {
+  const groundState = () => useWeatherStore.getState().groundState
+
+  it('is the one the payload carries, and null once a payload carries none', () => {
+    syncWeather({ ...WEATHER, groundState: SNOW })
+    expect(groundState()).toEqual(SNOW)
+
+    syncWeather({ ...WEATHER, groundState: null })
+    expect(groundState()).toBeNull()
+  })
+
+  it('is null for a payload without the field', () => {
+    const { groundState: _groundState, ...legacy } = WEATHER
+    useWeatherStore.setState({ groundState: SNOW })
+
+    syncWeather(legacy as unknown as SerializedWeather)
+
+    expect(groundState()).toBeNull()
+  })
+
+  it.each([
+    ['stationIcao', 'KDEN'],
+    ['waterMm', 5],
+    ['depthMm', 50],
+    ['isLoose', false],
+    ['wetness', 0.5],
+    ['standingMm', 1],
+  ])('stays the same object while every field is equal, and is replaced by another %s', (field, value) => {
+    syncWeather({ ...WEATHER, groundState: SNOW })
+    const kept = groundState()
+    syncWeather({ ...WEATHER, groundState: { ...SNOW } })
+    expect(groundState()).toBe(kept)
+
+    syncWeather({ ...WEATHER, groundState: { ...SNOW, [field]: value } })
+    expect(groundState()).toEqual({ ...SNOW, [field]: value })
+  })
+
+  it('comes to an inset that opens after the main window sent it', async () => {
+    const scope = { onconnect: null as ((event: { ports: unknown[] }) => void) | null }
+    vi.stubGlobal('self', scope)
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    // The worker is no module to TypeScript, which refuses a plain import of it
+    await vi.importActual('@/workers/shared-data.worker')
+    const connect = () => {
+      const received: { type: string; payload: unknown }[] = []
+      const port = {
+        start: () => {},
+        postMessage: (message: { type: string; payload: unknown }) => received.push(structuredClone(message)),
+        onmessage: null as ((event: { data: unknown }) => void) | null,
+      }
+      scope.onconnect?.({ ports: [port] })
+      return { received, send: (data: unknown) => port.onmessage?.({ data }) }
+    }
+    const payload = serializedWeather({ ...useWeatherStore.getState(), groundState: SNOW, heldGroundState: null })
+    connect().send({ type: 'weather-update', payload, source: 'main' })
+
+    const inset = connect()
+    inset.send({ type: 'register-inset', viewportId: 'inset-1', source: 'inset' })
+    syncWeather(inset.received.find(({ type }) => type === 'weather-update')?.payload as SerializedWeather)
+
+    expect(groundState()).toEqual(SNOW)
+    vi.mocked(console.log).mockRestore()
+  })
 })
 
 describe('useInsetStoreSync', () => {

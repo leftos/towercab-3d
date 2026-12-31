@@ -78,6 +78,13 @@ export function filmRefreshMode(weather: any): string | null {
   return weather.useInterpolation ? 'interpolated' : 'airport'
 }
 
+/** Holds the snow and water found on the ground for the whole run, but for a take with ground of its own. */
+export function filmHoldSnow(rt: any): void {
+  const found = rt.app.groundSnow.state()
+  rt.state.foundGround = found
+  if (found) rt.app.groundSnow.hold(found)
+}
+
 /**
  * Remembers what a run changes in the app and a person wants back.
  *
@@ -90,7 +97,7 @@ export async function filmKeep(film: any): Promise<any> {
   const weather: any = {}
   const now = rt.weather.getState()
   for (const key of Object.keys(rt.state.weatherBaseline)) weather[key] = now[key]
-  Object.assign(weather, { useNearestMetar: now.useNearestMetar, isDebugOverriding: now.isDebugOverriding })
+  Object.assign(weather, { useNearestMetar: now.useNearestMetar, isDebugOverriding: now.isDebugOverriding, groundState: now.groundState })
   const stage = rt.app.stores.weatherStage.getState()
   const { viewports, activeViewportId, cameraAtSelection } = rt.viewport.getState()
   const { currentAirport, isAirportSelectorOpen } = rt.airports.getState()
@@ -101,6 +108,7 @@ export async function filmKeep(film: any): Promise<any> {
     refresh: filmRefreshMode(now),
     hold: { camera: stage.cameraOverride, testAircraft: stage.testAircraft },
     wetness: rt.app.wetGround.state().held,
+    snow: now.heldGroundState,
     savedViews: rt.viewport.persist.getOptions().partialize(rt.viewport.getState()),
     liveViews: { viewports, activeViewportId, cameraAtSelection },
     fov: rt.app.viewer.camera.frustum.fov,
@@ -268,6 +276,7 @@ export function filmParts(film: any): { name: string; run: () => unknown }[] {
     { name: 'the airport and its views', run: () => filmRestoreAirport(film) },
     { name: 'the weather', run: () => filmRestoreWeather(film) },
     { name: 'the wet-ground hold', run: () => rt.app.wetGround.hold(kept.wetness) },
+    { name: 'the ground-snow hold', run: () => rt.app.groundSnow.hold(kept.snow) },
     { name: 'the clock', run: () => filmRestoreClock(film) },
     { name: 'the camera', run: () => filmRestoreCamera(film) },
     { name: 'the airport switch', run: () => filmRestoreSwitch(film) },
@@ -362,7 +371,11 @@ export function filmDriver(setters: Record<string, string>, runId: string): void
   win.__film = {
     runId,
     ...filmTracked(film, {
-      keep: () => filmKeep(film),
+      keep: async () => {
+        const kept = await filmKeep(film)
+        filmHoldSnow(film.rt)
+        return kept
+      },
       accept: (packed: any) => filmAccept(film, packed),
       arrive: (view: any, expected: any) => filmArrive(film, view, expected),
       loadReplay: (data: any) => filmLoadReplay(film, data),
@@ -402,6 +415,7 @@ const FILM_FUNCTIONS = [
   filmPack,
   filmUnpack,
   filmRefreshMode,
+  filmHoldSnow,
   filmKeep,
   filmAccept,
   filmRunParts,

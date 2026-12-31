@@ -3,11 +3,12 @@
  */
 
 import type { MetarData } from '@/services/MetarService'
+import { type GroundStateSource, groundStateInForce } from '@/stores/weather/groundState'
 import type { CloudLayer, PrecipitationState, WindState } from '@/types'
 import type { SerializedWeather } from '@/types/shared-worker'
 
 /** Fields of the weather store the inset's weather payload is built from */
-export interface SerializedWeatherSource {
+export interface SerializedWeatherSource extends GroundStateSource {
   fogDensity: number
   currentMetar: MetarData | null
   cloudLayers: CloudLayer[] | null
@@ -40,5 +41,6 @@ export function serializedWeather(weather: SerializedWeatherSource): SerializedW
       })) ?? [],
     wind: weather.wind,
     precipitation: weather.precipitation,
+    groundState: groundStateInForce(weather),
   }
 }

@@ -75,7 +75,7 @@ Main App                    SharedWorker                 Inset
 **Message Types:**
 - `cesium-token`: Cesium Ion access token
 - `settings-update`: Graphics, camera, aircraft settings
-- `weather-update`: Fog density, visibility, sky obscuration, obscuration kind, cloud layers, wind, precipitation (`useInsetStoreSync` puts it in the inset's weather store, so its clouds drift with it, from where the main view's stand (see "Cloud drift"), and its rain and snow are drawn, fewer drops in a smaller inset)
+- `weather-update`: Fog density, visibility, sky obscuration, obscuration kind, cloud layers, wind, precipitation, ground state (`useInsetStoreSync` puts it in the inset's weather store, so its clouds drift with it, from where the main view's stand (see "Cloud drift"), and its rain and snow are drawn, fewer drops in a smaller inset)
 - `imagery-update`: Imagery provider settings
 - `airport-update`: Current airport ICAO, name, position, elevation, time zone (the building lights follow its local hour), tower height (`insetTowerHeight`: the view origin's where the tower position has one) and scenery
 - `register-inset`: Inset registers with viewportId
