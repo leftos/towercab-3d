@@ -110,8 +110,27 @@ export interface AircraftObservation {
    * Set in a recording on the last sample of a run that a source drop or the aircraft's removal ended; no live timeline
    * holds it. `at` is the instant the run ended, on the clock of `observedAt`: past the sample for an aircraft that stood when it ended.
    * `gone` says that the aircraft was removed with it.
+   *
+   * Where ADS-B and another source both have samples, whose turn it is (`stores/timeline/sourceTurn.ts`) reads two more,
+   * on the same clock. `over` is when the run no longer counted: at a source drop, or for ADS-B when its silence had ended
+   * and the other source was drawn again. `removedAt` is when the aircraft was removed, on the last sample of both.
+   * `seed` tells of the VATSIM report that a drop left the aircraft with: when it was received, and whether it `isNew` to the
+   * timeline, and so counts from the drop on.
    */
-  sourceEnd?: { at: number; gone: boolean }
+  sourceEnd?: {
+    at: number
+    gone: boolean
+    over?: number
+    removedAt?: number
+    seed?: { receivedAt: number; isNew: boolean }
+  }
+
+  /**
+   * Set where ADS-B and another source both have samples: in an opened file, where `receivedAt` is the observed time, and in
+   * a saved one on the copies at its start of samples from before it. It is when the sample was received, so
+   * that whose turn it is counts from then.
+   */
+  heardAt?: number
 
   // Source
   source: AircraftDataSource
@@ -138,6 +157,15 @@ export interface AircraftMetadata {
    * Parked aircraft have been stationary for 10min-24h.
    */
   isParked?: boolean
+}
+
+/**
+ * The metadata of an aircraft that ADS-B reports, kept apart from what every other source gives of the same callsign, since
+ * under one callsign they are seldom one aircraft.
+ */
+export interface MetadataBySource {
+  adsb?: AircraftMetadata
+  others?: AircraftMetadata
 }
 
 /**
@@ -262,8 +290,11 @@ export interface AircraftTimeline {
   /** Ring buffer of observations by `observedAt`, oldest first; samples of one time stand in the order received */
   observations: AircraftObservation[]
 
-  /** Metadata from most recent observation */
+  /** Metadata of every source but ADS-B, or ADS-B's own while no other source has samples */
   metadata: AircraftMetadata
+
+  /** Set while ADS-B has samples in the timeline: what a frame drawn from either is given (`drawnMetadata`) */
+  metadataBySource?: MetadataBySource
 
   /** Most recent data source (determines display delay) */
   lastSource: AircraftDataSource
@@ -449,6 +480,15 @@ export interface TimelineInterpolationResult {
    * that point is the only sample in its drawn list.
    */
   heldAtDrop: boolean
+
+  /**
+   * Whether an ADS-B aircraft heard again after a silence is redrawn at another place on this frame, so that nothing of
+   * how it was drawn before goes on.
+   */
+  isRedrawn: boolean
+
+  /** Whether it is drawn from ADS-B samples: a change of that is a change of aircraft, though not of callsign. */
+  isFromAdsb: boolean
 
   /**
    * Pitch angle in degrees (interpolated from observations if available).

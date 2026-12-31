@@ -377,6 +377,7 @@ export const useReplayStore = create<ReplayStore>((set, get) => ({
         callsign,
         observations: samplesFrom(timeline.observations, startAt),
         metadata: { ...timeline.metadata },
+        metadataBySource: timeline.metadataBySource,
         lastSource: timeline.lastSource,
         lastReceivedAt: timeline.lastReceivedAt,
         // The live-only drop hold, carried anchor offset, last display time and last drawn position stay out of a replay

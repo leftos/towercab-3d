@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { correctHeightAndAttitude } from '@/hooks/interpolation/correctHeight'
 import { sharedInterpolatedStates } from '@/hooks/interpolation/frameState'
-import { handlePlaybackModeChange, removeStaleEntries } from '@/hooks/interpolation/playbackMode'
+import { handlePlaybackModeChange, removeStaleEntries, restartWhenRedrawn } from '@/hooks/interpolation/playbackMode'
 import { setTimelineFrameTime, timelineToInterpolatedState } from '@/hooks/interpolation/timelineState'
 import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import { isLoneMovingReport } from '@/stores/recordedObservations'
@@ -155,6 +155,7 @@ function collectTimelineStates(
     if (!isDrawnThisFrame(callsign, timeline, range)) continue
 
     activeCallsigns.add(callsign)
+    restartWhenRedrawn(timeline)
 
     // Convert timeline result to InterpolatedAircraftState
     // The replay flag comes from the same data-source read as `now`, so the frame's data time and flag agree

@@ -3,33 +3,64 @@
  * leaves out.
  */
 
-import {
-  DISPLAY_TIME_MIN_RATE,
-  DRAW_RANGE_MARGIN_NM,
-  DYNAMIC_DELAY_MAX_ELAPSED_MS,
-  FEET_TO_METERS,
-  VNAS_CADENCE_MS,
-} from '@/constants'
+import { DISPLAY_TIME_MIN_RATE, DRAW_RANGE_MARGIN_NM, DYNAMIC_DELAY_MAX_ELAPSED_MS, FEET_TO_METERS } from '@/constants'
 import { displayLagAt } from '@/stores/displayOffsets'
 import { findBracketingObservations, lastObservedBy, oldestOnTimeSample } from '@/stores/observationSearch'
-import { stretchAt } from '@/stores/recordedObservations'
+import { displayTimeAtReceipt, wasRedrawn } from '@/stores/timeline/adsbReturn'
 import { displayDelayFor, fixedDelayOf } from '@/stores/timeline/displayDelay'
-import { drawnList, isLivePlayback, oncePerList, playedAnchors } from '@/stores/timeline/drawnSamples'
+import {
+  drawnList,
+  isLivePlayback,
+  oncePerList,
+  playedAnchors,
+  playedFrom,
+  playedStretch,
+  playedTurns,
+  samplesOfOneAircraft,
+} from '@/stores/timeline/drawnSamples'
 import { lerp, lerpHeading } from '@/stores/timeline/motionMath'
 import { offsetAt } from '@/stores/timeline/sourceClock'
-import { holdsUntilLastCadence, isLastBeforeGone } from '@/stores/timeline/vnasStillness'
+import { isLastTurn, type PlayedTurns } from '@/stores/timeline/sourceTurn'
+import { heldBracketMs, holdsUntilLastCadence, isLastBeforeGone } from '@/stores/timeline/vnasStillness'
 import type { AircraftObservation, AircraftTimeline, DrawRange, DynamicDelayState } from '@/types/aircraft-timeline'
 import { calculateBearing, haversineDistanceFt } from '@/utils/aircraft/geoMath'
 import { calculateDistanceNM } from '@/utils/geoMath'
 
+/** A bracket's fraction `t`, and how the bracket is held, as `bracketFraction` gives them. */
+export interface BracketFraction {
+  t: number
+  ramps: boolean
+  held: boolean
+}
+
+/** The share of the whole bracket elapsed. */
+export function straightFraction(
+  before: AircraftObservation,
+  after: AircraftObservation,
+  displayTime: number,
+): BracketFraction {
+  const interval = after.observedAt - before.observedAt
+  return { t: interval > 0 ? (displayTime - before.observedAt) / interval : 1, ramps: false, held: false }
+}
+
+/** The fraction of a bracket held until `heldBracketMs` before its later sample, from 0 to 1 over that time. */
+export function rampFraction(after: AircraftObservation, displayTime: number): BracketFraction {
+  const rampMs = heldBracketMs(after)
+  const t = Math.min(1, Math.max(0, (displayTime - (after.observedAt - rampMs)) / rampMs))
+  return { t, ramps: true, held: t === 0 }
+}
+
 /**
- * The fraction of a bracket drawn at a display time, read by every field lerped across the bracket.
+ * The fraction of a bracket drawn at a display time by its samples alone, read by every field lerped across the bracket;
+ * what live drew before decides for ADS-B there (`frameBracket`).
  *
  * A bracket whose earlier sample is the last before the aircraft was gone (`isLastBeforeGone`) is held at that sample
  * right up to the later one, whatever their sources: the aircraft came back there, it did not move there.
  * A bracket held until its last cadence (`holdsUntilLastCadence`) ramps linearly from 0 to 1 over the last
- * VNAS_CADENCE_MS before its later sample; any other bracket's fraction is the share of the whole bracket elapsed.
- * Both are pure functions of display time, so a display time that steps back draws what it drew going forward.
+ * `heldBracketMs` before its later sample; any other bracket's fraction is the share of the whole bracket elapsed.
+ * One an ADS-B aircraft was redrawn in (`wasRedrawn`) is held up to the receipt of its later sample and is straight from
+ * then on.
+ * All are pure functions of display time, so a display time that steps back draws what it drew going forward.
  *
  * Args:
  *   timeline: The aircraft's timeline.
@@ -49,19 +80,16 @@ export function bracketFraction(
   before: AircraftObservation | null,
   after: AircraftObservation | null,
   displayTime: number,
-): { t: number; ramps: boolean; held: boolean } {
+): BracketFraction {
   if (!before || !after) return { t: 1, ramps: false, held: false }
   if (isLastBeforeGone(before)) {
     const held = displayTime < after.observedAt
     return { t: held ? 0 : 1, ramps: true, held }
   }
-  if (!holdsUntilLastCadence(timeline, observations, before, after)) {
-    const interval = after.observedAt - before.observedAt
-    return { t: interval > 0 ? (displayTime - before.observedAt) / interval : 1, ramps: false, held: false }
-  }
-  const rampFrom = after.observedAt - VNAS_CADENCE_MS
-  const t = Math.min(1, Math.max(0, (displayTime - rampFrom) / VNAS_CADENCE_MS))
-  return { t, ramps: true, held: t === 0 }
+  if (!holdsUntilLastCadence(timeline, observations, before, after)) return straightFraction(before, after, displayTime)
+  if (!wasRedrawn(before, after)) return rampFraction(after, displayTime)
+  if (displayTime < displayTimeAtReceipt(after)) return { t: 0, ramps: true, held: true }
+  return straightFraction(before, after, displayTime)
 }
 
 /**
@@ -94,11 +122,11 @@ export function bracketGroundTrack(
 
 /**
  * When a reconciliation toward a bracket's later sample starts moving: at `displayTime`, or for a bracket held until
- * its last cadence (`ramps`), no earlier than VNAS_CADENCE_MS before the later sample, so the aircraft stays where it
+ * its last cadence (`ramps`), no earlier than `heldBracketMs` before the later sample, so the aircraft stays where it
  * was drawn until then.
  */
 export function rampStartDisplayTime(displayTime: number, after: AircraftObservation, ramps: boolean): number {
-  return ramps ? Math.max(displayTime, after.observedAt - VNAS_CADENCE_MS) : displayTime
+  return ramps ? Math.max(displayTime, after.observedAt - heldBracketMs(after)) : displayTime
 }
 
 /**
@@ -120,8 +148,8 @@ export function reconciliationFraction(
 /**
  * Groundspeed and vertical rate drawn across a bracket at fraction `t`. While held at the earlier sample, both 0, as
  * the PARKED hold reports. The vertical rate prefers the samples' own (lerped when both carry one); without them it is
- * the altitude change over `spanMs`: the bracket's interval, or one cadence for a bracket held until its last, however
- * late its sample was received.
+ * the altitude change over `spanMs`: the bracket's interval, or `heldBracketMs` for a bracket held until its last
+ * cadence, however late its sample was received.
  */
 export function bracketRates(
   before: AircraftObservation,
@@ -216,12 +244,18 @@ export function frameDisplayTime(
   return Math.min(rawDisplayTime + (offsetMs - rawOffsetMs), holdUntil ?? Number.POSITIVE_INFINITY)
 }
 
-/** The list a frame outside live playback draws an aircraft from, and the frame's display time; null without a sample. */
+/** The list a frame outside live playback draws an aircraft from, and the frame's display time. */
+interface PlayedFrame {
+  stored: AircraftObservation[]
+  displayTime: number
+}
+
+/** What a frame outside live playback draws an aircraft from (`PlayedFrame`); null without a sample. */
 function replayFrameOf(
   timeline: AircraftTimeline,
   now: number,
   dynamicDelay: DynamicDelayState | undefined,
-): { stored: AircraftObservation[]; displayTime: number } | null {
+): PlayedFrame | null {
   const { stored } = drawnList(timeline, now, null)
   if (stored.length === 0) return null
   const newest = stored[stored.length - 1]
@@ -233,10 +267,30 @@ function replayFrameOf(
   return { stored, displayTime: frameDisplayTime(anchor, now, delayMs, null, null) }
 }
 
+/** Whether a played frame comes after the run it is drawn from ended with the aircraft's removal. */
+function isPastRemoval({ stored, displayTime }: PlayedFrame): boolean {
+  const end = lastObservedBy(stored, displayTime)?.sourceEnd
+  return end?.gone === true && displayTime > end.at
+}
+
+/**
+ * `isPastRemoval` for a stretch with ADS-B and another source: after the removal, whichever is drawn, or after the end of
+ * the run it is drawn from when that was the last turn.
+ */
+function isPastLastTurn(turns: PlayedTurns, { stored, displayTime }: PlayedFrame, now: number): boolean {
+  if (now >= turns.removedAt) return true
+  if (turns.removedAt === Number.POSITIVE_INFINITY) return false
+  const last = stored[stored.length - 1]
+  if ((last.heardAt ?? last.receivedAt) > now || lastObservedBy(stored, displayTime) !== last) return false
+  if (displayTime <= (last.sourceEnd?.at ?? displayTime)) return false
+  return isLastTurn(turns, now)
+}
+
 /**
  * Whether a frame outside live playback comes at a time live did not draw the aircraft: before its first sample was
  * received, in an instant replay before live could draw its stretch (`Stretch`), or with a display time past the end of a
- * run it was removed with (`sourceEnd`), as long as that run's last sample is the last one at or before display time.
+ * run it was removed with (`sourceEnd`), as long as that run's last sample, of any source, is the last one at or before
+ * display time.
  */
 export function isAbsentFromRecording(
   timeline: AircraftTimeline,
@@ -244,13 +298,12 @@ export function isAbsentFromRecording(
   dynamicDelay: DynamicDelayState | undefined,
 ): boolean {
   if (isLivePlayback()) return false
-  const { lagTrack, observations } = timeline
-  if (now < (lagTrack ? stretchAt(observations, now).drawnFrom : observations[0]?.receivedAt)) return true
+  if (now < playedFrom(timeline, now)) return true
   if (!timeline.drawnWhole) return false
   const frame = replayFrameOf(timeline, now, dynamicDelay)
   if (!frame) return false
-  const end = lastObservedBy(frame.stored, frame.displayTime)?.sourceEnd
-  return end?.gone === true && frame.displayTime > end.at
+  const turns = playedTurns(playedStretch(timeline, now))
+  return turns ? isPastLastTurn(turns, frame, now) : isPastRemoval(frame)
 }
 
 /**
@@ -277,7 +330,7 @@ function replayPositionAt(
 
 /**
  * Whether an aircraft is too far away to be drawn in the range, from a position that costs no interpolation: in live
- * playback its newest stored observation, else where it is at display time.
+ * playback the newest stored observation of the aircraft that is drawn (`samplesOfOneAircraft`), else where it is at display time.
  */
 export function isBeyondDrawRange(
   timeline: AircraftTimeline,
@@ -287,7 +340,7 @@ export function isBeyondDrawRange(
 ): boolean {
   if (range.keepCallsigns.has(timeline.callsign)) return false
   const position = isLivePlayback()
-    ? timeline.observations[timeline.observations.length - 1]
+    ? samplesOfOneAircraft(timeline, now).at(-1)
     : replayPositionAt(timeline, now, dynamicDelay)
   if (!position) return false
   const distanceNM = calculateDistanceNM(range.latitude, range.longitude, position.latitude, position.longitude)

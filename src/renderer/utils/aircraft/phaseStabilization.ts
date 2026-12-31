@@ -157,6 +157,11 @@ export function cleanupStabilizationStates(activeCallsigns: Set<string>): void {
   }
 }
 
+/** Forget one aircraft's stabilization state. */
+export function forgetStabilization(callsign: string): void {
+  stabilizationStates.delete(callsign)
+}
+
 /**
  * Clear all stabilization states (call when switching airports).
  */

@@ -8,7 +8,13 @@
  * terrain clamping, and source-transition issues.
  */
 
-import type { AircraftDataSource, AircraftMetadata, AircraftObservation, DynamicDelayState } from './aircraft-timeline'
+import type {
+  AircraftDataSource,
+  AircraftMetadata,
+  AircraftObservation,
+  DynamicDelayState,
+  MetadataBySource,
+} from './aircraft-timeline'
 
 /**
  * Serialized version of an AircraftTimeline for JSON export.
@@ -18,6 +24,8 @@ export interface SerializedTimeline {
   callsign: string
   observations: AircraftObservation[]
   metadata: AircraftMetadata
+  /** Set when the samples include some of ADS-B, as in `AircraftTimeline` */
+  metadataBySource?: MetadataBySource
   lastSource: AircraftDataSource
   lastReceivedAt: number
   dynamicDelay?: DynamicDelayState

@@ -2,7 +2,8 @@
  * Drawing an aircraft that is held or parked at a point: at a source drop's point, at a stop, or at its last sample.
  */
 
-import { hasOwnHeight, keptWithGap, LATER_GAP_LEAST, leastTimes, opensInRelease } from '@/stores/timeline/bracketGaps'
+import { isStoppedAdsb } from '@/stores/timeline/adsbStillness'
+import { hasOwnHeight, keptWithGap, laterGapLeast, leastTimes, opensInRelease } from '@/stores/timeline/bracketGaps'
 import { resumesLive } from '@/stores/timeline/displayDelay'
 import type { DrawnBracket } from '@/stores/timeline/drawnHeight'
 import {
@@ -15,7 +16,7 @@ import {
   type ReportFrame,
   takenOverPose,
 } from '@/stores/timeline/drawState'
-import { lerp } from '@/stores/timeline/motionMath'
+import { lerp, stepMeters } from '@/stores/timeline/motionMath'
 import { reportState } from '@/stores/timeline/reportDrawing'
 import { bracketStartsStopped } from '@/stores/timeline/vnasStillness'
 import type { AircraftObservation } from '@/types/aircraft-timeline'
@@ -138,6 +139,23 @@ export function parkedReconciliation(
   return reportState(sample, sample, frame, { waits: true, held: true }, gap)
 }
 
+/** How far (m) an aircraft must be drawn off its stopped report to move there */
+const OFF_SAMPLE_MIN_M = 0.01
+
+/**
+ * Whether an ADS-B aircraft is parked at its last report: it was stopped there, and is not on its way from another place,
+ * as when it is heard again near by with a position older than the moment drawn. That way is an ease to the report
+ * (`drawFromReport`), and one that headed for the report already is there.
+ */
+export function isParkedAdsb(sample: AircraftObservation, frame: ReportFrame, prior: PriorFrameState): boolean {
+  if (!isStoppedAdsb(sample)) return false
+  const drawn = drawnInFrameBefore(frame, prior)
+  if (!drawn) return true
+  const last = prior.reconciliation
+  if (last?.targetObservedAt !== sample.observedAt) return stepMeters(drawn, sample) <= OFF_SAMPLE_MIN_M
+  return last.report?.held !== false || openGapOf(last, frame.now) === undefined
+}
+
 /**
  * The gap an aircraft that parks closes on its stopped sample from where it was `drawn`: the last frame's with the time it
  * has left, one from a height of its own (`hasOwnHeight`), or, when it was on its way to another sample, as VATSIM draws
@@ -162,7 +180,7 @@ function gapToParkedSample(
     return withHeightAboveGround(gap, takenOverPose(drawn, frame, last), target, least.heightMs)
   }
   if (last.targetObservedAt === sample.observedAt) return undefined
-  return openLaterGap(from, target, { ...terms, least: LATER_GAP_LEAST })
+  return openLaterGap(from, target, { ...terms, least: laterGapLeast(sample) })
 }
 
 /** The height a parked aircraft is drawn at: its sample's, plus what is left of the gap (`parkedReconciliation`). */

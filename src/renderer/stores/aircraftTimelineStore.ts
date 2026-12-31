@@ -34,7 +34,7 @@ import {
   settledDelay,
   updateDynamicDelayState,
 } from '@/stores/timeline/displayDelay'
-import { drawnList, isLivePlayback } from '@/stores/timeline/drawnSamples'
+import { drawnList, isLivePlayback, playedSamplesOfOneAircraft } from '@/stores/timeline/drawnSamples'
 import { isAbsentFromRecording, isBeyondDrawRange } from '@/stores/timeline/frameClock'
 import { interpolateTimeline } from '@/stores/timeline/interpolateTimeline'
 import {
@@ -57,12 +57,14 @@ import {
   logAdded,
   mergeObservationMetadata,
   recordObservationRest,
-  survivesPrune,
   type TimelineMaps,
 } from '@/stores/timeline/sampleAdmission'
 import { clearSourceClock, noteAnswers } from '@/stores/timeline/sourceClock'
 import { applyDrops, findDrops, removeTimelines } from '@/stores/timeline/sourceDropRemoval'
+import { drawnMetadata, metadataOfSamples } from '@/stores/timeline/sourceMetadata'
+import { noteTurnEnd } from '@/stores/timeline/sourceTurn'
 import type { AircraftTimelineStore, GraveyardEntry } from '@/stores/timeline/storeState'
+import { survivesPrune } from '@/stores/timeline/timelineSurvival'
 import { forgetStopDecisionsAfter } from '@/stores/timeline/vnasStillness'
 import { isInsetContext } from '@/utils/tauriApi'
 import type {
@@ -84,7 +86,7 @@ import {
   takeHeldRounds,
 } from './heldUpdates'
 import { pruneObservations } from './pruneObservations'
-import { byObservedAt, byPlayedTime, importedPlayback, stretchAt } from './recordedObservations'
+import { byObservedAt, byPlayedTime, importedPlayback, playedOnObservedTime, stretchAt } from './recordedObservations'
 import { useReplayStore } from './replayStore'
 
 // ============================================================================
@@ -205,6 +207,23 @@ function storeUpdates(batch: HeldUpdate[], admit: (batch: HeldUpdate[], maps: Ti
   useAircraftTimelineStore.setState(updatedGraveyard ? { ...updated, recentlyRemoved: updatedGraveyard } : updated)
 }
 
+/**
+ * Broadcasts an added observation to insets and remote browsers, with the type the source named, as the batch path relays
+ * its batch: receivers remember it as that source's.
+ */
+function broadcastAdded(
+  {
+    callsign,
+    observation,
+    metadata,
+  }: { callsign: string; observation: AircraftObservation; metadata: AircraftMetadata },
+  ownMetadata: AircraftMetadata,
+): void {
+  observationBroadcastCallback?.([
+    { callsign, observation, metadata: { ...ownMetadata, aircraftType: metadata.aircraftType } },
+  ])
+}
+
 export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get) => ({
   timelines: new Map(),
   recentlyRemoved: new Map(),
@@ -224,9 +243,10 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
 
     const { timelines, dynamicDelays } = get()
     const existing = timelines.get(callsign)
+    noteTurnEnd(existing, observation.receivedAt)
 
     // Merge metadata to preserve VATSIM flight plan data when vNAS provides positions
-    const mergedMetadata = mergeObservationMetadata(callsign, existing?.metadata, observation, metadata)
+    const mergedMetadata = mergeObservationMetadata(callsign, existing, observation, metadata)
 
     let observations: AircraftObservation[]
     let pruned = false
@@ -237,7 +257,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       // records it in lastListedAt)
       if (isStaleVatsimReport(existing.observations, observation)) {
         const updated = new Map(timelines)
-        updated.set(callsign, { ...existing, metadata: mergedMetadata })
+        updated.set(callsign, { ...existing, ...mergedMetadata })
         set({ timelines: updated })
         return
       }
@@ -250,7 +270,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
         // contribute a position, so its source shouldn't be propagated. Matches
         // the batch path's behavior at the equivalent skip site.
         const updated = new Map(timelines)
-        updated.set(callsign, { ...existing, metadata: mergedMetadata, lastReceivedAt: observation.receivedAt })
+        updated.set(callsign, { ...existing, ...mergedMetadata, lastReceivedAt: observation.receivedAt })
         set({ timelines: updated })
         return
       }
@@ -265,7 +285,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       observations = pruneResult.pruned
       pruned = pruneResult.removed.length > 0
       keepPruned(callsign, pruneResult.removed, {
-        metadata: mergedMetadata,
+        ...mergedMetadata,
         lastSource: observation.source,
         lastReceivedAt: observation.receivedAt,
       })
@@ -273,7 +293,8 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       // New aircraft
       observations = [observation]
     }
-    recordObservationRest(callsign, observation, mergedMetadata.aircraftType)
+    const ownMetadata = drawnMetadata(mergedMetadata, observation.source)
+    recordObservationRest(callsign, observation, ownMetadata.aircraftType)
 
     // Update dynamic delay state
     const dynamicDelay = updateDynamicDelayState(
@@ -282,7 +303,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       observation.receivedAt,
       {
         callsign,
-        aircraftType: mergedMetadata.aircraftType,
+        aircraftType: mergedMetadata.metadata.aircraftType,
       },
     )
 
@@ -292,7 +313,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     updated.set(callsign, {
       callsign,
       observations,
-      metadata: mergedMetadata,
+      ...metadataOfSamples(mergedMetadata, observations),
       lastSource: observation.source,
       lastReceivedAt: observation.receivedAt,
       lastListedAt: carriedListedAt(existing),
@@ -310,13 +331,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       set({ timelines: updated, dynamicDelays: updatedDelays })
     }
 
-    // Broadcast observation to insets and remote browsers
-    if (observationBroadcastCallback) {
-      // Relay the type the source named, as the batch path relays its batch: receivers remember it as that source's
-      observationBroadcastCallback([
-        { callsign, observation, metadata: { ...mergedMetadata, aircraftType: metadata.aircraftType } },
-      ])
-    }
+    broadcastAdded({ callsign, observation, metadata }, ownMetadata)
   },
 
   /**
@@ -661,7 +676,9 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     const timeline = drawnTimelines(get().timelines).get(callsign)
     if (!timeline) return undefined
     const { timestamp, playbackMode } = getAircraftDataSource()
-    if (playbackMode !== 'live') return stretchAt(timeline.observations, timestamp).samples
+    if (playbackMode !== 'live') {
+      return playedSamplesOfOneAircraft(stretchAt(timeline.observations, timestamp).samples, timestamp)
+    }
     return drawnList(timeline, Date.now(), get().dynamicDelays.get(callsign) ?? null).observations
   },
 
@@ -777,17 +794,14 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       //   With receivedAt = observedAt and delay = 0, displayTime = now, which is what we want.
       // - Set displayDelay = 0 (no delay for scrubbing historical data)
       // - Order by observed time (`byPlayedTime`): older builds recorded a late sample where it arrived
-      const normalizedObs = byPlayedTime(entry.observations).map((obs) => ({
-        ...obs,
-        receivedAt: obs.observedAt,
-        displayDelay: 0,
-      }))
+      const normalizedObs = playedOnObservedTime(byPlayedTime(entry.observations))
       for (const obs of normalizedObs) recordObservationRest(entry.callsign, obs, entry.metadata.aircraftType)
 
       timelines.set(entry.callsign, {
         callsign: entry.callsign,
         ...importedPlayback(normalizedObs),
         metadata: { ...entry.metadata },
+        metadataBySource: entry.metadataBySource,
         lastSource: entry.lastSource,
         lastReceivedAt: entry.lastReceivedAt,
         lastListedAt: null,

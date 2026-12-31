@@ -56,7 +56,22 @@ export const ADSB_ROLLOUT_GRACE_MS = 1000
 /** How fast a silent rollout slows (kt a second): an estimate, 1.5 m/s^2 */
 export const ADSB_ROLLOUT_SLOWING_KTS_PER_S = 3
 
-/** A report flagged airborne at taxi speed still counts as on the ground when the one before it, this much older at most, was (ms) */
+/**
+ * A stopped aircraft heard again over this long (ms) after its last report stands there until ADSB_HELD_BRACKET_MS before
+ * display time reaches the new one. A standing aircraft sends a position every 5 s
+ */
+export const ADSB_HOLD_MIN_GAP_MS = 5000
+
+/** How long a stopped aircraft heard again takes to move to its new report (ms) */
+export const ADSB_HELD_BRACKET_MS = 3000
+
+/** An aircraft heard again no further off than this (m), less what its speed covers in its move there, is not redrawn */
+export const ADSB_REDRAW_MIN_M = 50
+
+/** An aircraft that was moving is redrawn at a report further behind it than this (m): nearer, its positions' scatter shows */
+export const ADSB_REDRAW_BEHIND_M = 10
+
+/** A report flagged airborne at taxi speed still counts as on the ground when one this much older at most was (ms) */
 export const ADSB_GROUND_FLAG_LOOKBACK_MS = 10_000
 
 /** A takeoff roll gains at least this much speed (kt) on an earlier report */

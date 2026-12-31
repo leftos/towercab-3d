@@ -6,6 +6,8 @@
  * The module imports no store, so the caller says which limit applies (`KeptLimit`), or null to leave everything as it
  * is, which holds outside live playback.
  */
+import { joinedMetadata } from '@/stores/timeline/sourceMetadata'
+import { withNotedTurnEnds } from '@/stores/timeline/sourceTurn'
 import type { AircraftObservation, AircraftTimeline } from '@/types/aircraft-timeline'
 import { clearLags, moveLoggedDisplayTimes, trimLags } from './displayLagLog'
 import { byObservedAt, stretchesOf } from './recordedObservations'
@@ -18,7 +20,7 @@ export interface KeptLimit {
 }
 
 /** The latest data of an aircraft beside its samples, which a file needs of it once it is gone. */
-type LatestData = Pick<AircraftTimeline, 'metadata' | 'lastSource' | 'lastReceivedAt'>
+export type LatestData = Pick<AircraftTimeline, 'metadata' | 'metadataBySource' | 'lastSource' | 'lastReceivedAt'>
 
 /** What is kept of an aircraft. */
 export interface DroppedAircraft extends LatestData {
@@ -98,18 +100,19 @@ export function keepDropped(callsign: string, aircraft: DroppedAircraft, limit: 
  * Args:
  *   callsign: The aircraft.
  *   samples: The samples, oldest first.
- *   latest: The aircraft's latest data, in place of that kept before.
+ *   latest: The aircraft's latest data, in place of that kept before (`joinedMetadata`).
  */
 export function appendDropped(callsign: string, samples: AircraftObservation[], latest: LatestData): void {
   if (samples.length === 0) return
-  const { metadata, lastSource, lastReceivedAt } = latest
+  const { lastSource, lastReceivedAt } = latest
   const kept = dropped.get(callsign)
+  const metadata = joinedMetadata(kept, latest)
   const added = asRecorded(samples)
   if (kept) {
     for (const sample of added) kept.observations.push(sample)
-    Object.assign(kept, { metadata, lastSource, lastReceivedAt })
+    Object.assign(kept, { ...metadata, lastSource, lastReceivedAt })
   } else {
-    const aircraft = { metadata, lastSource, lastReceivedAt, observations: added }
+    const aircraft = { ...metadata, lastSource, lastReceivedAt, observations: added }
     dropped.set(callsign, { ...aircraft, sourceDroppedAt: null })
   }
   revision++
@@ -145,16 +148,22 @@ const stepsOfReports = new WeakMap<AircraftObservation, number>()
 /** A copy of a sample with its observed time, and the end of its run, moved. */
 function movedBy(obs: AircraftObservation, stepMs: number): AircraftObservation {
   const moved = { ...obs, observedAt: obs.observedAt + stepMs }
-  return obs.sourceEnd ? { ...moved, sourceEnd: { ...obs.sourceEnd, at: obs.sourceEnd.at + stepMs } } : moved
+  if (!obs.sourceEnd) return moved
+  const { at, over, removedAt } = obs.sourceEnd
+  const sourceEnd = { ...obs.sourceEnd, at: at + stepMs }
+  if (over !== undefined) sourceEnd.over = over + stepMs
+  if (removedAt !== undefined) sourceEnd.removedAt = removedAt + stepMs
+  return { ...moved, sourceEnd }
 }
 
 /**
  * The samples of a live timeline as a recording has them: a report from before a step of the host's clock is moved with
- * the samples around it (`moveRecordOnSteppedClock`), in a copy.
+ * the samples around it (`moveRecordOnSteppedClock`), in a copy, and the end of each turn of ADS-B's is marked
+ * (`withNotedTurnEnds`).
  */
 export function asRecorded(samples: AircraftObservation[]): AircraftObservation[] {
-  return samples.map((obs) => {
-    const stepMs = stepsOfReports.get(obs)
+  return withNotedTurnEnds(samples).map((obs, i) => {
+    const stepMs = stepsOfReports.get(samples[i])
     return stepMs === undefined ? obs : movedBy(obs, stepMs)
   })
 }

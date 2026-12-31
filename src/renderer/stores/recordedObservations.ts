@@ -6,6 +6,7 @@
  */
 import { VNAS_PREFERENCE_THRESHOLD_MS } from '@/constants/aircraft-timeline'
 import { STOPPED_SPEED_KTS } from '@/constants/flightPhase'
+import { firstDrawnAt, isAdsb, isAdsbMix, isOther } from '@/stores/timeline/sourceTurn'
 import type { AircraftObservation } from '@/types/aircraft-timeline'
 import { lerp, lerpAngle } from '@/utils/geoMath'
 
@@ -55,6 +56,7 @@ function asStretch(samples: AircraftObservation[]): Stretch {
   if (samples.length === 0) return { samples, startAt: Number.NEGATIVE_INFINITY, drawnFrom: Number.POSITIVE_INFINITY }
   const [first, second] = [...samples].sort((a, b) => a.receivedAt - b.receivedAt)
   const startAt = first.receivedAt
+  if (isAdsbMix(samples)) return { samples, startAt, drawnFrom: firstDrawnAt(samples) }
   if (!isLoneMovingReport(1, first.groundspeed)) return { samples, startAt, drawnFrom: startAt }
   return { samples, startAt, drawnFrom: second?.receivedAt ?? Number.POSITIVE_INFINITY }
 }
@@ -76,14 +78,18 @@ export function stretchAt(observations: AircraftObservation[], now: number): Str
   return stretches.findLast(({ startAt }) => startAt <= now) ?? stretches[0]
 }
 
+/** A copy of a sample at another time (ms): its receipt is then, and its answer as much later as it is. */
+function movedTo(obs: AircraftObservation, at: number): AircraftObservation {
+  const moved = { ...obs, observedAt: at, receivedAt: at }
+  return obs.answeredAt === undefined ? moved : { ...moved, answeredAt: obs.answeredAt + at - obs.observedAt }
+}
+
 /** A sample moved to `at` (ms), where the aircraft was by then on the straight line to a later sample. */
 function movedAlong(last: AircraftObservation, next: AircraftObservation, at: number): AircraftObservation {
   const t = (at - last.observedAt) / (next.observedAt - last.observedAt)
   const [fromHeight, toHeight] = [last.heightAboveGround, next.heightAboveGround]
   return {
-    ...last,
-    observedAt: at,
-    receivedAt: at,
+    ...movedTo(last, at),
     latitude: lerp(last.latitude, next.latitude, t),
     longitude: lerp(last.longitude, next.longitude, t),
     altitude: lerp(last.altitude, next.altitude, t),
@@ -93,27 +99,93 @@ function movedAlong(last: AircraftObservation, next: AircraftObservation, at: nu
 }
 
 /**
- * A stretch cut off at `startAt`. For its samples observed before that stand copies at `startAt`, 1 ms apart, and two
+ * The samples of one aircraft in a stretch cut off at `startAt`. For its samples observed before that stand copies at `startAt`, 1 ms apart, and two
  * where it had two or more, so that it still has more than one report: with a sample after them, where the aircraft was
  * by then (`movedAlong`). With none it has been silent since and stands, so its last two are written where they were
  * with no speed, as live drew it.
  */
-function cutAt(startAt: number, stretch: AircraftObservation[]): AircraftObservation[] {
+function cutRun(startAt: number, stretch: AircraftObservation[]): AircraftObservation[] {
   const inside = stretch.filter((obs) => obs.observedAt >= startAt)
   const before = stretch.filter((obs) => obs.observedAt < startAt).slice(-2)
   if (inside.length === 0) {
-    return before.map((obs, i) => ({ ...obs, observedAt: startAt + i, receivedAt: startAt + i, groundspeed: 0 }))
+    return before.map((obs, i) => ({ ...movedTo(obs, startAt + i), groundspeed: 0 }))
   }
   const [next] = inside
   const last = before[before.length - 1]
   return [...before.map((_, i) => movedAlong(last, next, Math.min(startAt + i, next.observedAt))), ...inside]
 }
 
+/** Copies the marks of a sample from before a file's start onto its copy there, where another source's keep their distance. */
+function marksAtStart(startAt: number, { source, observedAt, sourceEnd }: AircraftObservation) {
+  // Those of ADS-B are on the source's clock, which the file is played on
+  if (!sourceEnd || source === 'adsb') return sourceEnd
+  const marks = { ...sourceEnd }
+  if (marks.over !== undefined) marks.over += startAt - observedAt
+  if (marks.removedAt !== undefined) marks.removedAt += startAt - observedAt
+  return marks
+}
+
+/** `obs` moved to `startAt`, with when `heard` was received and the marks of that, since these tell whose turn it is. */
+function heardAtStart(startAt: number, obs: AircraftObservation, heard: AircraftObservation): AircraftObservation {
+  const { sourceEnd: _, ...moved } = movedTo(obs, startAt)
+  const sourceEnd = marksAtStart(startAt, heard)
+  return { ...moved, source: heard.source, heardAt: heard.heardAt ?? heard.receivedAt, ...(sourceEnd && { sourceEnd }) }
+}
+
+/**
+ * Of a run's samples from before `startAt`, the two its copies there are heard with: the last one live had received by then
+ * and the first it received later, or the last two. One that ends the run is always the second.
+ */
+function heardAround(startAt: number, before: AircraftObservation[]): AircraftObservation[] {
+  const hadIndex = before.findLastIndex((obs) => (obs.heardAt ?? obs.receivedAt) <= startAt)
+  const from = Math.max(0, Math.min(hadIndex, before.length - 2))
+  const around = before.slice(from, from + 2)
+  const last = before.at(-1)
+  return last?.sourceEnd && around.length > 1 ? [around[0], last] : around
+}
+
+/**
+ * A stretch cut off at `startAt` (`cutRun`). Of ADS-B and another source, seldom one aircraft, each is cut by itself, and the
+ * last sample of each other source has a copy, since the runs of those end one by one. All copies stand at the start itself,
+ * so that the first frame has both aircraft, and the last sample of the stretch stays the last: the aircraft can be gone
+ * after it.
+ */
+function cutAt(startAt: number, stretch: AircraftObservation[]): AircraftObservation[] {
+  if (!isAdsbMix(stretch)) return cutRun(startAt, stretch)
+  const beforeOf = (run: AircraftObservation[]) => run.filter(({ observedAt }) => observedAt < startAt)
+  const cutOne = (run: AircraftObservation[]) => {
+    const before = heardAround(startAt, beforeOf(run))
+    return cutRun(startAt, run).map((obs, i) => (i < before.length ? heardAtStart(startAt, obs, before[i]) : obs))
+  }
+  const others = stretch.filter(isOther)
+  const older = beforeOf(others).slice(0, -2)
+  const isLastOfSource = (obs: AircraftObservation) =>
+    beforeOf(others).findLast((one) => one.source === obs.source) === obs
+  const lastOfOthers = older.filter(isLastOfSource).map((obs) => heardAtStart(startAt, obs, obs))
+  const cutOthers = [...lastOfOthers, ...cutOne(others)]
+  const cutAdsb = cutOne(stretch.filter(isAdsb))
+  const cut = isAdsb(stretch[stretch.length - 1]) ? [...cutOthers, ...cutAdsb] : [...cutAdsb, ...cutOthers]
+  return cut.sort(byObservedAt)
+}
+
 /** A recorded list as a time from `startAt` (ms) on needs it, without the stretches that ended before; never emptied. */
 export function samplesFrom(observations: AircraftObservation[], startAt: number): AircraftObservation[] {
   return stretchesOf(observations).flatMap((stretch, i, all) => {
-    const endAt = stretch.at(-1)?.sourceEnd?.at ?? Number.POSITIVE_INFINITY
+    const end = stretch.at(-1)?.sourceEnd
+    const endAt = end?.removedAt ?? end?.at ?? Number.POSITIVE_INFINITY
     return i < all.length - 1 && endAt < startAt ? [] : cutAt(startAt, stretch)
+  })
+}
+
+/**
+ * The samples of a file as they are played: each received when it was observed, without a delay. Where ADS-B and another
+ * source both have some, they keep when they were received (`heardAt`).
+ */
+export function playedOnObservedTime(observations: AircraftObservation[]): AircraftObservation[] {
+  const isMix = isAdsbMix(observations)
+  return observations.map((obs) => {
+    const played = { ...obs, receivedAt: obs.observedAt, displayDelay: 0 }
+    return isMix ? { ...played, heardAt: obs.heardAt ?? obs.receivedAt } : played
   })
 }
 
@@ -123,13 +195,34 @@ export function stoodUntilEnd({ sourceEnd, observedAt }: AircraftObservation): b
 }
 
 /**
+ * `returnAfter` for an aircraft with ADS-B samples, each of the two that can have its callsign with its own. The last one
+ * of the two with samples from before the end stands where it was received, since it tells whose turn it is, but not after
+ * the last sample of the stretch, which the aircraft can be gone after.
+ */
+function adsbReturnAfter(goneAt: number, stretch: AircraftObservation[]): AircraftObservation[] {
+  const newest = stretch.at(-1)
+  if (!newest || goneAt === Number.NEGATIVE_INFINITY) return stretch
+  const latestAt = Math.max(goneAt + 1, newest.observedAt)
+  const isKinds = isAdsb(newest) ? [isOther, isAdsb] : [isAdsb, isOther]
+  const played = isKinds.flatMap((isKind) => {
+    const run = stretch.filter(isKind)
+    const later = run.filter((obs) => obs.observedAt > goneAt)
+    const last = run.findLast((obs) => obs.observedAt <= goneAt)
+    const at = Math.min(Math.max(goneAt + 1, last?.receivedAt ?? 0), latestAt)
+    if (!last || (later.length > 0 && later[0].observedAt <= at)) return later
+    return [heardAtStart(at, last, last), ...later]
+  })
+  return played.sort(byObservedAt)
+}
+
+/**
  * The samples of a stretch, by observed time, that a file plays after the end of the one before, at `goneAt`: those
  * observed after it. With none, the last sample stands just after the end, so that the aircraft is there again.
  */
 function returnAfter(goneAt: number, stretch: AircraftObservation[]): AircraftObservation[] {
   const later = stretch.filter((obs) => obs.observedAt > goneAt)
   if (later.length > 0 || stretch.length === 0) return later
-  return [{ ...stretch[stretch.length - 1], observedAt: goneAt + 1, receivedAt: goneAt + 1 }]
+  return [movedTo(stretch[stretch.length - 1], goneAt + 1)]
 }
 
 /**
@@ -139,9 +232,10 @@ function returnAfter(goneAt: number, stretch: AircraftObservation[]): AircraftOb
  */
 export function byPlayedTime(observations: AircraftObservation[]): AircraftObservation[] {
   const played: AircraftObservation[] = []
+  const returned = observations.some(isAdsb) ? adsbReturnAfter : returnAfter
   let goneAt = Number.NEGATIVE_INFINITY
   for (const stretch of stretchesOf(observations)) {
-    const samples = returnAfter(goneAt, [...stretch].sort(byObservedAt))
+    const samples = returned(goneAt, [...stretch].sort(byObservedAt))
     for (const obs of samples) played.push(obs)
     goneAt = Math.max(goneAt, samples.at(-1)?.sourceEnd?.at ?? Number.NEGATIVE_INFINITY)
   }
@@ -189,13 +283,26 @@ function withoutReportsInsideRuns(observations: AircraftObservation[]): Aircraft
       if (obs.observedAt - runNewestAt > VNAS_PREFERENCE_THRESHOLD_MS) recorded.push(...reports)
       reports = []
       recorded.push(obs)
-      runNewestAt = obs.observedAt
+      runNewestAt = Math.min(obs.observedAt, obs.heardAt ?? obs.observedAt)
     } else {
       reports.push(obs)
     }
     if (obs.sourceEnd) runNewestAt = Number.NEGATIVE_INFINITY
   }
   return [...recorded, ...reports]
+}
+
+/**
+ * The samples without those a filter leaves out of the ones that are not ADS-B's. ADS-B's all stay: they are never drawn
+ * together with vNAS's, and the newest tells how long their aircraft is there.
+ */
+function withoutAmongOthers(
+  observations: AircraftObservation[],
+  filter: (others: AircraftObservation[]) => AircraftObservation[],
+): AircraftObservation[] {
+  if (!observations.some(isAdsb)) return filter(observations)
+  const left = new Set(filter(observations.filter(isOther)))
+  return observations.filter((obs) => isAdsb(obs) || left.has(obs))
 }
 
 /**
@@ -208,7 +315,9 @@ function withoutReportsInsideRuns(observations: AircraftObservation[]): Aircraft
  */
 export function recordedObservations(kept: AircraftObservation[], live: AircraftObservation[]): AircraftObservation[] {
   return stretchesOf([...kept, ...live]).flatMap((stretch) =>
-    withoutReportsInsideRuns(withoutLateReports([...stretch].sort(byObservedAt))),
+    withoutAmongOthers([...stretch].sort(byObservedAt), (reports) =>
+      withoutReportsInsideRuns(withoutLateReports(reports)),
+    ),
   )
 }
 
@@ -229,22 +338,43 @@ export function importedPlayback(observations: AircraftObservation[]): {
 } {
   const hasVnas = observations.some((obs) => obs.source === 'vnas')
   const hasOther = observations.some((obs) => obs.source !== 'vnas')
-  if (hasVnas && hasOther) return { observations: withoutReportsInsideRuns(observations), drawnWhole: true }
+  if (hasVnas && hasOther)
+    return { observations: withoutAmongOthers(observations, withoutReportsInsideRuns), drawnWhole: true }
   return { observations, drawnWhole: observations.some((obs) => obs.sourceEnd) || undefined }
+}
+
+/** How a run ended. */
+export interface RunEnd {
+  /** Whether the aircraft stood then */
+  stood: boolean
+  /** Whether the aircraft was removed with it */
+  gone: boolean
+  /** Whether the aircraft was removed, also when this run is not the one it is gone after */
+  isRemoval: boolean
+  /** Whether ADS-B and another source both have samples in the stretch */
+  isMix: boolean
+  /** The VATSIM report that the drop which ended the run left the aircraft with, if any */
+  seed?: { receivedAt: number; isNew: boolean }
 }
 
 /**
  * The samples with the last one marked as the end of its run (`sourceEnd`), a copy: an aircraft that stood then was
- * there until `now`, on the clock of its samples, and any other until its last sample.
+ * there until `now`, on the clock of its samples, and any other until its last sample. In a mix of ADS-B and another
+ * source (`isMix`) the mark also says that the run counted until `now`, unless its turn was over before.
  */
 export function withRunEnd(
   run: AircraftObservation[],
-  end: { stood: boolean; gone: boolean },
+  { stood, gone, isMix, isRemoval, seed }: RunEnd,
   now: number,
 ): AircraftObservation[] {
   return run.map((obs, i) => {
     if (i !== run.length - 1) return obs
-    const at = end.stood ? obs.observedAt + (now - obs.receivedAt) : obs.observedAt
-    return { ...obs, sourceEnd: { at, gone: end.gone } }
+    const endedAt = obs.observedAt + (now - obs.receivedAt)
+    const at = stood ? endedAt : obs.observedAt
+    if (!isMix) return { ...obs, sourceEnd: { at, gone } }
+    // The run can have been over before: dropped, or ADS-B's after its silence
+    const before = obs.sourceEnd && { ...obs.sourceEnd, over: obs.sourceEnd.over ?? obs.sourceEnd.at }
+    if (isRemoval) return { ...obs, sourceEnd: { at, ...before, gone, removedAt: endedAt } }
+    return { ...obs, sourceEnd: { at, over: endedAt, ...before, gone, ...(seed && { seed }) } }
   })
 }

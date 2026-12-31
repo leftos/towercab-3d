@@ -34,6 +34,8 @@ const resultOf = (sample: Sample): TimelineInterpolationResult => ({
   bracketStartStopped: false,
   displayAnchorOffsetMs: 0,
   heldAtDrop: false,
+  isRedrawn: false,
+  isFromAdsb: false,
   pitch: null,
   roll: null,
   verticalRate: null,

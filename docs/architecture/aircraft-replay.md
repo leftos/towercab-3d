@@ -9,15 +9,15 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Task | Files, in order | Deep doc |
 |---|---|---|
 | Change what buffer replay or return to live does to a drawn aircraft, or a source drop during replay | `stores/replayStore.ts` (`goLive`, `seekTo`, `stepForward`) → `stores/heldUpdates.ts` → `stores/aircraftTimelineStore.ts` (`keptForLater`, `dropSourceObservations`, `applySourceDrops`, `releaseHeldUpdates`, `clearInterpolationState`) → `stores/timeline/bracketGaps.ts` (`bracketPriorFrame`) → `stores/timeline/sourceDropRemoval.ts` (`applyDrops`) → `stores/timeline/displayDelay.ts` (`delayAfterFrame`, `resumesLive`) → `stores/timeline/drawState.ts` (`followsLiveFrame`) → `hooks/interpolation/playbackMode.ts` (`handlePlaybackModeChange`) → `services/SettingsSharedWorkerService.ts` (`broadcastSourceDrops`) → `workers/shared-data.worker.ts` → `hooks/useSharedWorkerConsumer.ts` → `tests/vnasSessionEnd.test.ts`, `tests/sourceDrops.test.ts` at the repo root → `tests/motion/reportEase.test.ts` | "Live updates and drops during a replay" below |
-| Change what an instant replay or a saved replay shows (which aircraft are there, when and where each is drawn, what a file holds) | `stores/displayLagLog.ts` → `stores/displayOffsets.ts` → `stores/recordedObservations.ts` → `stores/droppedSamples.ts` → `stores/observationSearch.ts` → `stores/timeline/recordedTimelines.ts` (`keepDroppedRun`, `keepRemoved`, `drawnTimelines`) → `stores/timeline/drawnSamples.ts` (`drawnList`) → `stores/aircraftTimelineStore.ts` (`getRecordedTimelines`) → `stores/timeline/frameClock.ts` (`frameTiming`, `isAbsentFromRecording`) → `stores/replayStore.ts` (`exportReplay`) → `services/DiagnosticService.ts` → `types/aircraft-timeline.ts` → `tests/replayLag.test.ts`, `tests/replayPresence.test.ts`, `tests/replayBuffer.test.ts`, `tests/vnasSessionEnd.test.ts`, `tests/dropPlayback.test.ts` at the repo root | "Saved files and instant replays" below |
+| Change what an instant replay or a saved replay shows (which aircraft are there, when and where each is drawn, what a file holds) | `stores/displayLagLog.ts` → `stores/displayOffsets.ts` → `stores/recordedObservations.ts` → `stores/droppedSamples.ts` → `stores/observationSearch.ts` → `stores/timeline/recordedTimelines.ts` (`keepDroppedRun`, `keepRemoved`, `drawnTimelines`) → `stores/timeline/drawnSamples.ts` (`drawnList`) → `stores/timeline/sourceTurn.ts` (`playedTurnsOf`) → `stores/timeline/sourceMetadata.ts` (`joinedMetadata`) → `stores/aircraftTimelineStore.ts` (`getRecordedTimelines`) → `stores/timeline/frameClock.ts` (`frameTiming`, `isAbsentFromRecording`) → `stores/replayStore.ts` (`exportReplay`) → `services/DiagnosticService.ts` → `types/aircraft-timeline.ts` → `tests/replayLag.test.ts`, `tests/replayPresence.test.ts`, `tests/replayBuffer.test.ts`, `tests/vnasSessionEnd.test.ts`, `tests/dropPlayback.test.ts` at the repo root → `tests/motion/adsbSources.test.ts` → `tests/motion/adsbRecordings.test.ts` | "Saved files and instant replays" below |
 | Change how long recorded traffic is kept (live limits, replay buffer, held updates) | `constants/aircraft-timeline.ts` → `constants/replay.ts` (`KEPT_SAMPLES_MARGIN_MS`) → `stores/pruneObservations.ts` → `stores/droppedSamples.ts` → `stores/timeline/recordedTimelines.ts` (`keptLimit`, `keepPruned`) → `stores/aircraftTimelineStore.ts` (`pruneStaleAircraft`) → `stores/heldUpdates.ts` → `stores/olderUpdates.ts` → `stores/replayStore.ts` (`addSnapshot`) → `tests/replayBuffer.test.ts`, `tests/replayRelease.test.ts` at the repo root | "How long traffic is kept" below |
 
 ## How long traffic is kept
 
 **Pruning.** `pruneStaleAircraft` removes an aircraft 30 s (`AIRCRAFT_TIMEOUT`) after its last stored data. An aircraft VATSIM still lists is kept longer: a VATSIM report observed no later than the newest stored sample is not stored (`isStaleVatsimReport`), but sets `lastListedAt`. While that is under 30 s old, a stopped aircraft (`isNewestStopped`) stays, and any other stays up to `LISTED_AIRCRAFT_TIMEOUT_MS` (60 s), long enough for VATSIM's next newer report (`survivesPrune`).
-A timeline whose newest sample is an ADS-B one is kept by its silence alone ("Silent ADS-B aircraft" in [aircraft-timeline.md](aircraft-timeline.md)).
+ADS-B samples keep a timeline through their own silence ("Silent ADS-B aircraft" in [aircraft-timeline.md](aircraft-timeline.md)), and other sources' samples beside them by the rules above.
 
-Within a timeline, adding a sample drops those observed more than 5 minutes (`MAX_OBSERVATION_AGE_MS`) before it was received; where that leaves fewer than two, the two received last stay (`pruneObservations` in `stores/pruneObservations.ts`). What is pruned goes to the kept samples ("What a saved file or a buffer replay holds of a dropped aircraft", below), except in an inset.
+Within a timeline, adding a sample drops those observed more than 5 minutes (`MAX_OBSERVATION_AGE_MS`) before it was received; where that leaves fewer than two, the two received last stay (`pruneObservations` in `stores/pruneObservations.ts`). An ADS-B sample also stays while it may still be drawn from (`isDrawnFrom`). What is pruned goes to the kept samples ("What a saved file or a buffer replay holds of a dropped aircraft", below), except in an inset.
 
 ## Live updates and drops during a replay
 
@@ -39,7 +39,7 @@ Each drop counts from its own time, so a drop hold still ends 30 s after the dro
 
 It is kept for the replay buffer's duration plus `KEPT_SAMPLES_MARGIN_MS` (`keptLimit`), untrimmed outside live playback; `clear` empties it. An inset, which opens no replay, keeps no pruned samples, and limits what source drops stripped to `MAX_OBSERVATION_AGE_MS`.
 
-`getRecordedTimelines` merges it with the live timelines into one recorded list per aircraft, in stretches, one per presence (`stretchesOf` in `stores/recordedObservations.ts`). It leaves out other sources' late reports and those inside a vNAS run. With an imported file open it gives the file's timelines. A buffer replay draws from it (`drawnTimelines`). No live frame reads it.
+`getRecordedTimelines` merges it with the live timelines into one recorded list per aircraft, in stretches, one per presence (`stretchesOf` in `stores/recordedObservations.ts`). It leaves out other sources' late reports and those inside a vNAS run, never an ADS-B sample. With an imported file open it gives the file's timelines. A buffer replay draws from it (`drawnTimelines`). No live frame reads it.
 
 The merged map is kept until the timelines map or `droppedRevision()` changes; a prune, `goLive` from a replay (`releaseHeldUpdates`) and `clear` let it go. It holds copies of the samples, since stop decisions are cached per sample.
 
@@ -53,7 +53,19 @@ The last sample of an ended run carries `sourceEnd { at, gone }`: `at` is when t
 
 Import marks a timeline with a `sourceEnd`, or with vNAS and another source, `drawnWhole` (in memory only; `importedPlayback`), as is every recorded one a buffer replay draws. It is drawn from all its samples, without the 30 s preference for vNAS, so it follows its vNAS track to the drop and then goes to the first VATSIM report.
 
-A gone aircraft is not drawn past `at` (`isAbsentFromRecording`). One that came back reappears at its next sample: the bracket up to it holds the earlier one. A file without the mark plays as any other recording, and the file version is the same with or without it.
+A gone aircraft is not drawn past `at` (`isAbsentFromRecording`); with ADS-B and another source, not past the removal, or past `at` of the run it is drawn from when that was the last turn (`isPastLastTurn`). One that came back reappears at its next sample: the bracket up to it holds the earlier one. A file without the mark plays as any other recording, and the file version is the same with or without it.
+
+**ADS-B and another source in a recording.** They are never drawn together here either: what live had received by then, and the marks, say whose turn it is (`playedSamplesOfOneAircraft`; `isOthersTurnPlayed` in `stores/timeline/sourceTurn.ts`). `tests/motion/adsbRecordings.test.ts` compares live, the buffer replay, a saved file and cut files frame by frame. A cut file cuts each of the two by itself.
+
+What a recording carries for this is optional, so a file without it opens as before:
+
+- `sourceEnd.over`: when a run stopped counting, at a source drop, or for ADS-B once its silence had ended and the other source was drawn again.
+- `sourceEnd.removedAt`: when the aircraft was removed, on the last sample of each of the two.
+- `sourceEnd.seed`: the VATSIM report a drop left the aircraft with: when it was received, and whether it was new to the timeline.
+- `heardAt`: when live received a sample, on the first copies of a cut file; an opened file sets it on every sample of such a list.
+- `metadataBySource`: ADS-B's type, squawk and flight plan apart from the others', in replay files and diagnostic packages.
+
+Outside live, a frame of such a list, or of an ADS-B bracket, starts from the bracket, and one live redrew is held until its later sample was received, then drawn on the straight line (`wasRedrawn`).
 
 ## Contracts
 

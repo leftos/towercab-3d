@@ -17,6 +17,8 @@ import { clearTimelineRates, forgetTimelineRates } from '@/hooks/interpolation/t
 import { clearTypeRests, forgetTypeRest } from '@/hooks/interpolation/typeRest'
 import type { getAircraftDataSource } from '@/hooks/useAircraftDataSource'
 import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
+import type { TimelineInterpolationResult } from '@/types/aircraft-timeline'
+import { forgetPhases } from '@/utils/aircraft/flightPhaseDetector'
 import { clearRaisedRest, clearRaisedRests } from '@/utils/aircraft/restingHeight'
 
 /** Track playback mode to detect mode changes */
@@ -25,23 +27,44 @@ const sharedLastPlaybackModeRef = { current: 'live' as string }
 /** The live timelines as the last frame found them, when it was a buffer replay's; null after any other frame */
 const sharedReplayTimelinesRef: { current: { has(callsign: string): boolean } | null } = { current: null }
 
+/** The callsigns the last frame drew from ADS-B samples */
+const callsignsFromAdsb = new Set<string>()
+
+/** Forget how an aircraft was drawn up to now: its rates, attitude, contact, and what its drawn height is easing from. */
+function forgetDrawing(callsign: string): void {
+  sharedTerrainStateRef.current.delete(callsign)
+  forgetNosewheel(callsign)
+  forgetTimelineRates(callsign)
+  sharedContactStateRef.current.delete(callsign)
+  forgetLaneB(callsign)
+  forgetTypeRest(callsign)
+  sharedRestOffsetStateRef.current.delete(callsign)
+  forgetContactHold(callsign)
+  forgetHoverState(callsign)
+  clearRaisedRest(callsign)
+}
+
 /** Remove the aircraft no longer in the data, with all their per-aircraft state. */
 export function removeStaleEntries(activeCallsigns: { has(callsign: string): boolean }): void {
   for (const callsign of sharedInterpolatedStates.keys()) {
     if (!activeCallsigns.has(callsign)) {
       sharedInterpolatedStates.delete(callsign)
-      sharedTerrainStateRef.current.delete(callsign)
-      forgetNosewheel(callsign)
-      forgetTimelineRates(callsign)
-      sharedContactStateRef.current.delete(callsign)
-      forgetLaneB(callsign)
-      forgetTypeRest(callsign)
-      sharedRestOffsetStateRef.current.delete(callsign)
-      forgetContactHold(callsign)
-      forgetHoverState(callsign)
-      clearRaisedRest(callsign)
+      callsignsFromAdsb.delete(callsign)
+      forgetDrawing(callsign)
     }
   }
+}
+
+/**
+ * Before an aircraft's frame is worked out: forget how it was drawn up to now when it is redrawn at another place, or when
+ * its callsign goes over to or from ADS-B, where it is seldom the same aircraft: then its flight phase as well.
+ */
+export function restartWhenRedrawn({ callsign, isRedrawn, isFromAdsb }: TimelineInterpolationResult): void {
+  const isTakenOver = sharedInterpolatedStates.has(callsign) && callsignsFromAdsb.has(callsign) !== isFromAdsb
+  if (isRedrawn || isTakenOver) forgetDrawing(callsign)
+  if (isTakenOver) forgetPhases(callsign)
+  if (isFromAdsb) callsignsFromAdsb.add(callsign)
+  else callsignsFromAdsb.delete(callsign)
 }
 
 /**

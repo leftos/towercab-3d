@@ -241,6 +241,16 @@ describe('on the ground', () => {
     expectAt(stateAt(fly([plane], { toS: 30 }), 30), eastM, speedKts)
   })
 
+  it.each([
+    { groundS: 10, eastM: 42.44, speedKts: 0 },
+    { groundS: 10.1, eastM: 192.92, speedKts: 15 },
+  ])('a taxi flagged airborne twice was on the ground $groundS s before', ({ groundS, eastM, speedKts }) => {
+    const plane = heard([15, 15, 15], (t) => (t === -4 ? {} : { alt_baro: 0 }))
+    plane.reports[0].t = -groundS
+    plane.reports[0].eastM = -groundS * 15 * MPS_PER_KT
+    expectAt(stateAt(fly([plane], { toS: 30 }), 30), eastM, speedKts)
+  })
+
   it('a silent takeoff roll under 30 kt is not braked', () => {
     const frames = fly([heard([5, 15, 25], undefined, 3)], { toS: 30 })
     expectAt(stateAt(frames, 30), 321.53, 25)
@@ -388,7 +398,7 @@ describe('how long it stays', () => {
     fly([plane()], { toS: 60 })
     store.dropSourceObservations('adsb', ['SILENT1'])
     const recorded = store.getRecordedTimelines().get('SILENT1')?.observations.filter(({ source }) => source === 'adsb')
-    expect(recorded?.at(-1)?.sourceEnd).toEqual({ at: T0 + endS * 1000, gone: false })
+    expect(recorded?.at(-1)?.sourceEnd).toEqual({ at: T0 + endS * 1000, gone: false, over: T0 + 60_000 })
   })
 
   it('a stall takes the moving aircraft and leaves the stopped', () => {

@@ -3,6 +3,8 @@
  */
 
 import { GROUNDSPEED_THRESHOLD_KNOTS, SAMPLES_END_MAX_SPEED_KTS } from '@/constants'
+import { ADSB_HOLD_MIN_GAP_MS, ADSB_MOVING_KTS } from '@/constants/adsb'
+import { indexOfObservation } from '@/stores/observationSearch'
 import { opensInRelease } from '@/stores/timeline/bracketGaps'
 import type { DrawnBracket } from '@/stores/timeline/drawnHeight'
 import {
@@ -23,6 +25,7 @@ import {
   lerpHeading,
 } from '@/stores/timeline/motionMath'
 import { type ForwardMotion, motionPastSample, ratesPastSample } from '@/stores/timeline/motionPastSamples'
+import { drawnMetadata } from '@/stores/timeline/sourceMetadata'
 import type { AircraftObservation, DynamicDelayState } from '@/types/aircraft-timeline'
 import {
   type DrawnPosition,
@@ -36,10 +39,31 @@ import {
 import { restingHeightFor } from '@/utils/aircraft/restingHeight'
 
 /**
+ * Whether a report is the first of a moving ADS-B aircraft after a silence. Its heading is that of its track then; the way
+ * from the last place it was heard at says nothing of it.
+ */
+function isAdsbReturn(observations: AircraftObservation[], report: AircraftObservation): boolean {
+  if (report.source !== 'adsb' || report.groundspeed < ADSB_MOVING_KTS) return false
+  const previous = observations[indexOfObservation(observations, report) - 1]
+  return previous !== undefined && report.observedAt - previous.observedAt > ADSB_HOLD_MIN_GAP_MS
+}
+
+/** The heading of the newest two observations with enough position change between them, or null without such a pair. */
+function newestHeadingFromDelta(observations: AircraftObservation[]): number | null {
+  for (let i = observations.length - 1; i > 0; i--) {
+    const newer = observations[i]
+    const older = observations[i - 1]
+    const heading = calculateHeadingFromDelta(older.latitude, older.longitude, newer.latitude, newer.longitude)
+    if (heading !== null) return heading
+  }
+  return null
+}
+
+/**
  * Derive a reliable heading from observations.
  *
  * Priority:
- * 1. If current observation has reliable heading, use it
+ * 1. If current observation has reliable heading, use it, or is the first after a silence (`isAdsbReturn`)
  * 2. Calculate from position delta between observations
  * 3. Fall back to lastKnownHeading
  * 4. Fall back to observation's heading (even if unreliable)
@@ -57,26 +81,14 @@ export function deriveHeading(
   }
 
   // If the observation's heading is reliable, use it
-  if (isHeadingReliable(primaryObs)) {
+  if (isHeadingReliable(primaryObs) || isAdsbReturn(observations, primaryObs)) {
     return { heading: primaryObs.heading, isReliable: true }
   }
 
   // Try to calculate heading from position delta
-  // Look for two observations with enough position change
-  for (let i = observations.length - 1; i > 0; i--) {
-    const newer = observations[i]
-    const older = observations[i - 1]
-
-    const calculatedHeading = calculateHeadingFromDelta(
-      older.latitude,
-      older.longitude,
-      newer.latitude,
-      newer.longitude,
-    )
-
-    if (calculatedHeading !== null) {
-      return { heading: calculatedHeading, isReliable: true }
-    }
+  const calculatedHeading = newestHeadingFromDelta(observations)
+  if (calculatedHeading !== null) {
+    return { heading: calculatedHeading, isReliable: true }
   }
 
   // Fall back to last known heading if we have one
@@ -153,25 +165,34 @@ interface MovedReportDrawing extends ReportDrawing {
   motion: ForwardMotion
 }
 
+/** What of a frame tells where a report puts the aircraft. */
+type PlacedFrame = Pick<ReportFrame, 'timeline' | 'observations' | 'liveState' | 'displayTime'>
+
 /**
  * Whether a live aircraft slower than a taxi's top speed stands at its report until the next one: the report is the only
  * one drawn, or display time has not reached it yet. vNAS samples have their own rule (`taxiSpeedAtSamplesEnd`).
  */
-function waitsAtReport(report: AircraftObservation, frame: ReportFrame): boolean {
+function waitsAtReport(report: AircraftObservation, frame: PlacedFrame): boolean {
   if (frame.liveState === null || report.source === 'vnas') return false
   if (report.groundspeed >= SAMPLES_END_MAX_SPEED_KTS) return false
   return frame.observations.length === 1 || frame.displayTime < report.observedAt
 }
 
 /** How a frame moves an aircraft from its report: not at all while it waits there, else `motionPastSample`. */
-function motionFromReport(report: AircraftObservation, frame: ReportFrame): ForwardMotion {
+function motionFromReport(report: AircraftObservation, frame: PlacedFrame): ForwardMotion {
   if (waitsAtReport(report, frame)) {
     return { speedKts: 0, travelMs: 0, drawnSpeedKts: report.groundspeed, stands: false, waits: true }
   }
-  const { callsign, metadata } = frame.timeline
-  const rest = restingHeightFor(callsign, metadata.aircraftType)
+  const { aircraftType } = drawnMetadata(frame.timeline, report.source)
+  const rest = restingHeightFor(frame.timeline.callsign, aircraftType)
   const elapsedMs = frame.displayTime - report.observedAt
-  return motionPastSample(frame.observations, report, rest, metadata.aircraftType, elapsedMs)
+  return motionPastSample(frame.observations, report, rest, aircraftType, elapsedMs)
+}
+
+/** Where a report alone puts an aircraft at a frame's display time. */
+export function placeFromReport(report: AircraftObservation, frame: PlacedFrame): DrawnPosition {
+  const { speedKts, travelMs } = motionFromReport(report, frame)
+  return extrapolatePosition(report, speedKts, travelMs)
 }
 
 /**

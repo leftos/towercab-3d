@@ -36,6 +36,7 @@ import { calculateBearing, haversineDistanceFt, haversineDistanceNm, headingDiff
 import {
   cleanupStabilizationStates,
   clearStabilizationStates,
+  forgetStabilization,
   isRollPhase,
   phaseClock,
   reportedMotion,
@@ -206,6 +207,12 @@ export function cleanupPhaseHistory(activeCallsigns: Set<string>): void {
       phaseHistory.delete(callsign)
     }
   }
+}
+
+/** Forget one aircraft's phases, as when its callsign goes over to another aircraft. */
+export function forgetPhases(callsign: string): void {
+  phaseHistory.delete(callsign)
+  forgetStabilization(callsign)
 }
 
 /** The airport the kept phases were detected at, null when none is */

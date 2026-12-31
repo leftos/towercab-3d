@@ -74,7 +74,7 @@ Fixed delay in calculateTargetDelay (ST/displayDelay.ts:68) and applyDelayTransi
 
 **When it applies.** All of:
 - the source is adsb and the reported speed is under 30 kt (SAMPLES_END_MAX_SPEED_KTS);
-- the last sample is flagged ground, or its type does not hover and the ADS-B sample before it, at most 10 s older, was (the KDEN 757);
+- the last sample is flagged ground, or its type does not hover and any ADS-B sample at most 10 s older was (the KDEN 757);
 - it is not on a takeoff roll: it has not gained 4 kt or more, at 1.33 kt/s or more, on the newest ADS-B sample 2 to 6 s older. That is the vNAS rate (4 kt in 3 s). With no such sample it is taken as taxiing.
 
 Use the reported speed, not measured steps: it was 0.5 kt off the steps in the median (*measured*), while steps 2 to 5 s apart are old. Under 2 kt it stands at its report, as travelPastSamplesEnd already does.
@@ -114,11 +114,15 @@ All go at 30 s. Until then:
 
 Do not put it in isNewestStopped (ST/vnasStillness.ts:113): that also drives the vNAS delay rules, and survivesPrune's rule for listed aircraft.
 
-**A return.** Let left = the time until display time reaches the new sample, about 4 s. Test it only on the first bracket after a silence, when the last frame drew the aircraft from one sample alone or parked:
+**A return.** Judged on the first bracket after a silence, when the last frame drew the aircraft from one sample alone or parked, or on a frame too long after the last one to follow it. A move already under way goes on through a short frame gap, and a redrawn aircraft is not judged again.
 
-- **Near:** it moves there.
-- **Far:** redrawn, when the distance from the drawn place, less what the new report's speed covers in left, is over the larger of 50 m and that same covered distance. In short: over 50 m off, and it would need more than twice its speed.
-- Redrawn means put on the straight line between the two samples at display time, with that line's heading and height, as after a seek. It then goes on at the true average speed.
+Let left = the time until display time reaches the new sample, about 4 s. The move takes left, or for a held bracket (below) the shorter of left and 3 s. Covered = what the new report's speed covers in that time, counting only the part of the gap that lies ahead along its track.
+
+- **Far:** redrawn, when the distance from the drawn place, less covered, is over the larger of 50 m and covered.
+- **Far, behind:** for one that was moving, a report more than 10 m behind the drawn place along the track. One that stood has the 50 m in every direction.
+- **Far, height:** in a held bracket, a climb or descent faster than 4,000 ft/min over the move (200 ft in 3 s). Other brackets ease the height as before.
+- **Near:** otherwise it moves there.
+- Redrawn means put on the straight line between the two samples at display time, which gives its place and height only: it takes the new report's heading at once, and no rate, bank or height ease carries over.
 
 | A stopped aircraft comes back | Drawn |
 |---|---|
@@ -129,7 +133,7 @@ Do not put it in isNewestStopped (ST/vnasStillness.ts:113): that also drives the
 | Airborne, near (a helicopter lifting) | Moves over the 3 s, height with it |
 
 **A trap here.** After a 120 s silence display time is already 97% through the bracket, so the heading would jump 97% of the way in one frame. Position is safe, heading is not: startedLaterGap opens no ease unless the bracket "ramps" (ST/bracketGaps.ts:165-174).
-So holdsUntilLastCadence (ST/vnasStillness.ts:333) gets an ADS-B arm: the earlier sample is stopped, both are adsb, and they are over 5 s apart. Its length is 3 s for ADS-B and 1 s for vNAS, in the four places that now read VNAS_CADENCE_MS for a held bracket: bracketFraction, rampStartDisplayTime, rateSpanMs and LATER_GAP_LEAST.
+So holdsUntilLastCadence has an ADS-B arm: the earlier sample is stopped, both are adsb, and they are over 5 s apart. Its length, from heldBracketMs, is 3 s for ADS-B and 1 s for vNAS. Where such a bracket would turn an ADS-B aircraft faster than the turn limit, the heading alone gets an ease.
 
 **Flag and speed faults.**
 - *Flag flickers while taxiing:* the 10 s look-back in rule 2 covers the slow-down. While reports come, the ground blend covers the height (within 25 ft).
@@ -156,13 +160,16 @@ So holdsUntilLastCadence (ST/vnasStillness.ts:333) gets an ADS-B arm: the earlie
 
 **It is seldom the same aircraft.** UAL123 on adsb.fi is a real flight; on VATSIM it is a pilot at home, perhaps on another continent. A bracket between the two would streak across the map. Only RealTraffic shows the same real aircraft.
 
-**Rule.** A drawn list never holds adsb and another source. With both stored: the other source alone while it has a sample received in the last 30 s, else adsb alone. The change is a redraw, never a glide.
+**Rule.** A drawn list never holds adsb and another source. With both stored: the other source alone while it has a sample received in the last 30 s, else adsb alone, unless adsb's silence has ended first. The change is a redraw, never a glide.
 
-- The fixed delay breaks nothing then: each list has its own clock. From adsb to VATSIM the delay rises from 5 to 17 s at half speed, as from RealTraffic today.
-- **A drop of adsb never makes a drop hold** (dropHoldPoint, ST/sourceDropRemoval.ts:86). Else a real aircraft would be held 30 s, then glide for 15 s to its namesake, because a release has no redraw limit.
+- The fixed delay breaks nothing then: each list has its own clock. The change is a seek for position, heading and flight phase, but not for the delay: from adsb to VATSIM it still rises from 5 s toward VATSIM's at its rate limit of 500 ms a second, so display time runs at half speed, as from RealTraffic.
+- **A drop of adsb never makes a drop hold** (dropHoldPoint, ST/sourceDropRemoval.ts:86). Else a real aircraft would be held 30 s, then glide for 15 s to its namesake, because a release has no redraw limit. No drop holds an aircraft last drawn from adsb.
+- A drop of adsb removes adsb samples alone where another source has some left, seeds from VATSIM only where none remain, and keeps an earlier vNAS drop's hold on an aircraft not drawn from adsb.
+- Each source is pruned by its own silence, the draw range reads the drawn source, and a VATSIM report is stale only against samples that are not adsb.
+- Outside live the same rule goes by what live had received.
 - Switching source in the settings clears all timelines (clearTraffic, trafficSource.ts:60), so there is no takeover there. Stage 3 must add adsb's stop to it.
 
-**Where.** filterObservationsForSource and filterPlayedList (ST/drawnSamples.ts:26, 60). A list without an adsb sample returns before the new test.
+**Where.** samplesOfOneAircraft and playedSamplesOfOneAircraft (ST/drawnSamples.ts). A list without an adsb sample returns before the new test.
 
 ## Adapter changes (SR/services/adsbFeed.ts, constants/adsb.ts)
 
@@ -224,6 +231,12 @@ So holdsUntilLastCadence (ST/vnasStillness.ts:333) gets an ADS-B arm: the earlie
 | R7 | a taxi back after 20 s is redrawn | 15 kt, 154 m on | From 42 m to 123 m in one frame, then 15 kt |
 | R8 | an approach back after 20 s on its line | 140 kt, straight | No step |
 | R9 | a stopped aircraft back at 299 s keeps its timeline and its name | Stopped | As R2; one aircraft, never two |
+| R10 | a stopped aircraft back on its takeoff roll is redrawn | 62 kt, 256 m on after 16 s | Redrawn: the move takes 3 s, not the 4 s left |
+| R11 | a helicopter back high is redrawn in the air | 300 ft up, 150 m away | Redrawn; 100 ft up and 30 m away moves there, height with it |
+| R12 | a moving aircraft is never moved backwards | 15 kt, stopped 5 m on, drawn 42 m on | Redrawn at its place; 9 m behind moves, 11 m is redrawn |
+| R13 | back turned by 30 degrees turns with the way there | Stopped | Turns over the 3 s |
+| R14 | back 200 m away while no frame was drawn | Frames from 4.9 to 121.9 s missing | Redrawn on the first frame back |
+| R15 | a short frame gap in the middle of its move | 0.5 s gap | The move goes on, not judged again |
 
 ### Height, sources, recording
 
@@ -236,6 +249,9 @@ So holdsUntilLastCadence (ST/vnasStillness.ts:333) gets an ADS-B arm: the earlie
 | X1 | vNAS wins over adsb under one callsign, with no streak | vNAS 5,000 km away | At vNAS from its first sample |
 | X2 | adsb returns 30 s after the other source's last sample | vNAS ends | Redrawn at adsb |
 | X3 | dropping adsb makes no drop hold | VATSIM lists the callsign | At VATSIM in the next frame |
+| X4 | VATSIM is drawn throughout while it lists the callsign | adsb reports or goes silent | No jump; VATSIM reports are stored |
+| X5 | a stopped adsb aircraft keeps its 5 minutes when another source ends | vNAS ends | In place until 300 s of adsb silence |
+| X6 | dropping adsb leaves the drawn source | vNAS has samples, VATSIM lists it | vNAS samples only, no seed |
 | P1 | a replay stands a stopped adsb aircraft to its end | Removed after 300 s | In place until then, absent after |
 | P2 | adsb is labelled as a source that reports often | isReportedOften | true |
 
@@ -259,7 +275,7 @@ The motion harness takes three sources (tests/motion/harness.ts:247), so it need
 - **A hovering helicopter drawn on the ground** under 5 kt is a fault of every source without a height above ground. It has its own issue and is no part of this stage.
 - **A helicopter parked without a ground flag** goes at 30 s.
 - **An outage** empties the moving traffic and leaves the parked aircraft. Stage 3 says on screen that adsb.fi does not answer, and separately that this PC's clock is over a minute off.
-- **Three parts,** each landing on its own: the clock (rules 1 and 5; built), the silence (rules 2 and 3, the stopped test, adapter changes 2 to 4; built), then the returns and the mixing of sources (rules 4 and 6).
+- **Three parts,** each landing on its own: the clock (rules 1 and 5; built), the silence (rules 2 and 3, the stopped test, adapter changes 2 to 4; built), then the returns and the mixing of sources (rules 4 and 6; built).
 
 ## Simplifications
 

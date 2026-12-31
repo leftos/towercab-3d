@@ -3,9 +3,7 @@
  * aircraft's type and resting height.
  */
 import {
-  AIRCRAFT_TIMEOUT,
   CLOCK_STEP_OFFSET_TOLERANCE_MS,
-  LISTED_AIRCRAFT_TIMEOUT_MS,
   MIN_OBSERVATION_INTERVAL,
   REPEAT_DELIVERY_MAX_MS,
   STOPPED_SPEED_KTS,
@@ -16,14 +14,19 @@ import { onTimeGoingBack } from '@/stores/observationSearch'
 import { type AdmissionRules, type AircraftState, takeOlderUpdates } from '@/stores/olderUpdates'
 import { pruneObservations } from '@/stores/pruneObservations'
 import { byObservedAt } from '@/stores/recordedObservations'
-import { outlastsAdsbSilence } from '@/stores/timeline/adsbStillness'
 import { delayOnSteppedClock, updateDynamicDelayState } from '@/stores/timeline/displayDelay'
 import { stepSpeedKts } from '@/stores/timeline/motionMath'
 import { keepPruned } from '@/stores/timeline/recordedTimelines'
+import {
+  drawnMetadata,
+  type HeldMetadata,
+  metadataOfSamples,
+  withMergedMetadata,
+} from '@/stores/timeline/sourceMetadata'
+import { noteTurnEnd } from '@/stores/timeline/sourceTurn'
 import type { AircraftTimelineStore } from '@/stores/timeline/storeState'
 import {
   forgetStopDecisionsAfter,
-  isNewestStopped,
   stillRunStartCache,
   stillSampleCache,
   stoppedSampleCache,
@@ -89,20 +92,32 @@ function rememberReportedType(callsign: string, source: AircraftDataSource, type
   return next
 }
 
+/** ADS-B's metadata with an answer's merged in; a placeholder type never replaces a real one. */
+function mergeAdsbMetadata(existing: AircraftMetadata | undefined, metadata: AircraftMetadata): AircraftMetadata {
+  const merged = mergeAircraftMetadata(existing, metadata)
+  return namesType(metadata.aircraftType) || !existing?.aircraftType
+    ? merged
+    : { ...merged, aircraftType: existing.aircraftType }
+}
+
 /**
  * Merge an observation's metadata into its timeline's (`mergeAircraftMetadata`) and set the type the aircraft is drawn
  * as, which also keys its resting height and files its vNAS samples: the last type vNAS named once vNAS has named one,
- * else the newest type a non-vNAS source named, else the merged one.
+ * else the newest type a non-vNAS source named, else the merged one. ADS-B's is merged with its own alone, and neither
+ * names the other sources' type nor forgets a resting height, which it never teaches.
  */
 export function mergeObservationMetadata(
   callsign: string,
-  existing: AircraftMetadata | undefined,
-  observation: AircraftObservation,
+  existing: HeldMetadata | undefined,
+  { source }: AircraftObservation,
   metadata: AircraftMetadata,
-): AircraftMetadata {
-  const merged = mergeAircraftMetadata(existing, metadata)
-  const reported = rememberReportedType(callsign, observation.source, metadata.aircraftType)
-  return { ...merged, aircraftType: reported.bySource.vnas ?? reported.newestNonVnas ?? merged.aircraftType }
+): HeldMetadata {
+  return withMergedMetadata(existing, source, (own) => {
+    if (source === 'adsb') return mergeAdsbMetadata(own, metadata)
+    const merged = mergeAircraftMetadata(own, metadata)
+    const reported = rememberReportedType(callsign, source, metadata.aircraftType)
+    return { ...merged, aircraftType: reported.bySource.vnas ?? reported.newestNonVnas ?? merged.aircraftType }
+  })
 }
 
 /**
@@ -235,11 +250,12 @@ export function insertByObservedAt(
 
 /**
  * Whether a VATSIM report is not newer (by observedAt) than the newest stored observation, so storing it would put
- * stale data into the middle of the timeline.
+ * stale data into the middle of the timeline. ADS-B samples do not count: they are never drawn with a VATSIM report
+ * (`filterObservationsForSource`), and nearly always newer than one.
  */
 export function isStaleVatsimReport(stored: AircraftObservation[], observation: AircraftObservation): boolean {
   if (observation.source !== 'vatsim') return false
-  const newest = stored[stored.length - 1]
+  const newest = stored.findLast(({ source }) => source !== 'adsb')
   return newest !== undefined && observation.observedAt <= newest.observedAt
 }
 
@@ -253,24 +269,6 @@ function isRefused(stored: AircraftObservation[], observation: AircraftObservati
 /** When a stale VATSIM report last named the aircraft, carried to its next timeline; null for a new aircraft. */
 export function carriedListedAt(existing: AircraftTimeline | undefined): number | null {
   return existing?.lastListedAt ?? null
-}
-
-/**
- * Whether the prune keeps a timeline: it received data within AIRCRAFT_TIMEOUT, or VATSIM listed it within
- * AIRCRAFT_TIMEOUT (`lastListedAt`) and either its newest stored observation is stopped (`isNewestStopped`) or it
- * received data within LISTED_AIRCRAFT_TIMEOUT_MS. So a parked aircraft stays while it is listed, and a moving one
- * long enough for VATSIM's next newer report. One whose newest sample is an ADS-B one is kept by its silence alone
- * (`outlastsAdsbSilence`).
- */
-export function survivesPrune(timeline: AircraftTimeline, now: number): boolean {
-  const { callsign, observations, metadata, lastReceivedAt, lastListedAt } = timeline
-  const newest = observations[observations.length - 1]
-  if (newest?.source === 'adsb') return outlastsAdsbSilence(newest, now)
-  if (now - lastReceivedAt <= AIRCRAFT_TIMEOUT) return true
-  if (lastListedAt === null || now - lastListedAt > AIRCRAFT_TIMEOUT) return false
-  return (
-    now - lastReceivedAt <= LISTED_AIRCRAFT_TIMEOUT_MS || isNewestStopped(observations, callsign, metadata.aircraftType)
-  )
 }
 
 /** Logs a sample added to the aircraft `__interpDebugCallsign` names, in a development build. */
@@ -301,8 +299,9 @@ export function logAdded(
 function admitUpdate(state: AircraftState, update: HeldUpdate): AircraftState {
   const { timeline: existing, dynamicDelay: lastDelay } = state
   const { callsign, observation, metadata } = update
+  noteTurnEnd(existing, observation.receivedAt)
   // Merge metadata to preserve VATSIM flight plan data when vNAS provides positions
-  const mergedMetadata = mergeObservationMetadata(callsign, existing?.metadata, observation, metadata)
+  const mergedMetadata = mergeObservationMetadata(callsign, existing, observation, metadata)
 
   // Always add VATSIM observations to keep the timeline alive, even when vNAS
   // is active. This ensures we have fallback data when vNAS goes quiet for
@@ -316,11 +315,11 @@ function admitUpdate(state: AircraftState, update: HeldUpdate): AircraftState {
     // accepted, so the prune still sees how old the position is; lastListedAt records that VATSIM names the
     // aircraft, which keeps a stopped one while it is listed and a moving one up to LISTED_AIRCRAFT_TIMEOUT_MS
     // (`survivesPrune`). The first newer report refreshes lastReceivedAt.
-    return { ...state, timeline: { ...existing, metadata: mergedMetadata, lastListedAt: observation.receivedAt } }
+    return { ...state, timeline: { ...existing, ...mergedMetadata, lastListedAt: observation.receivedAt } }
   }
 
   const latest = {
-    metadata: mergedMetadata,
+    ...mergedMetadata,
     lastSource: observation.source,
     lastReceivedAt: observation.receivedAt,
   }
@@ -343,16 +342,17 @@ function admitUpdate(state: AircraftState, update: HeldUpdate): AircraftState {
     pruned = pruneResult.removed.length > 0
     keepPruned(callsign, pruneResult.removed, latest)
   }
-  recordObservationRest(callsign, observation, mergedMetadata.aircraftType)
+  recordObservationRest(callsign, observation, drawnMetadata(mergedMetadata, observation.source).aircraftType)
 
   const dynamicDelay = updateDynamicDelayState(
     delayOnSteppedClock(lastDelay, clockStepMs),
     observations,
     observation.receivedAt,
-    { callsign, aircraftType: mergedMetadata.aircraftType },
+    { callsign, aircraftType: mergedMetadata.metadata.aircraftType },
   )
   logAdded(update, existing, { observations, pruned, dynamicDelay })
-  return { timeline: { callsign, observations, ...latest, lastListedAt: carriedListedAt(existing) }, dynamicDelay }
+  const held = { ...latest, ...metadataOfSamples(mergedMetadata, observations) }
+  return { timeline: { callsign, observations, ...held, lastListedAt: carriedListedAt(existing) }, dynamicDelay }
 }
 
 /** The timelines and delay states that updates are written to. */

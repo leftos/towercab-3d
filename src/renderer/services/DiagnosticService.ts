@@ -17,6 +17,7 @@ import { useAircraftTimelineStore } from '../stores/aircraftTimelineStore'
 import { useAirportStore } from '../stores/airportStore'
 import { hadSourceDropWithin } from '../stores/droppedSamples'
 import { useRealTrafficStore } from '../stores/realTrafficStore'
+import { withNotedTurnEnds, withOpenTurnEnd } from '../stores/timeline/sourceTurn'
 import { useVatsimStore } from '../stores/vatsimStore'
 import { useViewportStore } from '../stores/viewportStore'
 import { useVnasStore } from '../stores/vnasStore'
@@ -36,6 +37,11 @@ function recentTimeline(timeline: AircraftTimeline): AircraftTimeline {
   return { ...timeline, observations: recentObservations(timeline.observations) }
 }
 
+/** A timeline with the ends of ADS-B's turns marked, which tell a file which of two aircraft of a callsign to draw. */
+function withTurnEnds(timeline: AircraftTimeline, now: number): AircraftTimeline {
+  return { ...timeline, observations: withOpenTurnEnd(withNotedTurnEnds(timeline.observations), timeline, now) }
+}
+
 function serializeTimeline(
   callsign: string,
   timeline: AircraftTimeline,
@@ -45,6 +51,7 @@ function serializeTimeline(
     callsign,
     observations: [...timeline.observations],
     metadata: { ...timeline.metadata },
+    metadataBySource: timeline.metadataBySource,
     lastSource: timeline.lastSource,
     lastReceivedAt: timeline.lastReceivedAt,
     // The live-only drop hold, carried anchor offset, last display time and last drawn position stay out, as in a
@@ -126,7 +133,7 @@ export function exportDiagnostic(): DiagnosticPackage {
     // Counted from the aircraft's own newest data: while a replay is open its timeline stands still
     const hadDrop = hadSourceDropWithin(callsign, timeline.lastReceivedAt, MAX_OBSERVATION_AGE_MS)
     const withDropped = hadDrop ? recorded.get(callsign) : undefined
-    const saved = withDropped ? recentTimeline(withDropped) : timeline
+    const saved = withDropped ? recentTimeline(withDropped) : withTurnEnds(timeline, Date.now())
     serialized.push(serializeTimeline(callsign, saved, dynamicDelays.get(callsign)))
   }
 
@@ -134,7 +141,9 @@ export function exportDiagnostic(): DiagnosticPackage {
   // that timed out before the export was triggered
   for (const [callsign, entry] of recentlyRemoved) {
     // Its recorded timeline when a source drop took samples from it, else its own
-    const timeline = entry.timeline.drawnWhole ? recentTimeline(entry.timeline) : entry.timeline
+    const timeline = entry.timeline.drawnWhole
+      ? recentTimeline(entry.timeline)
+      : withTurnEnds(entry.timeline, entry.removedAt)
     serialized.push({
       ...serializeTimeline(callsign, timeline, entry.dynamicDelay),
       removedAt: entry.removedAt,

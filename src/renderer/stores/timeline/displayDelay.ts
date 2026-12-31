@@ -71,6 +71,15 @@ export function clockSnapped(liveState: DynamicDelayState | null, source: Aircra
   return Math.abs(offsetMs - last) > slideMs + CLOCK_SNAP_TOLERANCE_MS
 }
 
+/**
+ * Whether the last live frame drew the aircraft from ADS-B samples and this one, whose newest sample is of `source`, from
+ * another source's, or the other way round: only the one is drawn by a source's clock.
+ */
+export function clockTakenOver(liveState: DynamicDelayState | null, source: AircraftDataSource, now: number): boolean {
+  if (!liveState?.lastDrawnPosition) return false
+  return (liveState.lastClockOffsetMs === undefined) !== (clockOffsetOf(source, now) === undefined)
+}
+
 /** The delay state at its source's fixed delay, with nothing on the way and no extrapolation bump. */
 function onFixedDelay(state: DynamicDelayState, fixedMs: number): DynamicDelayState {
   return { ...state, currentDelayMs: fixedMs, targetDelayMs: fixedMs, extrapolationBumpMs: 0 }
@@ -198,6 +207,7 @@ export function updateDynamicDelayState(
     extrapolationBumpMs: existingState.extrapolationBumpMs,
     dropHold: existingState.dropHold,
     lastAnchorOffsetMs: existingState.lastAnchorOffsetMs,
+    lastClockOffsetMs: existingState.lastClockOffsetMs,
     lastDisplayTime: existingState.lastDisplayTime,
     lastDrawnPosition: existingState.lastDrawnPosition,
     lastDrawnHeightM: existingState.lastDrawnHeightM,
@@ -324,9 +334,9 @@ export function delayAfterFrame(
 
 /**
  * Whether a live frame is the first after a non-live one: a buffer-replay frame drew the aircraft elsewhere, or a replay
- * step, the return to live or a snap of the source's clock (`priorOnClock`) cleared where it was drawn, so the last
- * rendered position is no longer the last live frame's. That is a seek for every aircraft: it is drawn at its reports at
- * once, or at a drop hold's point, and an expired hold's release snaps.
+ * step, the return to live, a snap of the source's clock or a change to or from ADS-B (`priorOnClock`) cleared where it
+ * was drawn, so the last rendered position is no longer the last live frame's. That is a seek for every aircraft: it is
+ * drawn at its reports at once, or at a drop hold's point, and an expired hold's release snaps.
  */
 export function resumesLive(liveState: DynamicDelayState | null, lastRenderedPos: DrawnPosition | undefined): boolean {
   const drawn = liveState?.lastDrawnPosition

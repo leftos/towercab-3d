@@ -40,23 +40,27 @@ export function adsbSilenceMs(newest: AircraftObservation, now: number): number 
   return offsetMs === null ? now - newest.receivedAt : now + offsetMs - newest.observedAt
 }
 
-/** Whether an aircraft whose newest sample is an ADS-B one is kept through its silence at `now`: a stopped one longer. */
-export function outlastsAdsbSilence(newest: AircraftObservation, now: number): boolean {
-  return adsbSilenceMs(newest, now) <= (isStoppedAdsb(newest) ? ADSB_STOPPED_TIMEOUT_MS : AIRCRAFT_TIMEOUT)
+/** How much longer an aircraft with this newest ADS-B sample is kept in a silence so long (ms): a stopped one longer. */
+export function adsbTimeLeftMs(newest: AircraftObservation, silenceMs: number): number {
+  return (isStoppedAdsb(newest) ? ADSB_STOPPED_TIMEOUT_MS : AIRCRAFT_TIMEOUT) - silenceMs
 }
 
-/** The newest ADS-B sample that stands before `sample` in the list and is older by `minMs` to `maxMs`, or null. */
+/** Whether an aircraft is kept through the silence after its newest ADS-B sample at `now`. */
+export function outlastsAdsbSilence(newest: AircraftObservation, now: number): boolean {
+  return adsbTimeLeftMs(newest, adsbSilenceMs(newest, now)) >= 0
+}
+
+/** The newest ADS-B sample that stands before `sample` in the list, at most `maxMs` older, and `fits`, or null. */
 function adsbSampleBefore(
   observations: AircraftObservation[],
   sample: AircraftObservation,
-  minMs: number,
   maxMs: number,
+  fits: (earlier: AircraftObservation) => boolean,
 ): AircraftObservation | null {
   for (let i = indexOfObservation(observations, sample) - 1; i >= 0; i--) {
     const earlier = observations[i]
-    const olderMs = sample.observedAt - earlier.observedAt
-    if (olderMs > maxMs) return null
-    if (earlier.source === 'adsb' && olderMs >= minMs) return earlier
+    if (sample.observedAt - earlier.observedAt > maxMs) return null
+    if (earlier.source === 'adsb' && fits(earlier)) return earlier
   }
   return null
 }
@@ -66,7 +70,9 @@ function earlierSpeedReport(
   observations: AircraftObservation[],
   last: AircraftObservation,
 ): AircraftObservation | null {
-  const earlier = adsbSampleBefore(observations, last, ADSB_SPEED_LOOKBACK_MIN_MS, ADSB_SPEED_LOOKBACK_MAX_MS)
+  const isOldEnough = ({ observedAt }: AircraftObservation) =>
+    last.observedAt - observedAt >= ADSB_SPEED_LOOKBACK_MIN_MS
+  const earlier = adsbSampleBefore(observations, last, ADSB_SPEED_LOOKBACK_MAX_MS, isOldEnough)
   return earlier?.groundspeedIsSeed ? null : earlier
 }
 
@@ -78,8 +84,9 @@ function isOnTakeoffRoll(earlier: AircraftObservation, last: AircraftObservation
 }
 
 /**
- * Whether an aircraft at taxi speed is on the ground: its last report says so, or the one before it did and its type does
- * not hover, since the ground flag of a taxiing aircraft can flicker.
+ * Whether an aircraft at taxi speed is on the ground: its last report says so, or one up to
+ * ADSB_GROUND_FLAG_LOOKBACK_MS older did and its type does not hover, since the ground flag of a taxiing aircraft can
+ * flicker.
  */
 function isTaxiOnGround(
   observations: AircraftObservation[],
@@ -88,7 +95,8 @@ function isTaxiOnGround(
 ): boolean {
   if (last.onGround === true) return true
   if (isHoveringType(aircraftType)) return false
-  return adsbSampleBefore(observations, last, 0, ADSB_GROUND_FLAG_LOOKBACK_MS)?.onGround === true
+  const wasOnGround = ({ onGround }: AircraftObservation) => onGround === true
+  return adsbSampleBefore(observations, last, ADSB_GROUND_FLAG_LOOKBACK_MS, wasOnGround) !== null
 }
 
 /**

@@ -3,7 +3,11 @@
  *
  * The module imports no store.
  */
-import { MAX_OBSERVATION_AGE_MS, MAX_OBSERVATIONS_PER_AIRCRAFT } from '@/constants/aircraft-timeline'
+import {
+  MAX_OBSERVATION_AGE_MS,
+  MAX_OBSERVATIONS_PER_AIRCRAFT,
+  SOURCE_DISPLAY_DELAYS,
+} from '@/constants/aircraft-timeline'
 import type { AircraftObservation } from '@/types/aircraft-timeline'
 import { byObservedAt } from './recordedObservations'
 
@@ -23,12 +27,24 @@ function splitBy(
 }
 
 /**
+ * Whether an ADS-B sample past the age limit may still be drawn from: display time, the source's fixed delay behind the
+ * feed, may not have reached the first of the `recent` samples yet. A stopped aircraft is held about as long as the limit,
+ * so heard again it would otherwise lose the place it moves from.
+ */
+function isDrawnFrom(old: AircraftObservation, recent: AircraftObservation[]): boolean {
+  const newest = recent.at(-1)
+  if (old.source !== 'adsb' || newest?.source !== 'adsb') return false
+  return newest.observedAt - recent[0].observedAt < SOURCE_DISPLAY_DELAYS.adsb
+}
+
+/**
  * Prune observations by age and count.
  *
  * Removes observations older than MAX_OBSERVATION_AGE_MS, while also
  * enforcing MAX_OBSERVATIONS_PER_AIRCRAFT as a hard cap. When the age limit leaves
  * fewer than two, the two received last stay, so a source that goes on sending one
- * older time still replaces the aircraft's last newer sample.
+ * older time still replaces the aircraft's last newer sample. An ADS-B sample stays while it may still be drawn from
+ * (`isDrawnFrom`).
  *
  * @param observations - Array of observations (oldest first)
  * @param now - Current time in ms (for age calculation)
@@ -44,6 +60,12 @@ export function pruneObservations(
   for (const obs of observations) {
     if (obs.observedAt >= cutoffTime) recent.push(obs)
     else removed.push(obs)
+  }
+
+  const last = removed.at(-1)
+  if (last && isDrawnFrom(last, recent)) {
+    removed.pop()
+    recent.unshift(last)
   }
 
   // Always keep at least 2 observations for interpolation (if we have them)

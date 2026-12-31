@@ -7,6 +7,7 @@
  * The module imports no store: the timeline store hands in its rules.
  */
 import { VNAS_PREFERENCE_THRESHOLD_MS } from '@/constants/aircraft-timeline'
+import { drawnMetadata, type HeldMetadata, isMixedWith, metadataOfSamples } from '@/stores/timeline/sourceMetadata'
 import type {
   AircraftDataSource,
   AircraftMetadata,
@@ -33,10 +34,10 @@ export interface AdmissionRules {
   lastOfSource: (stored: AircraftObservation[], source: AircraftDataSource) => AircraftObservation | null
   mergeMetadata: (
     callsign: string,
-    existing: AircraftMetadata | undefined,
+    existing: HeldMetadata | undefined,
     observation: AircraftObservation,
     metadata: AircraftMetadata,
-  ) => AircraftMetadata
+  ) => HeldMetadata
   /** Offers a sample to the resting heights */
   recordRest: (callsign: string, observation: AircraftObservation, type: string | null) => void
   /** Whether a vNAS sample shows the aircraft moving from the one before it */
@@ -93,6 +94,8 @@ function canShowStop(observation: AircraftObservation, newestVnas: AircraftObser
 /** Whether a sample can wait: it only follows those before it, which takes a clock that did not step back, and shows no stop. */
 function canWait(passage: Passage, observation: AircraftObservation, rules: AdmissionRules): boolean {
   const { observedAt, receivedAt, source } = observation
+  // Each sample can end the turn of the other aircraft of the callsign (`stores/timeline/sourceTurn.ts`)
+  if (isMixedWith(passage.timeline, source)) return false
   if (observedAt < newestSample(passage).observedAt || receivedAt < passage.timeline.lastReceivedAt) return false
   const newestOfSource = newestOf(passage, source, rules)
   if (newestOfSource && receivedAt < newestOfSource.receivedAt) return false
@@ -126,7 +129,8 @@ function withWaiting(passage: Passage, rules: AdmissionRules): Passage {
   const now = waiting[waiting.length - 1].receivedAt
   const { pruned, removed } = pruneObservations([...timeline.observations, ...waiting], now)
   rules.keepPruned(timeline.callsign, removed, timeline)
-  return { timeline: { ...timeline, observations: pruned }, dynamicDelay, waiting: [], newestWaiting: {} }
+  const left = { ...timeline, observations: pruned, ...metadataOfSamples(timeline, pruned) }
+  return { timeline: left, dynamicDelay, waiting: [], newestWaiting: {} }
 }
 
 /** The timeline after an update it refuses, or null when it does not. Refusal looks only at the newest samples. */
@@ -143,14 +147,14 @@ function refusedBy(passage: Passage, update: HeldUpdate, rules: AdmissionRules):
 /** Adds a sample to those that wait. */
 function addWaiting(passage: Passage, { callsign, observation, metadata }: HeldUpdate, rules: AdmissionRules): void {
   const { timeline, waiting, newestWaiting } = passage
-  const merged = rules.mergeMetadata(callsign, timeline.metadata, observation, metadata)
-  rules.recordRest(callsign, observation, merged.aircraftType)
+  const merged = rules.mergeMetadata(callsign, timeline, observation, metadata)
+  rules.recordRest(callsign, observation, drawnMetadata(merged, observation.source).aircraftType)
   waiting.push(observation)
   newestWaiting[observation.source] = observation
   passage.timeline = {
     callsign,
     observations: timeline.observations,
-    metadata: merged,
+    ...merged,
     lastSource: observation.source,
     lastReceivedAt: observation.receivedAt,
     lastListedAt: timeline.lastListedAt ?? null,

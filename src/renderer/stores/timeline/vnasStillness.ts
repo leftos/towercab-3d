@@ -13,7 +13,9 @@ import {
   VNAS_PREFERENCE_THRESHOLD_MS,
   VNAS_STOP_WINDOW_MS,
 } from '@/constants'
+import { ADSB_HELD_BRACKET_MS, ADSB_HOLD_MIN_GAP_MS } from '@/constants/adsb'
 import { indexOfObservation, newestOnTimeSamples, newestVnasSampleIn } from '@/stores/observationSearch'
+import { isStoppedAdsb } from '@/stores/timeline/adsbStillness'
 import { stepMeters, stepSpeedKts } from '@/stores/timeline/motionMath'
 import type { AircraftObservation, AircraftTimeline } from '@/types/aircraft-timeline'
 import { HOVER_MAX_REST_METERS, isLevelStep } from '@/utils/aircraft/hoverContact'
@@ -315,10 +317,19 @@ export function bracketStartsStopped(
 }
 
 /**
- * Whether a parked aircraft's bracket is held at its earlier sample until the last vNAS cadence before its later one.
+ * How long before its later sample (`after`) a bracket held by `holdsUntilLastCadence` starts to move (ms): one cadence
+ * for vNAS, ADSB_HELD_BRACKET_MS for ADS-B.
+ */
+export function heldBracketMs(after: AircraftObservation): number {
+  return after.source === 'adsb' ? ADSB_HELD_BRACKET_MS : VNAS_CADENCE_MS
+}
+
+/**
+ * Whether a parked aircraft's bracket is held at its earlier sample until `heldBracketMs` before its later one.
  *
  * The earlier sample is a stopped vNAS sample (`isStoppedVnasSample`) and the later one a vNAS sample more than
- * VNAS_CADENCE_MS after it. An aircraft drawn elsewhere through the silence (VATSIM showed it moving) is held where it
+ * VNAS_CADENCE_MS after it, or a stopped ADS-B sample (`isStoppedAdsb`) and an ADS-B one more than ADSB_HOLD_MIN_GAP_MS
+ * after it. An aircraft drawn elsewhere through the silence (VATSIM showed it moving) is held where it
  * was drawn: the position starts from the drawn spot (`rampStartDisplayTime`).
  *
  * Args:
@@ -336,8 +347,10 @@ export function holdsUntilLastCadence(
   before: AircraftObservation,
   after: AircraftObservation,
 ): boolean {
+  const intervalMs = after.observedAt - before.observedAt
+  if (isStoppedAdsb(before)) return after.source === 'adsb' && intervalMs > ADSB_HOLD_MIN_GAP_MS
   if (before.source !== 'vnas' || after.source !== 'vnas') return false
-  if (after.observedAt - before.observedAt <= VNAS_CADENCE_MS) return false
+  if (intervalMs <= VNAS_CADENCE_MS) return false
   const index = indexOfObservation(observations, before)
   return index >= 0 && isStoppedVnasSample(observations, index, timeline.callsign, timeline.metadata.aircraftType)
 }

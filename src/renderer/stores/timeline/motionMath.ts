@@ -127,8 +127,10 @@ export function extrapolatePosition(
   }
 }
 
+type Place = Pick<AircraftObservation, 'latitude' | 'longitude'>
+
 /** Horizontal distance (m) from `from` to `to`. */
-export function stepMeters(from: AircraftObservation, to: AircraftObservation): number {
+export function stepMeters(from: Place, to: Place): number {
   return haversineDistanceFt(from.latitude, from.longitude, to.latitude, to.longitude) * FEET_TO_METERS
 }
 

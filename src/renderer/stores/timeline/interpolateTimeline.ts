@@ -2,12 +2,11 @@
  * One aircraft's interpolated state for one frame, from its timeline and what earlier frames left.
  */
 
-import { FEET_TO_METERS, VNAS_CADENCE_MS } from '@/constants'
+import { FEET_TO_METERS } from '@/constants'
 import { findBracketingObservations, indexOfObservation } from '@/stores/observationSearch'
 import { stoodUntilEnd } from '@/stores/recordedObservations'
 import { useReplayStore } from '@/stores/replayStore'
 import { useSettingsStore } from '@/stores/settingsStore'
-import { isStoppedAdsb } from '@/stores/timeline/adsbStillness'
 import { bracketAltitude, bracketPriorFrame, withBracketGap } from '@/stores/timeline/bracketGaps'
 import { delayAfterFrame, displayDelayFor } from '@/stores/timeline/displayDelay'
 import {
@@ -24,9 +23,9 @@ import {
   priorOnClock,
   type ReconciliationState,
 } from '@/stores/timeline/drawState'
+import { frameBracket } from '@/stores/timeline/frameBracket'
 import {
   anchorSampleOf,
-  bracketFraction,
   bracketGroundTrack,
   bracketRates,
   frameDisplayTime,
@@ -37,6 +36,7 @@ import {
 import {
   heldAtDropPosition,
   holdEaseFrom,
+  isParkedAdsb,
   movesFromStop,
   parkedAltitude,
   parkedReconciliation,
@@ -54,7 +54,14 @@ import {
   restartReason,
 } from '@/stores/timeline/reportDrawing'
 import { lastTwoHeightsEndingAt, raisedRestInputEndingAt, settleRunEndingAt } from '@/stores/timeline/settleRuns'
-import { isLastBeforeGone, isNewestStill, isStoppedVnasSample, stillRunStartAt } from '@/stores/timeline/vnasStillness'
+import { drawnMetadata } from '@/stores/timeline/sourceMetadata'
+import {
+  heldBracketMs,
+  isLastBeforeGone,
+  isNewestStill,
+  isStoppedVnasSample,
+  stillRunStartAt,
+} from '@/stores/timeline/vnasStillness'
 import { useViewportStore } from '@/stores/viewportStore'
 import type {
   AircraftObservation,
@@ -113,8 +120,8 @@ export function interpolateTimeline(
   newReconciliation: ReconciliationState | null
   newDynamicDelay: DynamicDelayState | null
 } | null {
-  const { observations: allObservations, metadata, lastSource, callsign } = timeline
-  const { lastKnownHeading, dynamicDelay } = left
+  const { observations: allObservations, lastSource, callsign } = timeline
+  const { dynamicDelay } = left
 
   if (allObservations.length === 0) {
     return null
@@ -130,8 +137,9 @@ export function interpolateTimeline(
   const liveState = dynamicDelay && useReplayStore.getState().playbackMode === 'live' ? dynamicDelay : null
   const { stored, hold, observations } = drawnList(timeline, now, liveState)
   const newestObs = observations[observations.length - 1]
-  const prior = priorOnClock(left, liveState, newestObs.source, now)
-  const { lastRenderedPos } = prior
+  const metadata = drawnMetadata(timeline, newestObs.source)
+  const onClock = priorOnClock(left, liveState, timeline, newestObs.source, now)
+  const { lastRenderedPos, lastKnownHeading } = onClock
   const holdExpired = hold === null && expiredHoldEases(liveState, now, lastRenderedPos)
   const oldestObs = anchorSampleOf(stored)
 
@@ -168,7 +176,8 @@ export function interpolateTimeline(
 
   // Find bracketing observations
   const [before, after] = findBracketingObservations(observations, displayTime)
-  const { t, ramps, held } = bracketFraction(timeline, observations, before, after, displayTime)
+  const drawnFrom = { timeline, observations, liveState, now, displayTime }
+  const { t, ramps, held, prior, headingT, redrawn, isRedrawnNow } = frameBracket(drawnFrom, [before, after], onClock)
 
   // DEBUG: Log interpolation state for ONE moving aircraft
   // Tracks position frame-to-frame to detect snaps
@@ -402,7 +411,7 @@ export function interpolateTimeline(
 
     const altitudeBlend = phaseChangeBlend(observations, before, after)
     // A heading, or a height after extrapolation, drawn off the bracket's closes on it
-    const place = { before, after, t, reconT, altitudeBlend }
+    const place = { before, after, t, reconT, altitudeBlend, redrawn }
     newReconciliation = withBracketGap(newReconciliation, place, reportFrame, prior)
     altitude = bracketAltitude(newReconciliation, place, now)
     groundTrack = bracketGroundTrack(before, after, t, held)
@@ -414,7 +423,7 @@ export function interpolateTimeline(
     roll = before.roll !== null && after.roll !== null ? lerp(before.roll, after.roll, t) : (after.roll ?? before.roll)
 
     // Speed and vertical rate use the bracket fraction; the rate of a bracket held until its last cadence spans that
-    const rateSpanMs = ramps ? VNAS_CADENCE_MS : interval
+    const rateSpanMs = ramps ? heldBracketMs(after) : interval
     ;({ groundspeed, verticalRate } = bracketRates(before, after, t, held, rateSpanMs))
   } else if (hold && (before ?? after) === hold.point) {
     // HELD AT A DROP: the hold's point with nothing on its other side, drawn as the aircraft last moved there: its
@@ -434,7 +443,7 @@ export function interpolateTimeline(
     before &&
     before === observations[observations.length - 1] &&
     (stoodUntilEnd(before) ||
-      isStoppedAdsb(before) ||
+      isParkedAdsb(before, reportFrame, prior) ||
       isStoppedVnasSample(observations, observations.length - 1, callsign, metadata.aircraftType))
   ) {
     // PARKED: vNAS goes silent for an aircraft that stands still, so the silence after a stopped sample (only the
@@ -528,7 +537,7 @@ export function interpolateTimeline(
   // The "unreliable" flag is for choosing which heading to trust, not for skipping interpolation.
   // What is left of a heading gap (to a new report, or to the bracket) is drawn on top
   const holdGap = newReconciliation?.holdGap
-  const finalHeading = drawnHeading({ before, after, t }, heading, holdGap, now)
+  const finalHeading = drawnHeading({ before, after, t: headingT }, heading, holdGap, now)
 
   // Update lastKnownHeading if this heading is reliable
   const newLastKnownHeading = isReliable ? finalHeading : (lastKnownHeading ?? finalHeading)
@@ -611,6 +620,8 @@ export function interpolateTimeline(
       bracketStartStopped: movesFromStop(observations, { before, after, t }, holdGap, reportFrame, prior),
       displayAnchorOffsetMs: displayTime - now,
       heldAtDrop: hold !== null,
+      isRedrawn: isRedrawnNow,
+      isFromAdsb: newestObs.source === 'adsb',
       pitch,
       roll,
       verticalRate,

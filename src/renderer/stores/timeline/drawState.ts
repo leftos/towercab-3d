@@ -2,7 +2,8 @@
  * What earlier frames left for an aircraft, and what the current frame reads from it.
  */
 import { DROP_CONTACT_SEEK_MS } from '@/constants'
-import { clockSnapped, resumesLive } from '@/stores/timeline/displayDelay'
+import { clockSnapped, clockTakenOver, resumesLive } from '@/stores/timeline/displayDelay'
+import { isPlayedAdsbMix } from '@/stores/timeline/drawnSamples'
 import type {
   AircraftDataSource,
   AircraftObservation,
@@ -44,6 +45,7 @@ export type ReconciliationState = {
   gapBefore?: AircraftObservation // The earlier sample of the bracket whose own height and heading `holdGap` is off
   ramps: boolean // Started on a bracket held until its last cadence (`bracketFraction`)
   toHoldPoint?: true // It heads for a drop hold's point (`holdEaseFrom`), not for a bracket's later sample
+  redrawn?: true // It was redrawn into its bracket and stays on the straight line to the target (`frameBracket`)
   report?: ReportDrawState // Set when the aircraft was drawn from the target report alone, not on its way to it
 }
 
@@ -161,16 +163,38 @@ export interface PriorFrameState {
 }
 
 /**
+ * Whether what is known of an aircraft can be another's: the last live frame drew it from ADS-B and this one, whose newest
+ * sample is of `source`, from another source, or the other way round (`clockTakenOver`). Outside live playback, where only
+ * the last frame's way tells the source it drew from, a list of both counts as taken over unless that is the same.
+ */
+function isTakenOver(
+  { reconciliation }: PriorFrameState,
+  liveState: DynamicDelayState | null,
+  timeline: AircraftTimeline,
+  source: AircraftDataSource,
+  now: number,
+): boolean {
+  if (liveState) return clockTakenOver(liveState, source, now)
+  if (!isPlayedAdsbMix(timeline.observations)) return false
+  const last = reconciliation?.targetSample.source
+  return last === undefined || (last === 'adsb') !== (source === 'adsb')
+}
+
+/**
  * What earlier frames left, for a frame whose newest sample is of `source`: without where the aircraft was drawn and the
- * way it was on when the source's clock snapped (`clockSnapped`). Display time then jumps, so the frame is a seek for
+ * way it was on when the source's clock snapped (`clockSnapped`), and without its heading too when ADS-B took over from
+ * another source or gave way to one (`isTakenOver`). Display time or the aircraft then jumps, so the frame is a seek for
  * every rule that asks `resumesLive`, as after a replay step or the return to live.
  */
 export function priorOnClock(
   prior: PriorFrameState,
   liveState: DynamicDelayState | null,
+  timeline: AircraftTimeline,
   source: AircraftDataSource,
   now: number,
 ): PriorFrameState {
-  if (!clockSnapped(liveState, source, now)) return prior
-  return { ...prior, reconciliation: undefined, lastRenderedPos: undefined }
+  const isOther = isTakenOver(prior, liveState, timeline, source, now)
+  if (!isOther && !clockSnapped(liveState, source, now)) return prior
+  const lastKnownHeading = isOther ? null : prior.lastKnownHeading
+  return { ...prior, lastKnownHeading, reconciliation: undefined, lastRenderedPos: undefined }
 }

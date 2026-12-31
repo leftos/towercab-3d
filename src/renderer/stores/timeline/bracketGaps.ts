@@ -2,7 +2,7 @@
  * How far off its bracket of samples an aircraft is drawn, and how that gap in position, height and heading closes.
  */
 
-import { RAISED_REST_MAX_HEIGHT_METERS, REPORT_EASE_MIN_MS, VNAS_CADENCE_MS } from '@/constants'
+import { RAISED_REST_MAX_HEIGHT_METERS, REPORT_EASE_MIN_MS } from '@/constants'
 import { resumesLive } from '@/stores/timeline/displayDelay'
 import { bracketHeight } from '@/stores/timeline/drawnHeight'
 import {
@@ -15,6 +15,7 @@ import {
   takenOverPose,
 } from '@/stores/timeline/drawState'
 import { lerpBlended, lerpHeading } from '@/stores/timeline/motionMath'
+import { heldBracketMs } from '@/stores/timeline/vnasStillness'
 import type { AircraftObservation, AircraftTimeline, DynamicDelayState } from '@/types/aircraft-timeline'
 import {
   closedGap,
@@ -27,6 +28,7 @@ import {
   openPartGap,
   type PartTimes,
   timesLeft,
+  turnLimitDegPerS,
   withHeightAboveGround,
   withHeightRedrawn,
 } from '@/utils/aircraft/reportEase'
@@ -61,6 +63,8 @@ interface BracketPlace {
   reconT: number
   /** How much of the height's way is eased (`lerpBlended`) */
   altitudeBlend: number
+  /** Whether the aircraft was redrawn into the bracket (`frameBracket`), which leaves no gap to close */
+  redrawn: boolean
 }
 
 /** The height the bracket itself gives at its place between the samples. */
@@ -87,7 +91,10 @@ function carriedGap(last: ReconciliationState | undefined, now: number): HoldGap
 }
 
 /** The least time each part of a new gap to a later sample takes: as long as the ramp of a bracket that is on time. */
-export const LATER_GAP_LEAST: PartTimes = { headingMs: VNAS_CADENCE_MS, heightMs: VNAS_CADENCE_MS }
+export function laterGapLeast(later: AircraftObservation): PartTimes {
+  const leastMs = heldBracketMs(later)
+  return { headingMs: leastMs, heightMs: leastMs }
+}
 
 /** How far (degrees, m) the drawn heading or height must be off the bracket's own to be eased to its later sample. */
 const OFF_BRACKET_MIN = 0.01
@@ -133,7 +140,7 @@ function keptLaterGap(gap: HoldGap, held: boolean, frame: ReportFrame, prior: Pr
  * heading always closes, on the new sample's; a height that had closed has no part.
  */
 function onwardTimes(gap: HoldGap, place: BracketPlace, held: boolean, frame: ReportFrame): PartTimes {
-  const leastMs = held ? LATER_GAP_LEAST.headingMs : place.after.observedAt - frame.displayTime
+  const leastMs = held ? heldBracketMs(place.after) : place.after.observedAt - frame.displayTime
   return { headingMs: leastMs, heightMs: timesLeft(gap, frame.now).heightMs === null ? null : leastMs }
 }
 
@@ -154,7 +161,7 @@ function carriedLaterGap(
   if (last?.targetObservedAt !== next.targetObservedAt)
     return laterGapFromDrawn(place, onwardTimes(gap, place, held, frame), held, frame, prior)
   if (last.report) return laterGapFromDrawn(place, timesLeft(gap, frame.now), false, frame, prior)
-  return laterGapFromDrawn(place, LATER_GAP_LEAST, held, frame, prior)
+  return laterGapFromDrawn(place, laterGapLeast(place.after), held, frame, prior)
 }
 
 /**
@@ -173,7 +180,17 @@ function mayStartOffBracket(
   return next.ramps && !onItsWay
 }
 
-/** The gap to its later sample a bracket opens for an aircraft drawn off the bracket's own values, or undefined. */
+/** Whether an ADS-B bracket that ramps would turn the aircraft faster than `turnLimitDegPerS` on its way. */
+function turnsTooFast({ before, after }: BracketPlace): boolean {
+  if (after.source !== 'adsb') return false
+  const turnDeg = Math.abs(angleDifference(before.heading, after.heading))
+  return turnDeg > (turnLimitDegPerS(after.groundspeed) * heldBracketMs(after)) / 1000
+}
+
+/**
+ * The gap to its later sample a bracket opens for an aircraft drawn off the bracket's own values, or on them where the
+ * bracket itself turns too fast (`turnsTooFast`): then one in heading alone. Else undefined.
+ */
 function startedLaterGap(
   next: ReconciliationState,
   place: BracketPlace,
@@ -182,8 +199,10 @@ function startedLaterGap(
 ): HoldGap | undefined {
   const drawn = drawnInFrameBefore(frame, prior)
   if (!drawn || !mayStartOffBracket(prior.reconciliation, next, place)) return undefined
-  if (isOnBracket(drawn, place)) return undefined
-  return laterGapFromDrawn(place, LATER_GAP_LEAST, isHeldBracket(next, place), frame, prior)
+  const least = laterGapLeast(place.after)
+  if (!isOnBracket(drawn, place)) return laterGapFromDrawn(place, least, isHeldBracket(next, place), frame, prior)
+  if (!turnsTooFast(place)) return undefined
+  return laterGapFromDrawn(place, { ...least, heightMs: null }, isHeldBracket(next, place), frame, prior)
 }
 
 /** Whether the drawn heading and height are the bracket's own, within OFF_BRACKET_MIN. */
@@ -276,6 +295,18 @@ function bracketGap(place: BracketPlace, least: PartTimes, frame: ReportFrame, p
   return withHeightAboveGround(withHeightRedrawn(gap), from, ownAboveGround, least.heightMs)
 }
 
+/** A new reconciliation with the gap it opens: none for an aircraft that was redrawn into its bracket. */
+function startedReconciliation(
+  next: ReconciliationState,
+  place: BracketPlace,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): ReconciliationState {
+  if (place.redrawn) return { ...next, redrawn: true }
+  const holdGap = openedBracketGap(next, place, frame, prior)
+  return holdGap ? { ...next, holdGap, gapBefore: place.before } : next
+}
+
 /**
  * A bracket's reconciliation with the gap this frame closes: the kept one as it is while its bracket lasts, its gap closed
  * at once on a frame that does not follow a live one, or opened anew when its earlier sample is another
@@ -290,8 +321,7 @@ export function withBracketGap(
 ): ReconciliationState {
   const gapBefore = place.before
   if (next !== prior.reconciliation) {
-    const holdGap = openedBracketGap(next, place, frame, prior)
-    return holdGap ? { ...next, holdGap, gapBefore } : next
+    return startedReconciliation(next, place, frame, prior)
   }
   const { holdGap } = next
   if (holdGap?.toLater) {

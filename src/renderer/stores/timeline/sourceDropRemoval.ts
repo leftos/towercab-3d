@@ -11,9 +11,12 @@ import type { PriorFrameState } from '@/stores/timeline/drawState'
 import { keepDroppedRun, keepRemoved } from '@/stores/timeline/recordedTimelines'
 import {
   forgetAircraftRest,
+  insertByObservedAt,
   lastObservationOfSource,
   mergeObservationMetadata,
 } from '@/stores/timeline/sampleAdmission'
+import { type HeldMetadata, metadataOfSamples, metadataWithoutAdsb } from '@/stores/timeline/sourceMetadata'
+import { isAdsb } from '@/stores/timeline/sourceTurn'
 import type { AircraftTimelineStore } from '@/stores/timeline/storeState'
 import { pilotToTimelineEntry, useVatsimStore, type VatsimTimelineEntry } from '@/stores/vatsimStore'
 import type {
@@ -33,11 +36,12 @@ type TimelineStore = Pick<StoreApi<AircraftTimelineStore>, 'getState' | 'setStat
  *   timeline: The timeline to strip.
  *   source: The data source whose observations go.
  *   vatsimEntry: The aircraft's entry from the latest VATSIM pilot list, when VATSIM lists it.
- *     It becomes the newest observation (replacing any stored point at or after its
- *     observedAt), so the aircraft carries on from VATSIM's latest position with that
+ *     It becomes the newest observation but for ADS-B's (replacing any other stored point at or
+ *     after its observedAt), so the aircraft carries on from VATSIM's latest position with that
  *     batch's receive time instead of timing out on older points.
  *     Every observation of the dropped source goes; a hold at its newest sample lives in the delay state
- *     (`dropHoldPoint`), never in the timeline.
+ *     (`dropHoldPoint`), never in the timeline. A drop of ADS-B takes the entry only when no other source has
+ *     samples left: those are of the aircraft that is drawn, and may be newer.
  *
  * Returns:
  *   The stripped timeline with lastSource and lastReceivedAt re-derived from its newest
@@ -49,12 +53,15 @@ function withoutSource(
   vatsimEntry: HeldUpdate | null,
 ): AircraftTimeline | null {
   let observations = timeline.observations.filter((observation) => observation.source !== source)
-  let metadata = timeline.metadata
-  if (vatsimEntry) {
+  // The aircraft goes on without anything ADS-B told of its namesake
+  let held: HeldMetadata | undefined = source === 'adsb' ? metadataWithoutAdsb(timeline) : timeline
+  const isLeftToOthers = source === 'adsb' && observations.length > 0
+  if (vatsimEntry && !isLeftToOthers) {
     const seed = vatsimEntry.observation
-    observations = [...observations.filter((observation) => observation.observedAt < seed.observedAt), seed]
+    const isLeft = (stored: AircraftObservation) => isAdsb(stored) || stored.observedAt < seed.observedAt
+    observations = insertByObservedAt(observations.filter(isLeft), seed)
     // The seed is a VATSIM report like any other: an aircraft vNAS named keeps vNAS's type
-    metadata = mergeObservationMetadata(timeline.callsign, metadata, seed, vatsimEntry.metadata)
+    held = mergeObservationMetadata(timeline.callsign, held, seed, vatsimEntry.metadata)
   }
   if (observations.length === 0) return null
 
@@ -62,7 +69,7 @@ function withoutSource(
   return {
     ...timeline,
     observations,
-    metadata,
+    ...metadataOfSamples(held ?? timeline, observations),
     lastSource: newest.source,
     lastReceivedAt: newest.receivedAt,
   }
@@ -73,6 +80,8 @@ interface LastDrawnFrame {
   displayTime: number | undefined
   position: PriorFrameState['lastRenderedPos']
   heightAboveGround: number | undefined
+  /** Whether it was drawn from ADS-B samples */
+  isAdsb: boolean
 }
 
 /**
@@ -80,8 +89,8 @@ interface LastDrawnFrame {
  * observed time than that point: the dropped source's newest sample, and for an aircraft the last frame drew past it,
  * that sample at the last live frame's display time and drawn position, so the hold freezes display time where it is
  * and neither moves back. Making the hold and releasing it use one threshold: the aircraft stays where it was last drawn until a VATSIM
- * report is newer. Null without a pilot record, where the drop strips the source and holds nothing, and when the
- * record is at least as new as the point.
+ * report is newer. Null without a pilot record, where the drop strips the source and holds nothing, when the
+ * record is at least as new as the point, and when the last frame drew from ADS-B: that aircraft is seldom the pilot's.
  */
 function dropHoldPoint(
   timeline: AircraftTimeline,
@@ -89,7 +98,7 @@ function dropHoldPoint(
   vatsimEntry: HeldUpdate | null,
   lastFrame: LastDrawnFrame,
 ): AircraftObservation | null {
-  if (!vatsimEntry) return null
+  if (!vatsimEntry || lastFrame.isAdsb) return null
   const newestDropped = lastObservationOfSource(timeline.observations, source)
   if (!newestDropped) return null
   const point = drawnHoldPoint(newestDropped, lastFrame)
@@ -151,7 +160,10 @@ export function findDrops(
     .map((callsign) => ({ callsign, source, seed: findVatsimEntry(callsign) ?? null, at }))
 }
 
-/** The delay state of an aircraft a drop stripped to `stripped`, with the drop's hold if it makes one. */
+/**
+ * The delay state of an aircraft a drop stripped to `stripped`, with the drop's hold if it makes one. A drop of ADS-B
+ * makes none, and leaves an earlier drop's hold to an aircraft that was not drawn from ADS-B.
+ */
 function delayAfterDrop(
   timeline: AircraftTimeline,
   stripped: AircraftTimeline,
@@ -163,10 +175,13 @@ function delayAfterDrop(
     callsign: drop.callsign,
     aircraftType: stripped.metadata.aircraftType,
   })
+  const isAdsbDrawn = lastDelay?.lastClockOffsetMs !== undefined
+  if (drop.source === 'adsb') return { ...delay, dropHold: isAdsbDrawn ? undefined : lastDelay?.dropHold }
   const holdPoint = dropHoldPoint(timeline, drop.source, drop.seed, {
     displayTime: lastDelay?.lastDisplayTime,
     position: lastDelay?.lastDrawnPosition,
     heightAboveGround: lastDelay?.lastDrawnHeightM,
+    isAdsb: isAdsbDrawn,
   })
   return { ...delay, dropHold: holdPoint ? { point: holdPoint, since: drop.at } : undefined }
 }
@@ -197,7 +212,7 @@ export function applyDrops(store: TimelineStore, drops: SourceDrop[]): string[] 
 
     const stripped = withoutSource(timeline, source, seed)
     if (stripped) {
-      keepDroppedRun(timeline, source, at)
+      keepDroppedRun(timeline, source, at, stripped.observations)
       timelines.set(callsign, stripped)
       updatedDelays.set(callsign, delayAfterDrop(timeline, stripped, drop, dynamicDelays.get(callsign)))
       continue
