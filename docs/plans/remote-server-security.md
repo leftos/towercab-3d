@@ -1,6 +1,6 @@
 # Remote server security (TC3D-129 and its Urgent sibling)
 
-The design for closing the remote server's credential leak, from a read-only invariant pass over `d470aa6`. Line numbers are hints; re-resolve them with `rg -n` before a brief. The server is `src-tauri/src/server.rs` (axum, port 8765), the settings bridge `src-tauri/src/settings.rs`, the shared store `src/renderer/stores/globalSettingsStore.ts`.
+The design for closing the remote server's credential leak, from a read-only invariant pass over `d470aa6`. Line numbers are hints; re-resolve them with `rg -n` before a brief. The server is `src-tauri/src/server/` (axum, port 8765), the settings bridge `src-tauri/src/settings.rs`, the shared store `src/renderer/stores/globalSettingsStore.ts`.
 
 ## What is wrong today
 
@@ -39,7 +39,7 @@ The design for closing the remote server's credential leak, from a read-only inv
 4. Only Rust writes `vnasTokens`, and clearing them clears the file.
 5. Fresh and upgraded installs refuse non-local clients before any handler runs; the autostart (`lib.rs` ~:948-1001) runs before the webview, so the default lives in Rust.
 6. Requests with an unexpected Host are refused; WebSocket upgrades check `Origin`.
-7. Every path built from a request stays inside its root (containment issue). Enforced by `resolve_within` in `src-tauri/src/server.rs`, which every static, mod, MSFS cache, diagnostic and tower-position route goes through.
+7. Every path built from a request stays inside its root (containment issue). Enforced by `resolve_within` in `src-tauri/src/server/paths.rs`, which every static, mod, MSFS cache, diagnostic and tower-position route goes through.
 
 ## Fix shape
 
@@ -55,7 +55,7 @@ Rejected: a separate typed `RemoteGlobalSettings` (new non-secret fields silentl
 - `src-tauri/src/settings.rs` (inline `#[cfg(test)]`, as `vnas.rs` ~:1374): default server settings refuse non-local clients and `{"port":8765,"enabled":true}` deserialises restricted; `remote_view` holds no sentinel secret but keeps the ion token; the classification test.
 
   `merge_remote_write` keeps every secret across a redacted round trip with a display change. It ignores incoming `vnasTokens`, `licenseKey` and `cacheDirectory: "C:/"`, and takes the ion token only when the host's is empty; a host write keeps missing tokens and an internal clear removes them.
-- `src-tauri/src/server.rs`: host check (`192.168.1.5:8765`, `localhost`, `pc.local` pass; `evil.example` refused); `is_local_network_ip` table. Containment tests belong to the Urgent issue: `resolve_static_path(dist, "C:/Users/x/global-settings.json")` and `"../x"` are `None`, `"assets/app.js"` stays inside; the diagnostic filename refuses `../x`, `C:/x`, `a/b`. For each, move today's logic into the function unchanged first so the test fails on its assertion.
+- `src-tauri/src/server/`: host check (`192.168.1.5:8765`, `localhost`, `pc.local` pass; `evil.example` refused); `is_local_network_ip` table. Containment tests belong to the Urgent issue: `resolve_static_path(dist, "C:/Users/x/global-settings.json")` and `"../x"` are `None`, `"assets/app.js"` stays inside; the diagnostic filename refuses `../x`, `C:/x`, `a/b`. For each, move today's logic into the function unchanged first so the test fails on its assertion.
 - `tests/globalSettingsStore.remote.test.ts` (new; mock `@/utils/tauriApi` with `isTauri` false, `@/services/fsltlApi`, stub `localStorage`): `getSettings()` has no `vnasTokens`; `initializeGlobalSettings()` in remote mode sends no write; no remote write body holds `vnasTokens`.
 
 ## Doc drift for the docs sweep

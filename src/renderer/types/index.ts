@@ -245,8 +245,6 @@ export type { RemoteObservationData, RemoteSourceDrop } from './remote'
 export type {
   RealTrafficStoreState,
   // API request/response types
-  RTAuthRequest,
-  RTAuthResponse,
   // Store types
   RTConnectionStatus,
   RTErrorResponse,

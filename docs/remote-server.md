@@ -47,14 +47,13 @@ pub struct ServerState {
 | `/api/aerodromes` | GET | The bundled OSM aerodrome boundaries of towered airports, decompressed from `aerodromes.json.gz`; a missing file answers 404, a read failure `Could not load aerodromes` |
 | `/api/observations/ws` | WS | Observations WebSocket |
 | `/api/presence` | WS | Remote client presence tracking and official scenery change notices |
-| `/api/realtraffic/*` | POST | CORS proxy for RealTraffic API |
 | `/api/proxy` | GET | CORS proxy (VATSIM, Aviation Weather) |
 | `/api/log` | POST | Remote client logging endpoint |
 | `/api/diagnostic` | POST | Save a diagnostic file on the host; answers `{filename}` only. A remote browser's "Diagnostic file saved" dialog reads "Saved on the host PC as:" and the file name |
 
 Dev builds only: under `pnpm run vite:headless` (port 5174; never `pnpm run dev`, `vite preview` or a build) the Vite dev server answers a read-only subset of this table itself, for headless agent checks (`scripts/dev/devApi.ts`; recipe in `DRIVING_CONVENTIONS.md`, rule headless-first-render-checks).
 
-It serves `/api/global-settings` GET, the mod routes, `/api/tower-positions` GET, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/proxy` and `/api/dev-health`, and passes `/api/realtraffic/*` to Vite's proxy.
+It serves `/api/global-settings` GET, the mod routes, `/api/tower-positions` GET, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/proxy` and `/api/dev-health`.
 
 Official scenery comes from no store there: the mod routes list the airport folders of the serving tree's `scenery/` (or `TC3D_SCENERY_DIR`) under the version in each airport's `manifest.json`, and serve only `.official/{ICAO}/{version}/{manifest.json or model.glb}` of that version from it.
 
@@ -188,13 +187,12 @@ A settings export holds no keys or tokens and nothing from the `server` block, a
 
 ## CORS Proxy
 
-Browser security prevents direct cross-origin requests. The server provides proxy endpoints:
+Browser security prevents direct cross-origin requests. The server provides one proxy:
 
 | Endpoint | Proxies To |
 |----------|------------|
 | `/api/proxy?url=...` | VATSIM data API, Aviation Weather API, GitHub raw |
-| `/api/realtraffic/auth` | RealTraffic authentication |
-| `/api/realtraffic/traffic` | RealTraffic position data |
-| `/api/realtraffic/deauth` | RealTraffic logout |
 
 The proxy validates that URLs are on an allowed list before forwarding.
+
+RealTraffic has no proxy: signing in works only in the desktop app, and a remote browser receives the host's RealTraffic aircraft over `/api/observations/ws`.

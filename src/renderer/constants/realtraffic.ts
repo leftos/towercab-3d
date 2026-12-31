@@ -8,32 +8,6 @@
  */
 
 // ============================================================================
-// API ENDPOINTS
-// ============================================================================
-
-/**
- * RealTraffic API base URL
- *
- * All API endpoints are relative to this base URL.
- * Uses HTTPS for secure communication.
- */
-export const REALTRAFFIC_API_URL = 'https://rtwa.flyrealtraffic.com/v5'
-
-/**
- * Authentication endpoint (relative to base URL)
- *
- * POST /auth with license key to obtain session GUID
- */
-export const REALTRAFFIC_AUTH_ENDPOINT = '/auth'
-
-/**
- * Traffic data endpoint (relative to base URL)
- *
- * POST /traffic with session GUID and bounding box to get aircraft data
- */
-export const REALTRAFFIC_TRAFFIC_ENDPOINT = '/traffic'
-
-// ============================================================================
 // LICENSE FILE CONFIGURATION
 // ============================================================================
 
@@ -143,39 +117,6 @@ export const REALTRAFFIC_MAX_TIME_OFFSET = 60
  * Default: 1 minute
  */
 export const REALTRAFFIC_TIME_OFFSET_STEP = 1
-
-// ============================================================================
-// RETRY CONFIGURATION
-// ============================================================================
-
-/**
- * Maximum retry attempts for failed requests
- *
- * Number of times to retry a failed API request before giving up.
- *
- * Default: 3 retries
- */
-export const REALTRAFFIC_MAX_RETRIES = 3
-
-/**
- * Base retry delay in milliseconds
- *
- * Initial delay before first retry. Uses exponential backoff:
- * delay * (attempt ^ 2)
- *
- * Default: 1000ms (1 second)
- */
-export const REALTRAFFIC_RETRY_DELAY = 1000
-
-/**
- * Session refresh interval in milliseconds
- *
- * How often to refresh the session to prevent expiry.
- * Sessions may expire if not used for extended periods.
- *
- * Default: 300000ms (5 minutes)
- */
-export const REALTRAFFIC_SESSION_REFRESH_INTERVAL = 300000
 
 // ============================================================================
 // UNIT CONVERSION

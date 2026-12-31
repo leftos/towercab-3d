@@ -18,7 +18,7 @@ Files are in the order to read them, under `src/renderer/` except `src-tauri/`, 
 |---|---|---|
 | How insets and remote browsers hear that an aircraft was removed or a source's data ended | `stores/aircraftTimelineStore.ts` → `stores/aircraftRemovalListeners.ts` → `services/SettingsSharedWorkerService.ts` (`broadcastRemovals`, `broadcastSourceDrops`) → `src-tauri/src/lib.rs` (`broadcast_source_drops`) → `src-tauri/src/server/observations.rs` (`Removals`, `SourceDrops`) → `hooks/useSharedWorkerConsumer.ts` → `hooks/useRemoteObservations.ts` (`toSourceDrops`) | [remote-sockets.md](remote-sockets.md) |
 | What a remote browser receives for each aircraft | `services/SettingsSharedWorkerService.ts` (`toRemoteObservation`) → `src-tauri/src/server/observations.rs` (`ObservationData`) → `types/remote.ts` (`RemoteObservationData`) → `hooks/useRemoteObservations.ts` (`toTimelineObservation`) → `stores/aircraftTimelineStore.ts` → `tests/remoteObservations.test.ts` | [remote-sockets.md](remote-sockets.md) |
-| Add or change an endpoint of the remote server, or its access checks | `src-tauri/src/server/mod.rs` (`create_router`) → `src-tauri/src/server/access.rs` → the endpoint group's module in `src-tauri/src/server/` → `src-tauri/src/server/paths.rs` → `utils/tauriApi.ts` | [remote-server.md](remote-server.md), "API Endpoints" |
+| Add or change an endpoint of the remote server, or its access checks | `src-tauri/src/server/mod.rs` (`create_router`) → `src-tauri/src/server/access.rs` → the endpoint group's module in `src-tauri/src/server/` → `src-tauri/src/server/paths.rs` → `utils/tauriApi.ts` → for a file route's desktop twin, `src-tauri/src/mods.rs` and `src-tauri/src/files.rs` → for the proxy, `src-tauri/src/server/proxy.rs` with `services/MetarService.ts` → `src-tauri/src/lib.rs` (the server's start with the app) → `src-tauri/src/server/test_support.rs` and the tests in `src-tauri/src/server/access.rs` | [remote-server.md](remote-server.md), "API Endpoints" |
 
 ## Overview
 
@@ -52,7 +52,7 @@ The Tauri desktop app runs an **HTTP server** (axum, port 8765) that serves the 
 │    │  MSFS API: /api/msfs/models, /api/msfs/convert           │    │
 │    │  Observations WS: /api/observations/ws                   │    │
 │    │  Presence WS: /api/presence                              │    │
-│    │  CORS Proxy: /api/proxy, /api/realtraffic/*              │    │
+│    │  CORS Proxy: /api/proxy                                  │    │
 │    └──────────────────────────────────────────────────────────┘    │
 │                                                                     │
 └───────────────────────────────────┬─────────────────────────────────┘
@@ -82,7 +82,7 @@ The Tauri desktop app runs an **HTTP server** (axum, port 8765) that serves the 
 ```
 Desktop App (Tauri + React)
 ├─ Rust Backend (src-tauri/src/)
-│   ├─ main.rs - App initialization, Tauri commands
+│   ├─ lib.rs - App initialization, Tauri commands
 │   └─ server/ - axum HTTP server (port 8765)
 │        ├─ Static file serving (/assets/, /index.html)
 │        ├─ Mods API (/api/mods/*)

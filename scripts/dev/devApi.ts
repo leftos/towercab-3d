@@ -182,10 +182,9 @@ function streamFile(res: ServerResponse, path: string, contentType: string, logg
 }
 
 /**
- * The dev API's request handler. It answers `/api/*` (except `/api/realtraffic/*`, passed on to
- * Vite's proxy once the request is admitted) and hands every other path to `next`. Nothing it does
- * writes to disk, and no error it meets reaches Vite's error page, logger or HMR channel with
- * anything but a fixed message.
+ * The dev API's request handler. It answers `/api/*` and hands every other path to `next`. Nothing
+ * it does writes to disk, and no error it meets reaches Vite's error page, logger or HMR channel
+ * with anything but a fixed message.
  */
 export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
   const { logger } = options
@@ -429,10 +428,6 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
       if (refusal) {
         if (req.method !== 'GET') await discardBody(req)
         sendJson(res, 403, { error: refusal })
-        return
-      }
-      if (path.startsWith('/api/realtraffic/')) {
-        next()
         return
       }
       await route(req, res, path, new URLSearchParams(rawQuery))

@@ -181,7 +181,7 @@ adsb.fi answers a request with an `Origin` header without any `Access-Control-Al
 
 The limit of one request per second counts per internet address, so everything on this PC shares it. That fits the present design: remote browsers never poll, but get the host's observations over `/api/observations/ws`, and insets get them from the main window. One limiter in Rust, beside the command, keeps it true whatever the pages do.
 
-No `/api/adsb/*` route should be added to `server/proxy.rs`: it would let any device on the network spend the limit (compare TC3D-176, Stop /api/realtraffic/* working as an open proxy).
+No `/api/adsb/*` route should be added to `server/proxy.rs`: it would let any device on the network spend the limit.
 
 Best timing: one request every 2 s, sent about 0.2 s after the next snapshot is due (`now` plus 2 s). It halves the requests of the recording and gets each snapshot nearly as fresh as it can be.
 

@@ -12,43 +12,6 @@
  */
 
 // ============================================================================
-// AUTHENTICATION TYPES
-// ============================================================================
-
-/**
- * RealTraffic authentication request payload
- *
- * Sent to POST /v5/auth to start a session.
- */
-export interface RTAuthRequest {
-  /** RealTraffic license key (from RealTraffic.lic or manual entry) */
-  lic: string
-}
-
-/**
- * RealTraffic authentication response
- *
- * Returned from POST /v5/auth.
- * Note: Field names use exact casing from API (GUID is uppercase).
- */
-export interface RTAuthResponse {
-  /** API status code (200 = success) */
-  status: number
-  /** Session GUID for subsequent API calls (uppercase from API) */
-  GUID: string
-  /** License type: 0 = Standard, 2 = Professional */
-  type: number
-  /** Rate limit for traffic requests in milliseconds */
-  rrl: number
-  /** Rate limit for weather requests in milliseconds */
-  wrrl: number
-  /** License expiry timestamp (Unix seconds) */
-  expiry: number
-  /** Error message (present when status !== 200) */
-  message?: string
-}
-
-// ============================================================================
 // TRAFFIC REQUEST TYPES
 // ============================================================================
 

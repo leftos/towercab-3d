@@ -42,10 +42,7 @@ use msfs_models::{
 };
 use observations::observations_websocket_handler;
 use presence::presence_websocket_handler;
-use proxy::{
-    proxy_request, realtraffic_auth, realtraffic_deauth, realtraffic_parked_traffic,
-    realtraffic_traffic,
-};
+use proxy::proxy_request;
 use remote_log::remote_log;
 use static_files::serve_static;
 use tauri::Manager;
@@ -260,14 +257,6 @@ fn create_router(state: Arc<ServerState>) -> Router {
         )
         .route("/api/vmr-rules", get(get_vmr_rules))
         .route("/api/proxy", get(proxy_request))
-        // RealTraffic proxy endpoints (to bypass CORS)
-        .route("/api/realtraffic/auth", post(realtraffic_auth))
-        .route("/api/realtraffic/traffic", post(realtraffic_traffic))
-        .route(
-            "/api/realtraffic/parked-traffic",
-            post(realtraffic_parked_traffic),
-        )
-        .route("/api/realtraffic/deauth", post(realtraffic_deauth))
         // Unified observations WebSocket for all data sources (VATSIM, vNAS, RealTraffic)
         .route("/api/observations/ws", get(observations_websocket_handler))
         // Presence WebSocket for tracking connected remote clients

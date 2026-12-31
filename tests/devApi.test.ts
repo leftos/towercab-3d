@@ -1010,7 +1010,6 @@ describe('devApi', () => {
     const routes: [string, number][] = [
       ['/api/dev-health', 200],
       ['/api/mods/discover', 200],
-      ['/api/realtraffic/auth', 299],
     ]
     for (const [path, served] of routes) {
       for (const headers of refused) {
@@ -1145,22 +1144,24 @@ describe('devApi', () => {
     expect(upstream).toHaveBeenCalledTimes(calls)
   })
 
-  it('unknownApiIs404AndRealtrafficPassesThrough', async () => {
+  it('unknownApiIs404', async () => {
     const port = await listen(options())
     for (const path of ['/api/nope', '/api/vmr-rules', '/api/msfs/index', '/api/mods/aircraft', '/api']) {
       const reply = await send(port, path)
       expect({ path, status: reply.status }).toEqual({ path, status: 404 })
       expect(reply.headers['content-type']).toMatch(/application\/json/)
     }
-    const traffic = await send(port, '/api/realtraffic/auth', { method: 'POST', body: '{}' })
-    expect(traffic.status).toBe(299)
+    const posted = await send(port, '/api/realtraffic/auth', { method: 'POST', body: '{}' })
+    const unknown = await send(port, '/api/nope', { method: 'POST', body: '{}' })
+    expect(posted.status).toBe(405)
+    expect({ status: posted.status, body: posted.body }).toEqual({ status: unknown.status, body: unknown.body })
     expect((await send(port, '/index.html')).status).toBe(299)
     expect((await send(port, '/apix')).status).toBe(299)
 
     const handler = createDevApiHandler(options())
     const next = vi.fn()
     const res = fakeResponse()
-    await handler(fakeRequest('10.0.0.5', '/api/realtraffic/auth'), res as unknown as ServerResponse, next)
+    await handler(fakeRequest('10.0.0.5', '/api/nope'), res as unknown as ServerResponse, next)
     expect(res.statusCode).toBe(403)
     expect(next).not.toHaveBeenCalled()
   })
