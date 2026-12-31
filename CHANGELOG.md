@@ -15,6 +15,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - After a shower, wet runways and aprons now take on a little of the clearing sky's blue instead of a flat grey haze.
 
 ### Fixed
+- A browser on another device now reconnects by itself after a lost network, sleep or a restart of the desktop app.
 - The official scenery of all ten airports now stands where the satellite picture has it, about 1.5 m further west.
 - RealTraffic aircraft at airports near sea level, such as KSFO and KBOS, no longer jump up about 30 m when a report is late.
 - Rain and snow no longer fall through the clear air above the clouds.

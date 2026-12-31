@@ -26,7 +26,7 @@ use std::os::windows::process::CommandExt;
 use tauri::Manager;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, watch};
 
 // Module declarations
 pub mod conversion;
@@ -49,8 +49,8 @@ pub use settings::GlobalSettings;
 // GLOBAL STATE
 // =============================================================================
 
-// Global storage for the HTTP server shutdown channel
-static HTTP_SERVER_SHUTDOWN: Mutex<Option<broadcast::Sender<()>>> = Mutex::new(None);
+// Global storage for the running HTTP server's stop
+static HTTP_SERVER_STOP: Mutex<Option<watch::Sender<bool>>> = Mutex::new(None);
 
 // Global log file path (set from TOWERCAB_LOG_FILE env var)
 static LOG_FILE_PATH: Mutex<Option<String>> = Mutex::new(None);
@@ -373,7 +373,7 @@ fn get_lan_ips() -> Vec<String> {
 async fn start_http_server(app: tauri::AppHandle, port: u16) -> Result<ServerStatus, String> {
     // Check if server is already running
     {
-        let guard = HTTP_SERVER_SHUTDOWN.lock().map_err(|e| e.to_string())?;
+        let guard = HTTP_SERVER_STOP.lock().map_err(|e| e.to_string())?;
         if guard.is_some() {
             return Err("Server is already running".to_string());
         }
@@ -382,10 +382,10 @@ async fn start_http_server(app: tauri::AppHandle, port: u16) -> Result<ServerSta
     // Start the server
     let handles = server::start_server(app, port).await?;
 
-    // Store the shutdown channel, observations sender, and port
+    // Store the stop, observations sender, and port
     {
-        let mut guard = HTTP_SERVER_SHUTDOWN.lock().map_err(|e| e.to_string())?;
-        *guard = Some(handles.shutdown_tx);
+        let mut guard = HTTP_SERVER_STOP.lock().map_err(|e| e.to_string())?;
+        *guard = Some(handles.stop_tx);
     }
     {
         let mut obs_guard = OBSERVATIONS_TX.lock().map_err(|e| e.to_string())?;
@@ -478,10 +478,10 @@ fn broadcast_airport_sync(icao: Option<String>, realtraffic_active: bool) {
 /// Stop the HTTP server
 #[tauri::command]
 fn stop_http_server() -> Result<(), String> {
-    let mut guard = HTTP_SERVER_SHUTDOWN.lock().map_err(|e| e.to_string())?;
+    let mut guard = HTTP_SERVER_STOP.lock().map_err(|e| e.to_string())?;
 
-    if let Some(shutdown_tx) = guard.take() {
-        let _ = shutdown_tx.send(());
+    if let Some(stop_tx) = guard.take() {
+        stop_tx.send_replace(true);
         // Clear the stored port
         if let Ok(mut port_guard) = HTTP_SERVER_PORT.lock() {
             *port_guard = None;
@@ -496,7 +496,7 @@ fn stop_http_server() -> Result<(), String> {
 /// Get the current HTTP server status
 #[tauri::command]
 fn get_http_server_status() -> ServerStatus {
-    let is_running = HTTP_SERVER_SHUTDOWN
+    let is_running = HTTP_SERVER_STOP
         .lock()
         .map(|guard| guard.is_some())
         .unwrap_or(false);
@@ -1087,8 +1087,8 @@ pub fn run() {
                     );
                     match server::start_server(app_handle.clone(), port).await {
                         Ok(handles) => {
-                            if let Ok(mut guard) = HTTP_SERVER_SHUTDOWN.lock() {
-                                *guard = Some(handles.shutdown_tx);
+                            if let Ok(mut guard) = HTTP_SERVER_STOP.lock() {
+                                *guard = Some(handles.stop_tx);
                             }
                             if let Ok(mut obs_guard) = OBSERVATIONS_TX.lock() {
                                 *obs_guard = Some(handles.observations_tx);

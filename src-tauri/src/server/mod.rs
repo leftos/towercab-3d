@@ -48,7 +48,7 @@ use proxy::proxy_request;
 use remote_log::remote_log;
 use static_files::serve_static;
 use tauri::Manager;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, watch};
 use tower_positions::{get_tower_position_overrides, get_tower_positions, update_tower_position};
 use vmr_rules::get_vmr_rules;
 
@@ -65,26 +65,34 @@ pub struct ServerState {
     pub observations_tx: broadcast::Sender<ObservationMessage>,
     /// Count of currently connected remote clients (WebSocket connections)
     pub connected_clients: AtomicUsize,
+    /// Count of open observations sockets
+    pub observation_sockets: Arc<AtomicUsize>,
     /// Current synced airport ICAO for RealTraffic mode (None = not set)
     pub synced_airport: std::sync::RwLock<Option<String>>,
     /// Whether RealTraffic data source is currently active
     pub realtraffic_active: std::sync::RwLock<bool>,
     /// Airport codes whose installed official scenery changed, from the app's scenery host
     pub scenery_changes: broadcast::Sender<String>,
-    /// Sends when the server stops, so open presence sockets close
-    pub shutdown_tx: broadcast::Sender<()>,
+    /// Holds true once this server has stopped, so its sockets close
+    pub stop_tx: watch::Sender<bool>,
 }
 
 /// Server handles returned from start_server
 pub struct ServerHandles {
-    /// Send to this channel to shut down the server
-    pub shutdown_tx: broadcast::Sender<()>,
+    /// Set to true to stop the server and close its sockets
+    pub stop_tx: watch::Sender<bool>,
     /// Send unified observations to this channel for WebSocket relay
     pub observations_tx: broadcast::Sender<ObservationMessage>,
 }
 
+/// Waits until the server has stopped, and returns at once when it already has.
+async fn server_stopped(stopped: &mut watch::Receiver<bool>) {
+    // An error means the server's state is gone, which is a stop too
+    let _ = stopped.wait_for(|stopped| *stopped).await;
+}
+
 /// Start the HTTP server on a background thread
-/// Returns handles for shutdown and vNAS broadcast
+/// Returns handles for its stop and vNAS broadcast
 pub async fn start_server(
     app_handle: tauri::AppHandle,
     port: u16,
@@ -118,8 +126,8 @@ pub async fn start_server(
     let (observations_tx, _) = broadcast::channel::<ObservationMessage>(256);
     let observations_tx_return = observations_tx.clone();
 
-    // Create shutdown channel before the state, which keeps a clone for open sockets
-    let (shutdown_tx, mut shutdown_rx) = broadcast::channel::<()>(1);
+    // Each start has a stop of its own; the state keeps a clone for the sockets
+    let (stop_tx, mut stopped) = watch::channel(false);
 
     // The scenery channel lives with the app, so it survives a server restart
     let scenery_changes = app_handle.state::<SceneryHost>().changes();
@@ -129,10 +137,11 @@ pub async fn start_server(
         dist_path,
         observations_tx,
         connected_clients: AtomicUsize::new(0),
+        observation_sockets: Arc::default(),
         synced_airport: std::sync::RwLock::new(None),
         realtraffic_active: std::sync::RwLock::new(false),
         scenery_changes,
-        shutdown_tx: shutdown_tx.clone(),
+        stop_tx: stop_tx.clone(),
     });
 
     // Build the router
@@ -156,7 +165,7 @@ pub async fn start_server(
             app.into_make_service_with_connect_info::<SocketAddr>(),
         )
         .with_graceful_shutdown(async move {
-            let _ = shutdown_rx.recv().await;
+            server_stopped(&mut stopped).await;
             tracing::info!("[Server] Shutting down...");
         })
         .await
@@ -164,7 +173,7 @@ pub async fn start_server(
     });
 
     Ok(ServerHandles {
-        shutdown_tx,
+        stop_tx,
         observations_tx: observations_tx_return,
     })
 }

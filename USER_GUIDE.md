@@ -177,6 +177,8 @@ When using remote mode, you'll see a status indicator in the top bar showing con
 | **No data** (yellow) | Connected but data is stale (no updates received recently) |
 | **Disconnected** (red) | WebSocket connection lost - will auto-reconnect |
 
+A browser that hears nothing from the host for about 30 seconds, as can happen after the device slept or changed networks, drops the connection and connects again by itself.
+
 The indicator uses source-aware thresholds: vNAS data is considered stale after 5 seconds, RealTraffic after 8 seconds, and VATSIM after 25 seconds.
 
 ### Limitations in Remote Mode

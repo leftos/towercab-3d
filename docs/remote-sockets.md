@@ -55,10 +55,28 @@ pub enum ObservationMessage {
     Removals { callsigns: Vec<String> },
     SourceDrops { drops: Vec<SourceDropData>, sent_at: u64 },
     Subscriptions { facilities: Vec<String> },
-    Init { session_facilities: Vec<String>, subscribed_facilities: Vec<String> },
+    Init { session_facilities: Vec<String>, subscribed_facilities: Vec<String>, vnas_state: String },
+    VnasState { state: String },
     AirportSync { icao: Option<String>, realtraffic_active: bool },
+    Heartbeat,
 }
 ```
+
+### Connection Life
+
+The host greets each observations socket with `init`, `airport_sync` and `heartbeat`, then sends a WebSocket ping and a `heartbeat` every 10 s. The heartbeat is for the page, whose script cannot see pings.
+
+The host closes a socket (`SocketEnd` in `src-tauri/src/server/observations.rs`) in these cases, besides the page's own close and a broken connection:
+
+- the page sent no frame through three pings, which is 30 to 40 s after its last one
+- a send took more than 10 s
+- the socket's receiver lagged behind the broadcast channel, so the page must reconnect for a fresh greeting
+- more than 64 of the page's requests waited to be served
+- the server stopped
+
+The stop is a watch channel (`ServerState::stop_tx`), so a socket still connecting when the server stops is closed too. A page's requests are served beside the relay, in the order they came, so a slow one holds up no aircraft.
+
+The page's side is `openRemoteSocket` in `src/renderer/services/remoteSocket.ts`. It connects again 3 s after a close. It replaces a socket that was silent for 30 s, which it checks every 10 s, when the page becomes visible and when the browser comes online. A host that never sent a heartbeat (an older one) may just be quiet, so its socket is kept until it closes.
 
 ### Removals
 
@@ -95,7 +113,12 @@ Host Frontend                  Rust Backend               Remote Client
       │                             │                          │
       │                             │───── init ──────────────>│
       │                             │  (session_facilities,    │
-      │                             │   subscribed_facilities) │
+      │                             │   subscribed_facilities, │
+      │                             │   vnas_state)            │
+      │                             │───── airport_sync ──────>│
+      │                             │───── heartbeat ─────────>│
+      │                             │  (then every 10 s,       │
+      │                             │   with a ping)           │
       │                             │                          │
       │                             │───── observations ──────>│
       │                             │  (batch of aircraft)     │
@@ -110,6 +133,9 @@ Host Frontend                  Rust Backend               Remote Client
       │                             │<──── subscribe ──────────│
       │                             │  (facilityId: "JFK")     │
       │                             │                          │
+      │                             │<──── set_airport ────────│
+      │                             │  (RealTraffic mode)      │
+      │                             │                          │
 ```
 
 ### Client-Side Reception
@@ -121,41 +147,47 @@ export function useRemoteObservations(): void {
   useEffect(() => {
     if (!isRemoteMode()) return
 
-    const wsUrl = getApiBaseUrl().replace(/^http/, 'ws') + '/api/observations/ws'
-    const ws = new WebSocket(wsUrl)
+    const socket = openRemoteSocket(`${getApiBaseUrl().replace(/^http/, 'ws')}/api/observations/ws`, {
+      onConnectedChange: (connected) => useRemoteStatusStore.getState().setWsConnected(connected),
+      onMessage: (message) => applyMessage(message as WebSocketMessage),
+    })
 
-    ws.onmessage = (event) => {
-      const message = JSON.parse(event.data)
-
-      switch (message.type) {
-        case 'init':
-          setSessionFacilities(message.session_facilities)
-          setSubscribedFacilities(message.subscribed_facilities)
-          break
-
-        case 'observations':
-          // Convert to AircraftObservation format, add to timeline store
-          addObservationBatch(message.data.map((obs) => toTimelineObservation(obs, Date.now())))
-          break
-
-        case 'removals':
-          message.callsigns.forEach(removeAircraft)
-          break
-
-        case 'source_drops':
-          applySourceDrops(toSourceDrops(message, Date.now()))
-          break
-
-        case 'subscriptions':
-          setSubscribedFacilities(message.facilities)
-          break
-
-        case 'airport_sync':
-          setAirportSync(message.icao, message.realtraffic_active)
-          break
-      }
-    }
+    return () => socket.stop()
   }, [])
+}
+
+function applyMessage(message: WebSocketMessage): void {
+  switch (message.type) {
+    case 'init':
+      // Session and subscribed facilities, and the vNAS state, "disconnected" included
+      applyInit(message)
+      break
+
+    case 'observations':
+      // Convert to AircraftObservation format, add to timeline store
+      applyObservations(message.data)
+      break
+
+    case 'removals':
+      message.callsigns.forEach(removeAircraft)
+      break
+
+    case 'source_drops':
+      applySourceDrops(toSourceDrops(message, Date.now()))
+      break
+
+    case 'subscriptions':
+      setSubscribedFacilities(message.facilities)
+      break
+
+    case 'airport_sync':
+      setAirportSync(message.icao, message.realtraffic_active)
+      break
+
+    case 'vnas_state':
+      setStateOnly(message.state)
+      break
+  }
 }
 ```
 
@@ -271,7 +303,7 @@ Remote Client                    Host Server
 
 **Scenery notices:** when an install or a removal changes an airport's official scenery, the host sends each connected browser one text frame, `{"type":"scenery_changed","code":"KSFO"}`. The browser re-reads that airport's scenery and then follows its default camera, as the desktop window does on `scenery-changed`. Messages the browser sends are ignored.
 
-**Missed notices:** the host subscribes a socket to changes and to server stop before it answers the upgrade, so none falls between connecting and listening. It closes the socket when the socket's change receiver lags or the server stops.
+**Missed notices:** the host subscribes a socket to changes and to server stop before it answers the upgrade, so none falls between connecting and listening, and a socket still connecting when the server stops is closed too. It closes the socket when the socket's change receiver lags or the server stops.
 
 On every open the browser compares the official scenery it holds with the host's list (`staleOfficialScenery` in `ModService.ts`) and re-reads only the airports that differ.
 

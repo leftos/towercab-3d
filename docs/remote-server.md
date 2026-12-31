@@ -16,10 +16,11 @@ pub struct ServerState {
     pub dist_path: PathBuf,
     pub observations_tx: broadcast::Sender<ObservationMessage>,
     pub connected_clients: AtomicUsize,
+    pub observation_sockets: Arc<AtomicUsize>,
     pub synced_airport: RwLock<Option<String>>,
     pub realtraffic_active: RwLock<bool>,
     pub scenery_changes: broadcast::Sender<String>,
-    pub shutdown_tx: broadcast::Sender<()>,
+    pub stop_tx: watch::Sender<bool>,
 }
 ```
 

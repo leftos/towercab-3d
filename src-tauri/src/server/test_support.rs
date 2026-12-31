@@ -1,7 +1,12 @@
 //! Helpers shared by the tests of the server's modules.
 
 use std::fs;
+use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::time::Duration;
+
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
 
 use super::paths::ResolveError;
 
@@ -27,6 +32,127 @@ pub(super) fn upgrade_request(path: &str, host: &str, origin: &str) -> String {
          Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\
          Origin: {origin}\r\n\r\n"
     )
+}
+
+/// Bounds a wait on a socket that only a broken one reaches.
+pub(super) const RELAY_GUARD: Duration = Duration::from_secs(15);
+
+/// Serves `app` on a free loopback port.
+pub(super) async fn serve_on_loopback(
+    app: axum::Router,
+) -> (SocketAddr, tokio::task::JoinHandle<()>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind a free port");
+    let addr = listener.local_addr().expect("listener address");
+    let service = app.into_make_service_with_connect_info::<SocketAddr>();
+    let task = tokio::spawn(async move {
+        let _ = axum::serve(listener, service).await;
+    });
+    (addr, task)
+}
+
+/// A WebSocket client on a raw socket, so tests read the exact bytes the server sends.
+pub(super) struct RelayClient {
+    stream: TcpStream,
+}
+
+impl RelayClient {
+    /// Opens a WebSocket at `path` and returns the client once it is upgraded.
+    pub(super) async fn connect(addr: SocketAddr, path: &str) -> Self {
+        let mut stream = TcpStream::connect(addr).await.expect("connect");
+        let request = upgrade_request(path, "127.0.0.1:8765", "http://127.0.0.1:8765");
+        stream
+            .write_all(request.as_bytes())
+            .await
+            .expect("send the upgrade request");
+        let mut head = Vec::new();
+        let mut byte = [0u8; 1];
+        loop {
+            let read = tokio::time::timeout(RELAY_GUARD, stream.read(&mut byte))
+                .await
+                .expect("an upgrade response within the hang guard")
+                .expect("read the upgrade response");
+            assert!(read > 0, "closed before the upgrade response ended");
+            head.push(byte[0]);
+            if head.ends_with(b"\r\n\r\n") {
+                break;
+            }
+        }
+        let head = String::from_utf8(head).expect("a text upgrade response");
+        assert!(head.starts_with("HTTP/1.1 101"), "{head}");
+        Self { stream }
+    }
+
+    /// Sends a masked text frame, as a browser does.
+    pub(super) async fn send_text(&mut self, text: &str) {
+        self.send_frame(0x1, text.as_bytes()).await;
+    }
+
+    /// Sends a whole masked frame with the given opcode.
+    pub(super) async fn send_frame(&mut self, opcode: u8, payload: &[u8]) {
+        assert!(payload.len() < 126, "the test frame fits one length byte");
+        let mut frame = vec![0x80 | opcode, 0x80 | payload.len() as u8, 0, 0, 0, 0];
+        frame.extend_from_slice(payload);
+        self.stream.write_all(&frame).await.expect("send a frame");
+        self.stream.flush().await.expect("flush the frame");
+    }
+
+    /// The next frame's opcode and payload, or `None` once the server closed the socket.
+    pub(super) async fn next_frame(&mut self) -> Option<(u8, Vec<u8>)> {
+        tokio::time::timeout(RELAY_GUARD, read_frame(&mut self.stream))
+            .await
+            .expect("a frame or a close within the hang guard")
+    }
+
+    /// Waits until the server closes the socket; a close frame before the end is fine.
+    pub(super) async fn expect_closed(&mut self) {
+        loop {
+            match self.next_frame().await {
+                None => return,
+                Some((0x8, _)) => {}
+                Some((opcode, payload)) => {
+                    panic!("the socket stayed open: opcode {opcode}, payload {payload:?}")
+                }
+            }
+        }
+    }
+}
+
+/// Reads one WebSocket frame from the server, or `None` at the end of the stream.
+async fn read_frame(stream: &mut TcpStream) -> Option<(u8, Vec<u8>)> {
+    let mut first = [0u8; 1];
+    if stream.read(&mut first).await.expect("read a frame") == 0 {
+        return None;
+    }
+    let mut second = [0u8; 1];
+    stream
+        .read_exact(&mut second)
+        .await
+        .expect("read the frame length");
+    let opcode = first[0] & 0x0f;
+    let mut length = usize::from(second[0] & 0x7f);
+    if length == 126 {
+        let mut extended = [0u8; 2];
+        stream
+            .read_exact(&mut extended)
+            .await
+            .expect("read the frame length");
+        length = usize::from(u16::from_be_bytes(extended));
+    } else if length == 127 {
+        let mut extended = [0u8; 8];
+        stream
+            .read_exact(&mut extended)
+            .await
+            .expect("read the frame length");
+        length = usize::try_from(u64::from_be_bytes(extended)).expect("a frame length");
+    }
+    let mut payload = vec![0u8; length];
+    stream
+        .read_exact(&mut payload)
+        .await
+        .expect("read the frame payload");
+    Some((opcode, payload))
 }
 
 /// A fresh, empty folder under the system temp folder, removed when dropped.
