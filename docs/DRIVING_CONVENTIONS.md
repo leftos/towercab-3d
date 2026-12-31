@@ -187,7 +187,7 @@ A view here takes no `prepare`, `wetness` or any other field of `plan.ts` that `
 
 Every build is served with its own Vite and this repo's dev API, so each tree needs `pnpm install`. Live traffic and weather are blocked, the page's date comes from the plan, and a build's dev server with no Cesium ion token stops that build.
 
-On the Windows gate builder, take each build by itself. Make a worktree of its tag, copy `scripts/dev` of this repo to `<tag tree>/.tmp/routed/stills-tool/dev`, and run from this repo, with the paths after `--` read from the tag tree:
+On the Windows gate builder, take each build by itself. Make a worktree of its tag, copy `scripts/dev` of this repo to `<tag tree>/.tmp/routed/stills-tool/dev` and `scripts/scenery/publish/version.ts`, which the dev API imports, to `<tag tree>/.tmp/routed/stills-tool/scenery/publish/`, and run from this repo, with the paths after `--` read from the tag tree:
 
 `pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --cd <tag tree> --log <log> --timeout 1200 --slot heavy --os windows -- pnpm exec node .tmp/routed/stills-tool/dev/stills/compare.ts .tmp/routed/stills-tool/dev/stills/plans/release.json --builds <label>=.,<label>=.,<label>=. --take <label>`
 

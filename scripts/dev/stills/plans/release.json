@@ -135,6 +135,108 @@
       "note": "The scenery is what the served app lists for the airport; nothing is copied. A build whose served app lists no official scenery for KDEN is drawn without it, and report.json says so."
     },
     {
+      "name": "cab-rain",
+      "airport": "KSMF",
+      "hour": 14,
+      "camera": { "lat": 38.69061, "lon": -121.590995, "heightM": 16.77, "heading": 2, "pitch": -4 },
+      "weather": {
+        "precipitation": { "type": "rain", "intensity": "heavy" },
+        "clouds": [
+          { "type": "OVC", "altitudeFt": 2000, "convective": null }
+        ],
+        "wind": { "direction": 160, "speed": 15, "gustSpeed": null },
+        "visibilitySM": 4
+      },
+      "settings": {
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low", "enableLighting": true },
+        "weather": { "stageQuality": "high" }
+      },
+      "waitMs": 30000,
+      "caption": "KSMF from inside the tower cab in heavy rain, overcast at 2,000 ft, 4 SM. Same place, time and settings in every build, 3D buildings on. The tower cab, by DN, and the drops on its windows show only in a build that has them.",
+      "scenery": true
+    },
+    {
+      "name": "scenery-ksfo",
+      "airport": "KSFO",
+      "hour": 17,
+      "camera": { "lat": 37.614214, "lon": -122.379809, "heightM": 45.71, "heading": 298, "pitch": -4 },
+      "weather": {
+        "precipitation": null,
+        "clouds": [],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "high", "enableLighting": true },
+        "graphics": { "enableShadows": true, "buildingShadows": true, "shadowMaxDistance": 10000 },
+        "weather": { "stageQuality": "high" }
+      },
+      "waitMs": 20000,
+      "caption": "KSFO control tower and terminals in the late afternoon, clear sky. Same place, time and settings in every build, 3D buildings on. The official scenery and the shadows of buildings show only in a build that has them.",
+      "scenery": true
+    },
+    {
+      "name": "scenery-klax",
+      "airport": "KLAX",
+      "hour": 19.25,
+      "camera": { "lat": 33.943165, "lon": -118.402686, "heightM": 4.12, "heading": 10, "pitch": 6 },
+      "weather": {
+        "precipitation": null,
+        "clouds": [],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low", "enableLighting": true },
+        "weather": { "stageQuality": "high" }
+      },
+      "waitMs": 20000,
+      "caption": "KLAX Theme Building at dusk, clear sky. Same place, time and settings in every build, 3D buildings on. The official scenery shows only in a build that has it.",
+      "scenery": true
+    },
+    {
+      "name": "sunset-clouds",
+      "airport": "KMRY",
+      "hour": 19,
+      "camera": { "lat": 36.588808, "lon": -121.850218, "heightM": 23.01, "heading": 298, "pitch": 10 },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          { "type": "SCT", "altitudeFt": 4000, "convective": null },
+          { "type": "BKN", "altitudeFt": 12000, "convective": null }
+        ],
+        "wind": { "direction": 270, "speed": 10, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low", "enableLighting": true },
+        "weather": { "stageQuality": "high" }
+      },
+      "waitMs": 20000,
+      "caption": "Sunset at KMRY, scattered clouds at 4,000 ft and broken at 12,000 ft. Same place, time and settings in every build, 3D buildings on. Each build draws its own cloud shapes."
+    },
+    {
+      "name": "storm-kden",
+      "airport": "KDEN",
+      "hour": 17,
+      "camera": { "lat": 39.846, "lon": -104.6677, "heightM": 1680, "heading": 317, "pitch": 4 },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          { "type": "BKN", "altitudeFt": 4500, "convective": "CB" }
+        ],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low", "enableLighting": true },
+        "weather": { "stageQuality": "high" }
+      },
+      "waitMs": 20000,
+      "caption": "A thundercloud over KDEN, base at 4,500 ft. Same place, time and settings in every build, 3D buildings on. Each build draws its own cloud shapes.",
+      "scenery": true
+    },
+    {
       "name": "inset-day",
       "airport": "KSFO",
       "hour": 14,
