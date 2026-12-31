@@ -4,6 +4,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { INTERPOLATION_RADIUS_NM, INTERPOLATION_STATION_COUNT } from '@/constants'
 import type { Convective, DistancedMetar, Obscuration, Precipitation, PrecipitationState, WindState } from '@/types'
+import type { WeatherReport } from '@/utils/groundSnow'
 import { toCloudLayers, visibilityToFogDensity } from '@/utils/metarDerived'
 import {
   parseConvectiveClouds,
@@ -144,6 +145,29 @@ class MetarService {
       console.warn(`Failed to fetch METAR for ${normalizedIcao}:`, error)
       return cached?.data ?? null
     }
+  }
+
+  /**
+   * Fetch one station's METARs and SPECIs of the last 24 hours, newest first as the API sends them; not cached
+   *
+   * @returns An empty list when the API has no data (an empty body)
+   * @throws When the request fails or the reply is not a list
+   */
+  async fetchHistory(icao: string): Promise<WeatherReport[]> {
+    const responseText = await fetchUrl(`${METAR_API_URL}?ids=${icao.toUpperCase()}&format=json&hours=24`)
+    if (!responseText.trim()) return []
+
+    const data: unknown = JSON.parse(responseText)
+    if (!Array.isArray(data)) {
+      throw new Error(`METAR history for ${icao} is not a list of reports`)
+    }
+    return data
+      .filter((raw) => raw.rawOb && raw.obsTime)
+      .map((raw) => ({
+        obsTime: raw.obsTime * 1000,
+        rawOb: raw.rawOb,
+        tempC: typeof raw.temp === 'number' ? raw.temp : null,
+      }))
   }
 
   /**

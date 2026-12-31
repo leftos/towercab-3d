@@ -1,7 +1,7 @@
 /** The one upstream `/api/proxy` forwards to. */
 const METAR_HOST = 'aviationweather.gov'
 const METAR_PATH = '/api/data/metar'
-const METAR_PARAMS = new Set(['ids', 'bbox', 'format'])
+const METAR_PARAMS = new Set(['ids', 'bbox', 'format', 'hours'])
 /** The one `format` the proxy asks for, so an upstream reply is never HTML or script. */
 const METAR_FORMAT = 'json'
 
@@ -24,7 +24,7 @@ export interface UpstreamLimits {
 /**
  * The METAR API URL in a `/api/proxy?url=` value, or null for anything else: only
  * `https://aviationweather.gov/api/data/metar` on the default port, without credentials, with no
- * query parameter but `ids`, `bbox` and `format`, and `format=json` given exactly once.
+ * query parameter but `ids`, `bbox`, `format` and `hours`, and `format=json` given exactly once.
  */
 export function metarTarget(raw: string): URL | null {
   let url: URL

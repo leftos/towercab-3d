@@ -37,17 +37,21 @@ By the orchestrator, open to the owner:
 
 ## 1. How much lies
 
-`groundStateFrom(reports, now)`, pure, in a new `utils/groundSnow.ts`. It steps through the reports oldest first, at most an hour a step, and gives: snow water (mm), depth (mm), whether the top is loose, wetness, and standing water.
+`groundStateFrom(reports, now)`, pure, in `utils/groundSnow.ts`. It steps through the reports oldest first, at most an hour a step, and gives: snow water (mm), depth (mm), whether the top is loose, wetness, and standing water. The reckoning is built, with the history request (`metarService.fetchHistory`) that feeds it, but nothing calls it yet.
 
-- **Falls:** measured amounts first (the last-hour group, else the three- and six-hour ones), else a rate by type and intensity. Visibility is a poor guide to the snow rate, so it only tells light, moderate and heavy apart where the report's own sign is missing.
+- **Reports:** the ground is bare and dry before the first one, and none at all gives no state, not a bare one. A report's conditions hold until the next, 75 minutes at most; after that nothing falls, and the last temperature goes on melting. A report without a temperature keeps the last known one. Of two with one time the corrected one counts.
+- **Falls:** a rate by type and intensity, which measured amounts replace: the last-hour group first (not that of a SPECI), then the three- and six-hour ones over the time no hourly amount covers. An amount in whose time no precipitation is reported is ignored.
+
+  Snow grains fall at the light snow rate, ice crystals add nothing, and each of a mix counts for its share. Intensity is the report's own sign; visibility is not used, being a poor guide to the snow rate.
 - **Snow or rain** by the reported type, never by temperature.
-- **Depth** from the water by the density of new snow at the air temperature, settling with age.
+- **Depth** from the water by the density of new snow at the air temperature, settling with age. Ice pellets and small hail pile at a fixed, higher density.
 - **Melt** by degree-hours above freezing, faster in rain.
-- **Measured depth** (`4/sss`, `SNINCR`) replaces the sum from that report on. A missing group never means bare ground.
-- **Loose** when the snow fell dry, below freezing, and the air has not been above freezing since. Only loose snow is blown about.
+- **Measured depth** (`4/sss`, `SNINCR`) replaces the sum from that report on, at the density of the sum (a fixed one where the sum is bare). A missing group never means bare ground.
+- **Loose** when the snow fell dry, below freezing, and since then the air has not been above freezing and neither rain nor ice pellets have fallen. Only loose snow is blown about.
+- **Wetness and standing water** come from rain and melt. Standing water drains away within hours; below freezing there is none, and the ground is not wet unless rain is falling.
 - **Ground covered** follows depth softly, so a few millimetres show grass through them and about 30 mm close the cover.
 
-Needed from the weather side: a history request in `services/MetarService.ts` (24 hours, one station), the temperature, and the remarks the parser cuts off today. The constants and their sources are in the research note, section 3.
+The rates, densities and times are the constants of `utils/groundSnow.ts`; their sources are in the research note, section 3.
 
 ## 2. Drawing the cover
 

@@ -209,3 +209,56 @@ describe('MetarService obscuration', () => {
     expect(result?.obscuration).toBe('smoke')
   })
 })
+
+describe('MetarService history', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubReply(body: string, status = 200) {
+    const fetched = vi.fn(async (_url: string) => new Response(status === 204 ? null : body, { status }))
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('fetch', fetched)
+    return fetched
+  }
+
+  it('asks for 24 hours of one station', async () => {
+    const fetched = stubReply(JSON.stringify([{ obsTime: 1000, temp: -5, rawOb: 'KMSP 010000Z -SN M05/M07' }]))
+
+    const reports = await metarService.fetchHistory('kmsp')
+
+    expect(decodeURIComponent(fetched.mock.calls[0][0])).toBe(
+      '/api/proxy?url=https://aviationweather.gov/api/data/metar?ids=KMSP&format=json&hours=24',
+    )
+    expect(reports).toEqual([{ obsTime: 1_000_000, rawOb: 'KMSP 010000Z -SN M05/M07', tempC: -5 }])
+  })
+
+  it('reads an empty body as no reports', async () => {
+    stubReply('', 204)
+
+    expect(await metarService.fetchHistory('KMSP')).toEqual([])
+  })
+
+  it('gives a null temperature without temp and leaves out an entry without rawOb or obsTime', async () => {
+    stubReply(
+      JSON.stringify([
+        { obsTime: 2000, rawOb: 'KMSP 010000Z -SN' },
+        { obsTime: 3000, temp: 1 },
+        { rawOb: 'KMSP 010000Z' },
+      ]),
+    )
+
+    expect(await metarService.fetchHistory('KMSP')).toEqual([
+      { obsTime: 2_000_000, rawOb: 'KMSP 010000Z -SN', tempC: null },
+    ])
+  })
+
+  it.each([
+    ['an HTTP error', '', 500],
+    ['a body that is not a list', '{"status":"error"}', 200],
+  ])('throws on %s', async (_case, body, status) => {
+    stubReply(body, status)
+
+    await expect(metarService.fetchHistory('KMSP')).rejects.toThrow()
+  })
+})

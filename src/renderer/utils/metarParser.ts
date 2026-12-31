@@ -1,4 +1,5 @@
-// Pure parsing of a METAR or SPECI report: present weather and wind from the raw text, visibility from the API's field
+// Pure parsing of a METAR or SPECI report: present weather, wind, temperature and the remarks on precipitation from the
+// raw text, visibility from the API's field
 
 import { WEATHER_STAGE_NO_FOG_VISIBILITY_SM } from '@/constants'
 import type {
@@ -66,6 +67,36 @@ const CONVECTIVE_CLOUD_TOKEN = /^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)$/
 
 const MPS_TO_KNOTS = 1.94384
 
+/** One whole temperature and dewpoint group of the body: "04/02", "M05/M07" or "12/" */
+const BODY_TEMPERATURE_TOKEN = /^(M)?(\d{2})\/(?:M?\d{2})?$/
+
+/** The remarks' group in tenths: "T10561067" is -5.6 with a dewpoint of -6.7 */
+const TENTHS_TEMPERATURE_TOKEN = /^T([01])(\d{3})(?:[01]\d{3})?$/
+
+/** "P0004" is the water of the last hour, "60030" that of three or six hours, both in hundredths of an inch */
+const HOURLY_AMOUNT_TOKEN = /^P(\d{4})$/
+const PERIOD_AMOUNT_TOKEN = /^6(\d{4})$/
+
+/** The snow depth on the ground in whole inches: "4/004" */
+const SNOW_DEPTH_TOKEN = /^4\/(\d{3})$/
+
+const MM_PER_HUNDREDTH_INCH = 0.254
+
+/** An amount reported as zero hundredths fell, but too little to measure */
+const TRACE_MM = 0.1
+
+/** What the remarks say of precipitation and of the snow lying; null where a group is absent */
+export interface GroundRemarks {
+  /** Water of the last hour (P group), millimetres */
+  hourlyMm: number | null
+  /** Water of the last three or six hours (6RRRR group), millimetres */
+  periodMm: number | null
+  /** Snow depth on the ground (4/sss group), inches */
+  depthIn: number | null
+  /** Snow depth on the ground that SNINCR gives after the hour's increase, inches */
+  snincrDepthIn: number | null
+}
+
 /** A cloud group the raw report gives a convective suffix */
 export interface ConvectiveCloud {
   /** Cover code the group reports (FEW, SCT, BKN or OVC) */
@@ -76,12 +107,23 @@ export interface ConvectiveCloud {
   convective: Convective
 }
 
+function reportTokens(rawOb: string): string[] {
+  return rawOb.replace(/=\s*$/, '').split(/\s+/).filter(Boolean)
+}
+
+/** The tokens after RMK, none for a report without remarks */
+function remarkTokens(rawOb: string): string[] {
+  const tokens = reportTokens(rawOb)
+  const start = tokens.indexOf('RMK')
+  return start === -1 ? [] : tokens.slice(start + 1)
+}
+
 /**
  * The tokens of the observation itself: after the station identifier, before any remarks or forecast.
  * The identifier is dropped by its position, since its letters can spell a weather group.
  */
 function bodyTokens(rawOb: string): string[] {
-  const tokens = rawOb.replace(/=\s*$/, '').split(/\s+/).filter(Boolean)
+  const tokens = reportTokens(rawOb)
 
   let start = 0
   if (tokens[start] === 'METAR' || tokens[start] === 'SPECI') start++
@@ -255,4 +297,64 @@ export function parseVisibilitySM(visib: unknown): number {
     }
   }
   return WEATHER_STAGE_NO_FOG_VISIBILITY_SM
+}
+
+/** The first token the pattern matches, or null */
+function firstMatch(tokens: string[], pattern: RegExp): RegExpExecArray | null {
+  for (const token of tokens) {
+    const match = pattern.exec(token)
+    if (match) return match
+  }
+  return null
+}
+
+/**
+ * Parse the air temperature a raw METAR reports, degrees Celsius
+ *
+ * Reads the remarks' T group, which carries tenths, else the body's temperature and dewpoint group.
+ *
+ * @param rawOb Raw METAR string
+ * @returns Null when the report gives neither
+ */
+export function parseTemperature(rawOb: string): number | null {
+  const tenths = firstMatch(remarkTokens(rawOb), TENTHS_TEMPERATURE_TOKEN)
+  if (tenths) return ((tenths[1] === '1' ? -1 : 1) * Number(tenths[2])) / 10
+
+  const body = firstMatch(bodyTokens(rawOb), BODY_TEMPERATURE_TOKEN)
+  if (!body) return null
+  const degrees = Number(body[2])
+  return body[1] && degrees > 0 ? -degrees : degrees
+}
+
+function amountMm(tokens: string[], pattern: RegExp): number | null {
+  const match = firstMatch(tokens, pattern)
+  if (!match) return null
+  const hundredths = Number(match[1])
+  return hundredths === 0 ? TRACE_MM : hundredths * MM_PER_HUNDREDTH_INCH
+}
+
+/** The second number of "SNINCR 2/010" */
+function snincrDepth(tokens: string[]): number | null {
+  const at = tokens.indexOf('SNINCR')
+  const match = at === -1 ? null : /^\d+\/(\d+)$/.exec(tokens[at + 1] ?? '')
+  return match ? Number(match[1]) : null
+}
+
+/**
+ * Parse the groups of a US report's remarks that say how much fell and how much snow lies
+ *
+ * Refuses the observation and any forecast before the remarks, "6////", the 24 hour amount and the 4-group of daily
+ * temperature extremes.
+ *
+ * @param rawOb Raw METAR string
+ */
+export function parseGroundRemarks(rawOb: string): GroundRemarks {
+  const tokens = remarkTokens(rawOb)
+  const depth = firstMatch(tokens, SNOW_DEPTH_TOKEN)
+  return {
+    hourlyMm: amountMm(tokens, HOURLY_AMOUNT_TOKEN),
+    periodMm: amountMm(tokens, PERIOD_AMOUNT_TOKEN),
+    depthIn: depth ? Number(depth[1]) : null,
+    snincrDepthIn: snincrDepth(tokens),
+  }
 }

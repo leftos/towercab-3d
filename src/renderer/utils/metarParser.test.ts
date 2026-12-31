@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { Obscuration, WindState } from '@/types'
 import {
   parseConvectiveClouds,
+  parseGroundRemarks,
   parseObscuration,
   parsePresentWeather,
   parseSkyObscured,
+  parseTemperature,
   parseVisibilitySM,
   parseWind,
 } from '@/utils/metarParser'
@@ -274,5 +276,61 @@ describe('parseWind', () => {
     ['an empty report', ''],
   ])('gives calm for %s', (_case, rawOb) => {
     expect(parseWind(rawOb)).toEqual(calm)
+  })
+})
+
+/** A US report with the given body and remarks */
+const withRemarks = (body: string, remarks: string) => `METAR KMSP 261753Z 07007KT 2SM ${body} A2990 RMK AO2 ${remarks}`
+
+describe('parseTemperature', () => {
+  it("reads the tenths temperature of the T group over the body's", () => {
+    expect(parseTemperature(withRemarks('M05/M07', 'T10561067'))).toBeCloseTo(-5.6, 6)
+    expect(parseTemperature(withRemarks('04/02', 'T00420020'))).toBeCloseTo(4.2, 6)
+  })
+
+  it.each([
+    ['M05/M07', -5],
+    ['04/02', 4],
+    ['12/', 12],
+    ['M00/M01', 0],
+  ])('reads %s of the body as %s', (group, expected) => {
+    expect(parseTemperature(withRemarks(group, 'SLP197'))).toBe(expected)
+  })
+
+  it('reads no temperature where the body has none and the remarks no T group', () => {
+    expect(parseTemperature('KMSP 261753Z 07007KT 1/2SM SN')).toBeNull()
+    expect(parseTemperature(withRemarks('SN', '04/02'))).toBeNull()
+  })
+
+  it('reads no T group before the remarks', () => {
+    expect(parseTemperature('KMSP 261753Z T10561067 04/02')).toBe(4)
+  })
+})
+
+describe('parseGroundRemarks', () => {
+  const none = { hourlyMm: null, periodMm: null, depthIn: null, snincrDepthIn: null }
+
+  it('reads P, 6RRRR, 4/sss and SNINCR from the remarks and not the 4-group of daily extremes', () => {
+    const remarks = parseGroundRemarks(withRemarks('-SN M05/M07', 'P0004 60030 4/004 SNINCR 2/010 410561094'))
+
+    expect(remarks.hourlyMm).toBeCloseTo(1.016, 6)
+    expect(remarks.periodMm).toBeCloseTo(7.62, 6)
+    expect(remarks.depthIn).toBe(4)
+    expect(remarks.snincrDepthIn).toBe(10)
+  })
+
+  it('reads a trace as 0.1 mm', () => {
+    const remarks = parseGroundRemarks(withRemarks('-SN', 'P0000 60000'))
+
+    expect([remarks.hourlyMm, remarks.periodMm]).toEqual([0.1, 0.1])
+  })
+
+  it.each(['410561094', '4/', '6////', '70025', '933021', 'SLP197'])('reads nothing from %s', (group) => {
+    expect(parseGroundRemarks(withRemarks('-SN', group))).toEqual(none)
+  })
+
+  it('reads no group of the body as a remark', () => {
+    expect(parseGroundRemarks('KMSP 261753Z P6SM 4/004 60030 P0004 SNINCR 2/010')).toEqual(none)
+    expect(parseGroundRemarks(withRemarks('P6SM', 'SLP197'))).toEqual(none)
   })
 })

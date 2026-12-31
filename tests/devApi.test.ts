@@ -958,7 +958,7 @@ describe('devApi', () => {
     expect((await send(port, '/api/proxy')).status).toBe(400)
     expect(upstream).not.toHaveBeenCalled()
 
-    const allowed = 'https://aviationweather.gov/api/data/metar?ids=KSFO,KOAK&format=json'
+    const allowed = 'https://aviationweather.gov/api/data/metar?ids=KSFO,KOAK&format=json&hours=24'
     const reply = await send(port, `/api/proxy?url=${encodeURIComponent(allowed)}`, {
       headers: { cookie: 'session=1', authorization: 'Bearer x' },
     })
