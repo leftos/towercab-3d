@@ -241,6 +241,37 @@ describe('toTimelineObservation', () => {
   })
 })
 
+describe('headingIsTrue through the relay', () => {
+  it.each([true, false])('keeps a RealTraffic heading flag of %s', (headingIsTrue) => {
+    const remote = relay(hostObservation('realtraffic', { headingIsTrue }))
+    expect(remote.headingIsTrue).toBe(headingIsTrue)
+    expect(toTimelineObservation(remote, NOW).observation.headingIsTrue).toBe(headingIsTrue)
+  })
+
+  it.each([true, false])("keeps a RealTraffic heading flag of %s in a source drop's seed", (headingIsTrue) => {
+    const seed = relay(hostObservation('realtraffic', { headingIsTrue }))
+    const [drop] = toSourceDrops({ drops: [{ callsign: 'DAL123', source: 'vnas', seed, at: NOW }], sent_at: NOW }, NOW)
+    expect(drop.seed?.observation.headingIsTrue).toBe(headingIsTrue)
+  })
+
+  it.each([
+    { source: 'vnas', expected: true },
+    { source: 'vatsim', expected: true },
+    { source: 'realtraffic', expected: false },
+    { source: 'adsb', expected: false },
+  ])('reads a $source message without the flag, or with null, as $expected', ({ source, expected }) => {
+    for (const extra of [{}, { headingIsTrue: null }]) {
+      const { observation } = toTimelineObservation(wireObservation({ source, ...extra }), NOW)
+      expect(observation.headingIsTrue).toBe(expected)
+    }
+  })
+
+  it('reads a VATSIM message that says false as false', () => {
+    const { observation } = toTimelineObservation(wireObservation({ source: 'vatsim', headingIsTrue: false }), NOW)
+    expect(observation.headingIsTrue).toBe(false)
+  })
+})
+
 describe('host to remote round trip', () => {
   const cases: Array<{ name: string; observation: AircraftObservation }> = [
     { name: 'VATSIM', observation: hostObservation('vatsim') },

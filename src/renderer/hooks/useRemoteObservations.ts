@@ -60,7 +60,8 @@ export function toTimelineObservation(
     heightAboveGround: obs.heightAboveGround ?? undefined,
     pitch: obs.pitch,
     roll: obs.roll,
-    headingIsTrue: obs.source === 'vnas' || obs.source === 'vatsim',
+    headingIsTrue:
+      typeof obs.headingIsTrue === 'boolean' ? obs.headingIsTrue : obs.source === 'vnas' || obs.source === 'vatsim',
     source: obs.source as 'vatsim' | 'vnas' | 'realtraffic',
     observedAt: obs.observedAt,
     receivedAt: now, // Use local time for reconciliation

@@ -67,6 +67,7 @@ export function toRemoteObservation({
     longitude: observation.longitude,
     altitude: observation.altitude,
     heading: observation.heading,
+    headingIsTrue: observation.headingIsTrue,
     groundspeed: observation.groundspeed,
     groundspeedIsSeed: observation.groundspeedIsSeed,
     groundTrack: observation.groundTrack,

@@ -39,6 +39,9 @@ pub struct ObservationData {
     pub longitude: f64,
     pub altitude: f64,
     pub heading: f64,
+    /// Whether the heading is the aircraft's own and not its track; absent from a host that predates the field
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading_is_true: Option<bool>,
     pub groundspeed: f64,
     /// The groundspeed is a seed, not measured, so a remote screen learns no resting height from the sample;
     /// absent on the wire when it is measured
@@ -501,6 +504,7 @@ mod tests {
             on_ground: Some(false),
             height_above_ground,
             groundspeed_is_seed: None,
+            heading_is_true: None,
             pitch: None,
             roll: None,
             source: "vnas".to_string(),
@@ -557,6 +561,30 @@ mod tests {
         json.as_object_mut().unwrap().remove("groundspeedIsSeed");
         let parsed: ObservationData = serde_json::from_value(json).unwrap();
         assert_eq!(parsed.groundspeed_is_seed, None);
+    }
+
+    #[test]
+    fn observation_heading_is_true_is_camel_case_when_present() {
+        for value in [true, false] {
+            let mut obs = observation(None);
+            obs.heading_is_true = Some(value);
+            let json = serde_json::to_value(obs).unwrap();
+            assert_eq!(json["headingIsTrue"], serde_json::json!(value));
+        }
+    }
+
+    #[test]
+    fn observation_without_heading_is_true_omits_the_key() {
+        let json = serde_json::to_value(observation(None)).unwrap();
+        assert!(json.get("headingIsTrue").is_none(), "{json}");
+        assert!(json.get("heading_is_true").is_none(), "{json}");
+    }
+
+    #[test]
+    fn observation_from_a_payload_without_heading_is_true_has_none() {
+        let json = serde_json::to_value(observation(None)).unwrap();
+        let parsed: ObservationData = serde_json::from_value(json).unwrap();
+        assert_eq!(parsed.heading_is_true, None);
     }
 
     fn unknown_ground_observation() -> ObservationData {

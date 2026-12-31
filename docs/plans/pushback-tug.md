@@ -39,7 +39,7 @@ These are written procedures and accident reports. No video was watched for this
 - **Aircraft are pooled primitives.** `useAircraftModels` poses up to `AIRCRAFT_POOL_SIZE` (100) `Cesium.Model` primitives in `preRender`; `utils/aircraft/modelPool.ts` holds the bookkeeping, and a hidden model skips most updates.
 - **Every window works out motion itself.** Insets and remote browsers get raw observations and run the same timeline store and hook, so a tug worked out from observations needs no new message to an inset.
 - **The drawn state has no source.** `InterpolatedAircraftState` does not say which feed drew it, and `TimelineInterpolationResult.source` is the newest report's, which reads `vatsim` just after a VATSIM report even while vNAS samples are drawn. The tug must look at the samples.
-- **RealTraffic's heading may be its track.** With no true heading in the data, `RealTrafficService` uses the track and the sample carries `headingIsTrue: false`. A remote browser marks every RealTraffic sample that way, since the relay does not carry the flag. Its reports come 2 to 3 s apart, not every second.
+- **RealTraffic's heading may be its track.** With no true heading in the data, `RealTrafficService` uses the track and the sample carries `headingIsTrue: false`. The relay carries the flag to remote browsers. Its reports come 2 to 3 s apart, not every second.
 - **Drawn motion runs behind.** A vNAS aircraft is drawn about 1.15 s late, so one newer sample is usually already known. The timeline keeps 5 minutes of samples, up to 400.
 - Flashing lamps and lights that come on after dusk exist on `feat/custom-scenery` (`SceneryShaders` in `utils/sceneryLight.ts`, `utils/lampFlash.ts`), not on `main`.
 

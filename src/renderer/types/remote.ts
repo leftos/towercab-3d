@@ -20,6 +20,8 @@ export interface RemoteObservationData {
   longitude: number
   altitude: number
   heading: number
+  /** Whether `heading` is the aircraft's own and not its track; absent from hosts that predate the field */
+  headingIsTrue?: boolean | null
   groundspeed: number
   /** Set when `groundspeed` is a seed, not measured; absent when it is measured and from hosts that predate the field */
   groundspeedIsSeed?: true | null
