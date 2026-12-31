@@ -35,7 +35,6 @@
 - [ ] TC3D-779 Stand a scenery package's cab on the ground under its tower · release vNext+1
 - [ ] TC3D-785 Wait for GitHub to list a new draft before the scenery publish gives up · release vNext+1
 - [ ] TC3D-840 Measure the scenery night brightness targets again under the new evening light · release vNext+1
-- [ ] TC3D-850 Show the tower cab credit on a scenery card as plain text, not in a warning box · release vNext
 
 ## Babylon to Cesium migration
 
@@ -146,10 +145,11 @@
 - [ ] TC3D-617 Show newly converted aircraft models after Clear Cache · release vNext+1
 - [ ] TC3D-684 End the whole converter process tree on macOS and Linux
 - [ ] TC3D-851 Convert MSFS aircraft with the right paint, shading and see-through propellers · release vNext
-- [ ] TC3D-852 Draw the stand-in for a converting aircraft nose first, and scale a closest model on the right axes · release vNext
 - [ ] TC3D-853 Move the converted model cache into the Rust host · release vNext+1
 - [ ] TC3D-854 Match aircraft to models in one tested function, with failures that expire · release vNext+1
 - [ ] TC3D-855 Mend the converter's smaller faults: A380 wings, stuck rudders, refused models, unused data · release vNext+1
+- [ ] TC3D-858 Stand the stand-in for a converting aircraft on the ground · release vNext+1
+- [ ] TC3D-859 Delete the unused FSLTL service and the model functions nothing calls · ships when ready
 
 ## Aircraft motion model
 
@@ -204,6 +204,7 @@
 - [ ] TC3D-817 Move an aircraft smoothly when its data changes between VATSIM and vNAS, without a jump and a stand · release vNext+1
 - [ ] TC3D-828 Let the replay bar offer only what can be played, also during a replay and after opening a file · release vNext+1
 - [ ] TC3D-829 Spread the jump of all aircraft about 5 minutes into an instant replay · release vNext+1
+- [ ] TC3D-861 Draw a departure's climb evenly from the runway on · release vNext
 
 ## Remote server hardening
 
@@ -242,7 +243,6 @@
 - [ ] TC3D-97 Add the onboard follow mode with cockpit, wing, chase and belly views
 - [ ] TC3D-98 Cycle camera views with V and look around in on-plane views
 - [ ] TC3D-99 Carry on-plane views to insets and the agent handle
-- [ ] TC3D-599 Make the orbit camera's lag the same at every frame rate · release vNext+1
 
 ## Cinematic camera
 
@@ -265,6 +265,7 @@
 - [ ] TC3D-573 Write the art director's overlay for this repo
 - [ ] TC3D-658 Correct the Tab order in docs/testing/keyboard-nav.md
 - [ ] TC3D-844 Correct the architecture docs where the code has moved on: stores, camera state, hook order
+- [ ] TC3D-860 Split docs/msfs-model-conversion.md by subject · ships when ready
 
 ## Tooling and CI
 
@@ -369,8 +370,6 @@
 - [ ] TC3D-633 Say what was imported when the browser storage is full · release vNext+1
 - [ ] TC3D-640 Stop an airport flight from overwriting the view of an airport picked during it · release vNext+1
 - [ ] TC3D-657 Drop runway ends that lie far from their own airport from the bundled data
-- [ ] TC3D-660 Review the app's own words for the habits of LLM prose · release vNext
-  - [ ] TC3D-848 Put the settled wording into the working view · release vNext
 - [ ] TC3D-706 Move KRNO's built-in tower position to the tower in use · release vNext+1
 - [ ] TC3D-708 Stop map buildings hanging in the air on slopes beside a flattened airport · release vNext+1
 - [ ] TC3D-738 Close the hole in the flattened ground on KMRY's north side · release vNext+1
@@ -390,6 +389,9 @@
 - [ ] TC3D-815 Record instant replays with RealTraffic traffic too · release vNext+1
 - [ ] TC3D-838 Keep the sky when the terrain reloads under a still camera · release vNext+1
 - [ ] TC3D-839 Look at the aircraft, not where it first appeared, when leaving orbit view · release vNext+1
+- [ ] TC3D-856 Review the prose of the user guide, the modding guide and the changelog · release vNext+1
+- [ ] TC3D-862 Mend cut and overlapping controls, most of them on phones · release vNext+1
+- [ ] TC3D-863 Read the settings of the old Electron version in the desktop app, or drop the import · release vNext+1
 
 ## Design files
 
