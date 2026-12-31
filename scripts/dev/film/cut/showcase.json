@@ -100,25 +100,25 @@
         {
           "still": "s13-scenery-ready.png",
           "seconds": 1.1,
-          "push": { "from": { "x": 0, "y": 0, "width": 2560 }, "to": { "x": 900, "y": 420, "width": 1500 } }
+          "push": { "from": { "x": 0, "y": 0, "width": 2560 }, "to": { "x": 900, "y": 462, "width": 1500 } }
         },
         {
           "still": "s13-scenery-ready.png",
           "seconds": 0.7,
-          "push": { "from": { "x": 900, "y": 420, "width": 1500 }, "to": { "x": 900, "y": 420, "width": 1500 } }
+          "push": { "from": { "x": 900, "y": 462, "width": 1500 }, "to": { "x": 900, "y": 462, "width": 1500 } }
         },
         {
           "still": "s13-scenery-loading.png",
           "seconds": 0.9,
-          "push": { "from": { "x": 900, "y": 420, "width": 1500 }, "to": { "x": 900, "y": 420, "width": 1500 } }
+          "push": { "from": { "x": 900, "y": 462, "width": 1500 }, "to": { "x": 900, "y": 462, "width": 1500 } }
         },
         {
           "still": "s13-scenery-installed.png",
           "seconds": 1.3,
-          "push": { "from": { "x": 900, "y": 420, "width": 1500 }, "to": { "x": 900, "y": 420, "width": 1500 } }
+          "push": { "from": { "x": 900, "y": 462, "width": 1500 }, "to": { "x": 900, "y": 462, "width": 1500 } }
         }
       ],
-      "pointer": { "from": [1500, 640], "to": [1974, 1087], "appears": 0.6, "clicks": 1.7, "leaves": 2.4 }
+      "pointer": { "from": [1500, 640], "to": [1974, 949], "appears": 0.6, "clicks": 1.7, "leaves": 2.4 }
     },
     {
       "name": "14 pull back",

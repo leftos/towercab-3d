@@ -247,7 +247,7 @@ The tools and the pictures lie in `X:/dev/towercab-3d.wt/_kept/showcase/`, in `s
 2. Build it through the gate: `pnpm exec tauri build --debug --no-bundle --config src-tauri/tauri.dev.conf.json --config src-tauri/tauri.agent.conf.json --config .tmp/routed/film-app/film.conf.json`.
 3. Save the registry key `HKCU\Software\Classes\tc3d` with `reg export`: every start of the app points the `tc3d:` links at itself.
 4. Start it with `start.ps1 -Exe <tree>\src-tauri\target\debug\towercab-3d.exe -Port 9333`, which prints its process id.
-5. Run `node drive.mjs 9333 steps.json` in the folder the pictures shall go to. It presses **Skip for now** (the copy gets no Cesium token), opens the page and downloads KSMF into the copy's own store.
+5. Run `node drive.mjs 9333 steps.json` in the folder the pictures shall go to. It presses **Not now** (the copy gets no Cesium token), opens the page and downloads KSMF into the copy's own store.
 6. Stop the app with the gate's `stop-tree <pid>`, bring the key back with `reg import`, and move the two folders named `com.towercab.viewer.film` under `%APPDATA%` and `%LOCALAPPDATA%` to the Recycle Bin.
 7. Copy the three pictures to `.tmp/routed/film/showcase/`.
 
