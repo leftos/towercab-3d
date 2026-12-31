@@ -4,7 +4,7 @@
 
 ## Do first
 
-- [ ] TC3D-920 Share one download cache between this PC, the builders and every development version · release vNext — Urgent · Tooling and CI
+- [ ] TC3D-936 Let the builders share the download cache on this PC · release vNext — Urgent · Tooling and CI
 
 ## Custom scenery
 
@@ -83,7 +83,9 @@
   - [ ] TC3D-798 Let puddles grow with the rain of the last hours · release vNext
   - [ ] TC3D-799 Throw sheets of water from the wheels in standing water · release vNext
   - [ ] TC3D-800 Draw snow clouds and mist behind aircraft that take off, land and taxi · release vNext
+  - [ ] TC3D-938 Keep lakes and rivers open water when snow lies · release vNext
 - [ ] TC3D-791 Stop copying the camera state before every frame for crash logs
+- [ ] TC3D-925 Upload the smallest levels of the cloud noise, which WebGL refuses · release vNext+1
 
 ## OSM buildings
 
@@ -231,13 +233,13 @@
 - [ ] TC3D-601 Recommend a server address other devices can use · release vNext
 - [ ] TC3D-877 Show the real port when the remote server starts with the app
 - [ ] TC3D-880 Load real-world traffic around the airport of every open window, with a setting for one shared airport · release vNext
-  - [ ] TC3D-911 Rebuild the RealTraffic poller so one failed request cannot stop it · release vNext
   - [ ] TC3D-912 Keep aircraft drawn while several airports take turns · release vNext
   - [ ] TC3D-913 Let every window have its own airport with real-world traffic · release vNext
   - [ ] TC3D-914 Add a setting for one shared airport in all windows · release vNext
   - [ ] TC3D-915 Keep browsers live while the desktop plays a saved replay · release vNext
 - [ ] TC3D-918 Stop counting browsers that lost their connection on the desktop · release vNext+1
 - [ ] TC3D-924 Stop the main view following when the traffic source changes with an inset active · release vNext+1
+- [ ] TC3D-926 Give the RealTraffic session back when an update starts during the first sign-in · release vNext+1
 
 ## Settings drawer
 
@@ -322,6 +324,7 @@
 - [ ] TC3D-737 Stop tests from pinning the exact wording of sentences people read
 - [ ] TC3D-782 Delete the unsigned Mac workflow and its README note once a signed release is out · release vNext
 - [ ] TC3D-919 Split src-tauri/src/vnas.rs into modules · ships when ready
+- [ ] TC3D-937 Take stills of mock pages on the builder through a tracked script
 
 ## Dependency updates
 
@@ -342,7 +345,14 @@
 - [ ] TC3D-75 Design a command palette for airports, bookmarks, aircraft and toggles
 - [ ] TC3D-159 Design VR on Cesium through WebXR
 - [ ] TC3D-210 Replace the terrain flattening with the greenfield airfield surface · release vNext
-- [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext
+- [/] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext
+  - [ ] TC3D-929 Read the nose wheel and its steering from each aircraft model · release vNext
+  - [ ] TC3D-930 Tell remote browsers whether an aircraft's heading is true · release vNext
+  - [ ] TC3D-931 Model the two pushback tugs · release vNext
+  - [ ] TC3D-932 Draw the tug at the nose, and turn the nose wheels with it · release vNext
+  - [ ] TC3D-933 Light the tugs' lamps and beacon at night · release vNext
+  - [ ] TC3D-934 Record real pushbacks and set the tug's thresholds from them · release vNext
+  - [ ] TC3D-935 Switch the pushback tugs on, with their setting and guide · release vNext
 - [ ] TC3D-725 Show live CRC displays on the monitors of the tower cab, and zoom to the real window · release vNext
   - [ ] TC3D-727 Try out live capture of a CRC window for the cab monitors · release vNext
 - [ ] TC3D-870 Draw the lights of aircraft at night: beacon, strobes, wingtips, then landing and taxi lights · release vNext+1
@@ -420,8 +430,8 @@
 - [ ] TC3D-879 Keep the insets of two browser tabs apart
 - [ ] TC3D-895 Stand parked aircraft on the ground in insets, not under it · release vNext
 - [ ] TC3D-907 Keep interpolated weather while following an aircraft without an airport · release vNext+1
-- [ ] TC3D-908 Fetch the weather of all stations around the active airports in one request · release vNext
 - [ ] TC3D-923 Keep terrain and map buildings in the app's tile cache · release vNext+1
+- [ ] TC3D-927 Ask for the nearest station's weather when interpolated weather is switched off during a follow
 
 ## No project
 
@@ -442,7 +452,7 @@
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
-- [pushback-tug.md](pushback-tug.md) — TC3D-363
+- [pushback-tug.md](pushback-tug.md) — TC3D-363, TC3D-929, TC3D-930, TC3D-931, TC3D-932, TC3D-933, TC3D-934, TC3D-935
 - [releases.md](releases.md) — Babylon to Cesium migration
 - [remote-server-security.md](remote-server-security.md) — TC3D-175
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
@@ -450,4 +460,4 @@
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
 - [terrain-flattening-review.md](terrain-flattening-review.md) — TC3D-593, TC3D-635
 - [terrain-smoothing-greenfield.md](terrain-smoothing-greenfield.md) — TC3D-210, TC3D-635
-- [traffic-several-airports.md](traffic-several-airports.md) — TC3D-911, TC3D-912, TC3D-913, TC3D-914, TC3D-915
+- [traffic-several-airports.md](traffic-several-airports.md) — TC3D-912, TC3D-913, TC3D-914, TC3D-915
