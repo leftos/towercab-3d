@@ -87,7 +87,7 @@ How often a parked aircraft would raise a false tug, worked out with random posi
 | RealTraffic, 10 m in 20 s, three steps in a row | 2 m | 0 |
 | RealTraffic, 10 m in 20 s, three steps in a row | 3 m | 1.5 |
 
-**Unmeasured:** no recorded push from either feed was found on this machine, so the real noise, the share of RealTraffic aircraft with a true heading and the speeds of simulator push tools are unknown. The recording before the switch-on may move the thresholds.
+**Unmeasured:** no recorded push from either feed was found on this machine, so the real noise, the share of RealTraffic aircraft with a true heading and the speeds of simulator push tools are unknown. A recording in the release after the switch-on may move the thresholds.
 
 ### What must not be taken for a push
 
@@ -278,7 +278,7 @@ The drawing part brings the setting's field, off, so users see nothing until the
 
 ## Risks
 
-- **Real feeds may differ from the sums here.** The recording before the switch-on may change the thresholds, and a few tests with them.
+- **Real feeds may differ from the sums here.** The tug is switched on with the thresholds of this document, so on a noisy feed it may come late or not at all until the recording corrects them.
 - **Simulator push tools are not real tugs.** Some turn an aircraft almost on the spot; the 60 degree limit then leaves the tug at an angle the movement does not match.
 - **A fading model is drawn see-through** for about a second, and its far side may show through its near side.
 - **Close neighbours:** the tug drives off without looking and can pass through another aircraft or a building.
@@ -300,4 +300,4 @@ Made from the [picture page](canvases/tc3d-363-tug/index.html), whose recipe is 
 - **How it leaves:** it waits 25 s, backs off, drives 30 m toward the stand and fades.
 - **Which aircraft get one:** fixed-wing types from 19.5 m long.
 - **The nose wheels turn with the tug** on models that have a steering clip (203 of the 404 converted model files); on the others they stay straight. Two A320s side by side may differ in that.
-- **The recording of real pushes** comes after the build and before the tug is switched on for users.
+- **The recording of real pushes** comes in the release after the one that switches the tug on.
