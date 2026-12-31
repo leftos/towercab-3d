@@ -223,7 +223,7 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
    - `privacy-policy.html`: when the release changed what the app sends, stores or shares, with its "Last updated" date.
    - Pictures come from this version: the new build's stills of item 4 (`<folder>/<label>/<view>--<label>.png`), the film's takes, or a fresh still. New pictures get new file names, since browsers and Cloudflare keep the old ones; delete the files no page uses.
 
-   Serve the folder on `127.0.0.1` and look at both pages in light, dark and at 390 px wide: no broken picture, no sideways scroll. Show the owner the preview, then commit and push there, and deploy with `bash ./deploy.sh`. The deploy deletes nothing on the server, so name the files left there to the owner.
+   Serve the folder on `127.0.0.1` and look at both pages in light, dark and at 390 px wide: no broken picture, no sideways scroll. Show the owner the preview, and quote every changed sentence of `privacy-policy.html` in the same question, since a preview of the product page does not show them. Then commit and push there, and deploy with `bash ./deploy.sh`. The deploy deletes nothing on the server, so name the files left there to the owner.
 
    Then open https://leftos.dev/towercab-3d/ and check the version, the trailer link and the new pictures.
 
