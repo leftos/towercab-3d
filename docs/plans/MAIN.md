@@ -8,17 +8,17 @@
 - [ ] TC3D-634 Build all 534 US towered airports in 3D from public laser scans
   - [ ] TC3D-642 Draw windows and doors on generated scenery buildings · release vNext+1
   - [ ] TC3D-643 Build the first 20 generated US airports as a base layer under official scenery · release vNext+1
-  - [ ] TC3D-644 Build the remaining US towered airports as generated scenery · release vNext+2
+  - [ ] TC3D-644 Build the remaining US towered airports as generated scenery · release vNext+1
 - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
-- [ ] TC3D-470 Model KJFK scenery: current control tower and the TWA Flight Center · release vNext+1
-- [ ] TC3D-469 Model KIAD scenery: current control tower and the Saarinen main terminal · release vNext+1
-- [ ] TC3D-480 List a scenery model that only an inset fails to load on the Mods and Scenery screen · release vNext+1
+- [ ] TC3D-470 Model KJFK scenery: current control tower and the TWA Flight Center · release vNext
+- [ ] TC3D-469 Model KIAD scenery: current control tower and the Saarinen main terminal · release vNext
+- [ ] TC3D-480 List a scenery model that only an inset fails to load on the Mods and Scenery screen · release vNext
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
 - [ ] TC3D-595 Remove the faint lines on KOAK's base building seen from 1 km · release vNext+1
 - [ ] TC3D-631 KOAK's cab window bars end in mid-air · release vNext+1
-- [ ] TC3D-653 Model the ramps of KSMF's raised departures road · release vNext+1
-- [ ] TC3D-656 Model the ramps of KSFO's raised departures road · release vNext+1
+- [ ] TC3D-653 Model the ramps of KSMF's raised departures road · release vNext
+- [ ] TC3D-656 Model the ramps of KSFO's raised departures road · release vNext
 - [ ] TC3D-668 Make KOAK's run-up enclosure rebuild with the colours it has now
 - [ ] TC3D-673 Add KMRY's newer north-east hangars and fire station
 - [ ] TC3D-710 Correct the glass ribbon on KSJC Terminal B's link to separate windows · release vNext+1
@@ -35,6 +35,16 @@
 - [ ] TC3D-779 Stand a scenery package's cab on the ground under its tower · release vNext+1
 - [ ] TC3D-785 Wait for GitHub to list a new draft before the scenery publish gives up · release vNext+1
 - [ ] TC3D-840 Measure the scenery night brightness targets again under the new evening light · release vNext+1
+- [ ] TC3D-882 Model eight more iconic US airports by hand · release vNext+1
+  - [ ] TC3D-883 Model KORD scenery: Chicago O'Hare · release vNext+1
+  - [ ] TC3D-884 Model KATL scenery: Atlanta · release vNext+1
+  - [ ] TC3D-885 Model KBOS scenery: Boston Logan · release vNext+1
+  - [ ] TC3D-886 Model KLAS scenery: Las Vegas · release vNext+1
+  - [ ] TC3D-887 Model KSEA scenery: Seattle · release vNext+1
+  - [ ] TC3D-888 Model KDCA scenery: Washington National · release vNext+1
+  - [ ] TC3D-889 Model KLGA scenery: New York LaGuardia · release vNext+1
+  - [ ] TC3D-890 Model KMIA scenery: Miami · release vNext+1
+- [ ] TC3D-896 Correct scenery positions for the shift between US survey and satellite coordinates · release vNext
 
 ## Babylon to Cesium migration
 
@@ -55,28 +65,25 @@
 ### M4 Labels on a 2D layer (4/5 done)
 - [ ] TC3D-177 Compare above-ground heights in the aircraft panel's weather filter
 
-### M5 Remove Babylon (0/3 done)
-- [ ] TC3D-155 Delete the remaining Babylon code, dependencies and config · release vNext+1
-- [ ] TC3D-156 Migrate the Babylon-era weather settings · release vNext+1
-- [ ] TC3D-157 Drop the Babylon handle from the agent harness · release vNext+1
+### M5 Remove Babylon (2/3 done)
+- [ ] TC3D-156 Migrate the Babylon-era weather settings · release vNext
 
-### M6 Docs (0/1 done)
-- [ ] TC3D-158 Rewrite the rendering docs for a Cesium-only app · release vNext+1
+### M6 Docs (1/1 done)
 
 ### No milestone
-- [ ] TC3D-606 Tint the sheen on wet ground with the clearing sky, not the fog grey · release vNext+1
-- [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext+1
-- [ ] TC3D-659 Give an inset the main view's cloud drift when it opens · release vNext+1
-- [ ] TC3D-688 Remove the still speckle in low clouds at High weather quality · release vNext+1
-- [ ] TC3D-786 Build up rain and snow on the ground, and let taxiing and departing aircraft kick it up · release vNext+1
-  - [ ] TC3D-795 Work out how much snow and water lies from the last day's weather reports · release vNext+1
-  - [ ] TC3D-796 Draw snow lying on the ground and on roofs · release vNext+1
-  - [ ] TC3D-797 Clear runways and taxiways of snow, with traces and banks · release vNext+1
-  - [ ] TC3D-798 Let puddles grow with the rain of the last hours · release vNext+1
-  - [ ] TC3D-799 Throw sheets of water from the wheels in standing water · release vNext+1
-  - [ ] TC3D-800 Draw snow clouds and mist behind aircraft that take off, land and taxi · release vNext+1
+- [ ] TC3D-606 Tint the sheen on wet ground with the clearing sky, not the fog grey · release vNext
+- [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext
+- [ ] TC3D-659 Give an inset the main view's cloud drift when it opens · release vNext
+- [ ] TC3D-688 Remove the still speckle in low clouds at High weather quality · release vNext
+- [ ] TC3D-786 Build up rain and snow on the ground, and let taxiing and departing aircraft kick it up · release vNext
+  - [ ] TC3D-795 Work out how much snow and water lies from the last day's weather reports · release vNext
+  - [ ] TC3D-796 Draw snow lying on the ground and on roofs · release vNext
+  - [ ] TC3D-797 Clear runways and taxiways of snow, with traces and banks · release vNext
+  - [ ] TC3D-798 Let puddles grow with the rain of the last hours · release vNext
+  - [ ] TC3D-799 Throw sheets of water from the wheels in standing water · release vNext
+  - [ ] TC3D-800 Draw snow clouds and mist behind aircraft that take off, land and taxi · release vNext
 - [ ] TC3D-791 Stop copying the camera state before every frame for crash logs
-- [ ] TC3D-809 Draw no rain above the clouds · release vNext+1
+- [ ] TC3D-809 Draw no rain above the clouds · release vNext
 
 ## OSM buildings
 
@@ -84,9 +91,9 @@
 - [ ] TC3D-184 Destroy the OSM buildings tileset when its load is cancelled
 
 ### B2 Generated buildings near the field (0/3 done)
-- [ ] TC3D-168 Generate buildings from the local OSM planet near the field · release vNext+2
-- [ ] TC3D-169 Blend the generated area's edge into the ion buildings · release vNext+2
-- [ ] TC3D-170 Bake contact darkening and facade grammar into generated buildings · release vNext+2
+- [ ] TC3D-168 Generate buildings from the local OSM planet near the field · release vNext+1
+- [ ] TC3D-169 Blend the generated area's edge into the ion buildings · release vNext+1
+- [ ] TC3D-170 Bake contact darkening and facade grammar into generated buildings · release vNext+1
 
 ### B3 Trees, props and landmarks (0/3 done)
 - [ ] TC3D-171 Scatter trees from ESA WorldCover and OSM tree tags
@@ -120,9 +127,9 @@
 
 ### No milestone
 - [ ] TC3D-365 Crate connect: close two failed-connect state windows
-- [ ] TC3D-664 Send the session's airports to remote browsers when the vNAS session changes · release vNext+1
-- [ ] TC3D-670 Stop the RealTraffic feed too in a YAAT or Sweatbox session · release vNext+1
-- [ ] TC3D-705 Keep a failed or replaced vNAS sign-in from ending the newer one · release vNext+1
+- [ ] TC3D-664 Send the session's airports to remote browsers when the vNAS session changes · release vNext
+- [ ] TC3D-670 Stop the RealTraffic feed too in a YAAT or Sweatbox session · release vNext
+- [ ] TC3D-705 Keep a failed or replaced vNAS sign-in from ending the newer one · release vNext
 
 ## MSFS model converter
 
@@ -139,16 +146,16 @@
 - [ ] TC3D-267 Add fixture tests to the converter's Rust and TypeScript layers
 
 ### No milestone
-- [ ] TC3D-496 Mark an MSFS aircraft folder for re-reading whenever any read in it fails · release vNext+1
-- [ ] TC3D-514 Convert MSFS models for remote browsers when no cache folder is set · release vNext+1
-- [ ] TC3D-594 Scan a model source once when it is switched on, not twice · release vNext+1
-- [ ] TC3D-617 Show newly converted aircraft models after Clear Cache · release vNext+1
+- [ ] TC3D-496 Mark an MSFS aircraft folder for re-reading whenever any read in it fails · release vNext
+- [ ] TC3D-514 Convert MSFS models for remote browsers when no cache folder is set · release vNext
+- [ ] TC3D-594 Scan a model source once when it is switched on, not twice · release vNext
+- [ ] TC3D-617 Show newly converted aircraft models after Clear Cache · release vNext
 - [ ] TC3D-684 End the whole converter process tree on macOS and Linux
-- [ ] TC3D-853 Move the converted model cache into the Rust host · release vNext+1
-- [ ] TC3D-854 Match aircraft to models in one tested function, with failures that expire · release vNext+1
-- [ ] TC3D-855 Mend the converter's smaller faults: A380 wings, stuck rudders, refused models, unused data · release vNext+1
-- [ ] TC3D-858 Stand the stand-in for a converting aircraft on the ground · release vNext+1
-- [ ] TC3D-866 Say why FSLTL or AIG counts as not installed when its folder is there · release vNext+1
+- [ ] TC3D-853 Move the converted model cache into the Rust host · release vNext
+- [ ] TC3D-854 Match aircraft to models in one tested function, with failures that expire · release vNext
+- [ ] TC3D-855 Mend the converter's smaller faults: A380 wings, stuck rudders, refused models, unused data · release vNext
+- [ ] TC3D-858 Stand the stand-in for a converting aircraft on the ground · release vNext
+- [ ] TC3D-866 Say why FSLTL or AIG counts as not installed when its folder is there · release vNext
 
 ## Aircraft motion model
 
@@ -176,66 +183,70 @@
 ### No milestone
 - [ ] TC3D-377 A scrub back keeps a vNAS aircraft in ground contact on short final
 - [ ] TC3D-457 Tell a slow light aircraft in strong wind from one taxiing at a wrong height
-- [ ] TC3D-523 Set the traffic range back to the tower after following a far aircraft · release vNext+1
-- [ ] TC3D-524 Lower a followed aircraft's gear by the ground under it, not the selected airport's elevation · release vNext+1
+- [ ] TC3D-523 Set the traffic range back to the tower after following a far aircraft · release vNext
+- [ ] TC3D-524 Lower a followed aircraft's gear by the ground under it, not the selected airport's elevation · release vNext
 - [ ] TC3D-651 Order vNAS samples across a clock step in the three cases left over
-- [ ] TC3D-654 Bound how far a fast roll on the ground goes on without vNAS data · release vNext+1
+- [ ] TC3D-654 Bound how far a fast roll on the ground goes on without vNAS data · release vNext
 - [ ] TC3D-661 Ease an aircraft's position when it goes from extrapolation, or a wait, into a bracket
-- [ ] TC3D-665 Ease an aircraft into vNAS coverage instead of jumping it to its first sample · release vNext+1
-- [ ] TC3D-666 Hold the drawn heading, not the sample's, when vNAS drops · release vNext+1
+- [ ] TC3D-665 Ease an aircraft into vNAS coverage instead of jumping it to its first sample · release vNext
+- [ ] TC3D-666 Hold the drawn heading, not the sample's, when vNAS drops · release vNext
 - [ ] TC3D-683 Size the RealTraffic phase tolerance from a recorded session
-- [ ] TC3D-703 Start afresh when a replay is imported over an open one · release vNext+1
-- [ ] TC3D-704 Split the last long functions of the flight phase detector · release vNext+1
-- [ ] TC3D-707 Label an aircraft by the runway it is on, not the nearest threshold's · release vNext+1
-- [ ] TC3D-711 Keep a silent hover at its height past five minutes · release vNext+1
-- [ ] TC3D-733 Keep a moving aircraft in place when replay is stepped back in small steps · release vNext+1
-- [ ] TC3D-734 Draw the target height at once when a seek changes contact · release vNext+1
-- [ ] TC3D-758 Let an aircraft move off without a halt when its first update after a short pause is late · release vNext+1
-- [ ] TC3D-759 Keep a VATSIM aircraft's spoilers stowed until its drawn wheels touch · release vNext+1
-- [ ] TC3D-760 Show Roll Out promptly when vNAS is lost just after touchdown · release vNext+1
-- [ ] TC3D-765 Clear an inset's aircraft when the main window clears its own · release vNext+1
-- [ ] TC3D-775 Keep a remote browser's aircraft history when its clock runs minutes ahead of the host · release vNext+1
+- [ ] TC3D-703 Start afresh when a replay is imported over an open one · release vNext
+- [ ] TC3D-704 Split the last long functions of the flight phase detector · release vNext
+- [ ] TC3D-707 Label an aircraft by the runway it is on, not the nearest threshold's · release vNext
+- [ ] TC3D-711 Keep a silent hover at its height past five minutes · release vNext
+- [ ] TC3D-733 Keep a moving aircraft in place when replay is stepped back in small steps · release vNext
+- [ ] TC3D-734 Draw the target height at once when a seek changes contact · release vNext
+- [ ] TC3D-758 Let an aircraft move off without a halt when its first update after a short pause is late · release vNext
+- [ ] TC3D-759 Keep a VATSIM aircraft's spoilers stowed until its drawn wheels touch · release vNext
+- [ ] TC3D-760 Show Roll Out promptly when vNAS is lost just after touchdown · release vNext
+- [ ] TC3D-775 Keep a remote browser's aircraft history when its clock runs minutes ahead of the host · release vNext
 - [ ] TC3D-793 Stop aircraft flipping over when a replay is scrubbed back
 - [ ] TC3D-794 Draw aircraft in place at once after a gap in live drawing
-- [ ] TC3D-802 Close the lag evenly when the display time steps just before a report · release vNext+1
-- [ ] TC3D-807 Draw live VATSIM aircraft at an even speed when report delays change · release vNext+1
-- [ ] TC3D-810 Name the right runway end in the Roll Out label · release vNext+1
-- [ ] TC3D-817 Move an aircraft smoothly when its data changes between VATSIM and vNAS, without a jump and a stand · release vNext+1
-- [ ] TC3D-828 Let the replay bar offer only what can be played, also during a replay and after opening a file · release vNext+1
-- [ ] TC3D-829 Spread the jump of all aircraft about 5 minutes into an instant replay · release vNext+1
-- [ ] TC3D-865 Draw a VATSIM departure's first climb no faster than its reports say · release vNext+1
-- [ ] TC3D-869 Run the 1 s ease of a contact change on frame time, so a source switch does not cut it short · release vNext+1
-- [ ] TC3D-875 Draw RealTraffic aircraft at the right height when the pressure is not standard · release vNext+1
+- [ ] TC3D-802 Close the lag evenly when the display time steps just before a report · release vNext
+- [ ] TC3D-807 Draw live VATSIM aircraft at an even speed when report delays change · release vNext
+- [ ] TC3D-810 Name the right runway end in the Roll Out label · release vNext
+- [ ] TC3D-817 Move an aircraft smoothly when its data changes between VATSIM and vNAS, without a jump and a stand · release vNext
+- [ ] TC3D-828 Let the replay bar offer only what can be played, also during a replay and after opening a file · release vNext
+- [ ] TC3D-829 Spread the jump of all aircraft about 5 minutes into an instant replay · release vNext
+- [ ] TC3D-865 Draw a VATSIM departure's first climb no faster than its reports say · release vNext
+- [ ] TC3D-869 Run the 1 s ease of a contact change on frame time, so a source switch does not cut it short · release vNext
+- [ ] TC3D-875 Draw RealTraffic aircraft at the right height when the pressure is not standard · release vNext
+- [ ] TC3D-891 Load traffic around an aircraft followed far from where the follow began · release vNext+1
+- [ ] TC3D-893 Keep a late answer for an old RealTraffic session from ending the new one · release vNext+1
+- [ ] TC3D-894 Load RealTraffic aircraft on both sides of the 180th meridian · release vNext+1
 
 ## Remote server hardening
 
-- [ ] TC3D-176 Stop /api/realtraffic/* working as an open proxy · release vNext+1
-- [ ] TC3D-175 Register the tower-positions PUT route with axum 0.7's path syntax · release vNext+1
-- [ ] TC3D-232 Harden the desktop server's mod files, CORS, proxy and error bodies · release vNext+1
-- [ ] TC3D-231 Test that every secret settings field but the ion token stays out of the remote view · release vNext+1
-- [ ] TC3D-187 Tidy the remote server's path checks: TOCTOU, empty segments, blocking calls, log flooding · release vNext+1
-- [ ] TC3D-178 Share the validated tower and diagnostic path builders between IPC and HTTP · release vNext+1
-- [ ] TC3D-216 A remote browser's settings import shows host-owned values the host refused · release vNext+1
-- [ ] TC3D-217 Remote server access follow-ups: open sockets, router-suffix names, duplicate reads · release vNext+1
-- [ ] TC3D-243 Harden the headless dev API's path checks and error paths · release vNext+1
-- [ ] TC3D-559 Start remote access once unreadable settings are recovered · release vNext+1
-- [ ] TC3D-596 Reconnect a browser whose aircraft feed went silent after a lag or a server restart · release vNext+1
-- [ ] TC3D-601 Recommend a server address other devices can use · release vNext+1
+- [ ] TC3D-175 Register the tower-positions PUT route with axum 0.7's path syntax · release vNext
+- [ ] TC3D-232 Harden the desktop server's mod files, CORS, proxy and error bodies · release vNext
+- [ ] TC3D-231 Test that every secret settings field but the ion token stays out of the remote view · release vNext
+- [ ] TC3D-187 Tidy the remote server's path checks: TOCTOU, empty segments, blocking calls, log flooding · release vNext
+- [ ] TC3D-178 Share the validated tower and diagnostic path builders between IPC and HTTP · release vNext
+- [ ] TC3D-216 A remote browser's settings import shows host-owned values the host refused · release vNext
+- [ ] TC3D-217 Remote server access follow-ups: open sockets, router-suffix names, duplicate reads · release vNext
+- [ ] TC3D-243 Harden the headless dev API's path checks and error paths · release vNext
+- [ ] TC3D-559 Start remote access once unreadable settings are recovered · release vNext
+- [ ] TC3D-596 Reconnect a browser whose aircraft feed went silent after a lag or a server restart · release vNext
+- [ ] TC3D-601 Recommend a server address other devices can use · release vNext
+- [ ] TC3D-877 Show the real port when the remote server starts with the app
+- [ ] TC3D-880 Let a remote browser choose the airport around which RealTraffic is loaded · release vNext
+- [ ] TC3D-892 Stop the server's web proxy from running a foreign page's script as the app · release vNext
 
 ## Settings drawer
 
-- [ ] TC3D-516 Check that the terrain quality change drops any tiles, and always ends · release vNext+1
-- [ ] TC3D-589 Show that an update check is running and what it found · release vNext+1
-- [ ] TC3D-590 Say that weather interpolation works only without a selected airport · release vNext+1
-- [ ] TC3D-712 Polish the settings drawer: Changed button, About title, debug buttons · release vNext+1
+- [ ] TC3D-516 Check that the terrain quality change drops any tiles, and always ends · release vNext
+- [ ] TC3D-589 Show that an update check is running and what it found · release vNext
+- [ ] TC3D-590 Say that weather interpolation works only without a selected airport · release vNext
+- [ ] TC3D-712 Polish the settings drawer: Changed button, About title, debug buttons · release vNext
 - [ ] TC3D-849 Let the minimum speed for datablocks be set when only the insets use it
 
 ## Tower mods
 
 - [ ] TC3D-237 Draw aircraft mods, or stop listing them
-- [ ] TC3D-473 Shift+click tower position save always fails, and its offset would count twice · release vNext+1
-- [ ] TC3D-476 Load .gltf mod models that keep their data in separate files · release vNext+1
-- [ ] TC3D-515 List a mod whose manifest cannot be read under Errors on the Mods and Scenery screen · release vNext+1
+- [ ] TC3D-473 Shift+click tower position save always fails, and its offset would count twice · release vNext
+- [ ] TC3D-476 Load .gltf mod models that keep their data in separate files · release vNext
+- [ ] TC3D-515 List a mod whose manifest cannot be read under Errors on the Mods and Scenery screen · release vNext
 
 ## On-plane cameras
 
@@ -266,6 +277,7 @@
 - [ ] TC3D-658 Correct the Tab order in docs/testing/keyboard-nav.md
 - [ ] TC3D-844 Correct the architecture docs where the code has moved on: stores, camera state, hook order
 - [ ] TC3D-860 Split docs/msfs-model-conversion.md by subject · ships when ready
+- [ ] TC3D-881 Correct the docs on RealTraffic data flow and the remote server's proxy
 
 ## Tooling and CI
 
@@ -294,17 +306,17 @@
 - [ ] TC3D-400 Keep the vNAS repo token out of the runner's global git config in CI
 - [ ] TC3D-402 Make the dev API proxy test prove its 403 came from the dev server
 - [ ] TC3D-462 Route vNAS builds and checks: paired worktrees, a loud vNAS skip, no --local
-- [ ] TC3D-502 Route the app's debug cargo builds to the builder instead of --local · release vNext+1
+- [ ] TC3D-502 Route the app's debug cargo builds to the builder instead of --local · release vNext
 - [ ] TC3D-536 Raise the Rust toolchain to 1.101.0
 - [ ] TC3D-537 Route the dev app and vNAS builds to the builder
-- [ ] TC3D-555 Make the updater refuse an older version offered as new · release vNext+1
+- [ ] TC3D-555 Make the updater refuse an older version offered as new · release vNext
 - [ ] TC3D-646 Make the terrain debugging scripts read missing runway heights as the app does
-- [ ] TC3D-669 Keep the updater key out of the build steps of a signed Mac build · release vNext+1
+- [ ] TC3D-669 Keep the updater key out of the build steps of a signed Mac build · release vNext
 - [ ] TC3D-714 Split or map the oversized timeline, MSFS, vNAS and Jeppesen files agents re-read · ships when ready
-- [ ] TC3D-735 Let Biome check the tests folder · release vNext+1
-- [ ] TC3D-736 Clear a stale Vite lock before a stills run · release vNext+1
+- [ ] TC3D-735 Let Biome check the tests folder · release vNext
+- [ ] TC3D-736 Clear a stale Vite lock before a stills run · release vNext
 - [ ] TC3D-737 Stop tests from pinning the exact wording of sentences people read
-- [ ] TC3D-782 Delete the unsigned Mac workflow and its README note once a signed release is out · release vNext+1
+- [ ] TC3D-782 Delete the unsigned Mac workflow and its README note once a signed release is out · release vNext
 
 ## Dependency updates
 
@@ -318,104 +330,111 @@
 - [ ] TC3D-58 Aircraft custom shaders for tint and night boost (E2)
 - [ ] TC3D-69 Design a binoculars key for a quick zoom on the selected aircraft
 - [ ] TC3D-70 Design METAR-accurate visibility: RVR, vertical visibility and calibrated fog
-- [ ] TC3D-71 Design airport lighting: runway, approach and taxiway lights and stop bars · release vNext+2
+- [ ] TC3D-71 Design airport lighting: runway, approach and taxiway lights and stop bars · release vNext+1
 - [ ] TC3D-72 Design replay clips: marks, trimmed export and video
 - [ ] TC3D-73 Design a remote browser that follows the desktop's selected aircraft
 - [ ] TC3D-74 Design selecting an aircraft on the desktop from a phone
 - [ ] TC3D-75 Design a command palette for airports, bookmarks, aircraft and toggles
 - [ ] TC3D-159 Design VR on Cesium through WebXR
-- [ ] TC3D-210 Replace the terrain flattening with the greenfield airfield surface · release vNext+1
-- [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext+1
-- [ ] TC3D-725 Show live CRC displays on the monitors of the tower cab, and zoom to the real window · release vNext+1
-  - [ ] TC3D-727 Try out live capture of a CRC window for the cab monitors · release vNext+1
-- [ ] TC3D-870 Draw the lights of aircraft at night: beacon, strobes, wingtips, then landing and taxi lights · release vNext+2
-- [ ] TC3D-871 Remove the regular streaks in a closed cloud layer at sunset · release vNext+1
-- [ ] TC3D-872 Add free live real-world traffic from adsb.fi and other ADS-B sources · release vNext+1
-- [ ] TC3D-874 Read live traffic from the user's own ADS-B receiver · release vNext+1
+- [ ] TC3D-210 Replace the terrain flattening with the greenfield airfield surface · release vNext
+- [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext
+- [ ] TC3D-725 Show live CRC displays on the monitors of the tower cab, and zoom to the real window · release vNext
+  - [ ] TC3D-727 Try out live capture of a CRC window for the cab monitors · release vNext
+- [ ] TC3D-870 Draw the lights of aircraft at night: beacon, strobes, wingtips, then landing and taxi lights · release vNext+1
+- [ ] TC3D-871 Remove the regular streaks in a closed cloud layer at sunset · release vNext
+- [ ] TC3D-872 Add free live real-world traffic from adsb.fi and other ADS-B sources · release vNext
+  - [ ] TC3D-897 ADS-B stage 2: draw the source with a fixed delay and hold silent aircraft · release vNext
+  - [ ] TC3D-898 ADS-B stage 3: let users pick the source, with settings, status, sync and credits · release vNext
+- [ ] TC3D-874 Read live traffic from the user's own ADS-B receiver · release vNext
 
 ## Cleanup singles
 
 - [ ] TC3D-107 Reconcile the orbit camera defaults and fix wrong camera comments
-- [ ] TC3D-615 Send model details to an inset opened later, so its aircraft are not all B738s · release vNext+1
-- [ ] TC3D-616 Merge the pieces of the built-in aircraft models to cut draw commands · release vNext+1
+- [ ] TC3D-616 Merge the pieces of the built-in aircraft models to cut draw commands · release vNext
 - [ ] TC3D-434 Replace the default Bing imagery before Cesium ion retires it
 - [ ] TC3D-440 Main view stops rendering with six inset viewports open at 1280x720
-- [ ] TC3D-479 Start an inset camera at the tower cab, not the airport reference point · release vNext+1
+- [ ] TC3D-479 Start an inset camera at the tower cab, not the airport reference point · release vNext
 - [ ] TC3D-483 Place labels a user positioned by hand before the others
 - [ ] TC3D-486 Darken the ground at night when the app starts with night darkening on
 - [ ] TC3D-487 Spread aircraft labels further when a dense cluster runs out of room
-- [ ] TC3D-489 Clear an inset's airport when the main window leaves it · release vNext+1
-- [ ] TC3D-491 Let Escape in an inset cancel a waiting label direction · release vNext+1
-- [ ] TC3D-492 Keep the top bar heading current while an inset follows an aircraft · release vNext+1
-- [ ] TC3D-493 Put the camera at the cab at once after an airport is selected · release vNext+1
-- [ ] TC3D-494 Load an inset viewport after the page is reloaded · release vNext+1
-- [ ] TC3D-499 Give an inset the keyboard back when you click into it · release vNext+1
-- [ ] TC3D-521 Pass the reference altitude in meters to the label range and the Nearby Aircraft list · release vNext+1
-- [ ] TC3D-522 Let an inset's own top-down view decide whether clouds hide its labels · release vNext+1
-- [ ] TC3D-527 Tell the main window about view mode, top-down height, follow zoom and label position set in an inset · release vNext+1
-- [ ] TC3D-528 Remove the unused global sync copies and fix the repair key list · release vNext+1
-- [ ] TC3D-529 Draw the chosen time of day while terrain quality changes or the terrain cache is cleared · release vNext+1
-- [ ] TC3D-530 Keep the label layout fast with 200 labels, and near ground labels ahead of distant airborne ones · release vNext+1
-- [ ] TC3D-532 Close the insets when going back to the main menu, and keep the view on reload with an airport link · release vNext+1
-- [ ] TC3D-562 Re-sample parked aircraft when terrain flattening changes the ground under them · release vNext+1
-- [ ] TC3D-563 Level runways in insets as in the main view · release vNext+1
-- [ ] TC3D-564 Try the ground sample of a model again when the first one fails · release vNext+1
+- [ ] TC3D-491 Let Escape in an inset cancel a waiting label direction · release vNext
+- [ ] TC3D-492 Keep the top bar heading current while an inset follows an aircraft · release vNext
+- [ ] TC3D-493 Put the camera at the cab at once after an airport is selected · release vNext
+- [ ] TC3D-494 Load an inset viewport after the page is reloaded · release vNext
+- [ ] TC3D-499 Give an inset the keyboard back when you click into it · release vNext
+- [ ] TC3D-521 Pass the reference altitude in meters to the label range and the Nearby Aircraft list · release vNext
+- [ ] TC3D-522 Let an inset's own top-down view decide whether clouds hide its labels · release vNext
+- [ ] TC3D-527 Tell the main window about view mode, top-down height, follow zoom and label position set in an inset · release vNext
+- [ ] TC3D-528 Remove the unused global sync copies and fix the repair key list · release vNext
+- [ ] TC3D-529 Draw the chosen time of day while terrain quality changes or the terrain cache is cleared · release vNext
+- [ ] TC3D-530 Keep the label layout fast with 200 labels, and near ground labels ahead of distant airborne ones · release vNext
+- [ ] TC3D-532 Close the insets when going back to the main menu, and keep the view on reload with an airport link · release vNext
+- [ ] TC3D-562 Re-sample parked aircraft when terrain flattening changes the ground under them · release vNext
+- [ ] TC3D-563 Level runways in insets as in the main view · release vNext
+- [ ] TC3D-564 Try the ground sample of a model again when the first one fails · release vNext
 - [ ] TC3D-574 Fly to an airport chosen while the camera is still flying
 - [ ] TC3D-575 Stop Escape on a half-made measurement from also ending the follow
 - [ ] TC3D-580 Apply the flattening blend distance when its slider is let go
-- [ ] TC3D-581 Place a camera resting on the ground again when finer terrain loads · release vNext+1
-- [ ] TC3D-593 Flatten the runway at once when flattening is turned on · release vNext+1
-- [ ] TC3D-597 Draw aircraft outlines again when Aircraft Outlines is on · release vNext+1
-- [ ] TC3D-598 Smooth the rough edges of the Aircraft Models settings: brightness, cache count, small arrows · release vNext+1
-- [ ] TC3D-603 Keep the ground dark at night when an imagery colour slider moves · release vNext+1
-- [ ] TC3D-626 Stop showing the last airport's rain, clouds and fog at an airport without a METAR · release vNext+1
-- [ ] TC3D-627 Save pending changes and sign RealTraffic out before an app update restarts · release vNext+1
+- [ ] TC3D-581 Place a camera resting on the ground again when finer terrain loads · release vNext
+- [ ] TC3D-593 Flatten the runway at once when flattening is turned on · release vNext
+- [ ] TC3D-597 Draw aircraft outlines again when Aircraft Outlines is on · release vNext
+- [ ] TC3D-598 Smooth the rough edges of the Aircraft Models settings: brightness, cache count, small arrows · release vNext
+- [ ] TC3D-603 Keep the ground dark at night when an imagery colour slider moves · release vNext
+- [ ] TC3D-626 Stop showing the last airport's rain, clouds and fog at an airport without a METAR · release vNext
+- [ ] TC3D-627 Save pending changes and sign RealTraffic out before an app update restarts · release vNext
 - [ ] TC3D-629 Check the lightning against flash-safety guidance
-- [ ] TC3D-633 Say what was imported when the browser storage is full · release vNext+1
-- [ ] TC3D-640 Stop an airport flight from overwriting the view of an airport picked during it · release vNext+1
+- [ ] TC3D-633 Say what was imported when the browser storage is full · release vNext
+- [ ] TC3D-640 Stop an airport flight from overwriting the view of an airport picked during it · release vNext
 - [ ] TC3D-657 Drop runway ends that lie far from their own airport from the bundled data
-- [ ] TC3D-706 Move KRNO's built-in tower position to the tower in use · release vNext+1
-- [ ] TC3D-708 Stop map buildings hanging in the air on slopes beside a flattened airport · release vNext+1
-- [ ] TC3D-738 Close the hole in the flattened ground on KMRY's north side · release vNext+1
-- [ ] TC3D-741 Find what draws a faint grey mark in the view from Napa's tower cab · release vNext+1
-- [ ] TC3D-755 Make the M key toggle the measuring tool, as the cheatsheet says · release vNext+1
-- [ ] TC3D-756 Fit the replay bar on a phone's width · release vNext+1
-- [ ] TC3D-757 Let a bookmark or Back to Cab win over a follow that has just begun · release vNext+1
-- [ ] TC3D-789 Check that the measuring line is not painted on scenery walls · release vNext+1
-- [ ] TC3D-801 Correct runway ends that lie beside the drawn runway · release vNext+1
-- [ ] TC3D-803 Find out whether opening insets makes the app stutter while models are relit · release vNext+1
-- [ ] TC3D-805 Draw aircraft even when one pooled model fails to load · release vNext+1
-- [ ] TC3D-808 Show the top-down view height in feet, not metres labelled ft · release vNext+1
-- [ ] TC3D-811 Tidy the aircraft panel and where the second inset opens · release vNext+1
-- [ ] TC3D-812 Smooth the tower cab's window posts at Low and Medium weather quality · release vNext+1
-- [ ] TC3D-813 Open very large replay files, or warn when saving one · release vNext+1
-- [ ] TC3D-814 End an aircraft's track where it left while a replay was open · release vNext+1
-- [ ] TC3D-815 Record instant replays with RealTraffic traffic too · release vNext+1
-- [ ] TC3D-838 Keep the sky when the terrain reloads under a still camera · release vNext+1
-- [ ] TC3D-839 Look at the aircraft, not where it first appeared, when leaving orbit view · release vNext+1
-- [ ] TC3D-856 Review the prose of the user guide, the modding guide and the changelog · release vNext+1
-- [ ] TC3D-862 Mend cut and overlapping controls, most of them on phones · release vNext+1
-- [ ] TC3D-863 Read the settings of the old Electron version in the desktop app, or drop the import · release vNext+1
+- [ ] TC3D-706 Move KRNO's built-in tower position to the tower in use · release vNext
+- [ ] TC3D-708 Stop map buildings hanging in the air on slopes beside a flattened airport · release vNext
+- [ ] TC3D-738 Close the hole in the flattened ground on KMRY's north side · release vNext
+- [ ] TC3D-741 Find what draws a faint grey mark in the view from Napa's tower cab · release vNext
+- [ ] TC3D-755 Make the M key toggle the measuring tool, as the cheatsheet says · release vNext
+- [ ] TC3D-756 Fit the replay bar on a phone's width · release vNext
+- [ ] TC3D-757 Let a bookmark or Back to Cab win over a follow that has just begun · release vNext
+- [ ] TC3D-789 Check that the measuring line is not painted on scenery walls · release vNext
+- [ ] TC3D-801 Correct runway ends that lie beside the drawn runway · release vNext
+- [ ] TC3D-803 Find out whether opening insets makes the app stutter while models are relit · release vNext
+- [ ] TC3D-805 Draw aircraft even when one pooled model fails to load · release vNext
+- [ ] TC3D-808 Show the top-down view height in feet, not metres labelled ft · release vNext
+- [ ] TC3D-811 Tidy the aircraft panel and where the second inset opens · release vNext
+- [ ] TC3D-812 Smooth the tower cab's window posts at Low and Medium weather quality · release vNext
+- [ ] TC3D-813 Open very large replay files, or warn when saving one · release vNext
+- [ ] TC3D-814 End an aircraft's track where it left while a replay was open · release vNext
+- [ ] TC3D-815 Record instant replays with RealTraffic traffic too · release vNext
+- [ ] TC3D-838 Keep the sky when the terrain reloads under a still camera · release vNext
+- [ ] TC3D-839 Look at the aircraft, not where it first appeared, when leaving orbit view · release vNext
+- [ ] TC3D-856 Review the prose of the user guide, the modding guide and the changelog · release vNext
+- [ ] TC3D-862 Mend cut and overlapping controls, most of them on phones · release vNext
+- [ ] TC3D-863 Read the settings of the old Electron version in the desktop app, or drop the import · release vNext
 - [ ] TC3D-864 Delete the six FSLTL and file commands of the host that nothing calls · ships when ready
-- [ ] TC3D-867 Add a diagnostic logging switch to Settings, with a way to send the log · release vNext+1
+- [ ] TC3D-867 Add a diagnostic logging switch to Settings, with a way to send the log · release vNext
+- [ ] TC3D-878 Give aircraft that first appear during a replay their own models in insets
+- [ ] TC3D-879 Keep the insets of two browser tabs apart
+- [ ] TC3D-895 Stand parked aircraft on the ground in insets, not under it · release vNext
+
+## No project
+
+- [ ] TC3D-876 Find the served official scenery in the release pictures' report
 
 ## Design files
 
 - [adsb-fi.md](adsb-fi.md) — TC3D-872, TC3D-874, TC3D-875
 - [aircraft-motion-review.md](aircraft-motion-review.md) — TC3D-52, TC3D-53, TC3D-181, Aircraft motion model
 - [aircraft-orientation-yaat-data.md](aircraft-orientation-yaat-data.md) — TC3D-52
-- [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, Babylon to Cesium migration
+- [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-156, TC3D-159, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [canvases/tc3d-787-ground-snow/RECIPE.md](canvases/tc3d-787-ground-snow/RECIPE.md) — TC3D-795, TC3D-796, TC3D-797, TC3D-798, TC3D-799, TC3D-800
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, Cinematic camera
-- [custom-scenery.md](custom-scenery.md) — TC3D-469, TC3D-470, TC3D-515, TC3D-634, Custom scenery
+- [custom-scenery.md](custom-scenery.md) — TC3D-469, TC3D-470, TC3D-515, TC3D-634, TC3D-882, Custom scenery
 - [ground-snow-and-water.md](ground-snow-and-water.md) — TC3D-786, TC3D-795, TC3D-796, TC3D-797, TC3D-798, TC3D-799, TC3D-800
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
 - [pushback-tug.md](pushback-tug.md) — TC3D-363
 - [releases.md](releases.md) — Babylon to Cesium migration
-- [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
+- [remote-server-security.md](remote-server-security.md) — TC3D-175
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
 - [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
