@@ -22,7 +22,7 @@ interface ViewportContainerProps {
 const RESIZE_HANDLES: ResizeDirection[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
 
 /**
- * Container component that wraps a viewport (Cesium + Babylon).
+ * Container component that wraps a Cesium viewport.
  * Handles activation on click and displays active state border.
  * For insets, also handles drag and resize.
  */

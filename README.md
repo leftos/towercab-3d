@@ -292,7 +292,6 @@ towercab-3d/
 | **React 19** | UI framework |
 | **TypeScript 7** | Type-safe development |
 | **CesiumJS 1.136** | 3D globe rendering |
-| **Babylon.js 8** | Overlay scene, which draws nothing |
 | **Zustand 5** | State management |
 | **Vite 7** | Build tool |
 
@@ -491,5 +490,4 @@ GPL-2.0 License - See [LICENSE](LICENSE) file for details.
 - [VATSIM](https://vatsim.net) - Virtual Air Traffic Simulation Network
 - [Cesium](https://cesium.com) - 3D geospatial platform
 - [mwgg/Airports](https://github.com/mwgg/Airports) - Airport database
-- [Babylon.js](https://babylonjs.com) - 3D rendering engine
 - [FlightGear](https://www.flightgear.org/) / [FGMEMBERS](https://github.com/FGMEMBERS) - Aircraft 3D model (via [Flightradar24](https://github.com/Flightradar24/fr24-3d-models))

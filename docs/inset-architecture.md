@@ -4,7 +4,7 @@ This document explains how inset viewports work in TowerCab 3D, including the if
 
 ## Overview
 
-Inset viewports are additional Cesium/Babylon viewers that run in **isolated iframes**. This isolation is required because Cesium has internal resource sharing bugs that prevent 3D buildings from rendering correctly when multiple viewers exist in the same browsing context.
+Inset viewports are additional Cesium viewers that run in **isolated iframes**. This isolation is required because Cesium has internal resource sharing bugs that prevent 3D buildings from rendering correctly when multiple viewers exist in the same browsing context.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐

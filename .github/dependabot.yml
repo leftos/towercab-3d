@@ -9,9 +9,6 @@ updates:
       tauri:
         patterns:
           - "@tauri-apps/*"
-      babylonjs:
-        patterns:
-          - "@babylonjs/*"
       react:
         patterns:
           - "react"

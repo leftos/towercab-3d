@@ -120,6 +120,7 @@ export type {
   PrecipitationType,
   // Weather visibility culling
   WeatherVisibilityConditions,
+  WeatherVisibilityParams,
   // Wind
   WindState,
 } from './weather'
@@ -291,24 +292,6 @@ export {
 } from './mod'
 
 // ============================================================================
-// BABYLON.JS TYPES
-// ============================================================================
-
-export type {
-  // Scene initialization
-  BabylonOverlayOptions,
-  BabylonSceneOptions,
-  // ENU transforms
-  EnuTransformData,
-  UseBabylonCameraSyncResult,
-  UseBabylonRootNodeResult,
-  // Hook return types
-  UseBabylonSceneResult,
-  // Weather visibility
-  WeatherVisibilityParams,
-} from './babylon'
-
-// ============================================================================
 // REPLAY TYPES
 // ============================================================================
 
@@ -470,8 +453,8 @@ export type {
  *    - Used by: airportStore, AirportService
  *
  * 5. **Weather types** → `weather.ts`
- *    - METAR data, cloud layers, fog
- *    - Used by: weatherStore, MetarService, useBabylonOverlay
+ *    - METAR data, cloud layers, fog, weather visibility culling
+ *    - Used by: weatherStore, MetarService, useCesiumWeatherStages
  *
  * 6. **Settings types** → `settings.ts`
  *    - Application settings (grouped structure)
@@ -480,10 +463,6 @@ export type {
  * 7. **Modding types** → `mod.ts`
  *    - Custom aircraft/scenery models
  *    - Used by: AircraftModelService, ModService
- *
- * 8. **Babylon.js types** → `babylon.ts`
- *    - Babylon rendering, weather visibility culling, ENU transforms
- *    - Used by: useBabylonOverlay, useBabylonScene
  *
  * Always add comprehensive JSDoc comments with:
  * - Purpose and description

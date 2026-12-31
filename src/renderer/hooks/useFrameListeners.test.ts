@@ -1,6 +1,6 @@
 import * as Cesium from 'cesium'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
-import type { FrameListenersOptions, FrameOverlay } from '@/hooks/useFrameListeners'
+import type { FrameListenersOptions } from '@/hooks/useFrameListeners'
 import type { Airport } from '@/types'
 
 /**
@@ -72,16 +72,12 @@ vi.mock('@/stores/settingsStore', () => ({
 }))
 
 import { useFrameListeners } from '@/hooks/useFrameListeners'
-import { GpuFrameTimer } from '@/utils/gpuTimer'
 
-/** A WebGL2 context that reports no extensions, so the GPU timers stay unsupported. */
+/** A WebGL2 context that reports no extensions, so the GPU timer stays unsupported. */
 class FakeWebGl2 {
   readonly RENDERER = 0x1f01
   readonly VENDOR = 0x1f00
-  /** How many GPU timers asked this context for the timer-query extension. */
-  timerRequests = 0
-  getExtension(name: string): null {
-    if (name === 'EXT_disjoint_timer_query_webgl2') this.timerRequests++
+  getExtension(): null {
     return null
   }
   getParameter(): string {
@@ -113,12 +109,6 @@ function fakeViewer() {
 
 type FakeViewer = ReturnType<typeof fakeViewer>
 
-/** An overlay whose engine, when given, draws on the `gl` context. */
-function fakeOverlay(gl?: FakeWebGl2): FrameOverlay {
-  const engine = gl ? ({ _gl: gl } as unknown as FrameOverlay['engine']) : null
-  return { engine, syncCamera: vi.fn(), render: vi.fn() }
-}
-
 /** Raises one Cesium frame's render events. */
 function frame(viewer: FakeViewer): void {
   viewer.scene.preRender.raiseEvent()
@@ -129,8 +119,7 @@ function frame(viewer: FakeViewer): void {
 function viewState(overrides: Partial<FrameListenersOptions>) {
   const setCameraGeoPosition = vi.fn()
   const updateCameraPosition = vi.fn()
-  const options = (babylonOverlay: FrameOverlay): FrameListenersOptions => ({
-    babylonOverlay,
+  const options = (): FrameListenersOptions => ({
     showWeatherEffects: false,
     enableWeatherInterpolation: false,
     enableAutoAirportSwitch: false,
@@ -176,26 +165,21 @@ describe('useFrameListeners', () => {
     const viewer = fakeViewer()
     const attach = vi.spyOn(viewer.scene.postRender, 'addEventListener')
     const view = viewState({ showWeatherEffects: true, enableWeatherInterpolation: true })
-    const overlays: FrameOverlay[] = []
 
     for (let i = 0; i < 10; i++) {
-      const overlay = fakeOverlay()
-      overlays.push(overlay)
-      render(viewer, view.options(overlay))
+      render(viewer, view.options())
       frame(viewer)
     }
 
     expect(attach).toHaveBeenCalledTimes(1)
     expect(gpuLines(log)).toBe(1)
-    expect(overlays[9].render).toHaveBeenCalledTimes(1)
   })
 
   it('keeps its frame listeners across camera moves', () => {
     const viewer = fakeViewer()
     const attach = vi.spyOn(viewer.scene.postRender, 'addEventListener')
     const view = viewState({ enableAutoAirportSwitch: true })
-    const overlay = fakeOverlay()
-    render(viewer, view.options(overlay))
+    render(viewer, view.options())
 
     for (let move = 1; move <= 5; move++) {
       viewer.camera.positionCartographic = Cesium.Cartographic.fromDegrees(
@@ -204,9 +188,9 @@ describe('useFrameListeners', () => {
         100,
       )
       frame(viewer)
-      render(viewer, view.options(overlay))
+      render(viewer, view.options())
       frame(viewer)
-      render(viewer, view.options(overlay))
+      render(viewer, view.options())
     }
 
     expect(attach).toHaveBeenCalledTimes(1)
@@ -221,79 +205,9 @@ describe('useFrameListeners', () => {
         100,
       )
       frame(viewer)
-      render(viewer, view.options(overlay))
+      render(viewer, view.options())
     }
 
     expect(view.setCameraGeoPosition).toHaveBeenCalledTimes(10)
-  })
-
-  it("rebuilds the Babylon GPU timer when the overlay's GL context changes", () => {
-    const viewer = fakeViewer()
-    const view = viewState({})
-    const first = new FakeWebGl2()
-    const second = new FakeWebGl2()
-    render(viewer, view.options(fakeOverlay(first)))
-    frame(viewer)
-
-    render(viewer, view.options(fakeOverlay(second)))
-    frame(viewer)
-    frame(viewer)
-
-    expect(first.timerRequests).toBe(1)
-    expect(second.timerRequests).toBe(1)
-  })
-
-  it('disposes the Babylon GPU timer built on the old overlay GL context', () => {
-    const dispose = vi.spyOn(GpuFrameTimer.prototype, 'dispose')
-    try {
-      const viewer = fakeViewer()
-      const view = viewState({})
-      const first = new FakeWebGl2()
-      const second = new FakeWebGl2()
-      render(viewer, view.options(fakeOverlay(first)))
-      frame(viewer)
-
-      render(viewer, view.options(fakeOverlay(second)))
-      frame(viewer)
-      frame(viewer)
-
-      expect(dispose).toHaveBeenCalledTimes(1)
-      const disposed = dispose.mock.contexts[0] as unknown as { gl: FakeWebGl2 }
-      expect(disposed.gl).toBe(first)
-    } finally {
-      dispose.mockRestore()
-    }
-  })
-
-  it('keeps the Babylon GPU timer across frames on the same GL context', () => {
-    const dispose = vi.spyOn(GpuFrameTimer.prototype, 'dispose')
-    try {
-      const viewer = fakeViewer()
-      const view = viewState({})
-      const gl = new FakeWebGl2()
-      render(viewer, view.options(fakeOverlay(gl)))
-      frame(viewer)
-      frame(viewer)
-      frame(viewer)
-
-      expect(dispose).not.toHaveBeenCalled()
-    } finally {
-      dispose.mockRestore()
-    }
-  })
-
-  it('picks up the Babylon engine when it arrives after mount', () => {
-    const viewer = fakeViewer()
-    const view = viewState({})
-    render(viewer, view.options(fakeOverlay()))
-    frame(viewer)
-
-    const gl = new FakeWebGl2()
-    const ready = fakeOverlay(gl)
-    render(viewer, view.options(ready))
-    frame(viewer)
-
-    expect(gl.timerRequests).toBe(1)
-    expect(ready.render).toHaveBeenCalledTimes(1)
   })
 })

@@ -396,7 +396,7 @@ del gltf['skins']
 **Problem**: Some AIG models use `type: SCALAR` for WEIGHTS_0 instead of the required VEC4. This caused:
 - Broken wing geometry (wings misplaced, rotated incorrectly)
 - Wing pieces rendering in wrong positions
-- Standard glTF loaders (Babylon.js, Cesium) misinterpreting the data
+- Standard glTF loaders (Cesium's among them) misinterpreting the data
 
 **Root Cause**: BufferView stride=44 with:
 - POSITION at offset 0 (12 bytes)
@@ -828,9 +828,6 @@ with open('model.glb', 'rb') as f:
     f.read(4)   # chunk type
     gltf = json.loads(f.read(json_len))
 ```
-
-### Validate in Babylon.js
-Drag GLB into https://sandbox.babylonjs.com/ to visually inspect.
 
 ### Validate in glTF Validator
 Use https://github.khronos.org/glTF-Validator/ for spec compliance.

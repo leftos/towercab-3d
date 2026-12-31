@@ -312,7 +312,7 @@ Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/agents/orchestr
 
 Finding an object on screen took hand-written `Vector3.Project` math in Wave 1. The hook's `project(lat, lon, heightM)` returns a page CSS-pixel point (Cesium window coordinates offset by the canvas's `getBoundingClientRect()`), which feeds `browser_click` and friends directly, or null when the point cannot be projected.
 
-Return the coordinates the input tool consumes, in the space it consumes them, not engine-local ones. Judge whether something is on screen by that projection and the pixels there, not by an engine's own visibility test: Babylon's `camera.isInFrustum` reported the on-screen tower as not visible during Wave 1, so it was dropped as evidence of visibility.
+Return the coordinates the input tool consumes, in the space it consumes them, not engine-local ones. Judge whether something is on screen by that projection and the pixels there, not by an engine's own visibility test: one reported the on-screen tower as not visible during Wave 1, so such a test is no evidence of visibility.
 
 Read a label's place from `labelBounds` in `useDatablockPositionStore`, the boxes drawn on the last frame, in CSS pixels from the Cesium canvas's top-left (add the canvas's `getBoundingClientRect()` for page pixels). `window.__tc3d` does not expose this store: import `/stores/datablockPositionStore.ts` by its source path (see hook-over-scraping for the hot-update caveat), in the inset's own frame for an inset's labels.
 
@@ -362,12 +362,12 @@ Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a. Seen
 
 Before the hook existed, the Wave 1 run read the camera heading by scraping the `HDG` status-bar text and aimed the camera with timed arrow-key presses in a loop, which is slow and imprecise. The fix was a dev-only `camera.get()` / `camera.set({ heading, pitch, fov })` / `lookAt(lat, lon, altFt)` over the same store the UI uses. When a driving run needs a value the UI only renders as text, or a pose it can only reach by holding keys, that is a missing hook call, not a scripting problem.
 
-Do not reach app internals by their bundler-hashed module URL either. In Wave 1 the Babylon engine was reachable only by `import()` of `engineStore.js` at its exact Vite URL including `?v=<hash>`; the hash changes on every dependency re-optimize, and `performance.getEntriesByType('resource')` caps at 250 entries, so the URL had to be dug out of the console log each time.
+Do not reach app internals by their bundler-hashed module URL either. In Wave 1 an engine object was reachable only by `import()` of its module at the exact Vite URL including `?v=<hash>`; the hash changes on every dependency re-optimize, and `performance.getEntriesByType('resource')` caps at 250 entries, so the URL had to be dug out of the console log each time.
 
 Put live engine objects on the hook instead. (Importing a source module by its dev-server source path, such as `/stores/vatsimStore.ts`, is stable and is still the documented way to start VATSIM polling in the frontend-only browser.)
 
 That holds only until a hot update. After Vite hot-reloads a module, a store imported by its source path can be a second, empty copy that the app does not use, so reads look blank and writes do nothing: restart the dev server after an edit, or go through `window.__tc3d.stores`.
-Source: commit b39260a (docs/plans/MAIN.md Wave 1 friction list, "Babylon was reachable only by import()…"); `stores` and `camera` in src/renderer/hooks/useAgentHarness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP". Seen: Wave 1 run; led to commit 20ccd0b.
+Source: commit b39260a (docs/plans/MAIN.md Wave 1 friction list, the `import()` item); `stores` and `camera` in src/renderer/hooks/useAgentHarness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP". Seen: Wave 1 run; led to commit 20ccd0b.
 
 ### Read and change settings through the registry handle
 <!-- rule: settings-through-handle scope: project -->
@@ -401,17 +401,13 @@ The fog's colour follows `currentMetar.obscuration` (`'fog'`, `'mist'`, `'haze'`
 A dev-only switch passed at launch turns on dev-only behaviour the normal build hides: `pnpm run dev -- --agent` sets `TC3D_AGENT_RUN=1`, which only debug builds read.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/plans/rendering-opportunities-design.md "Spike first?" under F1. Seen: Wave 1 run.
 
-### Screenshots miss additive, zero-alpha effects: read the render buffer
+### Judge what is drawn from a page screenshot, and pass the app's clock to a hand-made render
 <!-- rule: what-capture-misses -->
 
-Anything drawn additively with alpha 0 on the transparent Babylon canvas is missed by CDP screenshots and canvas `drawImage`. Verify such effects with the hook's `readPixels(x, y, w, h)` on the Babylon canvas (RGBA, bottom-left row order) or a video, never a still screenshot.
+Rain, snow, the clouds, fog, lightning and wet ground are part of the Cesium frame, so a page screenshot shows them, as it shows the datablocks and leader lines on their own 2D canvas (`.datablock-canvas`). Rain and snow are drawn in the main view and in insets (fewer in a smaller inset), not top-down. The Cesium weather stage is drawn only in a view with a logarithmic depth buffer.
 
-Rain and snow are not such an effect: they are part of the Cesium frame, so a page screenshot shows them, and `readPixels` does not. They are drawn in the main view and in insets (fewer in a smaller inset), not top-down.
-
-The converse also holds: `readPixels` covers only the Babylon canvas, so Cesium pixels, including rain, snow, the clouds, fog, lightning and wet ground of the Cesium weather stage (drawn only in a view with a logarithmic depth buffer), are still judged from page screenshots, as are the datablocks and leader lines on their own 2D canvas (`.datablock-canvas`).
-
-A render check that calls `viewer.scene.render()` to read those pixels passes `viewer.clock.currentTime`: with no argument it renders at the wall clock, not the app's fixed clock, so sun and night lighting differ from the screenshot. The plan's standing verification line says "particles and other additive effects need a video or engine.readPixels, not a screenshot".
-Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `readPixels` in src/renderer/hooks/useAgentHarness.ts; docs/plans/rendering-opportunities-design.md "Spike first?" under E2 and F1; commit 8d672dc (MAIN.md "Verification, every wave"). Seen: Wave 1 run.
+A render check that calls `viewer.scene.render()` to read pixels passes `viewer.clock.currentTime`: with no argument it renders at the wall clock, not the app's fixed clock, so sun and night lighting differ from the screenshot.
+Source: `useCesiumPrecipitation` and `useCesiumWeatherStages` in src/renderer/hooks/; CLAUDE.md@10da63e "E2E testing via Playwright MCP". Seen: Wave 1 run.
 
 ### CDP emulation overrides last only for the call that sets them
 <!-- rule: emulation-per-call -->
@@ -422,7 +418,7 @@ Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/plans/rendering
 ### Record in app time with marks, and keep every drive replayable
 <!-- rule: record-and-replay -->
 
-The plan asks for a video to verify additive effects, but nothing here records a drive or replays one; the film script (app-film-script) only marks its takes.
+Nothing here records a drive or replays one; the film script (app-film-script) only marks its takes.
 
 The rule from another project: record on the app's own clock rather than wall time (its fixed-rate movie writer recorded a light scene at about 240 fps of wall time and a heavy one below 60), so gesture durations and waits count clip time; and cut start and stop marks into clips. The marks become MP4 clips when the run ends, keeping only the frames drawn while a tool call ran, so the wall time between agent calls is cut from the clip.
 
@@ -458,7 +454,7 @@ Where the app can avoid opening a native surface while an agent drives it, it do
 
 The hook's own gaps are named the same way, each with its route. A setting it cannot change within one run is saved in the settings and the app relaunched: `renderingBackend` and `disabledMods`. A field it does not report is read from a screenshot or the log.
 
-A surface the page's accessibility tree cannot see into (the Cesium and Babylon canvases) is read with a screenshot or `window.__tc3d.readPixels` and acted on by clicking at the point `window.__tc3d.project` returns.
+A surface the page's accessibility tree cannot see into (the Cesium canvas) is read with a screenshot and acted on by clicking at the point `window.__tc3d.project` returns.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `GlobalSettings` in src/renderer/types/settings.ts; `AgentHarness` in src/renderer/types/harness.ts. Seen: documented.
 
 ### Read the app's errors from the unified log, not the whole file
@@ -596,8 +592,8 @@ Source: the CDP Page domain. Seen: once (terrain flattening checks).
 ### Gate the whole hook behind the bundler's dev flag
 <!-- rule: dev-flag-gates-hook -->
 
-The entire install body sits inside `if (import.meta.env.DEV)`, so Vite drops it from production bundles; there is no runtime setting or query parameter that turns it on in a release. Every extension (`perf()` and `settings` exist; `cinematic` is planned) is specified as "dev-only like the rest".
-Source: the `import.meta.env.DEV` block in `useAgentHarness` (src/renderer/hooks/useAgentHarness.ts); the module comment of src/renderer/types/harness.ts; docs/plans/rendering-opportunities-design.md "Summary" (spike S0). Seen: documented.
+The entire install body sits behind `HAS_DEV_TOOLS` (a dev server, or a build made with `TC3D_DEV_TOOLS=1`), so Vite drops it from release bundles; there is no runtime setting or query parameter that turns it on in a release. Every extension (`perf()` and `settings` exist; `cinematic` is planned) is specified as "dev-only like the rest".
+Source: `HAS_DEV_TOOLS` in `useAgentHarness` (src/renderer/hooks/useAgentHarness.ts); the module comment of src/renderer/types/harness.ts; docs/plans/rendering-opportunities-design.md "Summary" (spike S0). Seen: documented.
 
 ### Put every path that activates the window behind one gate, pinned by source tests
 <!-- rule: one-gate-source-pinned -->
@@ -607,10 +603,10 @@ The app brings its window forward from several places: the single-instance callb
 A driven run needs one gate that suppresses them all while an agent drives, and a source-scanning test that fails on any raw activate call outside it, because a UI framework activates windows too (in another project the framework activated a modal's owner after it closed and on any visible window-state change, found only by decompiling it). Not met: there is no gate and no such test; it follows quiet-by-default.
 Source: the single-instance callback and the tray's `show` menu item and left-click handler in `run()` in src-tauri/src/lib.rs; another project's background-driving design and its source tests. Seen: 0 here (seeded from yaat).
 
-### Install from the component that owns the engines, and remove only your own instance
+### Install from the component that owns the viewer, and remove only your own instance
 <!-- rule: install-owner-cleanup-own -->
 
-The hook is installed by the viewer component that creates the Cesium viewer and Babylon overlay, keyed on their identity, and its cleanup deletes the global only if it is still the same object (`if (window.__tc3d === harness)`), so a remount or a second instance never deletes a newer harness.
+The hook is installed by the viewer component that creates the Cesium viewer, keyed on its identity, and its cleanup deletes the global only if it is still the same object (`if (window.__tc3d === harness)`), so a remount or a second instance never deletes a newer harness.
 Source: the effect and its cleanup in `useAgentHarness` (src/renderer/hooks/useAgentHarness.ts); the `useAgentHarness` call in `CesiumViewer` (src/renderer/components/CesiumViewer/CesiumViewer.tsx). Seen: documented.
 
 ### Merge inherited browser arguments in the native host instead of overwriting them
@@ -622,7 +618,7 @@ Source: `set_webview2_args` in src-tauri/src/lib.rs (its comment on keeping flag
 ### Expose one typed window global, declared on Window
 <!-- rule: one-typed-window-global -->
 
-The hook is a single `window.__tc3d` object typed by an `AgentHarness` interface with a `declare global { interface Window { __tc3d?: AgentHarness } }`, so the shape is checked by the compiler, documented in one file, and reached from any CDP `browser_evaluate` without imports. It hands over the live engine objects (Cesium viewer, Babylon engine and scene) and the store hooks themselves (`.getState()` / `.setState()`), plus a few task helpers, rather than wrapping every engine call.
+The hook is a single `window.__tc3d` object typed by an `AgentHarness` interface with a `declare global { interface Window { __tc3d?: AgentHarness } }`, so the shape is checked by the compiler, documented in one file, and reached from any CDP `browser_evaluate` without imports. It hands over the live Cesium viewer and the store hooks themselves (`.getState()` / `.setState()`), plus a few task helpers, rather than wrapping every engine call.
 
 Each inset runs in its own frame with its own `window.__tc3d` (`iframe.contentWindow.__tc3d`), over that frame's viewer and stores.
 Source: `AgentHarness` and the `declare global` `Window.__tc3d` in src/renderer/types/harness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP". Seen: documented.
@@ -636,8 +632,8 @@ Source: docs/plans/archive/settings-drawer.md "Agent handle"; docs/plans/cinemat
 ### Fail loudly when the hook's target is not ready
 <!-- rule: hook-throws-when-unready -->
 
-A helper whose engine is absent throws a named error ("TowerCab agent harness: Babylon engine or canvas is not available") instead of returning empty data, so an agent reading pixels too early gets a cause, not a black rectangle.
-Source: `readPixels` in src/renderer/hooks/useAgentHarness.ts. Seen: documented.
+A helper whose target is absent throws a named error ("TowerCab agent harness: no lightning runs for this viewer") instead of returning empty data, so an agent that calls it too early gets a cause, not an empty answer.
+Source: `lightningHandle` in src/renderer/hooks/useLightning.ts, `wetGroundHandle` in src/renderer/hooks/useGroundWetness.ts, `cabGlassHandle` in src/renderer/hooks/weather/cabGlass.ts. Seen: documented.
 
 ### Convert every hook write by its declared type and read it back
 <!-- rule: verify-writes-read-back -->
@@ -650,5 +646,5 @@ Source: `camera.set` in src/renderer/hooks/useAgentHarness.ts; `setHeading`, `se
 ### Convert page pixels with the canvas's own backing-store ratio, not devicePixelRatio
 <!-- rule: backing-store-ratio -->
 
-`readPixels` maps page CSS pixels to buffer pixels with `canvas.width / canvas.clientWidth`, because the engine sizes the canvas and that ratio can differ from `window.devicePixelRatio`. The repo measured exactly that mismatch at DPR 2: canvas 1596×800 against a GUI texture of 3192×1600, which drew datablocks at half size and position.
-Source: `readPixels` in src/renderer/hooks/useAgentHarness.ts; commit b39260a (MAIN.md DPR 2 item, "measured: canvas 1596×800, GUI 3192×1600"). Seen: once (DPR 2 bug).
+A read of canvas pixels by hand maps page CSS pixels to buffer pixels with `canvas.width / canvas.clientWidth`, because the app sizes the buffer and that ratio can differ from `window.devicePixelRatio`.
+Source: the drawing-buffer size check in scripts/dev/stills/page.ts. Seen: once (DPR 2 bug).

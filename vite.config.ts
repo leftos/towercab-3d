@@ -84,14 +84,6 @@ export default defineConfig({
     }
   },
 
-  // esbuild pre-bundling breaks Babylon 9.x's circular imports: a module reads an export
-  // that is still undefined when the bundle evaluates it (e.g. ShadersWGSL/shadowMap.fragment.js
-  // throws "Cannot read properties of undefined (reading 'name')" and the app never boots).
-  // Skip optimization so the browser loads the ESM directly — native ESM resolves the cycles.
-  optimizeDeps: {
-    exclude: ['@babylonjs/core']
-  },
-
   // Worker configuration - compile TypeScript workers to JS
   worker: {
     format: 'es',
@@ -119,13 +111,12 @@ export default defineConfig({
       },
       output: {
         // Replaces the deprecated manualChunks API. Each group emits a
-        // standalone chunk, which keeps cesium/babylon/react cacheable
+        // standalone chunk, which keeps cesium/react cacheable
         // independently of the application code that imports them.
         codeSplitting: {
           groups: [
             // cesium ships its widgets as a separate @cesium/widgets package; both must land in the same chunk.
             { name: 'cesium', test: /[\\/]node_modules[\\/]@?cesium[\\/]/, priority: 10 },
-            { name: 'babylon', test: /[\\/]node_modules[\\/]@babylonjs[\\/]/, priority: 10 },
             { name: 'react-vendor', test: /[\\/]node_modules[\\/](react|react-dom)[\\/]/, priority: 10 },
             // zustand must live in its own chunk: stores are split into separate
             // chunks (via dynamic imports in MigrationService etc.), and if `create`

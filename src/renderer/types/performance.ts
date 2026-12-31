@@ -9,8 +9,6 @@
 export interface PerformanceMetrics {
   interpolation: number
   aircraftUpdate: number
-  babylonSync: number
-  babylonRender: number
   /** Total Cesium time (update + render) */
   cesiumRender: number
   /** Cesium scene update phase (animations, transforms, culling) */
@@ -29,8 +27,6 @@ export interface PerformanceMetrics {
   unaccountedTime: number
   /** Real GPU execution time of the Cesium scene draw (ms), via timer query. -1 if unsupported. */
   gpuCesiumMs: number
-  /** Real GPU execution time of the Babylon overlay render (ms), via timer query. -1 if unsupported. */
-  gpuBabylonMs: number
   /** Whether GPU timer queries are available on this hardware/context. */
   gpuSupported: boolean
   /** Main-thread blocking (longtasks) observed in the gap between frames (ms). */

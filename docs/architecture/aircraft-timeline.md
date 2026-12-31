@@ -30,16 +30,13 @@ useAircraftInterpolation() [60 Hz singleton]
     ├─ Applies physics-based interpolation
     └─ Returns: interpolatedAircraft Map
          ↓
-         ├──→ CesiumViewer (60Hz rendering)
-         │      ├─ useAircraftModels
-         │      │    └─ Updates Cesium.Model pool positions
-         │      └─ useCesiumLabels
-         │           ├─ Leaves out aircraft behind buildings or terrain (useLabelOcclusion)
-         │           ├─ Projects labels with overlap detection
-         │           └─ useDatablockLayer draws labels and leader lines on a 2D canvas
-         │
-         └──→ useBabylonOverlay (60Hz rendering)
-                └─ Babylon scene, which draws nothing (rain and snow are useCesiumPrecipitation's; clouds, METAR fog, lightning and wet ground the Cesium weather stage's)
+         └──→ CesiumViewer (60Hz rendering)
+                ├─ useAircraftModels
+                │    └─ Updates Cesium.Model pool positions
+                └─ useCesiumLabels
+                     ├─ Leaves out aircraft behind buildings or terrain (useLabelOcclusion)
+                     ├─ Projects labels with overlap detection
+                     └─ useDatablockLayer draws labels and leader lines on a 2D canvas
 
 Note: AircraftPanel uses useAircraftFiltering for 1Hz UI updates
 ```
@@ -167,7 +164,7 @@ The [index](../architecture.md) lists every store with its area.
 vatsimStore
 ├─ pilots: Map<callsign, Pilot>
 ├─ aircraftStates: Map<callsign, AircraftState>
-├─ referencePosition: {lat, lon} (for distance filtering)
+├─ referencePosition: {lat, lon} (for distance filtering; set by useReferencePosition: the tower, or the aircraft followed in orbit without an airport)
 ├─ dataSource: 'vatsim' | 'realtraffic'
 └─ Used by:
      ├─ useAircraftInterpolation (read aircraftStates)
@@ -254,6 +251,7 @@ VATSIM API Failure
 - `stores/realTrafficStore.ts`: RealTraffic connection state
 - `stores/vatsimStore.ts`
 - `stores/vnasStore.ts`: vNAS connection state
+- `hooks/useReferencePosition.ts`: the point VATSIM traffic is loaded around
 - `services/RealTrafficService.ts`: RealTraffic WebSocket client
 - `types/aircraft-timeline.ts`: debug timeline snapshots
 - `types/realtraffic.ts`: RealTraffic API types

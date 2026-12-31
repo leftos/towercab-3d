@@ -2,16 +2,15 @@
  * Types for the dev-only agent test harness exposed on `window.__tc3d`.
  *
  * The harness gives agent-driven tests a handle on the running app's Cesium
- * viewer, Babylon overlay and a few Zustand stores, so a test can read camera
- * state, aim the camera, read the drawn aircraft, project a coordinate to a screen point, read back
- * rendered pixels, read frame timings, drive the Cesium cloud and fog stage
+ * viewer and a few Zustand stores, so a test can read camera
+ * state, aim the camera, read the drawn aircraft, project a coordinate to a screen point,
+ * read frame timings, drive the Cesium cloud and fog stage
  * (camera override, test aircraft), its lightning and its wet ground, and read the airport scenery's
  * state. It is installed by `useAgentHarness` on a development server and in a build made with `TC3D_DEV_TOOLS=1`; a release drops it.
  *
  * @see useAgentHarness - Hook that installs the global
  */
 
-import type * as BABYLON from '@babylonjs/core'
 import type * as Cesium from 'cesium'
 import type { WetGroundLook } from '@/constants'
 import type { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
@@ -47,8 +46,6 @@ export interface FrameSample {
   cesiumUpdate: number
   /** Cesium render phase */
   cesiumDraw: number
-  /** Babylon overlay render */
-  babylonRender: number
 }
 
 /** Median and p95 of the CPU-side series of the frames held. */
@@ -57,7 +54,6 @@ export interface FrameTimingSummary {
   totalFrame: PercentileStat | null
   cesiumUpdate: PercentileStat | null
   cesiumDraw: PercentileStat | null
-  babylonRender: PercentileStat | null
 }
 
 /** The frame window's summary: every CPU-side series, plus how many rows it holds. */
@@ -75,7 +71,6 @@ export interface FrameRowSummary extends FrameTimingSummary {
  */
 export interface FrameWindowSummary extends FrameRowSummary {
   gpuCesiumMs: PercentileStat | null
-  gpuBabylonMs: PercentileStat | null
 }
 
 /** Which half of a Main/Insets pair a setting value belongs to */
@@ -144,12 +139,6 @@ export interface AgentHarness {
   /** Cesium viewer of the main viewport */
   viewer: Cesium.Viewer
 
-  /** Babylon overlay engine and scene (either may be null before the scene exists) */
-  babylon: {
-    engine: BABYLON.Engine | null
-    scene: BABYLON.Scene | null
-  }
-
   /** The Zustand store hooks themselves, for `.getState()` / `.setState()` */
   stores: {
     viewport: typeof useViewportStore
@@ -206,17 +195,6 @@ export interface AgentHarness {
    * ellipsoid center)
    */
   project: (lat: number, lon: number, heightM: number) => { x: number; y: number } | null
-
-  /**
-   * Reads back RGBA pixels from the Babylon canvas.
-   *
-   * @param x - Left edge of the page CSS-pixel rectangle
-   * @param y - Top edge of the page CSS-pixel rectangle
-   * @param width - Rectangle width in CSS pixels
-   * @param height - Rectangle height in CSS pixels
-   * @returns RGBA bytes in Babylon's bottom-left origin order
-   */
-  readPixels: (x: number, y: number, width: number, height: number) => Promise<Uint8Array>
 
   /**
    * Frame timings of the main viewport's Cesium loop.

@@ -6,7 +6,7 @@ TowerCab 3D uses three different coordinate systems depending on context:
 
 1. **Geographic (Lat/Lon/Alt)** - VATSIM API data
 2. **Cartesian3** - Cesium's 3D space
-3. **ENU (East-North-Up)** - Babylon.js local coordinates
+3. **ENU (East-North-Up)** - local frames on Cesium's globe
 
 ## 1. Geographic Coordinates
 
@@ -63,41 +63,27 @@ const { latitude, longitude, height } = cartographic
 
 ## 3. ENU (East-North-Up)
 
-**Used by**: Babylon.js overlay scene (which draws nothing), rain and snow (`hooks/useCesiumPrecipitation.ts`, in Cesium's own east-north-up frame, Z up), measuring tool
+**Used by**: rain and snow (`hooks/useCesiumPrecipitation.ts`), lightning (`hooks/useLightning.ts`), the cloud and fog stage (`hooks/useCesiumWeatherStages.ts`), haze (`utils/haze.ts`), the mirrored sea (`utils/seaMirror.ts`), ground aircraft terrain sampling (`hooks/useGroundAircraftTerrain.ts`)
 
 **Format**:
-- Local tangent plane at tower location
-- Origin at tower position
+- Local tangent plane at a chosen origin (such as the camera or a tower viewpoint)
 - X-axis points East
-- Y-axis points Up
-- Z-axis points North (NOTE: different from typical Y-up!)
+- Y-axis points North
+- Z-axis points Up
 
-**Conversion functions** (see `utils/enuTransforms.ts`):
+**Conversion functions**:
 ```typescript
-import { createEnuToFixedFrameTransform, transformPositionToENU } from '@/utils/enuTransforms'
+import * as Cesium from 'cesium'
 
-// Setup transform at tower location
-const enuTransform = createEnuToFixedFrameTransform(
-  towerLon,
-  towerLat,
-  towerElevation
-)
+const enuToFixed = Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(lon, lat, alt))
 
-// Convert aircraft position to ENU
-const enuPosition = transformPositionToENU(
-  aircraftLon,
-  aircraftLat,
-  aircraftAlt,
-  enuTransform
-)
-// Returns: { x: meters east, y: meters up, z: meters north }
+// ENU → Cartesian3
+const world = Cesium.Matrix4.multiplyByPoint(enuToFixed, local, new Cesium.Cartesian3())
+
+// Cartesian3 → ENU
+const fixedToEnu = Cesium.Matrix4.inverseTransformation(enuToFixed, new Cesium.Matrix4())
+const back = Cesium.Matrix4.multiplyByPoint(fixedToEnu, world, new Cesium.Cartesian3())
 ```
-
-**When to use**:
-- Measuring tool line placement
-- Local distance calculations
-
-**IMPORTANT**: Babylon.js uses Y-up but our ENU uses North for Z-axis!
 
 ## Altitude Systems
 
@@ -152,24 +138,6 @@ See `services/GeoidService.ts` for implementation.
 
 ## Common Pitfalls
 
-### ❌ Mixing coordinate systems
-```typescript
-// WRONG - using geographic coords in Babylon
-mesh.position.set(aircraft.lon, aircraft.alt, aircraft.lat)
-```
-
-### ✅ Correct approach
-```typescript
-// Convert to ENU first (aircraft.alt is already ellipsoidal)
-const enu = transformPositionToENU(
-  aircraft.lon,
-  aircraft.lat,
-  aircraft.alt,  // Ellipsoidal altitude
-  enuTransform
-)
-mesh.position.set(enu.x, enu.y, enu.z)
-```
-
 ### ❌ Displaying internal altitude directly
 ```typescript
 // WRONG - shows ellipsoidal height, not what pilots expect
@@ -188,9 +156,8 @@ const displayAlt = Math.round(mslMeters / 0.3048)
 ## Reference Files
 
 - **Geographic ↔ Cartesian3**: Cesium built-in functions
-- **Cartesian3 ↔ ENU**: `utils/enuTransforms.ts`
+- **Cartesian3 ↔ ENU**: `Cesium.Transforms.eastNorthUpToFixedFrame`
 - **MSL ↔ Ellipsoidal**: `services/GeoidService.ts` (EGM96 geoid model)
-- **Camera transforms**: `useBabylonCameraSync.ts`
 
 ## Conversion Cheat Sheet
 
@@ -198,8 +165,8 @@ const displayAlt = Math.round(mslMeters / 0.3048)
 |------|-----|----------------|
 | Geographic | Cartesian3 | `Cartesian3.fromDegrees(lon, lat, alt)` |
 | Cartesian3 | Geographic | `Cartographic.fromCartesian(cartesian3)` |
-| Geographic | ENU | `transformPositionToENU(lon, lat, alt, transform)` |
-| ENU | Geographic | `transformENUToPosition(x, y, z, transform)` |
+| Cartesian3 | ENU | `Matrix4.multiplyByPoint(fixedToEnu, position, result)` |
+| ENU | Cartesian3 | `Matrix4.multiplyByPoint(enuToFixed, local, result)` |
 | MSL | Ellipsoidal | `geoidService.mslToEllipsoidal(lat, lon, mslMeters)` |
 | Ellipsoidal | MSL | `geoidService.ellipsoidalToMsl(lat, lon, ellipsoidalMeters)` |
 
@@ -221,10 +188,10 @@ Cesium Cartesian3 (ECEF):
   Y: through (0°N, 90°E)
   Z: through North Pole
 
-Babylon ENU:
+Local ENU frame:
   X: East
-  Y: Up
-  Z: North
+  Y: North
+  Z: Up
 ```
 
 ## Implementation Notes
@@ -234,17 +201,7 @@ Babylon ENU:
 2. Convert altitude to ellipsoidal meters using GeoidService (at ingestion)
 3. Store aircraft state with ellipsoidal altitude
 4. Convert to Cartesian3 for Cesium rendering (no conversion needed, already ellipsoidal)
-5. Convert to ENU for Babylon.js 3D models
-6. Convert altitude to MSL at display time (datablocks, UI panels)
-
-### Camera Synchronization
-1. Cesium camera updates based on user input
-2. Extract camera position, rotation from Cesium
-3. Convert camera position to ENU coordinates
-4. Sync Babylon camera matrix with ENU transform
-5. Render Babylon overlay aligned with Cesium view
-
-See `syncCamera` in `useBabylonCameraSync.ts` for detailed implementation.
+5. Convert altitude to MSL at display time (datablocks, UI panels)
 
 ### Distance Calculations
 Always use great-circle distance for geographic coords:
@@ -262,8 +219,8 @@ const distance = calculateDistanceNM(
 ## Troubleshooting
 
 **Problem**: Aircraft appear 30 meters above/below terrain
-- **Cause**: Geoid offset not applied
-- **Fix**: Calculate `geoidOffset = terrainHeight - airportElevationMSL`
+- **Cause**: An MSL altitude used as an ellipsoidal one
+- **Fix**: Convert it with `geoidService.mslToEllipsoidal`
 
 **Problem**: Camera jumps when switching viewports
 - **Cause**: Viewport camera state not preserved
@@ -271,8 +228,6 @@ const distance = calculateDistanceNM(
 
 ## Performance Considerations
 
-- **ENU Transform**: Create once per airport, reuse for all aircraft
-- **Terrain Sampling**: Sample once at airport load, cache geoid offset
 - **Distance Calculations**: Use cached reference position for filtering
 - **Coordinate Conversion**: Minimize conversions in render loop
 

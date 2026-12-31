@@ -1,6 +1,6 @@
 # Camera and viewports
 
-Where the camera stands and how it moves: input, follow modes, the tower point and saved offsets, bookmarks, the main view and its insets, how often each view draws, and the Babylon overlay that is kept in step with the camera. How an inset is fed and talks to the main window is in [inset-architecture.md](../inset-architecture.md). Back to the [index](../architecture.md).
+Where the camera stands and how it moves: input, follow modes, the tower point and saved offsets, bookmarks, the main view and its insets, and how often each view draws. How an inset is fed and talks to the main window is in [inset-architecture.md](../inset-architecture.md). Back to the [index](../architecture.md).
 
 ## Tasks
 
@@ -9,7 +9,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Task | Files, in order | Deep doc |
 |---|---|---|
 | Where the default 3D camera stands (height, ground, per scenery or tower position) | `services/ModService.ts` (`getDefaultCamera`) → `stores/airportStore.ts` (`defaultEye`, `setTowerGround`) → `hooks/useTowerGround.ts` → `utils/towerHeight.ts` (`heightOverField`, `getTowerPosition`) → `utils/groundedModel.ts` (`terrainReady`) → `hooks/useCesiumCamera.ts` → `stores/viewportStore.ts` (`lookAtPosition`, offsets) → `tests/useTowerGround.test.ts` → `tests/viewportStore.defaultCamera.test.ts` | "Tower Point and Saved Offsets" below |
-| Camera behaviour | `hooks/useCesiumCamera.ts` → `utils/orbitLag.ts` → `hooks/interpolation/interpolationClock.ts` → `utils/cameraGround.ts` → `utils/terrainCache.ts` (`fineGroundHeight`) → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` → `utils/orbitLag.test.ts`, `hooks/useCesiumCamera.orbitLag.test.ts`, `hooks/interpolation/interpolationClock.test.ts` | "Camera State Flow" below |
+| Camera behaviour | `hooks/useCesiumCamera.ts` → `utils/orbitLag.ts` → `hooks/interpolation/interpolationClock.ts` → `utils/cameraGround.ts` → `utils/terrainCache.ts` (`fineGroundHeight`) → `hooks/useCameraInput.ts` → `stores/viewportStore.ts` → `utils/orbitLag.test.ts`, `hooks/useCesiumCamera.orbitLag.test.ts`, `hooks/interpolation/interpolationClock.test.ts` | "Camera State Flow" below |
 | Add or change a camera mode (tower follow, orbit, or a new one such as on-plane or director) | `types/camera.ts` (`FollowMode`, `ViewportCameraState`) → `stores/viewportStore.ts` (`followAircraft`, `followAircraftInOrbit`, `setFollowMode`, `toggleFollowMode`) → `hooks/useCesiumCamera.ts` (the per-frame follow branches) → `utils/cameraGeometry.ts` → `utils/viewingContext.ts` → `hooks/useCameraInput.ts` (keys, what breaks a follow) → `utils/inputVelocity.ts` → `hooks/useTouchInput.ts` → `components/UI/AircraftPanel.tsx`, `GlobalSearchPanel.tsx`, `ControlsBar.tsx`, `TouchControls.tsx`, `MagnificationIndicator.tsx` → `types/shared-worker.ts` (`CameraStateUpdate`) → `components/Viewport/InsetCesiumViewer.tsx` → `utils/insetCamera.ts` → `utils/insetCameraReporter.ts` → `stores/viewport/globalSettingsSync.ts` and `services/airportChecks.ts` (the modes a saved or imported view may hold) → `hooks/useAgentHarness.ts` → `types/harness.ts` → `hooks/useCesiumCamera.test.ts`, `utils/insetCamera.test.ts`, `utils/insetCameraReporter.test.ts` | "Camera State Flow" and "Footguns" below |
 | Move the camera to a preset (defaults, bookmarks, a go-to button) | `stores/viewportStore.ts` (`resetToDefault`, `resetToAppDefault`, `loadBookmark`, `goToCab`, `stopFollowing`, `setViewMode`) → `stores/airportStore.ts` (`defaultEye`) → `services/ModService.ts` (`getDefaultCamera`, `hasDefaultCameraInCab`, `getScenery`) → `hooks/useCabInUse.ts` → `hooks/useCesiumCamera.ts` → `hooks/useCameraInput.ts` → `components/UI/ControlsBar.tsx` with `ControlsBar.css`, `MoreMenu.tsx`, `ReplayControls.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `utils/insetCamera.ts` → `tests/viewportStore.defaultCamera.test.ts`, `components/UI/ControlsBar.cab.test.ts` | "Camera State Flow", "Tower Point and Saved Offsets", "Bookmark System" below |
 | Move a bundled tower position | `scripts/shipping/data-generation/measured_tower_eyes.csv` → `scripts/shipping/data-generation/scrape-tower-positions.py --measured-only` → `services/ModService.ts` → `utils/towerHeight.ts` → `utils/cameraGeometry.ts` | "Tower Point and Saved Offsets" below |
@@ -42,11 +42,6 @@ useCesiumCamera(viewer, viewportId)
     └─ Handles follow modes (tower/orbit)
          ↓
 viewer.camera.setView()
-    ↓ [sync every frame]
-useBabylonCameraSync()
-    ├─ Reads Cesium camera position/rotation
-    ├─ Converts to ENU coordinates
-    └─ Updates Babylon camera matrix
 
 Camera State Structure:
 {
@@ -187,71 +182,6 @@ Viewport Optimizations for Insets
     └─ Tile cache from the inset setting (50, 200 or match main), with no ten-times trim allowance
 ```
 
-## Babylon.js Hook Decomposition
-
-### Orchestrator Pattern
-
-useBabylonOverlay was refactored from a monolithic hook into a thin orchestrator that composes specialized hooks:
-
-```
-useBabylonOverlay (Orchestrator)
-    ├─ 1. useBabylonScene({ canvas })
-    │      ├─ Creates Babylon.Engine with transparent background and adaptToDeviceRatio
-    │      │  (the engine sizes the canvas to CSS size × devicePixelRatio)
-    │      ├─ Creates Babylon.Scene with MSAA 4x anti-aliasing
-    │      ├─ Creates FreeCamera (synchronized with Cesium)
-    │      ├─ Adds hemispheric and directional lighting
-    │      └─ Handles canvas resizing and resource disposal
-    │
-    ├─ 2. useBabylonRootNode({ scene, cesiumViewer })
-    │      ├─ Creates root TransformNode at ENU origin (tower location)
-    │      ├─ Setups ENU transformation matrices (enuToFixed, fixedToEnu)
-    │      ├─ Samples Cesium terrain for geoid offset calculation
-    │      ├─ Provides getters for matrices and terrain offset
-    │      └─ Disposes root node on unmount or airport change
-    │
-    └─ 3. useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
-           ├─ Reads Cesium camera position/rotation/FOV
-           ├─ Converts ECEF → ENU using fixedToEnu matrix
-           ├─ Extracts Euler angles from direction/up vectors
-           ├─ Updates Babylon camera position/rotation/FOV
-           └─ Handles both 3D perspective and top-down modes
-```
-
-### Hook Call Order (Critical!)
-
-```typescript
-// Correct order - each hook depends on previous ones
-const { engine, scene, camera, sceneReady } = useBabylonScene({ canvas })
-const { setupRootNode } = useBabylonRootNode({ scene, cesiumViewer })
-const { syncCamera } = useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
-
-// WRONG - camera sync before scene initialization
-const { syncCamera } = useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })  // ❌ camera is null!
-const { camera } = useBabylonScene({ canvas })
-```
-
-### Benefits of Decomposition
-
-**For LLM Agents:**
-- A much smaller orchestrator file
-- Clear hook boundaries with single responsibilities
-- Easier to locate specific functionality (search for "root node" → useBabylonRootNode)
-- Better code search results (specialized files vs monolith)
-
-**For Developers:**
-- Modular architecture (test hooks independently)
-- Reusable hooks (use useBabylonScene alone for non-overlay cases)
-- Clear separation of concerns (scene vs transforms vs camera)
-- Easier to add features (modify one hook, not monolith)
-- Simpler debugging (smaller scope per hook)
-
-**Memory Management:**
-Each hook manages its own resource disposal:
-- useBabylonScene → engine, scene, camera
-- useBabylonRootNode → root transform node
-- useBabylonCameraSync → no resources (stateless calculations)
-
 ## Contracts
 
 ### Stores
@@ -270,7 +200,7 @@ airportStore
      ├─ useCesiumPrecipitation (tower viewpoint, for the dry cylinder)
      ├─ useCesiumWeatherStages (the same cylinder, for the wet ground)
      ├─ useLabelOcclusion (another airport shows every label)
-      └─ useBabylonOverlay (root node setup)
+     └─ useReferencePosition (the point VATSIM traffic is loaded around)
 ```
 
 ```
@@ -300,18 +230,7 @@ useCesiumViewer(containerRef, viewportId, settings)
 - Applies graphics settings live (useViewportGraphics; an HDR change rebuilds every draw command) and attaches or removes the outline stage (utils/silhouetteStage.ts)
 - Returns: { viewer, modelPoolRefs, silhouetteRefs }
 
-#### Step 6: useBabylonOverlay
-
-useBabylonOverlay({ cesiumViewer: viewer, canvas })
-
-- Creates Babylon.js scene on top of Cesium
-- Syncs Babylon camera with Cesium camera (ENU transform)
-- Renders the scene, which draws nothing
-
-IMPORTANT: Babylon overlay MUST be initialized AFTER Cesium viewer
-is fully set up, as it depends on viewer camera for synchronization.
-
-#### Step 9: useCesiumCamera
+#### Step 8: useCesiumCamera
 
 useCesiumCamera(viewer, viewportId, interpolatedAircraft)
 
@@ -325,11 +244,11 @@ useCesiumCamera(viewer, viewportId, interpolatedAircraft)
 
 #### After the hooks above: useFrameListeners
 
-useFrameListeners(viewer, { babylonOverlay, ... })
+useFrameListeners(viewer, { updateCameraPosition, setCameraGeoPosition, isInset, ... })
 
 - Attaches the Cesium scene's per-frame listeners once per viewer; every option is read through a ref refreshed on each render, so a re-render never re-attaches them
 - Phase marks for performanceMonitor, GPU timers (main viewport only) and the once-per-viewer `[GPU] Cesium renderer=...` log
-- In postRender: Babylon syncCamera + render, the weather store's updateCameraPosition and the auto-airport-switch position
+- In postRender: the weather store's updateCameraPosition and the auto-airport-switch position
 
 #### After useFrameListeners: useInsetTurns
 
@@ -343,22 +262,18 @@ useInsetTurns(viewer, { isInset, maxFps })
 - `components/Viewport/`: ViewportManager, ViewportContainer, InsetCesiumViewer
 - `hooks/`: Core Cesium hooks (useCesiumViewer, useTerrainQuality, etc.)
 - `hooks/`: Camera hooks (useCesiumCamera, useCameraInput, etc.)
-- `hooks/`: Frame hook (useFrameListeners: per-frame Babylon sync and render, GPU timers, camera-position tracking)
-- `hooks/`: Babylon hooks (useBabylonOverlay, useBabylonCameraSync, etc.)
+- `hooks/`: Frame hook (useFrameListeners: performance phase marks, the GPU timer, camera-position tracking)
 - `stores/airportStore.ts`
 - `stores/viewportStore.ts`: PRIMARY CAMERA STORE
-- `utils/enuTransforms.ts`: coordinate conversions
 - `utils/orbitLag.ts`: the orbit follow camera's lag
 - `hooks/interpolation/interpolationClock.ts`: the clock that goes forward with the drawn aircraft states
 - `utils/towerHeight.ts`: tower position calculation
 - `utils/frameStats.ts`: median/p95 over a rolling sample window
 - `utils/performanceMonitor.ts`: phase timers, GPU timers, longtask attribution, 300-frame window in dev builds
 - `types/airport.ts`: Airport data structures, tower height
-- `types/babylon.ts`: scene options, ENU transforms, weather visibility
 - `types/camera.ts`: ViewMode, FollowMode, CameraState, etc.
 - `types/performance.ts`: PerformanceMetrics, FrameWindowSummary
 - `types/viewport.ts`: Viewport, ViewportLayout, etc.
-- `constants/babylon.ts`: scene/camera settings, visibility thresholds, lighting
 - `constants/camera.ts`: FOV/pitch limits, speeds
 
 ## Footguns

@@ -22,7 +22,7 @@
 }
 
 /* Map data credits: Cesium's credit display as a compact strip at the bottom of the main view, above
-   the Babylon overlay: one line at the right where it fits, else wrapped between credits, since every
+   the datablock canvas: one line at the right where it fits, else wrapped between credits, since every
    credit must be readable in full. Only the strip takes pointer events, so the map around it stays
    draggable. Insets keep their credits in a detached div and show no strip. */
 .cesium-viewer-container .cesium-viewer-bottom {
@@ -127,15 +127,4 @@
   margin-top: 0 !important;
   max-height: 90vh;
   overflow: auto;
-}
-
-/* Babylon.js overlay canvas - must be on top of Cesium */
-.babylon-overlay-canvas {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 10;
 }

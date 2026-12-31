@@ -129,6 +129,21 @@ export interface WeatherVisibilityConditions {
 }
 
 /**
+ * Parameters for weather-based visibility culling.
+ *
+ * Used to determine if aircraft labels should be visible based on METAR
+ * weather conditions (fog, clouds).
+ */
+export interface WeatherVisibilityParams {
+  /** Camera altitude above ground in meters (AGL) */
+  cameraAltitudeMeters: number
+  /** Aircraft altitude above ground in meters (AGL) */
+  aircraftAltitudeMeters: number
+  /** Aircraft position, earth-fixed, in meters */
+  aircraftPosition: Cesium.Cartesian3
+}
+
+/**
  * Flight category based on METAR conditions
  *
  * FAA/ICAO flight categories based on ceiling and visibility:

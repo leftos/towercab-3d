@@ -22,7 +22,6 @@ App.tsx (root)
 ├─ ViewportManager
 │   ├─ Main CesiumViewer (always visible, full screen)
 │   │   ├─ Cesium container
-│   │   ├─ Babylon canvas overlay (draws nothing)
 │   │   └─ Datablock canvas (labels and leader lines)
 │   │
 │   └─ Inset viewports (array, draggable/resizable)

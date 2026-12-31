@@ -14,7 +14,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Change when VATSIM reads touchdown and Rollout | `utils/aircraft/flightPhaseDetector.ts` (`isTouchedDown`) → `utils/aircraft/phaseStabilization.ts` (`readGround`) → `utils/aircraft/drawnContact.ts` (`isDrawnOnTerrain`) → `utils/aircraft/phaseStabilization.ts` (`reportedMotion`) → `hooks/interpolation/groundBlend.ts` (`groundBlendWeightFor`) → `tests/motion/harness.ts` → `tests/motion/vatsimTouchdown.test.ts` → `tests/motion/motion.test.ts` → `tests/motion/phase.test.ts` | "Flight phases and runway labels" below |
 | Change a runway label (Lined up, Rolling, Rollout) | `utils/aircraft/runwayStay.ts` → `utils/aircraft/phaseStabilization.ts` → `tests/motion/rollLabels.test.ts` | "Flight phases and runway labels" below |
 | Use an aircraft's flight phase elsewhere, or feed a flight-phase or shot director | `utils/aircraft/types.ts` → `utils/aircraft/flightPhaseDetector.ts` (`detectFlightPhase`) → `utils/aircraft/phaseStabilization.ts` → `constants/flightPhase.ts` → `utils/smartSort.ts` (`calculateSmartSort`) → `components/UI/AircraftPanel.tsx` (the one caller) → `hooks/useAircraftInterpolation.ts` → `stores/aircraftTimelineStore.ts` → `services/RunwayService.ts` → `types/airport.ts` → `tests/motion/phase.test.ts` | "Flight phases and runway labels" below |
-| Datablocks and leader lines (draw, layout, click, weather culling, hiding behind buildings) | `hooks/useCesiumLabels.ts` → `hooks/labelWingspan.ts` (leader line wingspan) → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `hooks/useLabelOcclusion.ts` → `hooks/labelOcclusion.glsl.ts` → `utils/labelOcclusion.ts` → `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts`, `hooks/labelWingspan.test.ts`, `hooks/useLabelOcclusion.test.ts`, `utils/labelOcclusion.test.ts` | "Step 7" below |
+| Datablocks and leader lines (draw, layout, click, weather culling, hiding behind buildings) | `hooks/useCesiumLabels.ts` → `hooks/labelWingspan.ts` (leader line wingspan) → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `hooks/useLabelOcclusion.ts` → `hooks/labelOcclusion.glsl.ts` → `utils/labelOcclusion.ts` → `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts`, `hooks/labelWingspan.test.ts`, `hooks/useLabelOcclusion.test.ts`, `utils/labelOcclusion.test.ts` | "Step 6" below |
 
 ## Which aircraft are drawn
 
@@ -158,14 +158,14 @@ useAircraftModels(viewer, modelPoolRefs, interpolatedAircraft, ...)
 - Applies non-uniform scaling per aircraft type
 - Lights each model and darkens it with the ground: `aircraftLight` and `applyAircraftLight` (utils/sceneryLight.ts) for its light ("Environment-Map Lighting" in [sky-and-light.md](sky-and-light.md)), and its colour by the same share, since CesiumJS mixes the colour in after lighting. A model whose glTF has no normals is drawn unlit (`isDrawnUnlit`; the MSFS converter keeps them): its light changes nothing, so the mixed-in colour alone darkens it (`unlitColour`, `unlitColorShare`)
 
-#### Step 7: useDatablockLayer and useDatablockWeather
+#### Step 6: useDatablockLayer and useDatablockWeather
 
 useDatablockLayer(viewer, isTopDownView) and useDatablockWeather()
 
-- The layer adds a 2D canvas over Cesium, above the Babylon canvas; each draw replaces the whole picture and every label click area, in CSS pixels
+- The layer adds a 2D canvas over Cesium; each draw replaces the whole picture and every label click area, in CSS pixels
 - The weather check culls labels hidden by the drawn fog or a ceiling
 
-#### After step 7: useLabelOcclusion
+#### After step 6: useLabelOcclusion
 
 useLabelOcclusion(viewer, interpolatedAircraft, isTopDownView), returning the check of which labels buildings or terrain hide
 
@@ -175,7 +175,7 @@ useLabelOcclusion(viewer, interpolatedAircraft, isTopDownView), returning the ch
 - A change between 3D and top-down, another airport, a replay jump or mode change, or a resized canvas shows every label and starts again; top-down hides none
 - Off with `aircraft.hideOccludedLabels` off. Uses private Cesium renderer classes and fields: a missing one, no WebGL2, no log depth or a shader error hides nothing and logs once
 
-#### Step 8: useCesiumLabels
+#### Step 7: useCesiumLabels
 
 useCesiumLabels({ viewer, layer, isDatablockVisibleByWeather, isLabelHidden, interpolatedAircraft, ... })
 

@@ -52,7 +52,7 @@ function measureAreaShare(container: HTMLElement | null): number | null {
 /**
  * Wrapper that renders an inset viewport in an isolated iframe.
  * The iframe loads inset.html which runs a minimal version of the app
- * with its own Cesium/Babylon instances.
+ * with its own Cesium instance.
  */
 function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)

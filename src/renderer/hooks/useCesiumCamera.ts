@@ -87,11 +87,10 @@ function abortFlight(viewportId: string): void {
  * - Reads: interpolatedAircraft (for follow target)
  *
  * ## Call Order
- * Must be called AFTER useCesiumViewer but BEFORE useBabylonOverlay:
+ * Must be called AFTER useCesiumViewer:
  * ```typescript
  * const viewer = useCesiumViewer(...)
  * const camera = useCesiumCamera(viewer, viewportId, aircraft) // ← HERE
- * const babylon = useBabylonOverlay({ cesiumViewer: viewer, ... })
  * ```
  *
  * ## View Modes

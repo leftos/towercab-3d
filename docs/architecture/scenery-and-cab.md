@@ -130,7 +130,7 @@ Where each step stands in the order is in the [index](../architecture.md), "Hook
 
 useSceneryModels(viewer, { scenery, buildings, ... }), returning a getter for the dev harness' `scenery`
 
-- Called after step 9's useCesiumCamera and useWeatherStageDriveAids, not here, so the preRender listener that shows a cab reads this frame's camera; useAgentHarness is called after it
+- Called after step 8's useCesiumCamera and useWeatherStageDriveAids, not here, so the preRender listener that shows a cab reads this frame's camera; useAgentHarness is called after it
 - useTowerGround(viewer, mainScenery, customTowerPosition), called at this point in the order, stands a camera with heightAboveGround on the terrain at the scenery's groundPlace ("Tower Point and Saved Offsets" in [camera-and-viewports.md](camera-and-viewports.md))
 - Draws the airport scenery's models as far as the viewport draws 3D buildings (`buildingsInView`, `utils/buildings3D.ts`: all of them, the tower and cab models alone, or none; an inset draws all or none); the main window reads modService.getScenery through useAirportScenery, an inset reads insetSceneryStore
 - Loads the tower and cab models in one effect and the others in a second, so a change between all and the tower cab alone reloads neither the tower nor the cab; with 3D buildings off, the cab the positioning wizard moves is loaded alone while the wizard is on it

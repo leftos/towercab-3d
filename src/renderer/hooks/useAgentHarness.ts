@@ -1,4 +1,3 @@
-import type * as BABYLON from '@babylonjs/core'
 import * as Cesium from 'cesium'
 import { useEffect } from 'react'
 import { SETTINGS } from '@/components/UI/settings/registry'
@@ -61,34 +60,28 @@ function weatherStageHandle(viewer: Cesium.Viewer): WeatherStageHandle {
 /**
  * Installs the dev-only `window.__tc3d` agent test harness.
  *
- * The global exposes the Cesium viewer, the Babylon overlay engine and scene,
- * and the viewport/weather/settings store hooks, plus `camera`, `lookAt`,
- * `project`, `readPixels`, `perf`, `insetTurns` and `aircraft` helpers and the `weatherStage`, `lightning`, `wetGround`
+ * The global exposes the Cesium viewer and the viewport/weather/settings store hooks, plus `camera`, `lookAt`,
+ * `project`, `perf`, `insetTurns` and `aircraft` helpers and the `weatherStage`, `lightning`, `wetGround`
  * and `scenery` handles. Agent-driven tests use it to inspect and drive the running app through
  * the `tauri-app` and `playwright` MCP servers.
  *
  * The whole body sits behind `HAS_DEV_TOOLS`, so Vite drops it from a release.
  *
  * @param viewer - Cesium viewer of the main viewport, or null before it exists
- * @param babylon - Babylon overlay engine and scene (either may be null)
  * @param getScenery - Getter for the scenery models' state, from `useSceneryModels`
  * @param interpolatedAircraft - The aircraft as drawn, from `useAircraftInterpolation`; read on each `aircraft` call
  */
 export function useAgentHarness(
   viewer: Cesium.Viewer | null,
-  babylon: { engine: BABYLON.Engine | null; scene: BABYLON.Scene | null },
   getScenery: () => SceneryHandle,
   interpolatedAircraft: ReadonlyMap<string, InterpolatedAircraftState>,
 ): void {
-  const { engine, scene } = babylon
-
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return
 
     if (HAS_DEV_TOOLS) {
       const harness: AgentHarness = {
         viewer,
-        babylon: { engine, scene },
         stores: {
           viewport: useViewportStore,
           weather: useWeatherStore,
@@ -137,22 +130,6 @@ export function useAgentHarness(
           const rect = viewer.canvas.getBoundingClientRect()
           return { x: windowPosition.x + rect.left, y: windowPosition.y + rect.top }
         },
-        readPixels: async (x, y, width, height) => {
-          const canvas = engine?.getRenderingCanvas() ?? null
-          if (!engine || !canvas) {
-            throw new Error('TowerCab agent harness: Babylon engine or canvas is not available')
-          }
-          // Backing-store ratio: the engine sizes the canvas, so this may differ
-          // from window.devicePixelRatio.
-          const rect = canvas.getBoundingClientRect()
-          const ratio = canvas.width / canvas.clientWidth
-          const px = Math.round((x - rect.left) * ratio)
-          const py = Math.round(canvas.height - (y - rect.top + height) * ratio)
-          const w = Math.round(width * ratio)
-          const h = Math.round(height * ratio)
-          const data = await engine.readPixels(px, py, w, h, true, false)
-          return new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
-        },
         perf: () => ({
           current: performanceMonitor.getMetrics(),
           window: performanceMonitor.getFrameWindow(),
@@ -186,5 +163,5 @@ export function useAgentHarness(
         if (window.__tc3d === harness) delete window.__tc3d
       }
     }
-  }, [viewer, engine, scene, getScenery, interpolatedAircraft])
+  }, [viewer, getScenery, interpolatedAircraft])
 }

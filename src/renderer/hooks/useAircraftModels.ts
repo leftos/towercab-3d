@@ -116,7 +116,6 @@ function paintModel(model: Cesium.Model, day: MixedColour & { share: number }, i
  * - Position and orient models based on interpolated aircraft state
  * - Apply non-uniform scaling per aircraft type
  * - Handle model visibility and cleanup
- * - Coordinate with Babylon overlay for shadow rendering
  *
  * ## Model Pool System
  * Uses a pool of pre-loaded Cesium.Model primitives to avoid per-aircraft load overhead:

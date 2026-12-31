@@ -12,8 +12,6 @@ class PerformanceMonitor {
   private metrics: PerformanceMetrics = {
     interpolation: 0,
     aircraftUpdate: 0,
-    babylonSync: 0,
-    babylonRender: 0,
     cesiumRender: 0,
     cesiumUpdate: 0,
     cesiumDraw: 0,
@@ -26,7 +24,6 @@ class PerformanceMonitor {
     idleTime: 0,
     unaccountedTime: 0,
     gpuCesiumMs: -1,
-    gpuBabylonMs: -1,
     gpuSupported: false,
     blockedJsMs: 0,
     gpuRenderer: '',
@@ -47,7 +44,6 @@ class PerformanceMonitor {
   // means above, whose fields keep their meaning for the HUD.
   private readonly frameWindow = new FrameWindow()
   private readonly gpuCesiumWindow = new NumberWindow()
-  private readonly gpuBabylonWindow = new NumberWindow()
   private lastFrameInterval = 0
 
   // Longtask attribution: a PerformanceObserver records main-thread tasks >50ms so we can
@@ -104,12 +100,6 @@ class PerformanceMonitor {
         break
       case 'aircraftUpdate':
         this.metrics.aircraftUpdate = duration
-        break
-      case 'babylonSync':
-        this.metrics.babylonSync = duration
-        break
-      case 'babylonRender':
-        this.metrics.babylonRender = duration
         break
       case 'cesiumRender':
         this.metrics.cesiumRender = duration
@@ -218,12 +208,11 @@ class PerformanceMonitor {
   }
 
   /**
-   * Record real GPU frame times measured via timer queries, for the HUD.
-   * Pass -1 for a context whose timing is unavailable.
+   * Record the real GPU frame time measured via timer queries, for the HUD.
+   * Pass -1 when it is unavailable.
    */
-  setGpuTimings(cesiumMs: number, babylonMs: number, supported: boolean): void {
+  setGpuTimings(cesiumMs: number, supported: boolean): void {
     this.metrics.gpuCesiumMs = cesiumMs
-    this.metrics.gpuBabylonMs = babylonMs
     this.metrics.gpuSupported = supported
   }
 
@@ -234,12 +223,10 @@ class PerformanceMonitor {
    * no new result adds none, so the series never repeats a stale value.
    *
    * @param cesium - Results from the Cesium context, in milliseconds
-   * @param babylon - Results from the Babylon context, in milliseconds
    */
-  pushGpuSamples(cesium: readonly number[], babylon: readonly number[]): void {
+  pushGpuSamples(cesium: readonly number[]): void {
     if (!HAS_DEV_TOOLS) return
     for (const milliseconds of cesium) this.gpuCesiumWindow.push(milliseconds)
-    for (const milliseconds of babylon) this.gpuBabylonWindow.push(milliseconds)
   }
 
   /** Record the unmasked GPU/driver string for the main rendering context. */
@@ -257,12 +244,7 @@ class PerformanceMonitor {
 
     // Calculate unaccounted time (total operations minus measured components)
     // This helps identify unmeasured work or measurement overhead
-    const measuredTime =
-      this.metrics.interpolation +
-      this.metrics.aircraftUpdate +
-      this.metrics.babylonSync +
-      this.metrics.babylonRender +
-      this.metrics.cesiumRender
+    const measuredTime = this.metrics.interpolation + this.metrics.aircraftUpdate + this.metrics.cesiumRender
     this.metrics.unaccountedTime = Math.max(0, operationsTime - measuredTime)
 
     this.previousFrameEndTime = now
@@ -274,7 +256,6 @@ class PerformanceMonitor {
         totalFrame: this.metrics.totalFrame,
         cesiumUpdate: this.metrics.cesiumUpdate,
         cesiumDraw: this.metrics.cesiumDraw,
-        babylonRender: this.metrics.babylonRender,
       })
     }
   }
@@ -291,7 +272,6 @@ class PerformanceMonitor {
     return {
       ...this.frameWindow.summarize(),
       gpuCesiumMs: this.gpuCesiumWindow.summarize(),
-      gpuBabylonMs: this.gpuBabylonWindow.summarize(),
     }
   }
 
@@ -302,8 +282,6 @@ class PerformanceMonitor {
     this.metrics = {
       interpolation: 0,
       aircraftUpdate: 0,
-      babylonSync: 0,
-      babylonRender: 0,
       cesiumRender: 0,
       cesiumUpdate: 0,
       cesiumDraw: 0,
@@ -316,14 +294,12 @@ class PerformanceMonitor {
       idleTime: 0,
       unaccountedTime: 0,
       gpuCesiumMs: -1,
-      gpuBabylonMs: -1,
       gpuSupported: false,
       blockedJsMs: 0,
       gpuRenderer: '',
     }
     this.frameWindow.clear()
     this.gpuCesiumWindow.clear()
-    this.gpuBabylonWindow.clear()
     this.lastFrameInterval = 0
     this.frameTimes = []
     this.idleTimes = []

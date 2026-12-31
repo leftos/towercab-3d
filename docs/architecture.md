@@ -2,7 +2,7 @@
 
 ## Overview
 
-TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3D rendering engines (CesiumJS for globe/terrain/aircraft, Babylon.js as an overlay that draws nothing), a 2D canvas for aircraft labels, and real-time VATSIM data integration.
+TowerCab 3D is a React-based desktop application using Tauri 2, featuring 3D rendering in CesiumJS (globe, terrain, aircraft, weather), a 2D canvas for aircraft labels, and real-time VATSIM data integration.
 
 **Remote access:** The Tauri app runs an HTTP server (Rust axum, port 8765) serving the React app to browsers on the local network (other addresses only when `server.allowNonLocalClients` is on). Remote mode enables iPad/tablet access with touch controls while sharing global settings (minus host-only secrets) and mods from the host PC; see `remote-access-architecture.md`.
 
@@ -22,7 +22,7 @@ Find the area of the change, then read its doc: it holds the area's tasks, detai
 | Sky and light | Sky, haze, sea, frame depth, environment maps, day and night light of each layer, shadows | `hooks/`, `utils/` | [`architecture/sky-and-light.md`](architecture/sky-and-light.md) |
 | Buildings | OSM buildings: typing, measuring, facades, lit windows | `utils/`, `services/`, `scripts/shipping/data-generation/` | [`architecture/buildings.md`](architecture/buildings.md) |
 | Scenery and the tower cab | Scenery mods, their models, the cab and its wizard, mods, the official store | `components/UI/mods/`, `services/`, `src-tauri/src/scenery/`, `scripts/scenery/` | [`architecture/scenery-and-cab.md`](architecture/scenery-and-cab.md) |
-| Camera and viewports | Camera state, tower point, bookmarks, views and insets, frame loops, the Babylon overlay | `components/CesiumViewer/`, `components/Viewport/`, `stores/viewport/` | [`architecture/camera-and-viewports.md`](architecture/camera-and-viewports.md) |
+| Camera and viewports | Camera state, tower point, bookmarks, views and insets, frame loops | `components/CesiumViewer/`, `components/Viewport/`, `stores/viewport/` | [`architecture/camera-and-viewports.md`](architecture/camera-and-viewports.md) |
 | Settings | What is saved and by whom, quality levels, settings files, the Settings drawer | `components/UI/settings/`, `services/`, `stores/` | [`architecture/settings.md`](architecture/settings.md) |
 | Terrain and imagery | Terrain tiles, flattening, runway heights, imagery, map credits | `terrain/`, `hooks/`, `services/` | [`architecture/terrain-and-imagery.md`](architecture/terrain-and-imagery.md) |
 | User interface | The rest of the UI: bars, panels, dialogs, command input | `components/UI/` | [`architecture/ui.md`](architecture/ui.md) |
@@ -38,6 +38,7 @@ Find the area of the change, then read its doc: it holds the area's tasks, detai
 | Change how CesiumJS is bundled, or add a check to the production build | `vite.config.ts` (`plugins`, `codeSplitting`) → `scripts/dev/stripCesiumDebug.ts` (a production build drops Cesium's argument checks; the dev server, the tests and the desktop app's fast dev build keep them) → `scripts/dev/chunkCycles.ts` → `scripts/dev/builtPages.ts` → `scripts/dev/cesiumAssets.ts` → `tests/stripCesiumDebug.test.ts` → `docs/plans/canvases/tc3d-498-measure/measure.mjs` (timing a built page) | - |
 | Model axes and orientation (which way a model's glTF front and sides face) | `utils/modelOrientation.ts` → `utils/modelOrientation.test.ts` → `MODDING.md` | The axis convention paragraph below this table |
 | Take stills, film a take of the running app, or cut the takes into a video (development scripts) | `scripts/dev/stills/shoot.ts` → `scripts/dev/stills/plan.ts` → `scripts/dev/stills/page.ts` → `scripts/dev/stills/session.ts` → `scripts/dev/stills/browser.ts` → `scripts/dev/film/film.ts` → `scripts/dev/film/filmPlan.ts` → `scripts/dev/film/filmPath.ts` → `scripts/dev/film/filmReplay.ts` → `scripts/dev/film/filmPage.ts` → `scripts/dev/film/filmTake.ts` → `scripts/dev/film/filmApp.ts` → `scripts/dev/film/filmBuild.ts` and `scripts/dev/devTools.ts` (the build with the test hook) → `scripts/dev/film/filmClock.ts` → `scripts/dev/film/filmRender.ts` → `scripts/dev/film/filmRenderPage.ts` → `scripts/dev/film/cut/cut.ts` → `scripts/dev/film/cut/cutPlan.ts` → `scripts/dev/film/cut/cutGraph.ts` → `scripts/dev/film/cut/cutTitles.ts` → `scripts/dev/film/cut/cutSound.ts` → `hooks/useAgentHarness.ts` → `types/harness.ts` → `stores/weatherStageStore.ts` → `tests/stillsScript.test.ts`, `tests/filmScript.test.ts`, `tests/filmPage.test.ts`, `tests/filmApp.test.ts`, `tests/filmClock.test.ts`, `tests/filmRender.test.ts`, `tests/devTools.test.ts`, `tests/filmCut.test.ts` at the repo root | [stills](DRIVING_CONVENTIONS.md#take-app-stills-with-the-tracked-script), [film](DRIVING_CONVENTIONS.md#film-a-take-with-the-tracked-script), [cut](DRIVING_CONVENTIONS.md#cut-the-showcase-video-with-the-tracked-script) |
+| Add or change a `__tc3d` harness call or a performance figure | `hooks/useAgentHarness.ts` → `types/harness.ts` → `hooks/useFrameListeners.ts` → `utils/performanceMonitor.ts` → `utils/frameStats.ts` → `types/performance.ts` → `components/UI/PerformanceHUD.tsx` → `docs/DRIVING_CONVENTIONS.md` | [App-side hook](DRIVING_CONVENTIONS.md#app-side-hook) |
 | Release and packaging (version, installers, macOS signing, updater feed) | `.claude/skills/prepare-release/SKILL.md` → `.github/workflows/release.yml` → `scripts/shipping/build/macos/` → `scripts/shipping/release/` → `src-tauri/tauri.conf.json`, `src-tauri/tauri.macos.conf.json` → `scripts/shipping/build/build_converter.py`, `scripts/shipping/build/fsltl_converter.spec` → `scripts/shipping/build/vnas.js` | [macos-code-signing.md](macos-code-signing.md) |
 
 The aircraft and the cab share one axis convention: `compassToModelHeading` points the glTF +Z axis along a compass bearing; aircraft add 180 so their nose is on -Z, and the cab adds 90 (`towerModelMatrix`) so its +X faces north at manifest `rotation` 0, the convention KOAK's mod is tuned to. Scenery models are placed by the same `towerModelMatrix`. A scenery model's ground lines start `[useSceneryModels]`.
@@ -55,7 +56,7 @@ The aircraft and the cab share one axis convention: `compassToModelHeading` poin
 
 ## Hook Call Order
 
-The order in which `CesiumViewer.tsx` calls its hooks is critical. The numbers are the steps the area docs name; each step's detail is in its area. `useAircraftInterpolation` is a singleton that runs independently and feeds steps 5, 7, 8 and 9.
+The order in which `CesiumViewer.tsx` calls its hooks is critical. The numbers are the steps the area docs name; each step's detail is in its area. `useAircraftInterpolation` is a singleton that runs independently and feeds steps 5, 6, 7 and 8.
 
 - **1** `useCesiumViewer` ([camera-and-viewports](architecture/camera-and-viewports.md)): makes the viewer and the model pool, which every step below needs.
 - **2** `useTerrainQuality`, **2a** `useTerrainFlattening` ([terrain-and-imagery](architecture/terrain-and-imagery.md)): a changed ground is announced, and what stands on it samples it again.
@@ -65,13 +66,12 @@ The order in which `CesiumViewer.tsx` calls its hooks is critical. The numbers a
 - **4b** `useCesiumWeather` ([weather](architecture/weather.md)): takes step 4's `stageDrawsFog`, or terrain is fogged twice.
 - **4c** `useHaze` ([sky-and-light](architecture/sky-and-light.md)): its stage goes before the outlines and the weather stage.
 - Then `useCesiumPrecipitation` ([weather](architecture/weather.md)): draws after every post-process stage.
-- **4c** `useSceneryModels` ([scenery-and-cab](architecture/scenery-and-cab.md)): only `useTowerGround` is called here. The hook itself comes after step 9 and `useWeatherStageDriveAids`, or a cab is shown by the last frame's camera; `useAgentHarness` comes after it.
+- **4c** `useSceneryModels` ([scenery-and-cab](architecture/scenery-and-cab.md)): only `useTowerGround` is called here. The hook itself comes after step 8 and `useWeatherStageDriveAids`, or a cab is shown by the last frame's camera; `useAgentHarness` comes after it.
 - **5** `useAircraftModels` ([aircraft-drawing](architecture/aircraft-drawing.md)).
-- **6** `useBabylonOverlay` ([camera-and-viewports](architecture/camera-and-viewports.md)): after the viewer is fully set up, since it depends on the viewer's camera.
-- **7** `useDatablockLayer` and `useDatablockWeather`, then `useLabelOcclusion`, **8** `useCesiumLabels` ([aircraft-drawing](architecture/aircraft-drawing.md)): step 8 takes the layer and both checks.
-- **9** `useCesiumCamera` ([camera-and-viewports](architecture/camera-and-viewports.md)).
+- **6** `useDatablockLayer` and `useDatablockWeather`, then `useLabelOcclusion`, **7** `useCesiumLabels` ([aircraft-drawing](architecture/aircraft-drawing.md)): step 7 takes the layer and both checks.
+- **8** `useCesiumCamera` ([camera-and-viewports](architecture/camera-and-viewports.md)).
 - After the buildings effects: `useBuildingShadowMode`, `useBuildingSky` ([sky-and-light](architecture/sky-and-light.md)), then `useBuildingNightLight`, `useBuildingLitHour`, `useBuildingEffects` ([buildings](architecture/buildings.md)).
-- After the hooks above: `useFrameListeners`, then `useInsetTurns` ([camera-and-viewports](architecture/camera-and-viewports.md)), which follows the hooks that draw in `postRender` so that their work counts as the main view's; last `useLabelFollowClick` ([aircraft-drawing](architecture/aircraft-drawing.md)).
+- After the hooks above: `useReferencePosition` ([aircraft-timeline](architecture/aircraft-timeline.md)), `useFrameListeners`, then `useInsetTurns` ([camera-and-viewports](architecture/camera-and-viewports.md)), which follows the hooks that draw in `postRender` so that their work counts as the main view's; last `useLabelFollowClick` ([aircraft-drawing](architecture/aircraft-drawing.md)).
 
 ### Hook Dependencies
 
@@ -93,9 +93,6 @@ useCesiumViewer
          ├─ useLabelOcclusion
          ├─ useCesiumLabels
          └─ useCesiumCamera
-
-useBabylonOverlay
-    └─ Depends on: cesiumViewer (must be initialized first)
 
 useDatablockLayer, useDatablockWeather and useLabelOcclusion
     └─ Provide the layer, the weather check and the occlusion check to:
@@ -121,14 +118,6 @@ requestAnimationFrame
          ↓
 3. Cesium postRender Event (listener attached by useFrameListeners)
     ├─ useAircraftModels updates (already done in preRender)
-    ├─ useBabylonOverlay.syncCamera()
-    │    ├─ Reads Cesium camera matrix
-    │    ├─ Converts to ENU coordinates
-    │    └─ Updates Babylon camera
-    │
-    ├─ useBabylonOverlay.render()
-    │    └─ Renders the Babylon scene, which draws nothing
-    │
     ├─ useLabelOcclusion sends for the pixels of its test drawn this frame
     │
     ├─ useCesiumLabels (its own listener) lays out the frame's labels
@@ -193,7 +182,6 @@ Frame-timing log: 5 second interval, written only below 50 FPS
 - [Coordinate Systems](./coordinate-systems.md) - Geographic, Cartesian3, ENU conversions
 - [CLAUDE.md](../CLAUDE.md) - Development guide for LLM agents
 - [Cesium Documentation](https://cesium.com/docs/)
-- [Babylon.js Documentation](https://doc.babylonjs.com/)
 
 External services:
 - **Cesium ion**: terrain and imagery, with a user-provided access token (a free tier exists).

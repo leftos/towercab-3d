@@ -5,6 +5,7 @@ import { useAirportScenery } from '@/hooks/useAirportScenery'
 import { useFrameListeners } from '@/hooks/useFrameListeners'
 import { useHaze } from '@/hooks/useHaze'
 import { useInsetTurns } from '@/hooks/useInsetTurns'
+import { useReferencePosition } from '@/hooks/useReferencePosition'
 import { useTowerGround } from '@/hooks/useTowerGround'
 import { aerodromeService } from '@/services/AerodromeService'
 import { buildingTypeService } from '@/services/BuildingTypeService'
@@ -29,7 +30,6 @@ import { useAgentHarness } from '../../hooks/useAgentHarness'
 import { useAircraftInterpolation } from '../../hooks/useAircraftInterpolation'
 import { useAircraftModels } from '../../hooks/useAircraftModels'
 import { useAutoAirportSwitch } from '../../hooks/useAutoAirportSwitch'
-import { useBabylonOverlay } from '../../hooks/useBabylonOverlay'
 import { useBuildingEffects } from '../../hooks/useBuildingEffects'
 import { useBuildingLitHour } from '../../hooks/useBuildingLitHour'
 import { useBuildingNightLight } from '../../hooks/useBuildingNightLight'
@@ -69,7 +69,7 @@ import { useWeatherStore } from '../../stores/weatherStore'
 import { neutralEnvironmentMapOptions } from '../../utils/environmentMap'
 import { performanceMonitor } from '../../utils/performanceMonitor'
 import { feetToMeters, getTowerPosition, metersToFeet } from '../../utils/towerHeight'
-import { isOrbitFollowing, isOrbitWithoutAirport } from '../../utils/viewingContext'
+import { isOrbitWithoutAirport } from '../../utils/viewingContext'
 import DebugCoordinateOverlay from '../UI/DebugCoordinateOverlay'
 import './CesiumViewer.css'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
@@ -101,7 +101,7 @@ interface CesiumViewerProps {
 /**
  * Main Cesium 3D viewer component
  *
- * Orchestrates Cesium initialization and coordinates with Babylon overlay.
+ * Orchestrates Cesium initialization and the hooks that draw with it.
  * Most rendering logic has been extracted to specialized hooks.
  *
  * Hook call order (CRITICAL):
@@ -112,9 +112,8 @@ interface CesiumViewerProps {
  *    useCesiumWeather - Cesium scene fog, told whether the stage is drawing the fog, then
  *    useCesiumPrecipitation - rain and snow, lit by the stage's lightning (droplets on the cab glass in the main view only)
  * 5. useAircraftModels - aircraft model pool
- * 6. useBabylonOverlay - the Babylon scene over Cesium, now empty (requires viewer fully initialized)
- * 7. useDatablockLayer and useDatablockWeather - the canvas and the weather culling useCesiumLabels works with
- * 8. useCesiumLabels - datablock labels and leader lines
+ * 6. useDatablockLayer and useDatablockWeather - the canvas and the weather culling useCesiumLabels works with
+ * 7. useCesiumLabels - datablock labels and leader lines
  */
 function CesiumViewer({
   viewportId = 'main',
@@ -125,17 +124,7 @@ function CesiumViewer({
   onViewerReady,
 }: CesiumViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null!)
-  const babylonCanvasRef = useRef<HTMLCanvasElement>(null)
-  const rootNodeSetupRef = useRef(false)
-
-  // Track last reference position to prevent redundant setReferencePosition calls
-  // which would otherwise cause infinite render loops
-  const lastRefPositionRef = useRef<{ lat: number; lon: number } | null>(null)
-
-  // Use state for viewer and canvas to trigger re-renders when they're ready
-  const [babylonCanvas, setBabylonCanvas] = useState<HTMLCanvasElement | null>(null)
   const [buildingsTileset, setBuildingsTileset] = useState<Cesium.Cesium3DTileset | null>(null)
-  const babylonCanvasCreatedRef = useRef(false)
 
   // Store state
   // Cesium token from global settings (shared across browsers)
@@ -443,42 +432,7 @@ function CesiumViewer({
   )
 
   // =========================================================================
-  // 7. Babylon.js Overlay Initialization
-  // =========================================================================
-  // Create Babylon canvas after Cesium viewer is ready, and before the datablock canvas, which it stays under
-  useEffect(() => {
-    if (!viewer || viewer.isDestroyed() || !containerRef.current || babylonCanvasCreatedRef.current) return
-
-    const canvas = document.createElement('canvas')
-    canvas.className = 'babylon-overlay-canvas'
-    canvas.style.position = 'absolute'
-    canvas.style.top = '0'
-    canvas.style.left = '0'
-    canvas.style.width = '100%'
-    canvas.style.height = '100%'
-    canvas.style.pointerEvents = 'none'
-    canvas.style.zIndex = '10'
-
-    containerRef.current.appendChild(canvas)
-    babylonCanvasCreatedRef.current = true
-    babylonCanvasRef.current = canvas
-    setBabylonCanvas(canvas)
-
-    return () => {
-      if (canvas.parentNode) {
-        canvas.parentNode.removeChild(canvas)
-      }
-      babylonCanvasCreatedRef.current = false
-    }
-  }, [viewer])
-
-  const babylonOverlay = useBabylonOverlay({
-    cesiumViewer: viewer,
-    canvas: babylonCanvas,
-  })
-
-  // =========================================================================
-  // 8. Datablock Label Rendering
+  // 7. Datablock Label Rendering
   // =========================================================================
   const datablockLayer = useDatablockLayer(viewer, viewMode === 'topdown')
   const isDatablockVisibleByWeather = useDatablockWeather()
@@ -510,7 +464,7 @@ function CesiumViewer({
   })
 
   // =========================================================================
-  // 9. Camera Controls
+  // 8. Camera Controls
   // =========================================================================
   useCesiumCamera(viewer, viewportId, interpolatedAircraft, isActivated)
   // After useCesiumCamera so the dev camera override's preRender listener runs after the app's.
@@ -534,15 +488,10 @@ function CesiumViewer({
   })
 
   // Dev-only agent test harness (window.__tc3d) for MCP-driven tests
-  useAgentHarness(
-    viewer,
-    { engine: babylonOverlay.engine ?? null, scene: babylonOverlay.scene ?? null },
-    getScenery,
-    interpolatedAircraft,
-  )
+  useAgentHarness(viewer, getScenery, interpolatedAircraft)
 
   // =========================================================================
-  // 10. Auto-Airport Switching (only on main viewport)
+  // 9. Auto-Airport Switching (only on main viewport)
   // =========================================================================
   useAutoAirportSwitch({
     cameraPosition: viewportId === 'main' ? cameraGeoPosition : null,
@@ -777,66 +726,17 @@ function CesiumViewer({
     [currentIcao, buildingsTileset, isInset],
   )
 
-  // Setup Babylon root node when airport changes OR when in orbit mode without airport
-  // Also set reference position for VATSIM distance filtering
-  // Note: We avoid including aircraftStates in dependencies to prevent infinite loops
-  // (setReferencePosition -> refilterPilots -> updates aircraftStates -> re-triggers effect)
-  useEffect(() => {
-    if (!babylonOverlay.sceneReady) return
-
-    // Helper to set reference position only if it changed (prevents infinite loops)
-    const setRefPosIfChanged = (lat: number, lon: number) => {
-      const last = lastRefPositionRef.current
-      if (!last || Math.abs(last.lat - lat) > 0.0001 || Math.abs(last.lon - lon) > 0.0001) {
-        lastRefPositionRef.current = { lat, lon }
-        setReferencePosition(lat, lon)
-      }
-    }
-
-    // If we have an airport, use tower position as root
-    if (currentAirport) {
-      const towerPos = getTowerPosition(currentAirport, towerHeight, customTowerPosition ?? undefined)
-      babylonOverlay.setupRootNode(towerPos.latitude, towerPos.longitude, towerPos.height)
-      rootNodeSetupRef.current = true
-
-      // Set reference position for VATSIM filtering - only store aircraft near tower
-      setRefPosIfChanged(towerPos.latitude, towerPos.longitude)
-      return
-    }
-
-    // If in orbit mode following an aircraft without airport, use aircraft position as root
-    if (isOrbitFollowing(followMode, followingCallsign) && followingCallsign) {
-      const interpolated = interpolatedAircraft.get(followingCallsign)
-
-      // Only set up root node if we have interpolated data (at least 2 observations)
-      // If not ready yet, the "waiting for data updates" overlay will show
-      if (interpolated) {
-        babylonOverlay.setupRootNode(
-          interpolated.interpolatedLatitude,
-          interpolated.interpolatedLongitude,
-          interpolated.interpolatedAltitude,
-        )
-        rootNodeSetupRef.current = true
-
-        // Set reference position to followed aircraft for filtering
-        setRefPosIfChanged(interpolated.interpolatedLatitude, interpolated.interpolatedLongitude)
-      }
-    }
-  }, [
+  useReferencePosition({
     currentAirport,
     towerHeight,
-    babylonOverlay.sceneReady,
-    babylonOverlay.setupRootNode,
+    customTowerPosition,
     followMode,
     followingCallsign,
     interpolatedAircraft,
     setReferencePosition,
-    customTowerPosition,
-  ])
+  })
 
-  // Sync Babylon overlay and update aircraft on each render frame
   useFrameListeners(viewer, {
-    babylonOverlay,
     showWeatherEffects,
     enableWeatherInterpolation,
     enableAutoAirportSwitch,
@@ -858,10 +758,7 @@ function CesiumViewer({
       const m = performanceMonitor.getMetrics()
       if (m.fps > 0 && m.fps < 50) {
         const presentWaitMs = Math.max(0, m.idleTime - m.blockedJsMs)
-        const gpuTotalMs = Math.max(0, m.gpuCesiumMs) + Math.max(0, m.gpuBabylonMs)
-        const gpuSummary = m.gpuSupported
-          ? `gpu{total:${gpuTotalMs.toFixed(1)} cesium:${m.gpuCesiumMs.toFixed(1)} babylon:${m.gpuBabylonMs.toFixed(1)}}`
-          : 'gpu{unsupported}'
+        const gpuSummary = m.gpuSupported ? `gpu{cesium:${m.gpuCesiumMs.toFixed(1)}}` : 'gpu{unsupported}'
         console.warn(
           `[Perf] fps=${m.fps.toFixed(1)} interval=${m.frameInterval.toFixed(1)}ms work=${m.totalFrame.toFixed(1)}ms ` +
             `idle=${m.idleTime.toFixed(1)}ms(blockedJS=${m.blockedJsMs.toFixed(1)} present=${presentWaitMs.toFixed(1)}) ` +

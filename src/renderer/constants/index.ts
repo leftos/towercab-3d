@@ -184,22 +184,6 @@ export {
 } from './api'
 
 // ============================================================================
-// BABYLON.JS CONSTANTS
-// ============================================================================
-
-export {
-  CAMERA_MAX_Z,
-  // Scene and camera
-  CAMERA_MIN_Z,
-  DIRECTIONAL_LIGHT_INTENSITY,
-  HEMISPHERIC_LIGHT_GROUND_COLOR,
-  // Lighting
-  HEMISPHERIC_LIGHT_INTENSITY,
-  // Unit conversions
-  STATUTE_MILES_TO_METERS,
-} from './babylon'
-
-// ============================================================================
 // REPLAY CONSTANTS
 // ============================================================================
 
@@ -225,7 +209,7 @@ export {
 // UNIT CONVERSIONS
 // ============================================================================
 
-export { KNOTS_TO_MS } from './units'
+export { KNOTS_TO_MS, STATUTE_MILES_TO_METERS } from './units'
 
 // ============================================================================
 // WEATHER INTERPOLATION CONSTANTS

@@ -4,7 +4,7 @@
  * This file centralizes magic numbers and configuration values used for
  * 3D rendering, aircraft models, shadows, and visual effects.
  *
- * Used by: CesiumViewer, useBabylonOverlay
+ * Used by: CesiumViewer
  */
 
 // ============================================================================

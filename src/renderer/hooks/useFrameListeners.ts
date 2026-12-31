@@ -1,15 +1,11 @@
 import * as Cesium from 'cesium'
 import { type RefObject, useEffect, useRef } from 'react'
-import type { useBabylonOverlay } from '@/hooks/useBabylonOverlay'
 import { useSettingsStore } from '@/stores/settingsStore'
 import type { Airport } from '@/types'
 import type { FollowMode } from '@/types/camera'
 import { GpuFrameTimer, getRendererInfo, NO_GPU_RESULTS } from '@/utils/gpuTimer'
 import { performanceMonitor } from '@/utils/performanceMonitor'
 import { hasViewingContext, isOrbitWithoutAirport } from '@/utils/viewingContext'
-
-/** The parts of the Babylon overlay the frame listeners drive. */
-export type FrameOverlay = Pick<ReturnType<typeof useBabylonOverlay>, 'engine' | 'syncCamera' | 'render'>
 
 interface GeoPosition {
   lat: number
@@ -18,7 +14,6 @@ interface GeoPosition {
 
 /** Everything the frame listeners read from the viewer component. */
 export interface FrameListenersOptions {
-  babylonOverlay: FrameOverlay
   showWeatherEffects: boolean
   enableWeatherInterpolation: boolean
   enableAutoAirportSwitch: boolean
@@ -39,27 +34,15 @@ export interface FrameListenersOptions {
 interface GpuTimers {
   cesium: GpuFrameTimer | null
   cesiumResults: readonly number[]
-  babylon: GpuFrameTimer | null
-  /** The context `babylon` was built on, so a new overlay engine gets a new timer. */
-  babylonGl: WebGL2RenderingContext | null
-  babylonResults: readonly number[]
   rendererLogged: boolean
 }
 
 /** Camera moves smaller than this (~100 m) are not sent to React state, which would re-render every frame. */
 const POSITION_THRESHOLD_DEG = 0.001
 
-function asWebGl2(gl: unknown): WebGL2RenderingContext | null {
-  return gl instanceof WebGL2RenderingContext ? gl : null
-}
-
 function cesiumGl(viewer: Cesium.Viewer): WebGL2RenderingContext | null {
-  return asWebGl2((viewer.scene as unknown as { context?: { _gl?: unknown } }).context?._gl)
-}
-
-function babylonGl(overlay: FrameOverlay): WebGL2RenderingContext | null {
-  const engine = overlay.engine
-  return asWebGl2(engine ? (engine as unknown as { _gl?: unknown })._gl : null)
+  const gl = (viewer.scene as unknown as { context?: { _gl?: unknown } }).context?._gl
+  return gl instanceof WebGL2RenderingContext ? gl : null
 }
 
 /** Logs the Cesium renderer once per viewer, when its GPU timer is first built. */
@@ -90,21 +73,11 @@ function beginCesiumGpuFrame(timers: GpuTimers, viewer: Cesium.Viewer): void {
   timers.cesium?.begin()
 }
 
-/** Builds the Babylon GPU timer on the overlay's current context, replacing one built on an older context. */
-function refreshBabylonGpuTimer(timers: GpuTimers, overlay: FrameOverlay): void {
-  const gl = babylonGl(overlay)
-  if (!gl || gl === timers.babylonGl) return
-  timers.babylon?.dispose()
-  timers.babylon = new GpuFrameTimer(gl)
-  timers.babylonGl = gl
-}
-
 /** Publishes the latest GPU timings and this frame's read-back samples to the performance monitor. */
 function publishGpuTimings(timers: GpuTimers): void {
   const cesiumMs = timers.cesium?.isSupported ? timers.cesium.gpuMs : -1
-  const babylonMs = timers.babylon?.isSupported ? timers.babylon.gpuMs : -1
-  performanceMonitor.setGpuTimings(cesiumMs, babylonMs, cesiumMs >= 0 || babylonMs >= 0)
-  performanceMonitor.pushGpuSamples(timers.cesiumResults, timers.babylonResults)
+  performanceMonitor.setGpuTimings(cesiumMs, cesiumMs >= 0)
+  performanceMonitor.pushGpuSamples(timers.cesiumResults)
 }
 
 /** Records Cesium's render time and scene statistics. */
@@ -168,14 +141,14 @@ function trackCameraPosition(
 }
 
 /**
- * Attaches the per-frame Cesium scene listeners: performance phase marks, GPU timers, the Babylon
- * overlay's camera sync and render, and camera-position tracking for weather and auto-switching.
+ * Attaches the per-frame Cesium scene listeners: performance phase marks, the GPU timer, and
+ * camera-position tracking for weather and auto-switching.
  *
  * The listeners attach once per viewer and read every other option through a ref refreshed on each
- * render, so a re-render (a new overlay object, a camera-position write) never re-attaches them.
+ * render, so a re-render (such as after a camera-position write) never re-attaches them.
  *
  * @param viewer - The Cesium viewer, or null before it exists.
- * @param options - The overlay, settings and view state the listeners read.
+ * @param options - The settings and view state the listeners read.
  */
 export function useFrameListeners(viewer: Cesium.Viewer | null, options: FrameListenersOptions): void {
   const { isInset } = options
@@ -184,16 +157,12 @@ export function useFrameListeners(viewer: Cesium.Viewer | null, options: FrameLi
   // The last position handed to setCameraGeoPosition, which the ~100 m threshold compares against.
   const lastSentPositionRef = useRef<GeoPosition | null>(null)
 
-  // Sync Babylon overlay and update aircraft on each render frame
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return
 
     const timers: GpuTimers = {
       cesium: null,
       cesiumResults: NO_GPU_RESULTS,
-      babylon: null,
-      babylonGl: null,
-      babylonResults: NO_GPU_RESULTS,
       rendererLogged: false,
     }
 
@@ -213,28 +182,14 @@ export function useFrameListeners(viewer: Cesium.Viewer | null, options: FrameLi
       if (!isInset) beginCesiumGpuFrame(timers, viewer)
     })
 
-    // Update aircraft and sync Babylon overlay AFTER render when camera position is finalized
-    // This runs every frame (~60fps) to ensure smooth interpolated aircraft movement
+    // After render, when the frame's camera position is final
     const removePostRender = viewer.scene.postRender.addEventListener(() => {
       recordSceneStats(viewer)
       // Close the Cesium GPU timer query opened in preRender.
       timers.cesium?.end()
 
-      const latest = latestRef.current
-      performanceMonitor.startTimer('babylonSync')
-      latest.babylonOverlay.syncCamera()
-      performanceMonitor.endTimer('babylonSync')
-
-      if (!isInset) refreshBabylonGpuTimer(timers, latest.babylonOverlay)
-      performanceMonitor.startTimer('babylonRender')
-      timers.babylonResults = timers.babylon?.poll() ?? NO_GPU_RESULTS
-      timers.babylon?.begin()
-      latest.babylonOverlay.render()
-      timers.babylon?.end()
-      performanceMonitor.endTimer('babylonRender')
-
       if (!isInset) publishGpuTimings(timers)
-      trackCameraPosition(viewer, latest, lastSentPositionRef)
+      trackCameraPosition(viewer, latestRef.current, lastSentPositionRef)
       performanceMonitor.endFrame()
     })
 
@@ -244,7 +199,6 @@ export function useFrameListeners(viewer: Cesium.Viewer | null, options: FrameLi
       removePreRender()
       removePostRender()
       timers.cesium?.dispose()
-      timers.babylon?.dispose()
     }
   }, [viewer, isInset])
 }

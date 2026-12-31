@@ -48,37 +48,34 @@ describe('performanceMonitor frame window', () => {
     expect(summary.cesiumDraw).toEqual({ median: 3, p95: 3 })
     expect(summary.totalFrame).toEqual({ median: 6, p95: 6 })
     expect(summary.gpuCesiumMs).toBeNull()
-    expect(summary.gpuBabylonMs).toBeNull()
   })
 
   it('records a real 0 ms GPU result as a 0, not as no result', () => {
     for (let frame = 0; frame < 4; frame++) {
-      performanceMonitor.pushGpuSamples([0], [0])
+      performanceMonitor.pushGpuSamples([0])
       runFrame()
     }
 
     const summary = performanceMonitor.getFrameWindow()
     expect(summary.gpuCesiumMs).toEqual({ median: 0, p95: 0 })
-    expect(summary.gpuBabylonMs).toEqual({ median: 0, p95: 0 })
   })
 
   it('adds no GPU sample for a frame with no new result', () => {
-    performanceMonitor.pushGpuSamples([4], [])
+    performanceMonitor.pushGpuSamples([4])
     runFrame()
-    performanceMonitor.pushGpuSamples([], [])
+    performanceMonitor.pushGpuSamples([])
     runFrame()
 
     const summary = performanceMonitor.getFrameWindow()
     expect(summary.frames).toBe(2)
     expect(summary.gpuCesiumMs).toEqual({ median: 4, p95: 4 })
-    expect(summary.gpuBabylonMs).toBeNull()
   })
 
   it('keeps only real results in the GPU series once the timer breaks', () => {
-    performanceMonitor.pushGpuSamples([6], [])
+    performanceMonitor.pushGpuSamples([6])
     runFrame()
     // A broken timer reports no results at all, not -1.
-    performanceMonitor.pushGpuSamples([], [])
+    performanceMonitor.pushGpuSamples([])
     runFrame()
 
     const summary = performanceMonitor.getFrameWindow()
@@ -86,13 +83,12 @@ describe('performanceMonitor frame window', () => {
   })
 
   it('leaves the HUD metrics exactly as the caller reports them', () => {
-    performanceMonitor.setGpuTimings(-1, -1, false)
+    performanceMonitor.setGpuTimings(-1, false)
     expect(performanceMonitor.getMetrics().gpuCesiumMs).toBe(-1)
 
-    performanceMonitor.setGpuTimings(2.5, 1.5, true)
+    performanceMonitor.setGpuTimings(2.5, true)
     const metrics = performanceMonitor.getMetrics()
     expect(metrics.gpuCesiumMs).toBe(2.5)
-    expect(metrics.gpuBabylonMs).toBe(1.5)
     expect(metrics.gpuSupported).toBe(true)
   })
 })
