@@ -207,11 +207,13 @@ useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView, cloudCo
 
 ### When the weather API fails
 
-```
-Weather API Failure
-    ├─ Retries on next refresh (5 min)
-    └─ Continues with last known weather data
-```
+A request that fails or finds no report is asked again at the next refresh. What the store holds meanwhile depends on the place it belongs to, which `weatherStore` records in its closure (`WeatherOwner`):
+
+- An airport request keeps only weather held for that airport.
+- A nearest-station request keeps only nearest-station or blended weather whose own request was for a place within `NEAREST_METAR_RADIUS_NM`.
+- A blended request (`fetchInterpolatedWeather`) drops nothing.
+
+Anything not kept is dropped with the reports, fog, rain, clouds and wind (`failRequest`). Under a debug override the rain, clouds, wind and their fetch time stay (`droppedWeather`), and releasing the override with no weather held clears the rain, clouds and wind.
 
 ## File map
 

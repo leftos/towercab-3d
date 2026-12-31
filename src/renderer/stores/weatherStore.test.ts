@@ -454,3 +454,236 @@ describe('weatherStore request ordering', () => {
     expect(state.cloudLayers).toEqual([])
   })
 })
+
+describe('weatherStore weather of another place', () => {
+  const NO_METAR = 'No METAR data available'
+  const state = () => useWeatherStore.getState()
+  const held = () => {
+    const { currentMetar, fogDensity, cloudLayers, precipitation, wind, lastFetchTime } = state()
+    return { currentMetar, fogDensity, cloudLayers, precipitation, wind, lastFetchTime }
+  }
+
+  beforeEach(() => {
+    state().clearWeather()
+    state().setDebugOverriding(false)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function landStorm(icao: string) {
+    const spy = vi.spyOn(metarService, 'fetchMetar').mockResolvedValue(makeMetar(icao, true))
+    await state().fetchWeather(icao)
+    return spy
+  }
+
+  function expectDropped() {
+    expect(held()).toMatchObject({ currentMetar: null, fogDensity: 0, cloudLayers: [], lastFetchTime: 0 })
+    expect(state().precipitation).toEqual({ active: false, types: [], hasThunderstorm: false })
+    expect(state().wind).toEqual({ direction: 0, speed: 0, gustSpeed: null, isVariable: false })
+  }
+
+  it("drops the last airport's weather at an airport without a METAR", async () => {
+    const spy = await landStorm('KOAK')
+    spy.mockResolvedValue(null)
+
+    await state().fetchWeather('KSFO')
+
+    expectDropped()
+    expect(state().error).toBe(NO_METAR)
+    expect(state().isLoading).toBe(false)
+  })
+
+  it("drops the last airport's weather when another airport's request fails", async () => {
+    const spy = await landStorm('KOAK')
+    spy.mockRejectedValue(new Error('network down'))
+
+    await state().fetchWeather('KSFO')
+
+    expectDropped()
+    expect(state().error).toBe('network down')
+  })
+
+  it('keeps the weather when a refresh of the same airport finds no METAR', async () => {
+    const spy = await landStorm('KOAK')
+    const landed = held()
+    spy.mockResolvedValue(null)
+
+    await state().fetchWeather('koak')
+
+    expect(held()).toEqual(landed)
+    expect(state().error).toBe(NO_METAR)
+  })
+
+  it('keeps the weather when a refresh of the same airport fails', async () => {
+    const spy = await landStorm('KOAK')
+    const landed = held()
+    spy.mockRejectedValue(new Error('network down'))
+
+    await state().fetchWeather('KOAK')
+
+    expect(held()).toEqual(landed)
+    expect(state().error).toBe('network down')
+  })
+
+  it('drops interpolated weather at an airport without a METAR', async () => {
+    vi.spyOn(metarService, 'fetchNearestMetars').mockResolvedValue([STORM_STATION])
+    vi.spyOn(metarService, 'fetchMetar').mockResolvedValue(null)
+    state().setUseInterpolation(true)
+    await state().fetchInterpolatedWeather(37.62, -122.37)
+
+    await state().fetchWeather('KSFO')
+
+    expectDropped()
+    expect(state().interpolatedWeather).toBeNull()
+    expect(state().nearbyMetars).toEqual([])
+  })
+
+  it('leaves no debug rain after an override over an airport without a METAR', async () => {
+    const spy = await landStorm('KOAK')
+    state().setDebugOverriding(true)
+    spy.mockResolvedValue(null)
+    await state().fetchWeather('KSFO')
+
+    state().setDebugOverriding(false)
+
+    expect(state().lastFetchTime).toBe(0)
+    expect(state().cloudLayers).toEqual([])
+    expect(state().precipitation).toEqual({ active: false, types: [], hasThunderstorm: false })
+    expect(state().wind).toEqual({ direction: 0, speed: 0, gustSpeed: null, isVariable: false })
+  })
+
+  it('drops the interpolated stations under a debug override and keeps the rain and its time', async () => {
+    vi.spyOn(metarService, 'fetchNearestMetars').mockResolvedValue([STORM_STATION])
+    vi.spyOn(metarService, 'fetchMetar').mockResolvedValue(null)
+    state().setUseInterpolation(true)
+    await state().fetchInterpolatedWeather(37.62, -122.37)
+    state().setDebugOverriding(true)
+    const landed = held()
+
+    await state().fetchWeather('KSFO')
+
+    expect(state().nearbyMetars).toEqual([])
+    expect(state().interpolatedWeather).toBeNull()
+    expect(held()).toEqual({ ...landed, fogDensity: 0 })
+    expect(state().precipitation.hasThunderstorm).toBe(true)
+  })
+
+  it.each([
+    ['at the same place', 37.72],
+    ['50 NM on', 38.553],
+  ])('keeps a nearest-station answer when no station is found %s', async (_case, lat) => {
+    const spy = vi.spyOn(metarService, 'fetchNearestMetar').mockResolvedValueOnce(makeMetar('KOAK', true))
+    await state().fetchNearestWeather(37.72, -122.22)
+    const landed = held()
+    spy.mockResolvedValueOnce(null)
+
+    await state().fetchNearestWeather(lat, -122.22)
+
+    expect(held()).toEqual(landed)
+    expect(state().error).toBe('No nearby METAR stations')
+  })
+
+  it('drops a nearest-station answer when no station is found 150 NM on', async () => {
+    const spy = vi.spyOn(metarService, 'fetchNearestMetar').mockResolvedValueOnce(makeMetar('KOAK', true))
+    await state().fetchNearestWeather(37.72, -122.22)
+    spy.mockResolvedValueOnce(null)
+
+    await state().fetchNearestWeather(40.22, -122.22)
+
+    expectDropped()
+    expect(state().error).toBe('No nearby METAR stations')
+  })
+
+  it('keeps interpolated weather when a nearest request at the same place finds nothing', async () => {
+    vi.spyOn(metarService, 'fetchNearestMetars').mockResolvedValue([STORM_STATION])
+    vi.spyOn(metarService, 'fetchNearestMetar').mockResolvedValue(null)
+    state().setUseInterpolation(true)
+    await state().fetchInterpolatedWeather(37.62, -122.37)
+    const landed = held()
+
+    await state().fetchNearestWeather(37.62, -122.37)
+
+    expect(held()).toEqual(landed)
+    expect(state().interpolatedWeather).not.toBeNull()
+  })
+
+  it('keeps a nearest-station answer when the next nearest request fails', async () => {
+    const spy = vi.spyOn(metarService, 'fetchNearestMetar').mockResolvedValueOnce(makeMetar('KOAK', true))
+    await state().fetchNearestWeather(37.72, -122.22)
+    const landed = held()
+    spy.mockRejectedValueOnce(new Error('network down'))
+
+    await state().fetchNearestWeather(37.82, -122.22)
+
+    expect(held()).toEqual(landed)
+    expect(state().error).toBe('network down')
+  })
+
+  it("drops an airport's weather when a nearest request fails", async () => {
+    await landStorm('KOAK')
+    vi.spyOn(metarService, 'fetchNearestMetar').mockRejectedValue(new Error('network down'))
+
+    await state().fetchNearestWeather(30, -140)
+
+    expectDropped()
+    expect(state().error).toBe('network down')
+  })
+
+  it.each([
+    ['has no METAR', () => Promise.resolve(null)],
+    ['fails', () => Promise.reject(new Error('network down'))],
+  ])("keeps the debug override's effects when another airport %s", async (_case, answer) => {
+    const spy = await landStorm('KOAK')
+    state().setDebugOverriding(true)
+    const landed = held()
+    spy.mockImplementation(answer)
+
+    await state().fetchWeather('KSFO')
+
+    expect(held()).toEqual({ ...landed, currentMetar: null, fogDensity: 0 })
+    expect(state().precipitation).toBe(landed.precipitation)
+  })
+
+  it("keeps an airport's weather through a failed refresh after interpolation", async () => {
+    vi.spyOn(metarService, 'fetchNearestMetars').mockResolvedValue([CLEAR_STATION])
+    state().setUseInterpolation(true)
+    await state().fetchInterpolatedWeather(37.62, -122.37)
+    const spy = await landStorm('KOAK')
+    const landed = held()
+    spy.mockRejectedValue(new Error('network down'))
+
+    await state().fetchWeather('KOAK')
+
+    expect(held()).toEqual(landed)
+    expect(state().error).toBe('network down')
+  })
+
+  it("drops an airport's weather when the first nearest request of the auto refresh fails", async () => {
+    await landStorm('KOAK')
+    vi.spyOn(metarService, 'fetchNearestMetar').mockRejectedValue(new Error('network down'))
+    state().startNearestAutoRefresh()
+
+    await state().fetchNearestWeather(30, -140)
+    state().stopAutoRefresh()
+
+    expectDropped()
+  })
+
+  it("keeps the newer airport's weather when an older request fails after it answered", async () => {
+    const koak = deferred<MetarData | null>()
+    vi.spyOn(metarService, 'fetchMetar')
+      .mockReturnValueOnce(koak.promise)
+      .mockResolvedValueOnce(makeMetar('KSFO', true))
+    const koakFetch = state().fetchWeather('KOAK')
+    await state().fetchWeather('KSFO')
+    const landed = held()
+
+    koak.reject(new Error('KOAK failed'))
+    await koakFetch
+
+    expect(held()).toEqual(landed)
+    expect(state().error).toBeNull()
+  })
+})
