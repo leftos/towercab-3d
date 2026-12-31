@@ -18,6 +18,8 @@ How much of the glass should be under a drop in heavy rain?
 
 The owner chose C, drying in about 30 s, with its own switch, on by default. `CAB_GLASS_LOOK` in `src/renderer/constants/weather.ts` holds the look.
 
+The drops of the mock were far larger than real ones for a window a few feet away. From lanes at the full size, a half, a third and a fifth, the owner chose the middle between a half and a third: `dropSize` in the same constant, which leaves the share of the glass under a drop as it is.
+
 ## Cost
 
 Measured on the spike, C at High, 1920 x 1080: +0.18 ms median, within the noise.

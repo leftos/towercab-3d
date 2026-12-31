@@ -286,6 +286,8 @@ export const WET_GROUND_SPLASHES = {
 
 /** How many droplets heavy rain leaves on the tower cab glass; each share is of the places a droplet can be, 0 to 1 */
 export interface CabGlassLook {
+  /** Size of every drop and streak against the angles given for them; the share of the glass under a drop stays */
+  readonly dropSize: number
   readonly smallBeads: number
   readonly mediumBeads: number
   readonly largeBeads: number
@@ -299,6 +301,7 @@ export interface CabGlassLook {
 
 /** The look of rain on the tower cab glass: about 13 percent of it is under a drop in heavy rain */
 export const CAB_GLASS_LOOK: CabGlassLook = {
+  dropSize: 0.42,
   smallBeads: 0.65,
   mediumBeads: 0.5,
   largeBeads: 0.1,

@@ -254,7 +254,7 @@ describe('the size of the drops', () => {
   })
 
   it('is the look at a view of 60 degrees', () => {
-    expect(dropScale(halfViewTan(60))).toBeCloseTo(1, 2)
+    expect(dropScale(halfViewTan(60))).toBeCloseTo(0.42, 2)
   })
 })
 

@@ -16,7 +16,7 @@ const WIND_EASE_S = 20
 /** Power of the rain rate's share of heavy rain that gives the density */
 const DENSITY_POWER = 0.45
 
-/** Tangent of half the vertical view at which the sizes in the look hold: 60 degrees across a 16:9 picture */
+/** Tangent of half the vertical view at which the drops have the look's `dropSize`: 60 degrees across a 16:9 picture */
 const REFERENCE_VIEW = 0.325
 
 const TURN = 2 * Math.PI
@@ -143,7 +143,7 @@ export function leastSteepClimb(elevation: number, tanX: number, tanY: number): 
  * @param halfViewTan - Tangent of half the vertical view
  */
 export function dropScale(halfViewTan: number): number {
-  return halfViewTan / REFERENCE_VIEW
+  return (CAB_GLASS_LOOK.dropSize * halfViewTan) / REFERENCE_VIEW
 }
 
 /** Whole number of cells round the glass, which closes the pattern without a seam */
