@@ -186,7 +186,7 @@ ROOM = Room(wall=3.69, sill=(SILL[SILL_EDGE][2], SILL[SILL_EDGE][0]), ceiling=CE
 
 # ================================================================ the mod folder (brief, "Place")
 # The cab's axis is the tower's own origin, so the tower's six places after the point are exact here.
-VERSION, OTHERS_VERSION = "1.2.0", "1.1.0"  # with the cab, and what the newest of the airport's other scripts gives
+VERSION, OTHERS_VERSION = "1.2.1", "1.1.0"  # with the cab, and what the newest of the airport's other scripts gives
 AUTHOR = "TowerCab 3D. Tower cab by DN"
 ENTRY = {
     "id": "cab",
@@ -194,7 +194,7 @@ ENTRY = {
     "author": "DN",
     "modelFile": "cab.glb",
     "scale": 1,
-    "position": {"lat": 38.690610, "lon": -121.590995, "height": CARPET_HEIGHT, "rotation": AXIS},
+    "position": {"lat": 38.6906133, "lon": -121.5910129, "height": CARPET_HEIGHT, "rotation": AXIS},
 }
 MOD = Mod(REPO / "scenery" / "KSMF", "KSMF", ENTRY, VERSION, OTHERS_VERSION, AUTHOR, camera_height=39.0)
 

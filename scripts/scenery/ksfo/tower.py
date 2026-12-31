@@ -61,11 +61,11 @@ from common.textures import blank, blend, line, rgb, to_linear, to_srgb
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 118  # bearing of +X: from the shell's axis to the cab's (dossier, L)
-LATITUDE, LONGITUDE = 37.615903, -122.383819  # shell axis at ground (dossier, L)
+LATITUDE, LONGITUDE = 37.6159081, -122.3838381  # shell axis at ground (dossier, L)
 EYE = 63.0  # the eye above the model's ground (brief)
 # The app adds height to its own field elevation (3.96 m) until it knows the ground it draws under the model, then heightAboveGround to that.
 # The eye stands EYE_OUT from the cab's axis on EYE_BEARING.
-CAMERA = {"lat": 37.61588609, "lon": -122.38373958, "height": 62, "heightAboveGround": EYE, "heading": 118}  # cab brief
+CAMERA = {"lat": 37.6158912, "lon": -122.3837586, "height": 62, "heightAboveGround": EYE, "heading": 118}  # cab brief
 REPLACES = ["way/462265110", "way/554547693"]  # OSM's shell and cab cylinders (dossier)
 
 # ---------------------------------------------------------------- shell

@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KOAK",
   "author": "TowerCab 3D. Tower cab by DN",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "airport": "KOAK",
   "models": [
     {
@@ -11,8 +11,8 @@
       "modelFile": "tower.glb",
       "scale": 1,
       "position": {
-        "lat": 37.719474,
-        "lon": -122.221899,
+        "lat": 37.7194786,
+        "lon": -122.2219177,
         "height": 0,
         "rotation": 39.9
       },
@@ -31,8 +31,8 @@
       "modelFile": "cab.glb",
       "scale": 1,
       "position": {
-        "lat": 37.719474,
-        "lon": -122.221899,
+        "lat": 37.7194786,
+        "lon": -122.2219177,
         "height": 66.74,
         "rotation": 19.2
       }
@@ -42,8 +42,8 @@
       "modelFile": "aviation-museum.glb",
       "scale": 1,
       "position": {
-        "lat": 37.733177,
-        "lon": -122.212173,
+        "lat": 37.7331816,
+        "lon": -122.2121917,
         "height": 0,
         "rotation": 69.9
       },
@@ -56,8 +56,8 @@
       "modelFile": "maintenance-hangar.glb",
       "scale": 1,
       "position": {
-        "lat": 37.717844,
-        "lon": -122.209389,
+        "lat": 37.7178486,
+        "lon": -122.2094077,
         "height": 0,
         "rotation": 48.4
       },
@@ -70,8 +70,8 @@
       "modelFile": "north-field-hangar-a.glb",
       "scale": 1,
       "position": {
-        "lat": 37.735334,
-        "lon": -122.216664,
+        "lat": 37.7353386,
+        "lon": -122.2166827,
         "height": 0,
         "rotation": 56.8
       },
@@ -84,8 +84,8 @@
       "modelFile": "north-field-hangar-b.glb",
       "scale": 1,
       "position": {
-        "lat": 37.73411,
-        "lon": -122.215655,
+        "lat": 37.7341146,
+        "lon": -122.2156737,
         "height": 0,
         "rotation": 56.8
       },
@@ -98,8 +98,8 @@
       "modelFile": "run-up-enclosure.glb",
       "scale": 1,
       "position": {
-        "lat": 37.711656,
-        "lon": -122.222198,
+        "lat": 37.7116606,
+        "lon": -122.2222167,
         "height": 0,
         "rotation": 310.1
       }
@@ -109,8 +109,8 @@
       "modelFile": "terminal-1.glb",
       "scale": 1,
       "position": {
-        "lat": 37.71228,
-        "lon": -122.214484,
+        "lat": 37.7122846,
+        "lon": -122.2145027,
         "height": 0,
         "rotation": 36.8
       },
@@ -120,8 +120,8 @@
     }
   ],
   "cameraPosition": {
-    "lat": 37.719474,
-    "lon": -122.221899,
+    "lat": 37.7194786,
+    "lon": -122.2219177,
     "height": 69.0,
     "heightAboveGround": 68.5,
     "heading": 160.7

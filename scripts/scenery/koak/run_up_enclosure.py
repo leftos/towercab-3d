@@ -46,7 +46,7 @@ from common.mesh import GROUND_ROWS, Solid, carry, chain, extrude, ground_shade,
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 310.1  # bearing of +X (dossier, L)
-LATITUDE, LONGITUDE = 37.711656, -122.222198  # middle of the pen (dossier, L)
+LATITUDE, LONGITUDE = 37.7116606, -122.2222167  # middle of the pen (dossier, L)
 SKIRT = -5.0  # for the marsh side (brief)
 
 # ---------------------------------------------------------------- walls: inner face, on the side of +v (L)

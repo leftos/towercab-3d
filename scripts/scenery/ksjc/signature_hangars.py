@@ -45,7 +45,7 @@ from common.mesh import GROUND_ROWS, Solid, box, chain, extrude, ground_shade, n
 
 # ---------------------------------------------------------------- where it stands (brief)
 AXIS = 139.05  # bearing of +X
-LATITUDE, LONGITUDE = 37.362245, -121.935747
+LATITUDE, LONGITUDE = 37.3622495, -121.9357657
 ORIGIN_U, ORIGIN_V = 78.0, -38.0
 CLIMB = 0.0027  # metres up for each metre toward the tower
 SKIRT = -5.0

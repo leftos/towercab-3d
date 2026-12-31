@@ -41,7 +41,7 @@ ENTRY = {
     "id": "terminal-b",
     "modelFile": "terminal-b.glb",
     "scale": 1,
-    "position": {"lat": 37.365727, "lon": -121.925976, "height": 0, "rotation": AXIS},
+    "position": {"lat": 37.3657315, "lon": -121.9259947, "height": 0, "rotation": AXIS},
     "replaces": ["way/95002414"],
 }
 VERSION = "1.1.0"

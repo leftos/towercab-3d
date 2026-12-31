@@ -66,7 +66,7 @@ AXIS = 207.8  # bearing of +u (L)
 AIRPORT, MODEL = "KSFO", "terminal-1.glb"
 ENTRY = {  # brief, "Where this model ends"
     "id": "terminal-1", "modelFile": MODEL, "scale": 1,
-    "position": {"lat": 37.614664, "lon": -122.385464, "height": 0, "rotation": AXIS},
+    "position": {"lat": 37.6146691, "lon": -122.3854831, "height": 0, "rotation": AXIS},
     "replaces": ["relation/17538425", "way/1376645358", "way/941702166", "way/1071760352"],
 }  # fmt: skip
 BREAKS = "decks", "strip", "front", "patch", "even", "kerb", "roofs", "walks", "floors", "shine", "glow", "hall", "wells", "bays"
@@ -2092,7 +2092,7 @@ CAB, CAB_H = (-79.3, 180.1), (63.35, 63.38)  # the cab's eye with flattening on 
 DASHES_LEFT = (452.6, 248.8), (528.5, 255.5)
 CROWN_HIDES = 164.0  # metres: nearer than that the tower's own crown hides everything from the cab (D)
 SHARP = 1663  # pixels: the focal length of the app's 60 degree view
-TOWER = {"file": "tower.glb", "lat": 37.615903, "lon": -122.383819, "bearing": 118.0, "ground": 0.35}  # its manifest entry; its zero in h (D)
+TOWER = {"file": "tower.glb", "lat": 37.6159081, "lon": -122.3838381, "bearing": 118.0, "ground": 0.35}  # its manifest entry; its zero in h (D)
 RIMS = {  # gate 4
     "box": ((188.15, 248.5), (152.9, 200.1), 22.70), "pier": ((400, 288.15), (528.3, 270), 17.88), "low deck": ((400, 295.7), (542.1, 270), 12.63),
     "north block": ((-46.1, 170), 16.45), "raised block": ((-48.8, 215), 18.97),
@@ -2620,7 +2620,7 @@ def measure_manifest(report, path, out):
     files = [p for p in here.iterdir() if p.name not in ("manifest.json", MODEL)]
     changed = [p.name for p in files if p.read_bytes() != (draft / p.name).read_bytes()]
     report.near(f"20 other files whose bytes changed {changed}", len(changed), 0, 0)
-    kept = after["version"] == before["version"] == "1.1.0" and all(after[key] == before[key] for key in ("removes", "cameraPosition"))
+    kept = after["version"] == before["version"] == "1.1.1" and all(after[key] == before[key] for key in ("removes", "cameraPosition"))
     report.near(f"20 version {after['version']}, removes and the camera's place kept", int(kept), 1, 0)
     for entry in others:
         manifest.install(draft, AIRPORT, draft / entry["modelFile"], entry)

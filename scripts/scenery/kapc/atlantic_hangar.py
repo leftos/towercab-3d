@@ -53,7 +53,7 @@ from common.textures import blend, rgb, to_linear, to_srgb
 
 # ---------------------------------------------------------------- where it stands (brief)
 AXIS = 62.8  # bearing of +X
-LATITUDE, LONGITUDE = 38.216782, -122.272491
+LATITUDE, LONGITUDE = 38.2167858, -122.2725093
 SKIRT = -5.0
 # The feet of what stands inside or beside something else lie lower, so that no two lie in one plane; cells end just over them (chosen).
 BODY_SKIRT, STONE_SKIRT, PIER_SKIRT, CELL_FOOT = -5.03, -5.06, -5.09, -4.9
@@ -1454,7 +1454,7 @@ def render(path, out, wanted):
 
 
 # ================================================================ the mod folder
-VERSION = "1.1.0"  # brief: the tower's airport with one more building
+VERSION = "1.1.1"  # brief: the tower's airport with one more building
 ENTRY = {
     "id": "atlantic-hangar",
     "modelFile": "atlantic-hangar.glb",

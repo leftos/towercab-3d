@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KAPC",
   "author": "TowerCab 3D",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "airport": "KAPC",
   "models": [
     {
@@ -11,8 +11,8 @@
       "modelFile": "tower.glb",
       "scale": 1,
       "position": {
-        "lat": 38.207644,
-        "lon": -122.279118,
+        "lat": 38.2076478,
+        "lon": -122.2791363,
         "height": 0,
         "rotation": 22.6
       },
@@ -25,8 +25,8 @@
       "modelFile": "atlantic-hangar.glb",
       "scale": 1,
       "position": {
-        "lat": 38.216782,
-        "lon": -122.272491,
+        "lat": 38.2167858,
+        "lon": -122.2725093,
         "height": 0,
         "rotation": 62.8
       }
@@ -36,8 +36,8 @@
       "modelFile": "skyservice-hangar.glb",
       "scale": 1,
       "position": {
-        "lat": 38.218293,
-        "lon": -122.273387,
+        "lat": 38.2182968,
+        "lon": -122.2734053,
         "height": 0,
         "rotation": 62.8
       }
@@ -48,8 +48,8 @@
     "way/470726191"
   ],
   "cameraPosition": {
-    "lat": 38.207644,
-    "lon": -122.279118,
+    "lat": 38.2076478,
+    "lon": -122.2791363,
     "height": 12.3,
     "heightAboveGround": 16.5,
     "heading": 328.6

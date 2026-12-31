@@ -43,7 +43,7 @@ from common.mesh import normalised, to_object
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 156.8  # bearing of +X (L)
-LATITUDE, LONGITUDE = 37.634144, -122.393430  # brief
+LATITUDE, LONGITUDE = 37.6341491, -122.3934491  # brief
 SKIRT = -5.0  # brief
 FOOT_STEP = 0.025  # between the feet of the shapes, so that no two hidden undersides lie in one plane (chosen)
 SUNK, APART = 0.03, 0.02  # how far a roof goes on inside a higher wall (brief); between two walls that would lie in one plane (look guide)
@@ -911,7 +911,7 @@ ENTRY = {
     "position": {"lat": LATITUDE, "lon": LONGITUDE, "height": 0, "rotation": AXIS},
     "replaces": ["way/155793241"],
 }
-VERSION = "1.1.0"  # of the whole airport (brief)
+VERSION = "1.1.1"  # of the whole airport (brief)
 
 
 def arguments():

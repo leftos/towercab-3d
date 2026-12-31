@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KMRY",
   "author": "TowerCab 3D. Tower cab by DN",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "airport": "KMRY",
   "models": [
     {
@@ -11,8 +11,8 @@
       "modelFile": "tower.glb",
       "scale": 1,
       "position": {
-        "lat": 36.587459,
-        "lon": -121.853128,
+        "lat": 36.5874647,
+        "lon": -121.8531474,
         "height": 0,
         "rotation": 112.6
       },
@@ -31,8 +31,8 @@
       "modelFile": "cab.glb",
       "scale": 1,
       "position": {
-        "lat": 36.58746607,
-        "lon": -121.85312435,
+        "lat": 36.5874717,
+        "lon": -121.8531438,
         "height": 16.34,
         "rotation": 292.6
       }
@@ -42,8 +42,8 @@
       "modelFile": "del-monte-hangar.glb",
       "scale": 1,
       "position": {
-        "lat": 36.58844,
-        "lon": -121.853776,
+        "lat": 36.5884457,
+        "lon": -121.8537954,
         "height": 0,
         "rotation": 111.7
       },
@@ -56,8 +56,8 @@
       "modelFile": "del-monte-terminal.glb",
       "scale": 1,
       "position": {
-        "lat": 36.588642,
-        "lon": -121.854321,
+        "lat": 36.5886477,
+        "lon": -121.8543404,
         "height": 0,
         "rotation": 111.7
       },
@@ -70,8 +70,8 @@
       "modelFile": "new-terminal.glb",
       "scale": 1,
       "position": {
-        "lat": 36.5856526,
-        "lon": -121.8466181,
+        "lat": 36.5856583,
+        "lon": -121.8466375,
         "height": 0,
         "rotation": 112.5
       }
@@ -81,8 +81,8 @@
       "modelFile": "north-hangar-a.glb",
       "scale": 1,
       "position": {
-        "lat": 36.592061,
-        "lon": -121.851865,
+        "lat": 36.5920667,
+        "lon": -121.8518844,
         "height": 0,
         "rotation": 76.1
       },
@@ -95,8 +95,8 @@
       "modelFile": "north-hangar-b.glb",
       "scale": 1,
       "position": {
-        "lat": 36.592178,
-        "lon": -121.851083,
+        "lat": 36.5921837,
+        "lon": -121.8511024,
         "height": 0,
         "rotation": 75.7
       },
@@ -109,8 +109,8 @@
       "modelFile": "north-hangar-c.glb",
       "scale": 1,
       "position": {
-        "lat": 36.592376,
-        "lon": -121.850424,
+        "lat": 36.5923817,
+        "lon": -121.8504434,
         "height": 0,
         "rotation": 76.0
       },
@@ -123,8 +123,8 @@
       "modelFile": "north-hangar-d.glb",
       "scale": 1,
       "position": {
-        "lat": 36.592466,
-        "lon": -121.849809,
+        "lat": 36.5924717,
+        "lon": -121.8498284,
         "height": 0,
         "rotation": 75.8
       },
@@ -137,8 +137,8 @@
       "modelFile": "old-terminal.glb",
       "scale": 1,
       "position": {
-        "lat": 36.5873208,
-        "lon": -121.8503234,
+        "lat": 36.5873265,
+        "lon": -121.8503428,
         "height": 0,
         "rotation": 112.6
       },
@@ -164,8 +164,8 @@
     "way/871972102"
   ],
   "cameraPosition": {
-    "lat": 36.587466,
-    "lon": -121.853124,
+    "lat": 36.5874717,
+    "lon": -121.8531434,
     "height": -7.4,
     "heightAboveGround": 18.1,
     "heading": 97.6

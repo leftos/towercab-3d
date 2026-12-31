@@ -45,11 +45,11 @@ ENTRY = {
     "id": "rental-garage",
     "modelFile": "rental-garage.glb",
     "scale": 1,
-    "position": {"lat": 37.3650933, "lon": -121.9234533, "height": 0, "rotation": AXIS},
+    "position": {"lat": 37.3650978, "lon": -121.9234720, "height": 0, "rotation": AXIS},
     "replaces": ["way/189013556"],
 }
 VERSION = "1.2.0"  # the hangar row's: the row, Terminal A and this garage are published together
-MANIFEST_VERSION = "1.3.0"  # what the manifest holds since the tower cab came; a lower one does not take its place
+MANIFEST_VERSION = "1.3.1"  # what the manifest holds since the tower cab came; a lower one does not take its place
 ORIGIN = np.array([200.0, 82.0, 14.30])  # at the kerb; model zero is elevation 14.30
 SKIRT = 8.3
 SEAM = 0.002  # shapes that stand side by side stay this far apart, so each is measured as its own

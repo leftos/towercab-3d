@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KSFO",
   "author": "TowerCab 3D. Tower cab by DN",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "airport": "KSFO",
   "models": [
     {
@@ -11,8 +11,8 @@
       "modelFile": "tower.glb",
       "scale": 1,
       "position": {
-        "lat": 37.615903,
-        "lon": -122.383819,
+        "lat": 37.6159081,
+        "lon": -122.3838381,
         "height": 0,
         "rotation": 118
       },
@@ -28,8 +28,8 @@
       "modelFile": "cab.glb",
       "scale": 1,
       "position": {
-        "lat": 37.615903,
-        "lon": -122.383819,
+        "lat": 37.6159081,
+        "lon": -122.3838381,
         "height": 61.43,
         "rotation": 325.7
       }
@@ -39,8 +39,8 @@
       "modelFile": "boarding-area-a.glb",
       "scale": 1,
       "position": {
-        "lat": 37.613951,
-        "lon": -122.388628,
+        "lat": 37.6139561,
+        "lon": -122.3886471,
         "height": 0,
         "rotation": 207.8
       },
@@ -53,8 +53,8 @@
       "modelFile": "boarding-area-g.glb",
       "scale": 1,
       "position": {
-        "lat": 37.617218,
-        "lon": -122.389899,
+        "lat": 37.6172231,
+        "lon": -122.3899181,
         "height": 0,
         "rotation": 297.8
       },
@@ -67,8 +67,8 @@
       "modelFile": "grand-hyatt.glb",
       "scale": 1,
       "position": {
-        "lat": 37.612894,
-        "lon": -122.393908,
+        "lat": 37.6128991,
+        "lon": -122.3939271,
         "height": 0,
         "rotation": 162.8
       },
@@ -84,8 +84,8 @@
       "modelFile": "international-terminal.glb",
       "scale": 1,
       "position": {
-        "lat": 37.61555,
-        "lon": -122.38925,
+        "lat": 37.6155551,
+        "lon": -122.3892691,
         "height": 0,
         "rotation": 162.8
       },
@@ -115,8 +115,8 @@
       "modelFile": "superbay-hangar.glb",
       "scale": 1,
       "position": {
-        "lat": 37.626549,
-        "lon": -122.376466,
+        "lat": 37.6265541,
+        "lon": -122.3764851,
         "height": 0,
         "rotation": 27.8
       },
@@ -130,8 +130,8 @@
       "modelFile": "terminal-1.glb",
       "scale": 1,
       "position": {
-        "lat": 37.614664,
-        "lon": -122.385464,
+        "lat": 37.6146691,
+        "lon": -122.3854831,
         "height": 0,
         "rotation": 207.8
       },
@@ -147,8 +147,8 @@
       "modelFile": "terminal-2.glb",
       "scale": 1,
       "position": {
-        "lat": 37.616704,
-        "lon": -122.383013,
+        "lat": 37.6167091,
+        "lon": -122.3830321,
         "height": 0,
         "rotation": 162.8
       },
@@ -167,8 +167,8 @@
       "modelFile": "united-arches.glb",
       "scale": 1,
       "position": {
-        "lat": 37.634144,
-        "lon": -122.39343,
+        "lat": 37.6341491,
+        "lon": -122.3934491,
         "height": 0,
         "rotation": 156.8
       },
@@ -181,8 +181,8 @@
       "modelFile": "united-hangar.glb",
       "scale": 1,
       "position": {
-        "lat": 37.636153,
-        "lon": -122.393676,
+        "lat": 37.6361581,
+        "lon": -122.3936951,
         "height": 0,
         "rotation": 156.8
       },
@@ -195,8 +195,8 @@
     "way/550704745"
   ],
   "cameraPosition": {
-    "lat": 37.61588609,
-    "lon": -122.38373958,
+    "lat": 37.6158912,
+    "lon": -122.3837586,
     "height": 62,
     "heightAboveGround": 63.0,
     "heading": 118

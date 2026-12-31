@@ -64,11 +64,11 @@ from mathutils.bvhtree import BVHTree
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 112.6  # bearing of +X (L)
-LATITUDE, LONGITUDE = 36.587459, -121.853128  # middle of the shaft at ground (L)
+LATITUDE, LONGITUDE = 36.5874647, -121.8531474  # middle of the shaft at ground (L)
 CAB_V = 0.85  # the cab's axis lies this far toward the runway (L)
 EYE = np.array([0, CAB_V, 18.1])  # above the model's ground (brief)
 # The app adds height to its own field elevation (78.33 m) until it knows the ground it draws under the model, then heightAboveGround to that.
-CAMERA = {"lat": 36.587466, "lon": -121.853124, "height": -7.4, "heightAboveGround": float(EYE[2]), "heading": 97.6}  # brief
+CAMERA = {"lat": 36.5874717, "lon": -121.8531434, "height": -7.4, "heightAboveGround": float(EYE[2]), "heading": 97.6}  # brief
 REPLACES = ["way/151707945"]
 REMOVES = [f"way/{n}" for n in (173373869, 24403854, 24403855, 24403857, 24403859, *range(862511706, 862511714), 871972102)]  # brief
 

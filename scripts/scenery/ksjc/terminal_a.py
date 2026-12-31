@@ -53,11 +53,11 @@ ENTRY = {
     "id": "terminal-a",
     "modelFile": "terminal-a.glb",
     "scale": 1,
-    "position": {"lat": 37.3677999, "lon": -121.9285454, "height": 0, "rotation": AXIS},
+    "position": {"lat": 37.3678044, "lon": -121.9285641, "height": 0, "rotation": AXIS},
     "replaces": ["way/157607670", "way/1065764165", "way/1065764146", "way/1091758232", "way/95002423", "way/758474944"],
 }
 VERSION = "1.2.0"
-MANIFEST_VERSION = "1.3.0"  # what the manifest holds since the tower cab came; a lower one does not take its place
+MANIFEST_VERSION = "1.3.1"  # what the manifest holds since the tower cab came; a lower one does not take its place
 GROUND, CLIMB = 12.29, 0.0022  # the ground the app draws, by u
 SKIRT, SIDE_SKIRT = 5.8, 5.85  # the second for a shape whose foot runs into another's, so that no two undersides share a plane
 BURIED = 9.0  # foot of doors and shopfronts, under any ground the app draws

@@ -64,7 +64,7 @@ from common.textures import blank, blend, line, rgb, to_linear, to_srgb
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 83.3  # bearing of +X (dossier, L)
-LATITUDE, LONGITUDE = 33.944001, -118.403819  # shaft axis at ground (dossier, L)
+LATITUDE, LONGITUDE = 33.9440061, -118.4038372  # shaft axis at ground (dossier, L)
 EYE = 78.86  # the eye above the model's ground: 1.76 over the cab's floor at 77.10 (klax-cab.md, "The eye")
 EYE_UNFLATTENED = 80.03  # where height alone puts it with terrain flattening off (klax-cab.md, "Place")
 # The app adds height to its own field elevation (38.1 m) until it knows the ground it draws under the model, then heightAboveGround to that.

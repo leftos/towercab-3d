@@ -66,7 +66,7 @@ AXIS = 162.8  # bearing of +u (L)
 AIRPORT, MODEL = "KSFO", "terminal-2.glb"
 ENTRY = {  # brief, "The tower, built again in the same change"
     "id": "terminal-2", "modelFile": MODEL, "scale": 1,
-    "position": {"lat": 37.616704, "lon": -122.383013, "height": 0, "rotation": AXIS},
+    "position": {"lat": 37.6167091, "lon": -122.3830321, "height": 0, "rotation": AXIS},
     "replaces": [
         "way/60500080", "way/550704746", "way/550704747", "way/550704748", "way/550704743", "way/933656603", "way/933656604",
     ],
@@ -2880,7 +2880,7 @@ def measure_manifest(report, path, out):
     files = [p for p in here.iterdir() if p.name not in ("manifest.json", MODEL)]
     changed = [p.name for p in files if p.read_bytes() != (draft / p.name).read_bytes()]
     report.near(f"20 other files whose bytes changed {changed}", len(changed), 0, 0)
-    kept = after["version"] == before["version"] == "1.1.0" and all(after[key] == before[key] for key in ("removes", "cameraPosition"))
+    kept = after["version"] == before["version"] == "1.1.1" and all(after[key] == before[key] for key in ("removes", "cameraPosition"))
     report.near(f"20 version {after['version']}, removes and the camera's place kept", int(kept), 1, 0)
     ids = [name for model in after["models"] for name in model["replaces"]] + after["removes"]
     report.near("20 buildings of the map that stand in two places", len(ids) - len(set(ids)), 0, 0)

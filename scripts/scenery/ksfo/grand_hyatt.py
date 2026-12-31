@@ -63,7 +63,7 @@ AXIS = 162.8  # bearing of +u (L)
 MODEL = "grand-hyatt.glb"
 ENTRY = {  # brief, "What the app draws today, and what is hidden"
     "id": "grand-hyatt", "modelFile": MODEL, "scale": 1,
-    "position": {"lat": 37.612894, "lon": -122.393908, "height": 0, "rotation": 162.8},
+    "position": {"lat": 37.6128991, "lon": -122.3939271, "height": 0, "rotation": 162.8},
     "replaces": ["way/628105463", "way/1155132559", "way/1182504365", "way/735435838"],
 }  # fmt: skip
 BREAKS = {  # what is built wrong, and the gates that have to fail
@@ -2050,7 +2050,7 @@ def measure_manifest(report, path, out):
     report.near("14 entries of this model", sum(m == ENTRY for m in after["models"]), 1, 0)
     changed = [p.name for p in here.iterdir() if p.name not in ("manifest.json", MODEL) and p.read_bytes() != (draft / p.name).read_bytes()]
     report.near(f"14 other files whose bytes changed {changed}", len(changed), 0, 0)
-    kept = after["version"] == before["version"] == "1.1.0" and all(after[key] == before[key] for key in ("removes", "cameraPosition"))
+    kept = after["version"] == before["version"] == "1.1.1" and all(after[key] == before[key] for key in ("removes", "cameraPosition"))
     report.near(f"14 version {after['version']}, removes and the camera's place kept", int(kept), 1, 0)
     for entry in others:
         manifest.install(draft, "KSFO", draft / entry["modelFile"], entry)

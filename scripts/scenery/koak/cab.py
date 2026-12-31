@@ -538,7 +538,7 @@ PRINTER = ((-0.4802, -3.6224, 0.0), 304.2)  # the middle of its front
 PRINTER_ROOM = ((-0.095, -0.2425, 0.410), (0.095, 0.0135, 0.613))
 
 # ================================================================ the mod folder (brief, "Place")
-VERSION, OTHERS_VERSION = "1.3.0", "1.2.0"  # with the cab, and what the newest of the other scripts gives
+VERSION, OTHERS_VERSION = "1.3.1", "1.2.0"  # with the cab, and what the newest of the other scripts gives
 AUTHOR = "TowerCab 3D. Tower cab by DN"
 ENTRY = {
     "id": "cab",
@@ -546,7 +546,7 @@ ENTRY = {
     "author": "DN",
     "modelFile": "cab.glb",
     "scale": 1,
-    "position": {"lat": 37.719474, "lon": -122.221899, "height": CARPET_HEIGHT, "rotation": AXIS},
+    "position": {"lat": 37.7194786, "lon": -122.2219177, "height": CARPET_HEIGHT, "rotation": AXIS},
 }
 MOD = Mod(REPO / "scenery" / "KOAK", "KOAK", ENTRY, VERSION, OTHERS_VERSION, AUTHOR, camera_height=69.0)
 

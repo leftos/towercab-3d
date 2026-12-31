@@ -50,7 +50,7 @@ AXIS = 112.5  # bearing of +u (M)
 MODEL = "new-terminal.glb"
 ENTRY = {  # brief, "Footprint and OSM"
     "id": "new-terminal", "modelFile": MODEL, "scale": 1,
-    "position": {"lat": 36.5856526, "lon": -121.8466181, "height": 0, "rotation": AXIS},
+    "position": {"lat": 36.5856583, "lon": -121.8466375, "height": 0, "rotation": AXIS},
 }  # fmt: skip
 
 # ---------------------------------------------------------------- rules for every roof and wall (brief, "Rules for every roof edge and wall")

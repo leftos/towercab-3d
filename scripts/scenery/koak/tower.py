@@ -48,7 +48,7 @@ from common.mesh import GROUND_ROWS, Solid, ball, box, extrude, ground_shade, in
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 39.9  # bearing of +X (dossier, L)
-LATITUDE, LONGITUDE = 37.719474, -122.221899  # shaft axis at ground (dossier, L)
+LATITUDE, LONGITUDE = 37.7194786, -122.2219177  # shaft axis at ground (dossier, L)
 EYE = 69.73  # the eye above the model's ground with terrain flattening on (brief)
 EYE_UNFLATTENED = 67.61  # and with it off (brief)
 EYE_RULED = 68.5  # where the controller's eye stands once the app knows the ground (docs/modelling/briefs/koak-cab.md, ruled)

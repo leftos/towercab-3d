@@ -69,7 +69,7 @@ class Choice:
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 0.53  # bearing of +X, which is v (dossier, L)
-LATITUDE, LONGITUDE = 39.849364, -104.673830  # middle of the main roof (dossier, L)
+LATITUDE, LONGITUDE = 39.8493692, -104.6738442  # middle of the main roof (dossier, L)
 GROUND = -7.6  # the ground at the origin (brief)
 SKIRT = -16.5  # every outside wall runs down to here (brief)
 SIDE_SKIRT, WING_SKIRT = SKIRT - 0.02, SKIRT - 0.04  # neighbours end a little apart, for two floors in one plane count as flicker

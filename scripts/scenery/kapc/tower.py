@@ -46,7 +46,7 @@ from common.mesh import GROUND_ROWS, Solid, ground_shade, inset, normalised, pri
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 22.6  # bearing of +X, the middle of the north-east side (L)
-LATITUDE, LONGITUDE = 38.207644, -122.279118  # shaft axis at ground (L)
+LATITUDE, LONGITUDE = 38.2076478, -122.2791363  # shaft axis at ground (L)
 EYE = 16.5  # over the ground: 1.52 m over a floor at about 15.0 (D)
 # height is over the app's field elevation of 10.67 m and serves until the app knows the ground under the model (brief)
 CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 12.3, "heightAboveGround": EYE, "heading": 328.6}

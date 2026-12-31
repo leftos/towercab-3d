@@ -1,6 +1,6 @@
 # Moving the published airports onto WGS84
 
-The guide's rule is "Two datums" in [the modelling guide](../modelling/README.md). "Offset" is OSM minus model, so a model that must move north-west has an offset north and west.
+The guide's rule is "Two datums" in [the modelling guide](../../modelling/README.md). "Offset" is OSM minus model, so a model that must move north-west has an offset north and west.
 
 ## The shift
 

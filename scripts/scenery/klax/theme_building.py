@@ -42,7 +42,7 @@ from common.textures import blank, blend, line, rgb, to_linear, to_srgb
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 83.0  # bearing of +X (dossier, L)
-LATITUDE, LONGITUDE = 33.944139, -118.402479  # centre at ground (dossier, L)
+LATITUDE, LONGITUDE = 33.9441441, -118.4024972  # centre at ground (dossier, L)
 REPLACES = ["way/37891817", "way/476168322"]  # brief; the second is the round base, which the app draws as a wall with windows 3 m high
 SKIRT = -5.0  # look guide, section 8
 

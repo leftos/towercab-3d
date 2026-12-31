@@ -44,7 +44,7 @@ from common.mesh import Solid, inside, normalised, to_object
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 156.8  # bearing of +X (brief, L)
-LATITUDE, LONGITUDE = 37.636153, -122.393676  # the origin (brief)
+LATITUDE, LONGITUDE = 37.6361581, -122.3936951  # the origin (brief)
 SKIRT = -5.0  # brief
 
 # ---------------------------------------------------------------- outline, beam and parapets
@@ -1245,7 +1245,7 @@ ENTRY = {
     "position": {"lat": LATITUDE, "lon": LONGITUDE, "height": 0, "rotation": AXIS},
     "replaces": ["way/23718611"],
 }
-VERSION = "1.1.0"  # of the whole airport, once for all buildings that come with it (brief)
+VERSION = "1.1.1"  # of the whole airport, once for all buildings that come with it (brief)
 
 
 def main():

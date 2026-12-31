@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KSMF",
   "author": "TowerCab 3D. Tower cab by DN",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "airport": "KSMF",
   "models": [
     {
@@ -11,8 +11,8 @@
       "modelFile": "tower.glb",
       "scale": 1,
       "position": {
-        "lat": 38.69061,
-        "lon": -121.590995,
+        "lat": 38.6906133,
+        "lon": -121.5910129,
         "height": 0,
         "rotation": 46.0
       },
@@ -28,8 +28,8 @@
       "modelFile": "cab.glb",
       "scale": 1,
       "position": {
-        "lat": 38.69061,
-        "lon": -121.590995,
+        "lat": 38.6906133,
+        "lon": -121.5910129,
         "height": 38.46,
         "rotation": 214.0
       }
@@ -39,8 +39,8 @@
       "modelFile": "garage-2.glb",
       "scale": 1,
       "position": {
-        "lat": 38.690907,
-        "lon": -121.593409,
+        "lat": 38.6909103,
+        "lon": -121.5934269,
         "height": -0.38,
         "rotation": 90.7
       },
@@ -55,8 +55,8 @@
       "modelFile": "terminal-b.glb",
       "scale": 1,
       "position": {
-        "lat": 38.691749,
-        "lon": -121.591464,
+        "lat": 38.6917523,
+        "lon": -121.5914819,
         "height": 0,
         "rotation": 90.7
       },
@@ -70,8 +70,8 @@
       "modelFile": "walkway.glb",
       "scale": 1,
       "position": {
-        "lat": 38.693727,
-        "lon": -121.592774,
+        "lat": 38.6937303,
+        "lon": -121.5927919,
         "height": -0.11,
         "rotation": 90.7
       },
@@ -79,8 +79,8 @@
     }
   ],
   "cameraPosition": {
-    "lat": 38.69061,
-    "lon": -121.590995,
+    "lat": 38.6906133,
+    "lon": -121.5910129,
     "height": 39.0,
     "heightAboveGround": 40.22,
     "heading": 2.0

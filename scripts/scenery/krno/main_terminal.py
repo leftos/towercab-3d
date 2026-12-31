@@ -50,7 +50,7 @@ AXIS = 90.0  # bearing of +u (L)
 MODEL = "main-terminal.glb"
 ENTRY = {  # brief, "Footprint, neighbours and OSM ids"
     "id": "main-terminal", "modelFile": MODEL, "scale": 1,
-    "position": {"lat": 39.5058311, "lon": -119.7743783, "height": 0, "rotation": 90}, "replaces": ["way/1034982727", "way/1034982643"],
+    "position": {"lat": 39.5058345, "lon": -119.7743958, "height": 0, "rotation": 90}, "replaces": ["way/1034982727", "way/1034982643"],
 }  # fmt: skip
 BREAKS = (
     "caps", "joint", "windows", "eaves", "families", "struts", "bridge", "shift", "few", "budget", "unsound", "light", "manifest", "bright",
@@ -2039,7 +2039,7 @@ def measure_manifest(report, path, out, broken):
     files = [p for p in here.iterdir() if p.name not in ("manifest.json", MODEL)]
     changed = [p.name for p in files if p.read_bytes() != (draft / p.name).read_bytes()]
     report.near(f"17 other files whose bytes changed {changed}", len(changed), 0, 0)
-    kept = after["version"] == before["version"] == "1.0.0" and all(after[key] == before[key] for key in ("removes", "cameraPosition"))
+    kept = after["version"] == before["version"] == "1.0.1" and all(after[key] == before[key] for key in ("removes", "cameraPosition"))
     report.near(f"17 version {after['version']}, removes and the camera's place kept", int(kept), 1, 0)
     for entry in others:
         manifest.install(draft, "KRNO", draft / entry["modelFile"], entry)

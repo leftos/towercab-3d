@@ -63,7 +63,7 @@ from common.mesh import (
 
 # ---------------------------------------------------------------- where it stands
 AXIS, BASE_AXIS = 94.0, 49.5  # bearings of +X and of the base building's s (L)
-LATITUDE, LONGITUDE = 37.359670, -121.931657  # shaft axis at ground (L)
+LATITUDE, LONGITUDE = 37.3596745, -121.9316757  # shaft axis at ground (L)
 EYE = 25.76  # the eye above the model's ground with terrain flattening on (brief)
 EYE_UNFLATTENED = 25.21  # and with it off (brief)
 EYES = (EYE_UNFLATTENED, EYE)

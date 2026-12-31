@@ -53,7 +53,7 @@ AXIS = 111.7  # bearing of +u (L)
 MODEL = "del-monte-terminal.glb"
 ENTRY = {  # brief, "Six GLBs, two groups" and "OpenStreetMap"
     "id": "del-monte-terminal", "modelFile": MODEL, "scale": 1,
-    "position": {"lat": 36.588642, "lon": -121.854321, "height": 0, "rotation": AXIS}, "replaces": ["way/151681769"],
+    "position": {"lat": 36.5886477, "lon": -121.8543404, "height": 0, "rotation": AXIS}, "replaces": ["way/151681769"],
 }  # fmt: skip
 SKIRT, SLOPE = -5.0, 0.0120  # the ground the app draws climbs this much a metre along u (D)
 

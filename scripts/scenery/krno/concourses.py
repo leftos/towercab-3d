@@ -52,7 +52,7 @@ AXIS = 90.0  # bearing of +u (L)
 MODEL = "concourses.glb"
 ENTRY = {  # brief, "OpenStreetMap"
     "id": "concourses", "modelFile": MODEL, "scale": 1,
-    "position": {"lat": 39.5058311, "lon": -119.7743783, "height": 0, "rotation": 90}, "replaces": ["way/1034982725", "way/31733492"],
+    "position": {"lat": 39.5058345, "lon": -119.7743958, "height": 0, "rotation": 90}, "replaces": ["way/1034982725", "way/31733492"],
 }  # fmt: skip
 BREAKS = ("decks", "bands", "joint", "light")
 
@@ -1291,7 +1291,7 @@ def measure_manifest(report, path, out):
     report.near("13 entries of this model", sum(m == ENTRY for m in after["models"]), 1, 0)
     changed = [p.name for p in here.iterdir() if p.name not in ("manifest.json", MODEL) and p.read_bytes() != (draft / p.name).read_bytes()]
     report.near(f"13 other files whose bytes changed {changed}", len(changed), 0, 0)
-    kept = after["version"] == before["version"] == "1.0.0" and all(after[key] == before[key] for key in ("removes", "cameraPosition"))
+    kept = after["version"] == before["version"] == "1.0.1" and all(after[key] == before[key] for key in ("removes", "cameraPosition"))
     report.near(f"13 version {after['version']}, removes and the camera's place kept", int(kept), 1, 0)
     for entry in others:
         manifest.install(draft, "KRNO", draft / entry["modelFile"], entry)

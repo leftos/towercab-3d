@@ -45,10 +45,10 @@ from common import glb, manifest, measure, textures, views
 from common.mesh import GROUND_ROWS, Solid, ground_shade, inside, normalised, to_object
 
 AXIS = 89.6  # bearing of +u (L)
-MODEL, VERSION = "vine-jet-hangar.glb", "1.2.0"
+MODEL, VERSION = "vine-jet-hangar.glb", "1.2.1"
 ENTRY = {
     "id": "vine-jet-hangar", "modelFile": MODEL, "scale": 1,
-    "position": {"lat": 38.509428, "lon": -122.804742, "height": 0, "rotation": AXIS}, "replaces": ["way/611738441"],
+    "position": {"lat": 38.5094325, "lon": -122.8047609, "height": 0, "rotation": AXIS}, "replaces": ["way/611738441"],
 }  # fmt: skip
 SKIRT = -5.0
 

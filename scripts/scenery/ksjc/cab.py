@@ -161,7 +161,7 @@ SIDES, FARTHER = tuple(range(4, 360, 45)), (0.0, 0.43) * 4
 FRAME = Frame(AXIS, (0, 0, EYE), CARPET_HEIGHT, SIDES, FARTHER)
 
 # ================================================================ the mod folder (brief, "Place")
-VERSION, OTHERS_VERSION = "1.3.0", "1.2.0"  # with the cab, and what the newest of the other scripts gives
+VERSION, OTHERS_VERSION = "1.3.1", "1.2.0"  # with the cab, and what the newest of the other scripts gives
 AUTHOR = "TowerCab 3D. Tower cab by DN"
 ENTRY = {
     "id": "cab",
@@ -169,7 +169,7 @@ ENTRY = {
     "author": "DN",
     "modelFile": "cab.glb",
     "scale": 1,
-    "position": {"lat": 37.35967, "lon": -121.931657, "height": CARPET_HEIGHT, "rotation": AXIS},
+    "position": {"lat": 37.3596745, "lon": -121.9316757, "height": CARPET_HEIGHT, "rotation": AXIS},
 }
 MOD = Mod(REPO / "scenery" / "KSJC", "KSJC", ENTRY, VERSION, OTHERS_VERSION, AUTHOR, camera_height=21.5)
 

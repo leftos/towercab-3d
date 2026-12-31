@@ -180,7 +180,7 @@ CORD, CORD_THICK, CORD_SIDES = (2.00, -1.26, 3.30), 0.010, 6  # of the light gun
 
 # ================================================================ the mod folder (brief, "Place")
 # The cab's axis stands TOWER_OFF from the tower's origin. Six places after the point are 5 cm coarse, and a post then shows beside its casing.
-VERSION, OTHERS_VERSION = "1.1.0", "1.0.0"  # with the cab, and what the airport's other scripts leave: they name none
+VERSION, OTHERS_VERSION = "1.1.1", "1.0.0"  # with the cab, and what the airport's other scripts leave: they name none
 AUTHOR = "TowerCab 3D. Tower cab by DN"
 ENTRY = {
     "id": "cab",
@@ -188,7 +188,7 @@ ENTRY = {
     "author": "DN",
     "modelFile": "cab.glb",
     "scale": 1,
-    "position": {"lat": 36.58746607, "lon": -121.85312435, "height": CARPET_HEIGHT, "rotation": AXIS},
+    "position": {"lat": 36.5874717, "lon": -121.8531438, "height": CARPET_HEIGHT, "rotation": AXIS},
 }
 MOD = Mod(REPO / "scenery" / "KMRY", "KMRY", ENTRY, VERSION, OTHERS_VERSION, AUTHOR, camera_height=-7.4)
 

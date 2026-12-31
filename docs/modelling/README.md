@@ -40,6 +40,7 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 - **OSM is WGS84 only where it was traced from a satellite picture.** Outlines taken over from a city's or county's data can lie in NAD83 or between the two, as at [KJFK](dossiers/kjfk.md#datum). Compare a few with the scan first.
 - **One OSM outline is good to about 1 m,** so never slide a model onto it. Several outlines that all lie off by the same step show the datum.
 - **Where a model joins scan and OSM figures,** bring the OSM ones onto the scan by the measured difference, then move the whole.
+- **The dossiers and briefs of KAPC, KDEN, KLAX, KMRY, KOAK, KRNO, KSFO, KSJC, KSMF and KSTS give the scan's places,** in NAD83. Their scripts and manifests hold the app's, each airport moved by one step; [the table](../plans/archive/scenery-datum-shift.md) has both. Take a neighbour's place from its manifest, never from its brief.
 - **All models of an airport move together,** the cab and `cameraPosition` with the tower, or their joints open.
 
 ## Traps

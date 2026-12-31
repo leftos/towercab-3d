@@ -20,7 +20,7 @@ formula, with windows and paint as flush cells of the skin. The GLB is then read
 Four images, all drawn here: the ribs of the walls as relief and in the walls' colour, the seams of the roof, and one sheet with every
 kind of window on it. Frames and bars under 0.10 m are drawn on that sheet, each window with its own part of it.
 
-Axes: metres, Z up. The origin is the middle of the hangar's outline at ground level, 37.733177, -122.212173. +X (u) points to
+Axes: metres, Z up. The origin is the middle of the hangar's outline at ground level, 37.7331816, -122.2121917. +X (u) points to
 compass bearing 69.9, along the hangar to the road, and +Y (v) to 339.9.
 
 Sources in the comments: "brief" is docs/modelling/briefs/koak-north-field.md. L is lidar, M measured on solved photos, F read off
@@ -49,8 +49,8 @@ from common.mesh import Solid, ball, ground_shade, inside, normalised, to_object
 from common.shell import DOWN, UP, Shell, rectangle, wall
 
 # ---------------------------------------------------------------- where it stands
-LATITUDE, LONGITUDE, AXIS = 37.733177, -122.212173, 69.9  # the origin, and the bearing of +X (L)
-VERSION = "1.3.0"  # of the airport, once the museum stands in it (brief, "Version")
+LATITUDE, LONGITUDE, AXIS = 37.7331816, -122.2121917, 69.9  # the origin, and the bearing of +X (L)
+VERSION = "1.3.1"  # of the airport, once the museum stands in it (brief, "Version")
 SKIRT = -5.0  # brief
 # Whatever ends inside another shape goes on down to a foot of its own, so that no two lie in one plane (chosen).
 LIGHT_FOOT, END_FOOT, FLUE_FOOT = -4.90, -4.95, -4.75

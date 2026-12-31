@@ -49,7 +49,7 @@ AXIS = 111.7  # bearing of +u (L)
 MODEL = "del-monte-hangar.glb"
 ENTRY = {
     "id": "del-monte-hangar", "modelFile": MODEL, "scale": 1,
-    "position": {"lat": 36.58844, "lon": -121.853776, "height": 0, "rotation": AXIS}, "replaces": ["way/24403860"],
+    "position": {"lat": 36.5884457, "lon": -121.8537954, "height": 0, "rotation": AXIS}, "replaces": ["way/24403860"],
 }  # fmt: skip
 SKIRT, SLOPE = -5.0, 0.0175  # the ground the app draws climbs this much a metre along u (D)
 

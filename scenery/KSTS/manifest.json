@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KSTS",
   "author": "TowerCab 3D",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "airport": "KSTS",
   "models": [
     {
@@ -11,8 +11,8 @@
       "modelFile": "tower.glb",
       "scale": 1,
       "position": {
-        "lat": 38.509885,
-        "lon": -122.805465,
+        "lat": 38.5098895,
+        "lon": -122.8054839,
         "height": 0,
         "rotation": 67.6
       },
@@ -25,8 +25,8 @@
       "modelFile": "butler-hangar.glb",
       "scale": 1,
       "position": {
-        "lat": 38.50782,
-        "lon": -122.801939,
+        "lat": 38.5078245,
+        "lon": -122.8019579,
         "height": 0,
         "rotation": 89.25
       },
@@ -39,8 +39,8 @@
       "modelFile": "terminal.glb",
       "scale": 1,
       "position": {
-        "lat": 38.510096,
-        "lon": -122.805898,
+        "lat": 38.5101005,
+        "lon": -122.8059169,
         "height": 0,
         "rotation": 67.6
       },
@@ -53,8 +53,8 @@
       "modelFile": "vine-jet-hangar.glb",
       "scale": 1,
       "position": {
-        "lat": 38.509428,
-        "lon": -122.804742,
+        "lat": 38.5094325,
+        "lon": -122.8047609,
         "height": 0,
         "rotation": 89.6
       },
@@ -64,8 +64,8 @@
     }
   ],
   "cameraPosition": {
-    "lat": 38.509885,
-    "lon": -122.805465,
+    "lat": 38.5098895,
+    "lon": -122.8054839,
     "height": 16.3,
     "heightAboveGround": 19.73,
     "heading": 248

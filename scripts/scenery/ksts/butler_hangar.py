@@ -51,10 +51,10 @@ ENTRY = {
     "id": "butler-hangar",
     "modelFile": "butler-hangar.glb",
     "scale": 1,
-    "position": {"lat": 38.50782, "lon": -122.801939, "height": 0, "rotation": AXIS},
+    "position": {"lat": 38.5078245, "lon": -122.8019579, "height": 0, "rotation": AXIS},
     "replaces": ["way/493526818"],
 }
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 SKIRT = -5.0
 STEP = 0.03  # undersides of other shapes end this much over the skirt's foot (chosen)
 

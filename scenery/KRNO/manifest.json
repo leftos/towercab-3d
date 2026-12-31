@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KRNO",
   "author": "TowerCab 3D",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "airport": "KRNO",
   "models": [
     {
@@ -11,8 +11,8 @@
       "modelFile": "tower.glb",
       "scale": 1,
       "position": {
-        "lat": 39.499343,
-        "lon": -119.762855,
+        "lat": 39.4993464,
+        "lon": -119.7628725,
         "height": 0,
         "rotation": 89.0
       },
@@ -30,8 +30,8 @@
       "modelFile": "concourses.glb",
       "scale": 1,
       "position": {
-        "lat": 39.5058311,
-        "lon": -119.7743783,
+        "lat": 39.5058345,
+        "lon": -119.7743958,
         "height": 0,
         "rotation": 90
       },
@@ -45,8 +45,8 @@
       "modelFile": "grand-sierra.glb",
       "scale": 1,
       "position": {
-        "lat": 39.522728,
-        "lon": -119.7795,
+        "lat": 39.5227314,
+        "lon": -119.7795175,
         "height": 0,
         "rotation": 82.5
       },
@@ -59,8 +59,8 @@
       "modelFile": "main-terminal.glb",
       "scale": 1,
       "position": {
-        "lat": 39.5058311,
-        "lon": -119.7743783,
+        "lat": 39.5058345,
+        "lon": -119.7743958,
         "height": 0,
         "rotation": 90
       },
@@ -74,8 +74,8 @@
     "way/1053384799"
   ],
   "cameraPosition": {
-    "lat": 39.499343,
-    "lon": -119.762855,
+    "lat": 39.4993464,
+    "lon": -119.7628725,
     "height": 51.8,
     "heightAboveGround": 54.9,
     "heading": 284

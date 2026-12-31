@@ -43,7 +43,7 @@ from common.mesh import GROUND_ROWS, Solid, ball, box, extrude, ground_shade, no
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 67.6  # bearing of +X (L)
-LATITUDE, LONGITUDE = 38.509885, -122.805465  # shaft axis at ground (L)
+LATITUDE, LONGITUDE = 38.5098895, -122.8054839  # shaft axis at ground (L)
 # The app adds height to its own field elevation (39.01 m) until it knows the ground it draws under the model, then heightAboveGround to that.
 CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 16.3, "heightAboveGround": 19.73, "heading": 248}  # brief; D, in the app
 EYES = (19.72, 20.18)  # the eye above the model's ground with terrain flattening on and off (brief)

@@ -166,7 +166,7 @@ HIS_ROOM = Frame(AXIS, EYE, CARPET_HEIGHT, ROOM_SIDES, (0.0,) * len(ROOM_SIDES))
 CAB_FROM_TOWER = TOWER_OFF * ray(FRAME, TOWER_AXIS, 0)  # the cab's axis from the tower's origin, in cab coordinates: how far the GLB is moved
 
 # ================================================================ the mod folder (brief, "Place")
-VERSION, OTHERS_VERSION = "1.1.0", "1.1.0"  # with the cab, and what the newest of the airport's other scripts gives
+VERSION, OTHERS_VERSION = "1.1.1", "1.1.1"  # with the cab, and what the newest of the airport's other scripts gives
 AUTHOR = "TowerCab 3D. Tower cab by DN"
 ENTRY = {
     "id": "cab",
@@ -175,7 +175,7 @@ ENTRY = {
     "modelFile": "cab.glb",
     "scale": 1,
     # The tower's own place. The app sets each model on the ground under its origin, so only from here do both stand on the same.
-    "position": {"lat": 37.615903, "lon": -122.383819, "height": CARPET_HEIGHT, "rotation": AXIS},
+    "position": {"lat": 37.6159081, "lon": -122.3838381, "height": CARPET_HEIGHT, "rotation": AXIS},
 }
 MOD = Mod(REPO / "scenery" / "KSFO", "KSFO", ENTRY, VERSION, OTHERS_VERSION, AUTHOR, camera_height=62)
 

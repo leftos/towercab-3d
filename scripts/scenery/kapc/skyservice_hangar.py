@@ -50,8 +50,8 @@ from mathutils.bvhtree import BVHTree
 
 # ---------------------------------------------------------------- where it stands (brief)
 AXIS = 62.8  # bearing of +X
-LATITUDE, LONGITUDE = 38.218293, -122.273387
-VERSION = "1.1.0"
+LATITUDE, LONGITUDE = 38.2182968, -122.2734053
+VERSION = "1.1.1"
 SKIRT = -5.0
 SUNK = 0.03  # how far a part goes on into the one it meets
 

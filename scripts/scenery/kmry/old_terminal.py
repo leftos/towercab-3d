@@ -47,7 +47,7 @@ AXIS = 112.6  # bearing of +u (L)
 MODEL = "old-terminal.glb"
 ENTRY = {  # brief, "Footprint and OSM"
     "id": "old-terminal", "modelFile": MODEL, "scale": 1,
-    "position": {"lat": 36.5873208, "lon": -121.8503234, "height": 0, "rotation": AXIS}, "replaces": ["way/150871199"],
+    "position": {"lat": 36.5873265, "lon": -121.8503428, "height": 0, "rotation": AXIS}, "replaces": ["way/150871199"],
 }  # fmt: skip
 
 # ---------------------------------------------------------------- rules for every roof and wall (brief, "Rules for every roof edge and wall")

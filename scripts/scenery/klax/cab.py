@@ -184,7 +184,7 @@ TOP = 3.17  # nothing of the cab is higher
 ROOM = Room(wall=4.96, sill=(SILL[SILL_EDGE][2], SILL[SILL_EDGE][0]), ceiling=CEILING[2], top=TOP)
 
 # ================================================================ the mod folder (brief, "Place")
-VERSION, OTHERS_VERSION = "1.1.0", "1.0.0"  # with the cab, and what the airport's other scripts leave: they name none
+VERSION, OTHERS_VERSION = "1.1.1", "1.0.0"  # with the cab, and what the airport's other scripts leave: they name none
 AUTHOR = "TowerCab 3D. Tower cab by DN"
 ENTRY = {
     "id": "cab",
@@ -192,7 +192,7 @@ ENTRY = {
     "author": "DN",
     "modelFile": "cab.glb",
     "scale": 1,
-    "position": {"lat": 33.944001, "lon": -118.403819, "height": CARPET_HEIGHT, "rotation": AXIS},  # the tower's own origin, digit for digit
+    "position": {"lat": 33.9440061, "lon": -118.4038372, "height": CARPET_HEIGHT, "rotation": AXIS},  # the tower's own origin, digit for digit
 }
 MOD = Mod(REPO / "scenery" / "KLAX", "KLAX", ENTRY, VERSION, OTHERS_VERSION, AUTHOR, camera_height=74.9)
 

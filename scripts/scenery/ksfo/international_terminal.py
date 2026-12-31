@@ -41,7 +41,7 @@ ENTRY = {
     "id": "international-terminal",
     "modelFile": "international-terminal.glb",
     "scale": 1,
-    "position": {"lat": 37.61555, "lon": -122.38925, "height": 0, "rotation": AXIS},  # at rotation 0 CesiumJS points a model's +X north
+    "position": {"lat": 37.6155551, "lon": -122.3892691, "height": 0, "rotation": AXIS},  # at rotation 0 CesiumJS points a model's +X north
     "replaces": [
         "relation/14273628",
         "way/1164607724",

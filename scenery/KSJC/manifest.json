@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KSJC",
   "author": "TowerCab 3D. Tower cab by DN",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "airport": "KSJC",
   "models": [
     {
@@ -11,8 +11,8 @@
       "modelFile": "tower.glb",
       "scale": 1,
       "position": {
-        "lat": 37.35967,
-        "lon": -121.931657,
+        "lat": 37.3596745,
+        "lon": -121.9316757,
         "height": 0,
         "rotation": 94.0
       },
@@ -32,8 +32,8 @@
       "modelFile": "cab.glb",
       "scale": 1,
       "position": {
-        "lat": 37.35967,
-        "lon": -121.931657,
+        "lat": 37.3596745,
+        "lon": -121.9316757,
         "height": 24.0,
         "rotation": 4.0
       }
@@ -43,8 +43,8 @@
       "modelFile": "rental-garage.glb",
       "scale": 1,
       "position": {
-        "lat": 37.3650933,
-        "lon": -121.9234533,
+        "lat": 37.3650978,
+        "lon": -121.923472,
         "height": 0,
         "rotation": 138.85
       },
@@ -57,8 +57,8 @@
       "modelFile": "signature-hangars.glb",
       "scale": 1,
       "position": {
-        "lat": 37.362245,
-        "lon": -121.935747,
+        "lat": 37.3622495,
+        "lon": -121.9357657,
         "height": 0,
         "rotation": 139.05
       },
@@ -77,8 +77,8 @@
       "modelFile": "terminal-a.glb",
       "scale": 1,
       "position": {
-        "lat": 37.3677999,
-        "lon": -121.9285454,
+        "lat": 37.3678044,
+        "lon": -121.9285641,
         "height": 0,
         "rotation": 138.85
       },
@@ -96,8 +96,8 @@
       "modelFile": "terminal-b.glb",
       "scale": 1,
       "position": {
-        "lat": 37.365727,
-        "lon": -121.925976,
+        "lat": 37.3657315,
+        "lon": -121.9259947,
         "height": 0,
         "rotation": 138.85
       },
@@ -107,8 +107,8 @@
     }
   ],
   "cameraPosition": {
-    "lat": 37.35967,
-    "lon": -121.931657,
+    "lat": 37.3596745,
+    "lon": -121.9316757,
     "height": 21.5,
     "heightAboveGround": 25.76,
     "heading": 336.6

@@ -43,7 +43,7 @@ ENTRY = {
     "id": "terminal-b",
     "modelFile": "terminal-b.glb",
     "scale": 1,
-    "position": {"lat": 38.691749, "lon": -121.591464, "height": 0, "rotation": AXIS},
+    "position": {"lat": 38.6917523, "lon": -121.5914819, "height": 0, "rotation": AXIS},
     "replaces": ["way/133659980", "way/1342362528"],
 }
 SKIRT = -5.0

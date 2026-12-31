@@ -45,7 +45,7 @@ from common.mesh import GROUND_ROWS, Solid, box, carry, chain, extrude, ground_s
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 48.4  # bearing of +X (dossier, L)
-LATITUDE, LONGITUDE = 37.717844, -122.209389  # middle of the hangar roof (dossier, L)
+LATITUDE, LONGITUDE = 37.7178486, -122.2094077  # middle of the hangar roof (dossier, L)
 SKIRT = -5.0  # brief
 SUNK = 0.03  # how far a block goes on into the one it meets, so that no two shapes share an edge (brief)
 

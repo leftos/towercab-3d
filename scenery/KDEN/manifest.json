@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KDEN",
   "author": "TowerCab 3D",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "airport": "KDEN",
   "models": [
     {
@@ -11,8 +11,8 @@
       "modelFile": "tower.glb",
       "scale": 1,
       "position": {
-        "lat": 39.862451,
-        "lon": -104.673677,
+        "lat": 39.8624562,
+        "lon": -104.6736912,
         "height": 0,
         "rotation": 90
       },
@@ -26,8 +26,8 @@
       "modelFile": "jeppesen-terminal.glb",
       "scale": 1,
       "position": {
-        "lat": 39.849364,
-        "lon": -104.67383,
+        "lat": 39.8493692,
+        "lon": -104.6738442,
         "height": 7.6,
         "rotation": 0.53
       },
@@ -42,8 +42,8 @@
       "modelFile": "westin-hotel.glb",
       "scale": 1,
       "position": {
-        "lat": 39.849364,
-        "lon": -104.67383,
+        "lat": 39.8493692,
+        "lon": -104.6738442,
         "height": 7.6,
         "rotation": 0.53
       },
@@ -53,8 +53,8 @@
     }
   ],
   "cameraPosition": {
-    "lat": 39.862451,
-    "lon": -104.673677,
+    "lat": 39.8624562,
+    "lon": -104.6736912,
     "height": 69.6,
     "heightAboveGround": 92.8,
     "heading": 332.8

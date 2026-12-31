@@ -52,7 +52,7 @@ from common.mesh import GROUND_ROWS, normalised, to_object
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 56.8  # bearing of +X (dossier, L)
-VERSION = "1.3.0"  # of the airport, once both hangars stand in it (brief, "Version")
+VERSION = "1.3.1"  # of the airport, once both hangars stand in it (brief, "Version")
 SKIRT = -5.0  # brief
 FOOT_STEP = 0.025  # between the feet of the shapes, so that no two hidden undersides lie in one plane (chosen)
 SUNK = 0.03  # how far a roof goes on inside a higher wall (brief)
@@ -1121,7 +1121,7 @@ IN, OUT = (-1, 0, 0), (1, 0, 0)  # ways of a level ray: from the road, and from 
 LEAN_TO_WHITE = ((-60, -34.5), (-60, -24), (-60, 24), (-60, 34.5))
 HANGARS = {
     "a": Hangar(
-        place=(37.735334, -122.216664),
+        place=(37.7353386, -122.2166827),
         outline="way/244726085",
         cab=((-1350.0, -1220.3, 70.28), (-1350.0, -1220.3, 72.70)),
         red=(-1,),
@@ -1150,7 +1150,7 @@ HANGARS = {
         ),
     ),
     "b": Hangar(
-        place=(37.734110, -122.215655),
+        place=(37.7341146, -122.2156737),
         outline="way/244726086",
         cab=((-1350.1, -1057.9, 70.24), (-1350.1, -1057.9, 72.56)),
         red=(-1, 1),

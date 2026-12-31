@@ -53,7 +53,7 @@ ENTRY = {
     "id": "walkway",
     "modelFile": "walkway.glb",
     "scale": 1,
-    "position": {"lat": 38.693727, "lon": -121.592774, "height": -0.11, "rotation": AXIS},  # level with Terminal B on the app's ground
+    "position": {"lat": 38.6937303, "lon": -121.5927919, "height": -0.11, "rotation": AXIS},  # level with Terminal B on the app's ground
     "replaces": [],
 }
 TERMINAL_B = REPO / "scenery" / "KSMF" / "terminal-b.glb"

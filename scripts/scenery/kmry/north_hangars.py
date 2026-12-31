@@ -1305,7 +1305,8 @@ def render(path, letter, wanted):
 # ================================================================ all together
 HANGARS = {
     "a": Hangar(
-        "north-hangar-a.glb", "way/151681748", (36.592061, -121.851865), A_AXIS, A_SLOPE, build_a, gates_a, images=3, glows=("glass_lit", "rib_tan"),
+        "north-hangar-a.glb", "way/151681748", (36.5920667, -121.8518844), A_AXIS, A_SLOPE, build_a, gates_a, images=3,
+        glows=("glass_lit", "rib_tan"),
         cab=((-231.8, -467.9, 19.39), (-231.8, -467.9, 35.17)),
         levels=(("roof_white", 9.75, 10.2),),  # the office's roof behind its front and east parapets, pale behind pale
         # The roof beside and behind its two boxes, where a dash could only lie along the foot of the box, beside roof that is in sight; and
@@ -1317,7 +1318,7 @@ HANGARS = {
                 ("a_n3", (-22.1, -21.4, 9.05), (866, 311), 4), ("a_n3", (27.9, -21.4, 10.23), (1666, 294), 5)),
     ),
     "b": Hangar(
-        "north-hangar-b.glb", "way/151681734", (36.592178, -121.851083), B_AXIS, B_SLOPE, build_b, gates_b, images=2, glows=("lamp_lens", "salmon"),
+        "north-hangar-b.glb", "way/151681734", (36.5921837, -121.8511024), B_AXIS, B_SLOPE, build_b, gates_b, images=2, glows=("lamp_lens", "salmon"),
         cab=((-306.1, -461.6, 17.83), (-306.1, -461.6, 35.40)),
         photos=(("b_n2", (-24.7, -9.5, 13.74), (1395, 386), 11), ("b_n2", (13.5, -9.5, 13.74), (1736, 384), 4),
                 ("b_n2", (27.9, -9.0, 3.97), (1866, 472), 5), ("b_n4", (-24.7, -9.5, 13.74), (299, 204), 8),
@@ -1325,7 +1326,7 @@ HANGARS = {
                 ("b_n7", (13.5, -9.5, 13.74), (897, 133), 6)),
     ),
     "c": Hangar(
-        "north-hangar-c.glb", "way/151681713", (36.592376, -121.850424), C_AXIS, C_SLOPE, build_c, gates_c, images=2, glows=(),
+        "north-hangar-c.glb", "way/151681713", (36.5923817, -121.8504434), C_AXIS, C_SLOPE, build_c, gates_c, images=2, glows=(),
         cab=((-366.3, -470.3, 16.49), (-366.3, -470.3, 35.70)),
         # The rim's ends where they run into the hood, brown in brown; and two corners of roof beside a corner that hides them: at the west end
         # of the arch, and where the west shed's rise ends. The dash predictor draws none of them.
@@ -1336,7 +1337,7 @@ HANGARS = {
                 ("c_n7", (25.7, -14.6, 10.03), (1863, 203), 6)),
     ),
     "d": Hangar(
-        "north-hangar-d.glb", "way/151681730", (36.592466, -121.849809), D_AXIS, D_SLOPE, build_d, gates_d, images=3, glows=(),
+        "north-hangar-d.glb", "way/151681730", (36.5924717, -121.8498284), D_AXIS, D_SLOPE, build_d, gates_d, images=3, glows=(),
         cab=((-423.7, -465.2, 15.33), (-423.7, -465.2, 36.03)),
         # Corners of roof right behind the corner of what hides them, pale in pale or brown in brown: the rail beside the west pier, the east
         # pier's cap beside the gable, the back beside the hall, the west side behind the office's end and behind the box, its edge under the

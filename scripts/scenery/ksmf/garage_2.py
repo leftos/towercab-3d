@@ -43,7 +43,7 @@ ENTRY = {
     "id": "garage-2",
     "modelFile": "garage-2.glb",
     "scale": 1,
-    "position": {"lat": 38.690907, "lon": -121.593409, "height": -0.38, "rotation": AXIS},
+    "position": {"lat": 38.6909103, "lon": -121.5934269, "height": -0.38, "rotation": AXIS},
     # The garage itself, and two small buildings of the car park it stands on, which older map data still holds.
     "replaces": ["way/1586661031", "way/399084372", "way/1342362525"],
 }

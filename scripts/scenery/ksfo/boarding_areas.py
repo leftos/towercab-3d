@@ -525,7 +525,7 @@ ROOT_T = -33.0  # the root's plain wall runs along here to the fan (L)
 A_CAB, G_CAB = (-389.6, 280.2), (-548.7, 121.1)
 AREA_A = Area(
     key="boarding-area-a", side=1, ground=0.44,
-    entry=side_dates("boarding-area-a", 37.613951, -122.388628, 207.8, "way/25373323"),
+    entry=side_dates("boarding-area-a", 37.6139561, -122.3886471, 207.8, "way/25373323"),
     walls=(19.20, -19.37), root=15.9, end=(297.3, 301.0), pier_roof=gable, rim=18.80,
     ovals=(Oval((34.45, 89.20), 61.8, 73.0, (12.68, 12.77)), Oval((121.70, 172.35), 147.0, 62.2, (12.64, 12.79)),
            Oval((204.95, 259.45), 232.3, 72.1, (12.65, 12.79))),
@@ -543,7 +543,8 @@ AREA_A = Area(
     windows=(*BLOCK_WINDOWS, Pane(("v", -55.5), (129.7, 160.0), (7.90, 16.70), Glazing("lower", 10))),
     end_glass=((((-11.4, 15.2), BAY_H, True), ((-11.4, 15.2), STRIP_FOOT, False)), ()),
     west=-55.5, west_from=126.1, floor=(0.65, 0.80), eyes=((*A_CAB, 63.45), (*A_CAB, 63.63)),
-    checks={"oval": (37.613405, -122.388827, 24.3), "dark box": (37.611897, -122.389989, 31.4), "bridge box": (37.613923, -122.388281, 8.0, 8.0)},
+    checks={"oval": (37.6134101, -122.3888461, 24.3), "dark box": (37.6119021, -122.3900081, 31.4),
+            "bridge box": (37.6139281, -122.3883001, 8.0, 8.0)},
     extent=((-112.0, -82.2), (301.0, 59.5, 32.90)),
     rims=((100.0, "walls", 18.80), (0.0, "ovals", 24.60)),
     roofs=((105.0, 0.0, 18.95), (147.0, 0.0, 24.70)),
@@ -554,7 +555,7 @@ AREA_A = Area(
 )  # fmt: skip
 AREA_G = Area(
     key="boarding-area-g", side=-1, ground=0.09,
-    entry=side_dates("boarding-area-g", 37.617218, -122.389899, 297.8, "way/25373322"),
+    entry=side_dates("boarding-area-g", 37.6172231, -122.3899181, 297.8, "way/25373322"),
     walls=(19.15, -19.38), root=14.4, end=(337.6, 340.6), pier_roof=hollow, rim=19.05,
     ovals=(Oval((0.60, 55.50), 28.0, 61.3, (13.35, 13.52)), Oval((127.50, 182.25), 154.9, 61.7, (13.35, 13.49)),
            Oval((254.15, 309.05), 281.6, 61.4, (13.36, 13.49))),
@@ -576,7 +577,8 @@ AREA_G = Area(
              Pane(("fan", 0), (-29.4, -24.4), (7.90, 16.90), Glazing("lower", 4))),
     end_glass=((((-15.2, 15.2), (13.2, 16.9), True),), (((-15.2, 15.2), (6.35, 11.90), True),)),
     west=-62.2, west_from=127.55, floor=(0.85, 1.00), eyes=((*G_CAB, 63.45), (*G_CAB, 63.21)),
-    checks={"oval": (37.617442, -122.390109, 23.8), "dark box": (37.618527, -122.393020, 30.6), "bridge box": (37.617366, -122.389475, 8.0, 6.15)},
+    checks={"oval": (37.6174471, -122.3901281, 23.8), "dark box": (37.6185321, -122.3930391, 30.6),
+            "bridge box": (37.6173711, -122.3894941, 8.0, 6.15)},
     extent=((-112.0, -85.2), (348.9, 55.5, 31.95)),
     rims=((100.0, "walls", 19.05), (0.0, "ovals", 24.10)),
     roofs=((100.0, -7.0, 18.36), (155.0, 0.0, 23.60)),
@@ -1992,8 +1994,8 @@ LEVELS_LEFT = (  # material and heights in the model, over its own zero
 SHARED_RIMS = {"coping": ((126.3, 0.0), 25.95), "eave": ((164.5, 0.0), 28.65), "fan": ((175.8, 0.0), 19.90)}  # u, v and height
 SHARED_ROOFS = {"main roof": ((150.0, 0.0), 29.30), "step roof": ((131.0, 0.0), 24.50)}
 NEIGHBOURS = {  # their places in the manifest, and h of their own zero in the app (brief, "Where the models end")
-    "international-terminal.glb": ((37.61555, -122.38925), 162.8, 0.28),
-    "terminal-1.glb": ((37.614664, -122.385464), 207.8, 0.49),
+    "international-terminal.glb": ((37.6155551, -122.3892691), 162.8, 0.28),
+    "terminal-1.glb": ((37.6146691, -122.3854831), 207.8, 0.49),
 }
 
 

@@ -44,7 +44,7 @@ from common.mesh import GROUND_ROWS, Solid, ball, ground_shade, inside, normalis
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 89.0  # bearing of +X (L)
-LATITUDE, LONGITUDE = 39.499343, -119.762855  # shaft axis at ground (L)
+LATITUDE, LONGITUDE = 39.4993464, -119.7628725  # shaft axis at ground (L)
 EYE = 54.9  # above the model's ground: cab floor (P) and 1.52 m to the eye
 EYE_UNFLATTENED = 56.03  # where height alone puts it with terrain flattening off (brief)
 # The app adds height to its own field elevation (1345.69 m) until it knows the ground it draws under the model, then heightAboveGround to that.

@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KLAX",
   "author": "TowerCab 3D. Tower cab by DN",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "airport": "KLAX",
   "models": [
     {
@@ -11,8 +11,8 @@
       "modelFile": "tower.glb",
       "scale": 1,
       "position": {
-        "lat": 33.944001,
-        "lon": -118.403819,
+        "lat": 33.9440061,
+        "lon": -118.4038372,
         "height": 0,
         "rotation": 83.3
       },
@@ -29,8 +29,8 @@
       "modelFile": "cab.glb",
       "scale": 1,
       "position": {
-        "lat": 33.944001,
-        "lon": -118.403819,
+        "lat": 33.9440061,
+        "lon": -118.4038372,
         "height": 77.1,
         "rotation": 83.3
       }
@@ -40,8 +40,8 @@
       "modelFile": "theme-building.glb",
       "scale": 1,
       "position": {
-        "lat": 33.944139,
-        "lon": -118.402479,
+        "lat": 33.9441441,
+        "lon": -118.4024972,
         "height": 0,
         "rotation": 83.0
       },
@@ -52,8 +52,8 @@
     }
   ],
   "cameraPosition": {
-    "lat": 33.944001,
-    "lon": -118.403819,
+    "lat": 33.9440061,
+    "lon": -118.4038372,
     "height": 74.9,
     "heightAboveGround": 78.86,
     "heading": 102

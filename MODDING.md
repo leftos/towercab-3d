@@ -281,13 +281,13 @@ The outside of buildings and no `"cab"`, as in `scenery/KRNO/manifest.json`, cut
       "id": "tower",
       "role": "tower",
       "modelFile": "tower.glb",
-      "position": { "lat": 39.499343, "lon": -119.762855, "height": 0, "rotation": 89 },
+      "position": { "lat": 39.4993464, "lon": -119.7628725, "height": 0, "rotation": 89 },
       "replaces": ["way/887026091", "way/887026092"]
     },
     {
       "id": "grand-sierra",
       "modelFile": "grand-sierra.glb",
-      "position": { "lat": 39.522728, "lon": -119.7795, "height": 0, "rotation": 82.5 },
+      "position": { "lat": 39.5227314, "lon": -119.7795175, "height": 0, "rotation": 82.5 },
       "replaces": ["way/587088240"]
     }
   ]
@@ -312,17 +312,17 @@ Both in one mod, as in `scenery/KOAK/manifest.json`, cut here to the tower and t
       "id": "tower",
       "role": "tower",
       "modelFile": "tower.glb",
-      "position": { "lat": 37.719474, "lon": -122.221899, "height": 0, "rotation": 39.9 },
+      "position": { "lat": 37.7194786, "lon": -122.2219177, "height": 0, "rotation": 39.9 },
       "replaces": ["way/614131973", "way/468786425"]
     },
     {
       "id": "cab",
       "role": "cab",
       "modelFile": "cab.glb",
-      "position": { "lat": 37.719474, "lon": -122.221899, "height": 66.74, "rotation": 19.2 }
+      "position": { "lat": 37.7194786, "lon": -122.2219177, "height": 66.74, "rotation": 19.2 }
     }
   ],
-  "cameraPosition": { "lat": 37.719474, "lon": -122.221899, "height": 69.0, "heightAboveGround": 68.5, "heading": 160.7 }
+  "cameraPosition": { "lat": 37.7194786, "lon": -122.2219177, "height": 69.0, "heightAboveGround": 68.5, "heading": 160.7 }
 }
 ```
 

@@ -42,7 +42,7 @@ from common.mesh import GROUND_ROWS, Solid, box, ground_shade, normalised, to_ob
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 27.8  # bearing of +X (dossier, L)
-LATITUDE, LONGITUDE = 37.626549, -122.376466  # the middle of the hangar (brief, L)
+LATITUDE, LONGITUDE = 37.6265541, -122.3764851  # the middle of the hangar (brief, L)
 SKIRT = -5.0  # brief
 SUNK, APART = 0.03, 0.03  # how far a block ends inside the hangar (brief); how much deeper each block's foot lies (chosen)
 
@@ -1264,7 +1264,7 @@ ENTRY = {
     "position": {"lat": LATITUDE, "lon": LONGITUDE, "height": 0, "rotation": AXIS},
     "replaces": ["way/23718381", "way/586738087"],
 }
-VERSION = "1.1.0"  # of the whole airport, once for this hangar, Terminal 1 and Terminal 2 (brief)
+VERSION = "1.1.1"  # of the whole airport, once for this hangar, Terminal 1 and Terminal 2 (brief)
 
 
 def main():
