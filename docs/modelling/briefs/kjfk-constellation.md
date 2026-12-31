@@ -3,7 +3,7 @@
 Issue TC3D-470 (Model KJFK scenery). The airliner parked on the apron behind the Flight Center, N8083H, a Lockheed L-1649A Starliner of 1958. What this model needs beyond the [look guide](../../scenery-art-direction.md) and the ["On the apron" section of the KJFK dossier](../dossiers/kjfk.md#on-the-apron). The Short Solent in the [KOAK North Field brief](koak-north-field.md#solent) and its functions in `scripts/scenery/koak/aviation_museum.py` are the pattern for the skins.
 
 - **Build:** `scripts/scenery/kjfk/constellation.py`, giving `scenery/KJFK/constellation.glb`. The run that builds the [hotel wings](kjfk-hotel-wings.md) builds this second.
-- **Origin:** the fuselage's axis over the middle of the wing, at apron level, **40.645635, -73.777079** (A, 0.7 m).
+- **Origin:** the fuselage's axis over the middle of the wing, at apron level, **40.645644, -73.777085** for the app (A, 0.7 m): 40.645635, -73.777079 in NAD83, moved by the [dossier's datum shift](../dossiers/kjfk.md#datum), as the Flight Center is.
 - **Axis:** Blender +X points to the **nose, bearing 344.8** (A, two photos, 1 degree). +Y is the port side, toward the Flight Center. Manifest `rotation` 344.8.
 - **s** runs back from the nose tip, so X = 15.2 - s. **y** is the distance from the axis; both sides alike. **h** is over the apron.
 - **Basis letters:** **P** published ([Wikipedia](https://en.wikipedia.org/wiki/Lockheed_L-1649_Starliner), after Francillon). **A** NAIP of 2022 and 2024, 0.5 m. **M** scaled in photos of May 2019 and December 2025, 0.3 m. **S** settled here from the photos' look: build it as given.
@@ -90,7 +90,7 @@ Six, opaque, single-sided.
   "id": "constellation",
   "modelFile": "constellation.glb",
   "scale": 1,
-  "position": { "lat": 40.645635, "lon": -73.777079, "height": 0, "rotation": 344.8 }
+  "position": { "lat": 40.645644, "lon": -73.777085, "height": 0, "rotation": 344.8 }
 }
 ```
 

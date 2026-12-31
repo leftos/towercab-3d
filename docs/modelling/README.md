@@ -24,6 +24,24 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 - A new airport gives both camera numbers. `cameraPosition.heightAboveGround` is the eye's height over the ground the app draws under the tower model (the eye in the model plus `position.height`), so it holds with terrain flattening on and off.
 - `cameraPosition.height` is over the field elevation, not over that ground, and places the camera until the app knows the ground. Compare the two at the tower before setting it: at KSFO they are 1.0 m apart.
 
+## Two datums
+
+- **A laser scan, a NAIP photo and an FAA record give positions in NAD83. The app's satellite picture is in WGS84,** today the same as ITRF2020. At our airports a point's WGS84 place lies 1.1 to 1.9 m from its NAD83 one: north-north-west in the east, west-north-west in California.
+- **Move the origin before it goes into the manifest,** and name the shift and both positions once in the dossier, as [KIAD](dossiers/kiad.md#datum) does. Only the place changes: sizes, bearings, heights above the ground and offsets within one source stay.
+- **The command** takes longitude, latitude, height and epoch, from NAD83(2011), EPSG 6319, to ITRF2020, EPSG 9989:
+
+  ```bash
+  uv run --with pyproj python -c "from pyproj import Transformer as T; x, y, *_ = T.from_crs(6319, 9989, always_xy=True).transform(-73.781303, 40.642508, 0, 2020); print(f'{y:.6f}, {x:.6f}')"
+  ```
+
+- **Epoch 2020,** since the plate drifts under WGS84 by about 2 cm a year and satellite pictures are some years old. A few years either way change the place by less than 0.1 m.
+- **In California and Nevada use NOAA's [HTDP](https://geodesy.noaa.gov/TOOLS/Htdp/Htdp.shtml) instead,** from NAD_83(2011) at 2010.0 to ITRF2020 at 2020.0. The ground there moves against the plate, by up to 0.5 m in those ten years, and the command leaves that out. Farther east the two agree within 0.02 m.
+- **EPSG 4326 as the target gives no shift at all,** and no warning: PROJ takes NAD83 and WGS84 as equal there. The public lidar sets in Web Mercator behave as if made that way: models placed from them lie off OSM by the datum's step. Treat their positions as NAD83.
+- **OSM is WGS84 only where it was traced from a satellite picture.** Outlines taken over from a city's or county's data can lie in NAD83 or between the two, as at [KJFK](dossiers/kjfk.md#datum). Compare a few with the scan first.
+- **One OSM outline is good to about 1 m,** so never slide a model onto it. Several outlines that all lie off by the same step show the datum.
+- **Where a model joins scan and OSM figures,** bring the OSM ones onto the scan by the measured difference, then move the whole.
+- **All models of an airport move together,** the cab and `cameraPosition` with the tower, or their joints open.
+
 ## Traps
 
 - **The controller stands inside the tower model.** Its meshes are closed shells with outward normals and single-sided materials, so from inside they are not drawn and the view stays clear. One double-sided material, or one flipped face, hangs in front of the controller's eyes. Render from the cab eye on every build.

@@ -3,7 +3,7 @@
 Issue TC3D-470 (Model KJFK scenery). What this model needs beyond the [look guide](../../scenery-art-direction.md) and the ["Control tower" chapter of the KJFK dossier](../dossiers/kjfk.md#control-tower). Read [the modelling guide](../README.md) before the first script. Where a number here differs from the dossier, this brief wins.
 
 - **Build:** `scripts/scenery/kjfk/tower.py`, giving `scenery/KJFK/tower.glb`, `role: tower`. The base building, its plant block and the whole bridge to Terminal 4 are part of it.
-- **Origin:** the shaft's axis at ground level, **40.642508, -73.781303**, 0.15 m from the dossier's point: the scan's middle. Heights **h** are metres above that ground, 3.71 m NAVD88.
+- **Origin:** the shaft's axis at ground level, **40.642518, -73.781309** for the app: the scan's middle, 40.642508, -73.781303 in NAD83, moved by the [dossier's datum shift](../dossiers/kjfk.md#datum). Heights **h** are metres above that ground, 3.71 m NAVD88.
 - **Axis:** Blender +X is **u**, bearing 150.7, toward the bulging front. +Y is **v**, bearing 60.7. The dossier's b is minus v. Manifest `rotation` is 150.7, and so is the axis for `views.at` and `views.turn_of`.
 - **Basis letters:** **L** laser scan of 2017, checked on 2013-14, 0.1 m. **M** solved photo, 0.2 m. **P** published, **O** OSM, **S** settled here because no source shows it: build it as given, judged on the stills.
 - **The model is a mirror image about v 0** except where a line says otherwise.
@@ -146,7 +146,7 @@ The same build with one storey (L for the plan, M for the levels).
 - **Rails:** at 14.9 m on the upper parapet, 10.65 m on the terrace. Vehicles, tanks and bollards are left out.
 - **Bridge walls:** pale fascia 13.3 to 12.85; dark strip to 11.6; clear glass to 9.1; dark strip to 8.2; pale beam to 7.45 (M, 0.3 m). Bars every 1.5 m on the picture. Roof rails at 14.4 m.
 - **Bridge columns:** 0.9 m round at u -24, -36, -48 and -60, v 0, each under a crosshead 0.8 by 4.6 m and 0.7 m high (S for the places).
-- **The bridge ends inside Terminal 4's outline.** Its last face is closed.
+- **The bridge ends inside Terminal 4's outline,** 1.2 m past the wall OSM draws. Its last face is closed.
 - Every outside wall and column runs down to h -3.0.
 
 ## View from inside the cab
@@ -172,12 +172,12 @@ The eye is on the axis at **89.9 m**. The model is closed, single-sided shells w
   "role": "tower",
   "modelFile": "tower.glb",
   "scale": 1,
-  "position": { "lat": 40.642508, "lon": -73.781303, "height": 0, "rotation": 150.7 },
+  "position": { "lat": 40.642518, "lon": -73.781309, "height": 0, "rotation": 150.7 },
   "replaces": ["way/284907735"]
 }
 ```
 
-- `cameraPosition`, written by this script alone: `{ "lat": 40.642508, "lon": -73.781303, "height": 89.6, "heightAboveGround": 89.9, "heading": 75 }`. The heading looks through a pane, between two posts, at the runways to the east (S).
+- `cameraPosition`, written by this script alone: `{ "lat": 40.642518, "lon": -73.781309, "height": 89.6, "heightAboveGround": 89.9, "heading": 75 }`. The heading looks through a pane, between two posts, at the runways to the east (S).
 - **`height` serves only until the app knows the ground:** 3.71 + 89.9 - 3.96. Measure the model's ground in the app (its `modelMatrix`) with flattening on and off. If the default differs from 3.71 m by more than 0.3 m, set `height` to that ground + 89.9 - 3.96. The eye must stay between 89.1 and 91.1 m either way.
 - Use `install` in `scripts/scenery/common/manifest.py`. No `removes`, no `flashingLight`: nothing shows the lamps flashing.
 - **The id covers base, plant block and bridge as one block 84.9 m high.** It has no building tag, so the app may not draw it at all. Take the straight-down still with the model off to see. Hide it in both cases.

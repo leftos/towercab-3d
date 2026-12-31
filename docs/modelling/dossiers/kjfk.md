@@ -12,6 +12,7 @@ John F. Kennedy International as it stands: the control tower on the ramp side o
 - **NAIP**, 0.6 m pixels: [2 July 2024](https://naipeuwest.blob.core.windows.net/naip/v002/ny/2024/ny_060cm_2024/40073/m_4007318_se_18_060_20240702.tif), the newest found, and [15 September 2022](https://naipeuwest.blob.core.windows.net/naip/v002/ny/2022/ny_060cm_2022/40073/m_4007318_se_18_060_20220915.tif), dates from the file names. A plan position is good to about 1 m at ground level.
 - **Tall things lean in NAIP.** The tower's top stands about 19 m north of its foot in the 2024 photo and about 33 m east of it in the 2022 photo. The hotel roofs lean about 5 m north in 2024. Never place a tower or a roof from one photo.
 - **OSM** ids, tags and geometry were read from Overpass on 31 December 2026 (UTC).
+- **A place from the scans, NAIP or the FAA is about 1.2 m south-south-east of where the app needs it.** See [Datum](#datum).
 - Bearings are true. UTM zone 18 grid bearings here are 0.79 degrees smaller. The Flight Center's axis was first given as 84.0, a grid bearing; the scan's mirror symmetry gives **84.8 true** (L). The a and b figures of that chapter still stand in the first frame.
 
 ## Control tower
@@ -123,8 +124,9 @@ Corners in the local frame, from the OSM outline (O); the NAIP photo of 2024 agr
 
 | Point | Value | Basis |
 |---|---|---|
-| Radome centre: use this as the origin | 40.642509, -73.781302 | R |
-| FAA obstacle file | 40.642506, -73.781300 | P, 0.4 m away |
+| **Shaft's axis and radome centre, for the app: use this as the origin** | **40.642518, -73.781309** | L, with the datum shift |
+| The same in NAD83 | 40.642508, -73.781303 | L; R 40.642509, -73.781302 |
+| FAA obstacle file, NAD83 | 40.642506, -73.781300 | P, 0.4 m away |
 | Main axis | 150.7 degrees, the bulge's side | O, A |
 | Ground at the tower | 3.71 m NAVD88 | R |
 | Field elevation | 13 ft (4.0 m) | P, FAA data of 1 October 2026 as quoted by [TowerScope](https://towerscope.net/learn/map_layers/faa_facilities/pages/fac_JFK.html); not read at the FAA itself |
@@ -333,12 +335,15 @@ The north one is the Saarinen Wing, the south one the Hughes Wing.
 
 | Point | Value | Basis |
 |---|---|---|
-| Plate where the shells meet: use this as the origin | 40.645821, -73.777584 | A and D, good to about 1.5 m along the axis, 0.5 m across it |
-| Front spout | 40.645782, -73.778067 | O |
+| **Plate where the shells meet, for the app: use this as the origin** | **40.645819, -73.777588** | L across the axis, A and D along it, 1.5 m; with the datum shift |
+| The same in NAD83 | 40.645810, -73.777582 | the same |
+| First origin, from which this chapter's a and b count, NAD83 | 40.645821, -73.777584 | A and D |
+| Front spout, as OSM has it | 40.645782, -73.778067 | O |
+| Constellation, middle of the wing, for the app | 40.645644, -73.777085 | A, 0.7 m; with the datum shift |
 | Main axis | 84.0 degrees | O, A, good to about 0.5 |
 | Ground | 10 ft (3.0 m) | P, city building footprints; datum not stated |
 
-- The origin was set 41.1 m behind the spout, the distance scaled on sheet 16. It falls within 1 m of where the skylights meet in the 2024 NAIP. The 2022 photo shows that point about 4 m further east, by lean.
+- The first origin was set 41.1 m behind the spout, the distance scaled on sheet 16. It falls within 1 m of where the skylights meet in the 2024 NAIP. The 2022 photo shows that point about 4 m further east, by lean.
 
 ### OpenStreetMap
 
@@ -406,6 +411,14 @@ The north one is the Saarinen Wing, the south one the Hughes Wing.
 - **No public lidar shows the finished hotel wings.** The state's Long Island survey of 2024 stops short of both buildings (tile index asked at both points, 31 December 2026).
 - **NAIP:** 2024 is the newest found. The years 2011, 2013, 2015, 2017, 2019, 2021 and 2022 are in the [same catalogue](https://planetarycomputer.microsoft.com/dataset/naip). The 2022 and 2024 photos show the finished wings; the others were not opened.
 - **Cut for the briefs** from the four tiles above: the tower's heights and plan, the ground at both buildings, the skin and rims of the shells, both tubes and the side wings' roofs.
+
+### Datum
+
+- The scans, NAIP and the FAA's points are in NAD83. The app's satellite picture is in the world datum of today, WGS84. [The modelling guide](../README.md#two-datums) says how the shift is worked out.
+- **At Kennedy the second lies 1.06 m north and 0.50 m west of the first** (EPSG 6319 to 9989, epoch 2020; NOAA's HTDP gives 1.04 and 0.48 m). Positions marked **for the app** have the shift in them.
+- **OSM lies between the two here.** Against the 2017 scan its outlines stand 0.65 m north and 0.2 m west at the head house, 0.85 and 0.2 m at the flight tubes, and 0.5 to 0.6 m north at the tower's base. They follow the city's own building footprints within 0.1 to 0.8 m, not a satellite picture.
+- **So an OSM figure that joins scan figures is first moved 0.7 m south and 0.2 m east,** in the briefs' frame u + 0.1 and v - 0.7. Then the whole frame moves by the datum shift. The hotel wings, which no scan shows, are moved the same way, since they come from the same map.
+- NAIP lies on the scan: the tubes and the shells' rims coincide within about 0.5 m once the lean is taken off. So the Constellation, placed from NAIP, keeps its place beside the shells.
 
 ## Where the sources disagree
 

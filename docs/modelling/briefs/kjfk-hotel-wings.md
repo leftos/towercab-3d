@@ -3,8 +3,9 @@
 Issue TC3D-470 (Model KJFK scenery). The two curved hotel blocks behind the Flight Center. What this model needs beyond the [look guide](../../scenery-art-direction.md) and the ["Hotel wings" section of the KJFK dossier](../dossiers/kjfk.md#hotel-wings). Where a number here differs from the dossier, this brief wins.
 
 - **Build:** `scripts/scenery/kjfk/hotel_wings.py`, giving one `scenery/KJFK/hotel-wings.glb` with both wings. The same modeller run builds the [Constellation](kjfk-constellation.md) after it: two plain jobs, two scripts, two GLBs.
-- **Origin and axis:** the Flight Center's: **40.645810, -73.777582**, +X is **u**, bearing **84.8**, +Y is **v**, north. Manifest `rotation` 84.8. Heights **h** over its forecourt, 3.8 m NAVD88.
+- **Origin and axis:** the Flight Center's: **40.645819, -73.777588** for the app, +X is **u**, bearing **84.8**, +Y is **v**, north. Manifest `rotation` 84.8. Heights **h** over its forecourt, 3.8 m NAVD88.
 - **Basis letters:** **O** OSM. **A** NAIP of 2022 and 2024 with the lean taken off, 0.7 m. **P** published. **M** read off a photo, 0.4 m. **S** settled here: build it as given, judged on the stills.
+- **The O and A places below are moved onto the scan's frame,** 0.7 m south and 0.2 m east of where OSM has them, as the head house and the tubes show it ([datum](../dossiers/kjfk.md#datum)). So the links meet the tubes. Do not read them from OSM again without that.
 - **No scan shows these wings finished,** so no figure here is better than 0.5 m.
 - **Owner's ruling:** the height, **23.8 m**, comes from New York City's open building data, with credit to the city. Both wings get it.
 - **Exterior only.** No lettering: the letters on the bar's roof and the red stair signs are left out.
@@ -20,13 +21,13 @@ Issue TC3D-470 (Model KJFK scenery). The two curved hotel blocks behind the Flig
 
 | | Saarinen Wing, north | Hughes Wing, south | Basis |
 |---|---|---|---|
-| Inner front, arc: centre u, v; radius | -46.3, 1.25; 86.0 | -39.6, -2.5; 84.4 | O, 0.3 m |
-| Outer front, arc | -46.5, 0.7; 102.8 | -39.4, -3.0; 100.4 | O, 0.4 m |
-| West corners, inner; outer | -44.65, 87.0; -44.1, 103.6 | -30.0, -86.4; -27.7, -102.5 | O |
-| East corners, inner; outer | 27.4, 46.1; 41.5, 54.1 | 29.6, -50.8; 41.9, -62.1 | O |
+| Inner front, arc: centre u, v; radius | -46.2, 0.55; 86.0 | -39.5, -3.2; 84.4 | O, 0.3 m |
+| Outer front, arc | -46.4, 0.0; 102.8 | -39.3, -3.7; 100.4 | O, 0.4 m |
+| West corners, inner; outer | -44.55, 86.3; -44.0, 102.9 | -29.9, -87.1; -27.6, -103.2 | O |
+| East corners, inner; outer | 27.5, 45.4; 41.6, 53.4 | 29.7, -51.5; 42.0, -62.8 | O |
 | Depth | 16.6 | 16.2 | O, A |
 | Panes along the inner; outer front | 65; 78 | 54; 63 | from P, 1.32 m each |
-| Link to the tube, plan | 35.3, 50.6; 37.2, 47.5; 40.4, 49.4; 38.5, 52.4 | 39.3, -59.7; 41.2, -57.6; 38.5, -55.2; 36.7, -57.3 | O |
+| Link to the tube, plan | 35.4, 49.9; 37.3, 46.8; 40.5, 48.7; 38.6, 51.7 | 39.4, -60.4; 41.3, -58.3; 38.6, -55.9; 36.8, -58.0 | O |
 | Link, height | 5.0, plain dark panel, level top | the same | S |
 
 - **Fronts** are smooth arcs in steps of two panes, shaded flat pane by pane.
@@ -67,7 +68,7 @@ Places by **s**, the share of the way along the block from its west end, and **d
 | In it: four grey boxes, two dishes left out | 0.05 to 0.24 | 3 to 13 | 1.5 |
 | **Bar,** red roof 0.4 m thick and 0.5 m past its walls | 0.28 to 0.52 | 1.5 to 11 | 3.6 |
 | Its outer side: glass from 0.9 to 2.9 m under a white eave | | 11 | |
-| **Pool,** 19.2 by 3.6 m (P length), water flush, rim 0.15 m | Middle line u, v 11.2, -85.7 to 27.0, -75.7 | | 0.9 |
+| **Pool,** 19.2 by 3.6 m (P length), water flush, rim 0.15 m | Middle line u, v 11.3, -86.4 to 27.1, -76.4 | | 0.9 |
 | Pool deck round it, white | 0.52 to 0.77 | 1 to 15 | 0.75 |
 | White block at the east end | 0.79 to 0.98 | 1.5 to 14.5 | 3.1 |
 | Higher part of it | 0.90 to 0.97 | 8 to 14 | 4.6 (M) |
@@ -82,7 +83,7 @@ Places by **s**, the share of the way along the block from its west end, and **d
   "id": "hotel-wings",
   "modelFile": "hotel-wings.glb",
   "scale": 1,
-  "position": { "lat": 40.64581, "lon": -73.777582, "height": 0, "rotation": 84.8 },
+  "position": { "lat": 40.645819, "lon": -73.777588, "height": 0, "rotation": 84.8 },
   "replaces": ["way/736809349", "way/736827874"]
 }
 ```

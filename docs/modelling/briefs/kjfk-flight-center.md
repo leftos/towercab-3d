@@ -3,9 +3,10 @@
 Issue TC3D-470 (Model KJFK scenery). What this model needs beyond the [look guide](../../scenery-art-direction.md) and the ["TWA Flight Center and hotel" chapter of the KJFK dossier](../dossiers/kjfk.md#twa-flight-center-and-hotel). Read [the modelling guide](../README.md) before the first script. Where a number here differs from the dossier, this brief wins.
 
 - **Build:** `scripts/scenery/kjfk/flight_center.py`, giving `scenery/KJFK/flight-center.glb`: the four shells, their piers and glass, both side wings, the flat annexe and both tubes. The hotel wings and the airliner have briefs of their own.
-- **Origin:** the plate where the shells meet, at the forecourt's ground, **40.645810, -73.777582**: the scan's own mirror line, 1.2 m south of the dossier's point. Heights **h** are over that ground, 3.8 m NAVD88.
+- **Origin:** the plate where the shells meet, at the forecourt's ground, **40.645819, -73.777588** for the app: the scan's own mirror line, 40.645810, -73.777582 in NAD83, moved by the [dossier's datum shift](../dossiers/kjfk.md#datum). Heights **h** are over that ground, 3.8 m NAVD88.
 - **Axis:** Blender +X is **u**, bearing **84.8**, from the forecourt to the apron. +Y is **v**, bearing 354.8, north. Manifest `rotation` is 84.8, and so is the axis for `views.at`.
 - **Basis letters:** **L** laser scan of 2017, checked on 2013-14, 0.1 m. **D** the measured drawings HABS NY-6371, 0.15 m, sheet named. **O** OSM. **M** from a photo. **S** settled here: build it as given, judged on the stills.
+- **Every u and v here lies in the scan's frame.** The O figures of the rear edges have been moved 0.7 m south and 0.2 m east onto it; the canopy edge fits the scan as given. Do not read them from OSM again without that.
 - **The head house is a mirror image about v 0.** Every v below stands for both sides. The tubes, the wings' rear edges and the annexe are not mirrored.
 - **Do not trace the drawings or the photos into a texture.** The drawings' figures are used, never their picture.
 - **Owner's rulings:** the red TWA sign is built in plain letters and lit at night. No other lettering or logo, no photograph.
@@ -133,8 +134,8 @@ Smooth plaster, no hard edge but at the ground. Each is two arms that meet, with
 ## Side wings and annexe
 
 - **Roof:** level at **4.78 m** (L), white, matt, from the canopy line back to the rear edge.
-- **Rear edge, north wing** (O): -56.3, 74.5; -57.0, 76.2; -54.6, 77.2; -50.4, 77.7; -46.0, 77.4; -41.3, 76.4; -36.9, 75.1; -31.7, 72.6; -26.8, 70.0; -22.5, 66.9; -18.0, 63.1; -13.8, 58.8; -9.1, 53.6; -4.7, 48.2; -1.7, 44.0; 2.7, 40.3; 8.2, 36.2; 12.5, 32.6.
-- **Rear edge, south wing with the annexe** (O, v as signed): 12.7, -31.2; 8.8, -33.9; 2.7, -39.0; 16.3, -51.3; 12.4, -55.5; 6.7, -60.5; 1.3, -64.7; -4.3, -67.8; -8.4, -69.9; -13.6, -66.9; -16.2, -71.5; -19.8, -69.8; -24.4, -76.8; -29.5, -74.3; -30.6, -76.4; -37.1, -72.8; -38.7, -74.2; -42.1, -75.4; -46.0, -76.1; -49.2, -76.6; -52.9, -76.4; -57.0, -75.2.
+- **Rear edge, north wing** (O): -56.2, 73.8; -56.9, 75.5; -54.5, 76.5; -50.3, 77.0; -45.9, 76.7; -41.2, 75.7; -36.8, 74.4; -31.6, 71.9; -26.7, 69.3; -22.4, 66.2; -17.9, 62.4; -13.7, 58.1; -9.0, 52.9; -4.6, 47.5; -1.6, 43.3; 2.8, 39.6; 8.3, 35.5; 12.6, 31.9.
+- **Rear edge, south wing with the annexe** (O, v as signed): 12.8, -31.9; 8.9, -34.6; 2.8, -39.7; 16.4, -52.0; 12.5, -56.2; 6.8, -61.2; 1.4, -65.4; -4.2, -68.5; -8.3, -70.6; -13.5, -67.6; -16.1, -72.2; -19.7, -70.5; -24.3, -77.5; -29.4, -75.0; -30.5, -77.1; -37.0, -73.5; -38.6, -74.9; -42.0, -76.1; -45.9, -76.8; -49.1, -77.3; -52.8, -77.1; -56.9, -75.9.
 - **The annexe has the roof's height** (M, November 2025: one level surface). Its walls and all rear walls are plain plaster, no windows (S).
 - **Canopy edge** (O), both sides: -57.0, 75.2; -55.4, 72.2; -51.4, 67.1; -47.2, 60.6; -43.5, 53.6; -40.0, 46.2; -37.5, 39.9; -35.3, 32.8; -33.5, 26.2; -32.7, 23.4; -30.9, 20.7. From there it runs in behind the front pier.
 
@@ -157,7 +158,7 @@ Smooth plaster, no hard edge but at the ground. Each is two arms that meet, with
 | | North | South | Basis |
 |---|---|---|---|
 | Start, u, v | 14.35, 30.4 | 14.2, -30.75 | L |
-| End, u, v | 62.2, 59.9 | 66.4, -79.4 | L, O |
+| End, u, v, about 1 m inside the lift towers OSM draws | 63.1, 60.4 | 67.1, -80.1 | L, O |
 | Direction from +u | 31.7 | -43.0 | L |
 | Top, h, at 0, 8, 16, 24, 32, 40, 48, 56 m along | 5.28, 5.78, 6.37, 6.87, 7.36, 7.70, 7.82, 7.81 | 4.93, 5.50, 6.02, 6.45, 6.72, 6.92, 7.01, 7.06; 6.90 at 68 | L |
 | Height; width outside | 3.66; 5.4 | 3.76; 5.4 | D sheets 19 and 24 |
@@ -166,7 +167,7 @@ Smooth plaster, no hard edge but at the ground. Each is two arms that meet, with
 
 - **Section:** a rounded oval on its side, nearly flat above and below: a superellipse of exponent 2.8, 32 points, smooth.
 - **Before the collar** the tube is 4.4 m wide and 3.4 m high, its top 0.13 m lower. At the collar the wide part ends in a rounded lip 0.35 m thick with a dark gap line behind it.
-- The start runs 3 m on inward, through the rear pier's hole, and ends inside the head house. The far end is a closed face at the lift tower's wall.
+- The start runs 3 m on inward, through the rear pier's hole, and ends inside the head house. The far end is a closed face inside the drawn lift tower, so no gap opens where OSM and the scan part.
 - **Columns:** round in plan, 1.9 m across at the foot, 1.6 m at 60 percent of the height, flaring to 4.4 m along the tube and 3.0 m across it at the top. Off-white plaster.
 - No window, no seam but the collar.
 
@@ -183,7 +184,7 @@ Smooth plaster, no hard edge but at the ground. Each is two arms that meet, with
   "id": "flight-center",
   "modelFile": "flight-center.glb",
   "scale": 1,
-  "position": { "lat": 40.64581, "lon": -73.777582, "height": 0, "rotation": 84.8 },
+  "position": { "lat": 40.645819, "lon": -73.777588, "height": 0, "rotation": 84.8 },
   "replaces": ["way/284907419", "way/1556624966", "way/1556624967"]
 }
 ```
@@ -279,7 +280,7 @@ On the GLB read back from disk, beside `measure.standard` (150,000 triangles) an
 |---|---|
 | Triangles; GLB; images; largest side; materials | 150,000; 5 MB; 4; 1024 px; 9 |
 | Double-sided, not opaque, open edges, inward shapes, missing tangents | 0 |
-| Extent u; v; h | -57.0 to 66.4 (0.3 m); -79.4 (2 m, the tube's corner) to 77.7; -5.0 to 16.4 |
+| Extent u; v; h | -57.0 to 67.1 (0.3 m); -80.1 (2 m, the tube's corner) to 77.0; -5.0 to 16.4 |
 | Rays down at every filled cell of the three tables | Within 0.10 m; the half of them within 0.05 |
 | Highest point of the shells | 16.37 within 0.08, near u -12, v +-31 |
 | Every rim point | Within 0.15 m in plan and height |
