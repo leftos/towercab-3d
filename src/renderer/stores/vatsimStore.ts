@@ -144,6 +144,10 @@ export const useVatsimStore = create<VatsimStore>((set, get) => ({
       }
 
       const data: VatsimData = await response.json()
+      if (!get().isPolling) {
+        set({ isLoading: false })
+        return
+      }
 
       // Parse VATSIM's update timestamp for stale detection
       const vatsimTimestamp = new Date(data.general.update_timestamp).getTime()

@@ -230,7 +230,7 @@ Best timing: one request every 2 s, sent about 0.2 s after the next snapshot is 
 | `globalSettingsStore.ts` | is it one of two names | be in the list; today it is refused without a word and the old source stays |
 | `TopBar.tsx` (connected, count, label) | realtraffic, else VATSIM | have its own; today it would read "VATSIM" |
 | `AirportSelector.tsx` | favourites: VATSIM's, else RealTraffic's; "popular" only for VATSIM | share the real-world favourites |
-| `useVatsimData.ts`, `useVnasEvents.ts`, `AircraftPanel.tsx`, `GlobalSearchPanel.tsx`, `VnasConnectionPanel.tsx`, `connections.ts` (YAAT) | is it VATSIM | need nothing: "no" is right |
+| `useVnasEvents.ts`, `AircraftPanel.tsx`, `GlobalSearchPanel.tsx`, `VnasConnectionPanel.tsx`, `connections.ts` (YAAT) | is it VATSIM | need nothing: "no" is right |
 | `RealTrafficLicensePanel.tsx`, `restartWait.ts`, `settingsImport.ts`, `connections.ts` (radius, parked) | is it RealTraffic | need nothing: these are about its licence and session |
 | `runwayStay.ts` | vNAS or RealTraffic | be named |
 

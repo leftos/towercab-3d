@@ -168,7 +168,7 @@ Zustand stores hold the state; the area doc says what is in each and who uses it
 
 ```
 VATSIM API: 15s actual updates, 1s poll interval
-RealTraffic API: ~2-3s updates via WebSocket
+RealTraffic API: ~2-3s updates via HTTP polling
 Weather API: 5 minute refresh interval
 Aircraft Interpolation: 60 Hz (every frame)
 Aircraft models: 60 Hz position updates

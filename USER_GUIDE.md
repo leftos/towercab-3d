@@ -452,6 +452,8 @@ Aircraft at vNAS-enabled airports show a green indicator in the aircraft panel w
 
 An aircraft that leaves vNAS coverage eases onto its next VATSIM report instead of jumping to it, unless the report is too far off to close; then it is drawn at the report at once.
 
+While you are in a vNAS session, on any server (Live, YAAT or Sweatbox), no RealTraffic aircraft, moving or parked, are requested or added, and those already on screen disappear after about 30 seconds. RealTraffic comes back when you leave the session, if it is your traffic source and you are signed in.
+
 #### YAAT training servers
 
 TowerCab can also join your CRC session on a [YAAT](https://github.com/leftos/yaat) training server. Pick the server in the vNAS **Environment** list before connecting:

@@ -9,6 +9,7 @@
  * Should be called once at app initialization (e.g., in App.tsx).
  */
 import { useEffect } from 'react'
+import { useRealTrafficStore } from '@/stores/realTrafficStore'
 import { useAirportStore } from '../stores/airportStore'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
 import { useUIFeedbackStore } from '../stores/uiFeedbackStore'
@@ -75,9 +76,10 @@ function isVatsimSource(): boolean {
 
 /**
  * Start the VATSIM feed, unless the page is in a session that is outside Live, whose traffic it
- * would blend with, or whose environment has not been read yet: stopping the feed later does not
- * discard a fetch already under way. A start held back is made up for once a session turns out to
- * be Live (`applySessionFeed`) or vNAS disconnects. Every start of the feed goes through here.
+ * would blend with, or whose environment has not been read yet, so that nothing is fetched for a
+ * session outside Live (an answer that comes after a later stop is dropped). A start held back is
+ * made up for once a session turns out to be Live (`applySessionFeed`) or vNAS disconnects. Every
+ * start of the feed goes through here.
  */
 export function startVatsimFeed(): void {
   const store = useVnasStore.getState()
@@ -129,6 +131,29 @@ function resumeFeedAfterDisconnect(): void {
     startVatsimFeed()
   }
 }
+
+/** Stop RealTraffic on joining a session, and start it again on leaving when it is the source and signed in */
+function applySessionToRealTraffic(inSession: boolean): void {
+  const { isPolling, status, startPolling, stopPolling } = useRealTrafficStore.getState()
+  if (inSession) {
+    if (isPolling) {
+      console.log('[vNAS] In a session — stopping RealTraffic polling')
+      stopPolling()
+    }
+    return
+  }
+  if (useGlobalSettingsStore.getState().realtraffic.dataSource === 'realtraffic' && status === 'connected') {
+    console.log('[vNAS] Left the session — resuming RealTraffic polling')
+    startPolling()
+  }
+}
+
+useVnasStore.subscribe((store, previous) => {
+  const inSession = isInSession(store.status)
+  if (inSession !== isInSession(previous.status)) {
+    applySessionToRealTraffic(inSession)
+  }
+})
 
 /** Fetch the joined session's ARTCC and log it; the store logs the airports wherever it asks for them */
 async function logSessionInfo(): Promise<void> {
