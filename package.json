@@ -48,7 +48,7 @@
     "@types/geojson": "^7946.0.16",
     "@types/node": "^25.5.0",
     "@types/rbush": "^4.0.0",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
     "@vitest/ui": "^5.0.5",
