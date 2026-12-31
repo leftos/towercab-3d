@@ -17,6 +17,22 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | The light and shadow inside a scenery tower cab | `utils/sceneryLight.ts` (`applyCabLight`, `SceneryShaders.cabShaderFor`) → `utils/cabShadow.ts` → `hooks/useSceneryModels.ts` (`shadowMode`, `lightModel`, `applyCabs`) → `utils/cabView.ts` → `constants/lighting.ts` → `hooks/useCesiumLighting.ts` → `utils/shadowDarkness.ts` (`cabShadowDarkness`) → `components/CesiumViewer/CesiumViewer.tsx` → `utils/naturalLight.ts` (`cabShare`) → `utils/shadowDarkness.test.ts` → `utils/sceneryLight.test.ts` → `tests/cabShadow.test.ts` → `tests/useSceneryModels.test.ts` | "Environment-Map Lighting" below; "Step 4c" in [scenery-and-cab.md](scenery-and-cab.md) |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" in [buildings.md](buildings.md) |
 
+## The Light Outside
+
+One value drives the brightness of every layer: the light outside on flat ground, `lightOutside` (`utils/naturalLight.ts`), worked out from the sun's height and the drawn cloud cover. `lightLevel` is its fourth root over that of a fully lit day (`FULL_DAY_LUX`), capped at 1, since the eye adapts.
+
+The clear-sky light is the fit of Table 9.34.1 of the *Explanatory Supplement to the Astronomical Almanac* (1992) (`LIGHT_ROWS`), plus the light of the night sky, and no longer changes below -18 degrees.
+
+Under a full overcast it is 0.3 of the clear sky's light with the sun at 10 degrees or lower and 0.2 from 30 degrees up, blended between (`OVERCAST_SHARE`, the app's own design). A partial cover takes its part by the cover to the power `CLOUD_POWER` (Kasten and Czeplak, 1980).
+
+Ground, terrain, buildings, scenery and aircraft take the same share, `groundShare`: the night floor plus `lightLevel` times the rest. No layer of these has a curve of its own. The cab's share follows the ground's (`cabShare`), and haze, clouds, fog and rain reckon what a cover takes from the same light ([weather.md](weather.md)).
+
+The sky's colours go by the sun's height in `SKY_ROWS` ("The Sky").
+
+Lamps and windows do not dim with the light outside. Those of buildings, scenery and aircraft come on by the sun's height alone (`facadeNightAt`, and `facadeNight` in the facade shader), and the darkening scene makes them stand out.
+
+The night floor is the Night brightness setting. At its default the ground keeps about 17% of its daylight at night. That is far lighter than an unlit airfield really is, because the app draws no runway or apron lights: much darker, asphalt goes black and a dark aircraft on a runway is lost.
+
 ## The Sky
 
 The app draws its own sky in place of CesiumJS's. `useNaturalSky` puts a `NaturalSky` (`utils/naturalSky.ts`) in `scene.skyAtmosphere`, whose `update` returns its own draw command, with the shaders in `utils/naturalSky.glsl.ts`. The sun's disc is part of it. It is drawn after the stars and before the moon, the ground and the weather.
