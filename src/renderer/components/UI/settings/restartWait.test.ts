@@ -109,7 +109,6 @@ beforeEach(() => {
     status: 'disconnected',
     isPro: false,
     error: null,
-    referencePosition: null,
     isPolling: false,
     pollingTimeout: null,
     isLoading: false,

@@ -5,14 +5,23 @@ vi.hoisted(() => {
   globalThis.window = { __TAURI_INTERNALS__: { invoke: vi.fn(), transformCallback: () => 0 } } as unknown as Window & typeof globalThis
 })
 
+type AirportListener = (state: { currentAirport: unknown }, previous: { currentAirport: unknown }) => void
+
 /** The airport in view; the real store closes an import cycle with vnasStore */
-const airportState = vi.hoisted(() => ({
-  currentAirport: null as { icao: string; lat: number; lon: number } | null,
-  deselectAirport: (): void => {},
+const { airportState, airportListeners } = vi.hoisted(() => ({
+  airportState: {
+    currentAirport: null as { icao: string; lat: number; lon: number } | null,
+    deselectAirport: (): void => {},
+  },
+  airportListeners: new Set<AirportListener>(),
 }))
 vi.mock('@/stores/airportStore', () => ({
   useAirportStore: Object.assign((selector: (state: typeof airportState) => unknown) => selector(airportState), {
     getState: () => airportState,
+    subscribe: (listener: AirportListener) => {
+      airportListeners.add(listener)
+      return () => airportListeners.delete(listener)
+    },
   }),
 }))
 
@@ -28,6 +37,7 @@ import { restartNow } from '@/components/UI/settings/restartWait'
 import { connectRealTraffic, switchTrafficSource } from '@/components/UI/settings/trafficSource'
 import '@/hooks/useVnasEvents'
 import { type AuthResult, realTrafficService, type TrafficResult } from '@/services/RealTrafficService'
+import { resetRealTrafficPoller } from '@/services/realTrafficPoller'
 import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import { useRealTrafficStore } from '@/stores/realTrafficStore'
@@ -76,7 +86,13 @@ function useSource(dataSource: 'vatsim' | 'realtraffic', maxParkedAircraft = 0):
 }
 
 function signedIn(): void {
-  useRealTrafficStore.setState({ status: 'connected', referencePosition: { latitude: 40, longitude: -74 } })
+  useRealTrafficStore.setState({ status: 'connected' })
+}
+
+function changeAirport(icao: string, lat: number, lon: number): void {
+  const previous = { ...airportState }
+  airportState.currentAirport = { icao, lat, lon }
+  for (const listener of airportListeners) listener(airportState, previous)
 }
 
 function fetchSpy() {
@@ -114,13 +130,11 @@ beforeEach(() => {
     status: 'disconnected',
     isPro: true,
     error: null,
-    trafficRateLimit: INTERVAL,
-    timeOffset: 0,
-    referencePosition: null,
     isPolling: false,
     pollingTimeout: null,
     isLoading: false,
   })
+  resetRealTrafficPoller()
   leave()
 })
 
@@ -160,7 +174,7 @@ describe('RealTraffic in a vNAS session', () => {
     await expectNoRequests(fetch)
   })
 
-  it('drops the answer when the join comes while the parked fetch is in flight', async () => {
+  it('drops the parked answer when the join comes while its fetch is in flight', async () => {
     useSource('realtraffic', 5)
     const fetch = fetchSpy()
     const parked = deferred<TrafficResult>()
@@ -168,13 +182,14 @@ describe('RealTraffic in a vNAS session', () => {
     signedIn()
     realTraffic().startPolling()
     await settle()
+    await vi.advanceTimersByTimeAsync(INTERVAL)
     expect(fetchParked).toHaveBeenCalledOnce()
 
     join()
     parked.resolve(traffic('SWA3'))
     await settle()
 
-    expect(landed('DAL1')).toBe(false)
+    expect(landed('DAL1')).toBe(true)
     expect(landed('SWA3')).toBe(false)
     expect(realTraffic().isLoading).toBe(false)
     await expectNoRequests(fetch)
@@ -195,12 +210,11 @@ describe('RealTraffic in a vNAS session', () => {
     await expectOneLoop(fetch)
   })
 
-  it('requests nothing when the airport or the time offset changes in a session', async () => {
+  it('requests nothing when the airport changes in a session', async () => {
     const fetch = fetchSpy()
     signedIn()
     join()
-    realTraffic().setReferencePosition(33.9, -118.4)
-    realTraffic().setTimeOffset(10)
+    changeAirport('KLAX', 33.9, -118.4)
     await settle()
 
     expect(fetch).not.toHaveBeenCalled()

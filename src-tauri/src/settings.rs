@@ -647,10 +647,10 @@ pub const FIELD_CLASSES: &[(&str, FieldClass)] = &[
     ("server.enabled", FieldClass::HostOwned),
     ("server.allowNonLocalClients", FieldClass::HostOwned),
     ("server.minimizeToTray", FieldClass::HostOwned),
-    ("realtraffic.dataSource", FieldClass::Public),
+    ("realtraffic.dataSource", FieldClass::HostOwned),
     ("realtraffic.licenseKey", FieldClass::Secret),
-    ("realtraffic.radiusNm", FieldClass::Public),
-    ("realtraffic.maxParkedAircraft", FieldClass::Public),
+    ("realtraffic.radiusNm", FieldClass::HostOwned),
+    ("realtraffic.maxParkedAircraft", FieldClass::HostOwned),
     (
         "viewports.airportConfigs.*.mainCamera.viewMode",
         FieldClass::Public,
@@ -939,7 +939,7 @@ pub fn merge_remote_write(existing: &GlobalSettings, incoming: GlobalSettings) -
     merged.msfs_models.cache_limit_mb = existing.msfs_models.cache_limit_mb;
     merged.msfs_models.texture_scale = existing.msfs_models.texture_scale.clone();
     merged.server = existing.server.clone();
-    merged.realtraffic.license_key = existing.realtraffic.license_key.clone();
+    merged.realtraffic = existing.realtraffic.clone();
     merged.vnas_tokens = existing.vnas_tokens.clone();
     merged
 }

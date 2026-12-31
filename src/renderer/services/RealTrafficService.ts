@@ -10,14 +10,10 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri } from '@/utils/tauriApi'
-import {
-  FEET_TO_METERS,
-  NM_TO_DEGREES,
-  REALTRAFFIC_DEFAULT_POLL_INTERVAL,
-  REALTRAFFIC_MIN_POLL_INTERVAL,
-} from '../constants/realtraffic'
+import { trafficBox } from '@/utils/trafficBox'
+import { FEET_TO_METERS, REALTRAFFIC_DEFAULT_POLL_INTERVAL } from '../constants/realtraffic'
 import { useAirportStore } from '../stores/airportStore'
-import type { RTParkedRecord, RTParkedTrafficResponse, RTRawRecord, RTTrafficResponse } from '../types/realtraffic'
+import type { RTParkedRecord, RTRawRecord, RTTrafficResponse } from '../types/realtraffic'
 import type { AircraftState } from '../types/vatsim'
 import { geoidService } from './GeoidService'
 
@@ -52,6 +48,8 @@ function iataToIcao(iata: string): string | null {
  */
 interface TauriAuthResult {
   success: boolean
+  /** The status of a sign-in that failed; 500 and above is a fault of the server */
+  status?: number
   guid?: string
   isPro?: boolean
   trafficRateLimit?: number
@@ -69,6 +67,11 @@ export interface AuthResult {
   trafficRateLimit?: number
   weatherRateLimit?: number
   error?: string
+  /**
+   * Why it failed: the server, or the app itself, refused the sign-in, or the server could not be reached or had a
+   * fault of its own, which can pass by itself
+   */
+  failure?: 'refused' | 'unreachable'
 }
 
 /**
@@ -77,9 +80,30 @@ export interface AuthResult {
 export interface TrafficResult {
   success: boolean
   aircraft?: AircraftState[]
+  /** The wait the server asks for before the next request, in milliseconds, when it named one */
   trafficRateLimit?: number
   error?: string
 }
+
+/** One request for the aircraft around a place */
+interface AircraftRequest<T> {
+  command: 'realtraffic_traffic' | 'realtraffic_parked_traffic'
+  /** What was asked for, as an error text begins */
+  what: string
+  latitude: number
+  longitude: number
+  radiusNm: number
+  toAircraft: (hexid: string, record: T) => AircraftState
+}
+
+/** What the app reads of an answer about aircraft */
+type AircraftAnswer<T> = Pick<RTTrafficResponse, 'status' | 'message'> &
+  Partial<Pick<RTTrafficResponse, 'rrl' | 'wrrl'>> & { data?: Record<string, T> }
+
+const CALLED_OFF: AuthResult = { success: false, failure: 'refused', error: 'The sign-in was called off' }
+
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+const isWait = (value: unknown): value is number => typeof value === 'number' && !Number.isNaN(value)
 
 /**
  * RealTraffic API Service
@@ -89,56 +113,73 @@ export interface TrafficResult {
 class RealTrafficService {
   private sessionGuid: string | null = null
   private isPro: boolean = false
-  private trafficRateLimit: number = REALTRAFFIC_DEFAULT_POLL_INTERVAL
+  /** Counts the sign-ins and sign-outs, so that a sign-in that ends after a later one knows it */
+  private signInCount = 0
+  /** Ends when the last sign-in or release has: the license has one session, so they go one after another */
+  private queue: Promise<void> = Promise.resolve()
   private weatherRateLimit: number = REALTRAFFIC_DEFAULT_POLL_INTERVAL
 
   /**
    * Authenticate with RealTraffic API
    *
-   * Works only in the desktop app, through Tauri commands; elsewhere it fails without sending a request.
+   * Works only in the desktop app, through Tauri commands; elsewhere it fails without sending a request. A sign-in
+   * waits for the sign-ins and sign-outs before it. One that ends after a later sign-in or a sign-out was asked for
+   * releases its session again and fails.
    *
    * @param licenseKey - RealTraffic license key
    * @returns Authentication result with session GUID and license info
    */
   async authenticate(licenseKey: string): Promise<AuthResult> {
     if (!licenseKey) {
-      return { success: false, error: 'Enter your RealTraffic license key first' }
+      return { success: false, failure: 'refused', error: 'Enter your RealTraffic license key first' }
     }
 
     if (!isTauri()) {
-      return { success: false, error: DESKTOP_ONLY_ERROR }
+      return { success: false, failure: 'refused', error: DESKTOP_ONLY_ERROR }
     }
 
+    this.signInCount += 1
+    const count = this.signInCount
+    return this.afterOthers(() => this.signIn(licenseKey, count))
+  }
+
+  /** Runs a sign-in or a release once those before it have ended; neither may reject */
+  private afterOthers<T>(step: () => Promise<T>): Promise<T> {
+    const running = this.queue.then(step)
+    this.queue = running.then(() => {})
+    return running
+  }
+
+  /** Asks the server for a session, for the sign-in that `count` names; never rejects */
+  private async signIn(licenseKey: string, count: number): Promise<AuthResult> {
+    if (count !== this.signInCount) return CALLED_OFF
     try {
       const result = await invoke<TauriAuthResult>('realtraffic_auth', { licenseKey })
 
       if (!result.success) {
-        return { success: false, error: result.error || 'Could not sign in to RealTraffic. Check the license key.' }
+        const error = result.error || 'Could not sign in to RealTraffic. Check the license key.'
+        const isServerFault = result.status !== undefined && result.status >= 500
+        return { success: false, failure: isServerFault ? 'unreachable' : 'refused', error }
       }
 
-      // Store session info
-      this.sessionGuid = result.guid || null
-      this.isPro = result.isPro || false
-      this.trafficRateLimit = Math.max(
-        result.trafficRateLimit || REALTRAFFIC_DEFAULT_POLL_INTERVAL,
-        REALTRAFFIC_MIN_POLL_INTERVAL,
-      )
-      this.weatherRateLimit = result.weatherRateLimit || REALTRAFFIC_DEFAULT_POLL_INTERVAL
-
-      return {
-        success: true,
-        guid: result.guid,
-        isPro: result.isPro,
-        trafficRateLimit: this.trafficRateLimit,
-        weatherRateLimit: this.weatherRateLimit,
-      }
+      if (count === this.signInCount) return this.keepSession(result)
+      if (result.guid) await this.release(result.guid)
+      return CALLED_OFF
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
       return {
         success: false,
-        error: `Could not sign in to RealTraffic: ${message}. Check the license key and your connection.`,
+        failure: 'unreachable',
+        error: `Could not sign in to RealTraffic: ${messageOf(error)}. Check the license key and your connection.`,
       }
     }
+  }
+
+  /** Makes the session the server gave the current one */
+  private keepSession({ guid, isPro, trafficRateLimit, weatherRateLimit }: TauriAuthResult): AuthResult {
+    this.sessionGuid = guid || null
+    this.isPro = isPro || false
+    this.weatherRateLimit = weatherRateLimit || REALTRAFFIC_DEFAULT_POLL_INTERVAL
+    return { success: true, guid, isPro, trafficRateLimit, weatherRateLimit: this.weatherRateLimit }
   }
 
   /**
@@ -149,90 +190,61 @@ class RealTrafficService {
    * @param centerLat - Center latitude for bounding box
    * @param centerLon - Center longitude for bounding box
    * @param radiusNm - Radius in nautical miles
-   * @param timeOffset - Minutes into the past (Pro license only, 0 = real-time)
    * @returns Traffic data result with aircraft states
    */
-  async fetchTraffic(
-    centerLat: number,
-    centerLon: number,
-    radiusNm: number,
-    timeOffset: number = 0,
-  ): Promise<TrafficResult> {
-    if (!this.sessionGuid) {
+  async fetchTraffic(centerLat: number, centerLon: number, radiusNm: number): Promise<TrafficResult> {
+    return this.askForAircraft<RTRawRecord>({
+      command: 'realtraffic_traffic',
+      what: 'Traffic',
+      latitude: centerLat,
+      longitude: centerLon,
+      radiusNm,
+      toAircraft: (_hexid, record) => this.transformRecord(record),
+    })
+  }
+
+  /** Sends one request for aircraft; a session the server no longer knows is forgotten, so that the store signs in again */
+  private async askForAircraft<T>(request: AircraftRequest<T>): Promise<TrafficResult> {
+    const guid = this.sessionGuid
+    if (!guid) {
       return { success: false, error: 'Not authenticated' }
     }
 
-    // Calculate bounding box from center and radius
-    // Account for latitude affecting longitude degrees
-    const latOffset = radiusNm * NM_TO_DEGREES
-    const lonOffset = (radiusNm * NM_TO_DEGREES) / Math.cos((centerLat * Math.PI) / 180)
-
-    const latMin = centerLat - latOffset
-    const latMax = centerLat + latOffset
-    const lonMin = centerLon - lonOffset
-    const lonMax = centerLon + lonOffset
-
     try {
-      const params = {
-        guid: this.sessionGuid,
-        latMin,
-        latMax,
-        lonMin,
-        lonMax,
-        timeOffset: timeOffset > 0 && this.isPro ? timeOffset : undefined,
-      }
-
-      const responseText = await invoke<string>('realtraffic_traffic', { params })
-      const data: RTTrafficResponse = JSON.parse(responseText)
-
-      // Check for API error status (e.g., 406 rate limit violation, 401 session expired)
-      // The API returns { status: 406, message: "...", server: "..." } when rate limited
-      if (data.status && data.status !== 200) {
-        const errorMessage = data.message || `API error: ${data.status}`
-        console.warn('[RealTraffic] API error:', data.status, errorMessage)
-
-        // Handle 401 (GUID not found / session expired) - clear session so store can re-auth
-        if (data.status === 401) {
-          this.sessionGuid = null
-          return {
-            success: false,
-            error: 'Session expired, please re-authenticate',
-          }
-        }
-
-        return {
-          success: false,
-          error: errorMessage,
-          // Return current rate limit so caller doesn't reset to NaN
-          trafficRateLimit: this.trafficRateLimit,
-        }
-      }
-
-      // Update rate limits from response (only if valid numbers)
-      if (typeof data.rrl === 'number' && !Number.isNaN(data.rrl)) {
-        this.trafficRateLimit = Math.max(data.rrl, REALTRAFFIC_MIN_POLL_INTERVAL)
-      }
-      if (typeof data.wrrl === 'number' && !Number.isNaN(data.wrrl)) {
-        this.weatherRateLimit = data.wrrl
-      }
-
-      // Transform records to AircraftState
-      // data.data is Record<hexid, RTRawRecord> where each value is an array
-      const aircraft = Object.values(data.data || {}).map((record) => this.transformRecord(record))
-
-      return {
-        success: true,
-        aircraft,
-        trafficRateLimit: this.trafficRateLimit,
-      }
+      const params = { guid, ...trafficBox(request.latitude, request.longitude, request.radiusNm) }
+      const responseText = await invoke<string>(request.command, { params })
+      const answer: AircraftAnswer<T> = JSON.parse(responseText)
+      if (answer.status === 401) return this.sessionExpired(guid)
+      return this.readAnswer(request, answer)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (message.includes('401')) {
-        this.sessionGuid = null
-        return { success: false, error: 'Session expired, please re-authenticate' }
-      }
-      return { success: false, error: `Traffic fetch failed: ${message}` }
+      const message = messageOf(error)
+      if (message.includes('401')) return this.sessionExpired(guid)
+      return { success: false, error: `${request.what} fetch failed: ${message}` }
     }
+  }
+
+  /** The aircraft in an answer, or why it has none, with the wait the server asks for */
+  private readAnswer<T>(request: AircraftRequest<T>, answer: AircraftAnswer<T>): TrafficResult {
+    const { status, message, rrl, wrrl, data } = answer
+    const trafficRateLimit = isWait(rrl) ? rrl : undefined
+
+    // The API answers { status: 406, message: "...", server: "..." } when a request came too early
+    if (status && status !== 200) {
+      const error = message || `API error: ${status}`
+      console.warn(`[RealTraffic] ${request.what} API error:`, status, error)
+      return { success: false, error, trafficRateLimit }
+    }
+
+    if (isWait(wrrl)) this.weatherRateLimit = wrrl
+    const aircraft = Object.entries(data ?? {}).map(([hexid, record]) => request.toAircraft(hexid, record))
+    return { success: true, aircraft, trafficRateLimit }
+  }
+
+  /** Forgets the session the server no longer knows, unless a newer one has taken its place */
+  private sessionExpired(guid: string): TrafficResult {
+    console.warn('[RealTraffic] The server no longer knows the session')
+    this.clearOwnedSession(guid)
+    return { success: false, error: 'Session expired, please re-authenticate' }
   }
 
   /**
@@ -340,75 +352,14 @@ class RealTrafficService {
    * @returns Traffic data result with parked aircraft states
    */
   async fetchParkedTraffic(centerLat: number, centerLon: number, radiusNm: number): Promise<TrafficResult> {
-    if (!this.sessionGuid) {
-      return { success: false, error: 'Not authenticated' }
-    }
-
-    // Calculate bounding box from center and radius
-    const latOffset = radiusNm * NM_TO_DEGREES
-    const lonOffset = (radiusNm * NM_TO_DEGREES) / Math.cos((centerLat * Math.PI) / 180)
-
-    const latMin = centerLat - latOffset
-    const latMax = centerLat + latOffset
-    const lonMin = centerLon - lonOffset
-    const lonMax = centerLon + lonOffset
-
-    try {
-      const params = {
-        guid: this.sessionGuid,
-        latMin,
-        latMax,
-        lonMin,
-        lonMax,
-      }
-
-      const responseText = await invoke<string>('realtraffic_parked_traffic', { params })
-      const data: RTParkedTrafficResponse = JSON.parse(responseText)
-
-      // Check for API error status
-      if (data.status && data.status !== 200) {
-        const errorMessage = data.message || `API error: ${data.status}`
-        console.warn('[RealTraffic] Parked traffic API error:', data.status, errorMessage)
-
-        // Handle 401 (GUID not found / session expired) - clear session so store can re-auth
-        if (data.status === 401) {
-          this.sessionGuid = null
-          return {
-            success: false,
-            error: 'Session expired, please re-authenticate',
-          }
-        }
-
-        return {
-          success: false,
-          error: errorMessage,
-          trafficRateLimit: this.trafficRateLimit,
-        }
-      }
-
-      // Update rate limits from response (only if valid numbers)
-      if (typeof data.rrl === 'number' && !Number.isNaN(data.rrl)) {
-        this.trafficRateLimit = Math.max(data.rrl, REALTRAFFIC_MIN_POLL_INTERVAL)
-      }
-
-      // Transform parked records to AircraftState
-      const aircraft = Object.entries(data.data || {}).map(([hexid, record]) =>
-        this.transformParkedRecord(hexid, record),
-      )
-
-      return {
-        success: true,
-        aircraft,
-        trafficRateLimit: this.trafficRateLimit,
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (message.includes('401')) {
-        this.sessionGuid = null
-        return { success: false, error: 'Session expired, please re-authenticate' }
-      }
-      return { success: false, error: `Parked traffic fetch failed: ${message}` }
-    }
+    return this.askForAircraft<RTParkedRecord>({
+      command: 'realtraffic_parked_traffic',
+      what: 'Parked traffic',
+      latitude: centerLat,
+      longitude: centerLon,
+      radiusNm,
+      toAircraft: (hexid, record) => this.transformParkedRecord(hexid, record),
+    })
   }
 
   /**
@@ -479,13 +430,6 @@ class RealTrafficService {
   }
 
   /**
-   * Get current traffic rate limit in milliseconds
-   */
-  getTrafficRateLimit(): number {
-    return this.trafficRateLimit
-  }
-
-  /**
    * Get current weather rate limit in milliseconds
    */
   getWeatherRateLimit(): number {
@@ -502,26 +446,34 @@ class RealTrafficService {
   /**
    * Deauthenticate from RealTraffic API
    *
-   * Releases the session on the server, allowing immediate reconnection. Does nothing outside the desktop app.
+   * Releases the session on the server, allowing immediate reconnection. It calls off a sign-in that is still under
+   * way and waits for it, since that one releases a session it wins. Does nothing outside the desktop app.
    * Should be called when the app closes or stops polling.
    *
-   * @returns True if deauth succeeded, false otherwise
+   * @returns False when there was a session and its release failed
    */
   async deauthenticate(): Promise<boolean> {
-    if (!this.sessionGuid) {
-      return true // No session to deauth
-    }
+    this.signInCount += 1
+    return this.afterOthers(() => this.releaseCurrent())
+  }
 
+  /** Gives the current session back to the server; false when that failed */
+  private async releaseCurrent(): Promise<boolean> {
     const guid = this.sessionGuid
+    if (!guid) return true
+    const released = await this.release(guid)
+    this.clearOwnedSession(guid)
+    return released
+  }
 
+  /** Gives a session back to the server; false when that failed */
+  private async release(guid: string): Promise<boolean> {
     try {
       await invoke<void>('realtraffic_deauth', { guid })
       console.log('[RealTraffic] Deauthenticated successfully')
-      this.clearOwnedSession(guid)
       return true
     } catch (error) {
       console.warn('[RealTraffic] Deauth failed:', error)
-      this.clearOwnedSession(guid) // Clear local state anyway
       return false
     }
   }
@@ -532,18 +484,23 @@ class RealTrafficService {
    */
   private clearOwnedSession(guid: string): void {
     if (this.sessionGuid === guid) {
-      this.clearSession()
+      this.forgetSession()
     }
   }
 
-  /**
-   * Clear session (logout) - clears local state only
-   */
-  clearSession(): void {
+  private forgetSession(): void {
     this.sessionGuid = null
     this.isPro = false
-    this.trafficRateLimit = REALTRAFFIC_DEFAULT_POLL_INTERVAL
     this.weatherRateLimit = REALTRAFFIC_DEFAULT_POLL_INTERVAL
+  }
+
+  /**
+   * Clear session (logout) - clears local state only, and no longer waits for earlier sign-ins and sign-outs
+   */
+  clearSession(): void {
+    this.forgetSession()
+    this.signInCount += 1
+    this.queue = Promise.resolve()
   }
 }
 

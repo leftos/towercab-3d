@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { realTrafficService, type TrafficResult } from '@/services/RealTrafficService'
+import { resetRealTrafficPoller } from '@/services/realTrafficPoller'
+import { useAirportStore } from '@/stores/airportStore'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import { useRealTrafficStore } from '@/stores/realTrafficStore'
 import { DEFAULT_GLOBAL_SETTINGS } from '@/types/settings'
@@ -37,7 +39,6 @@ function setStatus(status: 'disconnected' | 'connecting' | 'connected' | 'error'
     isPolling,
     isLoading: false,
     error: null,
-    referencePosition: status === 'connected' ? { latitude: 40, longitude: -74 } : null,
     pollingTimeout: null,
   })
 }
@@ -52,18 +53,20 @@ beforeEach(() => {
     status: 'disconnected',
     isPro: false,
     error: null,
-    trafficRateLimit: 1000,
-    timeOffset: 0,
-    referencePosition: null,
     lastUpdate: 0,
-    updateInterval: 1000,
     isPolling: false,
     pollingTimeout: null,
     isLoading: false,
     totalAircraftFromApi: 0,
   })
+  resetRealTrafficPoller()
+  useAirportStore.setState({ currentAirport: { icao: 'KTST', lat: 40, lon: -74 } as never })
   useGlobalSettingsStore.setState({
-    realtraffic: { ...structuredClone(DEFAULT_GLOBAL_SETTINGS.realtraffic), licenseKey: KEY },
+    realtraffic: {
+      ...structuredClone(DEFAULT_GLOBAL_SETTINGS.realtraffic),
+      licenseKey: KEY,
+      dataSource: 'realtraffic',
+    },
   })
 })
 
@@ -72,6 +75,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
   realTrafficService.clearSession()
+  useAirportStore.setState({ currentAirport: null })
   useGlobalSettingsStore.setState({ realtraffic: structuredClone(DEFAULT_GLOBAL_SETTINGS.realtraffic) })
 })
 
@@ -123,12 +127,12 @@ describe('signOut', () => {
     const authenticate = vi
       .spyOn(realTrafficService, 'authenticate')
       .mockResolvedValue({ success: true, isPro: false, trafficRateLimit: 1000 })
-    setStatus('connected', true)
-    const fetching = useRealTrafficStore.getState().fetchData()
+    setStatus('connected')
+    useRealTrafficStore.getState().startPolling()
     expect(fetchTraffic).toHaveBeenCalledOnce()
     await useRealTrafficStore.getState().signOut()
     traffic.resolve({ success: false, error: 'Not authenticated' })
-    await fetching
+    await vi.advanceTimersByTimeAsync(0)
     expect(authenticate).not.toHaveBeenCalled()
     expect(useRealTrafficStore.getState().status).toBe('disconnected')
     expect(useRealTrafficStore.getState().isLoading).toBe(false)
@@ -142,7 +146,8 @@ describe('signOut', () => {
       .mockResolvedValueOnce({ success: false, error: 'Session expired' })
       .mockReturnValue(new Promise<TrafficResult>(() => {}))
     setStatus('connected', false)
-    await useRealTrafficStore.getState().fetchData()
+    useRealTrafficStore.getState().startPolling()
+    await vi.advanceTimersByTimeAsync(0)
     expect(authenticate).toHaveBeenCalledWith(KEY)
     expect(useRealTrafficStore.getState().status).toBe('connected')
     expect(useRealTrafficStore.getState().isPolling).toBe(true)
@@ -150,15 +155,17 @@ describe('signOut', () => {
 })
 
 describe('RealTrafficService.deauthenticate', () => {
-  it('leaves a newer session alone when an earlier sign-out ends late', async () => {
+  it('is over before the next sign-in begins, and leaves the new session alone', async () => {
     const deauth = deferred<void>()
     invoke.mockResolvedValueOnce(AUTH_A).mockReturnValueOnce(deauth.promise).mockResolvedValueOnce(AUTH_B)
     expect((await realTrafficService.authenticate(KEY)).success).toBe(true)
     const signingOut = realTrafficService.deauthenticate()
-    expect((await realTrafficService.authenticate(KEY)).success).toBe(true)
-    expect(realTrafficService.getSessionGuid()).toBe('GUID-B')
+    const signingIn = realTrafficService.authenticate(KEY)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(invoke).toHaveBeenCalledTimes(2)
     deauth.resolve()
     await signingOut
+    expect((await signingIn).success).toBe(true)
     expect(realTrafficService.getSessionGuid()).toBe('GUID-B')
   })
 })

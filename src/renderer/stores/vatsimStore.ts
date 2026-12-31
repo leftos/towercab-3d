@@ -6,6 +6,7 @@ import type { AircraftMetadata, AircraftObservation } from '../types/aircraft-ti
 import type { AircraftState, PilotData, VatsimData } from '../types/vatsim'
 import { calculateDistanceNM } from '../utils/geoMath'
 import { useAircraftTimelineStore } from './aircraftTimelineStore'
+import { useGlobalSettingsStore } from './globalSettingsStore'
 // Note: Intentional coupling - vatsimStore triggers replay snapshots on each VATSIM update.
 // This is simpler than an event system and acceptable since replay depends on vatsim data.
 import { useReplayStore } from './replayStore'
@@ -69,6 +70,15 @@ export function pilotToTimelineEntry(pilot: PilotData, observedAt: number, recei
   }
 
   return { callsign: pilot.callsign, observation, metadata }
+}
+
+/** Adds the pilots the timeline does not have yet, so that it is filled at once when the airport changes */
+function addMissingPilots(pilots: PilotData[], observedAt: number, receivedAt: number): void {
+  const { getTimeline, addObservationBatch } = useAircraftTimelineStore.getState()
+  const missing = pilots.filter((pilot) => !getTimeline(pilot.callsign))
+  if (missing.length > 0) {
+    addObservationBatch(missing.map((pilot) => pilotToTimelineEntry(pilot, observedAt, receivedAt)))
+  }
 }
 
 interface ReferencePosition {
@@ -345,25 +355,8 @@ export const useVatsimStore = create<VatsimStore>((set, get) => ({
       return distance <= aircraftDataRadiusNM
     })
 
-    // Add observations to timeline store for aircraft not already in timeline
-    // This ensures the timeline gets populated immediately when switching airports
-    const timelineStore = useAircraftTimelineStore.getState()
-    const observationBatch: Array<{
-      callsign: string
-      observation: AircraftObservation
-      metadata: AircraftMetadata
-    }> = []
-
-    for (const pilot of filteredPilots) {
-      const existingTimeline = timelineStore.getTimeline(pilot.callsign)
-      if (!existingTimeline) {
-        observationBatch.push(pilotToTimelineEntry(pilot, lastVatsimTimestamp || now, now))
-      }
-    }
-
-    // Add observations to timeline store
-    if (observationBatch.length > 0) {
-      timelineStore.addObservationBatch(observationBatch)
+    if (useGlobalSettingsStore.getState().realtraffic.dataSource === 'vatsim') {
+      addMissingPilots(filteredPilots, lastVatsimTimestamp || now, now)
     }
 
     set({

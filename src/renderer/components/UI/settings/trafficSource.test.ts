@@ -14,7 +14,6 @@ const realTraffic = {
   authenticate: vi.fn<(key: string) => Promise<boolean>>(),
   startPolling: vi.fn(),
   stopPolling: vi.fn(),
-  setReferencePosition: vi.fn(),
 }
 const stopFollowing = vi.fn()
 const deselectAirport = vi.fn()
@@ -60,13 +59,12 @@ describe('switching the traffic source', () => {
     expect(vatsim.startPolling).not.toHaveBeenCalled()
   })
 
-  it('to a connected RealTraffic stops VATSIM, drops its aircraft and polls around the airport', async () => {
+  it('to a connected RealTraffic stops VATSIM, drops its aircraft and polls', async () => {
     useRealTrafficStore.setState({ status: 'connected' })
     await switchTo('realtraffic')
     expect(source()).toBe('realtraffic')
     expect(vatsim.stopPolling).toHaveBeenCalledOnce()
     expect(clearTimeline).toHaveBeenCalledOnce()
-    expect(realTraffic.setReferencePosition).toHaveBeenCalledWith(10, 20)
     expect(realTraffic.startPolling).toHaveBeenCalledOnce()
     expect(realTraffic.authenticate).not.toHaveBeenCalled()
   })

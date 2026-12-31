@@ -253,13 +253,12 @@ export const useAirportStore = create<AirportStore>()((set, get) => ({
       // Update viewport store (saves/loads viewport configurations per airport)
       useViewportStore.getState().setCurrentAirport(icao)
 
-      // Immediately update data source reference position to trigger re-filter
-      // This ensures aircraft near the new airport are visible right away
+      // The RealTraffic poller sees the new airport by itself; VATSIM's pilots are filtered anew around it, so that
+      // aircraft near it are visible right away
       // Note: In remote mode, don't start polling - data comes from host via WebSocket
       const dataSource = useGlobalSettingsStore.getState().realtraffic.dataSource
       if (dataSource === 'realtraffic') {
         const rtStore = useRealTrafficStore.getState()
-        rtStore.setReferencePosition(airport.lat, airport.lon)
         // Ensure polling is running if connected (may not have started on main menu)
         if (rtStore.status === 'connected' && !rtStore.isPolling && !isRemoteMode()) {
           rtStore.startPolling()

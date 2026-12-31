@@ -14,7 +14,7 @@ Find the area of the change, then read its doc: it holds the area's tasks, detai
 
 | Area | Owns | Folders | Doc |
 |---|---|---|---|
-| Aircraft timeline | A sample from arrival to the state a frame draws: clocks, brackets, holds, and the traffic sources with the vNAS session | `stores/timeline/`, `stores/`, `src-tauri/src/vnas.rs` | [`architecture/aircraft-timeline.md`](architecture/aircraft-timeline.md) |
+| Aircraft timeline | A sample from arrival to the state a frame draws: clocks, brackets, holds, and the traffic sources with the vNAS session | `stores/timeline/`, `stores/`, `src-tauri/src/vnas.rs` | [`architecture/aircraft-timeline.md`](architecture/aircraft-timeline.md), RealTraffic in [`architecture/realtraffic.md`](architecture/realtraffic.md) |
 | Replay and kept traffic | What replays and saved files show, updates and drops held during one, how long samples are kept | `stores/` | [`architecture/aircraft-replay.md`](architecture/aircraft-replay.md) |
 | Ground contact | Contact, drawn height, resting heights, hovering types, gear and surfaces | `hooks/interpolation/`, `utils/aircraft/` | [`architecture/aircraft-contact.md`](architecture/aircraft-contact.md) |
 | Aircraft drawing | Which aircraft are drawn, models, labels, flight phases | `hooks/`, `utils/aircraft/` | [`architecture/aircraft-drawing.md`](architecture/aircraft-drawing.md) |
@@ -138,7 +138,7 @@ Zustand stores hold the state; the area doc says what is in each and who uses it
 | `airportStore` | the airport, tower height, tower ground | [camera-and-viewports](architecture/camera-and-viewports.md) |
 | `viewportStore` | all camera state, views, bookmarks | [camera-and-viewports](architecture/camera-and-viewports.md) |
 | `vatsimStore` | pilots, reference position | [aircraft-timeline](architecture/aircraft-timeline.md) |
-| `realTrafficStore` | RealTraffic connection | [aircraft-timeline](architecture/aircraft-timeline.md) |
+| `realTrafficStore` | RealTraffic connection | [realtraffic](architecture/realtraffic.md) |
 | `vnasStore` | vNAS session and subscriptions | [aircraft-timeline](architecture/aircraft-timeline.md) |
 | `aircraftTimelineStore` | each aircraft's samples | [aircraft-timeline](architecture/aircraft-timeline.md) |
 | `replayStore` | snapshots, playback | [aircraft-replay](architecture/aircraft-replay.md) |

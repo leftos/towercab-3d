@@ -59,6 +59,40 @@ export const REALTRAFFIC_MIN_POLL_INTERVAL = 1000
  */
 export const REALTRAFFIC_MAX_POLL_INTERVAL = 10000
 
+/**
+ * The least time between two requests for the parked aircraft of one airport, in milliseconds
+ */
+export const REALTRAFFIC_PARKED_INTERVAL = 60_000
+
+/**
+ * The longest a list of parked aircraft may lie unused, in milliseconds. One that lay longer is from before a pause,
+ * such as a sleep of the computer, and its aircraft can be gone.
+ */
+export const REALTRAFFIC_PARKED_MAX_GAP = 60_000
+
+/**
+ * How old a parked aircraft's report can be, in milliseconds: the API lists it for 24 hours
+ */
+export const REALTRAFFIC_PARKED_MAX_AGE = 24 * 60 * 60 * 1000
+
+// ============================================================================
+// SIGN-IN CONFIGURATION
+// ============================================================================
+
+/**
+ * The first and the longest wait before the app tries again to reach a server it could not sign in to, in milliseconds.
+ * The wait doubles from one to the other.
+ */
+export const REALTRAFFIC_SIGN_IN_FIRST_WAIT = 10_000
+export const REALTRAFFIC_SIGN_IN_MAX_WAIT = 120_000
+
+/**
+ * How often the app tries to get a lost session back while the server refuses, and the wait between two tries in
+ * milliseconds: the server can hold the old session's place for up to 120 s.
+ */
+export const REALTRAFFIC_REFUSED_TRIES = 3
+export const REALTRAFFIC_REFUSED_WAIT = 60_000
+
 // ============================================================================
 // QUERY CONFIGURATION
 // ============================================================================
@@ -95,28 +129,6 @@ export const REALTRAFFIC_MAX_RADIUS_NM = 200
  * The API supports different query types; type 1 is bounding box.
  */
 export const REALTRAFFIC_QUERY_TYPE_BBOX = 1
-
-// ============================================================================
-// HISTORICAL DATA CONFIGURATION (Pro License)
-// ============================================================================
-
-/**
- * Maximum time offset in minutes for historical data
- *
- * Pro license allows querying historical data up to this many minutes in the past.
- *
- * Default: 60 minutes
- */
-export const REALTRAFFIC_MAX_TIME_OFFSET = 60
-
-/**
- * Minimum time offset step in minutes
- *
- * Granularity for time offset slider.
- *
- * Default: 1 minute
- */
-export const REALTRAFFIC_TIME_OFFSET_STEP = 1
 
 // ============================================================================
 // UNIT CONVERSION

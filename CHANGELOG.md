@@ -17,6 +17,9 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ### Fixed
 - When the weather service is too busy to answer, the app now asks again after a minute instead of five.
+- RealTraffic's aircraft now come back by themselves after a failed request, a lost session or a server that could not be reached.
+- Closing an airport now stops loading RealTraffic's aircraft around it.
+- A browser on another device can no longer change the desktop app's traffic source, radius and parked aircraft limit.
 - A browser on another device now reconnects by itself after a lost network, sleep or a restart of the desktop app.
 - The official scenery of all ten airports now stands where the satellite picture has it, about 1.5 m further west.
 - RealTraffic aircraft at airports near sea level, such as KSFO and KBOS, no longer jump up about 30 m when a report is late.

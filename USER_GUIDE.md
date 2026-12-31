@@ -72,7 +72,7 @@ When the HTTP server is running (port 8765), it:
 - Serves the complete TowerCab interface to web browsers
 - Streams all aircraft data via WebSocket (VATSIM, vNAS, and RealTraffic)
 - Provides all aircraft models and mods from your PC
-- Shares global settings (Cesium Ion token, camera bookmarks, datablock positions); your RealTraffic license key, vNAS sign-in and Google Maps key (unless Google is the imagery provider) are never sent to remote devices, and remote devices cannot change host-only settings such as the server options, file paths or imagery provider
+- Shares global settings (Cesium Ion token, camera bookmarks, datablock positions); your RealTraffic license key, vNAS sign-in and Google Maps key (unless Google is the imagery provider) are never sent to remote devices, and remote devices cannot change host-only settings such as the server options, file paths, imagery provider, traffic source or RealTraffic radius and parked limit
 - Provides touch-optimized controls for mobile devices
 
 Remote browsers receive all data from the host PC rather than polling sources directly. This means:
@@ -967,6 +967,12 @@ The rail labels this tab **Connect** on a touch screen.
 | **Start server with the app** | Starts the server when the app opens | Off |
 | **Minimize to tray when closing** | Keeps a running server going when you close the window | On |
 | **Allow devices outside the local network** | Let VPN or internet devices connect to the HTTP server | Off |
+
+**When RealTraffic fails.** A request for aircraft that fails does not stop the traffic: the app goes on asking. If it cannot reach RealTraffic to sign in, or RealTraffic answers with a server fault, it says why and keeps trying, waiting 10 seconds at first and up to 2 minutes; **Disconnect** stops the tries.
+
+A sign-in that RealTraffic refuses stops at once. If RealTraffic may still hold your previous session (it ended one, or an answer to a sign-in was lost), the app first tries 3 times, a minute apart. When RealTraffic ends a session, the app signs in again by itself.
+
+RealTraffic aircraft are loaded only while an airport is open, or while you follow an aircraft in orbit after leaving its airport.
 
 The Cesium Ion token, Google Maps key and RealTraffic license key show as dots, with **Show** and **Hide** buttons. They have no reset button and never count as changed. If something cannot be saved, a "Could not save ..." line says so, and you can try again.
 

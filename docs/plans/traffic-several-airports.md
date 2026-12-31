@@ -70,7 +70,7 @@ The greatest risk is the socket's life, not the merging. Build that first.
 | I2 | One claim per socket, replaced by its next message and removed on every way out of the socket task |
 | I3 | A page sends its claim on every open and every change. An unsent claim is never lost |
 | I4 | While the source is on, not held, and something is wanted, exactly one of these is true: a request is in flight, or the timer is armed. Every answer arms the next turn, dropped ones included |
-| I5 | No request of any kind starts before one shared "not before" time. That time survives stop, start, area changes and a new sign-in |
+| I5 | No request for aircraft starts before one shared "not before" time. That time survives stop, start, area changes and a new sign-in. A sign-in does not wait; its answer starts the wait for the next traffic request |
 | I6 | The next area is the one asked longest ago. A new airport goes first, but never two new ones in a row while an old one waits |
 | I7 | An aircraft enters only if the source and sign-in are still those of the request, no session holds, and it lies in the box of an airport wanted **now** |
 | I8 | A moving aircraft is not pruned for its round alone: the limit is the larger of 30 s and two rounds + 5 s |
@@ -176,6 +176,7 @@ The greatest risk is the socket's life, not the merging. Build that first.
 | E. Shared mode | Setting, picks by version, for every traffic source | The choice | Both switches with three windows |
 | F. Live traffic beside a replay | The host relays live reports to browsers while it plays a saved file itself | Browsers go on live | A fake source, a host in a replay, one browser |
 
+- Part B is in the code, for the host's one airport: [realtraffic.md](../architecture/realtraffic.md).
 - Order is A, B, C, D, E, F. A and B are independent and each cures faults that exist now.
 - **D must delete the old sync in the same change.** A half-removed one starts the known loop.
 - TC3D-898 (ADS-B stage 3) then reuses the poller with a 250 NM reach and adds the per-aircraft field height.

@@ -20,13 +20,10 @@ function leaveFollowedAircraft(): void {
   if (!currentAirport) deselectAirport()
 }
 
-/** Polls RealTraffic around the current airport, unless another source was chosen while it signed in */
+/** Switches the RealTraffic poller on, unless another source was chosen while it signed in */
 function pollRealTraffic(): void {
   if (useGlobalSettingsStore.getState().realtraffic.dataSource !== 'realtraffic') return
-  const airport = useAirportStore.getState().currentAirport
-  const { setReferencePosition, startPolling } = useRealTrafficStore.getState()
-  if (airport) setReferencePosition(airport.lat, airport.lon)
-  startPolling()
+  useRealTrafficStore.getState().startPolling()
 }
 
 async function signInAndPoll(licenseKey: string): Promise<void> {

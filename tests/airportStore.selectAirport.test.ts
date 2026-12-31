@@ -22,7 +22,7 @@ vi.mock('../src/renderer/stores/globalSettingsStore', () => ({
 }))
 vi.mock('../src/renderer/stores/realTrafficStore', () => ({
   useRealTrafficStore: {
-    getState: () => ({ status: 'disconnected', isPolling: false, setReferencePosition: () => {}, startPolling: () => {} }),
+    getState: () => ({ status: 'disconnected', isPolling: false, startPolling: () => {} }),
   },
 }))
 vi.mock('../src/renderer/stores/vatsimStore', () => ({

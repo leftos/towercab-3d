@@ -21,6 +21,8 @@ const BUTTON_TEXT: Record<RTConnectionStatus, string> = {
 interface ConnectionState {
   status: RTConnectionStatus
   isPro: boolean
+  /** Whether the app is trying to sign in again by itself */
+  isRetrying: boolean
   /** Why the last sign-in failed, or null */
   connectionError: string | null
 }
@@ -39,7 +41,7 @@ export interface RealTrafficLicensePanelViewProps extends ConnectionState {
 }
 
 /** How the connection stands, or where to get a license while there is none */
-function ConnectionLine({ status, isPro, connectionError }: ConnectionState) {
+function ConnectionLine({ status, isPro, connectionError }: Omit<ConnectionState, 'isRetrying'>) {
   if (status === 'connected') {
     return <span className="drawer-ok">{`Connected${isPro ? ' (Pro license)' : ''}, receiving live traffic`}</span>
   }
@@ -54,14 +56,14 @@ function ConnectionLine({ status, isPro, connectionError }: ConnectionState) {
 
 /** The action the panel's button runs now, or null when it has none */
 function licenseAction(props: RealTrafficLicensePanelViewProps): (() => void) | null {
-  const { blocked, status, hasStoredKey, draft, onConnect, onDisconnect } = props
+  const { blocked, status, isRetrying, hasStoredKey, draft, onConnect, onDisconnect } = props
   if (blocked || status === 'connecting') return null
-  if (status === 'connected') return onDisconnect
+  if (status === 'connected' || isRetrying) return onDisconnect
   return hasStoredKey || draft.trim() !== '' ? onConnect : null
 }
 
 export function RealTrafficLicensePanelView(props: RealTrafficLicensePanelViewProps) {
-  const { blocked, status, isPro, connectionError, saveError, draft, onDraft } = props
+  const { blocked, status, isPro, isRetrying, connectionError, saveError, draft, onDraft } = props
   const action = licenseAction(props)
   return (
     <div className={blocked ? 'drawer-row blocked' : 'drawer-row'}>
@@ -80,12 +82,12 @@ export function RealTrafficLicensePanelView(props: RealTrafficLicensePanelViewPr
             id={FIELD_ID}
             label="RealTraffic license key"
             placeholder="Enter your RealTraffic license key"
-            disabled={blocked || status === 'connected'}
+            disabled={blocked || status === 'connected' || isRetrying}
             value={draft}
             onChange={onDraft}
           />
           <button type="submit" aria-disabled={action ? undefined : true}>
-            {BUTTON_TEXT[status]}
+            {BUTTON_TEXT[isRetrying ? 'connected' : status]}
           </button>
         </form>
       </div>
@@ -124,6 +126,7 @@ export function RealTrafficLicensePanel() {
   const stored = useGlobalSettingsStore((state) => state.realtraffic.licenseKey)
   const status = useRealTrafficStore((state) => state.status)
   const isPro = useRealTrafficStore((state) => state.isPro)
+  const isRetrying = useRealTrafficStore((state) => state.isRetrying)
   const connectionError = useRealTrafficStore((state) => state.error)
   const disconnect = useRealTrafficStore((state) => state.disconnect)
   const [field, setField] = useState<SaveField>(() => savedField(stored))
@@ -139,6 +142,7 @@ export function RealTrafficLicensePanel() {
       blocked={blocked}
       status={status}
       isPro={isPro}
+      isRetrying={isRetrying}
       connectionError={connectionError}
       saveError={field.error}
       hasStoredKey={stored !== ''}

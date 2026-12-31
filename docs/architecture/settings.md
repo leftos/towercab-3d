@@ -119,6 +119,8 @@ Remote Mode (Browser):
   Browser globalSettingsStore updates
 ```
 
+The traffic source, RealTraffic radius and parked limit (`realtraffic.dataSource`, `radiusNm`, `maxParkedAircraft`) are the host's own: a remote write keeps the host's values (`merge_remote_write` in `settings.rs`), so a browser cannot change them.
+
 ### Settings drawer shell
 
 `SettingsDrawer.tsx`, mounted by `ControlsBar`, is docked at the right edge: an icon rail (`settings/DrawerRail.tsx`, whose `DRAWER_CATEGORIES` lists the categories) beside a search field (`settings/SearchField.tsx`), the "Show advanced" switch and "Changed" button (`settings/DrawerOptions.tsx`), and the body: the current category's page, search results or the changed settings.

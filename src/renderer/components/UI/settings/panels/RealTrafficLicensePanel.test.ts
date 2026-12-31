@@ -8,6 +8,8 @@ import {
   type RealTrafficLicensePanelViewProps,
 } from '@/components/UI/settings/panels/RealTrafficLicensePanel'
 import { SecretInput } from '@/components/UI/settings/SecretInput'
+import { realTrafficService } from '@/services/RealTrafficService'
+import { resetRealTrafficPoller } from '@/services/realTrafficPoller'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import { useRealTrafficStore } from '@/stores/realTrafficStore'
 import { DEFAULT_GLOBAL_SETTINGS } from '@/types/settings'
@@ -35,6 +37,7 @@ const DEFAULTS: RealTrafficLicensePanelViewProps = {
   blocked: false,
   status: 'disconnected',
   isPro: false,
+  isRetrying: false,
   connectionError: null,
   saveError: null,
   hasStoredKey: false,
@@ -69,6 +72,12 @@ describe('the RealTraffic license panel', () => {
       calls: [0, 0],
     },
     { name: 'a connection', props: { status: 'connected' }, button: 'Disconnect', calls: [0, 1] },
+    {
+      name: 'the app trying again',
+      props: { hasStoredKey: true, status: 'error', isRetrying: true },
+      button: 'Disconnect',
+      calls: [0, 1],
+    },
     { name: 'the other source', props: { hasStoredKey: true, blocked: true }, button: 'Connect', calls: [0, 0] },
   ] as const)('with $name', ({ props, button, calls }) => {
     const submitButton = html(props).match(/<button type="submit"([^>]*)>([^<]*)</)
@@ -77,8 +86,10 @@ describe('the RealTraffic license panel', () => {
     expect(submit(props)).toEqual(calls)
   })
 
-  it('hides the key, and locks it while connected', () => {
+  it('hides the key, and locks it while connected or trying again', () => {
     expect(html({ draft: 'made-up' })).toMatch(/<input[^>]*type="password"/)
+    expect(html({ status: 'error' })).not.toMatch(/<input[^>]*disabled=""/)
+    expect(html({ status: 'error', isRetrying: true })).toMatch(/<input[^>]*disabled=""/)
     expect(html({ status: 'connected' })).toMatch(/<input[^>]*disabled=""/)
   })
 
@@ -98,6 +109,58 @@ describe('the RealTraffic license panel', () => {
     expect(html({ status: 'connected', saveError: 'Could not save the license key' })).toContain(
       'Could not save the license key',
     )
+  })
+})
+
+describe('the button after a sign-in that failed', () => {
+  /** The panel as it stands on the store */
+  const fromStore = (): Partial<RealTrafficLicensePanelViewProps> => {
+    const { status, isPro, isRetrying, error } = useRealTrafficStore.getState()
+    return { hasStoredKey: true, status, isPro, isRetrying, connectionError: error }
+  }
+  const buttonText = () => html(fromStore()).match(/<button type="submit"[^>]*>([^<]*)</)?.[1]
+
+  function press(): void {
+    const { disconnect } = useRealTrafficStore.getState()
+    const panel = view({ ...fromStore(), onDisconnect: disconnect })
+    const form = elementsOf(panel).find((element) => element.type === 'form')
+    form?.props.onSubmit?.({ preventDefault: vi.fn() })
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(realTrafficService, 'deauthenticate').mockResolvedValue(true)
+    useGlobalSettingsStore.setState({
+      realtraffic: { ...DEFAULT_GLOBAL_SETTINGS.realtraffic, dataSource: 'realtraffic', licenseKey: 'stored' },
+    })
+  })
+
+  afterEach(() => {
+    useRealTrafficStore.getState().disconnect()
+    resetRealTrafficPoller()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('is Disconnect while a try waits, and pressing it ends the tries', async () => {
+    const authenticate = vi
+      .spyOn(realTrafficService, 'authenticate')
+      .mockResolvedValue({ success: false, failure: 'unreachable', error: 'No answer' })
+    await useRealTrafficStore.getState().authenticate('stored')
+    expect(buttonText()).toBe('Disconnect')
+
+    press()
+    expect(buttonText()).toBe('Connect')
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(authenticate).toHaveBeenCalledOnce()
+  })
+
+  it('is Connect after a refusal, which is not tried again', async () => {
+    vi.spyOn(realTrafficService, 'authenticate').mockResolvedValue({ success: false, failure: 'refused', error: 'No' })
+    await useRealTrafficStore.getState().authenticate('stored')
+    expect(useRealTrafficStore.getState().status).toBe('error')
+    expect(buttonText()).toBe('Connect')
   })
 })
 

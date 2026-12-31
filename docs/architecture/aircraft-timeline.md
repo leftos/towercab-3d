@@ -12,14 +12,14 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | A vNAS aircraft's bracket and the parked-silence hold | `stores/timeline/drawnSamples.ts` (`filterObservationsForSource`) → `stores/timeline/interpolateTimeline.ts` (`interpolateTimeline`) → `stores/timeline/frameClock.ts` (`bracketFraction`) → `stores/timeline/drawnHeight.ts` (`heightAboveGroundAt`) → `stores/timeline/vnasStillness.ts` (`holdsUntilLastCadence`), `stores/observationSearch.ts` (`findBracketingObservations`) → `utils/aircraft/reportEase.ts` → `hooks/interpolation/contactFrame.ts` (`isSeek`) → `hooks/interpolation/contactHold.ts` (`contactHoldAt`) → `tests/motion/contactHold.test.ts` → `tests/motion/parkedVnas.test.ts` → `tests/motion/reportEase.test.ts` | "Aircraft Data Flow (VATSIM & RealTraffic)" below |
 | Where a drawn aircraft starts when it heads for its next report (no standing frame, no jump) | `stores/timeline/interpolateTimeline.ts` (`interpolateTimeline`) → `stores/timeline/reportDrawing.ts` (`restartReason`, `arrivesAtBefore`) → `stores/timeline/frameClock.ts` (`rampStartDisplayTime`) → `stores/timeline/drawState.ts` (`lastDrawnDisplayTime`, `LAST_DRAWN_TIME_MAX_GAP_MS`) → `tests/motion/steadyMotion.test.ts` → `tests/motion/parkedVnas.test.ts` | "From one bracket to the next" below |
 | A sample from arrival to the timeline (clocks, drops, ordering), and drawing past the last sample | `src-tauri/src/vnas.rs` (`From<&TowerCabAircraftDto>`) → `stores/vnasStore.ts` (`handleAircraftUpdate`, `nextGroundspeed`) → `stores/aircraftTimelineStore.ts` (`addObservation`, `addObservationBatch`) → `stores/timeline/sampleAdmission.ts` (`admitObservation`, `survivesPrune`) → `stores/timeline/drawnSamples.ts` (`filterObservationsForSource`) → `stores/timeline/sourceClock.ts` (`noteAnswers`, `offsetAt`) → `stores/timeline/motionPastSamples.ts` (`motionPastSample`) → `stores/timeline/adsbStillness.ts` (`adsbSlowDown`, `outlastsAdsbSilence`) → `stores/timeline/interpolateTimeline.ts` (`interpolateTimeline`) → `stores/timeline/motionMath.ts` (`extrapolatePosition`) → `utils/aircraft/samplesEnd.ts` → `utils/aircraft/reportEase.ts` → `hooks/useAircraftInterpolation.ts` (the draw gate) → `tests/motion/samplesEnd.test.ts` → `tests/motion/reportEase.test.ts` → `tests/motion/vnasSilence.test.ts` → `tests/motion/clockStep.test.ts` → `tests/motion/adsbClock.test.ts` → `tests/motion/adsbSilence.test.ts` → `tests/vnasSessionEnd.test.ts`, `tests/vnasStore.groundspeed.test.ts` at the repo root | "Aircraft Data Flow (VATSIM & RealTraffic)" below |
-| Add or change a traffic source (polling, mapping, delay, start and stop, session hold, remote relay) | `stores/realTrafficStore.ts` → `services/RealTrafficService.ts` → `src-tauri/src/realtraffic.rs` → `types/aircraft-timeline.ts` → `constants/aircraft-timeline.ts` → `components/UI/settings/trafficSource.ts` → `App.tsx` → `stores/airportStore.ts` → `hooks/useVnasEvents.ts` → `stores/globalSettingsStore.ts` → `components/UI/TopBar.tsx` → `hooks/useRemoteObservations.ts` → `stores/remoteStatusStore.ts` → `src-tauri/src/server/observations.rs` | "Aircraft Data Flow (VATSIM & RealTraffic)" below |
+| Add or change a traffic source (polling, mapping, delay, start and stop, session hold, remote relay) | `stores/realTrafficStore.ts` → `services/realTrafficPoller.ts` ([realtraffic.md](realtraffic.md)) → `services/realTrafficObservations.ts` → `types/aircraft-timeline.ts` → `constants/aircraft-timeline.ts` → `components/UI/settings/trafficSource.ts` → `App.tsx` → `stores/airportStore.ts` → `hooks/useVnasEvents.ts` → `stores/globalSettingsStore.ts` → `components/UI/TopBar.tsx` → `hooks/useRemoteObservations.ts` → `stores/remoteStatusStore.ts` → `src-tauri/src/server/observations.rs` | "Aircraft Data Flow (VATSIM & RealTraffic)" below |
 
 ## Aircraft Data Flow (VATSIM & RealTraffic)
 
 ```
 Data Source (VATSIM: 15s updates | RealTraffic: ~2-3s updates)
-    ↓ [VATSIM: fetch every 1s | RealTraffic: HTTP poll, src-tauri/src/realtraffic.rs]
-vatsimStore (VatsimService) OR realTrafficStore (RealTrafficService)
+    ↓ [VATSIM: fetch every 1s | RealTraffic: one request per turn, realtraffic.md]
+vatsimStore (VatsimService) OR realTrafficPoller (RealTrafficService)
     ↓ addObservationBatch()
 aircraftTimelineStore
     └─ each aircraft's samples
@@ -188,16 +188,7 @@ vatsimStore
      └─ AircraftPanel (pilot information)
 ```
 
-```
-realTrafficStore
-├─ status: RTConnectionStatus
-├─ error: string | null
-├─ lastUpdate: timestamp
-├─ Polls RealTrafficService and writes its samples to aircraftTimelineStore
-└─ Used by:
-     ├─ TopBar (connection status)
-     └─ RealTrafficLicensePanel (sign-in status)
-```
+`realTrafficStore`, the sign-in and the poller are in [realtraffic.md](realtraffic.md).
 
 ```
 vnasStore
@@ -209,7 +200,7 @@ vnasStore
 ├─ VATSIM feed: decided by the environment read for the joined session (`environmentReadFor`), whichever status read brings it. Outside Live it is stopped or its start held back; in Live it is started again when a session was why it was off
 │  Until that read has come it stays as it was; a disconnect starts it. App start-up and the settings' data source switch start it through `startVatsimFeed()` in `useVnasEvents.ts`
 │  An answer that arrives after the feed has stopped is dropped, neither shown nor recorded (`fetchData` in `vatsimStore.ts`)
-├─ RealTraffic: held in every session, Live included: no request is made and no answer taken (`heldBySession` in `realTrafficStore.ts`, asked by `startPolling` and `fetchData`)
+├─ RealTraffic: held in every session, Live included: no request is made and no answer taken (`heldBySession` in `services/realTrafficConditions.ts`)
 │  `useVnasEvents.ts` stops its polling on joining and starts it again on leaving, when it is the source and signed in
 ├─ A failed first airport subscribe after a sign-in shows "Could not get updates for <ICAO>: ..." and keeps the session
 ├─ A sign-in link whose `state` is not the pending sign-in's is refused (`vnas_handle_oauth_callback` answers false): the page stays on authenticating with an error, and the right link after it still signs in
@@ -270,18 +261,15 @@ VATSIM API Failure
 - `stores/timeline/`: parts of the observation store
 - `stores/timeline/sourceClock.ts`: the ADS-B source's clock; imports no store
 - `stores/timeline/adsbStillness.ts`: whether an ADS-B aircraft is stopped, how long it stays silent, how it slows
-- `stores/realTrafficStore.ts`: RealTraffic connection, polling, and its samples into the timeline
+- `stores/realTrafficStore.ts`, `services/RealTrafficService.ts`, `services/realTraffic*.ts`, `src-tauri/src/realtraffic.rs`: RealTraffic, mapped in [realtraffic.md](realtraffic.md)
 - `stores/vatsimStore.ts`
 - `stores/vnasStore.ts`: vNAS connection state
 - `hooks/useReferencePosition.ts`: the point VATSIM traffic is loaded around
-- `services/RealTrafficService.ts`: RealTraffic API client (HTTP)
-- `src-tauri/src/realtraffic.rs`: the host commands that call the RealTraffic API
 - `src-tauri/src/adsb.rs`: the host command that fetches adsb.fi, with its request limiter
 - `services/adsbFeed.ts`: turns an adsb.fi answer into observations, each position once
 - `types/adsb.ts`: ADS-B records, adapter memory and context
 - `constants/adsb.ts`: the ADS-B adapter's limits
 - `types/aircraft-timeline.ts`: debug timeline snapshots
-- `types/realtraffic.ts`: RealTraffic API types
 - `types/vatsim.ts`: Pilot, AircraftState, InterpolatedAircraftState
 - `types/vnas.ts`: vNAS session types
 - `constants/api.ts`: endpoints, poll intervals

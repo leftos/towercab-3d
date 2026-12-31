@@ -230,14 +230,7 @@ export interface RealTrafficStoreState {
   error: string | null
 
   // Rate limiting
-  trafficRateLimit: number // Milliseconds between traffic requests
   weatherRateLimit: number // Milliseconds between weather requests
-
-  // Historical data (Pro license only)
-  timeOffset: number // Minutes into the past (0 = real-time)
-
-  // Reference position for bounding box queries
-  referencePosition: { latitude: number; longitude: number } | null
 }
 
 // ============================================================================

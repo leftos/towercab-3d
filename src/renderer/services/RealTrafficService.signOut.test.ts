@@ -50,7 +50,7 @@ describe('signing in outside the desktop app', () => {
 })
 
 describe('signing out', () => {
-  it('leaves a newer session alone when the earlier sign-out ends late with a network error', async () => {
+  it('is over before the next sign-in is sent, also when it ends late with a network error', async () => {
     let failSignOut: (error: Error) => void = () => {}
     const signOutAnswer = new Promise<void>((_resolve, reject) => {
       failSignOut = reject
@@ -62,9 +62,16 @@ describe('signing out', () => {
       .mockResolvedValueOnce(signInAnswer('GUID-B'))
     expect((await realTrafficService.authenticate(KEY)).success).toBe(true)
     const signingOut = realTrafficService.deauthenticate()
-    expect((await realTrafficService.authenticate(KEY)).success).toBe(true)
+    const signingIn = realTrafficService.authenticate(KEY)
+    await vi.waitFor(() => expect(desktop.invoke).toHaveBeenCalledTimes(2))
     failSignOut(new Error('Failed to reach RealTraffic'))
     expect(await signingOut).toBe(false)
+    expect((await signingIn).success).toBe(true)
+    expect(desktop.invoke.mock.calls.map(([command]) => command)).toEqual([
+      'realtraffic_auth',
+      'realtraffic_deauth',
+      'realtraffic_auth',
+    ])
     expect(realTrafficService.getSessionGuid()).toBe('GUID-B')
   })
 })
