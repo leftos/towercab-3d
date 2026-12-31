@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { lightningStrength } from '@/hooks/useLightning'
 import { CabGlass, drawsGlass, type GlassWeather } from '@/hooks/weather/cabGlass'
 import { PRECIPITATION_FS, PRECIPITATION_VS } from '@/hooks/weather/precipitation.glsl'
+import { rainShare } from '@/hooks/weather/rainShare'
 import { useAirportStore } from '@/stores/airportStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useWeatherStore } from '@/stores/weatherStore'
@@ -452,6 +453,8 @@ class PrecipitationPrimitive {
   private gpu: DropGpu | null = null
   private lastMs: number | null = null
   private timeS = 0
+  /** Whether the weather has drops, also while the camera is above the clouds and none is drawn */
+  private isRaining = false
   /** How much daylight there is, from `weatherLevel` */
   private dayLevel = 1
   private loggedMissing = false
@@ -546,9 +549,13 @@ class PrecipitationPrimitive {
     const { wind } = useWeatherStore.getState()
     placeCab(this.axes, this.viewer, this.cameraEnu, this.cab)
     this.stepGlass(targets.rain.rateMmH, dtS)
-    this.rain.count = Math.round(this.rain.ramp.count)
+    const rainCount = Math.round(this.rain.ramp.count)
     // One kind can thin out while the other builds up.
-    this.snow.count = Math.min(Math.round(this.snow.ramp.count), MAX_DROPS - this.rain.count)
+    const snowCount = Math.min(Math.round(this.snow.ramp.count), MAX_DROPS - rainCount)
+    this.isRaining = rainCount + snowCount > 0
+    const share = rainShare(this.viewer, targets.rain.count + targets.snow.count > 0)
+    this.rain.count = Math.round(rainCount * share)
+    this.snow.count = Math.round(snowCount * share)
     if (this.rain.count + this.snow.count === 0) return
     this.timeS += dtS
     stepDropWind(this.wind, wind, dtS, Math.random)
@@ -571,7 +578,7 @@ class PrecipitationPrimitive {
 
   private draw(frame: PrivateFrameState): void {
     const hasDrops = this.rain.count + this.snow.count > 0
-    if (!hasDrops) this.releaseGpu()
+    if (!this.isRaining) this.releaseGpu()
     if (!hasDrops && !this.glass?.wetness) return
     if (this.view.isHidden() || this.isFieldMissing(frame) || !this.depthTexture()) return
     this.prepare(frame.context)
@@ -709,6 +716,9 @@ export interface PrecipitationOptions {
  * tower cab. Drops fall at their real speed, drift with the wind and its gusts, and are lit by
  * lightning. While the camera is in the cab, rain also leaves droplets on its glass (`CabGlass`),
  * which outlast the last drop.
+ *
+ * None is drawn above the clouds it falls from, and fewer in their upper part (`rainShare`); the drops on the
+ * glass are left alone.
  *
  * An inset draws the drops too, a share of them by its area (`insetDropShare`), and no droplets
  * on the glass.

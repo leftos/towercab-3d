@@ -75,7 +75,7 @@ Main App                    SharedWorker                 Inset
 **Message Types:**
 - `cesium-token`: Cesium Ion access token
 - `settings-update`: Graphics, camera, aircraft settings
-- `weather-update`: Fog density, visibility, sky obscuration, obscuration kind, cloud layers, wind, precipitation (`useInsetStoreSync` puts it in the inset's weather store, so its clouds drift with it and its rain and snow are drawn, fewer drops in a smaller inset)
+- `weather-update`: Fog density, visibility, sky obscuration, obscuration kind, cloud layers, wind, precipitation (`useInsetStoreSync` puts it in the inset's weather store, so its clouds drift with it, from where the main view's stand (see "Cloud drift"), and its rain and snow are drawn, fewer drops in a smaller inset)
 - `imagery-update`: Imagery provider settings
 - `airport-update`: Current airport ICAO, name, position, elevation, time zone (the building lights follow its local hour), tower height (`insetTowerHeight`: the view origin's where the tower position has one) and scenery
 - `register-inset`: Inset registers with viewportId
@@ -156,6 +156,12 @@ The load counts each window's drawing and one run of each window's interpolation
 An inset has no thunderstorm of its own, and lightning does not go over the SharedWorker. The main window decides the storm and starts the flashes, in a top-down view too, and publishes them as `window.__mainLightning` (`publishLightning` in `hooks/useLightning.ts`).
 
 Each inset reads it through `window.parent` in `preRender` (`readMainLightning`), so it flashes with the main view, with the strength timed on the main window's clock. Without a main window to read, or where the inset's own view draws no flashes (top-down, no logarithmic depth buffer), it stays dark. With lightning or weather effects off, no flash is made at all.
+
+### Cloud drift
+
+An inset steps its own cloud drift, and starts it from the main view's: at its first step with a cloud layer it reads `window.__mainCloudDrift(layers)` through `window.parent` (`hooks/weather/mainDrift.ts`) and copies the drift and the noise origin, once.
+
+Every view steps its drift all the time (`runDrift`), also in top-down and with weather effects off, and the main view steps the copy it hands out on to the moment of reading. The inset keeps its own noise origin when the main view's is too far from the inset's anchor, as at another airport. Without a main window to read it starts from rest.
 
 ## Airport Scenery
 

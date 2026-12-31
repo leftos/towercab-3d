@@ -18,12 +18,29 @@ import {
   NO_CLOUDS_FS,
   WEATHER_COMPOSITE_FS,
 } from '@/hooks/weather/cloudStage.glsl'
+import {
+  type DriftRefs,
+  driftLayersOf,
+  fixedToEnuAt,
+  type NoiseFrame,
+  type NoiseOrigin,
+  noiseOriginAt,
+  noisePlacement,
+  runDrift,
+} from '@/hooks/weather/mainDrift'
+import {
+  type CloudFrame,
+  cameraInFrame,
+  currentShift,
+  registerRainShare,
+  stageRainShare,
+} from '@/hooks/weather/rainShare'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
 import { useWeatherStore } from '@/stores/weatherStore'
 import type { ViewMode, WeatherQualityPreset, WindState } from '@/types'
-import { type CloudDriftState, createCloudDrift, stepCloudDrift } from '@/utils/cloudDrift'
-import { type CloudFormUniforms, type CloudLayerUniform, cloudFormUniforms, isStormForm } from '@/utils/cloudForm'
+import { createCloudDrift } from '@/utils/cloudDrift'
+import { type CloudFormUniforms, type CloudLayerUniform, cloudFormUniforms } from '@/utils/cloudForm'
 import { stormsWithin } from '@/utils/cloudNoise'
 import {
   type CloudNoiseTextures,
@@ -47,12 +64,9 @@ import {
   type FogTint,
   type FormMemory,
   type FrameGround,
-  groundBlendShift,
   groundShiftStart,
-  horizontalNoiseOffset,
   NO_FOG_EASE,
   NO_FORM_MEMORY,
-  type NoiseOriginAnchor,
   nextFogEase,
   nextWeatherAnchor,
   noiseOriginNeedsReset,
@@ -76,21 +90,10 @@ const CLOUD_PASS_NAME = 'tc3dWeatherClouds'
 const COMPOSITE_PASS_NAME = 'tc3dWeatherComposite'
 
 /** The stage's east-north-up frame on the ground under its anchor */
-interface EnuFrame {
+interface EnuFrame extends CloudFrame, NoiseFrame {
   anchor: WeatherAnchor
-  fixedToEnu: Cesium.Matrix4
-  ecefToEnuRotation: Cesium.Matrix3
   /** The ground the frame sits on (ellipsoid height) and whether it was sampled */
   ground: FrameGround
-  /** This frame's origin from the noise origin, horizontal only, in this frame's axes; for the puddles and splashes */
-  noiseOffset: Cesium.Cartesian3
-  /** From this frame to the cloud noise field: its east and north in this frame's axes, and this frame's origin in it */
-  noiseEast: Cesium.Cartesian3
-  noiseNorth: Cesium.Cartesian3
-  noisePlace: Cesium.Cartesian2
-  /** Vertical shift of the deck when the frame arrived, blending to 0 (see groundBlendShift) */
-  shiftStartM: number
-  shiftStartMs: number
 }
 
 /** How the shader shapes each layer (`cloudFormUniforms`), a column or component a layer */
@@ -121,8 +124,8 @@ interface StageInputs extends FlashSetting, FormInputs {
   layers: Cesium.Cartesian4[]
   /** Per layer (x..w = layer 0..3), 1 when a higher layer shades it from direct sun (`layerSunShade`) */
   layerShade: Cesium.Cartesian4
-  /** Per layer slot, whether it holds a CB or TCU */
-  layerStorm: readonly boolean[]
+  /** Every reported layer as it is staged, those above the drawn ones too */
+  staged: readonly CloudLayerUniform[]
   layerCount: number
   /** Fog density per meter the fog eases to (`stageFogDensity`), 0 for no fog */
   fogDensity: number
@@ -170,7 +173,7 @@ const NO_INPUTS: StageInputs = {
   ...formInputs([]),
   flashClouds: null,
   layerShade: new Cesium.Cartesian4(0, 0, 0, 0),
-  layerStorm: NO_LAYERS.map(() => false),
+  staged: [],
   layerCount: 0,
   fogDensity: 0,
   fogHeightM: DEFAULT_FOG_HEIGHT_M,
@@ -207,7 +210,7 @@ const INITIAL_FOG_INPUT: FogEaseInput = {
 }
 
 /** Mutable state shared by the stage's hooks and its uniform callbacks */
-interface StageRefs {
+interface StageRefs extends DriftRefs {
   frame: { current: EnuFrame | null }
   inputs: { current: StageInputs }
   fog: { current: FogState }
@@ -216,14 +219,6 @@ interface StageRefs {
   stage: { current: Cesium.PostProcessStageComposite | null }
   /** The forms the layers were last drawn as (`stageHeldClouds`) */
   formMemory: { current: FormMemory }
-  /** Cloud drift: eased wind and per-layer offsets, stepped in `preRender` (`stepCloudDrift`) */
-  drift: { current: CloudDriftState }
-  /** `lightningNow` of the last drift step, or null before the first */
-  driftTimeMs: { current: number | null }
-  /** The weather store's wind, read when stepping the drift */
-  wind: { current: WindState }
-  /** Stepped by `useLightning`; only read here */
-  lightning: Lightning
   /** Stepped by `useGroundWetness`; only read here */
   wetGround: WetGround
   /** The noise the clouds are shaped from, on this viewer's context; null while there is none to draw clouds with */
@@ -232,35 +227,6 @@ interface StageRefs {
   stormMap: { current: Uint8Array | null }
   /** Knobs of this viewport's preset; the uniform callbacks read them live */
   quality: { current: WeatherStageQuality }
-}
-
-/** Where the noise field is fixed in the world; moved per `noiseOriginNeedsReset` */
-interface NoiseOrigin extends NoiseOriginAnchor {
-  point: Cesium.Cartesian3
-  /** ECEF to east-north-up at the point: the axes the noise is fixed in */
-  rotation: Cesium.Matrix3
-}
-
-function fixedToEnuAt(point: Cesium.Cartesian3): Cesium.Matrix4 {
-  return Cesium.Matrix4.inverseTransformation(Cesium.Transforms.eastNorthUpToFixedFrame(point), new Cesium.Matrix4())
-}
-
-function noiseOriginAt({ key, lat, lon }: WeatherAnchor, groundM: number): NoiseOrigin {
-  const point = Cesium.Cartesian3.fromDegrees(lon, lat, groundM)
-  return { key, lat, lon, point, rotation: Cesium.Matrix4.getMatrix3(fixedToEnuAt(point), new Cesium.Matrix3()) }
-}
-
-/** The cloud pass's way from a frame, given by its origin and ECEF rotation, to the noise field */
-function frameNoiseAxes(origin: NoiseOrigin, point: Cesium.Cartesian3, ecefToEnuRotation: Cesium.Matrix3) {
-  const enuToEcef = Cesium.Matrix3.transpose(ecefToEnuRotation, new Cesium.Matrix3())
-  const turn = Cesium.Matrix3.multiply(origin.rotation, enuToEcef, new Cesium.Matrix3())
-  const fromOrigin = Cesium.Cartesian3.subtract(point, origin.point, new Cesium.Cartesian3())
-  const place = Cesium.Matrix3.multiplyByVector(origin.rotation, fromOrigin, fromOrigin)
-  return {
-    noiseEast: Cesium.Matrix3.getRow(turn, 0, new Cesium.Cartesian3()),
-    noiseNorth: Cesium.Matrix3.getRow(turn, 1, new Cesium.Cartesian3()),
-    noisePlace: new Cesium.Cartesian2(place.x, place.y),
-  }
 }
 
 function buildEnuFrame(
@@ -272,25 +238,16 @@ function buildEnuFrame(
   const point = Cesium.Cartesian3.fromDegrees(anchor.lon, anchor.lat, ground.groundM)
   const fixedToEnu = fixedToEnuAt(point)
   const ecefToEnuRotation = Cesium.Matrix4.getMatrix3(fixedToEnu, new Cesium.Matrix3())
-  const fromOrigin = Cesium.Cartesian3.subtract(point, noiseOrigin.point, new Cesium.Cartesian3())
-  const offset = horizontalNoiseOffset(
-    Cesium.Matrix3.multiplyByVector(ecefToEnuRotation, fromOrigin, new Cesium.Cartesian3()),
-  )
   const now = performance.now()
   return {
     anchor,
     fixedToEnu,
     ecefToEnuRotation,
     ground,
-    noiseOffset: new Cesium.Cartesian3(offset.x, offset.y, offset.z),
-    ...frameNoiseAxes(noiseOrigin, point, ecefToEnuRotation),
+    ...noisePlacement(noiseOrigin, point, ecefToEnuRotation),
     shiftStartM: groundShiftStart(previous, ground, now),
     shiftStartMs: now,
   }
-}
-
-function currentShift(frame: EnuFrame): number {
-  return groundBlendShift(frame.shiftStartM, performance.now() - frame.shiftStartMs)
 }
 
 /**
@@ -324,17 +281,6 @@ function stepFog(refs: StageRefs): void {
   fog.tint = shown.tint
   fog.cover = shown.cover
   syncStageEnabled(refs)
-}
-
-/** Advances the cloud drift by the seconds since the last frame, on the flash clock */
-function stepDrift(refs: StageRefs): void {
-  const nowMs = lightningNow(refs.lightning)
-  const lastMs = refs.driftTimeMs.current
-  refs.driftTimeMs.current = nowMs
-  const dtS = lastMs === null ? 0 : Math.max(0, (nowMs - lastMs) / 1000)
-  const { layers: slots, layerStorm } = refs.inputs.current
-  const layers = slots.map((layer, slot) => ({ baseM: layer.x, active: layer.w > 0, isStorm: layerStorm[slot] }))
-  stepCloudDrift(refs.drift.current, refs.wind.current, layers, dtS)
 }
 
 /** Moves a flash's place to the middle of a drawn cumulonimbus near its bearing (`cloudForFlash`), if there is one */
@@ -536,13 +482,7 @@ function createStage(
   }))
 
   const shared = {
-    // The deck shift is added to the camera, which moves the whole field (noise included) relative to it.
-    u_camPosEnu: () => {
-      const current = frame()
-      Cesium.Matrix4.multiplyByPoint(current.fixedToEnu, viewer.camera.positionWC, scratchCam)
-      scratchCam.z += currentShift(current)
-      return scratchCam
-    },
+    u_camPosEnu: () => cameraInFrame(frame(), viewer.camera, scratchCam),
     u_ecefToEnu: () => frame().ecefToEnuRotation,
     // The shader takes the fog as a visibility (density = 1 / visibility); 0 draws no fog.
     u_visibility: () => (fogRef.current.density > 0 ? 1 / fogRef.current.density : 0),
@@ -690,7 +630,6 @@ function useWeatherStageFrame(
   stageOn: boolean,
   refs: StageRefs,
 ): void {
-  const noiseOriginRef = useRef<NoiseOrigin | null>(null)
   const retryPendingRef = useRef(false)
   const [terrainVersion, setTerrainVersion] = useState(0)
   const [sampleAttempt, setSampleAttempt] = useState(0)
@@ -736,9 +675,9 @@ function useWeatherStageFrame(
         previous: previous?.ground ?? null,
         moved: previous?.anchor !== anchor,
       })
-      const kept = noiseOriginRef.current
+      const kept = refs.noiseOrigin.current
       const origin = kept && !noiseOriginNeedsReset(kept, anchor) ? kept : noiseOriginAt(anchor, ground.groundM)
-      noiseOriginRef.current = origin
+      refs.noiseOrigin.current = origin
       setFrame(refs, buildEnuFrame(anchor, ground, previous, origin))
       return ground
     }
@@ -835,10 +774,7 @@ function useWeatherStageComposite(
       syncStageEnabled(refs)
     }
     addStage()
-    const easeFog = viewer.scene.preRender.addEventListener(() => {
-      stepFog(refs)
-      stepDrift(refs)
-    })
+    const easeFog = viewer.scene.preRender.addEventListener(() => stepFog(refs))
     const keepLast = viewer.scene.preRender.addEventListener(() => {
       const current = refs.stage.current
       if (!current || stages.get(stages.length - 1) === current) return
@@ -907,8 +843,9 @@ export function useDrawnFogSource(viewer: Cesium.Viewer | null, fogDrawn: boolea
 function initialStageRefs(
   lightning: Lightning,
   wetGround: WetGround,
-  wind: StageRefs['wind']['current'],
+  wind: WindState,
   quality: WeatherStageQuality,
+  isInset: boolean,
 ): StageRefs {
   return {
     frame: { current: null },
@@ -927,7 +864,11 @@ function initialStageRefs(
     formMemory: { current: NO_FORM_MEMORY },
     drift: { current: createCloudDrift() },
     driftTimeMs: { current: null },
+    noiseOrigin: { current: null },
+    isInset,
+    hasCopiedDrift: { current: false },
     wind: { current: wind },
+    driftLayers: { current: driftLayersOf([]) },
     lightning,
     wetGround,
     noise: { current: null },
@@ -969,6 +910,9 @@ function initialStageRefs(
  * drawn) and one warning is logged. The stage is kept last among the scene's
  * post-process stages, so the aircraft silhouette outlines are fogged and
  * clouded too.
+ *
+ * The cloud drift runs on while the stage is off, and an inset starts from the main view's (`runDrift`). The stage also tells the rain
+ * and snow how much of them there is at the camera's height in the clouds (`stageRainShare`).
  *
  * The east-north-up frame sits on the ground under the anchor from
  * `nextWeatherAnchor`, checked every WEATHER_STAGE_REANCHOR_CHECK_MS: keyed on
@@ -1025,13 +969,14 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   })
 
   const quality = weatherStageQuality(preset)
-  const refs = useRef<StageRefs>(initialStageRefs(lightning, wetGround, wind, quality)).current
+  const refs = useRef<StageRefs>(initialStageRefs(lightning, wetGround, wind, quality, isInset)).current
   useLayoutEffect(() => {
     refs.quality.current = quality
   }, [quality, refs])
   useLayoutEffect(() => {
     refs.wind.current = wind
-  }, [wind, refs])
+    refs.driftLayers.current = driftLayersOf(cloudLayers)
+  }, [wind, cloudLayers, refs])
   useLayoutEffect(() => {
     lightning.runs = showWeatherEffects && showLightning
     lightning.enabled = gates.lightning
@@ -1042,6 +987,8 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   useLayoutEffect(() => {
     wetGround.enabled = gates.wetGround
   }, [wetGround, gates.wetGround])
+  useEffect(() => (viewer && !viewer.isDestroyed() ? runDrift(viewer, refs) : undefined), [viewer, refs])
+  useEffect(() => (viewer ? registerRainShare(viewer, stageRainShare(viewer, refs)) : undefined), [viewer, refs])
   const warnedLogDepthRef = useRef(false)
   const anchor = useWeatherAnchor(viewer, options)
   const noise = useCloudNoise(viewer, refs)
@@ -1090,7 +1037,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
         return layer ? new Cesium.Cartesian4(layer.base, layer.thickness, layer.coverage, 1) : inactive
       }),
       layerShade: new Cesium.Cartesian4(shade[0] ?? 0, shade[1] ?? 0, shade[2] ?? 0, shade[3] ?? 0),
-      layerStorm: NO_LAYERS.map((_, index) => drawn[index] !== undefined && isStormForm(drawn[index].form)),
+      staged: staged.forms,
       layerCount: drawn.length,
       fogDensity,
       fogHeightM,

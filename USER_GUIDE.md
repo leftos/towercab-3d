@@ -810,6 +810,8 @@ TowerCab 3D displays real-time weather based on METAR reports.
 **Rain and Snow:**
 - Drawn for the rain or snow in the METAR; light, moderate and heavy reports differ in how much falls and, for rain, in drop size. Drizzle and hail draw as rain, ice pellets as snow
 - Hidden by buildings, terrain and aircraft in front of them, and never inside the tower cab
+- End at the top of the clouds they fall from: going up from the lowest cloud layer across gaps of at most 2,000 m, the highest top of the broken or overcast layers and CB or TCU reached. With none of these in reach, the highest top of any layer reached
+- Thin out as the camera climbs through the upper part of that cloud (at most 300 m). With Cloud layers off, or no cloud reported, they have no upper limit. Raindrops on the cab windows are not affected
 - Drift with the reported wind and gusts, build up and thin out over a few seconds, darken with the evening, and are lit by lightning
 - [Weather quality](#weather-settings) sets how many drops and flakes are drawn: Medium draws 75% and Low 45% of what High draws, in any weather and at any Rain and snow density. A change of quality thins them out or builds them up over a few seconds
 - Insets draw them too, fewer the smaller they are: on top of what Weather quality sets, an inset covering at least 50% of the main view's area draws all the drops and flakes, one covering at least 15% draws half, and a smaller one a quarter

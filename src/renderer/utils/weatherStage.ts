@@ -114,8 +114,8 @@ export interface StagedClouds {
   drawn: CloudLayerUniform[]
   /** Per drawn layer, 1 when shaded and 0 when lit, judged from every reported layer (`layerSunShade`) */
   shade: number[]
-  /** What every reported layer is drawn as now, to hold at the next staging */
-  forms: HeldForm[]
+  /** Every reported layer, lowest first, and what it is drawn as now, to hold at the next staging */
+  forms: CloudLayerUniform[]
   /** A drawn layer is broken or overcast */
   overcast: boolean
 }
@@ -139,7 +139,7 @@ export function stageClouds(layers: readonly CloudLayer[], held: readonly HeldFo
   return {
     drawn,
     shade: layerSunShade(all).slice(0, WEATHER_STAGE_MAX_LAYERS),
-    forms: all.map(({ base, form, thickness, capped }) => ({ base, form, thickness, capped })),
+    forms: all,
     overcast: drawnLayers.some((layer) => layer.type === 'BKN' || layer.type === 'OVC'),
   }
 }

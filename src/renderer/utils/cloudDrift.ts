@@ -63,6 +63,25 @@ export function createCloudDrift(): CloudDriftState {
 }
 
 /**
+ * Copies a drift into another, whose arrays are written in place, since the stage's uniforms hold on to them.
+ *
+ * @param from - The drift to copy; it may come from another window
+ * @param to - Overwritten; shares nothing with `from` afterwards
+ */
+export function copyCloudDrift(from: CloudDriftState, to: CloudDriftState): void {
+  to.eastMs = from.eastMs
+  to.northMs = from.northMs
+  to.directionDeg = from.directionDeg
+  for (let slot = 0; slot < WEATHER_STAGE_MAX_LAYERS; slot++) {
+    to.offsetEastM[slot] = from.offsetEastM[slot]
+    to.offsetNorthM[slot] = from.offsetNorthM[slot]
+    to.basesM[slot] = from.basesM[slot]
+    to.active[slot] = from.active[slot]
+    to.storms[slot] = from.storms[slot]
+  }
+}
+
+/**
  * How much faster than the reported ground wind a cloud deck drifts at its base:
  * 1 at the ground, rising evenly to 2 at CLOUD_DRIFT_SHEAR_TOP_M and held above.
  *

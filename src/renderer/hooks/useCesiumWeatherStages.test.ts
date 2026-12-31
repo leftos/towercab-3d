@@ -1,113 +1,11 @@
 import * as Cesium from 'cesium'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WeatherStagesOptions } from '@/hooks/useCesiumWeatherStages'
 import type { PrecipitationState } from '@/types'
 
-/**
- * Drives `useCesiumWeatherStages` without a DOM: react's hooks are replaced by a minimal
- * renderer that keeps refs, state and effect deps by call order, runs effects after each
- * render, and re-renders while the effects leave state changed.
- */
-const hookState = vi.hoisted(() => {
-  interface Slot {
-    deps?: unknown[]
-    cleanup?: (() => void) | undefined
-    ref?: { current: unknown }
-    value?: unknown
-    hasValue?: boolean
-    set?: (next: unknown) => void
-  }
-  const slots: Slot[] = []
-  let effects: Array<() => void> = []
-  let layoutEffects: Array<() => void> = []
-  let index = 0
-  let dirty = false
-  const depsChanged = (a: unknown[] | undefined, b: unknown[] | undefined) =>
-    !a || !b || a.length !== b.length || a.some((value, i) => !Object.is(value, b[i]))
-  const slot = (): Slot => {
-    if (!slots[index]) slots[index] = {}
-    return slots[index++]
-  }
-  const register = (target: Slot, fn: () => (() => void) | undefined, deps: unknown[] | undefined) => {
-    if (!depsChanged(target.deps, deps)) return
-    target.deps = deps
-    const run = () => {
-      target.cleanup?.()
-      target.cleanup = fn() ?? undefined
-    }
-    return run
-  }
-  return {
-    begin() {
-      index = 0
-      effects = []
-      layoutEffects = []
-    },
-    clear() {
-      dirty = false
-    },
-    isDirty: () => dirty,
-    runLayoutEffects() {
-      const queued = layoutEffects.splice(0)
-      for (const run of queued) run()
-    },
-    runEffects() {
-      const queued = effects.splice(0)
-      for (const run of queued) run()
-    },
-    reset() {
-      slots.length = 0
-      index = 0
-      effects = []
-      layoutEffects = []
-      dirty = false
-    },
-    unmount() {
-      for (const target of slots) {
-        target.cleanup?.()
-        target.cleanup = undefined
-      }
-    },
-    useRef<T>(initial: T): { current: T } {
-      const target = slot()
-      if (!target.ref) target.ref = { current: initial }
-      return target.ref as { current: T }
-    },
-    useState<T>(initial: T | (() => T)): [T, (next: T | ((previous: T) => T)) => void] {
-      const target = slot()
-      if (!target.hasValue) {
-        target.hasValue = true
-        target.value = typeof initial === 'function' ? (initial as () => T)() : initial
-      }
-      if (!target.set) {
-        target.set = (next: unknown) => {
-          const value = typeof next === 'function' ? (next as (previous: unknown) => unknown)(target.value) : next
-          if (Object.is(value, target.value)) return
-          target.value = value
-          dirty = true
-        }
-      }
-      return [target.value as T, target.set as (next: T | ((previous: T) => T)) => void]
-    },
-    useEffect(fn: () => (() => void) | undefined, deps?: unknown[]) {
-      const run = register(slot(), fn, deps)
-      if (run) effects.push(run)
-    },
-    useLayoutEffect(fn: () => (() => void) | undefined, deps?: unknown[]) {
-      const run = register(slot(), fn, deps)
-      if (run) layoutEffects.push(run)
-    },
-  }
-})
-
-vi.mock('react', () => {
-  const api = {
-    useRef: <T>(initial: T) => hookState.useRef(initial),
-    useState: <T>(initial: T | (() => T)) => hookState.useState(initial),
-    useEffect: (fn: () => (() => void) | undefined, deps?: unknown[]) => hookState.useEffect(fn, deps),
-    useLayoutEffect: (fn: () => (() => void) | undefined, deps?: unknown[]) => hookState.useLayoutEffect(fn, deps),
-  }
-  return { ...api, default: api }
+/** Drives `useCesiumWeatherStages` without a DOM; renders again while the effects leave state changed. */
+vi.mock('react', async () => {
+  const { reactFake } = await import('@/hooks/hookRenderer.testing')
+  return { ...reactFake, default: reactFake }
 })
 
 const settings = vi.hoisted(() => ({
@@ -163,55 +61,7 @@ const airport = vi.hoisted(() => ({
 }))
 vi.mock('@/stores/airportStore', () => ({ useAirportStore: { getState: () => airport } }))
 
-const cloudNoise = vi.hoisted(() => {
-  type Arrive = (noise: object | null) => void
-  const fake = {
-    /** What the load gives, or 'pending' to leave it open until `arrive` */
-    loaded: {} as object | null | 'pending',
-    waiting: [] as Arrive[],
-    /** Loads asked for */
-    loads: 0,
-    /** Whether the graphics card takes no 3D texture */
-    textureless: false,
-    made: [] as { shape: object; detail: object; cells: object; storms: object; destroyed: boolean }[],
-    arrive(noise: object | null) {
-      for (const waiter of fake.waiting.splice(0)) waiter(noise)
-    },
-    reset() {
-      fake.loaded = {}
-      fake.waiting.length = 0
-      fake.made.length = 0
-      fake.loads = 0
-      fake.textureless = false
-    },
-  }
-  return fake
-})
-vi.mock('@/utils/cloudNoiseTexture', () => ({
-  loadCloudNoise: () => ({
-    // biome-ignore lint/suspicious/noThenProperty: a promise that is already there, so one render settles the clouds
-    then(arrive: (noise: object | null) => void) {
-      cloudNoise.loads++
-      if (cloudNoise.loaded === 'pending') cloudNoise.waiting.push(arrive)
-      else arrive(cloudNoise.loaded)
-    },
-  }),
-  createCloudNoiseTextures: () => {
-    if (cloudNoise.textureless) return null
-    const textures = {
-      shape: { name: 'shape' },
-      detail: { name: 'detail' },
-      cells: { name: 'cells' },
-      storms: { name: 'storms' },
-      destroyed: false,
-    }
-    cloudNoise.made.push(textures)
-    return textures
-  },
-  destroyCloudNoiseTextures: (_viewer: unknown, textures: { destroyed: boolean }) => {
-    textures.destroyed = true
-  },
-}))
+vi.mock('@/utils/cloudNoiseTexture', async () => (await import('@/hooks/weather/cloudNoise.testing')).cloudNoiseFake)
 
 const cesiumFakes = vi.hoisted(() => ({
   created: [] as Array<{ name: string; textureScale?: number; uniforms?: Record<string, () => unknown> }>,
@@ -250,6 +100,7 @@ vi.mock('cesium', async (importOriginal) => {
 
 import { KNOTS_TO_MS, STATUTE_MILES_TO_METERS, WEATHER_STAGE_GROUND_BLEND_MS, WET_GROUND_LOOK } from '@/constants'
 import { CLOUD_NOISE, CLOUD_NOISE_RETRY_MS, WET_GROUND_SPLASHES } from '@/constants/weather'
+import { hookState } from '@/hooks/hookRenderer.testing'
 import {
   splashCellOffset,
   useCesiumWeatherStages,
@@ -258,74 +109,18 @@ import {
 } from '@/hooks/useCesiumWeatherStages'
 import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle, lightningStrength, type MainLightning } from '@/hooks/useLightning'
+import { cloudNoise } from '@/hooks/weather/cloudNoise.testing'
+import { noiseOriginAt } from '@/hooks/weather/mainDrift'
+import { rainShare } from '@/hooks/weather/rainShare'
+import { type FakeViewer, fakeViewer, OPTIONS } from '@/hooks/weather/stageViewer.testing'
+import { createCloudDrift } from '@/utils/cloudDrift'
 import { stormsWithin } from '@/utils/cloudNoise'
 import { drawnFog } from '@/utils/drawnFog'
 import { DROP_BUILD_UP_S, DROP_FRAME_MAX_S, DROP_THIN_OUT_S } from '@/utils/precipitationDrops'
 import { getTowerPosition } from '@/utils/towerHeight'
 import { stageFogDensity } from '@/utils/weatherStage'
 
-function fakeViewer() {
-  const noHeight = (_cartographic: Cesium.Cartographic): number | undefined => undefined
-  const stages = {
-    list: [] as unknown[],
-    add(stage: unknown) {
-      this.list.push(stage)
-      return stage
-    },
-    remove(stage: unknown) {
-      const index = this.list.indexOf(stage)
-      if (index >= 0) this.list.splice(index, 1)
-    },
-    get(index: number) {
-      return this.list[index]
-    },
-    get length() {
-      return this.list.length
-    },
-  }
-  return {
-    isDestroyed: () => false,
-    terrainProvider: {},
-    camera: {
-      positionWC: Cesium.Cartesian3.fromDegrees(-122.2208, 37.7213, 60),
-      directionWC: Cesium.Cartesian3.normalize(
-        Cesium.Cartesian3.negate(Cesium.Cartesian3.fromDegrees(-122.2208, 37.7213, 60), new Cesium.Cartesian3()),
-        new Cesium.Cartesian3(),
-      ),
-      get positionCartographic(): Cesium.Cartographic {
-        return Cesium.Cartographic.fromCartesian(this.positionWC) ?? new Cesium.Cartographic()
-      },
-      heading: 0,
-      frustum: { fovy: Math.PI / 4, aspectRatio: 1.5 },
-    },
-    scene: {
-      context: { uniformState: { sunDirectionWC: new Cesium.Cartesian3(0, 0, 1) } },
-      postProcessStages: stages,
-      preRender: new Cesium.Event(),
-      terrainProviderChanged: new Cesium.Event(),
-      logarithmicDepthBuffer: true,
-      frameState: { frameNumber: 0 },
-      globe: { enableLighting: true, getHeight: noHeight },
-    },
-  }
-}
-
-const OPTIONS: WeatherStagesOptions = {
-  airportIcao: 'KOAK',
-  refLat: 37.7213,
-  refLon: -122.2208,
-  airportElevationM: 9,
-  followedCallsign: null,
-  interpolatedAircraft: new Map(),
-  viewMode: '3d',
-  isInset: false,
-  insetAreaShare: null,
-  cloudCover: 0,
-}
-
 let options = OPTIONS
-
-type FakeViewer = ReturnType<typeof fakeViewer>
 
 /** One render of the hook, with the effects it queued, and whether they left state changed. */
 function renderOnce(viewer: FakeViewer): { result: boolean; dirty: boolean } {
@@ -860,6 +655,40 @@ describe('useCesiumWeatherStages cloud drift', () => {
   })
 })
 
+describe('useCesiumWeatherStages rain share', () => {
+  let viewer: FakeViewer
+  const shareAt = (heightM: number) => {
+    viewer.camera.positionWC = Cesium.Cartesian3.fromDegrees(-122.2208, 37.7213, heightM)
+    return rainShare(viewer as unknown as Cesium.Viewer, true)
+  }
+
+  it('is none above an overcast, whole at its base and without clouds, and gone with the viewer', async () => {
+    weather.cloudLayers = [{ altitude: 1000, coverage: 1, type: 'OVC' }]
+    viewer = fakeViewer()
+    await renderSettled(viewer)
+    expect([shareAt(1000), shareAt(1700)]).toEqual([1, 0])
+    settings.weather.showClouds = false
+    settle(viewer)
+    expect(shareAt(1700)).toBe(1)
+    settings.weather.showClouds = true
+    settle(viewer)
+    expect(shareAt(1700)).toBe(0)
+    hookState.unmount()
+    expect(shareAt(1700)).toBe(1)
+  })
+
+  it('counts a ceiling above the four drawn layers', async () => {
+    const few = [300, 600, 900, 1200].map((altitude) => ({ altitude, coverage: 0.1875, type: 'FEW' }))
+    weather.cloudLayers = [...few, { altitude: 1829, coverage: 1, type: 'OVC' }]
+    viewer = fakeViewer()
+    await renderSettled(viewer)
+    expect([shareAt(1829), shareAt(2500)]).toEqual([1, 0])
+    settings.weather.showClouds = false
+    settle(viewer)
+    expect(shareAt(2500)).toBe(1)
+  })
+})
+
 describe('useCesiumWeatherStages lightning', () => {
   let nowMs = 0
 
@@ -1361,6 +1190,173 @@ describe('useCesiumWeatherStages lightning', () => {
     const before = drifted()
     frame(viewer, 30000)
     expect(Math.abs(drifted() - before)).toBeGreaterThan(1)
+  })
+
+  describe("an inset's copy of the main drift", () => {
+    const offset = () => [
+      (uniform('u_layerDriftX') as Cesium.Cartesian4).x,
+      (uniform('u_layerDriftY') as Cesium.Cartesian4).x,
+    ]
+
+    beforeEach(() => {
+      weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
+    })
+
+    /** A main window that publishes a deck moved 1,000 m east and 500 m south */
+    function driftPublisher() {
+      const drift = createCloudDrift()
+      Object.assign(drift, { offsetEastM: [1000, 0, 0, 0], offsetNorthM: [-500, 0, 0, 0], directionDeg: 270 })
+      Object.assign(drift, { basesM: [1000, 0, 0, 0], active: [true, false, false, false] })
+      return { drift, main: { __mainCloudDrift: () => ({ drift, noiseOrigin: null }) } }
+    }
+
+    it('is taken at the first frame with layers', async () => {
+      const [{ drift, main }, layers] = [driftPublisher(), weather.cloudLayers]
+      weather.cloudLayers = []
+      const viewer = await openInset(main)
+      drift.offsetEastM[0] = 2000
+      weather.cloudLayers = layers
+      settle(viewer)
+      frame(viewer, 16)
+      expect(offset()).toEqual([2000, -500])
+    })
+
+    it('gives the clouds a direction to move in when the wind is variable', async () => {
+      weather.wind = { direction: 0, speed: 25, gustSpeed: null, isVariable: true }
+      const viewer = await openInset(driftPublisher().main)
+      const start = offset()[0]
+      frame(viewer, 30000)
+      expect(offset()[0]).toBeLessThan(start - 100)
+    })
+
+    it("puts the noise where the main view's is", async () => {
+      options = { ...OPTIONS, refLat: 37.75 }
+      const main = fakeViewer()
+      await renderSettled(main)
+      options = OPTIONS
+      await renderSettled(main)
+      const inMain = Cesium.Cartesian2.clone(uniform('u_noisePlace') as Cesium.Cartesian2)
+      expect(inMain.y).toBeLessThan(-3000)
+      await openInset()
+      const inInset = uniform('u_noisePlace') as Cesium.Cartesian2
+      expect(Cesium.Cartesian2.distance(inInset, inMain)).toBeLessThan(1e-6)
+    })
+
+    it('holds the time a main view has been top-down', async () => {
+      weather.wind = { direction: 270, speed: 25, gustSpeed: null, isVariable: false }
+      const main = fakeViewer()
+      await renderSettled(main)
+      frame(main)
+      options = { ...OPTIONS, viewMode: 'topdown' }
+      settle(main)
+      frame(main, 60000)
+      await openInset()
+      // Closed form from rest over 60 s with a 20 s ease, sheared at 1,000 of 3,000 m.
+      const expected = -25 * KNOTS_TO_MS * (60 - 20 * (1 - Math.exp(-3))) * (4 / 3)
+      expect(Math.abs(offset()[0] - expected)).toBeLessThan(1)
+    })
+
+    it("moves a layer that arrived while the main view was top-down as the main view's return does", async () => {
+      const layers = weather.cloudLayers
+      weather.cloudLayers = []
+      weather.wind = { direction: 270, speed: 25, gustSpeed: null, isVariable: false }
+      const main = fakeViewer()
+      await renderSettled(main)
+      frame(main)
+      options = { ...OPTIONS, viewMode: 'topdown' }
+      settle(main)
+      weather.cloudLayers = layers
+      settle(main)
+      frame(main, 600000)
+      const held = hookState.suspend()
+      const inset = await openInset()
+      frame(inset, 60000)
+      const inInset = offset()
+      hookState.resume(held)
+      options = OPTIONS
+      settle(main)
+      frame(main)
+      expect(offset()[0]).toBeLessThan(-8000)
+      expect(inInset[0]).toBeCloseTo(offset()[0], 6)
+      expect(inInset[1]).toBeCloseTo(offset()[1], 6)
+    })
+
+    /** Opens an inset beside a main view and gives what draws a frame of both and what renders the main one */
+    async function openBeside(main: FakeViewer) {
+      let held = hookState.suspend()
+      const inset = await openInset()
+      const insetOptions = options
+      return {
+        both(ms: number) {
+          nowMs += ms
+          main.scene.preRender.raiseEvent()
+          inset.scene.preRender.raiseEvent()
+        },
+        renderInset: () => settle(inset),
+        renderMain(mainOptions: typeof options) {
+          const heldInset = hookState.suspend()
+          hookState.resume(held)
+          options = mainOptions
+          settle(main)
+          held = hookState.suspend()
+          hookState.resume(heldInset)
+          options = insetOptions
+        },
+      }
+    }
+
+    it.each([
+      ['top-down from its start', { ...OPTIONS, viewMode: 'topdown' as const }],
+      ['top-down for a while', OPTIONS],
+    ])('stays with a main view that was %s, through a turn of the wind', async (_case, start) => {
+      weather.wind = { direction: 270, speed: 20, gustSpeed: null, isVariable: false }
+      options = start
+      const main = fakeViewer()
+      await renderSettled(main)
+      frame(main)
+      const { both, renderInset, renderMain } = await openBeside(main)
+      renderMain({ ...OPTIONS, viewMode: 'topdown' })
+      both(900000)
+      weather.wind = { ...weather.wind, direction: 360 }
+      renderInset()
+      renderMain({ ...OPTIONS, viewMode: 'topdown' })
+      both(900000)
+      const [eastM, northM] = offset()
+      renderMain(OPTIONS)
+      both(0)
+      expect(eastM).toBeLessThan(-8000)
+      expect(northM).toBeGreaterThan(8000)
+      expect(offset()[0]).toBeCloseTo(eastM, 6)
+      expect(offset()[1]).toBeCloseTo(northM, 6)
+    })
+
+    it("takes the noise origin with the drift, though the main view's moved since the inset's first frame", async () => {
+      const layers = weather.cloudLayers
+      weather.cloudLayers = []
+      const { drift } = driftPublisher()
+      const originAt = (lat: number) => noiseOriginAt({ key: 'airport:KOAK', lat, lon: OPTIONS.refLon as number }, 0)
+      const published = { drift, noiseOrigin: originAt(37.73) }
+      const viewer = await openInset({ __mainCloudDrift: () => published })
+      published.noiseOrigin = originAt(37.75)
+      weather.cloudLayers = layers
+      settle(viewer)
+      frame(viewer, 16)
+      const northM = Cesium.Cartesian3.distance(published.noiseOrigin.point, originAt(OPTIONS.refLat as number).point)
+      expect((uniform('u_noisePlace') as Cesium.Cartesian2).y).toBeCloseTo(-northM, 0)
+      expect(offset()).toEqual([1000, -500])
+    })
+
+    it('is taken once, whatever becomes of the main drift or the airport', async () => {
+      const { drift, main } = driftPublisher()
+      const viewer = await openInset(main)
+      drift.offsetEastM[0] = 9000
+      frame(viewer, 16)
+      expect(offset()).toEqual([1000, -500])
+      options = { ...options, airportIcao: 'KSFO', refLat: 37.6155, refLon: -122.38 }
+      await renderSettled(viewer)
+      frame(viewer, 16)
+      expect(offset()).toEqual([1000, -500])
+    })
   })
 
   it('makes flashes for insets while the main view is top-down, and stays dark itself', async () => {

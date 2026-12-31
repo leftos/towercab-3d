@@ -3,65 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Precipitation, WeatherQualityPreset } from '@/types'
 
 /**
- * Drives `useCesiumPrecipitation` without a DOM or a GPU: react's hooks are replaced by a minimal
- * renderer that keeps refs and effect deps by call order, and Cesium's private renderer classes by
+ * Drives `useCesiumPrecipitation` without a DOM or a GPU: Cesium's private renderer classes are replaced by
  * fakes that count what is built and destroyed.
  */
-const hookState = vi.hoisted(() => {
-  interface Slot {
-    deps?: unknown[]
-    cleanup?: (() => void) | undefined
-    ref?: { current: unknown }
-  }
-  const slots: Slot[] = []
-  let effects: Array<() => void> = []
-  let index = 0
-  const depsChanged = (a: unknown[] | undefined, b: unknown[] | undefined) =>
-    !a || !b || a.length !== b.length || a.some((value, i) => !Object.is(value, b[i]))
-  const slot = (): Slot => {
-    if (!slots[index]) slots[index] = {}
-    return slots[index++]
-  }
-  return {
-    begin() {
-      index = 0
-      effects = []
-    },
-    runEffects() {
-      for (const run of effects.splice(0)) run()
-    },
-    reset() {
-      slots.length = 0
-    },
-    unmount() {
-      for (const target of slots) {
-        target.cleanup?.()
-        target.cleanup = undefined
-      }
-    },
-    useRef<T>(initial: T): { current: T } {
-      const target = slot()
-      if (!target.ref) target.ref = { current: initial }
-      return target.ref as { current: T }
-    },
-    useEffect(fn: () => (() => void) | undefined, deps?: unknown[]) {
-      const target = slot()
-      if (!depsChanged(target.deps, deps)) return
-      target.deps = deps
-      effects.push(() => {
-        target.cleanup?.()
-        target.cleanup = fn() ?? undefined
-      })
-    },
-  }
-})
-
-vi.mock('react', () => {
-  const api = {
-    useRef: <T>(initial: T) => hookState.useRef(initial),
-    useEffect: (fn: () => (() => void) | undefined, deps?: unknown[]) => hookState.useEffect(fn, deps),
-  }
-  return { ...api, default: api }
+vi.mock('react', async () => {
+  const { reactFake } = await import('@/hooks/hookRenderer.testing')
+  return { ...reactFake, default: reactFake }
 })
 
 const gpu = vi.hoisted(() => {
@@ -166,9 +113,11 @@ vi.mock('@/hooks/useLightning', () => ({
   lightningClock: () => performance.now(),
 }))
 
+import { hookState } from '@/hooks/hookRenderer.testing'
 import { type PrecipitationOptions, useCesiumPrecipitation } from '@/hooks/useCesiumPrecipitation'
 import { cabGlassHandle } from '@/hooks/weather/cabGlass'
 import { PRECIPITATION_FS, PRECIPITATION_VS } from '@/hooks/weather/precipitation.glsl'
+import { registerRainShare, stageRainShare } from '@/hooks/weather/rainShare'
 import { DROP_BUILD_UP_S, DROP_THIN_OUT_S } from '@/utils/precipitationDrops'
 import { getTowerPosition } from '@/utils/towerHeight'
 import { weatherStageQuality } from '@/utils/weatherStage'
@@ -472,6 +421,56 @@ describe('useCesiumPrecipitation', () => {
     render()
     expect(run(1).length).toBe(0)
     expect(gpu.vertexArrays.map((array) => array.destroyed)).toEqual([1])
+  })
+
+  it.each([RAIN, SNOW])('draws the share of the $type that falls at the camera, at once', (kind) => {
+    report(kind)
+    render()
+    const [{ instanceCount: full }] = run(DROP_BUILD_UP_S + 1)
+    let share = 0
+    const unregister = registerRainShare(viewer as unknown as Cesium.Viewer, () => share)
+    expect(frame().length).toBe(0)
+    share = 0.5
+    expect(frame()[0].instanceCount).toBe(Math.round(full / 2))
+    unregister()
+    expect(frame()[0].instanceCount).toBe(full)
+  })
+
+  it('keeps its resources at a share of 0, until the rain itself has thinned out', () => {
+    let share = 1
+    registerRainShare(viewer as unknown as Cesium.Viewer, () => share)
+    render()
+    run(DROP_BUILD_UP_S + 1)
+    share = 0
+    expect(run(1).length).toBe(0)
+    expect(gpu.vertexArrays.map((array) => array.destroyed)).toEqual([0])
+    share = 1
+    expect(frame().length).toBe(1)
+    expect(gpu.vertexArrays).toHaveLength(1)
+    share = 0
+    report()
+    run(DROP_THIN_OUT_S + 1)
+    expect(gpu.vertexArrays.map((array) => array.destroyed)).toEqual([1])
+  })
+
+  it('pushes no leftover drops when rain and clouds end at once below the camera', () => {
+    const seen = viewer as unknown as Cesium.Viewer
+    // Without a turn into the frame the camera is thousands of kilometres above it.
+    const frameBelow = { fixedToEnu: Cesium.Matrix4.IDENTITY, shiftStartM: 0, shiftStartMs: 0 }
+    const overcast = { base: 610, thickness: 600, coverage: 1, form: 'stratocumulus' as const, capped: false }
+    const inputs = { current: { staged: [overcast] } }
+    registerRainShare(seen, stageRainShare(seen, { frame: { current: frameBelow }, inputs }))
+    render()
+    run(DROP_BUILD_UP_S + 1)
+    report()
+    inputs.current = { staged: [] }
+    for (let ms = 0; ms < 5000; ms += STEP_MS) expect(frame().length).toBe(0)
+  })
+
+  it('draws 75,000 of the 150,000 drops of heavy rain at half the share', () => {
+    registerRainShare(viewer as unknown as Cesium.Viewer, () => 0.5)
+    render()
+    expect(run(DROP_BUILD_UP_S + 1)[0].instanceCount).toBe(75_000)
   })
 
   it('pushes nothing in a pick pass', () => {
