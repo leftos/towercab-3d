@@ -63,6 +63,8 @@ Entry points per layer:
   `convertModel()` queues a conversion through the Rust backend: 2 at a time on the desktop, while a remote browser asks `POST /api/msfs/convert`, 1 at a time, and retries a 503 up to 3 times. The service also keeps the memory and disk cache with LRU eviction.
 - `msfs.rs`: `detect_msfs_installations()` finds the FSLTL and AIG folders; `list_fsltl_models()` / `list_aig_models()` parse `aircraft.cfg` and index liveries with their own texture folders and `texture.cfg` fallbacks. Model indexes are held in memory and cached as JSON files, and only changed aircraft folders are re-indexed (see "Model Index Cache").
 
+  A source counts as installed when its folder in the Community folder (`fsltl-traffic-base`, `aig-aitraffic-oci`) holds `SimObjects/Airplanes` (`source_package`). FSLTL's rules files are not looked at: their names differ between its versions.
+
   `convert_msfs_model()` is the host command, awaiting the `ConversionOwner`. `scan_cache_directory()` loads pre-converted models at startup, keyed by the source and title embedded in each GLB, and `find_cached_model()` returns a livery's cached GLB, or null.
 - `fsltl_converter`: reads a JSON job (`--job`), writes a JSON result (`--result`), converts glTF plus DDS textures to GLB at the chosen texture scale (full, 2k, 1k or 512), and handles several liveries per aircraft folder. It is built with PyInstaller (`pnpm run build:converter`); the build then runs it with `--self-test` and fails when it does not start.
 

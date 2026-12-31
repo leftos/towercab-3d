@@ -951,8 +951,6 @@ struct SourceConfig {
     source: &'static str,
     /// The package's folder name in the Community folder
     package_folder: &'static str,
-    /// A path inside the package folder that must exist for the package to count as installed
-    package_marker: &'static str,
     /// Folder prefix to filter (e.g., "FSLTL_" or "AIGAIM_")
     folder_prefix: &'static str,
 }
@@ -960,21 +958,20 @@ struct SourceConfig {
 const FSLTL_SOURCE: SourceConfig = SourceConfig {
     source: "fsltl",
     package_folder: "fsltl-traffic-base",
-    package_marker: "FSLTL_Rules.vmr",
     folder_prefix: "FSLTL_",
 };
 
 const AIG_SOURCE: SourceConfig = SourceConfig {
     source: "aig",
     package_folder: "aig-aitraffic-oci",
-    package_marker: "SimObjects/Airplanes",
     folder_prefix: "AIGAIM_",
 };
 
-/// The source's package folder in the Community folder, None when the package is not installed
+/// The source's package folder in the Community folder, None when the package is not installed:
+/// it counts as installed when it holds SimObjects/Airplanes, which the models are read from
 fn source_package(community: &Path, config: &SourceConfig) -> Option<PathBuf> {
     let package = community.join(config.package_folder);
-    package.join(config.package_marker).exists().then_some(package)
+    package.join("SimObjects").join("Airplanes").is_dir().then_some(package)
 }
 
 /// Gives the canonical path of a source's package in the Community folder the settings name at the
@@ -3019,9 +3016,7 @@ impl SourceState {
     fn of(source: &SourceIndex, enabled: bool, community: Option<&str>) -> Self {
         let package = community
             .filter(|_| enabled)
-            .and_then(|community| source_package(Path::new(community), &source.config))
-            // Detection accepts an FSLTL package without this folder, which a listing never indexes
-            .filter(|package| package.join("SimObjects").join("Airplanes").exists());
+            .and_then(|community| source_package(Path::new(community), &source.config));
         let Some(package) = package else {
             return SourceState::Absent;
         };
@@ -5899,7 +5894,6 @@ mod tests {
         /// Install an FSLTL package with one B738 livery
         fn install_fsltl(&self, title: &str) {
             livery_folder(&self.fsltl_package(), "FSLTL_B738_T", "B738", title);
-            write_fixture(&self.fsltl_package().join("FSLTL_Rules.vmr"), "");
         }
 
         /// Install an AIG package with one A320 livery
@@ -6096,8 +6090,8 @@ mod tests {
     fn a_source_without_its_package_does_not() {
         let host = HostFolders::new();
         host.install_aig("T Removed");
-        // An FSLTL package without SimObjects/Airplanes counts as installed, but is never listed
-        write_fixture(&host.fsltl_package().join("FSLTL_Rules.vmr"), "");
+        // An FSLTL folder without SimObjects/Airplanes does not count as installed
+        write_fixture(&host.fsltl_package().join("manifest.json"), "");
         let store = host.store();
         host.list_aig(&store);
         let listed = remote_index(&store, &host.settings());
@@ -6113,6 +6107,21 @@ mod tests {
             find_index_entry(&store, &host.settings(), "T Removed"),
             IndexLookup::Unknown
         ));
+    }
+
+    #[test]
+    fn detection_goes_by_the_models_folder_not_a_rules_file() {
+        let host = HostFolders::new();
+        let community = host.community().display().to_string();
+        let detect = || detect_msfs_installations(community.clone()).expect("detect");
+        write_fixture(&host.fsltl_package().join("manifest.json"), "");
+        assert!(!detect().fsltl_found, "a folder without SimObjects/Airplanes is no install");
+        write_fixture(&host.fsltl_package().join("FSLTL_rules_Option1.vmr"), "");
+        host.install_fsltl("T One");
+        host.install_aig("T One");
+        let found = detect();
+        assert!(found.fsltl_found, "FSLTL is found under a renamed rules file");
+        assert!(found.aig_found, "AIG is found");
     }
 
     #[test]

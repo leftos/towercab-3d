@@ -96,6 +96,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - An aircraft still on the runway no longer reads **Climbing** or **Go-around** in the **Nearby aircraft** list.
 - An old or foreign sign-in link no longer breaks a vNAS sign-in in progress; the app says so and keeps waiting for the right one.
 - An aircraft you follow stays in view when it flies beyond the Traffic data radius.
+- FSLTL is found again after its latest update, which renamed its rules files and made the app say **Not installed**.
 - FSLTL and AIG models in a Community folder on a network share can now be converted.
 - Starting the app or pressing **Clear Cache** no longer deletes `.glb` files in the model cache folder that TowerCab did not convert.
 - Closing or reloading the page on another device now frees its place in the queue for converting aircraft models.
