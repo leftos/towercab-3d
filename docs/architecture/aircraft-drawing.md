@@ -42,7 +42,7 @@ Flight phase detection (`utils/aircraft/flightPhaseDetector.ts` raw phase, `phas
 
 The phase clock holds through the small backward steps of live display time; a step back larger than `DISPLAY_TIME_REGRESSION_TOLERANCE_MS` (a replay scrubbed back), or a jump forward of more than 30 s, drops the aircraft's phase state and history. An airport change drops every aircraft's in `calculateSmartSort`, before the first detection against the new runways, and so does deselecting the airport (`resetPhases` in `airportStore.ts`).
 
-Touchdown is read from the source: vNAS ground contact (`inContact`, when it reports a height above ground) or the ground flag (RealTraffic). Over the runway after an approach an aircraft reads Short final until then.
+Touchdown is read from the source: vNAS ground contact (`inContact`, when it reports a height above ground) or the ground flag (RealTraffic, ADS-B). Over the runway after an approach an aircraft reads Short final until then.
 
 A source that says nothing of ground contact (VATSIM, and vNAS recordings with neither field) is read from the picture (`hasTouchedDownAsDrawn`): the aircraft has touched down when it is drawn fully on the terrain (`isDrawnOnTerrain`).
 
@@ -54,7 +54,7 @@ Once shown rolling an aircraft is let go later than it was taken, so the label d
 
 Two limits: a touch and go that reads about 30 ft high shows Go-around and never Rollout, and a landing that reads high on a falling runway shows Rollout only once it slows.
 
-While the newest report shown is from vNAS or RealTraffic (`isReportedOften`), an aligned aircraft on the runway is labelled from its stay there (`utils/aircraft/runwayStay.ts`): evidence of a landing, whether it was called Rolling, the lowest speed since the landing, a stop since, and how it was first seen.
+While the newest report shown is from vNAS, RealTraffic or ADS-B (`isReportedOften`), an aligned aircraft on the runway is labelled from its stay there (`utils/aircraft/runwayStay.ts`): evidence of a landing, whether it was called Rolling, the lowest speed since the landing, a stop since, and how it was first seen.
 
 A landing is evidenced by an approach, or for an aircraft first seen on the runway by its speed, a steady or falling speed and its flight plan (`isFirstSeenLanding`); speed gained on the runway never is. It reads Rollout until it takes off again (`takesOffAgain`): well above its lowest speed at `ROLL_CERTAIN_SPEED_KTS` or more, or accelerating away from a stop.
 
@@ -64,7 +64,7 @@ VATSIM keeps the scored rule: an aligned aircraft below `ROLL_MIN_SPEED_KTS` rea
 
 The measured acceleration (`computeWindowedAcceleration`) scores only at `ROLL_ACCELERATION_MIN_SPEED_KTS` or more, since a VATSIM aircraft below that may be taxiing or slowing into a line-up.
 
-No source reads Climbing or Go-around on the ground. A go-around needs a sustained approach behind it and, from vNAS or RealTraffic, `GO_AROUND_MIN_GAIN_FT` gained over the lowest recent height, and after a touchdown a new approach counts only once `NEW_APPROACH_MIN_HEIGHT_FT` above it.
+No source reads Climbing or Go-around on the ground. A go-around needs a sustained approach behind it and, from vNAS, RealTraffic or ADS-B, `GO_AROUND_MIN_GAIN_FT` gained over the lowest recent height, and after a touchdown a new approach counts only once `NEW_APPROACH_MIN_HEIGHT_FT` above it.
 
 ## The model pool
 

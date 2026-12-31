@@ -93,6 +93,12 @@ export interface ScenarioOptions {
    */
   realtrafficOnGround?: (callsign: string, tg: number, truth: TruthSample) => boolean
   /**
+   * Feed each flight as the ADS-B adapter does, instead of the VATSIM and vNAS feeds: one answer every 2 s for all
+   * flights, received 150 ms after its time, with positions 1 s old, the truth sample's own ground flag and ground
+   * track, its vertical rate in the air, and no height above ground.
+   */
+  adsb?: boolean
+  /**
    * Feet the phase detector's field elevation sits below the sim's ground, so every reported altitude reads that much
    * above the field (a datum above the wheels, or scenery off the airport database); 0 when omitted.
    */
@@ -184,7 +190,8 @@ export interface ScenarioResult {
 interface Observation {
   callsign: string
   receivedAt: number
-  isVatsim: boolean
+  /** Added with everything else due in its frame (VATSIM, ADS-B), not on its own */
+  isBatched: boolean
   // biome-ignore lint/suspicious/noExplicitAny: the store's observation payload is passed through untyped
   observation: any
   // biome-ignore lint/suspicious/noExplicitAny: the store's metadata payload is passed through untyped
@@ -244,13 +251,14 @@ function vatsimTimes(f: Flight, durationS: number, shiftS: number): number[] {
 function makeObservation(
   f: Flight,
   tg: number,
-  source: 'vatsim' | 'vnas' | 'realtraffic',
+  source: 'vatsim' | 'vnas' | 'realtraffic' | 'adsb',
   groundState: boolean | null,
   groundEllip: number,
   report: FlightReport,
 ) {
   const s = truthAt(f.samples, tg - f.offset) as TruthSample
   const { lat, lon } = toLatLon(s.x, s.y)
+  const isTransponder = source === 'realtraffic' || source === 'adsb'
   return {
     latitude: lat,
     longitude: lon,
@@ -259,10 +267,10 @@ function makeObservation(
     groundspeed: s.gs,
     groundTrack: source === 'vatsim' ? null : s.course,
     headingIsTrue: true,
-    onGround: source === 'realtraffic' ? s.onGround : groundState,
+    onGround: isTransponder ? s.onGround : groundState,
     pitch: null,
     roll: null,
-    verticalRate: source === 'realtraffic' ? s.vs : null,
+    verticalRate: isTransponder ? s.vs : null,
     observedAt: T0 + tg * 1000,
     receivedAt: 0,
     source,
@@ -271,18 +279,23 @@ function makeObservation(
   }
 }
 
-function vatsimObservations(f: Flight, times: number[], groundEllip: number, report: FlightReport): Observation[] {
-  const meta = {
+/** What a source that knows the flight plan says of a flight. */
+function planMetadata(f: Flight, report: FlightReport) {
+  return {
     cid: 1,
     aircraftType: report.aircraftType,
     transponder: '1200',
     departure: f.departure,
     arrival: f.arrival,
   }
+}
+
+function vatsimObservations(f: Flight, times: number[], groundEllip: number, report: FlightReport): Observation[] {
+  const meta = planMetadata(f, report)
   return times.map((tg) => {
     const observation = makeObservation(f, tg, 'vatsim', null, groundEllip, report)
     observation.receivedAt = observation.observedAt + 400 + ((tg * 7919) % 1000)
-    return { callsign: f.callsign, receivedAt: observation.receivedAt, isVatsim: true, observation, metadata: meta }
+    return { callsign: f.callsign, receivedAt: observation.receivedAt, isBatched: true, observation, metadata: meta }
   })
 }
 
@@ -293,13 +306,7 @@ function realtrafficObservations(
   groundEllip: number,
   report: FlightReport,
 ): Observation[] {
-  const meta = {
-    cid: 1,
-    aircraftType: report.aircraftType,
-    transponder: '1200',
-    departure: f.departure,
-    arrival: f.arrival,
-  }
+  const meta = planMetadata(f, report)
   const end = f.samples[f.samples.length - 1].t
   const periodS = opts.realtrafficPeriodS ?? 1
   const out: Observation[] = []
@@ -314,7 +321,30 @@ function realtrafficObservations(
       )
     }
     observation.receivedAt = observation.observedAt + 300
-    out.push({ callsign: f.callsign, receivedAt: observation.receivedAt, isVatsim: false, observation, metadata: meta })
+    out.push({ callsign: f.callsign, receivedAt: observation.receivedAt, isBatched: false, observation, metadata: meta })
+  }
+  return out
+}
+
+/** Seconds between two ADS-B answers */
+const ADSB_PERIOD_S = 2
+/** How old each position of an ADS-B answer is (s) */
+const ADSB_POSITION_AGE_S = 1
+/** How long after its time an ADS-B answer is received (ms) */
+export const ADSB_LATENCY_MS = 150
+
+/** One flight's positions in the ADS-B answers, which come at the same times for every flight. */
+function adsbObservations(f: Flight, durationS: number, groundEllip: number, report: FlightReport): Observation[] {
+  const metadata = planMetadata(f, report)
+  const out: Observation[] = []
+  for (let answerS = 0; answerS <= durationS; answerS += ADSB_PERIOD_S) {
+    const tg = answerS - ADSB_POSITION_AGE_S
+    if (tg - f.offset < f.samples[0].t || tg - f.offset > f.samples[f.samples.length - 1].t) continue
+    const made = makeObservation(f, tg, 'adsb', null, groundEllip, report)
+    const answeredAt = T0 + answerS * 1000
+    const receivedAt = answeredAt + ADSB_LATENCY_MS
+    const observation = { ...made, answeredAt, receivedAt, verticalRate: made.onGround ? null : made.verticalRate }
+    out.push({ callsign: f.callsign, receivedAt, isBatched: true, observation, metadata })
   }
   return out
 }
@@ -345,7 +375,7 @@ function vnasObservations(
       delete observation.heightAboveGround
     }
     observation.receivedAt = observation.observedAt + 80
-    out.push({ callsign: f.callsign, receivedAt: observation.receivedAt, isVatsim: false, observation, metadata: meta })
+    out.push({ callsign: f.callsign, receivedAt: observation.receivedAt, isBatched: false, observation, metadata: meta })
   }
   return out
 }
@@ -358,6 +388,10 @@ function buildObservations(flights: Flight[], opts: ScenarioOptions, groundEllip
     const report: FlightReport = { aircraftType, restM: restFt * 0.3048 }
     if (opts.realtraffic) {
       out.push(...realtrafficObservations(f, opts, groundEllip, report))
+      continue
+    }
+    if (opts.adsb) {
+      out.push(...adsbObservations(f, opts.durationS, groundEllip, report))
       continue
     }
     const times = vatsimTimes(f, opts.durationS, opts.vatsimShiftS ?? 0)
@@ -433,13 +467,13 @@ function terrainFor(map: AircraftMap, groundEllip: number, terrainHeight: number
   return terrain
 }
 
-/** Feeds every observation whose receive time has passed; VATSIM in a batch, vNAS one at a time. */
+/** Feeds every observation whose receive time has passed; VATSIM and ADS-B in a batch, the others one at a time. */
 function drainObservations(tl: TimelineModule, observations: Observation[], from: number, now: number): number {
   const batch: Observation[] = []
   let i = from
   while (i < observations.length && observations[i].receivedAt <= now) {
     const o = observations[i++]
-    if (o.isVatsim) batch.push(o)
+    if (o.isBatched) batch.push(o)
     else tl.useAircraftTimelineStore.getState().addObservation(o.callsign, o.observation, o.metadata)
   }
   if (batch.length > 0) tl.useAircraftTimelineStore.getState().addObservationBatch(batch)

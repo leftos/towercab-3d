@@ -60,6 +60,7 @@ import {
   survivesPrune,
   type TimelineMaps,
 } from '@/stores/timeline/sampleAdmission'
+import { clearSourceClock, noteAnswers } from '@/stores/timeline/sourceClock'
 import { applyDrops, findDrops, removeTimelines } from '@/stores/timeline/sourceDropRemoval'
 import type { AircraftTimelineStore, GraveyardEntry } from '@/stores/timeline/storeState'
 import { forgetStopDecisionsAfter } from '@/stores/timeline/vnasStillness'
@@ -219,8 +220,9 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
    */
   addObservation: (callsign, observation, metadata) => {
     if (keptForLater([{ callsign, observation, metadata }])) return
+    noteAnswers([{ observation }])
 
-    const { timelines } = get()
+    const { timelines, dynamicDelays } = get()
     const existing = timelines.get(callsign)
 
     // Merge metadata to preserve VATSIM flight plan data when vNAS provides positions
@@ -274,7 +276,6 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     recordObservationRest(callsign, observation, mergedMetadata.aircraftType)
 
     // Update dynamic delay state
-    const { dynamicDelays } = get()
     const dynamicDelay = updateDynamicDelayState(
       delayOnSteppedClock(dynamicDelays.get(callsign), clockStepMs),
       observations,
@@ -323,6 +324,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
    */
   addObservationBatch: (batch) => {
     if (keptForLater(batch)) return
+    noteAnswers(batch)
     storeUpdates(batch, admitUpdates)
 
     // Broadcast observations to insets (if callback registered by main app)
@@ -335,8 +337,11 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     forgetKeptRecording()
     interruptLags()
     const removed = new Set<string>()
+    const rounds = takeHeldRounds()
+    // All before the first round: an aircraft's updates stand together in one, and later rounds hold earlier answers
+    noteAnswers(rounds.flatMap(({ updates }) => updates))
     // The updates were broadcast when they arrived
-    for (const { updates, drops, removals } of takeHeldRounds()) {
+    for (const { updates, drops, removals } of rounds) {
       if (updates.length > 0) storeUpdates(updates, admitHeldUpdates)
       for (const callsign of [
         ...applyDrops(useAircraftTimelineStore, drops),
@@ -498,6 +503,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     clearBroadcastCallback?.()
     clearHeldUpdates()
     clearDropped()
+    clearSourceClock()
     forgetKeptRecording()
     for (const callsign of get().timelines.keys()) forgetAircraftRest(callsign)
     set({

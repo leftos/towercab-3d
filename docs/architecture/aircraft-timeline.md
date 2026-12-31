@@ -8,10 +8,10 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 
 | Task | Files, in order | Deep doc |
 |---|---|---|
-| Find your way in the aircraft timeline code | `stores/aircraftTimelineStore.ts` (the store's state, actions and broadcast callbacks), then in `stores/timeline/`: `storeState.ts` (the state and action types), `sampleAdmission.ts` (admitting a sample, reported types, surviving a prune), `drawnSamples.ts` (which samples a frame draws from), `vnasStillness.ts` (still and stopped vNAS aircraft, cadence), `displayDelay.ts` (the display delay), `motionMath.ts` (interpolation, extrapolation, headings), `drawState.ts` (what earlier frames left), `recordedTimelines.ts` (what a replay or saved file keeps), `sourceDropRemoval.ts` (source drops, removals), `interpolateTimeline.ts` (one aircraft's drawn state for a frame), `frameClock.ts` (display time, bracket fractions, draw range), `motionPastSamples.ts` (motion past the newest sample), `reportDrawing.ts` (drawing toward a report, headings), `bracketGaps.ts` (gaps closed within a bracket), `heldPointDrawing.ts` (stopped and held points), `drawnHeight.ts` (height above ground), `settleRuns.ts` (height runs for contact and resting height) | "Aircraft Data Flow (VATSIM & RealTraffic)" below |
+| Find your way in the aircraft timeline code | `stores/aircraftTimelineStore.ts` (the store's state, actions and broadcast callbacks), then in `stores/timeline/`: `storeState.ts` (the state and action types), `sampleAdmission.ts` (admitting a sample, reported types, surviving a prune), `drawnSamples.ts` (which samples a frame draws from), `vnasStillness.ts` (still and stopped vNAS aircraft, cadence), `displayDelay.ts` (the display delay), `motionMath.ts` (interpolation, extrapolation, headings), `drawState.ts` (what earlier frames left), `sourceClock.ts` (the clock of a source drawn at one moment), `recordedTimelines.ts` (what a replay or saved file keeps), `sourceDropRemoval.ts` (source drops, removals), `interpolateTimeline.ts` (one aircraft's drawn state for a frame), `frameClock.ts` (display time, bracket fractions, draw range), `motionPastSamples.ts` (motion past the newest sample), `reportDrawing.ts` (drawing toward a report, headings), `bracketGaps.ts` (gaps closed within a bracket), `heldPointDrawing.ts` (stopped and held points), `drawnHeight.ts` (height above ground), `settleRuns.ts` (height runs for contact and resting height) | "Aircraft Data Flow (VATSIM & RealTraffic)" below |
 | A vNAS aircraft's bracket and the parked-silence hold | `stores/timeline/drawnSamples.ts` (`filterObservationsForSource`) → `stores/timeline/interpolateTimeline.ts` (`interpolateTimeline`) → `stores/timeline/frameClock.ts` (`bracketFraction`) → `stores/timeline/drawnHeight.ts` (`heightAboveGroundAt`) → `stores/timeline/vnasStillness.ts` (`holdsUntilLastCadence`), `stores/observationSearch.ts` (`findBracketingObservations`) → `utils/aircraft/reportEase.ts` → `hooks/interpolation/contactFrame.ts` (`isSeek`) → `hooks/interpolation/contactHold.ts` (`contactHoldAt`) → `tests/motion/contactHold.test.ts` → `tests/motion/parkedVnas.test.ts` → `tests/motion/reportEase.test.ts` | "Aircraft Data Flow (VATSIM & RealTraffic)" below |
 | Where a drawn aircraft starts when it heads for its next report (no standing frame, no jump) | `stores/timeline/interpolateTimeline.ts` (`interpolateTimeline`) → `stores/timeline/reportDrawing.ts` (`restartReason`, `arrivesAtBefore`) → `stores/timeline/frameClock.ts` (`rampStartDisplayTime`) → `stores/timeline/drawState.ts` (`lastDrawnDisplayTime`, `LAST_DRAWN_TIME_MAX_GAP_MS`) → `tests/motion/steadyMotion.test.ts` → `tests/motion/parkedVnas.test.ts` | "From one bracket to the next" below |
-| A sample from arrival to the timeline (clocks, drops, ordering), and drawing past the last sample | `src-tauri/src/vnas.rs` (`From<&TowerCabAircraftDto>`) → `stores/vnasStore.ts` (`handleAircraftUpdate`, `nextGroundspeed`) → `stores/aircraftTimelineStore.ts` (`addObservation`, `addObservationBatch`) → `stores/timeline/sampleAdmission.ts` (`admitObservation`, `survivesPrune`) → `stores/timeline/drawnSamples.ts` (`filterObservationsForSource`) → `stores/timeline/motionPastSamples.ts` (`motionPastSample`) → `stores/timeline/interpolateTimeline.ts` (`interpolateTimeline`) → `stores/timeline/motionMath.ts` (`extrapolatePosition`) → `utils/aircraft/samplesEnd.ts` → `utils/aircraft/reportEase.ts` → `hooks/useAircraftInterpolation.ts` (the draw gate) → `tests/motion/samplesEnd.test.ts` → `tests/motion/reportEase.test.ts` → `tests/motion/vnasSilence.test.ts` → `tests/motion/clockStep.test.ts` → `tests/vnasSessionEnd.test.ts`, `tests/vnasStore.groundspeed.test.ts` at the repo root | "Aircraft Data Flow (VATSIM & RealTraffic)" below |
+| A sample from arrival to the timeline (clocks, drops, ordering), and drawing past the last sample | `src-tauri/src/vnas.rs` (`From<&TowerCabAircraftDto>`) → `stores/vnasStore.ts` (`handleAircraftUpdate`, `nextGroundspeed`) → `stores/aircraftTimelineStore.ts` (`addObservation`, `addObservationBatch`) → `stores/timeline/sampleAdmission.ts` (`admitObservation`, `survivesPrune`) → `stores/timeline/drawnSamples.ts` (`filterObservationsForSource`) → `stores/timeline/sourceClock.ts` (`noteAnswers`, `offsetAt`) → `stores/timeline/motionPastSamples.ts` (`motionPastSample`) → `stores/timeline/interpolateTimeline.ts` (`interpolateTimeline`) → `stores/timeline/motionMath.ts` (`extrapolatePosition`) → `utils/aircraft/samplesEnd.ts` → `utils/aircraft/reportEase.ts` → `hooks/useAircraftInterpolation.ts` (the draw gate) → `tests/motion/samplesEnd.test.ts` → `tests/motion/reportEase.test.ts` → `tests/motion/vnasSilence.test.ts` → `tests/motion/clockStep.test.ts` → `tests/motion/adsbClock.test.ts` → `tests/vnasSessionEnd.test.ts`, `tests/vnasStore.groundspeed.test.ts` at the repo root | "Aircraft Data Flow (VATSIM & RealTraffic)" below |
 | Add or change a traffic source (polling, mapping, delay, start and stop, session hold, remote relay) | `stores/realTrafficStore.ts` → `services/RealTrafficService.ts` → `src-tauri/src/realtraffic.rs` → `types/aircraft-timeline.ts` → `constants/aircraft-timeline.ts` → `components/UI/settings/trafficSource.ts` → `App.tsx` → `stores/airportStore.ts` → `hooks/useVnasEvents.ts` → `stores/globalSettingsStore.ts` → `components/UI/TopBar.tsx` → `hooks/useRemoteObservations.ts` → `stores/remoteStatusStore.ts` → `src-tauri/src/server/observations.rs` | "Aircraft Data Flow (VATSIM & RealTraffic)" below |
 
 ## Aircraft Data Flow (VATSIM & RealTraffic)
@@ -43,9 +43,15 @@ Note: AircraftPanel uses useAircraftFiltering for 1Hz UI updates
 
 No store feeds `adsb` yet: the `adsb_traffic` command (`src-tauri/src/adsb.rs`) and the adapter `adsbObservations` (`services/adsbFeed.ts`) have no caller in the app.
 
-**Sample clocks.** A vNAS sample's `observedAt` is the host PC's clock on arrival (`From<&TowerCabAircraftDto>` in `vnas.rs`), a VATSIM report's is the feed's own time, a RealTraffic report's is its API's timestamp, an `adsb` sample's is the answer's time less the position's age (`seen_pos`), and `receivedAt` is the clock of the PC that stores either.
+**Sample clocks.** A vNAS sample's `observedAt` is the host PC's clock on arrival (`From<&TowerCabAircraftDto>` in `vnas.rs`), a VATSIM report's is the feed's own time, a RealTraffic report's is its API's timestamp, an `adsb` sample's is the answer's time less the position's age (`seen_pos`), and `receivedAt` is the clock of the PC that stores either. An `adsb` sample also carries its answer's time (`answeredAt`).
 
 When that clock steps back far enough that a new sample was received before the newest stored one of its source, `admitObservation` takes it and drops that source's samples observed at or after it. Every aircraft's drawn time goes back once by the step; a VATSIM aircraft's returns forward with its first report received after the step, since the reports received before it then count as late (below).
+
+**The ADS-B clock.** An `adsb` aircraft (`FIXED_DELAY_SOURCES`) is drawn in live playback its fixed 5 s behind the feed's time, on one clock for the whole source (`stores/timeline/sourceClock.ts`), with no dynamic delay, extrapolation bump, stopped-delay snap or anchor carry.
+
+The clock's offset is the largest among the answers of the last 60 s. It moves there at 20 ms a second, and snaps during the 5 s after the first answer, on a rise over 2 s, or when the PC's clock is set forward.
+
+A snap is a seek for each aircraft drawn by the clock (`clockSnapped`, `priorOnClock`).
 
 **Sample order.** A timeline holds its samples by `observedAt`, samples of one time in the order received (`insertByObservedAt`). A sample is late when one of its own source observed later was received before it (`onTimeGoingBack` in `stores/observationSearch.ts`); it takes its place by observed time, and the still-run starts of the samples observed after it, with their stop decisions for a vNAS sample, are made again (`forgetStopDecisionsAfter`).
 
@@ -98,6 +104,8 @@ While held it reports groundspeed 0, no track and vertical rate 0, as the parked
 
 A moving vNAS aircraft that goes quiet is extrapolated or, when taxiing, slowed to a stand (below); VATSIM and RealTraffic aircraft extrapolate (a slow one with a single report waits at it: "One report left", below). `tests/motion/` covers it (`vnasSilence`, `parkedVnas`).
 
+**Height past the last sample.** A vertical rate moves the extrapolated height only off the ground (`extrapolatePosition`), with no floor at 0 m above the ellipsoid, since the ground can lie below it.
+
 **Height within a bracket.** Between two vNAS samples the altitude is a straight line, since samples 1 s apart carry a change of climb rate themselves.
 
 Any other bracket blends that line toward a smoothstep, the more the climb rate changes at either of its ends (`phaseChangeBlend` in `stores/timeline/interpolateTimeline.ts`), so a level-off or the start of a climb is not a corner.
@@ -114,7 +122,7 @@ It applies to a vNAS sample at resting height (the height test above), carried u
 
 The takeoff roll test compares the stored speed with that of the newest vNAS sample 3 to 6 s earlier, taken as 0 when vNAS was silent then or that sample was the first after `SPEED_GAP_MS` or more. A roll has gained `SAMPLES_END_MAX_GAIN_KTS` (4 kt) or more and its last step is faster than its stored speed. A roll, a faster or airborne aircraft, and one with no vNAS sample 3 s earlier are extrapolated at the stored speed for up to 30 s (`tests/motion/samplesEnd.test.ts`).
 
-**Display time across source changes and drops.** Display time is anchored to the oldest on-time sample of the stored drawn list (`oldestOnTimeSample`; observed time plus the time since its receipt, less the delay); `displayAnchorOffsetMs` is display time less the frame's time.
+**Display time across source changes and drops.** Display time is anchored to the oldest on-time sample of the stored drawn list (`oldestOnTimeSample`; observed time plus the time since its receipt, less the delay); `displayAnchorOffsetMs` is display time less the frame's time. `adsb` hangs on its source's clock instead ("The ADS-B clock" above).
 
 A mixed list leaves out every other source's late report (`withoutLateReports`: one received after a vNAS sample observed later than it), so a late report never moves a vNAS aircraft's display time back (a VATSIM one like that is not even stored: "Pruning" in [aircraft-replay.md](aircraft-replay.md)).
 
@@ -154,7 +162,7 @@ An expired drop hold's release is the same ease, over `DROP_HOLD_RELEASE_MS` (15
 
 **One report left.** An aircraft first seen with a single moving report is not drawn until it has a second, but one drawn in the frame before stays drawn when a vNAS drop leaves it one (the draw gate in `useAircraftInterpolation.ts`). At 30 kt (`SAMPLES_END_MAX_SPEED_KTS`) and over, the airborne included, it flies up to and on from that report.
 
-Under 30 kt, a live VATSIM or RealTraffic aircraft with one report, or with display time not yet at its report, eases to the report and stands there (`waitsAtReport`); once there it reports groundspeed 0, no track and vertical rate 0 until the next report.
+Under 30 kt, a live VATSIM, RealTraffic or ADS-B aircraft with one report, or with display time not yet at its report, eases to the report and stands there (`waitsAtReport`); once there it reports groundspeed 0, no track and vertical rate 0 until the next report.
 
 ## Contracts
 
@@ -241,7 +249,7 @@ aircraftTimelineStore
 
 ```
 VATSIM API Failure
-    ├─ Retries on next poll interval (3s)
+    ├─ Retries with a growing wait (VATSIM_BACKOFF_MS in vatsimStore.ts: 1 s, 5 s, 15 s, 30 s, then every 60 s)
     └─ Shows connection status in TopBar
 ```
 
@@ -251,6 +259,7 @@ VATSIM API Failure
 - `stores/aircraftRemovalListeners.ts`: subscribers told when the timeline drops aircraft; imports nothing
 - `stores/observationSearch.ts`: searches of sample lists; imports no store
 - `stores/timeline/`: parts of the observation store
+- `stores/timeline/sourceClock.ts`: the ADS-B source's clock; imports no store
 - `stores/realTrafficStore.ts`: RealTraffic connection, polling, and its samples into the timeline
 - `stores/vatsimStore.ts`
 - `stores/vnasStore.ts`: vNAS connection state

@@ -17,7 +17,12 @@ import {
   sourceGroundHeightAt,
 } from '@/stores/timeline/drawnHeight'
 import { drawnList } from '@/stores/timeline/drawnSamples'
-import { lastDrawnDisplayTime, type PriorFrameState, type ReconciliationState } from '@/stores/timeline/drawState'
+import {
+  lastDrawnDisplayTime,
+  type PriorFrameState,
+  priorOnClock,
+  type ReconciliationState,
+} from '@/stores/timeline/drawState'
 import {
   anchorSampleOf,
   bracketFraction,
@@ -94,13 +99,13 @@ function phaseChangeBlend(
  *
  * @param timeline - The aircraft's observation timeline
  * @param now - Current time in milliseconds
- * @param prior - What earlier frames left for this aircraft
+ * @param left - What earlier frames left for this aircraft
  * @returns Interpolation result, updated heading, reconciliation and display delay state
  */
 export function interpolateTimeline(
   timeline: AircraftTimeline,
   now: number,
-  prior: PriorFrameState,
+  left: PriorFrameState,
 ): {
   result: TimelineInterpolationResult
   newLastKnownHeading: number
@@ -108,7 +113,7 @@ export function interpolateTimeline(
   newDynamicDelay: DynamicDelayState | null
 } | null {
   const { observations: allObservations, metadata, lastSource, callsign } = timeline
-  const { lastKnownHeading, lastRenderedPos, dynamicDelay } = prior
+  const { lastKnownHeading, dynamicDelay } = left
 
   if (allObservations.length === 0) {
     return null
@@ -123,16 +128,18 @@ export function interpolateTimeline(
   // A drop hold and a carried anchor are live only: replay, imported playback and buffer-replay seeks draw without
   const liveState = dynamicDelay && useReplayStore.getState().playbackMode === 'live' ? dynamicDelay : null
   const { stored, hold, observations } = drawnList(timeline, now, liveState)
-  const holdExpired = hold === null && expiredHoldEases(liveState, now, lastRenderedPos)
-
   const newestObs = observations[observations.length - 1]
+  const prior = priorOnClock(left, liveState, newestObs.source, now)
+  const { lastRenderedPos } = prior
+  const holdExpired = hold === null && expiredHoldEases(liveState, now, lastRenderedPos)
   const oldestObs = anchorSampleOf(stored)
 
   // Display delay always comes from the dynamic-delay state, which adapts to per-aircraft
   // observation cadence and rate-limits both increases and decreases for smooth transitions.
   // Imported timelines have no dynamicDelay state — fall back to the observation's recorded displayDelay (0 for
-  // replay). An instant replay has the lag of its track.
+  // replay). An instant replay has the lag of its track, a source with a fixed delay its own clock.
   const { anchor, delayMs: displayDelay } = frameTiming(timeline, now, {
+    newest: newestObs,
     anchor: oldestObs,
     delayMs: displayDelayFor(newestObs, lastSource, dynamicDelay),
   })
@@ -560,6 +567,7 @@ export function interpolateTimeline(
       displayTime >= stillRunStartAt(observations, hovers)
     newDynamicDelay = delayAfterFrame(dynamicDelay, liveState, {
       now,
+      source: newestObs.source,
       isExtrapolating,
       newestStopped,
       hold: releasesHold ? null : hold,

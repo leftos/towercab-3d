@@ -27,6 +27,24 @@ export const SOURCE_DISPLAY_DELAYS: Record<AircraftDataSource, number> = {
 }
 
 /**
+ * The sources whose aircraft are all drawn at one moment: always their delay in SOURCE_DISPLAY_DELAYS behind the
+ * source's clock (`stores/timeline/sourceClock.ts`), whatever the intervals between an aircraft's samples.
+ */
+export const FIXED_DELAY_SOURCES: ReadonlySet<AircraftDataSource> = new Set<AircraftDataSource>(['adsb'])
+
+/** How long an answer counts toward the source's clock, whose offset is the largest among them (ms). */
+export const SOURCE_CLOCK_WINDOW_MS = 60_000
+
+/** How fast the source's clock moves to a new offset (ms per second): under 3 kt of false speed at 140 kt. */
+export const SOURCE_CLOCK_RATE_MS_PER_S = 20
+
+/** Up to this long after the source's first answer, its clock takes a new offset at once (ms). */
+export const SOURCE_CLOCK_START_MS = 5000
+
+/** An offset this much over the clock's, or two answers this much under it, show that the PC's clock was set (ms). */
+export const SOURCE_CLOCK_STEP_MS = 2000
+
+/**
  * Maximum age of observations in an aircraft's live timeline (ms).
  *
  * Observations older than this are pruned, since every live frame and update

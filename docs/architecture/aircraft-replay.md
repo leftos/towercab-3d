@@ -44,7 +44,7 @@ The merged map is kept until the timelines map or `droppedRevision()` changes; a
 
 A replay export writes the recorded lists, from the buffer's duration plus `KEPT_SAMPLES_MARGIN_MS` before the newest sample received (`savedFrom`, `samplesFrom`); an open file is saved as loaded. A diagnostic package writes each live timeline as it is, or for one a source drop took samples from its recorded list, limited to `MAX_OBSERVATION_AGE_MS`, and the aircraft removed within that time.
 
-**When an instant replay draws an aircraft.** A live frame writes down how far display time lay behind now (`noteLag` in `stores/displayLagLog.ts`; not in an inset), and each recorded timeline carries a lag track made from that log (`lagTrackOf` in `stores/displayOffsets.ts`). A simple model of each source's lag fills only the stretches live did not draw.
+**When an instant replay draws an aircraft.** A live frame writes down how far display time lay behind now (`noteLag` in `stores/displayLagLog.ts`; not in an inset), and each recorded timeline carries a lag track made from that log (`lagTrackOf` in `stores/displayOffsets.ts`). A simple model of each source's lag fills only the stretches live did not draw; for `adsb` it counts from the least lag of the source's answers, as its clock does, not from the oldest on-time sample (`receiptLagMs`).
 
 `frameTiming` reads the track in place of the anchor sample and the display delay. An aircraft is absent before its stretch's first sample was received, and one first seen moving until its second report (`isAbsentFromRecording`, `isBeforeSecondReport`).
 

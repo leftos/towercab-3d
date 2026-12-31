@@ -14,11 +14,14 @@ import {
   DYNAMIC_DELAY_MIN_MS,
   DYNAMIC_DELAY_MIN_OBSERVATIONS,
   DYNAMIC_DELAY_STOPPED_DECREASE_RATE,
+  FIXED_DELAY_SOURCES,
+  SOURCE_CLOCK_RATE_MS_PER_S,
   SOURCE_DISPLAY_DELAYS,
   VNAS_CADENCE_MS,
 } from '@/constants'
 import { oldestOnTimeSample } from '@/stores/observationSearch'
 import { filterObservationsForSource } from '@/stores/timeline/drawnSamples'
+import { offsetAt } from '@/stores/timeline/sourceClock'
 import {
   type CadenceIntervals,
   calculateObservationIntervals,
@@ -41,6 +44,36 @@ export function delayOnSteppedClock(
     lastAnchorOffsetMs: lastAnchorOffsetMs === undefined ? undefined : lastAnchorOffsetMs + clockStepMs,
     lastDisplayTime: lastDisplayTime === undefined ? undefined : lastDisplayTime + clockStepMs,
   }
+}
+
+/** The delay every aircraft of a source is drawn with (ms), or null for a source whose samples set each aircraft's. */
+export function fixedDelayOf(source: AircraftDataSource): number | null {
+  return FIXED_DELAY_SOURCES.has(source) ? SOURCE_DISPLAY_DELAYS[source] : null
+}
+
+/** The offset of the clock a source's aircraft are drawn by (ms), or undefined for a source without one. */
+function clockOffsetOf(source: AircraftDataSource, now: number): number | undefined {
+  return fixedDelayOf(source) === null ? undefined : (offsetAt(now) ?? undefined)
+}
+
+/** How much further than its slide the source's clock may lie from the last frame's before it counts as a snap (ms) */
+const CLOCK_SNAP_TOLERANCE_MS = 1
+
+/**
+ * Whether the source's clock snapped since the last live frame: that frame and this one, whose newest sample is of
+ * `source`, both draw by it, and it moved by more than it slides in the time between (SOURCE_CLOCK_RATE_MS_PER_S).
+ */
+export function clockSnapped(liveState: DynamicDelayState | null, source: AircraftDataSource, now: number): boolean {
+  const last = liveState?.lastClockOffsetMs
+  const offsetMs = clockOffsetOf(source, now)
+  if (!liveState || last === undefined || offsetMs === undefined) return false
+  const slideMs = (Math.abs(now - liveState.lastUpdateTime) / 1000) * SOURCE_CLOCK_RATE_MS_PER_S
+  return Math.abs(offsetMs - last) > slideMs + CLOCK_SNAP_TOLERANCE_MS
+}
+
+/** The delay state at its source's fixed delay, with nothing on the way and no extrapolation bump. */
+function onFixedDelay(state: DynamicDelayState, fixedMs: number): DynamicDelayState {
+  return { ...state, currentDelayMs: fixedMs, targetDelayMs: fixedMs, extrapolationBumpMs: 0 }
 }
 
 // ============================================================================
@@ -88,7 +121,10 @@ function calculateTargetDelay(
   return Math.max(DYNAMIC_DELAY_MIN_MS, Math.min(DYNAMIC_DELAY_MAX_MS, targetDelay))
 }
 
-/** The target delay a drawn list gives (`calculateTargetDelay`), and the intervals it was measured from. */
+/**
+ * The target delay a drawn list gives, its newest sample's fixed one (`fixedDelayOf`) or a measured one
+ * (`calculateTargetDelay`), and the intervals of the list.
+ */
 export function measuredDelay(
   drawn: AircraftObservation[],
   currentTarget: number | null,
@@ -97,7 +133,9 @@ export function measuredDelay(
   const newestStopped = isNewestStill(drawn, callsign, aircraftType)
   const hovers = isHoveringType(aircraftType)
   const cadence = calculateObservationIntervals(drawn, DYNAMIC_DELAY_INTERVAL_WINDOW, newestStopped, hovers)
-  return { ...cadence, targetDelayMs: calculateTargetDelay(drawn, cadence.intervals, currentTarget, newestStopped) }
+  const fixedMs = fixedDelayOf(drawn[drawn.length - 1].source)
+  const targetDelayMs = fixedMs ?? calculateTargetDelay(drawn, cadence.intervals, currentTarget, newestStopped)
+  return { ...cadence, targetDelayMs }
 }
 
 /**
@@ -109,7 +147,7 @@ export function measuredDelay(
  * since nothing in its window moved: an aircraft first seen parked at VATSIM's delay drops to the vNAS one as soon as
  * its vNAS samples show the stop. It waits until display time (estimated from the last live frame's anchor
  * offset) reaches the first sample of the still run (`stillRunStartAt`), so a taxi still being drawn is not cut short.
- * A drop hold and the last anchor offset carry over.
+ * A drop hold and the last anchor offset carry over. A source with a fixed delay has it at once.
  *
  * @param existingState - Current dynamic delay state (or undefined for new aircraft)
  * @param observations - Current observation array (after adding new observation)
@@ -143,6 +181,9 @@ export function updateDynamicDelayState(
       extrapolationBumpMs: 0,
     }
   }
+
+  const fixedMs = fixedDelayOf(filteredObs[filteredObs.length - 1].source)
+  if (fixedMs !== null) return { ...onFixedDelay(existingState, fixedMs), intervalHistory: intervals }
 
   // Return updated state (currentDelayMs and extrapolationBumpMs will be smoothed at interpolation time)
   const anchor = oldestOnTimeSample(filteredObs)
@@ -239,6 +280,8 @@ export function applyDelayTransition(
 /** What a frame drew, which a live frame writes into the delay state. */
 interface DrawnFrame {
   now: number
+  /** The source of the drawn list's newest sample */
+  source: AircraftDataSource
   isExtrapolating: boolean
   newestStopped: boolean
   /** The drop hold the frame leaves: null once released or expired */
@@ -248,8 +291,15 @@ interface DrawnFrame {
   heightAboveGround: number | null
 }
 
+/** The delay state with its delay moved by a live frame: kept at the source's fixed delay, or eased toward its target. */
+function delayMovedBy(state: DynamicDelayState, frame: DrawnFrame): DynamicDelayState {
+  const fixedMs = fixedDelayOf(frame.source)
+  if (fixedMs !== null) return { ...onFixedDelay(state, fixedMs), lastUpdateTime: frame.now }
+  return applyDelayTransition(state, frame.now, frame.isExtrapolating, frame.newestStopped).updatedState
+}
+
 /**
- * The delay state a frame leaves. A live frame moves the delay (`applyDelayTransition`) and writes its drop hold,
+ * The delay state a frame leaves. A live frame moves the delay (`delayMovedBy`) and writes its drop hold,
  * anchor offset, display time, drawn position and height above ground. A non-live frame (buffer replay) leaves the whole state untouched,
  * so replay draws with the delay frozen at its live value and live resumes on its own clock and delay; a hold still
  * expires on the host clock.
@@ -260,11 +310,12 @@ export function delayAfterFrame(
   frame: DrawnFrame,
 ): DynamicDelayState {
   if (!liveState) return state
-  const { updatedState } = applyDelayTransition(state, frame.now, frame.isExtrapolating, frame.newestStopped)
+  const updatedState = delayMovedBy(state, frame)
   return {
     ...updatedState,
     dropHold: frame.hold ?? undefined,
     lastAnchorOffsetMs: frame.displayTime - frame.now + updatedState.currentDelayMs,
+    lastClockOffsetMs: clockOffsetOf(frame.source, frame.now),
     lastDisplayTime: frame.displayTime,
     lastDrawnPosition: frame.position,
     lastDrawnHeightM: frame.heightAboveGround ?? undefined,
@@ -273,9 +324,9 @@ export function delayAfterFrame(
 
 /**
  * Whether a live frame is the first after a non-live one: a buffer-replay frame drew the aircraft elsewhere, or a replay
- * step or the return to live cleared where it was drawn, so the last rendered position is no longer the last live
- * frame's. That is a seek for every aircraft: it is drawn at its reports at once, or at a drop hold's point, and an
- * expired hold's release snaps.
+ * step, the return to live or a snap of the source's clock (`priorOnClock`) cleared where it was drawn, so the last
+ * rendered position is no longer the last live frame's. That is a seek for every aircraft: it is drawn at its reports at
+ * once, or at a drop hold's point, and an expired hold's release snaps.
  */
 export function resumesLive(liveState: DynamicDelayState | null, lastRenderedPos: DrawnPosition | undefined): boolean {
   const drawn = liveState?.lastDrawnPosition
@@ -321,6 +372,7 @@ export function settledDelay(state: DynamicDelayState): DynamicDelayState {
     extrapolationBumpMs: 0,
     dropHold: undefined,
     lastAnchorOffsetMs: undefined,
+    lastClockOffsetMs: undefined,
     lastDisplayTime: undefined,
     lastDrawnPosition: undefined,
     lastDrawnHeightM: undefined,

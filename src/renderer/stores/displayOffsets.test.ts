@@ -32,6 +32,14 @@ const vnas = (fromS: number, toS: number) =>
 const vatsim = (fromS: number, toS: number) =>
   Array.from({ length: Math.floor((toS - fromS) / 15) + 1 }, (_, i) => sample('vatsim', fromS + i * 15, 21))
 
+/** ADS-B positions each 2 s, 1 s old but for a first one of 40 s, in answers received half a second after their time. */
+const adsb = (fromS: number, toS: number) =>
+  Array.from({ length: (toS - fromS) / 2 + 1 }, (_, i) => {
+    const answerS = fromS + i * 2
+    const ageS = i === 0 ? 40 : 1
+    return { ...sample('adsb', answerS - ageS, ageS + 0.5), answeredAt: answerS * 1000 }
+  })
+
 /** A delay of 2 s after 3 vNAS samples and of 16 s after 3 of VATSIM; before that each source's own, 1.5 and 17 s. */
 const measure: MeasureDelay = (samples) => {
   const isVnas = samples[samples.length - 1].source === 'vnas'
@@ -60,6 +68,7 @@ describe('the lag of a recorded list', () => {
     { list: 'VATSIM', samples: vatsim(100, 200), lagS: 37 },
     { list: 'one sample', samples: vnas(100, 100), lagS: 2.5 },
     { list: 'vNAS whose first sample came late', samples: [sample('vnas', 100, 9), ...vnas(101, 200)], lagS: 3 },
+    { list: 'ADS-B whose first position was old', samples: adsb(100, 200), lagS: 16.5 },
   ])('is that of its source where live drew nothing: $list', ({ samples, lagS }) => {
     expect(lagsAt(samples, [], [0, 130, 400])).toEqual([lagS, lagS, lagS])
   })

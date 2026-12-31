@@ -595,3 +595,40 @@ describe('a vNAS aircraft whose samples end', () => {
     expectRamp(silenceAfter(samples, SILENCE_MS), newestOf(samples), 29.9)
   })
 })
+
+describe('the height of an aircraft past its last sample', () => {
+  /** The altitude (m) drawn `pastS` seconds past one 140 kt sample. */
+  function altitudePast(source: AircraftDataSource, pastS: number, fields: Partial<AircraftObservation>): number {
+    const last = { ...sample(source, 0, 0, 140), onGround: false, ...fields }
+    const { addObservation, getInterpolatedState } = tl.useAircraftTimelineStore.getState()
+    addObservation(CS, last, METADATA)
+    const drawn = getInterpolatedState(CS, last.receivedAt + SOURCE_DISPLAY_DELAYS[source] + pastS * 1000)
+    if (!drawn) throw new Error('the aircraft is not drawn')
+    expect(drawn.displayTime).toBe(last.observedAt + pastS * 1000)
+    return drawn.altitude
+  }
+
+  it.each<AircraftDataSource>(['adsb', 'realtraffic'])(
+    'an extrapolated descent goes below the ellipsoid: %s',
+    (source) => {
+      // An answer that came as it was sent, so that display time is the delay behind now
+      const answeredAt = sample(source, 0, 0, 0).receivedAt
+      const observedAt = answeredAt
+      const drawn = altitudePast(source, 5, { altitude: 1.5, verticalRate: -700, observedAt, answeredAt })
+      expect(drawn).toBeCloseTo(-16.3, 1)
+    },
+  )
+
+  it('the same descent at a high field is unchanged', () => {
+    expect(altitudePast('realtraffic', 5, { altitude: 1670, verticalRate: -700 })).toBeCloseTo(1652.2, 1)
+  })
+
+  it('a vertical rate on the ground moves no height', () => {
+    const rolling = { altitude: 3, verticalRate: -600, onGround: true }
+    expect(altitudePast('realtraffic', 10, rolling)).toBe(3)
+  })
+
+  it.each<AircraftDataSource>(['vatsim', 'vnas'])('a source without a vertical rate keeps its height: %s', (source) => {
+    expect(altitudePast(source, 5, { altitude: -20, heightAboveGround: undefined })).toBe(-20)
+  })
+})

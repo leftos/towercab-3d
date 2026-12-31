@@ -88,7 +88,10 @@ export function isHeadingReliable(obs: AircraftObservation): boolean {
 }
 
 /**
- * Extrapolate position from an observation along its track at the given speed
+ * Extrapolate position from an observation along its track at the given speed.
+ *
+ * On the ground the height stays the observation's, whatever vertical rate it reports. In the air it has no floor: 0 m
+ * above the ellipsoid is not the ground, which can lie below it, and drawing keeps an aircraft out of the terrain.
  */
 export function extrapolatePosition(
   obs: AircraftObservation,
@@ -106,14 +109,14 @@ export function extrapolatePosition(
   const latOffset = (distance * Math.cos(trackRad)) / 111320
   const lonOffset = (distance * Math.sin(trackRad)) / (111320 * Math.cos((obs.latitude * Math.PI) / 180))
 
-  // Extrapolate altitude using vertical rate if available
+  // Extrapolate altitude in the air using vertical rate if available
   // verticalRate is in feet per minute (fpm), need to convert to meters
   const FEET_TO_METERS = 0.3048
   let altitude = obs.altitude
-  if (obs.verticalRate !== null) {
+  if (obs.verticalRate !== null && obs.onGround !== true) {
     // Use actual ADS-B vertical rate
     const altitudeChangeMeters = obs.verticalRate * FEET_TO_METERS * minutes
-    altitude = Math.max(0, obs.altitude + altitudeChangeMeters)
+    altitude = obs.altitude + altitudeChangeMeters
   }
   // If no verticalRate, keep altitude constant (no way to estimate without history)
 

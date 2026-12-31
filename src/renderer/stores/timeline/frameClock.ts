@@ -13,9 +13,10 @@ import {
 import { displayLagAt } from '@/stores/displayOffsets'
 import { findBracketingObservations, lastObservedBy, oldestOnTimeSample } from '@/stores/observationSearch'
 import { stretchAt } from '@/stores/recordedObservations'
-import { displayDelayFor } from '@/stores/timeline/displayDelay'
+import { displayDelayFor, fixedDelayOf } from '@/stores/timeline/displayDelay'
 import { drawnList, isLivePlayback, oncePerList, playedAnchors } from '@/stores/timeline/drawnSamples'
 import { lerp, lerpHeading } from '@/stores/timeline/motionMath'
+import { offsetAt } from '@/stores/timeline/sourceClock'
 import { holdsUntilLastCadence, isLastBeforeGone } from '@/stores/timeline/vnasStillness'
 import type { AircraftObservation, AircraftTimeline, DrawRange, DynamicDelayState } from '@/types/aircraft-timeline'
 import { calculateBearing, haversineDistanceFt } from '@/utils/aircraft/geoMath'
@@ -154,18 +155,37 @@ function carriedAnchorOffset(liveState: DynamicDelayState, rawOffsetMs: number, 
 }
 
 /** A sample display time hangs on: its observed time plus the time since its receipt, less the display delay */
-type DisplayAnchor = Pick<AircraftObservation, 'observedAt' | 'receivedAt'>
+type DisplayAnchor = Pick<AircraftObservation, 'observedAt' | 'receivedAt'> & {
+  /** Set when it stands for the clock of the whole source (`sourceClock.ts`), which is followed as it is */
+  isSourceClock?: true
+}
+
+/** What a frame's display time hangs on, and its display delay */
+interface FrameTiming {
+  anchor: DisplayAnchor
+  delayMs: number
+}
+
+/** The timing of a live frame whose newest sample is of a source with a fixed delay, else null. */
+function sourceClockTiming(newest: AircraftObservation, now: number): FrameTiming | null {
+  const delayMs = fixedDelayOf(newest.source)
+  if (delayMs === null || !isLivePlayback()) return null
+  const offsetMs = offsetAt(now)
+  if (offsetMs === null) return null
+  return { anchor: { observedAt: now + offsetMs, receivedAt: now, isSourceClock: true }, delayMs }
+}
 
 /**
  * What a frame's display time hangs on, and its display delay: in an instant replay now itself and the whole lag of its
- * track (`displayLagAt`), else the anchor sample and the given delay.
+ * track (`displayLagAt`), in live playback the source's clock and fixed delay when the drawn list's `newest` sample is of
+ * a source that has them, else the anchor sample and the given delay.
  */
 export function frameTiming(
   timeline: AircraftTimeline,
   now: number,
-  other: { anchor: DisplayAnchor; delayMs: number },
-): { anchor: DisplayAnchor; delayMs: number } {
-  if (!timeline.lagTrack) return other
+  other: FrameTiming & { newest: AircraftObservation },
+): FrameTiming {
+  if (!timeline.lagTrack) return sourceClockTiming(other.newest, now) ?? other
   return { anchor: { observedAt: now, receivedAt: now }, delayMs: displayLagAt(timeline.lagTrack, now) }
 }
 
@@ -179,7 +199,8 @@ export function anchorSampleOf(stored: AircraftObservation[]): AircraftObservati
  *
  * Display time hangs on the frame's anchor (`frameTiming`), never on a drop hold's point: the anchor's observed time plus
  * the time since its receipt, less the delay. In live playback (`liveState` set) a backward change of the anchor's offset
- * is carried (`carriedAnchorOffset`), and display time stops at `holdUntil`, a drop hold's point while nothing newer is
+ * is carried (`carriedAnchorOffset`), except on the source's clock, which moves all its aircraft alike, and display
+ * time stops at `holdUntil`, a drop hold's point while nothing newer is
  * drawn, so the lag behind now grows 1:1 while the aircraft is held.
  */
 export function frameDisplayTime(
@@ -191,7 +212,7 @@ export function frameDisplayTime(
 ): number {
   const rawOffsetMs = anchor.observedAt - anchor.receivedAt
   const rawDisplayTime = anchor.observedAt + (now - anchor.receivedAt) - delayMs
-  const offsetMs = liveState ? carriedAnchorOffset(liveState, rawOffsetMs, now) : rawOffsetMs
+  const offsetMs = liveState && !anchor.isSourceClock ? carriedAnchorOffset(liveState, rawOffsetMs, now) : rawOffsetMs
   return Math.min(rawDisplayTime + (offsetMs - rawOffsetMs), holdUntil ?? Number.POSITIVE_INFINITY)
 }
 
@@ -203,9 +224,11 @@ function replayFrameOf(
 ): { stored: AircraftObservation[]; displayTime: number } | null {
   const { stored } = drawnList(timeline, now, null)
   if (stored.length === 0) return null
+  const newest = stored[stored.length - 1]
   const { anchor, delayMs } = frameTiming(timeline, now, {
+    newest,
     anchor: anchorSampleOf(stored),
-    delayMs: displayDelayFor(stored[stored.length - 1], timeline.lastSource, dynamicDelay),
+    delayMs: displayDelayFor(newest, timeline.lastSource, dynamicDelay),
   })
   return { stored, displayTime: frameDisplayTime(anchor, now, delayMs, null, null) }
 }

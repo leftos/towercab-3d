@@ -73,7 +73,7 @@ export type RunwayLabel = 'lined_up' | 'departure_roll' | 'landing_roll'
  */
 export function isReportedOften(shown: AircraftObservation[] | undefined, displayTime: number): boolean {
   const newest = shown && (lastObservedBy(shown, displayTime) ?? shown[0])
-  return newest?.source === 'vnas' || newest?.source === 'realtraffic'
+  return newest?.source === 'vnas' || newest?.source === 'realtraffic' || newest?.source === 'adsb'
 }
 
 /**

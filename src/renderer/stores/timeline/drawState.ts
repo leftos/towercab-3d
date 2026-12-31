@@ -2,8 +2,13 @@
  * What earlier frames left for an aircraft, and what the current frame reads from it.
  */
 import { DROP_CONTACT_SEEK_MS } from '@/constants'
-import { resumesLive } from '@/stores/timeline/displayDelay'
-import type { AircraftObservation, AircraftTimeline, DynamicDelayState } from '@/types/aircraft-timeline'
+import { clockSnapped, resumesLive } from '@/stores/timeline/displayDelay'
+import type {
+  AircraftDataSource,
+  AircraftObservation,
+  AircraftTimeline,
+  DynamicDelayState,
+} from '@/types/aircraft-timeline'
 import {
   type DrawnPose,
   type DrawnPosition,
@@ -153,4 +158,19 @@ export interface PriorFrameState {
   lastRenderedPos: { latitude: number; longitude: number; altitude: number } | undefined
   /** The display delay state; absent for replay and imported timelines */
   dynamicDelay: DynamicDelayState | undefined
+}
+
+/**
+ * What earlier frames left, for a frame whose newest sample is of `source`: without where the aircraft was drawn and the
+ * way it was on when the source's clock snapped (`clockSnapped`). Display time then jumps, so the frame is a seek for
+ * every rule that asks `resumesLive`, as after a replay step or the return to live.
+ */
+export function priorOnClock(
+  prior: PriorFrameState,
+  liveState: DynamicDelayState | null,
+  source: AircraftDataSource,
+  now: number,
+): PriorFrameState {
+  if (!clockSnapped(liveState, source, now)) return prior
+  return { ...prior, reconciliation: undefined, lastRenderedPos: undefined }
 }

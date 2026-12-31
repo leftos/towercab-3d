@@ -140,6 +140,7 @@ describe('an observation', () => {
           roll: -3,
           verticalRate: -640,
           observedAt: 999_999_000,
+          answeredAt: NOW * 1000,
           receivedAt: NOW * 1000,
           source: 'adsb',
           displayDelay: SOURCE_DISPLAY_DELAYS.adsb,

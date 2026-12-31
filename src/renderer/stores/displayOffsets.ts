@@ -8,8 +8,10 @@ import {
   DISPLAY_TIME_MIN_RATE,
   DYNAMIC_DELAY_INTERVAL_WINDOW,
   DYNAMIC_DELAY_MIN_OBSERVATIONS,
+  FIXED_DELAY_SOURCES,
   VNAS_STOP_WINDOW_MS,
 } from '@/constants/aircraft-timeline'
+import { answerOffsetMs } from '@/stores/timeline/sourceClock'
 import type { AircraftObservation, LagPoint } from '@/types/aircraft-timeline'
 import { type LoggedPoint, lagBetween, MAX_FRAME_GAP_MS } from './displayLagLog'
 import { oldestOnTimeSample, onTimeGoingBack } from './observationSearch'
@@ -76,16 +78,29 @@ function settledDelay(run: AircraftObservation[], before: number | null, measure
   return targets.sort((a, b) => a - b)[Math.floor(targets.length / 2)]
 }
 
-/** The lag of each run: that of its oldest on-time sample, and its settled delay. */
+/**
+ * How long before now lies the time a run's display delay counts from (ms): the time from observation to receipt of its
+ * oldest on-time sample. A run that ends with a sample of a source drawn on its own clock (`sourceClock.ts`) takes the
+ * least lag of that source's answers instead, as the clock does.
+ */
+function receiptLagMs(run: AircraftObservation[]): number {
+  if (!FIXED_DELAY_SOURCES.has(run[run.length - 1].source)) {
+    const anchor = oldestOnTimeSample(run)
+    return anchor.receivedAt - anchor.observedAt
+  }
+  const samples = run.filter(({ source }) => FIXED_DELAY_SOURCES.has(source))
+  return samples.reduce((least, sample) => Math.min(least, -answerOffsetMs(sample)), Number.POSITIVE_INFINITY)
+}
+
+/** The lag of each run: that of its receipt (`receiptLagMs`), and its settled delay. */
 function runLagsOf(observations: AircraftObservation[], measure: MeasureDelay): RunLag[] {
   const lags: RunLag[] = []
   let delayMs: number | null = null
   for (const run of runsOf(observations)) {
-    const anchor = oldestOnTimeSample(run)
     delayMs = settledDelay(run, delayMs, measure)
     const received = run.reduce((least, { receivedAt }) => Math.min(least, receivedAt), Number.POSITIVE_INFINITY)
     const from = Math.max(received, lags.at(-1)?.from ?? Number.NEGATIVE_INFINITY)
-    lags.push({ from, lagMs: anchor.receivedAt - anchor.observedAt + delayMs })
+    lags.push({ from, lagMs: receiptLagMs(run) + delayMs })
   }
   return lags
 }

@@ -188,6 +188,7 @@ function observe(record: AdsbRecord, nowSeconds: number, context: AdsbFeedContex
     onGround: record.alt_baro === 'ground',
     pitch: null,
     observedAt,
+    answeredAt: Math.round(nowSeconds * 1000),
     receivedAt: context.receivedAtMs,
     source: 'adsb',
     displayDelay: SOURCE_DISPLAY_DELAYS.adsb,

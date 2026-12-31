@@ -98,6 +98,11 @@ export interface AircraftObservation {
    * relies on for accurate interpolation.
    */
   observedAt: number
+  /**
+   * The feed's own time when it gave the answer this position came in, in Unix epoch ms: the same for every position of
+   * an answer, however old. Set by the ADS-B adapter; the source's clock (`stores/timeline/sourceClock.ts`) reads it.
+   */
+  answeredAt?: number
   /** When we received this data (Date.now()) in ms since epoch */
   receivedAt: number
 
@@ -207,6 +212,12 @@ export interface DynamicDelayState {
    * frame outside live playback leaves the whole delay state untouched. Never written to an export.
    */
   lastAnchorOffsetMs?: number
+  /**
+   * The offset of the source's clock (`stores/timeline/sourceClock.ts`) at the last live frame, when that frame drew the
+   * aircraft by it; absent when it did not. Unlike `lastAnchorOffsetMs` a drop hold does not move it. Never written to
+   * an export.
+   */
+  lastClockOffsetMs?: number
   /**
    * The display time the last live frame drew with, where a drop freezes it. Live only, absent until a live frame sets
    * it; a frame outside live playback leaves it untouched. Never written to an export.
