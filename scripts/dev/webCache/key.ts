@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { ENTRY_VERSION } from './entry.ts'
 
 /** Query parameters that hold a credential: they reach the upstream host and nothing else. */
 const CREDENTIAL_PARAMS: ReadonlySet<string> = new Set(['access_token', 'key', 'session'])
@@ -38,10 +39,10 @@ export function varyNames(vary: string | null | undefined): string[] | null {
   return names.includes('*') ? null : [...new Set(names)].sort()
 }
 
-/** The name of an entry: a hash of the method, the address and the request headers in `names`. */
+/** The name of an entry: a hash of the version of entries, the method, the address and the request headers in `names`. */
 export function entryKey(url: URL, names: readonly string[], headers: Readonly<Record<string, string>>): string {
   const varied = names.map((name) => [name, headers[name] ?? null])
   return createHash('sha256')
-    .update(JSON.stringify(['GET', cacheAddress(url), ...varied]))
+    .update(JSON.stringify([ENTRY_VERSION, 'GET', cacheAddress(url), ...varied]))
     .digest('hex')
 }

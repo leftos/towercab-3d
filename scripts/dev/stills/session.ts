@@ -25,7 +25,7 @@ import type { Cdp } from './browser.ts'
 import { buildStillsMetar } from './plan.ts'
 import type { ViewPlan } from './plan.ts'
 import { formatWebCacheLine } from '../webCache/report.ts'
-import type { HostTally } from '../webCache/report.ts'
+import type { WebCacheCounts } from '../webCache/report.ts'
 
 const ANSI_PATTERN = /\u001b\[[0-?]*[ -/]*[@-~]/g
 
@@ -118,13 +118,41 @@ export async function startServer(repoRoot: string, viteArgs: readonly string[])
   throw new Error('the dev server did not print its ready line and answer /api/dev-health within 180 s')
 }
 
-/** Prints what the server's web cache answered in this run; nothing when the server has the cache off. */
+/** How the counts of a run are waited for. */
+export interface WaitClock {
+  now: () => number
+  sleep: (ms: number) => Promise<void>
+}
+
+const UPLOADS_WAIT_MS = 10_000
+const UPLOADS_LOOK_EVERY_MS = 250
+
+/** The counts of a run once its uploads to the shared cache are through, or as they are after 10 s; null without a cache. */
+export async function countsOnceSent(read: () => Promise<WebCacheCounts | null>, { now, sleep }: WaitClock): Promise<WebCacheCounts | null> {
+  const deadline = now() + UPLOADS_WAIT_MS
+  let counts = await read()
+  while (counts?.shared && counts.shared.pending > 0 && now() < deadline) {
+    await sleep(UPLOADS_LOOK_EVERY_MS)
+    counts = await read()
+  }
+  return counts
+}
+
+async function readCounts(origin: string): Promise<WebCacheCounts | null> {
+  const reply = await fetch(`${origin}/api/web-cache`, { signal: AbortSignal.timeout(5000) })
+  if (reply.status === 404) return null
+  if (!reply.ok) throw new Error(`HTTP ${reply.status}`)
+  return (await reply.json()) as WebCacheCounts
+}
+
+/**
+ * Prints what the server's web cache answered in this run, once its uploads are through: stopping the server ends them.
+ * Prints nothing when the server has the cache off.
+ */
 export async function sayWebCache(origin: string): Promise<void> {
   try {
-    const reply = await fetch(`${origin}/api/web-cache`, { signal: AbortSignal.timeout(5000) })
-    if (reply.status === 404) return
-    if (!reply.ok) throw new Error(`HTTP ${reply.status}`)
-    console.log(formatWebCacheLine((await reply.json()) as HostTally[]))
+    const counts = await countsOnceSent(() => readCounts(origin), { now: Date.now, sleep })
+    if (counts) console.log(formatWebCacheLine(counts))
   } catch (error) {
     console.error(`${runtimeState.label}: could not read the web cache's counts: ${scrub(errorText(error))}`)
   }

@@ -1,12 +1,8 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { access, mkdir, open, readdir, readFile, rename, rm, stat, statfs, utimes, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-
-/** A kept reply: what is known of it, as JSON, and its body. */
-export interface StoredEntry {
-  meta: unknown
-  body: Buffer
-}
+import { decode, encode } from './entry.ts'
+import type { StoredEntry } from './entry.ts'
 
 /** Where replies are kept, by the hash that names them. */
 export interface WebCacheStore {
@@ -17,6 +13,10 @@ export interface WebCacheStore {
 }
 
 export interface FolderStore extends WebCacheStore {
+  /** The bytes `encode` gave for the entry of this name, checked, or null */
+  readBytes(key: string): Promise<Buffer | null>
+  /** Keeps the bytes of an entry that `decode` has found whole */
+  writeBytes(key: string, bytes: Buffer): Promise<void>
   /** Clears away what killed runs left and keeps the limit; resolves to the bytes the folder's entries take */
   start(): Promise<number>
 }
@@ -56,31 +56,6 @@ const REFUSED = ['EPERM', 'EACCES', 'EBUSY']
 /** The code of a file system error; its message is never used, since it names the folder. */
 export function errorCode(error: unknown): string {
   return (error as NodeJS.ErrnoException | null)?.code ?? 'unknown error'
-}
-
-function hashOf(meta: unknown, body: Buffer): string {
-  return createHash('sha256').update(JSON.stringify(meta)).update(body).digest('hex')
-}
-
-function encode({ meta, body }: StoredEntry): Buffer {
-  const head = JSON.stringify({ v: 1, length: body.length, sha256: hashOf(meta, body), meta })
-  return Buffer.concat([Buffer.from(`${head}\n`), body])
-}
-
-/** The entry a file holds, or null for one that is damaged or cut short. */
-function decode(file: Buffer): StoredEntry | null {
-  const end = file.indexOf('\n')
-  if (end === -1) return null
-  let head: { v?: unknown; length?: unknown; sha256?: unknown; meta?: unknown } | null
-  try {
-    head = JSON.parse(file.toString('utf8', 0, end))
-  } catch {
-    // Not the start of an entry: the file is damaged.
-    return null
-  }
-  const body = file.subarray(end + 1)
-  if (head?.v !== 1 || head.length !== body.length || head.meta === undefined) return null
-  return head.sha256 === hashOf(head.meta, body) ? { meta: head.meta, body } : null
 }
 
 /** Free bytes of the disk of a folder, which need not exist yet. */
@@ -273,18 +248,26 @@ class FileStore implements FolderStore {
   }
 
   async read(key: string): Promise<StoredEntry | null> {
+    return (await this.open(key))?.entry ?? null
+  }
+
+  async readBytes(key: string): Promise<Buffer | null> {
+    return (await this.open(key))?.bytes ?? null
+  }
+
+  private async open(key: string): Promise<{ entry: StoredEntry; bytes: Buffer } | null> {
     const path = this.pathOf(key)
-    let file: Buffer
+    let bytes: Buffer
     try {
-      file = await readFile(path)
+      bytes = await readFile(path)
     } catch (error) {
       if (errorCode(error) === 'ENOENT') return null
       throw error
     }
-    const entry = decode(file)
+    const entry = decode(bytes)
     if (entry) await this.touch(path)
     else await removeFile(path)
-    return entry
+    return entry && { entry, bytes }
   }
 
   private async touch(path: string): Promise<void> {
@@ -297,8 +280,11 @@ class FileStore implements FolderStore {
     }
   }
 
-  async write(key: string, entry: StoredEntry): Promise<void> {
-    const bytes = encode(entry)
+  write(key: string, entry: StoredEntry): Promise<void> {
+    return this.writeBytes(key, encode(entry))
+  }
+
+  async writeBytes(key: string, bytes: Buffer): Promise<void> {
     if (bytes.length > this.options.maxBytes) return
     if (!(await this.pruner.makeRoom(bytes.length))) {
       this.options.warn('the disk is short of room (under 10 GB would stay free); new replies are not kept')

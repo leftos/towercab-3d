@@ -108,7 +108,7 @@ async function rig(answer: (url: string, init?: RequestInit) => Response | Promi
   })
   const upstream = vi.fn<typeof fetch>(async (input, init) => answer(String(input), init))
   const cache = createWebCache({ store, fetch: upstream, now: () => clock, startTimer, warn })
-  const handler = createWebCacheHandler(cache)
+  const handler = createWebCacheHandler(cache, () => ({ hosts: cache.tallies(), shared: null }))
   const server = createServer((req, res) => {
     void handler(req, res, () => {
       res.statusCode = 299
@@ -202,7 +202,7 @@ describe('what is kept', () => {
     expect(at.upstream).toHaveBeenCalledTimes(4)
     expect(filesIn().length).toBeGreaterThan(0)
     for (const path of filesIn()) expect(path + readFileSync(path, 'latin1')).not.toContain('SECRET')
-    expect(JSON.stringify([at.warnings, at.cache.tallies(), formatWebCacheLine(at.cache.tallies())])).not.toContain('SECRET')
+    expect(JSON.stringify([at.warnings, at.cache.tallies(), formatWebCacheLine({ hosts: at.cache.tallies(), shared: null })])).not.toContain('SECRET')
   })
 
   it('neverStoresTheEndpointCallOrApiCesium', async () => {
@@ -791,11 +791,11 @@ describe('who may ask, and for what', () => {
 describe('settings', () => {
   it('comeFromTheEnvironment', () => {
     const windows = webCacheSettingsFromEnv({ LOCALAPPDATA: dir }, 'win32', 'home')
-    expect(windows).toEqual({ dir: join(dir, 'tc3d-web-cache'), isDirSet: false, maxBytes: 20 * 2 ** 30 })
+    expect(windows).toEqual({ dir: join(dir, 'tc3d-web-cache'), isDirSet: false, maxBytes: 20 * 2 ** 30, shared: null })
     expect(webCacheSettingsFromEnv({}, 'darwin', 'home')?.dir).toBe(join('home', 'Library', 'Caches', 'tc3d-web-cache'))
     expect(webCacheSettingsFromEnv({}, 'linux', 'home')?.dir).toBe(join('home', '.cache', 'tc3d-web-cache'))
     const set = webCacheSettingsFromEnv({ TC3D_WEB_CACHE_DIR: dir, TC3D_WEB_CACHE_MAX_GB: '0.5' })
-    expect(set).toEqual({ dir, isDirSet: true, maxBytes: 2 ** 29 })
+    expect(set).toEqual({ dir, isDirSet: true, maxBytes: 2 ** 29, shared: null })
     expect(webCacheSettingsFromEnv({ TC3D_WEB_CACHE: 'off' })).toBeNull()
     for (const wrong of ['0', '-1', 'much']) {
       expect(() => webCacheSettingsFromEnv({ TC3D_WEB_CACHE_MAX_GB: wrong })).toThrow('TC3D_WEB_CACHE_MAX_GB')
@@ -804,8 +804,8 @@ describe('settings', () => {
 
   it('theEndLineSumsTheHosts', () => {
     const tally = { hits: 2, rechecked: 1, misses: 1, failed: 0, cacheBytes: 2 ** 20, networkBytes: 2 ** 19 }
-    expect(formatWebCacheLine([{ host: 'a', ...tally }, { host: 'b', ...tally, failed: 1 }])).toBe(
-      '[web-cache] 4 hits (2 checked again), 2 misses, 1 failed, 2.00 MB from the cache, 1.00 MB from the network; ' +
+    expect(formatWebCacheLine({ hosts: [{ host: 'a', ...tally }, { host: 'b', ...tally, failed: 1 }], shared: null })).toBe(
+      '[web-cache] 4 hits (2 checked again), 2 misses, 1 failed, 2.00 MB from the cache, 1.00 MB from the network; shared: not set; ' +
         'a: 2 hits (1 checked again), 1 misses, 1.00 MB from the cache, 0.50 MB from the network; ' +
         'b: 2 hits (1 checked again), 1 misses, 1 failed, 1.00 MB from the cache, 0.50 MB from the network',
     )

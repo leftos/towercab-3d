@@ -313,7 +313,7 @@ describe('devApi', () => {
       await server.close()
       expect(pluginNames(server.config)).toContain(WEB_CACHE_PLUGIN_NAME)
       expect({ name, status: reply.status }).toEqual({ name, status })
-      if (status === 200) expect(JSON.parse(reply.body)).toEqual([])
+      if (status === 200) expect(JSON.parse(reply.body)).toEqual({ hosts: [], shared: null })
     }
   })
 

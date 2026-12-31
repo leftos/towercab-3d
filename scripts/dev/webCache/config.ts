@@ -1,3 +1,4 @@
+import { isIPv4 } from 'node:net'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -38,11 +39,19 @@ export function isListed(url: URL): boolean {
   return WEB_CACHE_ROUTES.some(({ host, path }) => url.hostname === host && url.pathname.startsWith(path))
 }
 
+/** Where the service that shares one cache between machines answers. */
+export interface SharedAddress {
+  host: string
+  port: number
+}
+
 export interface WebCacheSettings {
   dir: string
   /** Whether `TC3D_WEB_CACHE_DIR` names the folder */
   isDirSet: boolean
   maxBytes: number
+  /** Null without a `TC3D_WEB_CACHE_URL` */
+  shared: SharedAddress | null
 }
 
 const DEFAULT_MAX_GB = 20
@@ -60,10 +69,29 @@ function isOff(env: NodeJS.ProcessEnv): boolean {
 }
 
 /**
- * The web cache's settings from `TC3D_WEB_CACHE_DIR` and `TC3D_WEB_CACHE_MAX_GB`, or null with `TC3D_WEB_CACHE=off`.
+ * Whether an address is in the range Tailscale gives out (100.64.0.0/10). Internet providers use the range inside their own
+ * networks too, so without Tailscale another machine might answer; the service's marker tells it from this one.
+ */
+function isTailnetAddress(host: string): boolean {
+  const [first, second] = host.split('.').map(Number)
+  return isIPv4(host) && first === 100 && second >= 64 && second <= 127
+}
+
+function sharedAddress(given: string | undefined): SharedAddress | null {
+  const url = given?.trim()
+  if (!url) return null
+  const [, host = '', digits = ''] = /^http:\/\/([\d.]+):(\d{1,5})\/?$/.exec(url) ?? []
+  const port = Number(digits)
+  if (isTailnetAddress(host) && port > 0 && port <= 65535) return { host, port }
+  throw new Error('[web-cache] TC3D_WEB_CACHE_URL has to be http://<tailnet address>:<port>, with an address of 100.64.0.0/10')
+}
+
+/**
+ * The web cache's settings from `TC3D_WEB_CACHE_DIR`, `TC3D_WEB_CACHE_MAX_GB` and `TC3D_WEB_CACHE_URL`, or null with
+ * `TC3D_WEB_CACHE=off`.
  *
  * Raises:
- *     Error: `TC3D_WEB_CACHE_MAX_GB` is not a number above 0.
+ *     Error: `TC3D_WEB_CACHE_MAX_GB` is not a number above 0, or `TC3D_WEB_CACHE_URL` names no address of the tailnet.
  */
 export function webCacheSettingsFromEnv(
   env: NodeJS.ProcessEnv,
@@ -79,6 +107,7 @@ export function webCacheSettingsFromEnv(
     dir: givenDir ? resolve(givenDir) : defaultDir(env, platform, home),
     isDirSet: Boolean(givenDir),
     maxBytes: maxGb * GB,
+    shared: sharedAddress(env.TC3D_WEB_CACHE_URL),
   }
 }
 

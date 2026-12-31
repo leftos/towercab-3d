@@ -7,6 +7,8 @@ import type { WebCacheSettings } from './config.ts'
 import { judgeCacheFolder } from './folder.ts'
 import { rawFetch } from './rawFetch.ts'
 import { formatWebCacheLine } from './report.ts'
+import type { WebCacheCounts } from './report.ts'
+import { createSharedClient, createSharedStore } from './shared/client.ts'
 import { createFolderStore, errorCode, NO_STORE } from './store.ts'
 import type { WebCacheStore } from './store.ts'
 import { createWebCache } from './webCache.ts'
@@ -48,7 +50,7 @@ function refusalOf(req: IncomingMessage, isCounts: boolean): [status: number, re
  * Answers `/api/web-cache/<host><path>?<query>` with what `https://<host><path>?<query>` holds, for listed addresses,
  * and `/api/web-cache` with the counts of the run; every other path goes to `next`. No refusal or error names an address.
  */
-export function createWebCacheHandler(cache: WebCache): DevApiHandler {
+export function createWebCacheHandler(cache: WebCache, counts: () => WebCacheCounts): DevApiHandler {
   return async (req, res, next) => {
     const address = req.url ?? '/'
     const isCounts = address === COUNTS_PATH
@@ -63,7 +65,7 @@ export function createWebCacheHandler(cache: WebCache): DevApiHandler {
       return
     }
     if (isCounts) {
-      sendJson(res, 200, cache.tallies())
+      sendJson(res, 200, counts())
       return
     }
     const target = targetOf(address)
@@ -139,10 +141,17 @@ export function webCachePlugin(env: NodeJS.ProcessEnv): Plugin {
       }
       const warn = warnOnce(logger)
       if (folder === 'unreachable') warn('the cache folder cannot be reached, so nothing is kept in this run; see TC3D_WEB_CACHE_DIR')
-      const store = folder === 'usable' ? openStore(settings, logger, warn) : NO_STORE
+      const own = folder === 'usable' ? openStore(settings, logger, warn) : NO_STORE
+      const say = (line: string): void => logger.warn(`[web-cache] ${line}`)
+      const client = settings.shared && createSharedClient({ ...settings.shared, now: Date.now, startTimer, say })
+      const store = client ? createSharedStore(own, client, warn) : own
       const cache = createWebCache({ store, fetch: rawFetch, startTimer, now: Date.now, warn })
-      server.middlewares.use(createWebCacheHandler(cache))
-      server.httpServer?.once('close', () => logger.info(formatWebCacheLine(cache.tallies())))
+      const counts = (): WebCacheCounts => ({ hosts: cache.tallies(), shared: client?.counts() ?? null })
+      server.middlewares.use(createWebCacheHandler(cache, counts))
+      server.httpServer?.once('close', () => {
+        client?.stop()
+        logger.info(formatWebCacheLine(counts()))
+      })
     },
   }
 }

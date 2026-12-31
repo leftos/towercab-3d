@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "files": ["entry.ts", "store.ts", "config.ts", "shared/service.ts", "shared/main.ts"]
+}

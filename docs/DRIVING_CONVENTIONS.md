@@ -85,11 +85,23 @@ A page on `localhost` or `127.0.0.1` sends its GETs of listed addresses (`WEB_CA
 
 A reply is kept and reused as its own headers allow a private cache, and one whose time is up is asked about upstream before it is used. A plain reply that does not say where it ends is served and not kept. A fault of the cache costs a warning, never the download.
 
-Read what a run cost from the line that ends it: stills and films print `[web-cache]` with hits, misses, MB from the cache and MB from the network, in all and then by host, and a dev server prints the same when it closes. `GET /api/web-cache` gives a running server's counts as JSON, by host (`hits`, `rechecked`, `misses`, `failed`, `cacheBytes`, `networkBytes`). The start line says whether the folder is the default or set, the limit and the size used.
+Read what a run cost from the line that ends it: stills and films print `[web-cache]` with hits, misses, MB from the cache and MB from the network, in all, then for the shared service, then by host, and a dev server prints the same when it closes. Stills and films wait a short while for uploads to the service before they print.
+
+The shared part reads `not set`, or the hits, sent, not sent, waiting and time waited, or that the service was left and why. `GET /api/web-cache` gives a running server's counts as JSON: `hosts` (each with `hits`, `rechecked`, `misses`, `failed`, `cacheBytes`, `networkBytes`) and `shared` (`SharedCounts` in `scripts/dev/webCache/report.ts`, or null). The start line says whether the folder is the default or set, the limit and the size used.
 
 The folder is `%LOCALAPPDATA%\tc3d-web-cache` on Windows and `~/Library/Caches/tc3d-web-cache` on a Mac; `TC3D_WEB_CACHE_DIR` names another. It must lie outside the repository and every folder the server serves, or the server refuses to start. The limit is 20 GB (`TC3D_WEB_CACHE_MAX_GB`), what was used longest ago goes first, and the disk is left at least 10 GB free. Deleting the folder empties the cache.
 
 `TC3D_WEB_CACHE=off` runs without it. Each builder has its own folder.
+
+The builders can also read and fill the PC's folder, through a service on the PC (`scripts/dev/webCache/shared/`). `TC3D_WEB_CACHE_URL` on a builder names it as `http://<the PC's tailnet address>:<port>`; anything but a tailnet address stops the server from starting. A run looks in its own folder first and keeps there what the service gives, and it uploads what it downloads in the background.
+
+A service that does not answer, is slow, refuses the caller, has a clock too far from this machine's, speaks another version or is not this service is left for the rest of the run, with one warning, and the run goes on with its own folder.
+
+The service listens on the PC's tailnet address, port 48765 unless `-Port` says otherwise. The builders' addresses, listed with `-Allow`, may read and write; the PC itself may only ask for the status, and a web page is refused. A scheduled task starts it at sign-in and starts it again if it ends. Its log is `service.log` in `%LOCALAPPDATA%\tc3d-web-cache-service`.
+
+`pwsh -NoProfile -File scripts/dev/webCache/shared/register.ps1 -Address <the PC's tailnet address> -Allow <the builders' addresses>` on the PC puts it in place and renews it. It runs a copy of the files, so a change reaches the service only through this script, from a commit on `main`. A file the service comes to import goes into `files` in `shared/package.json`.
+
+`-WhatIf` changes nothing and says what would happen. `-Remove` takes away the task and the copy, and leaves the log and the cache folder. On an error or Ctrl+C before the new service answers, the script goes back to the old one and prints what is there now; with no old service, a new task already registered stays.
 
 A development page on this machine removes the tile service worker and its tiles, but one an earlier page registered may still serve the first load. Judge what the cache does after a reload.
 Source: scripts/dev/webCache/; src/renderer/utils/webCacheShim.ts; src/renderer/main.tsx. Seen: documented.

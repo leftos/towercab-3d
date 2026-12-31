@@ -1,8 +1,10 @@
 import CachePolicy from 'http-cache-semantics'
+import { entryRefusal, KEPT_HEADERS } from './entry.ts'
+import type { StoredEntry } from './entry.ts'
 import { cacheAddress, credentialsOf, entryKey, foldedHost, varyNames } from './key.ts'
 import type { HostTally } from './report.ts'
 import { errorCode } from './store.ts'
-import type { StoredEntry, WebCacheStore } from './store.ts'
+import type { WebCacheStore } from './store.ts'
 import { askUpstream } from './upstream.ts'
 import type { HeaderMap, Upstream, UpstreamReply } from './upstream.ts'
 
@@ -63,8 +65,6 @@ interface Outcome {
 }
 
 const FORWARDED = ['accept', 'accept-language', 'authorization', 'range']
-/** The reply headers kept with an entry: those the rules of caching read, and the type. */
-const KEPT_HEADERS = ['age', 'cache-control', 'content-type', 'date', 'etag', 'expires', 'last-modified', 'pragma']
 
 function pick(headers: Headers, names: readonly string[]): HeaderMap {
   return Object.fromEntries(names.flatMap((name) => (headers.has(name) ? [[name, headers.get(name) ?? '']] : [])))
@@ -131,12 +131,15 @@ function createTallies(): { of: (target: URL) => HostTally; all: () => HostTally
   return { of, all: () => [...byHost.values()].map((tally) => ({ ...tally })) }
 }
 
-/** Takes the policy an entry was kept with, or null with a warning for one that cannot be read. */
-function readPolicy(Policy: typeof CachePolicy, kept: Kept['policy'], warn: WebCacheOptions['warn']): CachePolicy | null {
+/** The policy an entry was kept with, tried on the request it is for; null for one that fails at it. */
+function readPolicy(Policy: typeof CachePolicy, kept: Kept['policy'], judged: PageRequest['judged']): CachePolicy | null {
   try {
-    return Policy.fromObject(kept)
+    const policy = Policy.fromObject(kept)
+    policy.evaluateRequest(judged)
+    policy.revalidationHeaders(judged)
+    return policy
   } catch {
-    warn('an entry has rules of caching that cannot be read; it is downloaded')
+    // The error may quote the entry; the caller warns that there is one.
     return null
   }
 }
@@ -177,12 +180,16 @@ class Shelf {
   }
 
   private async read(key: string): Promise<StoredEntry | null> {
+    const { store, now, warn } = this.options
     try {
-      return await this.options.store.read(key)
+      const entry = await store.read(key)
+      const refusal = entry && entryRefusal(key, entry, now())
+      if (!refusal) return entry
+      warn(`an entry cannot be used (${refusal}); it is downloaded`)
     } catch (error) {
-      this.options.warn(`could not read an entry (${errorCode(error)}); it is downloaded`)
-      return null
+      warn(`could not read an entry (${errorCode(error)}); it is downloaded`)
     }
+    return null
   }
 
   async find({ target, judged }: PageRequest): Promise<Found | null> {
@@ -194,8 +201,11 @@ class Shelf {
       entry = await this.read(key)
     }
     const kept = (entry?.meta as Partial<Kept> | undefined)?.policy
-    const policy = kept ? readPolicy(this.Policy, kept, this.options.warn) : null
-    return entry && policy ? { key, policy, body: entry.body } : null
+    if (!entry || !kept) return null
+    const policy = readPolicy(this.Policy, kept, judged)
+    if (policy) return { key, policy, body: entry.body }
+    this.options.warn('an entry has rules of caching that cannot be used; it is downloaded')
+    return null
   }
 
   /** Hands entries to the store, one after the other. */
@@ -227,8 +237,10 @@ class Shelf {
   }
 
   /** Keeps an entry anew that upstream said still holds. */
-  renew(found: Found, policy: CachePolicy, reply: UpstreamReply): Promise<void> | undefined {
+  renew(request: PageRequest, found: Found, policy: CachePolicy, reply: UpstreamReply): Promise<void> | undefined {
     if (!policy.storable() || reply.headers.has('set-cookie') || forbidsRenewal(reply, found)) return undefined
+    // Another request may have brought it, without the credential this one carries.
+    if (quotesCredential(found.body, request)) return undefined
     return this.write([[found.key, { meta: { policy: policy.toObject() }, body: found.body }]])
   }
 
@@ -307,7 +319,7 @@ class PrivateWebCache implements WebCache {
     const renewed = renewedBy(reply, found, request)
     if (!renewed.matches) return this.take(request, await this.ask(request, {}))
     this.counts.of(request.target).rechecked += 1
-    return { answer: this.fromCache(request, found), written: this.shelf.renew(found, renewed.policy, reply) }
+    return { answer: this.fromCache(request, found), written: this.shelf.renew(request, found, renewed.policy, reply) }
   }
 
   private async ask(request: PageRequest, validators: HeaderMap): Promise<UpstreamReply> {
