@@ -15,6 +15,7 @@ use crate::msfs::tests::{
     airplanes, livery_folder, marker_model, model_named, read_cache, remote_names, settings_for,
     write_fixture, HostFolders,
 };
+use crate::server::test_logs::with_log_sink;
 
 /// Bounds a wait that only a broken product reaches.
 const HANG_GUARD: Duration = Duration::from_secs(300);
@@ -41,14 +42,6 @@ impl std::io::Write for ProbeAtSaveWarning {
     }
 }
 
-impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for ProbeAtSaveWarning {
-    type Writer = ProbeAtSaveWarning;
-
-    fn make_writer(&'a self) -> Self::Writer {
-        self.clone()
-    }
-}
-
 #[test]
 fn a_failed_save_still_answers_the_new_index() {
     let host = HostFolders::new();
@@ -59,12 +52,8 @@ fn a_failed_save_still_answers_the_new_index() {
         store: Arc::clone(&store),
         index_free: Default::default(),
     };
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(writer.clone())
-        .with_ansi(false)
-        .finish();
 
-    tracing::subscriber::with_default(subscriber, || {
+    with_log_sink(writer.clone(), || {
         host.list_aig(&store);
     });
 

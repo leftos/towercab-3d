@@ -346,6 +346,7 @@ fn conversion_failed(model_name: &str, detail: &str) -> Response<Body> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::server::test_logs::capture_logs;
 
     /// The index entry of livery `title` of the FSLTL Boeing 737 `conversion::test_support` uses.
     fn index_entry(title: &str) -> SourceModelInfo {
@@ -410,31 +411,9 @@ mod tests {
         );
     }
 
-    /// Collects the log lines written while it is the thread's subscriber.
-    #[derive(Clone, Default)]
-    struct CapturedLogs(Arc<std::sync::Mutex<Vec<u8>>>);
-
-    impl std::io::Write for CapturedLogs {
-        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-            self.0.lock().expect("lock logs").extend_from_slice(buf);
-            Ok(buf.len())
-        }
-
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-
     #[tokio::test]
     async fn an_unknown_model_answers_a_failure_logged_as_model_not_found() {
-        let logs = CapturedLogs::default();
-        let writer = logs.clone();
-        let subscriber = tracing_subscriber::fmt()
-            .with_writer(move || writer.clone())
-            .with_ansi(false)
-            .finish();
-
-        let reply = tracing::subscriber::with_default(subscriber, || {
+        let (reply, logged) = capture_logs(|| {
             entry_or_reply("Nowhere", IndexLookup::Unknown).expect_err("no entry")
         });
 
@@ -443,8 +422,6 @@ mod tests {
         let body = json_body(*reply).await;
         assert_eq!(body["success"], false);
         assert_eq!(body["error"], "Model conversion failed");
-        let logged = logs.0.lock().expect("lock logs").clone();
-        let logged = String::from_utf8(logged).expect("UTF-8 log");
         assert!(
             logged.contains("Model not found: Nowhere"),
             "logged: {logged}"

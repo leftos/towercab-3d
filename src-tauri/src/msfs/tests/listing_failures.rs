@@ -16,29 +16,7 @@ use crate::msfs::tests::{
     TempFolder,
 };
 use crate::normalize_path_string;
-
-/// Collects formatted log lines written while the current test thread logs
-#[derive(Clone, Default)]
-struct CapturedLogs(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
-
-impl std::io::Write for CapturedLogs {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().expect("lock logs").extend_from_slice(buf);
-        Ok(buf.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for CapturedLogs {
-    type Writer = CapturedLogs;
-
-    fn make_writer(&'a self) -> Self::Writer {
-        self.clone()
-    }
-}
+use crate::server::test_logs::{capture_logs, with_log_sink};
 
 /// A denial of listing one folder to the current user, removed when dropped
 #[cfg(windows)]
@@ -327,14 +305,6 @@ impl std::io::Write for RenameAtFallbackLog {
     }
 }
 
-impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for RenameAtFallbackLog {
-    type Writer = RenameAtFallbackLog;
-
-    fn make_writer(&'a self) -> Self::Writer {
-        self.clone()
-    }
-}
-
 #[test]
 fn an_airplanes_folder_that_disappears_while_liveries_resolve_saves_nothing() {
     let tmp = TempFolder::new();
@@ -354,13 +324,9 @@ fn an_airplanes_folder_that_disappears_while_liveries_resolve_saves_nothing() {
         to: tmp.path().join("Airplanes-away"),
         renamed: Default::default(),
     };
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(writer.clone())
-        .with_ansi(false)
-        .finish();
     let config = FSLTL_SOURCE;
 
-    let models = tracing::subscriber::with_default(subscriber, || {
+    let models = with_log_sink(writer.clone(), || {
         let source = SourceIndex::new(config, cache_dir.clone());
         index_source(&source, &package, None, &|| Some(cache_package_path(&package)))
     });
@@ -449,17 +415,10 @@ fn an_unreadable_aircraft_cfg_is_stored_without_a_cfg_fingerprint() {
 fn cache_package_path_logs_a_failed_canonicalize() {
     let tmp = TempFolder::new();
     let missing = tmp.path().join("missing-package");
-    let logs = CapturedLogs::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(logs.clone())
-        .with_ansi(false)
-        .finish();
 
-    let path = tracing::subscriber::with_default(subscriber, || cache_package_path(&missing));
+    let (path, output) = capture_logs(|| cache_package_path(&missing));
 
     assert_eq!(path, normalize_path_string(&missing));
-    let output =
-        String::from_utf8(logs.0.lock().expect("lock logs").clone()).expect("utf8 log");
     assert!(
         output.contains(&missing.display().to_string()),
         "the warning should name the path: {output}"

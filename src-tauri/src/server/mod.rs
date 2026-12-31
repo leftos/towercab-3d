@@ -16,6 +16,8 @@ mod proxy;
 mod remote_log;
 mod static_files;
 #[cfg(test)]
+pub(crate) mod test_logs;
+#[cfg(test)]
 mod test_support;
 mod tower_positions;
 mod vmr_rules;
