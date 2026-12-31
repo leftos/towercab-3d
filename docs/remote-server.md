@@ -47,7 +47,7 @@ pub struct ServerState {
 | `/api/aerodromes` | GET | The bundled OSM aerodrome boundaries of towered airports, decompressed from `aerodromes.json.gz`; a missing file answers 404, a read failure `Could not load aerodromes` |
 | `/api/observations/ws` | WS | Observations WebSocket |
 | `/api/presence` | WS | Remote client presence tracking and official scenery change notices |
-| `/api/proxy` | GET | CORS proxy (VATSIM, Aviation Weather) |
+| `/api/proxy` | GET | CORS proxy (Aviation Weather) |
 | `/api/log` | POST | Remote client logging endpoint |
 | `/api/diagnostic` | POST | Save a diagnostic file on the host; answers `{filename}` only. A remote browser's "Diagnostic file saved" dialog reads "Saved on the host PC as:" and the file name |
 
@@ -191,8 +191,10 @@ Browser security prevents direct cross-origin requests. The server provides one 
 
 | Endpoint | Proxies To |
 |----------|------------|
-| `/api/proxy?url=...` | VATSIM data API, Aviation Weather API, GitHub raw |
+| `/api/proxy?url=...` | Aviation Weather API (`aviationweather.gov` and its subdomains) |
 
-The proxy validates that URLs are on an allowed list before forwarding.
+The proxy refuses every other host with a 403.
+
+An answer can never run as a page of the app: its type is `application/json` when the site sent JSON and `text/plain` otherwise, and every answer, errors included, carries `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox; default-src 'none'`.
 
 RealTraffic has no proxy: signing in works only in the desktop app, and a remote browser receives the host's RealTraffic aircraft over `/api/observations/ws`.
