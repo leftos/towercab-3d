@@ -57,6 +57,7 @@ import { handleSessionStateEvent, startVatsimFeed, useVnasEvents } from '../src/
 import { useUIFeedbackStore } from '../src/renderer/stores/uiFeedbackStore'
 import { useVnasStore } from '../src/renderer/stores/vnasStore'
 import type { VnasEnvironment, VnasStatus } from '../src/renderer/types/vnas'
+import { getRoomAirportNotice } from '../src/renderer/utils/vnasStatusText'
 
 /** The host's status once a YAAT room session is joined */
 const ROOM_JOINED: VnasStatus = {
@@ -374,7 +375,7 @@ describe('following a joined session', () => {
 
   it('keeps the airport with a notice and a 5 s info toast when the room airport has no tower view', async () => {
     hostAirports = ['XYZ']
-    const notice = 'No tower view for XYZ; showing your current airport'
+    const notice = getRoomAirportNotice('XYZ')
 
     await handleSessionStateEvent(JOIN_EVENT)
 
@@ -466,7 +467,7 @@ describe('following a joined session', () => {
 
     expect(setRoomAirportNotice).toHaveBeenCalledTimes(1)
     expect(showFeedback).toHaveBeenCalledTimes(1)
-    expect(showFeedback).toHaveBeenCalledWith('No tower view for XYZ; showing your current airport', 'info', 5000)
+    expect(showFeedback).toHaveBeenCalledWith(getRoomAirportNotice('XYZ'), 'info', 5000)
   })
 
   it('does not re-subscribe the old room airport when one room session replaces another', async () => {
@@ -714,10 +715,10 @@ describe('the info toast', () => {
     vi.useFakeTimers()
     useUIFeedbackStore.setState({ showFeedback: realShowFeedback })
 
-    useUIFeedbackStore.getState().showFeedback('No tower view for XYZ; showing your current airport', 'info', 5000)
+    useUIFeedbackStore.getState().showFeedback('a notice', 'info', 5000)
     vi.advanceTimersByTime(4999)
     expect(useUIFeedbackStore.getState().feedback).toEqual({
-      message: 'No tower view for XYZ; showing your current airport',
+      message: 'a notice',
       type: 'info',
     })
 

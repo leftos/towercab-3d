@@ -92,7 +92,7 @@ function DebugCoordinateOverlay({ viewer, enabled }: DebugCoordinateOverlayProps
   return (
     <div className="debug-coordinate-overlay">
       <div className="debug-coord-panel">
-        <div className="debug-coord-title">Debug Coordinates</div>
+        <div className="debug-coord-title">Coordinates</div>
         <div className="debug-coord-row">
           <span className="debug-coord-label">Camera:</span>
           <span className="debug-coord-value">

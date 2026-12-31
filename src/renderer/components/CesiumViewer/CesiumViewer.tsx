@@ -606,7 +606,7 @@ function CesiumViewer({
         showFeedback('Terrain cache cleared', 'success')
       } catch (error) {
         console.error('[CesiumViewer] Failed to clear terrain cache:', error)
-        showFeedback('Failed to clear cache', 'error')
+        showFeedback('Could not clear the terrain cache', 'error')
       } finally {
         acknowledgeClearTerrainCache()
       }
@@ -1035,12 +1035,12 @@ function CesiumViewer({
           const appDefault = useGlobalSettingsStore.getState().display.defaultDatablockDirection
           useUIFeedbackStore
             .getState()
-            .showFeedback(`${callsign} datablock reset to default (${appDefault})`, 'success')
+            .showFeedback(`${callsign} datablock back to the default position (${appDefault})`, 'success')
         } else {
           datablockStore.setAircraftPosition(callsign, datablockStore.pendingDirection)
           useUIFeedbackStore
             .getState()
-            .showFeedback(`${callsign} datablock → position ${datablockStore.pendingDirection}`, 'success')
+            .showFeedback(`${callsign} datablock moved to position ${datablockStore.pendingDirection}`, 'success')
         }
       }
       // Clear pending direction whether we found an aircraft or not

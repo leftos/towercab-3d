@@ -88,7 +88,7 @@ function MobileToolsFlyout({
         {inRemoteMode && (
           <span
             className={`mobile-indicator-dot ${remoteStatus}`}
-            title={`Remote Server: ${remoteStatus === 'connected' ? 'Connected' : remoteStatus === 'checking' ? 'Connecting...' : 'Disconnected'}`}
+            title={`Host PC: ${remoteStatus === 'connected' ? 'Connected' : remoteStatus === 'checking' ? 'Connecting...' : 'Disconnected'}`}
           />
         )}
       </div>
@@ -136,12 +136,12 @@ function MobileToolsFlyout({
               <div className="mobile-status-row">
                 <span className={`mobile-status-dot ${remoteStatus}`} />
                 <div className="mobile-status-info">
-                  <span className="mobile-status-label">Remote Server</span>
+                  <span className="mobile-status-label">Host PC</span>
                   <span className="mobile-status-detail">{remoteHost}</span>
                 </div>
                 {remoteStatus === 'disconnected' && (
                   <button type="button" className="mobile-reconnect-btn" onClick={handleReconnect}>
-                    Retry
+                    Try again
                   </button>
                 )}
               </div>
@@ -173,7 +173,7 @@ function MobileToolsFlyout({
               >
                 <path d="M12 20V10M18 20V4M6 20v-4" />
               </svg>
-              <span>Perf</span>
+              <span>Performance</span>
             </button>
 
             <button
@@ -206,10 +206,10 @@ function MobileToolsFlyout({
                 onCommandClick()
                 setIsOpen(false)
               }}
-              title="Open command input"
+              title="Bookmark commands"
             >
               <span className="cmd-dot">.</span>
-              <span>Cmd</span>
+              <span>Commands</span>
             </button>
           </div>
         </div>

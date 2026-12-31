@@ -243,6 +243,13 @@ describe('saving the moved cab', () => {
     expect(fakes.stopPositioning).not.toHaveBeenCalled()
   })
 
+  it('names the airport to go to first when the camera is not set either', async () => {
+    fakes.airport = { ...fakes.airport, currentAirport: null }
+    fakes.wizard = { ...fakes.wizard, cameraPosition: null }
+    await save()
+    expect(fakes.showFeedback).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('KBIL'), 'error')
+  })
+
   it('waits with the save while the ground under the cab is loading', async () => {
     fakes.wizard = { ...fakes.wizard, cabGround: 'pending' }
     await save()

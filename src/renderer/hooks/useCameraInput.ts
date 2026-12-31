@@ -728,7 +728,7 @@ export function useCameraInput(
           const datablockStore = useDatablockPositionStore.getState()
           if (datablockStore.pendingDirection) {
             datablockStore.setPendingDirection(null)
-            useUIFeedbackStore.getState().showFeedback('Datablock positioning cancelled', 'error')
+            useUIFeedbackStore.getState().showFeedback('Datablocks not moved', 'error')
             return
           }
           // Otherwise stop following
@@ -746,13 +746,9 @@ export function useCameraInput(
           datablockStore.setPendingDirection(numKey as PendingDirection)
           if (numKey === 5) {
             const appDefault = useGlobalSettingsStore.getState().display.defaultDatablockDirection
-            useUIFeedbackStore
-              .getState()
-              .showFeedback(`Reset to default (${appDefault}): Enter=all, Click=aircraft, Esc=cancel`, 'success')
+            useUIFeedbackStore.getState().showFeedback(`Default datablock position (${appDefault}) chosen`, 'success')
           } else {
-            useUIFeedbackStore
-              .getState()
-              .showFeedback(`Datablock position ${numKey}: Enter=all, Click=aircraft, Esc=cancel`, 'success')
+            useUIFeedbackStore.getState().showFeedback(`Datablock position ${numKey} chosen`, 'success')
           }
           return
         }
@@ -768,7 +764,7 @@ export function useCameraInput(
             useViewportStore.getState().setDatablockPosition(appDefault)
             useUIFeedbackStore
               .getState()
-              .showFeedback(`All datablocks reset to default (position ${appDefault})`, 'success')
+              .showFeedback(`All datablocks back to the default position (${appDefault})`, 'success')
           } else {
             useViewportStore.getState().setDatablockPosition(datablockStore.pendingDirection)
             useUIFeedbackStore

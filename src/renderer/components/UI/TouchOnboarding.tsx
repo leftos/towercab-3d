@@ -115,7 +115,8 @@ function TouchOnboarding() {
           {step === 'twist' &&
             'Use two fingers. Dragging with one finger turns the 3D view and pans the top-down view.'}
           {step === 'controls' &&
-            'The joystick moves you forward, back and sideways. The command button takes ".NN" bookmark commands. ' +
+            'The joystick moves you forward, back and sideways. ' +
+              'Commands, in the tools menu at the top right, takes ".NN" bookmark commands. ' +
               'Tap the airport name at the top to switch airports.'}
         </p>
 
@@ -225,15 +226,6 @@ function ControlsIllustration() {
       <line x1="40" y1="90" x2="64" y2="90" stroke="rgba(79, 195, 247, 0.7)" />
       <text x="68" y="93" fill="rgba(79, 195, 247, 0.85)" fontSize="7">
         joystick
-      </text>
-
-      <rect x="166" y="84" width="22" height="22" rx="4" fill="rgba(0, 0, 0, 0.4)" stroke="rgba(255, 255, 255, 0.25)" />
-      <text x="171" y="98" fill="rgba(255, 255, 255, 0.7)" fontSize="9">
-        .
-      </text>
-      <line x1="164" y1="95" x2="146" y2="95" stroke="rgba(79, 195, 247, 0.7)" />
-      <text x="100" y="98" fill="rgba(79, 195, 247, 0.85)" fontSize="7" textAnchor="end">
-        commands
       </text>
     </svg>
   )

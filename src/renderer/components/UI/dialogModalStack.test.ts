@@ -48,7 +48,10 @@ vi.mock('@/stores/airportStore', () => ({
   useAirportStore: fakeStore(() => ({ currentAirport: null, towerHeight: 0, customTowerPosition: null })),
 }))
 vi.mock('@/stores/globalSettingsStore', () => ({
-  useGlobalSettingsStore: fakeStore(() => ({ display: { labelVisibilityDistance: 30 } })),
+  useGlobalSettingsStore: fakeStore(() => ({
+    display: { labelVisibilityDistance: 30 },
+    realtraffic: { dataSource: 'vatsim' },
+  })),
 }))
 vi.mock('@/stores/vatsimStore', () => ({
   useVatsimStore: fakeStore(() => ({
@@ -70,6 +73,7 @@ import { MSFSIndexingModal } from './MSFSIndexingModal'
 type Props = {
   children?: ReactNode
   className?: string
+  'aria-label'?: string
   value?: string
   onClick?: (event?: object) => void
   onChange?: (event: object) => void
@@ -185,6 +189,10 @@ describe('the flight search', () => {
     search()
 
     expect(openModals()).toBe(0)
+  })
+
+  it('has a close button with a name for a screen reader', () => {
+    expect(byClass(open(), 'close-search-btn').props['aria-label']).toBe('Close')
   })
 
   it('leaves it when unmounted while open', () => {

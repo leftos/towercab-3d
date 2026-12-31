@@ -29,6 +29,8 @@ export function setMigrationComplete(): void {
  * Extract settings-store value from LevelDB log file content.
  * LevelDB log files contain records with key-value pairs.
  * We search for the 'settings-store' key and extract its JSON value.
+ *
+ * Returns null when the file holds no settings, and throws when it holds some that cannot be parsed.
  */
 function extractSettingsFromLevelDB(data: Uint8Array): string | null {
   // Convert to string for searching (LevelDB stores as UTF-8)
@@ -46,6 +48,7 @@ function extractSettingsFromLevelDB(data: Uint8Array): string | null {
     /(\{"state":\{"cesiumIonToken":[^}]+.*?"version":\d+\})/,
   ]
 
+  let parseError: unknown
   for (const pattern of patterns) {
     const match = text.match(pattern)
     if (match?.[1]) {
@@ -53,8 +56,8 @@ function extractSettingsFromLevelDB(data: Uint8Array): string | null {
         // Try to parse to validate it's JSON
         JSON.parse(match[1])
         return match[1]
-      } catch {
-        // Not valid JSON, continue searching
+      } catch (error) {
+        parseError = error
       }
     }
   }
@@ -69,13 +72,48 @@ function extractSettingsFromLevelDB(data: Uint8Array): string | null {
         // Found raw settings object (old format without state wrapper)
         return JSON.stringify({ state: parsed, version: 0 })
       }
-    } catch {
-      // Not valid JSON, continue
+    } catch (error) {
+      parseError = error
     }
     jsonMatch = jsonPattern.exec(text)
   }
 
+  if (parseError) throw parseError
   return null
+}
+
+/** Imports the settings one file holds; false when it holds none, and throws when they cannot be taken over */
+async function importFromFile(data: Uint8Array): Promise<boolean> {
+  const settingsJson = extractSettingsFromLevelDB(data)
+  if (!settingsJson) return false
+
+  // Parse the zustand persist format
+  const parsed = JSON.parse(settingsJson)
+  const { useSettingsStore } = await import('../stores/settingsStore')
+  if (!useSettingsStore.getState().importSettings(JSON.stringify(parsed.state || parsed))) {
+    throw new Error('The settings were refused')
+  }
+  return true
+}
+
+/** Tries each file until one gives its settings, and counts those that failed */
+async function importFromFiles(
+  names: string[],
+  read: (name: string) => Promise<Uint8Array>,
+): Promise<{ imported: boolean; failures: number }> {
+  let failures = 0
+  for (const name of names) {
+    try {
+      if (await importFromFile(await read(name))) {
+        console.log('Found settings in:', name)
+        return { imported: true, failures }
+      }
+    } catch (err) {
+      failures++
+      console.warn(`Failed to read ${name}:`, err)
+    }
+  }
+  return { imported: false, failures }
 }
 
 /**
@@ -132,44 +170,21 @@ export async function migrateFromElectron(): Promise<MigrationResult> {
 
     console.log(`Found ${dataFiles.length} LevelDB data files`)
 
-    // Try each file until we find settings
-    for (const file of dataFiles) {
-      if (!file.name) continue
+    const names = dataFiles.flatMap((file) => (file.name ? [file.name] : []))
+    const { imported, failures } = await importFromFiles(names, (name) => readFile(leveldbPath + name))
 
-      try {
-        const filePath = leveldbPath + file.name
-        const data = await readFile(filePath)
-
-        const settingsJson = extractSettingsFromLevelDB(data)
-        if (settingsJson) {
-          console.log('Found settings in:', file.name)
-
-          // Parse the zustand persist format
-          const parsed = JSON.parse(settingsJson)
-          const settings = parsed.state || parsed
-
-          // Import the settings
-          const { useSettingsStore } = await import('../stores/settingsStore')
-          const importResult = useSettingsStore.getState().importSettings(JSON.stringify(settings))
-
-          if (importResult) {
-            setMigrationComplete()
-            console.log('Successfully migrated settings from Electron')
-            return {
-              success: true,
-              message: 'Settings migrated from Electron version',
-              settingsFound: true,
-            }
-          }
-        }
-      } catch (err) {
-        console.warn(`Failed to read ${file.name}:`, err)
-        // Continue to next file
-      }
+    if (imported) {
+      setMigrationComplete()
+      console.log('Successfully migrated settings from Electron')
+      return { success: true, message: 'Settings migrated from Electron version', settingsFound: true }
     }
 
-    // No settings found in any file
+    // Complete even after a failed file: a later start would import over what the user has set up since
     setMigrationComplete()
+    if (failures > 0) {
+      return { success: false, message: `Migration error: ${failures} file(s) failed`, settingsFound: false }
+    }
+
     console.log('No settings found in Electron LevelDB files')
     return { success: true, message: 'No settings found to migrate', settingsFound: false }
   } catch (err) {
@@ -180,5 +195,18 @@ export async function migrateFromElectron(): Promise<MigrationResult> {
       message: `Migration error: ${err instanceof Error ? err.message : 'Unknown error'}`,
       settingsFound: false,
     }
+  }
+}
+
+/**
+ * Runs the migration again because the user asked for it. No later start runs it on its own, whatever
+ * this attempt ends in.
+ */
+export async function reimportFromElectron(): Promise<MigrationResult> {
+  localStorage.removeItem(MIGRATION_FLAG_KEY)
+  try {
+    return await migrateFromElectron()
+  } finally {
+    setMigrationComplete()
   }
 }

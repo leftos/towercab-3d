@@ -31,6 +31,13 @@ describe('the camera keys on the sheet', () => {
   })
 })
 
+it('has the one-finger drag before the two-finger twist', () => {
+  const keys = rowsOf('Touch').map(([key]) => key)
+
+  expect(keys).toContain('One-finger drag')
+  expect(keys.indexOf('One-finger drag')).toBe(keys.indexOf('Two-finger twist') - 1)
+})
+
 describe('the focus while the sheet is open', () => {
   const element = (isConnected: boolean) => ({ isConnected, focus: vi.fn() })
   const lend = (opener: object | null, field: object) => lendFocus(opener as HTMLElement | null, field as HTMLElement)

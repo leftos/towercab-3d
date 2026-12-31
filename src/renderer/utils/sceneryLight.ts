@@ -396,7 +396,7 @@ export function applySceneryLight(model: SceneryLightModel, light: OutsideLight)
 }
 
 /**
- * Lights a scenery package's tower cab: the sky of a scenery model with more ground bounce, lifted, and light that
+ * Lights a scenery mod's tower cab: the sky of a scenery model with more ground bounce, lifted, and light that
  * darkens faster than the ground's as the sun goes down. Its direct light goes out at sunset, so the sun cannot light it
  * through its floor, and its reflections are cut at night as a scenery model's are.
  *

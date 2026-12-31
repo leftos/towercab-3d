@@ -1,7 +1,7 @@
 /**
  * Tower Positioning Overlay
  *
- * HUD overlay displayed while the positioning wizard moves the cab of a scenery package.
+ * HUD overlay displayed while the positioning wizard moves the cab of a scenery mod.
  * Content varies by wizard step:
  *
  * Step 1 (Cab Positioning):
@@ -63,9 +63,9 @@ function saveRequest(state: WizardState): CabSaveRequest | Refusal {
   if (state.isSaving) return refuse('The cab is already being saved')
   const target = savedCab(state)
   if (!target) return refuse('No cab to save')
-  if (!state.cameraPosition) return refuse('Camera position not captured')
   const airport = useAirportStore.getState().currentAirport
-  if (airport?.icao.toUpperCase() !== target.icao) return refuse(`Not at ${target.icao}: nothing was saved`)
+  if (airport?.icao.toUpperCase() !== target.icao) return refuse(`Nothing saved: go back to ${target.icao} first`)
+  if (!state.cameraPosition) return refuse('Move the camera, then press Enter')
   const ground = savedGround(state)
   if (ground === 'pending') {
     return { refusal: 'The ground under the cab is still loading. Press Enter again in a moment.', type: 'info' }
@@ -88,10 +88,10 @@ async function handleSave(): Promise<void> {
   try {
     const result = await saveCabPlacement(request)
     if (result.kind === 'saved') {
-      showFeedback(`Cab position saved for ${request.icao}`, 'success')
+      showFeedback(`Saved the cab and camera at ${request.icao}`, 'success')
     } else {
       showFeedback(
-        `No write access to the package's folder. The new manifest is in ${result.path}; the package is unchanged.`,
+        `The scenery mod's folder is read-only, so the mod is unchanged. The new manifest.json is in ${result.path}`,
         'info',
         SAVED_ELSEWHERE_MS,
       )
@@ -178,7 +178,7 @@ function TowerPositioningOverlay() {
     <div className="tower-positioning-overlay">
       <div className="positioning-header">
         <span className="step-indicator">Step {step === 'model' ? '1' : '2'}/2</span>
-        <span className="step-title">{step === 'model' ? 'Position Cab' : 'Set Camera Position'}</span>
+        <span className="step-title">{step === 'model' ? 'Move the cab' : 'Set the camera'}</span>
         <span className="icao-badge">{targetIcao}</span>
       </div>
 
@@ -243,14 +243,14 @@ function TowerPositioningOverlay() {
             </div>
           ) : (
             <div className="controls-hint camera-mode">
-              <div className="hint-row">Normal camera controls active</div>
-              <div className="hint-row">Adjust viewing angle, then Tab back</div>
+              <div className="hint-row">The keys move the camera</div>
+              <div className="hint-row">Press Tab to move the cab again</div>
             </div>
           )}
 
           <div className="actions-hint">
             <span className="action">
-              <kbd>Enter</kbd> Next Step
+              <kbd>Enter</kbd> Next step
             </span>
             {step1ControlMode === 'model' && (
               <span className="action">
@@ -288,13 +288,13 @@ function TowerPositioningOverlay() {
           </div>
 
           <div className="controls-hint">
-            <div className="hint-row">Use normal camera controls</div>
-            <div className="hint-row">Fly to desired cab viewpoint</div>
+            <div className="hint-row">The keys move the camera</div>
+            <div className="hint-row">Move it to where the view should start</div>
           </div>
 
           <div className="actions-hint">
             <span className="action">
-              <kbd>Enter</kbd> Save All
+              <kbd>Enter</kbd> Save
             </span>
             <span className="action">
               <kbd>Esc</kbd> Back

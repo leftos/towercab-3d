@@ -211,7 +211,7 @@ describe('the repositories of Your mods, with mods none of which loaded', () => 
     expect(await reposOf([oldTower], null)).toEqual({ repos: ['repo'], listed: 0, errors: 1 })
   })
 
-  it('counts a repository with an old tower mod and a scenery package once', async () => {
+  it('counts a repository with an old tower mod and a scenery mod once', async () => {
     expect(await reposOf([oldTower, pkg], cabPackage)).toEqual({ repos: ['repo'], listed: 1, errors: 1 })
   })
 

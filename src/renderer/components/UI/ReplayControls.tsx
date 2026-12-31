@@ -11,6 +11,21 @@ import { formatDuration, formatRelativeTime, formatUTCTime } from '../../utils/f
 import ModsButton from './mods/ModsButton'
 import './ControlsBar.css'
 
+/** Why a control of the replay bar is disabled */
+export const REPLAY_REASONS = {
+  nothingRecorded: 'Nothing recorded yet',
+  imported: 'Drag the bar to move through an imported replay',
+  atStart: 'This is the start of the recording',
+  atEnd: 'This is the end of the recording',
+  live: 'Works only in a replay',
+}
+
+/** Why a step is disabled, or null while it is not; `end` is the reason at the end it leads to, null away from it */
+function stepReason(hasSnapshots: boolean, isImported: boolean, end: string | null): string | null {
+  if (!hasSnapshots) return REPLAY_REASONS.nothingRecorded
+  return isImported ? REPLAY_REASONS.imported : end
+}
+
 interface ReplayControlsProps {
   onSettingsClick: () => void
 }
@@ -52,6 +67,12 @@ function ReplayControls({ onSettingsClick }: ReplayControlsProps) {
   const hasSnapshots = isImported ? importedTimeRange !== null : activeSnapshots.length >= 2
   const totalDuration =
     isImported && importedTimeRange ? (importedTimeRange.end - importedTimeRange.start) / 1000 : getTotalDuration()
+
+  const isAtStart = !isLive && currentIndex === 0
+  const isAtEnd = isLive || currentIndex >= activeSnapshots.length - 1
+  const noSnapshots = hasSnapshots ? null : REPLAY_REASONS.nothingRecorded
+  const backReason = stepReason(hasSnapshots, isImported, isAtStart ? REPLAY_REASONS.atStart : null)
+  const forwardReason = stepReason(hasSnapshots, isImported, isAtEnd ? REPLAY_REASONS.atEnd : null)
 
   // Calculate current timestamp for display
   const currentTimestamp =
@@ -168,8 +189,9 @@ function ReplayControls({ onSettingsClick }: ReplayControlsProps) {
           type="button"
           className="timeline-btn step-btn"
           onClick={stepBackward}
-          disabled={!hasSnapshots || isImported || (!isLive && currentIndex === 0)}
-          title="Step backward 15s (←)"
+          disabled={backReason !== null}
+          title={backReason ?? 'Back 15 s (←)'}
+          aria-label="Back 15 s"
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
             <path fill="currentColor" d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
@@ -181,7 +203,8 @@ function ReplayControls({ onSettingsClick }: ReplayControlsProps) {
           className="timeline-btn play-btn"
           onClick={handlePlayPause}
           disabled={!hasSnapshots}
-          title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+          title={noSnapshots ?? (isPlaying ? 'Pause (Space)' : 'Play (Space)')}
+          aria-label={isPlaying ? 'Pause' : 'Play'}
         >
           {isPlaying ? (
             <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
@@ -198,8 +221,9 @@ function ReplayControls({ onSettingsClick }: ReplayControlsProps) {
           type="button"
           className="timeline-btn step-btn"
           onClick={stepForward}
-          disabled={!hasSnapshots || isImported || isLive || currentIndex >= activeSnapshots.length - 1}
-          title="Step forward 15s (→)"
+          disabled={forwardReason !== null}
+          title={forwardReason ?? 'Forward 15 s (→)'}
+          aria-label="Forward 15 s"
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
             <path fill="currentColor" d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
@@ -218,6 +242,7 @@ function ReplayControls({ onSettingsClick }: ReplayControlsProps) {
             value={scrubberValue}
             onChange={handleScrubberChange}
             disabled={!hasSnapshots}
+            title={noSnapshots ?? undefined}
             className="scrubber-input"
           />
           <div className="scrubber-progress" style={{ width: `${(scrubberValue / scrubberMax) * 100}%` }} />
@@ -233,7 +258,7 @@ function ReplayControls({ onSettingsClick }: ReplayControlsProps) {
               <span className="time-absolute">{formatUTCTime(currentTimestamp)}</span>
             </>
           )}
-          <span className="time-total">Buffer: {formatDuration(totalDuration)}</span>
+          <span className="time-total">Recorded: {formatDuration(totalDuration)}</span>
         </div>
       </div>
 
@@ -246,7 +271,7 @@ function ReplayControls({ onSettingsClick }: ReplayControlsProps) {
               className={`speed-btn ${playbackSpeed === speed ? 'active' : ''}`}
               onClick={() => handleSpeedChange(speed as PlaybackSpeed)}
               disabled={isLive}
-              title={`${speed}× playback speed`}
+              title={isLive ? REPLAY_REASONS.live : `${speed}× playback speed`}
             >
               {speed}x
             </button>

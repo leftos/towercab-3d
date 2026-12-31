@@ -50,7 +50,7 @@ function RemoteClientsIndicator() {
   return (
     <div
       className="remote-clients-indicator"
-      title={`${clientCount} remote ${clientCount === 1 ? 'client' : 'clients'} connected`}
+      title={`${clientCount} remote ${clientCount === 1 ? 'browser' : 'browsers'} connected`}
     >
       <svg
         aria-hidden="true"

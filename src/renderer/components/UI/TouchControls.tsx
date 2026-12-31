@@ -93,7 +93,7 @@ function TouchCommandInput({ isOpen, onClose }: { isOpen: boolean; onClose: () =
       }
 
       if (command.length > 0) {
-        showFeedback(`Unknown command: ${normalizedCommand}`, 'error')
+        showFeedback(`${normalizedCommand} is not a command. Example: .05`, 'error')
       }
     },
     [saveBookmark, loadBookmark, currentAirportIcao, showFeedback],
@@ -130,8 +130,8 @@ function TouchCommandInput({ isOpen, onClose }: { isOpen: boolean; onClose: () =
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: stops click propagation to overlay */}
       <div className="touch-command-modal" role="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="touch-command-header">
-          <span>Command Input</span>
-          <button type="button" className="touch-command-close" onClick={onClose}>
+          <span>Bookmark commands</span>
+          <button type="button" className="touch-command-close" onClick={onClose} aria-label="Close">
             ×
           </button>
         </div>
@@ -157,7 +157,7 @@ function TouchCommandInput({ isOpen, onClose }: { isOpen: boolean; onClose: () =
         </form>
 
         <div className="touch-command-quickslots">
-          <div className="touch-command-quickslots-label">Quick Load:</div>
+          <div className="touch-command-quickslots-label">Quick load:</div>
           <div className="touch-command-quickslots-grid">
             {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => (
               <button
@@ -174,13 +174,13 @@ function TouchCommandInput({ isOpen, onClose }: { isOpen: boolean; onClose: () =
 
         <div className="touch-command-help">
           <p>
-            <strong>.XX</strong> - Load bookmark (e.g., .01)
+            <strong>.NN</strong> - Load bookmark (e.g., .01)
           </p>
           <p>
-            <strong>.XX.</strong> - Save bookmark (e.g., .01.)
+            <strong>.NN.</strong> - Save bookmark (e.g., .01.)
           </p>
           <p>
-            <strong>.XX.Name.</strong> - Save named bookmark
+            <strong>.NN.NAME.</strong> - Save named bookmark
           </p>
         </div>
       </div>

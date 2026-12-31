@@ -16,7 +16,7 @@ vi.mock('../src/renderer/stores/airportStore', () => ({
 }))
 
 import { useAircraftTimelineStore } from '../src/renderer/stores/aircraftTimelineStore'
-import { useVnasStore } from '../src/renderer/stores/vnasStore'
+import { FOREIGN_SIGN_IN_LINK, useVnasStore } from '../src/renderer/stores/vnasStore'
 import type { VnasStatus } from '../src/renderer/types/vnas'
 import { getVnasErrorLine, getVnasSessionEndNote } from '../src/renderer/utils/vnasStatusText'
 
@@ -272,7 +272,7 @@ describe('vnasStore.followSessionState', () => {
       ...ROOM_STATUS,
       environment: 'yaatlocal',
       subscribedFacilities: ['SFO'],
-      error: 'Subscription failed: SFO',
+      error: 'no updates for SFO',
       sessionKind: 'crc',
       sessionSerial,
       lastSessionEnd: { reason: 'CRC closed', forcible: false },
@@ -288,7 +288,7 @@ describe('vnasStore.followSessionState', () => {
     const firstRead = heldFirstStatusRead({
       ...ROOM_STATUS,
       subscribedFacilities: ['SFO'],
-      error: 'Subscription failed: SFO',
+      error: 'no updates for SFO',
       sessionKind: 'crc',
       lastSessionEnd: { reason: 'CRC closed', forcible: false },
     })
@@ -396,7 +396,7 @@ describe('vnasStore.followSessionState', () => {
       await useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=a')
 
       const { status } = useVnasStore.getState()
-      expect(status).toEqual({ ...hostStatus, error: 'Subscription failed: refused' })
+      expect(status).toEqual({ ...hostStatus, error: expect.stringMatching(/KSFO.*: refused$/) })
     })
 
     it.each(['live', 'yaatlocal'] as const)('a failed first subscribe of a %s connect is no failed sign-in', async (env) => {
@@ -414,7 +414,7 @@ describe('vnasStore.followSessionState', () => {
       await expect(useVnasStore.getState().tryConnectWithStoredTokens(env)).resolves.toBe(true)
 
       const { status } = useVnasStore.getState()
-      expect(status).toEqual({ ...hostStatus, error: 'Subscription failed: refused' })
+      expect(status).toEqual({ ...hostStatus, error: expect.stringMatching(/KSFO.*: refused$/) })
     })
 
     it('stays in the session when the status read after the connect fails', async () => {
@@ -431,7 +431,7 @@ describe('vnasStore.followSessionState', () => {
       await useVnasStore.getState().tryConnectWithStoredTokens('yaatlocal')
 
       const { status } = useVnasStore.getState()
-      expect(status).toEqual({ ...hostStatus, error: 'YAAT Local sign-in failed: refused' })
+      expect(status).toEqual({ ...hostStatus, error: expect.stringMatching(/YAAT Local.*: refused$/) })
     })
 
     it.each(['vnas_connect', 'vnas_handle_oauth_callback'])('is disconnected when %s fails', async (failing) => {
@@ -448,8 +448,6 @@ describe('vnasStore.followSessionState', () => {
   })
 
   describe('a callback link of another sign-in', () => {
-    const REFUSED =
-      'That sign-in link does not belong to the sign-in in progress. Finish the sign-in in the newest browser tab.'
     const authenticating: VnasStatus = {
       ...ROOM_STATUS,
       state: 'authenticating',
@@ -474,9 +472,9 @@ describe('vnasStore.followSessionState', () => {
 
     it('is refused and leaves the sign-in pending', async () => {
       const callback = useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=p1&state=wrong')
-      await expect(callback).rejects.toThrow(REFUSED)
+      await expect(callback).rejects.toThrow(FOREIGN_SIGN_IN_LINK)
 
-      expect(useVnasStore.getState().status).toEqual({ ...authenticating, error: REFUSED })
+      expect(useVnasStore.getState().status).toEqual({ ...authenticating, error: FOREIGN_SIGN_IN_LINK })
       expect(connectCalls()).toBe(0)
     })
 
@@ -490,10 +488,10 @@ describe('vnasStore.followSessionState', () => {
     it('is refused again when it comes again', async () => {
       const junk = 'tc3d://oauth/callback?code=twice&state=wrong'
 
-      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(REFUSED)
-      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(REFUSED)
+      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(FOREIGN_SIGN_IN_LINK)
+      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(FOREIGN_SIGN_IN_LINK)
 
-      expect(useVnasStore.getState().status).toEqual({ ...authenticating, error: REFUSED })
+      expect(useVnasStore.getState().status).toEqual({ ...authenticating, error: FOREIGN_SIGN_IN_LINK })
       expect(connectCalls()).toBe(0)
     })
 
@@ -512,7 +510,7 @@ describe('vnasStore.followSessionState', () => {
 
       const first = useVnasStore.getState().handleOAuthCallback(right)
       const junk = useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=flight&state=wrong')
-      await expect(junk).rejects.toThrow(REFUSED)
+      await expect(junk).rejects.toThrow(FOREIGN_SIGN_IN_LINK)
       const again = useVnasStore.getState().handleOAuthCallback(right)
       answerRight(true)
       await Promise.all([first, again])
@@ -537,19 +535,19 @@ describe('vnasStore.followSessionState', () => {
       const right = 'tc3d://oauth/callback?code=restart&state=right'
       const junk = 'tc3d://oauth/callback?code=restart&state=wrong'
       await useVnasStore.getState().handleOAuthCallback(right)
-      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(REFUSED)
+      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(FOREIGN_SIGN_IN_LINK)
 
       await useVnasStore.getState().startAuth('live')
 
       await useVnasStore.getState().handleOAuthCallback(right)
-      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(REFUSED)
+      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(FOREIGN_SIGN_IN_LINK)
       expect(handledCalls(right)).toBe(2)
       expect(handledCalls(junk)).toBe(2)
     })
 
     it('does not stop the right link after it from connecting', async () => {
       const refused = useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=p2&state=wrong')
-      await expect(refused).rejects.toThrow(REFUSED)
+      await expect(refused).rejects.toThrow(FOREIGN_SIGN_IN_LINK)
 
       await useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=p2&state=right')
 

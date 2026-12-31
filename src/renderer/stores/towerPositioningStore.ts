@@ -1,7 +1,7 @@
 /**
  * Tower Positioning Store
  *
- * Manages the two-step wizard that moves the cab of a user's own scenery package:
+ * Manages the two-step wizard that moves the cab of a user's own scenery mod:
  * - Step 1 (Model): Position and rotate the cab
  * - Step 2 (Camera): Set the package's default camera
  *

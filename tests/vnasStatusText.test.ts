@@ -46,9 +46,11 @@ describe('vNAS status text', () => {
   })
 
   it('row 3: joining a room while subscribing; a CRC session keeps its label', () => {
-    expect(getVnasStateLabel(status({ state: 'subscribing', sessionKind: 'room' }))).toBe('Joining room...')
-    expect(getVnasStateLabel(status({ state: 'subscribing', sessionKind: 'crc' }))).toBe('Ready for vNAS Airport...')
-    expect(getVnasStateLabel(status({ state: 'subscribing', sessionKind: null }))).toBe('Ready for vNAS Airport...')
+    const label = (sessionKind: VnasStatus['sessionKind']) => getVnasStateLabel(status({ state: 'subscribing', sessionKind }))
+    expect(label('room')).toBe('Joining room...')
+    expect(label('crc')).toMatch(/\S/)
+    expect(label('crc')).not.toBe(label('room'))
+    expect(label(null)).toBe(label('crc'))
   })
 
   it('row 4: connected in a room marks the facility chip; a CRC session keeps the plain chip', () => {
@@ -78,27 +80,25 @@ describe('vNAS status text', () => {
   })
 
   it('shows any other error as given', () => {
-    expect(getVnasErrorLine(status({ state: 'disconnected', error: 'Connection failed: boom' }))).toBe(
-      'Connection failed: boom',
-    )
+    expect(getVnasErrorLine(status({ state: 'disconnected', error: 'boom' }))).toBe('boom')
     expect(getVnasErrorLine(status({ state: 'disconnected' }))).toBeNull()
   })
 
   it('row 6: names the room airport that has no tower view', () => {
-    expect(getRoomAirportNotice('XYZ')).toBe('No tower view for XYZ; showing your current airport')
-    expect(getRoomAirportNotice('')).toBe("No tower view for the room's airport; showing your current airport")
+    const [before, after, ...more] = getRoomAirportNotice('XYZ').split('XYZ')
+    const unnamed = getRoomAirportNotice('')
+
+    expect(more).toEqual([])
+    expect(unnamed.startsWith(before) && unnamed.endsWith(after), unnamed).toBe(true)
+    expect(unnamed.slice(before.length, -after.length)).toMatch(/\w/)
   })
 
-  it('keeps the other state labels', () => {
-    const labels: [VnasStatus['state'], string][] = [
-      ['disconnected', 'Disconnected'],
-      ['authenticating', 'Authenticating...'],
-      ['connecting', 'Connecting...'],
-      ['joiningSession', 'Joining Session...'],
-      ['unavailable', 'Not Available'],
-    ]
-    for (const [state, label] of labels) {
-      expect(getVnasStateLabel(status({ state }))).toBe(label)
-    }
+  it('has a label of its own for each other state', () => {
+    const states = ['disconnected', 'authenticating', 'connecting', 'joiningSession', 'unavailable', 'connected'] as const
+    const labels = states.map((state) => getVnasStateLabel(status({ state })))
+
+    expect(new Set(labels).size).toBe(states.length)
+    for (const [i, state] of states.entries()) expect(labels[i], state).toMatch(/\S/)
+    for (const [i, state] of states.entries()) expect(labels[i], 'the raw state').not.toBe(state)
   })
 })

@@ -86,6 +86,34 @@ function useSettingsFailure(): SettingsFailure | undefined {
   return { kind, remote: isRemoteMode(), busy, startOverFailed, onRetry, onStartOver }
 }
 
+/** How the sign-in to RealTraffic went, on the loading screen */
+export const REALTRAFFIC_STEP_TEXT = {
+  connected: 'Connected to RealTraffic',
+  notConnected: 'Could not sign in to RealTraffic. See Settings, under Connections',
+  noKey: 'No RealTraffic license key: add it in Settings',
+}
+
+/** Signs in to RealTraffic and, once connected, starts its traffic; returns what the loading screen says of it */
+export async function startRealTraffic(licenseKey: string): Promise<string> {
+  if (!licenseKey) return REALTRAFFIC_STEP_TEXT.noKey
+  const { authenticate, startPolling } = useRealTrafficStore.getState()
+  await authenticate(licenseKey)
+  if (useRealTrafficStore.getState().status !== 'connected') return REALTRAFFIC_STEP_TEXT.notConnected
+  startPolling()
+  return REALTRAFFIC_STEP_TEXT.connected
+}
+
+/**
+ * Closes the loading screen and then says on the view why RealTraffic has no traffic: the loading screen
+ * is gone too soon to be read.
+ */
+export function finishLoading(realTrafficText: string | undefined, setIsLoading: (isLoading: boolean) => void): void {
+  setIsLoading(false)
+  if (realTrafficText && realTrafficText !== REALTRAFFIC_STEP_TEXT.connected) {
+    useUIFeedbackStore.getState().showFeedback(realTrafficText, 'error', 8000)
+  }
+}
+
 function App() {
   // Drives auto-collapse of the aircraft panel into its edge-dock strip on
   // tablet-width viewports. Mounted once at the App root.
@@ -125,13 +153,13 @@ function App() {
   // Define loading steps with relative weights (heavier = takes longer)
   const loadingSteps: LoadingStep[] = [
     { id: 'settings', label: 'Loading settings', weight: 5 },
-    { id: 'migration', label: 'Checking migration', weight: 5 },
+    { id: 'migration', label: 'Looking for old settings', weight: 5 },
     { id: 'mods', label: 'Loading mods', weight: 10 },
     { id: 'airports', label: 'Loading airports', weight: 25 },
-    { id: 'msfs', label: 'Detecting MSFS', weight: 30 },
+    { id: 'msfs', label: 'Looking for MSFS aircraft models', weight: 30 },
     { id: 'vmr', label: 'Loading VMR rules', weight: 5 },
     { id: 'datasource', label: 'Connecting', weight: 15 },
-    { id: 'finalize', label: 'Finalizing', weight: 5 },
+    { id: 'finalize', label: 'Opening the view', weight: 5 },
   ]
 
   // Helper to update progress
@@ -227,14 +255,14 @@ function App() {
         updateProgress(0, 100, 'Settings loaded')
 
         // Step 1: Migrate settings from Electron version (one-time, on first launch)
-        updateProgress(1, 0, 'Checking for previous installation...')
+        updateProgress(1, 0, 'Looking for settings of the old Electron version...')
         if (!isMigrationComplete()) {
           const migrationResult = await migrateFromElectron()
           if (migrationResult.settingsFound) {
             console.log('Migrated settings from Electron version')
           }
         }
-        updateProgress(1, 100, 'Migration check complete')
+        updateProgress(1, 100, 'Search for old settings done')
 
         // Set Cesium Ion access token (from global settings)
         const token = useGlobalSettingsStore.getState().cesiumIonToken
@@ -266,12 +294,12 @@ function App() {
         aircraftDimensionsService.load()
 
         // Step 4: Initialize MSFS model conversion service (detects FSLTL/AIG from Community folder)
-        updateProgress(4, 0, 'Detecting MSFS installations...')
+        updateProgress(4, 0, 'Looking for MSFS aircraft models...')
         // Pass a progress callback that updates step progress
         await MSFSModelConversionService.initialize((status, progress) => {
           updateProgress(4, progress ?? 50, status)
         })
-        updateProgress(4, 100, 'MSFS detection complete')
+        updateProgress(4, 100, 'Search for MSFS aircraft models done')
 
         // Step 5: Load user VMR files (from Settings > Aircraft Models)
         updateProgress(5, 0, 'Loading VMR rules...')
@@ -287,39 +315,29 @@ function App() {
 
         // Step 6: Start data source polling based on settings
         // In remote mode, the host relays observations via WebSocket, so we don't poll directly
+        let realTrafficText: string | undefined
         if (isRemoteMode()) {
-          updateProgress(6, 0, 'Connecting to host...')
-          updateProgress(6, 100, 'Receiving from host')
+          updateProgress(6, 0, 'Connecting to the host PC...')
+          updateProgress(6, 100, 'Receiving from the host PC')
         } else {
           const dataSource = useGlobalSettingsStore.getState().realtraffic.dataSource
           if (dataSource === 'realtraffic') {
-            const licenseKey = useGlobalSettingsStore.getState().realtraffic.licenseKey
-            if (licenseKey) {
-              updateProgress(6, 0, 'Connecting to RealTraffic...')
-              const rtStore = useRealTrafficStore.getState()
-              await rtStore.authenticate(licenseKey)
-              // If authentication succeeded and we're connected, start polling
-              if (useRealTrafficStore.getState().status === 'connected') {
-                rtStore.startPolling()
-              }
-              updateProgress(6, 100, 'Connected to RealTraffic')
-            } else {
-              updateProgress(6, 100, 'RealTraffic license required')
-              // No license key - user will need to enter one in settings
-            }
+            updateProgress(6, 0, 'Connecting to RealTraffic...')
+            realTrafficText = await startRealTraffic(useGlobalSettingsStore.getState().realtraffic.licenseKey)
+            updateProgress(6, 100, realTrafficText)
           } else {
             // VATSIM data source
             updateProgress(6, 0, 'Connecting to VATSIM...')
             startVatsimFeed()
-            updateProgress(6, 100, 'Connected to VATSIM')
+            updateProgress(6, 100, 'VATSIM traffic started')
           }
         }
 
         // Step 7: Finalize
-        updateProgress(7, 0, 'Finalizing...')
+        updateProgress(7, 0, 'Opening the view...')
         updateProgress(7, 100, 'Ready')
 
-        setIsLoading(false)
+        finishLoading(realTrafficText, setIsLoading)
 
         // Show token prompt if no Cesium Ion token is set (check global settings)
         const globalToken = useGlobalSettingsStore.getState().cesiumIonToken
@@ -332,7 +350,9 @@ function App() {
         setLoadingProgress((prev) => ({
           ...prev,
           stepProgress: 0,
-          status: `Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          status:
+            `TowerCab 3D could not start: ${error instanceof Error ? error.message : 'unknown error'}` +
+            '. Restart the app, or reload the page in a browser.',
         }))
       }
     }
@@ -461,11 +481,14 @@ function App() {
                 .handleOAuthCallback(url)
                 .then(() => {
                   console.log('[App] OAuth callback processed successfully')
-                  showFeedback('vNAS authentication successful', 'success')
+                  showFeedback('Signed in to vNAS', 'success')
                 })
                 .catch((error) => {
                   console.error('[App] OAuth callback failed:', error)
-                  showFeedback(`vNAS auth failed: ${error}`, 'error')
+                  showFeedback(
+                    `Could not sign in to vNAS: ${error instanceof Error ? error.message : String(error)}`,
+                    'error',
+                  )
                 })
             }
           }
@@ -618,9 +641,9 @@ function App() {
 
         const success = loadBookmark(slot)
         if (success) {
-          showFeedback(`Loaded bookmark .${slot}`, 'success')
+          showFeedback(`Loaded bookmark .0${slot}`, 'success')
         } else {
-          showFeedback(`No bookmark at .${slot}`, 'error')
+          showFeedback(`No bookmark at .0${slot}`, 'error')
         }
       }
     }
@@ -667,7 +690,7 @@ function App() {
       </div>
       <ControlsBar />
       <TouchControls />
-      {/* Touch command input modal - shown on mobile when Cmd button clicked */}
+      {/* Touch command input modal - shown on mobile when Commands button clicked */}
       <TouchCommandInput isOpen={showTouchCommand} onClose={() => setShowTouchCommand(false)} />
       {import.meta.env.DEV && <WeatherDebugPanel />}
       {import.meta.env.DEV && <VnasPanel />}

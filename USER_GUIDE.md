@@ -10,12 +10,12 @@ Welcome to TowerCab 3D, a real-time 3D tower visualization tool for VATSIM air t
 4. [Camera Controls](#camera-controls)
 5. [Aircraft Following](#aircraft-following)
 6. [Airport Selection](#airport-selection)
-7. [Aircraft Panel](#aircraft-panel)
-8. [Global Aircraft Search](#global-aircraft-search)
+7. [Aircraft panel](#aircraft-panel)
+8. [Search all VATSIM aircraft](#search-all-vatsim-aircraft)
 9. [Bookmark System](#bookmark-system)
-10. [Multi-Viewport System](#multi-viewport-system)
+10. [Insets](#insets)
 11. [Replay System](#replay-system)
-12. [Measuring Tool](#measuring-tool)
+12. [Measuring tool](#measuring-tool)
 13. [Weather Effects](#weather-effects)
 14. [Terrain Flattening](#terrain-flattening)
 15. [Settings](#settings)
@@ -48,7 +48,7 @@ Welcome to TowerCab 3D, a real-time 3D tower visualization tool for VATSIM air t
 
 Once configured, you'll see:
 - A 3D globe with satellite imagery and terrain (the map credits are in a strip at the bottom of the view and in Settings > About)
-- Aircraft displayed as 3D models with callsign labels (datablocks)
+- Aircraft displayed as 3D models with callsign datablocks
 - Aircraft physics emulation: pitch during climbs/descents, banking in turns, landing flare
 
 ### The Sky
@@ -109,7 +109,7 @@ Remote devices with touchscreens have specialized controls:
 | **Two-finger pinch** | Zoom in/out |
 | **Two-finger rotate** | Adjust heading/bearing |
 | **Virtual joystick** | Move camera position (appears in bottom-left, equivalent to WASD keys) |
-| **Tap aircraft label** | Follow that aircraft |
+| **Tap aircraft datablock** | Follow that aircraft |
 
 The round button at the right edge, above the controls bar, shows or hides the virtual joystick.
 
@@ -128,7 +128,7 @@ In a browser on a touch device, you may also be offered a lighter preset, but on
 - Lower MSAA anti-aliasing (2x instead of 4x)
 - Smaller tile cache to conserve memory
 - Lower weather quality (Medium)
-- 3D building detail Reduced (phones too)
+- Building detail Reduced (phones too)
 - Replay kept for 5 minutes (3 on phones)
 - Optimized for 60 FPS on mobile devices
 
@@ -149,7 +149,7 @@ The URL in your browser's address bar updates automatically as you switch airpor
 - **Share links** with other remote users on your network
 - **Set up multiple browser tabs** with different airports pre-loaded
 
-Airport codes are case-insensitive (`kjfk` and `KJFK` both work). Invalid airport codes are silently ignored and the normal airport selector is shown.
+Airport codes are case-insensitive (`kjfk` and `KJFK` both work). Invalid airport codes are silently ignored and the normal airport list is shown.
 
 ### Shared Settings
 
@@ -188,7 +188,7 @@ The indicator uses source-aware thresholds: vNAS data is considered stale after 
 - **General tab:** Updates, Import / export settings and Repair settings are not shown
 - **Aircraft models tab:** Model sources, VMR files and Model cache are not shown, and the other MSFS model settings are read-only
 - **Scene tab:** Graphics backend is read-only, marked "Set on the host PC"
-- **Mods:** All mods must be installed on the host PC (remote clients access them via HTTP)
+- **Mods:** All mods must be installed on the host PC (remote browsers access them via HTTP)
 
 ### Firewall Configuration
 
@@ -225,20 +225,20 @@ The bottom bar has two modes, toggled by the button on the far left:
 **Left Section:**
 - **Mode Toggle**: Switch to replay controls
 - **View Toggle** (T): Switches between 3D and top-down views
-- **Defaults Dropdown**: Contains [Back to Cab](#back-to-cab) (where Shift+Home goes into a tower cab), "Set Default" (saves current view) and "To Default" (returns to saved view)
-- **Look at Rwy Dropdown**: Point camera at any runway threshold with calculated heading and pitch
-- **Global Search**: Opens aircraft search (Ctrl+K)
+- **Defaults Dropdown**: Contains [Back to cab](#back-to-cab) (where Shift+Home goes into a tower cab), "Save as default" (saves current view) and "Go to default" (returns to saved view)
+- **Look at RWY Dropdown**: Point camera at any runway threshold with calculated heading and pitch
+- **Search aircraft**: Searches all VATSIM aircraft (Ctrl+K)
 - **Camera Info**: Shows current HDG/PIT/FOV (3D), or HDG and AGL, the height above the ground (top-down)
 
 **Center Section:**
 - **Following Status**: Shows which aircraft you're following and hints
 
 **Right Section:**
-- **Measure**: Activates distance measuring tool
-- **Bookmarks** (Ctrl+B): Opens the Bookmark Manager
-- **Add Inset**: Creates a new inset viewport
+- **Measuring tool**: Activates distance measuring tool
+- **Bookmarks** (Ctrl+B): Opens Bookmarks
+- **Add inset**: Creates a new inset
 - **Mods and Scenery**: Opens the [Mods and Scenery screen](#mods-and-scenery-screen)
-- **Back to Main Menu**: Leaves the airport, after asking you to confirm (shown while an airport is open)
+- **Leave airport**: Leaves the airport, after asking you to confirm (shown while an airport is open)
 - **Settings Button**: Opens or closes the [Settings](#settings) drawer
 
 #### Replay Controls Mode
@@ -247,7 +247,7 @@ Switch to this mode to scrub through recorded traffic history:
 
 **Left Section:**
 - **Mode Toggle**: Switch back to main controls
-- **Cab**: [Back to Cab](#back-to-cab), where Shift+Home goes into a tower cab (only its icon shows in a narrower window)
+- **Cab**: [Back to cab](#back-to-cab), where Shift+Home goes into a tower cab (only its icon shows in a narrower window)
 - **Step Back**: Jump 15 seconds into the past
 - **Play/Pause**: Start or pause playback
 - **Step Forward**: Jump 15 seconds forward
@@ -255,7 +255,7 @@ Switch to this mode to scrub through recorded traffic history:
 **Center Section:**
 - **Timeline Scrubber**: Drag to seek through the replay buffer
 - **Time Display**: Shows relative time (e.g., "2m 30s ago") and UTC timestamp
-- **Buffer Duration**: Total recording time available
+- **Recorded**: Total recording time available
 
 **Right Section:**
 - **Speed Selector**: 0.5x, 1x, 2x, or 4x playback speed
@@ -263,7 +263,7 @@ Switch to this mode to scrub through recorded traffic history:
 - **Mods and Scenery**: Opens the [Mods and Scenery screen](#mods-and-scenery-screen)
 - **Settings Button**: Opens or closes the [Settings](#settings) drawer
 
-### Aircraft Panel (Right Side)
+### Aircraft panel (Right Side)
 
 The collapsible panel on the right shows:
 - Nearby aircraft sorted by distance (default)
@@ -329,18 +329,18 @@ TowerCab 3D offers two primary view modes:
 | Control | Action |
 |---------|--------|
 | **R** | Reset position offset only |
-| **Shift+R** or **Home** | Reset to your saved default view |
-| **Shift+Home** | Reset to app defaults, ignoring your saved view |
+| **Shift+R** or **Home** | Go to your default view, like Home |
+| **Shift+Home** | Go to the app default view, ignoring your saved view |
 
-### Back to Cab
+### Back to cab
 
-**Back to Cab**, the first item of the **Defaults** menu, goes where **Shift+Home** goes in 3D, when that is inside the airport's [scenery tower cab](#scenery-mods). It works from the top-down view too, and switches to 3D. In replay mode, the **Cab** button at the left of the replay controls does the same. It has no keyboard shortcut.
+**Back to cab**, the first item of the **Defaults** menu, goes where **Shift+Home** goes in 3D, when that is inside the airport's [scenery tower cab](#scenery-mods). It works from the top-down view too, and switches to 3D. In replay mode, the **Cab** button at the left of the replay controls does the same. It has no keyboard shortcut.
 
 It stops following an aircraft, and looks the way the scenery's camera looks, with the app's usual tilt and zoom. Your saved view, your bookmarks and your top-down view stay as they are.
 
 The menu item and the button show only while all of these hold:
 
-- **Shift+Home** goes into a tower cab. With a [tower position of your own](#custom-tower-positions) beside the official scenery, it goes to your position instead, so there is no **Back to Cab**.
+- **Shift+Home** goes into a tower cab. With a [tower position of your own](#custom-tower-positions) beside the official scenery, it goes to your position instead, so there is no **Back to cab**.
 - **3D buildings** is not **Off**.
 - The main view is the active one, not an inset.
 - The camera is not flying to the airport, and you are not repositioning a cab.
@@ -390,16 +390,16 @@ In Orbit mode, the camera circles around the aircraft, keeping it centered in vi
 
 ### Following an Aircraft
 
-**Method 1: Click the Label**
-- Click (or tap with one finger) any aircraft's callsign label, in the main view or an inset; an inset follows in its own view
-- While you are measuring, or a label direction is waiting for an aircraft, clicks on labels do not follow
-- The followed aircraft's label is cyan on a dark blue box
+**Method 1: Click the Datablock**
+- Click (or tap with one finger) any aircraft's callsign datablock, in the main view or an inset; an inset follows in its own view
+- While you are measuring, or a datablock position is waiting for an aircraft, clicks on datablocks do not follow
+- The followed aircraft's datablock is cyan on a dark blue box
 
-**Method 2: Aircraft Panel**
+**Method 2: Aircraft panel**
 - Click the target icon on any aircraft in the right panel
 
-**Method 3: Global Search**
-- Press **Ctrl+K** to open global search
+**Method 3: Search all VATSIM aircraft**
+- Press **Ctrl+K** to open the search
 - Search for any aircraft on VATSIM
 - Press Enter to follow the first result in Orbit mode
 
@@ -407,26 +407,26 @@ In Orbit mode, the camera circles around the aircraft, keeping it centered in vi
 
 - Press **O** to toggle between Tower and Orbit modes while following
 - The mode indicator shows "Tower" or "Orbit" in the controls bar
-- You can also click the mode button in the Aircraft Panel when following
+- You can also click the mode button in the aircraft panel when following
 
 ---
 
 ## Airport Selection
 
-### Opening the Airport Selector
+### Opening the Airport List
 
-Click the airport button in the top-left corner of the screen. This shows the current airport ICAO code, or "Select Airport" if none is selected.
+Click the airport button in the top-left corner of the screen. This shows the current airport ICAO code, or "Select airport" if none is selected.
 
 ### Tabbed Interface
 
-The airport selector uses a tabbed interface for easy navigation:
+The airport list uses a tabbed interface for easy navigation:
 
 | Tab | Description |
 |-----|-------------|
 | **Favorites** | Airports you've starred for quick access (separate lists for VATSIM and RealTraffic modes) |
 | **Recent** | Last 10 airports you've visited |
 | **Popular** | Airports ranked by current VATSIM departures and arrivals |
-| **vNAS** | Airports in your CRC session that support 1Hz real-time updates |
+| **vNAS** | Airports in your CRC session that support vNAS real-time updates |
 
 ### Adding Favorites
 
@@ -446,7 +446,7 @@ In the desktop app, airports with official TowerCab 3D scenery are marked **Scen
 
 ### vNAS Integration
 
-When using VATSIM with CRC (vNAS), the **vNAS** tab shows airports in your current session that can receive 1Hz real-time updates. This reduces display delay from ~17 seconds (standard VATSIM) to ~1.5 seconds.
+When using VATSIM with CRC (vNAS), the **vNAS** tab shows airports in your current session that can receive vNAS real-time updates. This reduces display delay from ~17 seconds (standard VATSIM) to ~1.5 seconds.
 
 Aircraft at vNAS-enabled airports show a green indicator in the aircraft panel when receiving live updates.
 
@@ -479,12 +479,12 @@ When you select a new airport:
 
 ---
 
-## Aircraft Panel
+## Aircraft panel
 
 ### Panel Header
 
 The header shows:
-- "Nearby Aircraft" when not following, or "Near [CALLSIGN]" when following in Orbit mode
+- "Nearby aircraft" when not following, or "Near [CALLSIGN]" when following in Orbit mode
 - Total count of aircraft in range
 - Collapse/expand button (chevron icon)
 
@@ -536,9 +536,9 @@ When following an aircraft, the panel shows:
 
 ---
 
-## Global Aircraft Search
+## Search all VATSIM aircraft
 
-Press **Ctrl+K** (or **Cmd+K** on Mac) to open the global search panel. While it is open, camera keys and other shortcuts wait.
+Press **Ctrl+K** (or **Cmd+K** on Mac) to open the search panel. While it is open, camera keys and other shortcuts wait.
 
 ### Searching
 
@@ -552,7 +552,7 @@ Press **Ctrl+K** (or **Cmd+K** on Mac) to open the global search panel. While it
 Each result shows:
 - Callsign and aircraft type
 - Route (departure → arrival)
-- Flight level and ground speed
+- Altitude and ground speed
 - Highlighted if you're already following
 
 ### Quick Follow
@@ -570,7 +570,7 @@ Save and restore camera positions using the bookmark system. Each airport has 10
 ### Saving a Bookmark
 
 1. Position your camera exactly as desired
-2. Type `.XX.` where XX is a number from 00-99 (e.g., `.00.`, `.15.`)
+2. Type `.NN.` where NN is a number from 00-99 (e.g., `.00.`, `.15.`)
 3. Press **Enter**
 4. A confirmation message appears briefly
 
@@ -580,14 +580,14 @@ Save and restore camera positions using the bookmark system. Each airport has 10
 
 You can optionally add a custom name when saving:
 
-1. Type `.XX.NAME.` where XX is the slot number and NAME is your label (e.g., `.00.RWY 27 FINAL.`, `.15.TOWER VIEW.`)
+1. Type `.NN.NAME.` where NN is the slot number and NAME is your label (e.g., `.00.RWY 27 FINAL.`, `.15.TOWER VIEW.`)
 2. Press **Enter**
 
 **Example:** Type `.00.1L/1R FINAL.` and press Enter to save to slot 00 with name "1L/1R FINAL".
 
 ### Loading a Bookmark
 
-1. Type `.XX` where XX is the slot number (e.g., `.00`, `.15`, `.99`)
+1. Type `.NN` where NN is the slot number (e.g., `.00`, `.15`, `.99`)
 2. Press **Enter**
 3. Camera instantly moves to the saved position
 
@@ -597,9 +597,9 @@ You can optionally add a custom name when saving:
 
 Press **Ctrl+0** through **Ctrl+9** to instantly load bookmarks 0-9 without typing.
 
-### Bookmark Manager (Ctrl+B)
+### Bookmarks (Ctrl+B)
 
-Press **Ctrl+B** to open the Bookmark Manager modal:
+Press **Ctrl+B** to open Bookmarks:
 
 **Features:**
 - View all 100 bookmarks for the current airport
@@ -629,50 +629,50 @@ Bookmarks store the complete camera state:
 
 ---
 
-## Multi-Viewport System
+## Insets
 
-TowerCab 3D supports multiple simultaneous views through inset viewports.
+TowerCab 3D supports multiple simultaneous views through insets.
 
-### Creating Inset Viewports
+### Creating Insets
 
-1. Click the **Add Inset** button in the controls bar
-2. A new viewport window appears overlaid on the main view
+1. Click the **Add inset** button in the controls bar
+2. A new inset window appears overlaid on the main view
 3. Each inset has independent camera controls and follow modes
 
-### Managing Viewports
+### Managing Insets
 
-**Activating a Viewport:**
-- Click anywhere inside a viewport to activate it
-- The active viewport has a cyan border
-- Keyboard and mouse controls affect only the active viewport
+**Activating a View:**
+- Click anywhere inside a view to activate it
+- The active view has a cyan border
+- Keyboard and mouse controls affect only the active view
 
 **Moving and Resizing:**
-- Drag the title bar to move an inset viewport
+- Drag the title bar to move an inset
 - Drag any edge or corner to resize
 - Minimum size is enforced for usability
 
-**Closing Viewports:**
+**Closing Insets:**
 - Click the × button in the top-right corner of an inset
-- The main viewport cannot be closed
+- The main view cannot be closed
 
 ### Independent Camera Control
 
-Each viewport maintains its own:
+Each view maintains its own:
 - Heading, pitch, and field of view
 - Follow target and follow mode (Tower/Orbit)
 - Top-down vs 3D view setting
 
 ### Performance Considerations
 
-- Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets: terrain in Settings > Scene, the tile cache in Settings > Storage & replay)
+- Insets leave costly features such as shadows off by default, and take terrain detail and map tiles in memory from the main view (both can be lowered for insets: terrain in Settings > Scene, the map tiles in Settings > Storage & replay)
 - Each inset keeps drawing while its camera is still, up to its frame rate setting, and shows the same time of day as the main view (Real time or your Fixed time)
 - With three or more insets, if the main view cannot keep up, the insets take turns drawing, so each may update less often; they all draw every time again once there is room. This needs no setting, and a computer limited by its graphics card may not trigger it
 - A warning appears at 3+ insets, severe warning at 6+
 - Consider closing unused insets to improve frame rate
 
-### Viewport Persistence
+### View Layout Persistence
 
-Inset viewport positions and sizes are saved per-airport. When you return to an airport, your view layout is restored.
+Inset positions and sizes are saved per-airport. When you return to an airport, your view layout is restored.
 
 ---
 
@@ -701,7 +701,7 @@ TowerCab 3D continuously records VATSIM traffic data, allowing you to scrub back
    - **Speed Selector**: Choose 0.5x, 1x, 2x, or 4x speed
 3. Click **LIVE** to return to real-time data. Traffic updates that arrived while you watched the replay are applied at once, and aircraft that have left in the meantime are removed
 
-### Keyboard shortcuts (Replay Mode)
+### Keyboard shortcuts (Replay mode)
 
 | Key | Action |
 |-----|--------|
@@ -735,17 +735,17 @@ Replay mode shows these tracks without saving a file, and keeps them while the r
 
 ---
 
-## Measuring Tool
+## Measuring tool
 
 The measuring tool allows you to measure distances on the terrain.
 
 ### Activating the Tool
 
-1. Click the **Measure** button in the controls bar, or press **M**
+1. Click the **Measuring tool** button in the controls bar, or press **M**
 2. The cursor changes to indicate measuring mode
 3. Click to place measurement points
 
-While measuring mode is on, clicking a label does not follow the aircraft, in the main view or in insets.
+While measuring mode is on, clicking a datablock does not follow the aircraft, in the main view or in insets.
 
 ### Taking Measurements
 
@@ -762,7 +762,7 @@ While measuring mode is on, clicking a label does not follow the aircraft, in th
 ### Removing Measurements
 
 - **Right-click** on any measurement endpoint to remove that measurement
-- Click the Measure button again to exit measuring mode and clear all measurements
+- Click the Measuring tool button again to exit measuring mode and clear all measurements
 
 ### Distance Display
 
@@ -810,14 +810,14 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Hidden by buildings, terrain and aircraft in front of them, and never inside the tower cab
 - Drift with the reported wind and gusts, build up and thin out over a few seconds, darken with the evening, and are lit by lightning
 - [Weather quality](#weather-settings) sets how many drops and flakes are drawn: Medium draws 75% and Low 45% of what High draws, in any weather and at any Rain and snow density. A change of quality thins them out or builds them up over a few seconds
-- Inset viewports draw them too, fewer the smaller they are: on top of what Weather quality sets, an inset covering at least 50% of the main view's area draws all the drops and flakes, one covering at least 15% draws half, and a smaller one a quarter
+- Insets draw them too, fewer the smaller they are: on top of what Weather quality sets, an inset covering at least 50% of the main view's area draws all the drops and flakes, one covering at least 15% draws half, and a smaller one a quarter
 - Not drawn in the top-down view
 
 **Raindrops on the cab windows:**
 - While the camera is in the tower cab, at any airport, rain (drizzle and hail included) leaves beads and running streaks on the windows, which bend the view and the falling rain behind them. Snow and ice pellets leave none
 - They build up in 8 seconds and dry in 30 seconds after the rain, and fade out when you look steeply up or down. Another airport starts with dry glass
 - Needs Rain and snow and Raindrops on the cab windows on, and [Weather quality](#weather-settings) at Medium or High
-- Not drawn in inset viewports or the top-down view
+- Not drawn in insets or the top-down view
 
 **Wet Ground:**
 - In rain (drizzle and hail included) the ground gets darker, with a sheen of the sky, puddles, and mirrored buildings, aircraft and lit windows; the effect follows the light of the hour. Snow and ice pellets do not wet it
@@ -825,25 +825,25 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Heavy rain soaks dry ground in 1 minute, and soaked ground is dry 10 minutes after the rain stops. At an airport where it already rains, the ground is wet at once
 - Reflections show only what is on screen, and the tower cab stays dry
 - Needs Rain and snow on and [Weather quality](#weather-settings) at Medium or High
-- Not drawn in inset viewports or the top-down view, or with the Logarithmic depth buffer graphics setting off
+- Not drawn in insets or the top-down view, or with the Logarithmic depth buffer graphics setting off
 
 **Lightning:**
 - In a thunderstorm a flash comes every 4 to 12 seconds, lighting the cloud from inside and briefly lighting terrain, buildings and aircraft from its direction; the tower cab stays unlit
 - With CB clouds drawn, a flash strikes inside one of them when a large enough one stands 2 to 20 km away, within 30 degrees of the flash's direction
 - With no broken or overcast layer drawn, the flash lights the ground and adds a soft glow low in the sky
 - After switching airports, flashes wait for the new airport's weather; after a camera jump they wait for the next weather update, at most 5 minutes
-- Inset viewports flash at the same moment as the main view, on their clouds, rain and snow too, and keep flashing while the main view is top-down
+- Insets flash at the same moment as the main view, on their clouds, rain and snow too, and keep flashing while the main view is top-down
 - Not drawn in a top-down view or with the Logarithmic depth buffer graphics setting off. With Lightning or weather effects off, nothing flashes in any view
 
 ### Weather-Based Visibility
 
 When weather effects are enabled:
-- Aircraft hidden by the drawn fog have hidden datablocks, and leave the Aircraft Panel list while its "Visible" filter is on. This follows the fog as drawn at that moment and the distance from the camera, not the reported visibility alone
+- Aircraft hidden by the drawn fog have hidden datablocks, and leave the aircraft panel list while its "Visible" filter is on. This follows the fog as drawn at that moment and the distance from the camera, not the reported visibility alone
   - At 10 statute miles or more, no datablock is hidden by distance. Below that, datablocks go as the fog eases in; at 9 statute miles the limit is about 18 statute miles at a Fog distance of 1x
-  - Nothing is hidden by distance in the top-down view, with Visible fog off, or with the Logarithmic depth buffer graphics setting off. Each inset viewport uses its own fog
+  - Nothing is hidden by distance in the top-down view, with Visible fog off, or with the Logarithmic depth buffer graphics setting off. Each inset uses its own fog
 - Aircraft above broken or overcast cloud layers have hidden datablocks
 - Followed aircraft are always visible regardless of weather
-- Use the "Visible" filter in Aircraft Panel to show only weather-visible aircraft
+- Use the "Visible" filter in the aircraft panel to show only weather-visible aircraft
 
 ### Weather Settings
 
@@ -909,7 +909,7 @@ The column of icons on its left switches between the categories (tabs) described
 
 - **Width:** drag the drawer's left edge, or focus the edge and press the Left or Right arrow key. Each device keeps its own width, from 340 px up to 62% of the window. In a window 640 px wide or less, the drawer fills the whole window, and hides what is behind it, including the measuring tool, the tower positioning panel and the shortcuts tip.
 - **Keyboard:** Ctrl+, (Cmd+, on Mac) opens the drawer and focuses the icon column, or the search field while search results or the changed settings are shown. Camera keys work while the drawer is open, except while the focus is in it; click the scene to give them back.
-- **Escape:** with the focus in the drawer, Escape closes it, except that in a filled search field it first clears the field. Otherwise it first cancels a datablock position, a half-made measurement or the tower positioning wizard if one is pending, and else closes the drawer, together with any open menu or popover; an open global search takes the first Escape alone.
+- **Escape:** with the focus in the drawer, Escape closes it, except that in a filled search field it first clears the field. Otherwise it first cancels a datablock position, a half-made measurement or the tower positioning wizard if one is pending, and else closes the drawer, together with any open menu or popover; an open aircraft search takes the first Escape alone.
 
   Closing the drawer this way does not stop following an aircraft. An inset's name field and the map credits' lightbox keep Escape for themselves while they have the focus, and holding the key down acts once.
 - **Around it:** the aircraft panel, map credits, zoom readout and touch buttons move left to stay beside the drawer, and move back when it closes. Menus opened from the top and bottom bars appear over it.
@@ -992,12 +992,12 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 
 In a remote browser, the settings that all devices share are shown read-only, marked "Set on the host PC". Datablock font size, Hide datablocks behind buildings, Max aircraft count and Traffic data radius are each device's own and can be changed there.
 
-**Datablock Modes:**
+**Datablock content:**
 - **Full**: Shows callsign, aircraft type, altitude, and speed
 - **Airline Codes Only**: Shows only the airline ICAO code (e.g., "UAL" instead of "UAL123")
 - **None**: Hides datablocks entirely, showing only aircraft models
 
-**Ground Traffic Label Modes:**
+**Ground datablock modes:**
 - **All**: Show datablocks for all ground aircraft
 - **Moving Only**: Show datablocks only for aircraft above a speed threshold (Minimum speed for datablocks)
 - **Active Only**: Show datablocks only for aircraft above 5 knots
@@ -1185,7 +1185,7 @@ The main view takes 50 to 5000 tiles. Insets take Same as main view, 50 tiles or
 - Lower terrain quality for smoother performance on older hardware
 - Disable 3D buildings if experiencing frame drops
 - Reduce Traffic range to show fewer datablocks
-- Close unused inset viewports
+- Close unused insets
 - Turn off Building shadows for better performance
 
 ### Developer Tab
@@ -1206,7 +1206,7 @@ After those comes every credit Cesium collected for the terrain and imagery in u
 
 The main view shows credits in a strip above the controls bar, one line at the bottom right where it fits and wrapped onto more lines where it does not (on touch screens it starts at the bottom left, beside the touch button): the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while **3D buildings** is **All**, with Google imagery the Google logo and Google's copyright line for what is in view, and a "Data attribution" link that opens Cesium's full list.
 
-Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar, as tall as the strip, stays clear for it, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the other bottom one.
+Remote browsers show the same strip; insets and the model preview show none. A band above the controls bar, as tall as the strip, stays clear for it, so the Nearby aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the other bottom one.
 
 Links (in the strip, its full list and this tab) open in your system browser, or in a new tab in a remote browser. If Cesium's credits cannot be read, the tab shows the OpenStreetMap and building-type lines and "Imagery and terrain credits are unavailable." If the building-type data's index cannot be loaded, the tab says "Building type credits are unavailable."
 
@@ -1219,7 +1219,7 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 ### How It Works
 
 1. **Automatic Detection**: TowerCab 3D scans your MSFS Community folder for FSLTL and AIG installations
-2. **On-Demand Conversion**: Models are converted automatically when an aircraft with that livery first has to be drawn; a label alone does not start a conversion
+2. **On-Demand Conversion**: Models are converted automatically when an aircraft with that livery first has to be drawn; a datablock alone does not start a conversion
 3. **Smart Matching**: Aircraft are matched by type code and airline ICAO (e.g., UAL123 → United B738)
 4. **Caching**: Converted models are cached to disk for instant loading on subsequent uses. After an update that changes the conversion, each one is converted again, once, when it is next needed
 
@@ -1400,16 +1400,16 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 
 | Key | Action |
 |-----|--------|
-| T | Toggle 3D / top-down view |
+| T | 3D or top-down view |
 | R | Reset position offset only |
-| Shift+R or Home | Reset to your saved default view |
-| Shift+Home | Reset to app defaults, ignoring your saved view |
+| Shift+R or Home | Go to your default view, like Home |
+| Shift+Home | Go to the app default view, ignoring your saved view |
 
 ### Following
 
 | Key | Action |
 |-----|--------|
-| O | Toggle Tower / Orbit mode |
+| O | Switch between tower and orbit |
 | W/A/S/D (orbit mode) | Leave orbit mode and look at the aircraft |
 | Escape | Stop following |
 
@@ -1418,14 +1418,14 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 | Key | Action |
 |-----|--------|
 | ? | Show the keyboard shortcuts sheet; closing it returns the focus to where it was |
-| M | Toggle measuring tool |
-| Ctrl+K | Open global aircraft search |
-| Ctrl+B | Open bookmark manager |
+| M | Measuring tool |
+| Ctrl+K | Search all VATSIM aircraft |
+| Ctrl+B | Open bookmarks |
 | Ctrl+0-9 | Load bookmarks 0-9 instantly |
-| Ctrl+M | Toggle METAR overlay display |
-| F1 | Toggle performance HUD |
-| F3 | Open model matching debug modal |
-| F4 | Open aircraft timeline debug modal |
+| Ctrl+M | METAR |
+| F1 | Performance monitor |
+| F3 | Model matching |
+| F4 | Aircraft timeline |
 
 ### Replay (when in Replay mode)
 
@@ -1501,9 +1501,9 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 4. Verify VATSIM network is online
 5. Some airports may have no nearby traffic
 
-### Aircraft Labels at Wrong Position
+### Aircraft Datablocks at Wrong Position
 
-**Symptom:** Labels appear in wrong locations initially
+**Symptom:** Datablocks appear in wrong locations initially
 
 **Solutions:**
 1. Wait a few seconds for the camera to sync
@@ -1554,7 +1554,7 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 
 ### Search Not Finding Aircraft
 
-**Symptom:** Global search returns no results
+**Symptom:** Aircraft search returns no results
 
 **Solutions:**
 1. Try searching by full or partial callsign
@@ -1569,7 +1569,7 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 ### For Beginners
 
 1. Start with a busy airport (KJFK, EGLL, KLAX) to see traffic
-2. Use the Aircraft Panel to find and follow aircraft
+2. Use the aircraft panel to find and follow aircraft
 3. Experiment with both Tower and Orbit follow modes
 4. Save your preferred views as bookmarks
 
@@ -1578,7 +1578,7 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 1. Set up bookmarks for each runway approach view
 2. Use top-down view for overall traffic awareness
 3. Follow aircraft in Tower mode to monitor approaches
-4. Use Global Search (Ctrl+K) to find specific callsigns
+4. Use Search aircraft (Ctrl+K) to find specific callsigns
 
 ### For Performance
 

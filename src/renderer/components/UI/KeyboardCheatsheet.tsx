@@ -17,54 +17,54 @@ const SECTIONS: Section[] = [
   {
     title: 'Camera',
     rows: [
-      { keys: ['T'], label: 'Toggle 3D / top-down view' },
-      { keys: ['R'], label: 'Reset camera offset to zero' },
-      { keys: ['Shift', 'R'], label: 'Reset to your saved default view' },
-      { keys: ['Home'], label: 'Load saved default view' },
-      { keys: ['Shift', 'Home'], label: 'Reset to app defaults', note: 'ignores user-saved defaults' },
-      { keys: ['O'], label: 'Toggle follow mode (tower / orbit)', note: 'while following an aircraft' },
+      { keys: ['T'], label: '3D or top-down view' },
+      { keys: ['R'], label: 'Move camera back to its start point, same direction' },
+      { keys: ['Shift', 'R'], label: 'Go to your default view, like Home' },
+      { keys: ['Home'], label: 'Go to your default view' },
+      { keys: ['Shift', 'Home'], label: 'Go to the app default view', note: 'even if you saved your own' },
+      { keys: ['O'], label: 'Switch between tower and orbit', note: 'while following an aircraft' },
       { keys: ['Click target icon'], label: 'Follow aircraft' },
       { keys: ['W', 'A', 'S', 'D'], label: 'Exit orbit, look at aircraft', note: 'in orbit mode' },
       { keys: ['Esc'], label: 'Stop following aircraft' },
       { keys: ['W', 'A', 'S', 'D'], label: 'Move camera (forward / left / back / right)' },
-      { keys: ['↑', '↓', '←', '→'], label: 'Pan/Tilt camera', note: 'circles the aircraft in orbit mode' },
-      { keys: ['Shift', '+', 'WASD'], label: 'Sprint (3× speed)' },
-      { keys: ['Ctrl', '+', 'WASD'], label: 'Fine control (0.2× speed)' },
+      { keys: ['↑', '↓', '←', '→'], label: 'Turn or tilt camera', note: 'circles the aircraft in orbit mode' },
+      { keys: ['Shift', '+', 'WASD'], label: 'Move 3× faster' },
+      { keys: ['Ctrl', '+', 'WASD'], label: 'Move 5× slower' },
       { keys: ['Q', 'E'], label: 'Move camera down / up', note: '3D view, not in orbit mode' },
       { keys: ['=', '-'], label: 'Zoom in / out', note: 'altitude in top-down view, distance in orbit mode' },
-      { keys: ['Wheel'], label: 'Zoom / altitude / distance', note: 'behaviour depends on view mode' },
+      { keys: ['Wheel'], label: 'Zoom / altitude / distance', note: 'as for = and - above' },
     ],
   },
   {
     title: 'Bookmarks',
     rows: [
       { keys: ['Ctrl', '+', '0', '–', '9'], label: 'Quick-load bookmark slot 0–9' },
-      { keys: ['Ctrl', '+', 'B'], label: 'Open Bookmark Manager' },
+      { keys: ['Ctrl', '+', 'B'], label: 'Open bookmarks' },
       { keys: ['.NN'], label: 'Load bookmark from slot NN (00–99)', note: 'press . then type slot, then Enter' },
       { keys: ['.NN.'], label: 'Save bookmark to slot NN', note: 'leading and trailing period' },
       { keys: ['.NN.NAME.'], label: 'Save named bookmark', note: 'e.g. .05.Tower South.' },
     ],
   },
   {
-    title: 'Tools & UI',
+    title: 'Tools',
     rows: [
-      { keys: ['?'], label: 'Open this cheatsheet' },
-      { keys: ['Ctrl', '+', ','], label: 'Open Settings' },
-      { keys: ['Ctrl', '+', 'K'], label: 'Open Global Aircraft Search' },
-      { keys: ['M'], label: 'Toggle Measuring Tool' },
-      { keys: ['Ctrl', '+', 'M'], label: 'Toggle METAR overlay' },
+      { keys: ['?'], label: 'Keyboard shortcuts' },
+      { keys: ['Ctrl', '+', ','], label: 'Settings' },
+      { keys: ['Ctrl', '+', 'K'], label: 'Search all VATSIM aircraft' },
+      { keys: ['M'], label: 'Measuring tool' },
+      { keys: ['Ctrl', '+', 'M'], label: 'METAR' },
     ],
   },
   {
-    title: 'Debug overlays',
+    title: 'Troubleshooting',
     rows: [
-      { keys: ['F1'], label: 'Toggle Performance HUD' },
-      { keys: ['F3'], label: 'Toggle Model Matching modal' },
-      { keys: ['F4'], label: 'Toggle Timeline Debug modal' },
+      { keys: ['F1'], label: 'Performance monitor' },
+      { keys: ['F3'], label: 'Model matching' },
+      { keys: ['F4'], label: 'Aircraft timeline' },
     ],
   },
   {
-    title: 'Replay',
+    title: 'Replay (while the replay bar is shown)',
     rows: [
       { keys: ['Space'], label: 'Play / pause' },
       { keys: ['←'], label: 'Step backward 15 s' },
@@ -72,21 +72,23 @@ const SECTIONS: Section[] = [
     ],
   },
   {
-    title: 'Datablock positioning',
+    title: 'Datablock position',
     rows: [
       {
         keys: ['Numpad 1', '–', '9'],
-        label: 'Set datablock direction',
-        note: '7=top-left, 8=top, 9=top-right, 4=left, 6=right, 1=bottom-left, 2=bottom, 3=bottom-right; 5 = reset to app default',
+        label: 'Choose a datablock position',
+        note:
+          '7 top-left, 8 top, 9 top-right, 4 left, 6 right, 1 bottom-left, 2 bottom, 3 bottom-right, ' +
+          '5 the default position; the digits above the letters work too',
       },
-      { keys: ['Enter'], label: 'Apply position globally', note: 'or click an aircraft to position one' },
-      { keys: ['Esc'], label: 'Cancel datablock positioning' },
+      { keys: ['Enter'], label: 'Move every datablock there', note: 'or click an aircraft to position one' },
+      { keys: ['Esc'], label: 'Cancel' },
     ],
   },
   {
-    title: 'Tower positioning (wizard)',
+    title: 'Moving a tower cab',
     rows: [
-      { keys: ['Tab'], label: 'Toggle cab / camera control' },
+      { keys: ['Tab'], label: 'Switch the keys between cab and camera' },
       {
         keys: ['W', 'A', 'S', 'D'],
         label: 'Move cab forward / left / back / right (cab mode)',
@@ -95,25 +97,26 @@ const SECTIONS: Section[] = [
       { keys: ['Q', 'E'], label: 'Move cab down / up (cab mode)' },
       { keys: ['Z', 'X'], label: 'Rotate cab CCW / CW', note: 'Shift = 45°, Ctrl = 1°' },
       { keys: ['R'], label: 'Reset the cab to its original position and rotation' },
-      { keys: ['Enter'], label: 'Proceed to next step / save' },
-      { keys: ['Esc'], label: 'Cancel tower positioning', note: 'in the camera step, back to the cab step' },
+      { keys: ['Enter'], label: 'Next step, then save' },
+      { keys: ['Esc'], label: 'Cancel', note: 'in the camera step, back to the cab step' },
     ],
   },
   {
-    title: 'Mouse & globe gestures',
+    title: 'Mouse',
     rows: [
       { keys: ['Right-drag'], label: 'Rotate camera (heading + pitch)' },
       { keys: ['Middle-drag'], label: 'Rotate camera', note: 'alternative to right-drag' },
-      { keys: ['Left-drag'], label: 'Pan map', note: 'top-down mode only' },
+      { keys: ['Left-drag'], label: 'Pan map', note: 'top-down view only' },
       { keys: ['Wheel'], label: 'Zoom / altitude / distance' },
     ],
   },
   {
-    title: 'Touch gestures',
+    title: 'Touch',
     rows: [
-      { keys: ['Joystick'], label: 'Camera movement (WASD equivalent)' },
-      { keys: ['Pinch'], label: 'Zoom (Cesium native)' },
-      { keys: ['Two-finger drag'], label: 'Orbit / rotate (Cesium native)' },
+      { keys: ['Joystick'], label: 'Move camera, like W A S D' },
+      { keys: ['Pinch'], label: 'Zoom' },
+      { keys: ['One-finger drag'], label: 'Turn camera', note: 'pans the top-down view' },
+      { keys: ['Two-finger twist'], label: 'Rotate view' },
     ],
   },
 ]
@@ -196,7 +199,7 @@ function KeyboardCheatsheet({ isOpen, onClose }: Props) {
       <div className="kbd-cheatsheet-modal" role="dialog" aria-label="Keyboard shortcuts">
         <div className="kbd-cheatsheet-header">
           <h2 className="kbd-cheatsheet-title">Keyboard shortcuts</h2>
-          <button type="button" className="kbd-cheatsheet-close" onClick={onClose} aria-label="Close cheatsheet">
+          <button type="button" className="kbd-cheatsheet-close" onClick={onClose} aria-label="Close">
             ×
           </button>
         </div>
@@ -205,7 +208,7 @@ function KeyboardCheatsheet({ isOpen, onClose }: Props) {
           ref={searchRef}
           type="text"
           className="kbd-cheatsheet-search"
-          placeholder="Filter shortcuts…"
+          placeholder="Filter shortcuts..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />

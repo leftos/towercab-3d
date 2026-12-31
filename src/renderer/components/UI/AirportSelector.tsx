@@ -87,7 +87,7 @@ const AirportItem = ({
       >
         <div className="result-main">
           {hasVnas1Hz && (
-            <span className="vnas-indicator" title="1Hz real-time updates available (vNAS session)">
+            <span className="vnas-indicator" title="vNAS real-time updates in your session">
               <svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8">
                 <circle cx="4" cy="4" r="4" fill="#0c7" />
               </svg>

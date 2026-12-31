@@ -178,7 +178,7 @@ function ViewportContainer({ viewportId, isInset = false, children }: ViewportCo
               e.stopPropagation()
               useViewportStore.getState().removeViewport(viewportId)
             }}
-            title="Close viewport"
+            title="Close inset"
           >
             ×
           </button>

@@ -99,7 +99,7 @@ interface Flown {
   speedErrorKts?: (t: number) => number
 }
 
-/** One tick of the list: truth second at the displayed instant, the label shown, the truth there, the drawn height and speed */
+/** One tick of the list: truth second at the displayed instant, the label of its phase, the truth there, the drawn height and speed */
 interface Tick {
   t: number
   drawnFt: number
@@ -278,8 +278,7 @@ function fly(
       const cb = rafCallback as ((t: number) => void) | null
       if (!cb) throw new Error('interpolation loop did not re-arm requestAnimationFrame')
       cb(now)
-      if (frame % FPS !== 0) continue
-      const context = contextAt(elapsedMs)
+      const context = frame % FPS === 0 ? contextAt(elapsedMs) : null
       if (!context) continue
       for (const { callsign, phase } of smart.calculateSmartSort([...map.values()], context)) {
         const flight = byCallsign.get(callsign)
@@ -289,7 +288,8 @@ function fly(
         const truth = truthAt(flight.samples, Math.max(t, flight.samples[0].t))
         const drawnFt = ((map.get(callsign)?.interpolatedAltitude ?? 0) - groundEllip) / FT
         const drawnKts = map.get(callsign)?.interpolatedGroundspeed ?? 0
-        if (truth) ticks.get(callsign)?.push({ t, drawnFt, drawnKts, label: smart.getPhaseLabel(phase), truth })
+        const label = Object.entries(LABEL_PHASE).find(([, of]) => of === phase)?.[0] ?? phase
+        if (truth) ticks.get(callsign)?.push({ t, drawnFt, drawnKts, label, truth })
       }
     }
     replay.useReplayStore.getState().goLive()
@@ -1016,7 +1016,7 @@ function reselected(plan: Plan) {
 it.each(PLANS.map(reselected))('the same airport selected again starts afresh, plan: $plan', ({ stopped, ticks }) => {
   const before = ticks.filter((tick) => tick.t < stopped.t)
   const after = ticks.filter((tick) => tick.t >= stopped.t)
-  expect(labelsOf(before), sequence(ticks)).toContain('Short Final')
+  expect(labelsOf(before), sequence(ticks)).toContain('short_final')
   expect(after.length).toBeGreaterThan(5)
   expect(labelsOf(after), sequence(ticks)).toEqual([LU])
 })

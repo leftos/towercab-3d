@@ -31,6 +31,57 @@ import './ControlsBar.css'
 
 type BarMode = 'controls' | 'replay'
 
+const MEASURE_ICON = (
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="M2 12h20M12 2v20M6 6l12 12M18 6L6 18" />
+  </svg>
+)
+
+const BOOKMARKS_ICON = (
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="M4 6h16M4 12h16M4 18h16" />
+    <path d="M19 4l-5 5M19 10l-5 5M19 16l-5 5" />
+  </svg>
+)
+
+const INSET_ICON = (
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+    <rect x="12" y="3" width="9" height="9" rx="1" ry="1" />
+  </svg>
+)
+
+/** Why a control of the bar is disabled */
+export const CONTROL_REASONS = {
+  noView: 'Select an airport or follow an aircraft first',
+  noAirport: 'Select an airport first',
+  noDefault: {
+    '3d': 'No default 3D view saved for this airport',
+    topdown: 'No default top-down view saved for this airport',
+  },
+  noRunways: 'No runway data for this airport',
+  runwaysFailed: 'Runway data could not be loaded',
+  runwaysLoading: 'Runway data is still loading',
+}
+
+/** Why the runway list cannot be opened, or null when it can */
+function runwayListReason(
+  hasAirport: boolean,
+  data: { isLoaded: boolean; error: string | null },
+  runwayCount: number,
+): string | null {
+  if (!hasAirport) return CONTROL_REASONS.noAirport
+  if (data.error) return CONTROL_REASONS.runwaysFailed
+  if (!data.isLoaded) return CONTROL_REASONS.runwaysLoading
+  return runwayCount === 0 ? CONTROL_REASONS.noRunways : null
+}
+
+/** What the Defaults button says: what it last did, or its name */
+function defaultsButtonLabel(saved: boolean, loaded: boolean): string {
+  if (saved) return 'Saved!'
+  return loaded ? 'Loaded!' : 'Defaults'
+}
+
 /**
  * What the dialog offers for everybody. Its file keeps the view origin, which the user's own file
  * leaves out, because the offered file replaces the bundled one.
@@ -139,13 +190,15 @@ function ControlsBar() {
 
   // Runway store - for look-at runway feature
   const getRunwaysWithCoordinates = useRunwayStore((state) => state.getRunwaysWithCoordinates)
+  const runwaysLoaded = useRunwayStore((state) => state.isLoaded)
+  const runwaysError = useRunwayStore((state) => state.error)
 
   // Get lookAtPosition from camera hook - calculates heading/pitch from active viewport's camera position
   const { lookAtPosition } = useActiveViewportCamera()
 
   // Get all runway thresholds for the current airport
   const runwayThresholds = useMemo((): MoreMenuSubmenuItem[] => {
-    if (!currentAirport) return []
+    if (!currentAirport || !runwaysLoaded) return []
 
     const runways = getRunwaysWithCoordinates(currentAirport.icao)
     if (!runways.length) return []
@@ -187,7 +240,15 @@ function ControlsBar() {
         }
       },
     }))
-  }, [currentAirport, getRunwaysWithCoordinates, lookAtPosition, dockRunwayPanel])
+  }, [currentAirport, runwaysLoaded, getRunwaysWithCoordinates, lookAtPosition, dockRunwayPanel])
+
+  const runwayReason = runwayListReason(
+    !!currentAirport,
+    { isLoaded: runwaysLoaded, error: runwaysError },
+    runwayThresholds.length,
+  )
+  const viewLabel = viewMode === '3d' ? '3D' : '2D'
+  const defaultsLabel = defaultsButtonLabel(defaultSaved, defaultLoaded)
 
   // Refs for dropdowns to handle click outside
   const runwayDropdownRef = useRef<HTMLDivElement>(null)
@@ -301,7 +362,7 @@ function ControlsBar() {
     if (e.shiftKey && currentAirport) {
       const icao = currentAirport.icao.toUpperCase()
       const isTopdown = viewMode === 'topdown'
-      const viewLabel = isTopdown ? '2D' : '3D'
+      const viewLabel = isTopdown ? 'top-down' : '3D'
 
       // Get existing positions for this airport
       const existing3d = modService.get3dPosition(icao)
@@ -313,9 +374,7 @@ function ControlsBar() {
 
         if (hasExisting) {
           // Show confirmation dialog
-          const confirmed = window.confirm(
-            `A ${viewLabel} tower position for ${icao} already exists.\n\nDo you want to overwrite it?`,
-          )
+          const confirmed = window.confirm(`${icao} already has a ${viewLabel} tower position.\n\nReplace it?`)
           if (!confirmed) return
         }
 
@@ -398,7 +457,9 @@ function ControlsBar() {
         }
       } catch (error) {
         console.error('[TowerPositions] Failed to save shareable position:', error)
-        alert(`Failed to save tower position: ${error instanceof Error ? error.message : 'Unknown error'}`)
+        alert(
+          `Could not save the ${viewLabel} tower position for ${icao}: ${error instanceof Error ? error.message : String(error)}`,
+        )
       }
     } else {
       // Normal click saves to local settings
@@ -440,23 +501,16 @@ function ControlsBar() {
   }
 
   const handleImportFromElectron = async () => {
-    // Use the migration service to re-attempt Electron migration
-    const { migrateFromElectron } = await import('../../services/MigrationService')
-
-    // Reset migration flag to allow re-migration
-    localStorage.removeItem('electron-migration-complete')
-
-    const migrated = await migrateFromElectron()
+    const { reimportFromElectron } = await import('../../services/MigrationService')
+    const migrated = await reimportFromElectron()
     // The message shows on the General page, which the import modal covers
     setShowImportModal(false)
+    showSettingsTransferMessage(electronMigrationMessage(migrated))
     if (migrated.settingsFound) {
-      showSettingsTransferMessage(electronMigrationMessage(true))
       setTimeout(() => showSettingsTransferMessage(null), 3000)
 
       // Reload to apply settings
       setTimeout(() => window.location.reload(), 500)
-    } else {
-      showSettingsTransferMessage(electronMigrationMessage(false))
     }
   }
 
@@ -507,8 +561,9 @@ function ControlsBar() {
                 type="button"
                 className="control-button"
                 onClick={toggleViewMode}
-                title="Toggle View Mode (T)"
+                title={hasReference ? 'Switch between 3D and top-down view (T)' : CONTROL_REASONS.noView}
                 disabled={!hasReference}
+                aria-label={viewLabel}
               >
                 {viewMode === '3d' ? (
                   <svg
@@ -539,17 +594,22 @@ function ControlsBar() {
                     <line x1="3" y1="12" x2="21" y2="12" />
                   </svg>
                 )}
-                <span className="button-label">{viewMode === '3d' ? '3D' : '2D'}</span>
+                <span className="button-label">{viewLabel}</span>
               </button>
 
-              {/* Defaults dropdown - Set Default / To Default */}
+              {/* Defaults dropdown - Save as default / Go to default */}
               <div className="defaults-dropdown" ref={defaultsDropdownRef}>
                 <button
                   type="button"
                   className={`control-button ${showDefaultsDropdown ? 'active' : ''} ${defaultSaved || defaultLoaded ? 'success' : ''}`}
                   onClick={() => setShowDefaultsDropdown(!showDefaultsDropdown)}
-                  title="Default View Options — Shift+click items to access tower-position presets"
+                  title={
+                    currentAirport
+                      ? 'Default view. Hold Shift to save a tower position or go to the app default'
+                      : CONTROL_REASONS.noAirport
+                  }
                   disabled={!currentAirport}
+                  aria-label={defaultsLabel}
                 >
                   <svg
                     aria-hidden="true"
@@ -563,9 +623,7 @@ function ControlsBar() {
                     <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
                     <polyline points="9 22 9 12 15 12 15 22" />
                   </svg>
-                  <span className="button-label">
-                    {defaultSaved ? 'Saved!' : defaultLoaded ? 'Loaded!' : 'Defaults'}
-                  </span>
+                  <span className="button-label">{defaultsLabel}</span>
                 </button>
                 {showDefaultsDropdown && (
                   <div className="defaults-dropdown-menu">
@@ -587,18 +645,22 @@ function ControlsBar() {
                     <button
                       type="button"
                       className="defaults-dropdown-item"
-                      title="Save current camera as default for this airport"
+                      title="Saves this camera as your default view. With Shift held, as this airport's shared tower position"
                       onClick={(e) => {
                         handleSaveAsDefault(e)
                         setShowDefaultsDropdown(false)
                       }}
                     >
-                      {shiftPressed ? 'Save Tower Pos' : 'Set Default'}
+                      {shiftPressed ? 'Save tower position' : 'Save as default'}
                     </button>
                     <button
                       type="button"
                       className={`defaults-dropdown-item ${!hasCustomDefault() && !shiftPressed ? 'disabled' : ''}`}
-                      title="Restore saved default view (Home key)"
+                      title={
+                        hasCustomDefault() || shiftPressed
+                          ? 'Goes to your default view (Home). With Shift held, to the app default (Shift+Home)'
+                          : CONTROL_REASONS.noDefault[viewMode]
+                      }
                       onClick={(e) => {
                         if (hasCustomDefault() || shiftPressed) {
                           handleResetToDefault(e)
@@ -607,7 +669,7 @@ function ControlsBar() {
                       }}
                       disabled={!hasCustomDefault() && !shiftPressed}
                     >
-                      {shiftPressed ? 'Load Tower Pos' : 'To Default'}
+                      {shiftPressed ? 'Go to app default' : 'Go to default'}
                     </button>
                   </div>
                 )}
@@ -619,8 +681,9 @@ function ControlsBar() {
                   type="button"
                   className={`control-button ${showRunwayDropdown ? 'active' : ''}`}
                   onClick={() => setShowRunwayDropdown(!showRunwayDropdown)}
-                  title="Look at Runway"
-                  disabled={!currentAirport || runwayThresholds.length === 0}
+                  title={runwayReason ?? 'Look at a runway'}
+                  disabled={runwayReason !== null}
+                  aria-label="Look at RWY"
                 >
                   <svg
                     aria-hidden="true"
@@ -634,7 +697,7 @@ function ControlsBar() {
                     <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" />
                     <circle cx="12" cy="12" r="3" />
                   </svg>
-                  <span className="button-label">Look at Rwy</span>
+                  <span className="button-label">Look at RWY</span>
                 </button>
                 {showRunwayDropdown && runwayThresholds.length > 0 && (
                   <div className={`runway-dropdown-menu ${dockRunwayPanel ? 'docked' : ''}`}>
@@ -664,13 +727,7 @@ function ControlsBar() {
                     </div>
                     <div className="runway-dropdown-list">
                       {runwayThresholds.map((item) => (
-                        <button
-                          type="button"
-                          key={item.id}
-                          className="runway-dropdown-item"
-                          title={`Look at runway ${item.label}`}
-                          onClick={item.onClick}
-                        >
+                        <button type="button" key={item.id} className="runway-dropdown-item" onClick={item.onClick}>
                           {item.label}
                         </button>
                       ))}
@@ -689,7 +746,7 @@ function ControlsBar() {
                 items={[
                   {
                     id: 'search',
-                    label: 'Search Flights',
+                    label: 'Search aircraft',
                     icon: (
                       <svg
                         aria-hidden="true"
@@ -721,8 +778,8 @@ function ControlsBar() {
                     <span className="info-item" title="Heading">
                       HDG {hasReference ? formatHeading(heading) : '--'}
                     </span>
-                    <span className="info-item" title="Above Ground Level">
-                      AGL {hasReference ? `${Math.round(topdownAltitude).toLocaleString()}ft` : '--'}
+                    <span className="info-item" title="Above ground level">
+                      AGL {hasReference ? `${Math.round(topdownAltitude).toLocaleString()} ft` : '--'}
                     </span>
                   </>
                 ) : (
@@ -733,7 +790,7 @@ function ControlsBar() {
                     <span className="info-item" title="Pitch">
                       PIT {hasReference ? formatPitch(pitch) : '--'}
                     </span>
-                    <span className="info-item" title="Field of View">
+                    <span className="info-item" title="Field of view">
                       FOV {hasReference ? `${Math.round(fov)}°` : '--'}
                     </span>
                   </>
@@ -755,9 +812,9 @@ function ControlsBar() {
                     <span className="follow-zoom-info">
                       Distance:{' '}
                       {orbitDistance >= 1000
-                        ? `${(orbitDistance / 1000).toFixed(1)}km`
-                        : `${Math.round(orbitDistance)}m`}
-                      <span className="follow-range">(50m–5km)</span>
+                        ? `${(orbitDistance / 1000).toFixed(1)} km`
+                        : `${Math.round(orbitDistance)} m`}
+                      <span className="follow-range">(50 m–5 km)</span>
                     </span>
                   )}
                   <span className="follow-hint">
@@ -773,61 +830,35 @@ function ControlsBar() {
                 type="button"
                 className={`control-button hide-on-mobile ${isMeasuring ? 'active' : ''}`}
                 onClick={toggleMeasuring}
-                title="Measuring Tool (M)"
+                title="Measuring tool (M)"
               >
-                <svg
-                  aria-hidden="true"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path d="M2 12h20M12 2v20M6 6l12 12M18 6L6 18" />
-                </svg>
+                {MEASURE_ICON}
               </button>
 
               <button
                 type="button"
                 className="control-button hide-on-mobile"
                 onClick={() => setShowBookmarkModal(!showBookmarkModal)}
-                title="Bookmark Manager (Ctrl+B) — type . for command grammar"
+                title={
+                  currentAirport
+                    ? 'Bookmarks (Ctrl+B). Type .05 and Enter to load bookmark 05'
+                    : CONTROL_REASONS.noAirport
+                }
+                aria-label="Bookmarks"
                 disabled={!currentAirport}
               >
-                <svg
-                  aria-hidden="true"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path d="M4 6h16M4 12h16M4 18h16" />
-                  <path d="M19 4l-5 5M19 10l-5 5M19 16l-5 5" />
-                </svg>
+                {BOOKMARKS_ICON}
               </button>
 
               <button
                 type="button"
                 className="control-button hide-on-mobile"
                 onClick={() => addViewport()}
-                title={`Add Inset Viewport (${insetCount} active)`}
+                title={currentAirport ? `Add inset (${insetCount} open)` : CONTROL_REASONS.noAirport}
+                aria-label="Add inset"
                 disabled={!currentAirport}
               >
-                <svg
-                  aria-hidden="true"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                  <rect x="12" y="3" width="9" height="9" rx="1" ry="1" />
-                </svg>
+                {INSET_ICON}
                 {insetCount > 0 && <span className="inset-count">{insetCount}</span>}
               </button>
 
@@ -836,62 +867,26 @@ function ControlsBar() {
                 items={[
                   {
                     id: 'measure',
-                    label: 'Measuring Tool',
-                    icon: (
-                      <svg
-                        aria-hidden="true"
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                      >
-                        <path d="M2 12h20M12 2v20M6 6l12 12M18 6L6 18" />
-                      </svg>
-                    ),
+                    label: 'Measuring tool',
+                    icon: MEASURE_ICON,
                     onClick: toggleMeasuring,
                     active: isMeasuring,
                   },
                   {
                     id: 'bookmarks',
                     label: 'Bookmarks',
-                    icon: (
-                      <svg
-                        aria-hidden="true"
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                      >
-                        <path d="M4 6h16M4 12h16M4 18h16" />
-                        <path d="M19 4l-5 5M19 10l-5 5M19 16l-5 5" />
-                      </svg>
-                    ),
+                    icon: BOOKMARKS_ICON,
                     onClick: () => setShowBookmarkModal(true),
                     disabled: !currentAirport,
+                    disabledReason: CONTROL_REASONS.noAirport,
                   },
                   {
                     id: 'inset',
-                    label: 'Add Inset',
-                    icon: (
-                      <svg
-                        aria-hidden="true"
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                      >
-                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                        <rect x="12" y="3" width="9" height="9" rx="1" ry="1" />
-                      </svg>
-                    ),
+                    label: 'Add inset',
+                    icon: INSET_ICON,
                     onClick: () => addViewport(),
                     disabled: !currentAirport,
+                    disabledReason: CONTROL_REASONS.noAirport,
                     badge: insetCount > 0 ? insetCount : undefined,
                   },
                 ]}
@@ -905,7 +900,7 @@ function ControlsBar() {
                   type="button"
                   className="control-button"
                   onClick={() => setShowExitConfirm(true)}
-                  title="Back to Main Menu"
+                  title="Leave airport"
                 >
                   <svg
                     aria-hidden="true"
@@ -974,7 +969,7 @@ function ControlsBar() {
           {/* biome-ignore lint/a11y/useKeyWithClickEvents: stops click propagation to overlay */}
           <div className="modal exit-confirm-modal" role="dialog" onClick={(e) => e.stopPropagation()}>
             <h3>Leave {currentAirport?.icao}?</h3>
-            <p>Return to the airport selection screen?</p>
+            <p>This takes you back to the airport list.</p>
             <div className="modal-buttons">
               <button type="button" className="modal-button cancel" onClick={() => setShowExitConfirm(false)}>
                 Cancel
@@ -987,7 +982,7 @@ function ControlsBar() {
                   deselectAirport()
                 }}
               >
-                Leave Airport
+                Leave airport
               </button>
             </div>
           </div>

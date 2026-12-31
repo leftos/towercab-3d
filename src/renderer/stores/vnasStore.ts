@@ -491,8 +491,7 @@ export function sessionEnvironment(store: EnvironmentSource): VnasEnvironment | 
 }
 
 /** The error for a callback link the host refused, since it belongs to another sign-in */
-const FOREIGN_SIGN_IN_LINK =
-  'That sign-in link does not belong to the sign-in in progress. Finish the sign-in in the newest browser tab.'
+export const FOREIGN_SIGN_IN_LINK = 'That link is from an older sign-in. Finish the sign-in in the newest browser tab.'
 
 /**
  * The status after a failed sign-in: `disconnected` with `error`, except that a live session
@@ -548,7 +547,7 @@ async function signInYaatLocal(cid: string | null, set: StoreApi<VnasStore>['set
       }))
     } else {
       console.warn('[vNAS] YAAT Local sign-in failed:', message)
-      set((state) => ({ status: failedSignIn(state.status, `YAAT Local sign-in failed: ${message}`) }))
+      set((state) => ({ status: failedSignIn(state.status, `Could not sign in to YAAT Local: ${message}`) }))
     }
     return
   }
@@ -562,7 +561,7 @@ async function signInYaatLocal(cid: string | null, set: StoreApi<VnasStore>['set
     // connect() has already set its own state; name YAAT Local in the error
     const message = error instanceof Error ? error.message : String(error)
     console.warn('[vNAS] YAAT Local connection failed:', message)
-    set((state) => ({ status: { ...state.status, error: `YAAT Local sign-in failed: ${message}` } }))
+    set((state) => ({ status: { ...state.status, error: `Could not sign in to YAAT Local: ${message}` } }))
     return
   }
   await subscribeAirportInView(get)
@@ -704,7 +703,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       // The host refuses to replace a live session, which the page must keep showing
-      set((state) => ({ status: failedSignIn(state.status, `Auth failed: ${message}`) }))
+      set((state) => ({ status: failedSignIn(state.status, `Could not start the vNAS sign-in: ${message}`) }))
       throw error
     }
   },
@@ -751,7 +750,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       console.error('[vNAS] OAuth callback failed:', message)
-      set((state) => ({ status: failedSignIn(state.status, `OAuth callback failed: ${message}`) }))
+      set((state) => ({ status: failedSignIn(state.status, `Could not sign in to vNAS: ${message}`) }))
       throw error
     }
     if (refused) {
@@ -781,7 +780,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
         status: {
           ...state.status,
           state: 'disconnected',
-          error: `Connection failed: ${message}`,
+          error: `Could not connect to vNAS: ${message}`,
           lastSessionEnd: null,
         },
       }))
@@ -862,7 +861,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
           set((state) => ({
             status: {
               ...state.status,
-              error: `Subscription failed: ${message}`,
+              error: `Could not get updates for ${icaoCode}: ${message}`,
             },
           }))
         }

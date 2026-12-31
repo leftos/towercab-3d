@@ -5,17 +5,21 @@ import '@/components/UI/settings/SettingsDrawer.css'
 export const SETTINGS_IMPORTED_TEXT = 'Settings imported.'
 export const ELECTRON_MIGRATION_MISSING_TEXT =
   'No settings from the old Electron version of TowerCab 3D were found. They exist only where that version has been run.'
+export const ELECTRON_MIGRATION_FAILED_TEXT =
+  'The settings of the old Electron version could not be read. Close that version if it is running, then try again.'
 
 /**
  * The message the General page shows after the Import modal's Electron migration.
  *
- * @param settingsFound - Whether the migration found settings to import
+ * @param migration - Whether the old settings could be looked for, and whether there were any
  * @returns The message to show
  */
-export function electronMigrationMessage(settingsFound: boolean): SettingsTransferMessage {
-  return settingsFound
-    ? { kind: 'success', text: SETTINGS_IMPORTED_TEXT }
-    : { kind: 'error', text: ELECTRON_MIGRATION_MISSING_TEXT }
+export function electronMigrationMessage(migration: {
+  success: boolean
+  settingsFound: boolean
+}): SettingsTransferMessage {
+  if (migration.settingsFound) return { kind: 'success', text: SETTINGS_IMPORTED_TEXT }
+  return { kind: 'error', text: migration.success ? ELECTRON_MIGRATION_MISSING_TEXT : ELECTRON_MIGRATION_FAILED_TEXT }
 }
 
 export interface ImportExportPanelViewProps {

@@ -60,6 +60,7 @@ vi.mock('@/utils/tauriApi', () => ({
 vi.mock('@/stores/globalSettingsStore', () => {
   const state = {
     display: { labelVisibilityDistance: 10, showGroundTraffic: true, showAirborneTraffic: true },
+    realtraffic: { dataSource: 'vatsim' },
   }
   const hook = (selector: (snapshot: typeof state) => unknown) => selector(state)
   return {

@@ -116,7 +116,7 @@ function TopBar({ onCommandClick, onHelpClick }: TopBarProps) {
               <span className="airport-name">{currentAirport.name}</span>
             </>
           ) : (
-            <span className="airport-placeholder">Select Airport</span>
+            <span className="airport-placeholder">Select airport</span>
           )}
         </button>
       </div>
@@ -151,10 +151,10 @@ function TopBar({ onCommandClick, onHelpClick }: TopBarProps) {
                     onClick={() => setShowVnasPopover(!showVnasPopover)}
                     title={
                       vnasConnected
-                        ? 'vNAS real-time updates active - Click to manage'
+                        ? 'vNAS real-time updates are on. Click for details'
                         : vnasConnecting
-                          ? 'vNAS connecting... - Click to manage'
-                          : 'Click to enable vNAS real-time updates'
+                          ? 'vNAS real-time updates have not started yet. Click for details'
+                          : 'vNAS real-time updates are off. Click to connect'
                     }
                   >
                     vNAS
@@ -174,7 +174,7 @@ function TopBar({ onCommandClick, onHelpClick }: TopBarProps) {
             {dataSource === 'vatsim' && (vnasConnected || vnasConnecting) && (
               <span
                 className={`vnas-indicator ${vnasConnected ? 'connected' : 'connecting'}`}
-                title={vnasConnected ? 'vNAS 1Hz updates active' : 'vNAS connecting...'}
+                title={vnasConnected ? 'vNAS real-time updates are on' : 'vNAS real-time updates have not started yet'}
               >
                 vNAS
               </span>

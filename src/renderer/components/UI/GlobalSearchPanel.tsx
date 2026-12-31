@@ -40,6 +40,7 @@ function GlobalSearchPanel() {
   const labelVisibilityDistance = useGlobalSettingsStore((state) => state.display.labelVisibilityDistance)
 
   // vNAS state for live update indicator
+  const isVatsimSource = useGlobalSettingsStore((state) => state.realtraffic.dataSource === 'vatsim')
   const vnasConnected = useVnasStore((state) => state.status.state === 'connected')
   const vnasAircraftStates = useVnasStore((state) => state.aircraftStates)
 
@@ -172,7 +173,7 @@ function GlobalSearchPanel() {
         type="button"
         className="global-search-btn"
         onClick={handleOpenSearch}
-        title="Global Aircraft Search (Ctrl+K)"
+        title="Search all VATSIM aircraft (Ctrl+K)"
       >
         <svg
           aria-hidden="true"
@@ -186,7 +187,7 @@ function GlobalSearchPanel() {
           <circle cx="11" cy="11" r="8" />
           <path d="M21 21l-4.35-4.35" />
         </svg>
-        <span className="search-btn-text">Flights</span>
+        <span className="search-btn-text">Search</span>
         <span className="search-shortcut">Ctrl+K</span>
       </button>
 
@@ -213,12 +214,12 @@ function GlobalSearchPanel() {
                   ref={inputRef}
                   type="text"
                   className="global-search-input"
-                  placeholder="Search all aircraft by callsign, type, or route..."
+                  placeholder="Callsign, type or route"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={handleKeyDown}
                 />
-                <button type="button" className="close-search-btn" onClick={() => setIsOpen(false)}>
+                <button type="button" className="close-search-btn" onClick={() => setIsOpen(false)} aria-label="Close">
                   <svg
                     aria-hidden="true"
                     width="16"
@@ -237,7 +238,7 @@ function GlobalSearchPanel() {
                 {query.trim() === '' ? (
                   <div className="search-hint">Start typing to search all {allPilots.length} aircraft on VATSIM</div>
                 ) : searchResults.length === 0 ? (
-                  <div className="no-results">No aircraft found matching &quot;{query}&quot;</div>
+                  <div className="no-results">No aircraft match &quot;{query}&quot;</div>
                 ) : (
                   searchResults.map((result) => (
                     <button
@@ -248,7 +249,7 @@ function GlobalSearchPanel() {
                     >
                       <div className="result-main">
                         {result.isLive && (
-                          <span className="live-indicator" title="1Hz live updates">
+                          <span className="live-indicator" title="vNAS real-time updates">
                             <svg aria-hidden="true" width="6" height="6" viewBox="0 0 6 6">
                               <circle cx="3" cy="3" r="3" fill="#0c7" />
                             </svg>
@@ -266,12 +267,12 @@ function GlobalSearchPanel() {
                           </span>
                         ) : null}
                         <span className="result-info">
-                          {cameraPosition && result.distance !== Infinity && <>{result.distance.toFixed(1)}nm • </>}
-                          FL
+                          {cameraPosition && result.distance !== Infinity && <>{result.distance.toFixed(1)} nm • </>}
+                          ALT{' '}
                           {Math.round(result.altitude / 0.3048 / 100)
                             .toString()
                             .padStart(3, '0')}{' '}
-                          • {result.groundspeed}kts
+                          • {result.groundspeed} kts
                         </span>
                       </div>
                     </button>
@@ -281,15 +282,16 @@ function GlobalSearchPanel() {
 
               <div className="search-footer">
                 <div className="footer-left">
-                  {vnasConnected ? (
-                    <span className="data-source-badge live" title="Receiving 1Hz live updates via vNAS">
+                  {isVatsimSource && vnasConnected && (
+                    <span className="data-source-badge live" title="vNAS real-time updates, one a second">
                       <svg aria-hidden="true" width="6" height="6" viewBox="0 0 6 6">
                         <circle cx="3" cy="3" r="3" fill="currentColor" />
                       </svg>
                       1s updates
                     </span>
-                  ) : (
-                    <span className="data-source-badge fallback" title="Using 15-second VATSIM polling">
+                  )}
+                  {isVatsimSource && !vnasConnected && (
+                    <span className="data-source-badge fallback" title="VATSIM updates, about every 15 seconds">
                       15s updates
                     </span>
                   )}

@@ -61,7 +61,7 @@ import { applyPositionOffsets } from '@/utils/cameraGeometry'
 
 const ORIGIN = { lat: 45.803755555555554, lon: -108.5397611111111, height: 40.2 }
 const EYE = { lat: 45.803738, lon: -108.539728, height: 7.9 }
-const SAVE_TITLE = 'Save current camera as default for this airport'
+const SAVE_TITLE = "Saves this camera as your default view. With Shift held, as this airport's shared tower position"
 
 type Props = { title?: string; children?: ReactNode; onClick?: (e: unknown) => void }
 

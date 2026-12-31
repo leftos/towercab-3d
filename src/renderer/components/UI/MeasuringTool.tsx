@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium'
 import { useCallback, useEffect, useRef } from 'react'
 import { useMeasureStore } from '../../stores/measureStore'
+import { isCoarsePointer } from '../../utils/deviceDetection'
 import './MeasuringTool.css'
 
 interface MeasuringToolProps {
@@ -272,10 +273,12 @@ function MeasuringTool({ cesiumViewer }: MeasuringToolProps) {
   // Don't render UI if not active and no measurements
   if (!isActive && measurements.length === 0) return null
 
+  const showRemoveHint = !isCoarsePointer()
+
   return (
     <div className="measuring-tool">
       <div className="measuring-header">
-        <span className="measuring-title">Measure Distance</span>
+        <span className="measuring-title">Measuring tool</span>
         <button type="button" className="measuring-close" onClick={stopMeasuring} title="Close measuring tool">
           &times;
         </button>
@@ -285,7 +288,7 @@ function MeasuringTool({ cesiumViewer }: MeasuringToolProps) {
         {isActive && !pendingPoint && <p className="measuring-hint">Click on the terrain to start measuring</p>}
 
         {isActive && pendingPoint && !previewPoint && (
-          <p className="measuring-hint">Move mouse to preview, click to confirm (Esc to cancel)</p>
+          <p className="measuring-hint">Click the second point (Esc to cancel)</p>
         )}
 
         {isActive && pendingPoint && previewPoint && previewDistance !== null && (
@@ -299,20 +302,15 @@ function MeasuringTool({ cesiumViewer }: MeasuringToolProps) {
           <div className="measuring-list">
             <div className="measuring-list-header">
               <span>Measurements ({measurements.length})</span>
-              <button
-                type="button"
-                className="measuring-clear-all"
-                onClick={clearAllMeasurements}
-                title="Clear all measurements"
-              >
-                Clear All
+              <button type="button" className="measuring-clear-all" onClick={clearAllMeasurements}>
+                Clear all
               </button>
             </div>
             {measurements.map((m, index) => (
               <div key={m.id} className="measuring-item">
                 <span className="measuring-item-number">{index + 1}.</span>
                 <span className="measuring-item-value">{formatDistance(m.distanceMeters)}</span>
-                <span className="measuring-item-hint">(right-click endpoint to remove)</span>
+                {showRemoveHint && <span className="measuring-item-hint">(right-click an end point to remove)</span>}
               </div>
             ))}
           </div>

@@ -153,13 +153,13 @@ export function calculateSmartSort(
  */
 export function getPhaseLabel(phase: FlightPhase): string {
   const labels: Record<FlightPhase, string> = {
-    short_final: 'Short Final',
+    short_final: 'Short final',
     long_final: 'Final',
     departure_roll: 'Rolling',
-    landing_roll: 'Roll Out',
-    go_around: 'Go Around',
-    lined_up: 'Lined Up',
-    holding_short: 'Hold Short',
+    landing_roll: 'Rollout',
+    go_around: 'Go-around',
+    lined_up: 'Lined up',
+    holding_short: 'Hold short',
     pattern: 'Pattern',
     pushback: 'Pushback',
     active_taxi: 'Taxi',
@@ -179,8 +179,8 @@ export function getPhaseAbbrev(phase: FlightPhase): string {
     short_final: 'FIN',
     long_final: 'APP',
     departure_roll: 'RLL', // Rolling (departure)
-    landing_roll: 'RLO', // Roll Out (landing)
-    go_around: 'G/A', // Go Around
+    landing_roll: 'RLO', // Rollout (landing)
+    go_around: 'G/A', // Go-around
     lined_up: 'LUP',
     holding_short: 'HLD',
     pattern: 'PAT',

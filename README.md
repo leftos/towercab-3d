@@ -29,7 +29,7 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 - Access TowerCab from any device on your local network (iPad, tablets, other PCs)
 - The desktop app serves it on port 8765 once you start the server in Settings → Connections → Remote access; only devices on your local network can connect unless you allow others
 - Unified data streaming: all aircraft data (VATSIM, vNAS, RealTraffic) streamed via WebSocket
-- Automatic vNAS 1Hz updates when host has active CRC session (no configuration needed)
+- Automatic vNAS real-time updates when host has active CRC session (no configuration needed)
 - All mods, models, and settings served from host PC
 - Touch controls optimized for iPad Safari and mobile browsers:
   - Single-finger drag to rotate camera or pan map
@@ -37,17 +37,17 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
   - Two-finger rotate to adjust heading
   - Virtual joystick for camera movement
 - Responsive mobile-friendly UI adapts to screen size with flyout menus
-- Remote client presence indicator shows device count on desktop
-- Connection status indicator shows Live/Stale/Disconnected state on remote clients
+- Remote browser presence indicator shows device count on desktop
+- Connection status indicator shows Live/Stale/Disconnected state on remote browsers
 - Camera bookmarks and datablock positions shared across all connected devices
 - Device optimization presets automatically offered on first remote connection
 
 ### Live Traffic Integration
 - **VATSIM Network**: Real-time virtual ATC traffic (polled every 1 second, VATSIM updates ~15 seconds)
-- **vNAS Integration**: 1Hz real-time updates when using CRC (reduces display delay from 17s to 1.5s)
+- **vNAS Integration**: Real-time updates when using CRC (reduces display delay from 17s to 1.5s)
 - **RealTraffic**: Optional real-world ADS-B traffic with ~2-3s updates (requires license key)
 - Smooth 60 Hz interpolation for fluid aircraft movement between updates
-- Global aircraft search (Ctrl+K) to find and follow any aircraft (sorted by distance when airport selected)
+- Search all VATSIM aircraft (Ctrl+K) to find and follow any aircraft (sorted by distance when airport selected)
 - Connection status indicator with pilot/aircraft count
 - Compass direction indicator showing camera heading
 
@@ -61,11 +61,11 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 - Aircraft physics emulation: pitch during climbs/descents, banking in turns, landing flare
 - METAR-based weather effects: visibility fog and cloud layers at real ceiling altitudes
 
-### Multi-Viewport System
-- Create multiple inset viewports for simultaneous views
-- Each viewport has independent camera controls and can follow different aircraft
-- Drag and resize inset viewports, positions saved per airport
-- Click to activate a viewport for keyboard/mouse control
+### Insets
+- Create multiple insets for simultaneous views
+- Each view has independent camera controls and can follow different aircraft
+- Drag and resize insets, positions saved per airport
+- Click to activate a view for keyboard/mouse control
 
 ### Replay System
 - Continuous recording of all VATSIM traffic (snapshots every 15 seconds)
@@ -81,15 +81,15 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 - **WASD Movement**: Move camera position relative to tower
 - **Bookmark System**: Save up to 100 camera positions per airport with custom names
 - **Quick Bookmarks**: Ctrl+0-9 for instant recall of first 10 bookmarks
-- **Bookmark Manager**: Ctrl+B opens full bookmark management modal
+- **Bookmarks**: Ctrl+B opens full bookmark management modal
 
-### Aircraft Panel
+### Aircraft panel
 - Nearby aircraft list with real-time updates
 - Filter by callsign, aircraft type, or route
 - Sort by distance (from tower or camera), callsign, altitude, speed, or smart sort
-- Smart sort categorizes by flight phase (Short Final, Rolling, Taxi, etc.) with runway detection
+- Smart sort categorizes by flight phase (Short final, Rolling, Taxi, etc.) with runway detection
 - Datablock repositioning with numpad-style directions (1-9)
-- Auto-rearrange to prevent label overlaps (optional)
+- Auto-rearrange to prevent datablock overlaps (optional)
 - Adjustable leader line length (0.5-5)
 - One-click following with mode selection
 - Click-to-look: click any aircraft to pan camera to center on it
@@ -100,10 +100,10 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 - Mark airports as favorites for quick access
 - Recent airports history (last 10 visited)
 - Popular airports ranked by current VATSIM traffic
-- vNAS tab shows airports with 1Hz update availability
+- vNAS tab shows airports with vNAS real-time update availability
 - Smooth camera animation when changing airports
 
-### Measuring Tool
+### Measuring tool
 - Click-to-measure distances on terrain
 - Live preview as you move the cursor
 - Multiple measurements can be active simultaneously
@@ -195,20 +195,20 @@ Start the server in Settings → Connections → Remote access; it is then reach
 | **Shift** | Sprint (3x movement speed with WASD) |
 | **Arrow Keys** | Rotate camera (heading/pitch) |
 | **+/-** | Zoom in/out |
-| **T** | Toggle 3D / top-down view |
+| **T** | 3D or top-down view |
 | **R** | Reset camera position offset |
-| **Shift+R** or **Home** | Reset to your saved default view |
-| **Shift+Home** | Reset to app defaults |
-| **O** | Toggle follow mode (Tower/Orbit) when following |
+| **Shift+R** or **Home** | Go to your default view, like Home |
+| **Shift+Home** | Go to the app default view |
+| **O** | Switch between tower and orbit when following |
 | **Escape** | Stop following / close modals |
-| **Ctrl+K** | Open global aircraft search |
-| **Ctrl+B** | Open bookmark manager |
+| **Ctrl+K** | Search all VATSIM aircraft |
+| **Ctrl+B** | Open bookmarks |
 | **Ctrl+0-9** | Load bookmarks 0-9 instantly |
-| **Ctrl+M** | Toggle METAR overlay display |
-| **M** | Toggle measuring tool |
-| **F1** | Toggle performance HUD |
-| **F3** | Open model matching debug modal |
-| **F4** | Open aircraft timeline debug modal |
+| **Ctrl+M** | METAR |
+| **M** | Measuring tool |
+| **F1** | Performance monitor |
+| **F3** | Model matching |
+| **F4** | Aircraft timeline |
 | **Space** | Play/Pause replay (in Replay mode) |
 | **Left/Right Arrow** | Step backward/forward 15s (in Replay mode) |
 
@@ -219,7 +219,7 @@ Start the server in Settings → Connections → Remote access; it is then reach
 | **Right-click + Drag** | Look around (rotate camera) |
 | **Left-click + Drag** | Pan camera (top-down mode only) |
 | **Scroll Wheel** | Zoom in/out |
-| **Click Aircraft Label** | Follow that aircraft |
+| **Click Aircraft Datablock** | Follow that aircraft |
 
 ### Touch Controls (iPad/Mobile)
 
@@ -229,16 +229,16 @@ Start the server in Settings → Connections → Remote access; it is then reach
 | **Two-finger Pinch** | Zoom in/out |
 | **Two-finger Rotate** | Adjust heading |
 | **Virtual Joystick** | Move camera position (WASD equivalent) |
-| **Tap Aircraft Label** | Follow that aircraft |
+| **Tap Aircraft Datablock** | Follow that aircraft |
 
 ### Bookmark System
 
 Save and restore camera positions quickly:
-- Type `.XX.` to **save** to slot XX (e.g., `.00.`, `.15.`)
-- Type `.XX.NAME.` to **save** with a custom name (e.g., `.00.RWY 27.`, `.15.TOWER.`)
-- Type `.XX` and press Enter to **load** from a slot
+- Type `.NN.` to **save** to slot NN (e.g., `.00.`, `.15.`)
+- Type `.NN.NAME.` to **save** with a custom name (e.g., `.00.RWY 27.`, `.15.TOWER.`)
+- Type `.NN` and press Enter to **load** from a slot
 - Press **Ctrl+0-9** for instant recall of bookmarks 0-9
-- Press **Ctrl+B** to open the Bookmark Manager with full keyboard navigation
+- Press **Ctrl+B** to open Bookmarks with full keyboard navigation
 - Bookmarks are saved per-airport
 
 ## Building for Production

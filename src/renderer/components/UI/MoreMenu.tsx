@@ -22,6 +22,8 @@ export interface MoreMenuItem {
   submenu?: MoreMenuSubmenuItem[] // Nested items
   active?: boolean
   disabled?: boolean
+  /** Why the item is disabled, its title while it is */
+  disabledReason?: string
   badge?: string | number
 }
 
@@ -129,7 +131,7 @@ function MoreMenu({ items, position = 'right' }: MoreMenuProps) {
                   className={`more-menu-item ${item.active ? 'active' : ''} ${item.disabled ? 'disabled' : ''} ${hasSubmenu ? 'has-submenu' : ''} ${isSubmenuOpen ? 'submenu-open' : ''}`}
                   onClick={() => handleItemClick(item)}
                   disabled={item.disabled}
-                  title={item.label}
+                  title={item.disabled ? item.disabledReason : undefined}
                 >
                   <span className="more-menu-item-icon">{item.icon}</span>
                   <span className="more-menu-item-label">{item.label}</span>

@@ -35,8 +35,8 @@ App.tsx (root)
 │   │   ├─ Camera info (HDG/PIT/FOV or HDG/AGL)
 │   │   ├─ View mode toggle (3D/TopDown)
 │   │   ├─ Follow status display
-│   │   ├─ Defaults menu (Back to Cab where the default camera is in a cab, set and restore default)
-│   │   └─ Add inset viewport button
+│   │   ├─ Defaults menu (Back to cab where the default camera is in a cab, set and restore default)
+│   │   └─ Add inset button
 │   ├─ Replay Controls Mode (imported from ReplayControls.tsx)
 │   │   ├─ Cab button (where the default camera is in a cab)
 │   │   ├─ Playback controls (play/pause/step)

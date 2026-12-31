@@ -180,9 +180,9 @@ function BookmarkManagerModal({ onClose }: BookmarkManagerModalProps) {
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: stops click propagation to overlay */}
       <div className="settings-modal bookmark-modal" role="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="settings-header">
-          <h2>Bookmarks - {currentAirportIcao}</h2>
+          <h2>Bookmarks: {currentAirportIcao}</h2>
           <span className="bookmark-count">{savedCount}/100 saved</span>
-          <button type="button" className="close-button" onClick={onClose}>
+          <button type="button" className="close-button" onClick={onClose} aria-label="Close">
             &times;
           </button>
         </div>

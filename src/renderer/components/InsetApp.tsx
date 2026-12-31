@@ -429,7 +429,7 @@ function InsetApp({ viewportId, parentOrigin, initialAreaShare }: InsetAppProps)
           color: '#666',
         }}
       >
-        Connecting to main app...
+        Loading inset...
       </div>
     )
   }
@@ -447,7 +447,7 @@ function InsetApp({ viewportId, parentOrigin, initialAreaShare }: InsetAppProps)
           color: '#666',
         }}
       >
-        Waiting for Cesium token...
+        Waiting for the Cesium Ion token...
       </div>
     )
   }
@@ -484,7 +484,7 @@ function InsetApp({ viewportId, parentOrigin, initialAreaShare }: InsetAppProps)
           color: '#666',
         }}
       >
-        Initializing stores...
+        Loading inset...
       </div>
     )
   }
@@ -528,7 +528,7 @@ function InsetApp({ viewportId, parentOrigin, initialAreaShare }: InsetAppProps)
             color: '#888',
           }}
         >
-          Loading Cesium viewer...
+          Loading inset...
         </div>
       )}
     </div>

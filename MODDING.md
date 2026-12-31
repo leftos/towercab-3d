@@ -238,7 +238,7 @@ The OSM ids above are placeholders.
 
 An OSM building can be named by one model's `replaces` or by `removes`, not by two models or by both. Models that share a `modelFile` and have a `flashingLight` must name the same `material`. One bad field refuses the whole mod, and **Errors** on the Mods and Scenery screen names each bad field.
 
-### Three Kinds of Package
+### Three Kinds of Scenery Mod
 
 #### A tower cab alone
 

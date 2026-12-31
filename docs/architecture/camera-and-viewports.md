@@ -65,7 +65,7 @@ Camera State Structure:
 }
 ```
 
-Go-to actions (`resetToDefault`, `resetToAppDefault`, `loadBookmark`, `goToCab`) write a preset to the active viewport in place of a delta. `goToCab` ("Back to Cab" in the Defaults menu, and the replay bar's "Cab" button) also sets 3D and ends a follow and a look-at.
+Go-to actions (`resetToDefault`, `resetToAppDefault`, `loadBookmark`, `goToCab`) write a preset to the active viewport in place of a delta. `goToCab` ("Back to cab" in the Defaults menu, and the replay bar's "Cab" button) also sets 3D and ends a follow and a look-at.
 
 ### Orbit Follow Lag
 

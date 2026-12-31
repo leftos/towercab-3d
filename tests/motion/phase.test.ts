@@ -136,7 +136,7 @@ it('an aircraft on a 3 deg glide 4 nm from the threshold is labelled long_final'
   }
 })
 
-it('7.1 "Go Around" is shown after a go-around instead of "Climbing" (TC3D-49)', async () => {
+it('7.1 "Go-around" is shown after a go-around instead of "Climbing" (TC3D-49)', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   try {
     vi.setSystemTime(Date.UTC(2026, 0, 1, 12))
@@ -217,7 +217,7 @@ it('7.2 the go-around vertical-rate fallback compares fpm against its 300 thresh
   }
 })
 
-it('7.3 an overflying aircraft at altitude is not labelled "Short Final" or "Final" (TC3D-49)', async () => {
+it('7.3 an overflying aircraft at altitude is not labelled "Short final" or "Final" (TC3D-49)', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   try {
     vi.setSystemTime(Date.UTC(2026, 0, 1, 12))

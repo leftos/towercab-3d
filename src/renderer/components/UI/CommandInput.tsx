@@ -6,15 +6,15 @@ import './CommandInput.css'
 
 /** Map numpad position to direction label (5 = reset to default) */
 const POSITION_LABELS: Record<number, string> = {
-  7: 'Top-Left',
+  7: 'Top-left',
   8: 'Top',
-  9: 'Top-Right',
+  9: 'Top-right',
   4: 'Left',
   5: 'Default',
   6: 'Right',
-  1: 'Bottom-Left',
+  1: 'Bottom-left',
   2: 'Bottom',
-  3: 'Bottom-Right',
+  3: 'Bottom-right',
 }
 
 /**
@@ -104,7 +104,7 @@ function CommandInput() {
 
       // Unknown command
       if (command.length > 0) {
-        showFeedback(`Unknown command: ${command}`, 'error')
+        showFeedback(`${command} is not a command. Example: .05`, 'error')
       }
     },
     [saveBookmark, loadBookmark, currentAirportIcao, showFeedback],
@@ -227,14 +227,14 @@ function CommandInput() {
             <span className="command-text datablock-position">
               {pendingDirection} ({POSITION_LABELS[pendingDirection]})
             </span>
-            <span className="datablock-hint">Enter=All | Click=Aircraft | Esc=Cancel</span>
+            <span className="datablock-hint">Enter: all aircraft · Click: one aircraft · Esc: cancel</span>
           </div>
         )}
         {feedback && <div className={`command-feedback ${feedback.type}`}>{feedback.message}</div>}
       </div>
       {showIdleHint && (
         <div className="command-idle-hint" aria-hidden="true">
-          Press <kbd>.</kbd> for commands · Press <kbd>?</kbd> for help
+          Press <kbd>.</kbd> for commands · Press <kbd>?</kbd> for shortcuts
         </div>
       )}
     </>

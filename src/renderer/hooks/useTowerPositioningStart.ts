@@ -15,7 +15,7 @@ function wizardCamera({ cameraPosition }: SceneryModManifest) {
 }
 
 /**
- * Hands the cab of a scenery package over to the positioning wizard, at the package's airport
+ * Hands the cab of a scenery mod over to the positioning wizard, at the mod's airport
  * @param onStart - Called just before the wizard starts, to close what covers the view
  */
 export function useTowerPositioningStart(onStart: () => void): (mod: SceneryModInfo) => void {

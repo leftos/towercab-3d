@@ -388,7 +388,7 @@ describe('motion under the 15 s VATSIM feed alone', () => {
 
 describe('findings the review measured that are still bugs today', () => {
   // TC3D-49
-  it('7.5 a climbing aircraft over the runway stops reading "Short Final" when it climbs, not when it passes the threshold (TC3D-49)', () => {
+  it('7.5 a climbing aircraft over the runway stops reading "Short final" when it climbs, not when it passes the threshold (TC3D-49)', () => {
     // GA1 starts its go-around 863 m before the 09 threshold and passes it about 10 s later. With
     // the finals check ahead of the climb check it stays Short Final until it has crossed the
     // threshold; with the climb check first it leaves the final phases as soon as it climbs.

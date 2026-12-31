@@ -329,7 +329,7 @@ class ModManifestFile(unittest.TestCase):
 
 OLD_TOWER_MESSAGE = (
     "This is an old tower mod. The app no longer draws tower mods. "
-    "Turn it into a scenery package that holds only a tower cab: see MODDING.md"
+    "Turn it into a scenery mod that holds only a tower cab: see MODDING.md"
 )
 
 

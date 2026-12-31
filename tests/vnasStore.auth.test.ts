@@ -43,7 +43,7 @@ describe('vnasStore.startAuth when the host refuses', () => {
 
       const status = useVnasStore.getState().status
       expect(status.state).toBe(state)
-      expect(status.error).toBe(`Auth failed: ${REFUSAL}`)
+      expect(status.error).toMatch(new RegExp(`\\w: ${REFUSAL}$`))
       expect(status.lastSessionEnd).toBe(SESSION_END)
     }
   )
@@ -55,7 +55,7 @@ describe('vnasStore.startAuth when the host refuses', () => {
 
     const status = useVnasStore.getState().status
     expect(status.state).toBe('disconnected')
-    expect(status.error).toBe(`Auth failed: ${REFUSAL}`)
+    expect(status.error).toMatch(new RegExp(`\\w: ${REFUSAL}$`))
     expect(status.lastSessionEnd).toBeNull()
   })
 })

@@ -1734,7 +1734,7 @@ mod real_impl {
             Err(e) => {
                 state.set_error(Some(e.to_string()));
                 state.update_state(SessionState::Disconnected);
-                Err(format!("OAuth failed: {}", e))
+                Err(e.to_string())
             }
         }
     }
@@ -2068,7 +2068,7 @@ mod real_impl {
     ///
     /// Returns `Ok(false)`, having written nothing, when a disconnect took the service out:
     /// the disconnect owns the status and the frontend, and an error would show
-    /// "Connection failed" after the user's own disconnect. A failure a newer connect
+    /// "Could not connect to vNAS" after the user's own disconnect. A failure a newer connect
     /// overtook writes nothing and is not returned either, so it never shows over the
     /// newer connect's status.
     async fn publish_connect_result(
@@ -2090,7 +2090,7 @@ mod real_impl {
             Err(VnasError::ConnectCancelled) => {
                 tracing::info!("[vNAS] Connect cancelled by a server-side teardown");
             }
-            Err(e) if written => return Err(format!("Connection failed: {}", e)),
+            Err(e) if written => return Err(e.to_string()),
             Err(e) => tracing::info!("[vNAS] Connect failed after a newer connect began: {e}"),
         }
         Ok(true)
@@ -2223,7 +2223,7 @@ mod real_impl {
             tracing::debug!(?failure, service_gone, "Subscribe dropped: {message}");
             return Ok(false);
         }
-        Err(format!("Subscription failed: {error}"))
+        Err(message)
     }
 
     /// Subscribe to TowerCabAircraft updates for an additional facility (additive).

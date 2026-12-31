@@ -377,7 +377,7 @@ class ModService {
   }
 
   /**
-   * Reads one of the user's own scenery packages again, after the app changed its manifest
+   * Reads one of the user's own scenery mods again, after the app changed its manifest
    * @param id - The package's mod id
    * @throws When no scenery mod of the user's own has that id, or its manifest cannot be read or is invalid; the
    * registered package then stays as it was

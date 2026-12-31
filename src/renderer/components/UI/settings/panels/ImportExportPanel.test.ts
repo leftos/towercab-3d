@@ -2,6 +2,8 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  ELECTRON_MIGRATION_FAILED_TEXT,
+  ELECTRON_MIGRATION_MISSING_TEXT,
   electronMigrationMessage,
   ImportExportPanel,
   ImportExportPanelView,
@@ -76,14 +78,13 @@ describe('the import / export settings panel', () => {
 })
 
 describe('the Electron migration message', () => {
-  it('reports success when settings were found', () => {
-    expect(electronMigrationMessage(true)).toEqual({ kind: 'success', text: SETTINGS_IMPORTED_TEXT })
-  })
-
-  it('reports an error when no settings were found', () => {
-    const { kind, text } = electronMigrationMessage(false)
-    expect(kind).toBe('error')
-    expect(text).toContain('Electron')
+  it.each([
+    ['found', { success: true, settingsFound: true }, { kind: 'success', text: SETTINGS_IMPORTED_TEXT }],
+    ['missing', { success: true, settingsFound: false }, { kind: 'error', text: ELECTRON_MIGRATION_MISSING_TEXT }],
+    ['unreadable', { success: false, settingsFound: false }, { kind: 'error', text: ELECTRON_MIGRATION_FAILED_TEXT }],
+  ])('fits settings that are %s', (_case, migration, message) => {
+    expect(message.text).toMatch(/\S/)
+    expect(electronMigrationMessage(migration)).toEqual(message)
   })
 })
 

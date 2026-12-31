@@ -172,8 +172,8 @@ export function VnasStatusPopover({ onClose, toggleRef }: VnasStatusPopoverProps
   return (
     <div className="vnas-popover" ref={popoverRef}>
       <div className="vnas-popover-header">
-        <span>vNAS Real-Time Updates</span>
-        <button type="button" className="vnas-popover-close" onClick={onClose}>
+        <span>vNAS real-time updates</span>
+        <button type="button" className="vnas-popover-close" onClick={onClose} aria-label="Close">
           ×
         </button>
       </div>
@@ -216,10 +216,12 @@ export function VnasStatusPopover({ onClose, toggleRef }: VnasStatusPopoverProps
         {/* Manual callback input - only during authentication */}
         {isAuthenticating && (
           <div className="vnas-popover-callback">
-            <p>Complete authorization in browser. If it doesn&apos;t auto-connect:</p>
+            <p>
+              Finish the sign-in in your browser. If the app does not connect by itself, paste the tc3d:// link here:
+            </p>
             <input
               type="text"
-              placeholder="Paste tc3d://oauth/callback?... URL"
+              placeholder="tc3d://oauth/callback?code=..."
               value={callbackUrl}
               onChange={(e) => setCallbackUrl(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleManualCallback()}
@@ -243,7 +245,7 @@ export function VnasStatusPopover({ onClose, toggleRef }: VnasStatusPopoverProps
                 onClick={handleManualCallback}
                 disabled={!callbackUrl.trim()}
               >
-                Submit
+                Sign in
               </button>
               <button type="button" className="vnas-popover-btn" onClick={handleCancelAuth}>
                 Cancel

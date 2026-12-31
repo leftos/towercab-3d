@@ -13,11 +13,11 @@ export function getVnasStateLabel(status: Pick<VnasStatus, 'state' | 'environmen
     case 'disconnected':
       return 'Disconnected'
     case 'authenticating':
-      return 'Authenticating...'
+      return 'Signing in...'
     case 'connecting':
       return 'Connecting...'
     case 'joiningSession':
-      return 'Joining Session...'
+      return 'Joining session...'
     case 'waitingForSession':
       return waitingLabel(status.environment)
     case 'subscribing':
@@ -25,7 +25,7 @@ export function getVnasStateLabel(status: Pick<VnasStatus, 'state' | 'environmen
     case 'connected':
       return 'Connected'
     case 'unavailable':
-      return 'Not Available'
+      return 'Not in this version'
     default:
       return status.state
   }
@@ -36,7 +36,7 @@ function waitingLabel(environment: VnasEnvironment): string {
 }
 
 function subscribingLabel(sessionKind: VnasStatus['sessionKind']): string {
-  return sessionKind === 'room' ? 'Joining room...' : 'Ready for vNAS Airport...'
+  return sessionKind === 'room' ? 'Joining room...' : 'In session: select one of its airports'
 }
 
 /**
@@ -73,7 +73,7 @@ export function getVnasErrorLine(status: Pick<VnasStatus, 'state' | 'error' | 'l
  */
 export function getRoomAirportNotice(facilityId: string): string {
   const airport = facilityId === '' ? "the room's airport" : facilityId
-  return `No tower view for ${airport}; showing your current airport`
+  return `No tower view for ${airport}. Your current airport stays in view.`
 }
 
 /**

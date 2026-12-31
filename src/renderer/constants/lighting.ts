@@ -50,7 +50,7 @@ export const SCENERY_NIGHT_SKY_ABOVE = 0.2755
 /** Neutral light from the ground on scenery models by day: full on undersides, half on walls, none on roofs */
 export const SCENERY_DAY_BOUNCE = 0.06
 
-/** The same light in a scenery package's tower cab, before the cab's day gain: a room gets more of it from its floor and walls */
+/** The same light in a scenery mod's tower cab, before the cab's day gain: a room gets more of it from its floor and walls */
 export const CAB_DAY_BOUNCE = 0.17
 
 /** How far the day sky on scenery models is drained of its blue, 0 (CesiumJS's own) to 1 (grey) */

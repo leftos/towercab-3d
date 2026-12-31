@@ -5,7 +5,7 @@ import { type CabPlacement, type SavedCamera, withCabPlacement } from '@/utils/c
 import { appDataPath, modApi } from '@/utils/tauriApi'
 import { heightAboveGround } from '@/utils/towerHeight'
 
-/** A cab and a default camera to write into a scenery package's manifest */
+/** A cab and a default camera to write into a scenery mod's manifest */
 export interface CabSaveRequest {
   icao: string
   modId: string
@@ -73,7 +73,7 @@ async function applySaved(request: CabSaveRequest): Promise<void> {
 }
 
 /**
- * Writes a moved cab and the default camera into a scenery package's manifest, and puts them to use
+ * Writes a moved cab and the default camera into a scenery mod's manifest, and puts them to use
  *
  * @param request - What to write, and where
  * @returns Where it was saved; a copy saved elsewhere changes nothing in the running app

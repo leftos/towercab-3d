@@ -421,7 +421,7 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
           color: '#666',
         }}
       >
-        Initializing viewport...
+        Loading inset...
       </div>
     )
   }
@@ -443,7 +443,7 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
           textAlign: 'center',
         }}
       >
-        Inset Error: {error}
+        Could not load this inset: {error}
       </div>
     )
   }
@@ -463,7 +463,7 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
           // Security: allow scripts and same-origin access for postMessage
           // Disallow other potentially dangerous capabilities
           sandbox="allow-scripts allow-same-origin"
-          title={`Inset viewport ${viewportId}`}
+          title={`Inset ${viewportId}`}
         />
       )}
       {/* Loading overlay until the iframe is created and reports ready */}
@@ -482,7 +482,7 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
             color: '#888',
           }}
         >
-          Loading inset viewer...
+          Loading inset...
         </div>
       )}
     </div>

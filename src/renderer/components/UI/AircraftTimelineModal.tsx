@@ -56,12 +56,21 @@ function replayLagOf(): ((callsign: string) => number | undefined) | null {
 }
 
 // Source colors
-const SOURCE_COLORS: Record<AircraftDataSource, string> = {
+export const SOURCE_COLORS: Record<AircraftDataSource, string> = {
   vatsim: '#4fc3f7', // Light blue
   vnas: '#81c784', // Green
   realtraffic: '#ffb74d', // Orange
   replay: '#ce93d8', // Purple
   broadcast: '#f06292', // Pink (for inset broadcasts)
+}
+
+/** What the legend and the tooltip call each source */
+export const SOURCE_NAMES: Record<AircraftDataSource, string> = {
+  vatsim: 'VATSIM',
+  vnas: 'vNAS',
+  realtraffic: 'RealTraffic',
+  replay: 'Replay',
+  broadcast: 'Broadcast',
 }
 
 const LABEL_WIDTH = 150 // Increased to show delay info
@@ -531,8 +540,8 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: stops click propagation to overlay */}
       <div className="settings-modal timeline-debug-modal" role="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="settings-header">
-          <h2>Aircraft Timeline Debug</h2>
-          <button type="button" className="close-button" onClick={onClose}>
+          <h2>Aircraft timeline</h2>
+          <button type="button" className="close-button" onClick={onClose} aria-label="Close">
             &times;
           </button>
         </div>
@@ -544,8 +553,8 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
             value={config.filterMode}
             onChange={(e) => setConfig((c) => ({ ...c, filterMode: e.target.value as FilterMode }))}
           >
-            <option value="withinRange">Within Range</option>
-            <option value="all">All Aircraft</option>
+            <option value="withinRange">In range</option>
+            <option value="all">All aircraft</option>
           </select>
 
           <span className="timeline-stats">{filteredTimelines.length} aircraft</span>
@@ -586,24 +595,24 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
                 setSavedDiagnosticPath(path)
               } catch (err) {
                 const message = isRemoteMode()
-                  ? 'Could not save the diagnostic'
-                  : `Export failed: ${err instanceof Error ? err.message : 'Unknown error'}`
+                  ? 'Could not save the diagnostic file on the host PC'
+                  : `Could not save the diagnostic file: ${err instanceof Error ? err.message : String(err)}`
                 if (isRemoteMode()) console.error('[Diagnostic] Export failed:', err)
                 useUIFeedbackStore.getState().showFeedback(message, 'error')
               } finally {
                 setIsSavingDiagnostic(false)
               }
             }}
-            title="Export diagnostic package (.tc3d-diag) with raw timeline data"
+            title="Saves the raw timeline data to a .tc3d-diag file"
           >
-            {isSavingDiagnostic ? 'Saving...' : 'Export Diagnostic'}
+            {isSavingDiagnostic ? 'Saving...' : 'Export diagnostic file'}
           </button>
 
           <div className="timeline-legend">
             {(Object.entries(SOURCE_COLORS) as [AircraftDataSource, string][]).map(([source, color]) => (
               <span key={source} className="legend-item">
                 <span className="legend-color" style={{ backgroundColor: color }} />
-                {source}
+                {SOURCE_NAMES[source]}
               </span>
             ))}
           </div>
@@ -639,7 +648,7 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
               <div className="tooltip-row">
                 <span className="tooltip-label">Source:</span>
                 <span className="tooltip-value" style={{ color: SOURCE_COLORS[hoveredObs.observation.source] }}>
-                  {hoveredObs.observation.source}
+                  {SOURCE_NAMES[hoveredObs.observation.source]}
                 </span>
               </div>
             </div>
@@ -664,7 +673,7 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
               </div>
               {hoveredObs.observation.groundTrack !== null && (
                 <div className="tooltip-row">
-                  <span className="tooltip-label">Ground Track:</span>
+                  <span className="tooltip-label">Ground track:</span>
                   <span className="tooltip-value">{Math.round(hoveredObs.observation.groundTrack)}°</span>
                 </div>
               )}
@@ -690,13 +699,13 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
               <div className="tooltip-section realtraffic">
                 {hoveredObs.observation.onGround !== null && (
                   <div className="tooltip-row">
-                    <span className="tooltip-label">On Ground:</span>
+                    <span className="tooltip-label">On ground:</span>
                     <span className="tooltip-value">{hoveredObs.observation.onGround ? 'Yes' : 'No'}</span>
                   </div>
                 )}
                 {hoveredObs.observation.verticalRate !== null && (
                   <div className="tooltip-row">
-                    <span className="tooltip-label">Vertical Rate:</span>
+                    <span className="tooltip-label">Vertical rate:</span>
                     <span className="tooltip-value">{Math.round(hoveredObs.observation.verticalRate)} fpm</span>
                   </div>
                 )}
@@ -711,7 +720,7 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
             {hoveredObs.replayLagMs !== undefined && (
               <div className="tooltip-section delay-debug">
                 <div className="tooltip-row">
-                  <span className="tooltip-label">Replay Lag:</span>
+                  <span className="tooltip-label">Replay lag:</span>
                   <span className="tooltip-value">{(hoveredObs.replayLagMs / 1000).toFixed(2)}s</span>
                 </div>
               </div>
@@ -720,15 +729,15 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
             {hoveredObs.dynamicDelay && (
               <div className="tooltip-section delay-debug">
                 <div className="tooltip-row">
-                  <span className="tooltip-label">Current Delay:</span>
+                  <span className="tooltip-label">Delay now:</span>
                   <span className="tooltip-value">{(hoveredObs.dynamicDelay.currentDelayMs / 1000).toFixed(2)}s</span>
                 </div>
                 <div className="tooltip-row">
-                  <span className="tooltip-label">Target Delay:</span>
+                  <span className="tooltip-label">Target delay:</span>
                   <span className="tooltip-value">{(hoveredObs.dynamicDelay.targetDelayMs / 1000).toFixed(2)}s</span>
                 </div>
                 <div className="tooltip-row">
-                  <span className="tooltip-label">Extrap Bump:</span>
+                  <span className="tooltip-label">Added for extrapolation:</span>
                   <span className="tooltip-value">{hoveredObs.dynamicDelay.extrapolationBumpMs}ms</span>
                 </div>
                 <div className="tooltip-row">
@@ -759,13 +768,18 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="settings-header">
-              <h2>Diagnostic Exported</h2>
-              <button type="button" className="close-button" onClick={() => setSavedDiagnosticPath(null)}>
+              <h2>Diagnostic file saved</h2>
+              <button
+                type="button"
+                className="close-button"
+                onClick={() => setSavedDiagnosticPath(null)}
+                aria-label="Close"
+              >
                 &times;
               </button>
             </div>
             <div style={{ padding: '16px' }}>
-              <p style={{ marginBottom: '12px' }}>{isRemoteMode() ? 'Saved on the host as:' : 'Saved to:'}</p>
+              <p style={{ marginBottom: '12px' }}>{isRemoteMode() ? 'Saved on the host PC as:' : 'Saved to:'}</p>
               <code
                 style={{
                   display: 'block',
@@ -785,7 +799,7 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
                 style={{ marginTop: '16px' }}
                 onClick={() => setSavedDiagnosticPath(null)}
               >
-                OK
+                Close
               </button>
             </div>
           </div>

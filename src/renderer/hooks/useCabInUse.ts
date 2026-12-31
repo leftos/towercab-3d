@@ -9,7 +9,7 @@ import { MAIN_VIEWPORT_ID } from '@/stores/viewport/viewportHelpers'
 import { useViewportStore } from '@/stores/viewportStore'
 
 /** The item in the Defaults menu */
-export const CAB_ITEM_LABEL = 'Back to Cab'
+export const CAB_ITEM_LABEL = 'Back to cab'
 /** The word under the replay bar's button */
 export const CAB_BUTTON_LABEL = 'Cab'
 /** The tooltip of both */

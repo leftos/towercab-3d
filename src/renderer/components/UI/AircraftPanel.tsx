@@ -14,6 +14,7 @@ import { markAircraftPanelDockUserOverride } from '../../hooks/useTabletDockBeha
 import { geoidService } from '../../services/GeoidService'
 import { useAircraftFilterStore } from '../../stores/aircraftFilterStore'
 import { useAirportStore } from '../../stores/airportStore'
+import { useGlobalSettingsStore } from '../../stores/globalSettingsStore'
 import { useReplayStore } from '../../stores/replayStore'
 import { useRunwayStore } from '../../stores/runwayStore'
 import { useSettingsStore } from '../../stores/settingsStore'
@@ -57,6 +58,18 @@ interface AircraftListItem {
 const MIN_PANEL_HEIGHT = 200
 const MAX_PANEL_HEIGHT = 1200
 
+/** What each filter does, or why it is disabled */
+export const FILTER_TITLES = {
+  visible: {
+    enabled: 'Only aircraft the weather lets you see, in this list',
+    disabled: 'Needs Weather effects, in Settings',
+  },
+  airport: {
+    enabled: "Only this airport's departures and arrivals; the others lose their datablocks too",
+    disabled: 'Select an airport first',
+  },
+}
+
 function AircraftPanel() {
   const currentAirport = useAirportStore((state) => state.currentAirport)
   const showAircraftPanel = useSettingsStore((state) => state.ui.showAircraftPanel)
@@ -88,6 +101,7 @@ function AircraftPanel() {
 
   // vNAS state for header badge
   const vnasConnected = useVnasStore((state) => state.status.state === 'connected')
+  const isVatsimSource = useGlobalSettingsStore((state) => state.realtraffic.dataSource === 'vatsim')
 
   // Local state for sorting (UI-only, doesn't affect filtering). The
   // expand/collapse state moved to settingsStore.aircraftPanelEdgeDocked
@@ -496,24 +510,24 @@ function AircraftPanel() {
         onPointerCancel={dragHandlers.onPointerCancel}
       >
         <div className="header-left">
-          <h3>Nearby Aircraft</h3>
-          {vnasConnected && (
-            <span className="data-source-badge live" title="Receiving 1Hz live updates via vNAS">
+          <h3>Nearby aircraft</h3>
+          {vnasConnected && isVatsimSource && (
+            <span className="data-source-badge live" title="vNAS real-time updates, one a second">
               <svg aria-hidden="true" width="6" height="6" viewBox="0 0 6 6">
                 <circle cx="3" cy="3" r="3" fill="currentColor" />
               </svg>
               1s
             </span>
           )}
-          {!vnasConnected && (
-            <span className="data-source-badge fallback" title="Using 15-second VATSIM polling">
+          {!vnasConnected && isVatsimSource && (
+            <span className="data-source-badge fallback" title="VATSIM updates, about every 15 seconds">
               15s
             </span>
           )}
         </div>
         <div className="header-right">
           <span className="aircraft-count">{nearbyAircraft.length}</span>
-          <button type="button" className="collapse-btn" onClick={dockToEdge} title="Dock to edge">
+          <button type="button" className="collapse-btn" onClick={dockToEdge} title="Collapse to the screen edge">
             <svg
               aria-hidden="true"
               width="12"
@@ -533,7 +547,8 @@ function AircraftPanel() {
         <input
           type="text"
           className="search-input"
-          placeholder="Search callsign, type, route (affects map)..."
+          placeholder="Callsign, type or route"
+          title="Aircraft that do not match lose their datablocks too"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
@@ -542,7 +557,7 @@ function AircraftPanel() {
             type="button"
             className={`filter-btn ${filterWeatherVisibility ? 'active' : ''}`}
             onClick={() => setFilterWeatherVisibility(!filterWeatherVisibility)}
-            title="Only show aircraft visible through weather (affects both list and map)"
+            title={showWeatherEffects ? FILTER_TITLES.visible.enabled : FILTER_TITLES.visible.disabled}
             disabled={!showWeatherEffects}
           >
             Visible
@@ -551,7 +566,7 @@ function AircraftPanel() {
             type="button"
             className={`filter-btn ${filterAirportTraffic ? 'active' : ''}`}
             onClick={() => setFilterAirportTraffic(!filterAirportTraffic)}
-            title="Only show aircraft departing from or arriving at this airport (affects both list and map)"
+            title={currentAirport ? FILTER_TITLES.airport.enabled : FILTER_TITLES.airport.disabled}
             disabled={!currentAirport}
           >
             {currentAirport?.icao || 'Airport'}
@@ -565,8 +580,8 @@ function AircraftPanel() {
             onChange={(e) => setSortOption(e.target.value as SortOption)}
           >
             <option value="smart">Smart</option>
-            <option value="distance">Distance (Airport)</option>
-            <option value="cameraDistance">Distance (Camera)</option>
+            <option value="distance">Distance from airport</option>
+            <option value="cameraDistance">Distance from camera</option>
             <option value="callsign">Callsign</option>
             <option value="altitude">Altitude</option>
             <option value="speed">Speed</option>
@@ -584,7 +599,7 @@ function AircraftPanel() {
             type="button"
             className={`follow-mode-btn ${followMode}`}
             onClick={toggleFollowMode}
-            title="Toggle follow mode (O)"
+            title="Switch between tower and orbit (O)"
           >
             {followMode === 'tower' ? 'Tower' : 'Orbit'}
           </button>
@@ -597,7 +612,7 @@ function AircraftPanel() {
       <div className="aircraft-list">
         {nearbyAircraft.length === 0 ? (
           <div className="no-aircraft">
-            {currentAirport ? 'No aircraft nearby' : 'Select an airport or search globally (Ctrl+K)'}
+            {currentAirport ? 'No aircraft nearby' : 'Select an airport, or search all VATSIM aircraft (Ctrl+K)'}
           </div>
         ) : (
           nearbyAircraft.map((aircraft) => {
@@ -623,14 +638,14 @@ function AircraftPanel() {
                 onTouchMove={handleRowTouchMove}
                 onTouchEnd={handleRowTouchEnd}
                 onTouchCancel={handleRowTouchEnd}
-                title="Tap to look at aircraft · long-press to toggle follow"
+                title="Click to look at it. On a touch screen, hold to follow it or to stop following"
               >
                 <div className="aircraft-header">
                   <div className="callsign-group">
                     {showsDisplayDelay && (
                       <span
                         className="live-indicator"
-                        title={`Display delay: ${(aircraft.displayDelay / 1000).toFixed(1)}s`}
+                        title={`Shown ${(aircraft.displayDelay / 1000).toFixed(1)} s behind real time`}
                       >
                         <svg aria-hidden="true" width="6" height="6" viewBox="0 0 6 6">
                           <circle cx="3" cy="3" r="3" fill={aircraft.displayDelay < 3000 ? '#0c7' : '#fc0'} />

@@ -65,7 +65,7 @@ export function PerformanceHUD({ visible }: PerformanceHUDProps) {
 
   return (
     <div className="performance-hud">
-      <div className="performance-header">Performance Monitor (F1)</div>
+      <div className="performance-header">Performance monitor (F1)</div>
 
       <div className="performance-row">
         <span className="performance-label">FPS:</span>
@@ -75,7 +75,7 @@ export function PerformanceHUD({ visible }: PerformanceHUDProps) {
       </div>
 
       <div className="performance-row">
-        <span className="performance-label">Frame Interval:</span>
+        <span className="performance-label">Frame interval:</span>
         <span className="performance-value" style={{ color: fpsColor }}>
           {formatMs(frameInterval)}ms
         </span>
@@ -85,7 +85,7 @@ export function PerformanceHUD({ visible }: PerformanceHUDProps) {
 
       {/* Frame breakdown - these should add up to frame interval */}
       <div className="performance-row">
-        <span className="performance-label">Work Time:</span>
+        <span className="performance-label">Work time:</span>
         <span className="performance-value" style={{ color: frameColor }}>
           {formatMs(metrics.totalFrame)}ms
           <span className="performance-pct">({operationsPct}%)</span>
@@ -108,7 +108,7 @@ export function PerformanceHUD({ visible }: PerformanceHUDProps) {
       </div>
 
       <div className="performance-row">
-        <span className="performance-label"> GPU/Present:</span>
+        <span className="performance-label"> GPU/present:</span>
         <span className="performance-value" style={{ color: '#888' }}>
           {formatMs(presentWait)}ms
         </span>
@@ -118,7 +118,7 @@ export function PerformanceHUD({ visible }: PerformanceHUDProps) {
 
       {/* Real GPU execution time (timer queries) - reveals GPU-bound frames the JS timers miss */}
       <div className="performance-row">
-        <span className="performance-label">GPU Total:</span>
+        <span className="performance-label">GPU total:</span>
         <span className="performance-value" style={{ color: metrics.gpuSupported ? gpuColor : '#888' }}>
           {metrics.gpuSupported ? `${formatMs(gpuTotal)}ms` : 'n/a (no timer ext)'}
         </span>
@@ -180,7 +180,7 @@ export function PerformanceHUD({ visible }: PerformanceHUDProps) {
       </div>
 
       <div className="performance-row">
-        <span className="performance-label"> Babylon Sync:</span>
+        <span className="performance-label"> Babylon sync:</span>
         <span className="performance-value">
           {formatMs(metrics.babylonSync)}ms
           <span className="performance-pct">({babylonSyncPct}%)</span>
@@ -188,7 +188,7 @@ export function PerformanceHUD({ visible }: PerformanceHUDProps) {
       </div>
 
       <div className="performance-row">
-        <span className="performance-label"> Babylon Render:</span>
+        <span className="performance-label"> Babylon render:</span>
         <span className="performance-value">
           {formatMs(metrics.babylonRender)}ms
           <span className="performance-pct">({babylonRenderPct}%)</span>
