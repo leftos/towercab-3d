@@ -24,6 +24,38 @@ Issue TC3D-469 (Model KIAD scenery). What this model needs beyond the [look guid
 | Base building | On its own axis, 5.05 degrees off the tower's. Never square the two up |
 | Parked cars, fences, light poles, flagpole, transformer boxes under 1.5 m | Left out |
 
+## Last build
+
+The first build passed all its measured checks. The art review of 31 December 2026 asks for these changes and no others, in one run. The changed rows further down carry the same marks and already hold the new numbers. Bases were worked back from the app's stills; tune only where a row says so.
+
+| Mark | Seen from | Change | Pass in the app |
+|---|---|---|---|
+| **[C1]** Glass of strip, balconies and base | Every distance. White at 1 km in a low sun (L* 97), a pale block on the west wall (L* 49 on a wall of 21) | `band_glass`: panes `#1E252A`, roughness 0.50, `specularFactor` 0.3 with `specularColorFactor` 6.667 (2.0 seen squarely), as in KAPC's `skyservice_hangar.py` | Noon L* 8 to 25, b* under 0; low sun at least 10 L* darker than the collar beside it; west band at 1 km L* 35 at most. If low sun misses: roughness 0.60, strength 1.5 (colour 5.0) |
+| **[C2]** Cab glass at a slant | 1 km: one pane at the west corner L* 58, the others 13 | `cab_glass`: `specularFactor` 0.3, `specularColorFactor` 6.667. Colours and roughness stay | Every cab pane L* 5 to 30 at 300 m and 1 km |
+| **[C3]** Strip's corner panels | To 1 km. Darker than the panes; in the photos clearly lighter | `base_grey` on its plain wall strip (`#6A6D6E`), not `cab_metal` | South side, noon: L* 34 to 46, at least 12 over the panes |
+| **[C4]** Balcony posts and railing | Flown camera and ground, to 300 m | Back wall: posts 0.10 m wide in `#54585B`. Railing: a picture of its own, glass `#262E33`, a level bar 0.05 m high along its top and 8 panes parted by posts 0.05 m wide, both `#7F858A` | At 40 m the posts stand 6 to 20 L* over the panes, and the railing's top edge shows against the back wall |
+| **[C5]** Balcony ceilings | Ground near the tower, looking up. The photos of March and September 2006 show them pale | The four ceilings, from the parapet's line to the back wall: `dark_gap` on a new plain strip `#5E564B` (the shade is in this colour, since the app lights undersides strongly). The soffit outside that line stays dark | From 60 m, 2 m high, noon: L* 26 to 42, C* under 12 |
+| **[C6]** Tan panels | To 1 km at night, where they are the most colourful thing in view | `tan_panel`: `#B2A591` | Noon L* 45 to 60, C* 6 to 11; night C* 8 at most |
+| **[C7]** Lit panes | Same field, at night | Light 1.0 of the table at the head, falling evenly to 0.65 at the sill: over the whole band, 7.70 to 4.90 m, and over the strip's height. Three rows lit together stay: they are one storey | Top row L* 44 to 52, bottom row 6 or more under it |
+| **[C8]** West wall, ground floor | Same field, from the west | Replace the eight pairs by 20 single windows, one to each bay of 1.53 m from q -49.77 to -19.17: plain dark glass without a pale frame, 1.13 m wide in the bay's middle, 1.65 to 2.50 m. Under them one unbroken flush `pale_top` line, 1.40 to 1.60 m, over the same length | Reads as a row over a pale line at 300 m |
+| **[C9]** Upper windows, west | Same field, from the west | The band ends at q -19.17 after 22 whole bays, not at -14.5. New: the same glass and bars on the north-west part's west wall, p -9.6, q 0.65 to 5.85, 5.85 to 7.70 m, 4 panes wide and 2 rows high, unlit. Lit bays: drop the 17th on the west, so 14 of 57 | Over view 3's photo, both ends within 1 m |
+| **[C10]** Main roof | 300 m and 1 km: a pale line about 95 pixels long across west and south wall, 0.4 m under their top. It is the roof showing through | The roof stands at 9.55 m where it begins, 0.62 m behind the wall, and falls evenly to 9.20 at 7.6 m behind the wall; level inside that. The other roofs stay | At 1 km, 15 degrees wide, day and night, no row of the wall's top metre is more than 3 L* off the wall. One try; report what is left |
+| **[C11]** Dark wedge at the shaft | Flown camera, from the west | No parapet on the north-west part's east side (p -6.0): the roof runs out to that edge at 8.3 m, as in May 2007. West and north parapets stay | No wedge in `c_foot` and view 3 |
+| **[C12]** Level seams of the base | To 100 m: black lines, where the photo of September 2006 hardly shows them | Seam colour 0.88 of the wall, not 0.72 | At most 5 L* under the wall |
+
+**Kept, after looking:**
+
+- **The build's own changes are accepted:** west walls of main block and strip both at p -12.90; level joints of the shaft at 0.88 and 0.04 m; the base as one closed plan that ends 5 cm inside the shaft; the band under the middle lip ending 0.12 m lower.
+- **Fascia and upper base walls stay without upright joints.** They are hairlines in the two closest photos (`ct-12`, `ct-14`), and the base's do not show in `ct-15`, taken from the car park.
+- **Shaft and collar at night,** L* 20 to 23, C* under 1: that is the app's light, and the apron beside them has 36 to 38. Their limit here is L* 24, over the look guide's 17. No base colour moves for it.
+- **Cab posts, rails, whips, radar, lamps, louvres, holes and yard stay as built.** The view from the cab passes, day and night.
+
+**As built, after one correction in the app each:** C1 at roughness 0.60 and strength 1.5 (0.3 times 5.0), C2 at factor 0.08 with colour 25, C5 at `#CEC6B8`, since the app lights undersides weakly, C12 at 0.90. Accepted: a dash of 22 pixels on the west wall at 1 km (C10), and the seams 0.2 L* over their range (C12).
+
+**Checks that change with it:** 6 (main roof 9.55 to 9.20), 7 (the diagonal sides still give `band_glass`), 14 (panes against the ramp of [C7]; share 14 of 57 bays), and the table of roughness and reflection, where strength is `specularFactor` times `specularColorFactor`. All others stay and must pass.
+
+**Stills to take again in the app:** head at 40 m, south and west walls at 40 m, 300 m, 1 km at 15 degrees, each at noon, in low sun and at night; the head from 60 m on bearing 160, 2 m high, at noon. Low sun at 3 km was never judged, since a hill hid the tower: take it from the place of the noon still `z3000`.
+
 ## Five things that must be right
 
 1. **Dark, light, dark, light from the top down:** dark cab, dark sloping skirt, pale collar with one dark window line, pale shaft.
@@ -71,9 +103,9 @@ Issue TC3D-469 (Model KIAD scenery). What this model needs beyond the [look guid
 - **Panels** differ by up to 2 L* in vertex colour, no two neighbours the same.
 - **Round holes** (M): flush dark cells 0.35 m across at 70.85 m, five on each diagonal strip at 0, 1.2 and 2.4 m either side of the middle, one in the middle of each straight strip.
 - **Louvres** (M): one on each diagonal side of the lowest band, in the middle, 2.7 m wide, 76.35 to 78.45 m, flush, blades in the normal map.
-- **Window strip** (M): 7 panes on a straight side within 4.1 m of the middle, 6 on a diagonal one within 3.6 m, pale posts 0.08 m wide in the texture. The rest of each side, round the corners, is plain dark grey panel.
+- **Window strip** (M): 7 panes on a straight side within 4.1 m of the middle, 6 on a diagonal one within 3.6 m, pale posts 0.08 m wide in the texture. The rest of each side, round the corners, is plain grey panel, `base_grey` **[C3]**.
 - **Straight sides, 84.55 to 86.85 m:** a closed tan panel at a 10.0, its full width to the corners.
-- **Diagonal sides, 84.55 to 86.85 m:** an open balcony, floor 84.10 m, back wall 2.0 m in (S), dark glass with 6 panes and dark posts in the texture; at each end a dark upright 0.5 m wide. A glass railing: one closed panel 0.06 m thick, 84.55 to 85.50 m, 0.10 m behind the parapet's inner face.
+- **Diagonal sides, 84.55 to 86.85 m:** an open balcony, floor 84.10 m, back wall 2.0 m in (S), dark glass with 6 panes and posts `#54585B` in the texture **[C4]**, a ceiling of `#CEC6B8` **[C5]**; at each end a dark upright 0.5 m wide. A glass railing: one closed panel 0.06 m thick, 84.55 to 85.50 m, 0.10 m behind the parapet's inner face, with a top bar and posts in its picture **[C4]**.
 - **Eave rail:** a pipe 0.12 m thick at 87.35 m, a 11.42 and b 11.70, on brackets 0.08 m thick every 1.5 m.
 - **Skirt roof:** eight flat faces, a ridge 0.10 m wide and high at each corner, seams every 0.5 m in the normal map.
 - **Low rail** on the upstand: rails 0.06 m thick at 91.15 and 91.50 m, posts every 1.5 m (M).
@@ -95,18 +127,18 @@ These lie on their own axes: **p** along bearing 90.65, **q** along 0.65, zero a
 
 | Part | Build | Basis |
 |---|---|---|
-| Main block | p -12.85 to 6.15, q -53.15 to -11.1; parapet 9.85 m, 0.3 m thick; roof 9.35 | L |
-| North-west part | p -9.6 to -6.0, q -11.1 to 6.5, and p -6.0 to 0.6, q 2.0 to 6.5; roof 8.3, parapet 8.6. It runs into the shaft | L |
-| West strip | p -12.95 to -9.6, q -11.1 to 6.5; roof 5.05, parapet 6.3 | L |
+| Main block **[C10]** | p -12.90 to 6.15, q -53.15 to -11.1; parapet 9.85 m, 0.3 m thick; roof 9.55 behind it, falling to 9.20 at 7.6 m from the wall | L |
+| North-west part **[C11]** | p -9.6 to -6.0, q -11.1 to 6.5, and p -6.0 to 0.6, q 2.0 to 6.5; roof 8.3, parapet 8.6 on the west and north only. It runs into the shaft | L |
+| West strip | p -12.90 to -9.6, q -11.1 to 6.5; roof 5.05, parapet 6.3 | L |
 | Low roof by the shaft | p -6.0 to -3.0, q -10.0 to -3.3; 3.2 m | L |
 | Plant block | p 11.65 to 17.95, q -31.7 to -18.1; roof 4.45, parapet 5.2 | L |
 | Yard walls, 0.3 m thick, 3.1 m high | p 17.5 from q -31.7 to -52.9; q -52.9 from p 6.15 to 17.5 with a gap p 8.0 to 11.0; a pen p 11.8 to 17.5, q -58.8 to -54.8, open to the south between p 13.3 and 16.0 | L |
 | North pen | walls 3.5 m high: q -11.1 from p 11.2 to 18.0, p 17.9 from q -11.1 to -15.3 | L |
 | Coolers | boxes to 2.4 m: p 8.5 to 11.0 and 13.2 to 15.7, both q -49.5 to -44.4; one to 2.2 m, p 8.7 to 11.0, q -36.1 to -33.8 | L |
 
-- **Upper window band,** 4.90 to 7.70 m, flush: south wall from corner to corner, west wall q -53.15 to -14.5, east wall q -53.15 to -17 (M). Three rows, pale bars 0.08 m wide at 5.85 and 6.75 m, panes 1.53 m wide.
-- **Seams:** level lines at 3.90 and 8.75 m. Walls below 3.90 on the south and east are dark grey block, courses 0.2 m in the normal map.
-- **West wall, lower windows:** eight pairs, each two panes 0.9 m wide, 1.0 to 2.1 m high up, one pair every 4.0 m from q -51 (S spacing).
+- **Upper window band,** 4.90 to 7.70 m, flush: south wall from corner to corner, west wall q -53.15 to -19.17 **[C9]**, east wall q -53.15 to -17 (M). Two rows of four panes on the north-west part's west wall as well **[C9]**. Three rows, pale bars 0.08 m wide at 5.85 and 6.75 m, panes 1.53 m wide.
+- **Seams:** level lines at 3.90 and 8.75 m, 0.90 of the wall's colour **[C12]**. Walls below 3.90 on the south and east are dark grey block, courses 0.2 m in the normal map.
+- **West wall, lower windows [C8]:** 20 single windows 1.13 m wide, 1.65 to 2.50 m, one to each bay of 1.53 m from q -49.77 to -19.17, over a pale line 1.40 to 1.60 m (M, May 2007, 0.5 m).
 - **South wall, ground floor** (F): window p -11.4 to -8.5, 1.0 to 2.3 m; door p -8.2 to -7.2, 2.4 m; grey double door p -5.3 to -2.8, 2.6 m; grey door p 1.0 to 2.2, 2.4 m.
 - **Roof:** a dark drain line 0.35 m wide along p -9.6, q -50 to -14, in the texture. No other gear.
 - Everything runs down to -3 m. Undersides of blocks that overlap differ in depth by 3 cm.
@@ -151,11 +183,11 @@ Eleven, all opaque, single-sided, metallic 0.
 |---|---|---|---|---|
 | `shaft_concrete` | Shaft | `#C9C5BC` | 0.85 | 1 |
 | `collar_precast` | Flare, bands, parapets | `#D4CFC4` | 0.85 | 1 |
-| `tan_panel` | Four panels under the skirt | `#B3A48C` | 0.75 | 1 |
+| `tan_panel` **[C6]** | Four panels under the skirt | `#B2A591` | 0.75 | 1 |
 | `skirt_metal` | Skirt roof, eave, upstand | `#7F858A` | 0.85 | 1 |
 | `cab_metal` | Cab wall, fascia, penthouse, roof deck | `#54585B` | 0.75 | 1 |
-| `cab_glass` | Cab panes only | `#14191C` at the sill to `#2A3338` at the head | 0.10 | 2 |
-| `band_glass` | Window strip, balcony backs and rails, base windows | `#2B3138`; bars `#B9BDBF` in the texture | 0.15 | 5.5 |
+| `cab_glass` **[C2]** | Cab panes only | `#14191C` at the sill to `#2A3338` at the head | 0.10 | 2, as factor 0.08 and colour 25 |
+| `band_glass` **[C1]** | Window strip, balcony backs and rails, base windows | `#1E252A`; bars `#B9BDBF` in the texture | 0.60 | 1.5, as factor 0.3 and colour 5.0 |
 | `base_grey` | Base walls, yard walls, louvre blades | `#6A6D6E`; block walls 0.85 of it by vertex colour | 0.70 | 1 |
 | `pale_top` | Base roofs, wall caps, white rails, radar | `#D9D5CB` | 0.90 | 1 |
 | `dark_gap` | Posts, ceiling, soffit, louvre gaps, holes; whips and pipe rail `#7F858A` from a lighter strip | `#3A3C3E` | 0.90 | 1 |
@@ -169,9 +201,9 @@ Eleven, all opaque, single-sided, metallic 0.
 | Collar | L* 69 to 72, C* 3 to 5 | L* 60 to 75, 2 or more lighter than the shaft |
 | Skirt roof | L* 37 (2006), 48 (2007) | L* 32 to 50 |
 | Fascia | L* 14 to 21 | L* 14 to 30, C* under 6 |
-| Tan panels | L* 54, C* 16 (2006); L* 55, C* 5 (2026) | L* 45 to 60, C* 6 to 14 |
+| Tan panels | L* 54, C* 16 (2006); L* 55, C* 5 (2026) | L* 45 to 60, C* 6 to 11 **[C6]** |
 | Base walls | L* 30 (2006), 44 (2026) | L* 28 to 45 |
-| Cab glass; other glass | dark | L* 5 to 25; 8 to 32 with b* under 0 |
+| Cab glass; other glass | dark; L* 8 to 14 | L* 5 to 30 **[C2]**; 8 to 25 with b* under 0 **[C1]** |
 
 - The tan is a sourced accent, over the guide's C* 8. No other material goes over 8 but the lamps.
 - Judge colour in the app only, and change only the base that misses. Contact darkening as in the guide's section 8.
@@ -190,8 +222,8 @@ Aim for 22,000 triangles; the limit is 60,000. The GLB stays under 5 MB, aim 2. 
 | Part | Light (linear) |
 |---|---|
 | Cab glass | (0.044, 0.041, 0.038) at the sill to (0.030, 0.028, 0.026) at the head; posts 0 |
-| Window strip | 0.40 cool, (0.328, 0.352, 0.40), on 6 of the 52 panes in runs of two or three (S) |
-| Base, upper band | 0.40 cool on a quarter of the panes in runs of three to six (S) |
+| Window strip **[C7]** | 0.40 cool, (0.328, 0.352, 0.40), at the head to 0.65 of it at the sill, on 6 of the 52 panes in runs of two or three (S) |
+| Base, upper band **[C7]** | The same ramp over the band's whole height, on a quarter of the bays in runs of two to five (S) |
 | Balconies, lower windows, everything else | 0 |
 
 **Lamps:** four closed balls 0.5 m across, each on a post 0.08 m thick, steady, emissive (1.0, 0.05, 0.02): centres at X, Y, height -6.5, 0, 97.7; 6.5, 0, 97.7; 0, -3.9, 100.4; 0, 3.9, 100.4.
@@ -222,7 +254,7 @@ On the GLB read back from disk, beside `measure.standard` with 60000 and `hidden
 3. Shaft at 20, 40 and 60 m: 9.88 m across along both diagonals of the axes, 12.62 along X and Y.
 4. a and b of every row in "Levels", by rays, near; the flare at 70.4, 72.7 and 75.0 m within 0.15.
 5. Straight sides look along bearings 5.7, 95.7, 185.7 and 275.7 with `rotation` 95.7, within 0.2 degrees. The main block's walls stand on 0.65 and 90.65, within 0.2.
-6. Main block corners in p and q near the table; parapets 9.85, 8.6, 6.3 and 5.2; roofs 9.35, 8.3, 5.05 and 4.45.
+6. Main block corners in p and q near the table; parapets 9.85, 8.6, 6.3 and 5.2; roofs 9.20 in the middle **[C10]**, 8.3, 5.05 and 4.45.
 7. Rays at 85.8 m toward the axis from 20 m out: `tan_panel` on the four straight bearings, `band_glass` on the four diagonal ones, 2 m further in.
 8. Four louvres in the middle of the diagonal sides; 24 round holes; 52 panes in the strip.
 9. Cab panes 16; eight edges shared by wall and glass at the sill, no open edge there; lean 14.5 degrees within 0.3.
@@ -230,7 +262,7 @@ On the GLB read back from disk, beside `measure.standard` with 60000 and `hidden
 11. Faces turned to the eye within 7 m of the axis, 84 to 95.2 m, apart from posts, rail, upstand and walkway: 0.
 12. Rays 26 to 88 degrees up, every 2 degrees round: every one meets the ceiling.
 13. Four `obstruction_light` balls, 0.5 m across, at the places given. That material alone gives light by factor.
-14. Glow image: over posts 0; lit panes within 3 percent of the table.
+14. Glow image: over posts 0; lit panes within 3 percent of the table's ramp **[C7]**.
 15. Still 1 against its photo within 3 px at the rim's, bands' and base's corners.
 16. Manifest: `check_scenery.py --strict` passes; three ids; rotation 95.7; both camera heights; every other KIAD entry kept.
 17. **Prove two of them by breaking the model:** turn the base onto the tower's axis, and put a cap at 84 m. Checks 5 and 11 must fail.

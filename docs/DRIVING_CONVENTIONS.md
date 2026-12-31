@@ -93,7 +93,7 @@ The browser is the newest Playwright headless shell (under `PLAYWRIGHT_BROWSERS_
 
 Each view stands alone: settings and weather go back to the start-up state before it, and a `weather` block replaces the real weather whole (`thunderstorm: true` in it reports a thunderstorm). The ground is held as wet as the view's rain keeps it, or at the view's `wetness` (0 to 1). The picture waits for tiles, buildings, the test aircraft and the fog, and the camera and the canvas size are checked. A view that fails or never settles, or an uncaught error in the page, makes the run exit 1.
 
-The field of view does carry over: a camera given by its place (`lat`, `lon`, `heightM`) takes no `fov` and keeps that of the view before it, so put a view with the wanted `fov` ahead of it, in the same run.
+No field of view carries over: a camera given by its place (`lat`, `lon`, `heightM`) takes no `fov`, and its view starts at 60 degrees whatever the view before it had. To zoom it, give that view `"prepare": "window.__tc3d.camera.set({ fov: 15 });"` and `"waitMs": 3000`.
 
 The first view of a run can be taken with CesiumJS's default sky light still on the models. When the light on models is what is judged, put a view ahead of the ones that count.
 

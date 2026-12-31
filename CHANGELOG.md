@@ -4,6 +4,9 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- KIAD joins the official scenery with its real control tower; you look out from the height of its cab.
+
 ### Changed
 - Going back to the main menu now closes the insets; they come back when you choose the airport again.
 - RealTraffic's real-world aircraft stop while you are in a vNAS session, and come back when you leave it.

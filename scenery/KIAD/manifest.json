@@ -1,0 +1,33 @@
+{
+  "type": "scenery",
+  "name": "KIAD",
+  "author": "TowerCab 3D",
+  "version": "1.0.0",
+  "airport": "KIAD",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "scale": 1,
+      "position": {
+        "lat": 38.939085,
+        "lon": -77.448709,
+        "height": 0,
+        "rotation": 95.7
+      },
+      "replaces": [
+        "way/1112600056",
+        "way/1112600057",
+        "way/983406424"
+      ]
+    }
+  ],
+  "cameraPosition": {
+    "lat": 38.939085,
+    "lon": -77.448709,
+    "height": 86.0,
+    "heightAboveGround": 93.0,
+    "heading": 345.3
+  }
+}
