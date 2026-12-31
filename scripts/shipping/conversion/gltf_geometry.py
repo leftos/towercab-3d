@@ -8,6 +8,9 @@ from collections.abc import Callable
 
 import numpy as np
 
+import gltf_hidden
+import gltf_materials
+
 BYTE = 5120
 UNSIGNED_SHORT = 5123
 UNSIGNED_INT = 5125
@@ -23,7 +26,8 @@ QUANTIZATION_EXTENSION = 'KHR_mesh_quantization'
 def rebuild_geometry(gltf: dict, bin_data: bytearray, warn: Callable[[str], None]) -> None:
     """Give each primitive its own triangles in glTF's winding, and its normals in a form glTF knows.
 
-    The new index lists are appended to `bin_data`; the source's lists stay in it.
+    Triangles that a `MASK` material's texture hides altogether are left out. The new index lists
+    are appended to `bin_data`; the source's lists stay in it.
 
     Args:
         gltf: The glTF document, changed in place.
@@ -33,23 +37,37 @@ def rebuild_geometry(gltf: dict, bin_data: bytearray, warn: Callable[[str], None
     Raises:
         ValueError: When a primitive's part runs past its index list, or the list past the buffer.
     """
-    index_lists: dict[tuple[int, int, int, int], int] = {}
+    index_lists: dict[tuple, int | None] = {}
+    hidden = gltf_hidden.HiddenTriangles(gltf, bin_data)
+    emptied: set[int] = set()
     keeps_byte_normals = False
     for mesh_index, mesh in enumerate(gltf.get('meshes', [])):
         for primitive_index, primitive in enumerate(mesh.get('primitives', [])):
             name = f"mesh {mesh_index} primitive {primitive_index}"
             if 'indices' in primitive and primitive.get('mode', TRIANGLES) == TRIANGLES:
-                primitive['indices'] = _own_index_list(gltf, bin_data, primitive, name, index_lists)
+                own = _own_index_list(gltf, bin_data, primitive, name, index_lists, hidden=hidden)
+                if own is None:
+                    # Left out below; a mesh of such primitives alone keeps them, undrawn, with the source's own list
+                    emptied.add(id(primitive))
+                else:
+                    primitive['indices'] = own
             else:
                 warn(f"{name} is no indexed triangle list; its winding stays as it is")
             _remove_part_description(primitive)
             keeps_byte_normals |= _keep_normals(gltf, primitive, name, warn)
+    gltf_materials.leave_out(gltf, lambda primitive: id(primitive) in emptied)
     if keeps_byte_normals:
         _require_extension(gltf, QUANTIZATION_EXTENSION)
 
 
-def _own_index_list(gltf: dict, bin_data: bytearray, primitive: dict, name: str, index_lists: dict[tuple[int, int, int, int], int]) -> int:
-    """The accessor of the primitive's own part of its index list; equal parts share one through `index_lists`."""
+def _own_index_list(
+    gltf: dict, bin_data: bytearray, primitive: dict, name: str, index_lists: dict[tuple, int | None],
+    *, hidden: gltf_hidden.HiddenTriangles,
+) -> int | None:
+    """The accessor of the primitive's own part of its index list; equal parts share one through `index_lists`.
+
+    The triangles its material's mask hides are left out; None when no triangle is left.
+    """
     source = primitive['indices']
     available = gltf['accessors'][source]['count']
     part = primitive.get('extras', {}).get('ASOBO_primitive')
@@ -60,10 +78,13 @@ def _own_index_list(gltf: dict, bin_data: bytearray, primitive: dict, name: str,
     if start < 0 or count < 0 or start + count > available or count % 3:
         raise ValueError(f"{name} draws indices {start} to {start + count}, but its index accessor {source} holds {available}")
 
-    key = (source, start, count, base)
+    mask = hidden.mask_of(primitive)
+    key = (source, start, count, base, mask)
     if key not in index_lists:
         triangles = (_read_indices(gltf, bin_data, source, name)[start:start + count] + base).reshape(-1, 3)
-        index_lists[key] = _append_index_list(gltf, bin_data, triangles[:, [0, 2, 1]].reshape(-1))
+        if mask is not None:
+            triangles = triangles[hidden.visible(mask, triangles)]
+        index_lists[key] = _append_index_list(gltf, bin_data, triangles[:, [0, 2, 1]].reshape(-1)) if len(triangles) else None
     return index_lists[key]
 
 

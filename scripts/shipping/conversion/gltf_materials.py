@@ -1,5 +1,7 @@
 """The materials of a converted model: what of MSFS's materials is kept, and which textures need their alpha."""
 
+from collections.abc import Callable
+
 MSFS_EXTENSION_PREFIX = 'ASOBO_'
 DDS_EXTENSION = 'MSFT_texture_dds'
 
@@ -21,11 +23,11 @@ def images_keeping_alpha(gltf: dict) -> set[int]:
             continue
         texture = material.get('pbrMetallicRoughness', {}).get('baseColorTexture', {}).get('index')
         if texture is not None:
-            images.add(_image_of_texture(gltf, texture))
+            images.add(image_of_texture(gltf, texture))
     return images - {None}
 
 
-def _image_of_texture(gltf: dict, texture_index: int) -> int | None:
+def image_of_texture(gltf: dict, texture_index: int) -> int | None:
     """The image a texture draws, named directly or by the DDS extension."""
     texture = gltf['textures'][texture_index]
     if 'source' in texture:
@@ -44,20 +46,26 @@ def convert_materials(gltf: dict) -> None:
 
 
 def _leave_out_frost(gltf: dict) -> None:
-    """Remove the primitives of frost materials from their meshes.
-
-    glTF allows no mesh without primitives, so a mesh of frost alone stays, drawn by no node.
-    """
+    """Remove the primitives of frost materials from their meshes."""
     frost = {index for index, material in enumerate(gltf.get('materials', [])) if is_frost(material)}
-    only_frost = set()
+    leave_out(gltf, lambda primitive: primitive.get('material') in frost)
+
+
+def leave_out(gltf: dict, is_left_out: Callable[[dict], bool]) -> None:
+    """Remove the primitives `is_left_out` names from their meshes.
+
+    glTF allows no mesh without primitives, so a mesh that would lose all of its own keeps them,
+    drawn by no node.
+    """
+    emptied = set()
     for mesh_index, mesh in enumerate(gltf.get('meshes', [])):
-        kept = [primitive for primitive in mesh['primitives'] if primitive.get('material') not in frost]
+        kept = [primitive for primitive in mesh['primitives'] if not is_left_out(primitive)]
         if kept:
             mesh['primitives'] = kept
         else:
-            only_frost.add(mesh_index)
+            emptied.add(mesh_index)
     for node in gltf.get('nodes', []):
-        if node.get('mesh') in only_frost:
+        if node.get('mesh') in emptied:
             del node['mesh']
 
 

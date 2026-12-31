@@ -245,6 +245,7 @@ Extensions are removed from:
 `convert_materials` in `gltf_materials.py` reduces every material to matt PBR:
 
 - **Frost**: a material whose name starts with `FROST` (in any case) is a layer of ice (`FROST`, `FROST_LOW`, `FROST_BLAST`), which MSFS shows only in icing, and its primitives are left out. The name tells it apart, since decals and liveries use the same `ASOBO_material_blend_gbuffer` blending. A mesh of frost alone stays in the file, drawn by no node.
+- **Hidden parts**: a livery switches a part off (a satellite dome, an antenna) with alpha 0 under a `MASK` material. Such a part would still cast its shadow, so `rebuild_geometry` leaves out each triangle that no showing texel reaches (`HiddenTriangles` in `gltf_hidden.py`, on the picture as it ships). A triangle in doubt stays: no texture, a second or transformed set of texture coordinates, or one that spans the texture many times over.
 - **Kept from the source**: `alphaMode`, `alphaCutoff` and `doubleSided`.
 - **Set**: `metallicFactor` 0, `roughnessFactor` 1, `emissiveFactor` black.
 - **Removed**: the metallic-roughness, emissive (MSFS lights its `_L` textures at night only), normal (MSFS's green channel is the other way round from glTF's) and occlusion textures, and the `ASOBO_*` and `MSFT_texture_dds` extensions.
@@ -678,7 +679,7 @@ The `converterVersion` field tracks which version of the conversion logic was us
 - **Version 7**: FROST materials (MSFS 2024 GeoDecalFrosted) replaced with solid color sampled from livery texture
 - **Version 8**: Exclude cargo/attachment GTLFs from model selection; fix single-digit LOD matching (fixes invisible hulls on freighter models)
 - **Version 9**: The app hands over a JSON job; output names are a sanitized title plus a hash of it (every GLB converted earlier is converted again once)
-- **Version 10**: Each material draws its own part of a mesh, normals are kept with the winding they belong to, see-through materials stay see-through, frost layers are left out
+- **Version 10**: Each material draws its own part of a mesh, normals are kept with the winding they belong to, see-through materials stay see-through, frost layers and parts the livery hides are left out
 
 **Implementation:**
 - Python converter: `CONVERTER_VERSION` constant in `convert_fsltl_batch.py`
@@ -775,8 +776,10 @@ With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapp
 | `scripts/shipping/conversion/convert_fsltl_batch.py` | Python converter source |
 | `scripts/shipping/conversion/gltf_geometry.py` | Each primitive's index list, the winding and the normals |
 | `scripts/shipping/conversion/gltf_materials.py` | Materials, frost, which images keep alpha |
+| `scripts/shipping/conversion/gltf_hidden.py` | Which triangles a `MASK` material's texture hides |
 | `scripts/shipping/conversion/test_gltf_geometry.py` | Tests of `gltf_geometry.py` |
 | `scripts/shipping/conversion/test_gltf_materials.py` | Tests of `gltf_materials.py` and of the texture alpha |
+| `scripts/shipping/conversion/test_gltf_hidden.py` | Tests of `gltf_hidden.py` |
 | `scripts/shipping/conversion/test_convert_fsltl_batch.py` | Tests of the converter: package path refusal, atomic writes, the job |
 | `scripts/shipping/conversion/test_lookup_glb_source.py` | Tests of the GLB source lookup utility |
 | `scripts/debugging/lookup_glb_source.py` | GLB source file lookup utility |
