@@ -2,6 +2,15 @@
 
 All notable changes to TowerCab 3D will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- Going back to the main menu now closes the insets; they come back when you choose the airport again.
+
+### Fixed
+- An inset opened once traffic has loaded now draws each aircraft as its own type, not nearly all as Boeing 737s.
+- Insets no longer keep old aircraft when you change the traffic source or open or close a replay file.
+
 ## [0.4.0-alpha] - 2026-12-30
 
 ### Highlights

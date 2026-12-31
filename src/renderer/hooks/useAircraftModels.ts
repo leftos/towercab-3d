@@ -27,12 +27,11 @@ import {
   getModelColorBlendAmount,
   getModelColorRgb,
 } from '../constants/rendering'
-import { aircraftModelService } from '../services/AircraftModelService'
+import { aircraftModelService, type ModelInfo } from '../services/AircraftModelService'
 import { MSFSModelConversionService } from '../services/MSFSModelConversionService'
 import { settingsSharedWorkerService } from '../services/SettingsSharedWorkerService'
 import { useSettingsStore } from '../stores/settingsStore'
 import type { ViewMode } from '../types'
-import type { SerializedModelInfo } from '../types/shared-worker'
 import type { InterpolatedAircraftState } from '../types/vatsim'
 import { keepSkyAboveEllipsoid, neutralEnvironmentMapOptions } from '../utils/environmentMap'
 import {
@@ -205,10 +204,6 @@ export function useAircraftModels(
   // Track URLs that have failed to load (avoid repeated error logging)
   const failedModelUrlsRef = useRef<Set<string>>(new Set())
 
-  // Track current model info per callsign for broadcast change detection (main app only)
-  // Key: callsign, Value: serialized model info string for comparison
-  const broadcastedModelInfoRef = useRef<Map<string, string>>(new Map())
-
   // Whether this is an inset context (cached once to avoid repeated checks)
   const isInset = isInsetContext()
 
@@ -243,49 +238,19 @@ export function useAircraftModels(
     // Resolve model info for ALL aircraft regardless of render culling.
     // This ensures insets can display proper models even for aircraft that
     // are culled from the main viewport but visible in an inset.
-    const modelInfoChanges: SerializedModelInfo[] = []
-
     if (!isInset) {
+      const resolvedModels = new Map<string, ModelInfo>()
       for (const aircraft of interpolatedAircraft.values()) {
         // Resolve model via service (pass position for conversion queue prioritization)
         const resolvedModelInfo = aircraftModelService.getModelInfo(aircraft.aircraftType, aircraft.callsign, {
           lat: aircraft.interpolatedLatitude,
           lon: aircraft.interpolatedLongitude,
         })
-
-        // Track model info for broadcast to insets
-        // Only broadcast when model info changes (new aircraft, conversion complete, etc.)
-        const modelUrl = resolvedModelInfo.modelUrl || null
-        const serialized: SerializedModelInfo = {
-          callsign: aircraft.callsign,
-          modelUrl,
-          scale: [resolvedModelInfo.scale.x, resolvedModelInfo.scale.y, resolvedModelInfo.scale.z],
-          rotationOffset: resolvedModelInfo.rotationOffset ?? 0,
-          isFsltl: resolvedModelInfo.isFsltl === true,
-        }
-        const serializedKey = `${modelUrl}|${serialized.scale.join(',')}|${serialized.rotationOffset}|${serialized.isFsltl}`
-        const previousKey = broadcastedModelInfoRef.current.get(aircraft.callsign)
-
-        if (serializedKey !== previousKey) {
-          broadcastedModelInfoRef.current.set(aircraft.callsign, serializedKey)
-          // Only broadcast if we have a valid model URL (skip pending conversions)
-          if (modelUrl) {
-            modelInfoChanges.push(serialized)
-          }
-        }
+        resolvedModels.set(aircraft.callsign, resolvedModelInfo)
       }
 
-      // Broadcast model info changes to insets immediately
-      if (modelInfoChanges.length > 0) {
-        settingsSharedWorkerService.broadcastModelInfo(modelInfoChanges)
-      }
-
-      // Clean up broadcast tracking for aircraft no longer in the data
-      for (const callsign of broadcastedModelInfoRef.current.keys()) {
-        if (!interpolatedAircraft.has(callsign)) {
-          broadcastedModelInfoRef.current.delete(callsign)
-        }
-      }
+      // The service sends insets only what changed
+      settingsSharedWorkerService.broadcastModelInfo(resolvedModels)
     }
 
     // ========================================================================

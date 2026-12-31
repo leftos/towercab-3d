@@ -672,7 +672,7 @@ Each view maintains its own:
 
 ### View Layout Persistence
 
-Inset positions and sizes are saved per-airport. When you return to an airport, your view layout is restored.
+Inset positions and sizes are saved per-airport. **Leave airport** closes the insets; when you return to an airport, your view layout is restored.
 
 ---
 

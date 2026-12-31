@@ -134,6 +134,15 @@ function handleRemovalsForModelCache(callsigns: string[]): void {
   }
 }
 
+/**
+ * Empties the timeline store and the model cache together when the main window cleared its aircraft
+ */
+function handleAircraftCleared(): void {
+  if (!autoFeedToTimeline) return
+  useAircraftTimelineStore.getState().clear()
+  modelInfoCache.clear()
+}
+
 // Register the default handlers (always active, will check autoFeedToTimeline flag)
 observationsCallbacks.add(handleObservationsForTimeline)
 dropsCallbacks.add(handleDropsForTimeline)
@@ -217,6 +226,10 @@ function getSharedWorkerConnection(): { worker: SharedWorker; port: MessagePort 
             for (const callback of removalsCallbacks) {
               callback(payload as string[])
             }
+            break
+
+          case 'aircraft-cleared':
+            handleAircraftCleared()
             break
 
           case 'model-info-update':

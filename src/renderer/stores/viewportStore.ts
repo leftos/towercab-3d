@@ -55,6 +55,7 @@ import {
   setIsLoadingFromGlobal,
   toGlobalViewportSettings,
 } from './viewport/globalSettingsSync'
+import { mainViewOnly } from './viewport/mainViewOnly'
 // Import extracted modules
 import {
   type AirportViewportConfig,
@@ -1304,6 +1305,8 @@ export const useViewportStore = create<ViewportStore>()(
                 }
                 set({ airportViewportConfigs, currentAirportIcao: null })
               }
+              // The insets were saved with the airport above, and open again with it
+              set((current) => mainViewOnly(current.viewports))
               return
             }
 

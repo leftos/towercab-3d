@@ -240,6 +240,25 @@ describe('the main page', () => {
     ])
   })
 
+  it('closes the insets when the airport is left, and opens them again with it', async () => {
+    saveMainWindowViews()
+    const store = await loadViewportStore()
+    store.getState().setCurrentAirport('KOAK')
+    store.setState({ activeViewportId: 'inset-1' })
+    const ids = (viewports: { id: string }[]) => viewports.map(({ id }) => id)
+    expect(ids(store.getState().viewports)).toEqual(['main', 'inset-1'])
+
+    store.getState().setCurrentAirport(null)
+
+    expect(ids(store.getState().viewports)).toEqual(['main'])
+    expect(store.getState().activeViewportId).toBe('main')
+    expect(ids(store.getState().airportViewportConfigs.KOAK.viewports)).toEqual(['main', 'inset-1'])
+
+    store.getState().setCurrentAirport('KOAK')
+
+    expect(ids(store.getState().viewports)).toEqual(['main', 'inset-1'])
+  })
+
   it.each([
     ['before', true],
     ['after', false],

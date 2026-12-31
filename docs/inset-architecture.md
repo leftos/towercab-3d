@@ -28,7 +28,7 @@ Inset viewports are additional Cesium viewers that run in **isolated iframes**. 
 | File | Purpose |
 |------|---------|
 | `components/Viewport/InsetCesiumViewer.tsx` | Wrapper that creates iframe, handles postMessage communication |
-| `services/SettingsSharedWorkerService.ts` | Sends settings, weather, token, airport, aircraft observations, removals and model info to insets via SharedWorker |
+| `services/SettingsSharedWorkerService.ts` | Sends settings, weather, token, airport, aircraft observations, removals, clears and model info to insets via SharedWorker |
 | `workers/shared-data.worker.ts` | SharedWorker that carries everything between the main window and its insets |
 | `hooks/useInsetTurns.ts`, `utils/insetTurns.ts` | The main window's arbiter that lets insets take turns drawing (see "Taking Turns") |
 
@@ -52,7 +52,7 @@ Inset viewports are additional Cesium viewers that run in **isolated iframes**. 
 
 ## Communication Channels
 
-The main window and its insets share one SharedWorker (`shared-data.worker.ts`). It caches the token, settings, weather, imagery, airport and model info, and sends them to an inset when it registers. Observations are not cached: a new inset's timeline fills as they arrive.
+The main window and its insets share one SharedWorker (`shared-data.worker.ts`). It caches the token, settings, weather, imagery, airport and model info, and sends them to an inset when it registers. Observations are not cached: a new inset's timeline fills as they arrive. The first inset to open resets the cached model info (`aircraft-cleared`), since the worker hears of no removal while there is no inset.
 
 ```
 Main App                    SharedWorker                 Inset
@@ -68,6 +68,7 @@ Main App                    SharedWorker                 Inset
    │ observations-update ──────>│── observations-update ──>│
    │ aircraft-removals ────────>│─── aircraft-removals ───>│
    │ source-drops ─────────────>│────── source-drops ─────>│
+   │ aircraft-cleared ─────────>│──── aircraft-cleared ───>│
    │ model-info-update ────────>│─── model-info-update ───>│
 ```
 
@@ -81,7 +82,8 @@ Main App                    SharedWorker                 Inset
 - `observations-update`: Raw aircraft observations with their metadata
 - `aircraft-removals`: Aircraft that have left
 - `source-drops`: A source's data ended for some aircraft (`SourceDrop[]`: callsign, source, VATSIM seed, time); not cached
-- `model-info-update`: The model the main window picked for each aircraft
+- `aircraft-cleared`: The main window cleared all its aircraft (no payload; a change of traffic source, entering or leaving an imported replay); the worker drops its cached model info and each inset empties its timelines and models; never sent to remote browsers
+- `model-info-update`: The models the main window picked, by callsign, sent when they change
 - `inset-log`: Log lines from an inset to the main window
 
 ## Aircraft Data Flow
@@ -89,11 +91,12 @@ Main App                    SharedWorker                 Inset
 ### Main App (Producer)
 
 ```
-aircraftTimelineStore (new observations, removals and source drops)
+aircraftTimelineStore (new observations, removals, source drops and clears)
        │
        ▼
-settingsSharedWorkerService.broadcastObservations / broadcastRemovals / broadcastSourceDrops
-  (registered with registerBroadcastCallbacks and registerDropBroadcastCallback; sent while there are insets)
+settingsSharedWorkerService.broadcastObservations / broadcastRemovals / broadcastSourceDrops / broadcastCleared
+  (registered with registerBroadcastCallbacks, registerDropBroadcastCallback and
+   registerClearBroadcastCallback; sent while there are insets)
        │
        ▼
 shared-data.worker.ts (SharedWorker)
@@ -101,6 +104,10 @@ shared-data.worker.ts (SharedWorker)
        ▼
 Each inset iframe
 ```
+
+### Model Info
+
+`useAircraftModels` in the main window hands every aircraft's model to `broadcastModelInfo` (a map of callsign to `ModelInfo`) each frame. `SettingsSharedWorkerService` posts only those that differ from its record of sent models, which it keeps equal to the worker's cache while an inset is open: a removal drops the callsign from both, a clear empties both. A model still converting and an aircraft without a timeline are left out.
 
 ### Inset (Consumer)
 
@@ -165,7 +172,6 @@ In addition to SharedWorkers, iframes use `postMessage` for direct communication
 - `inset-ready`: Cesium viewer initialized
 - `inset-focus`: User clicked in inset (for activation)
 - `camera-change`: Camera state changed, including the followed aircraft and follow mode
-- `aircraft-select`: User selected an aircraft
 - `error`: Error occurred in inset
 
 ### Main → Inset (via postMessage)
@@ -174,6 +180,7 @@ In addition to SharedWorkers, iframes use `postMessage` for direct communication
 - `follow-aircraft`: Start following an aircraft
 - `stop-following`: Stop following
 - `set-activated`: Whether this inset is the active viewport
+- `set-area-share`: The inset's drawn share of the main view's area
 - `set-label-clicks-taken`: Whether clicks on labels belong to the main window's measuring tool or pending label direction
 - `request-focus`: Request iframe to take keyboard focus
 

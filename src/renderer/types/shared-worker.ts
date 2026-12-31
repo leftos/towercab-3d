@@ -30,6 +30,7 @@ export type SharedWorkerMessageType =
   | 'aircraft-update'
   | 'observations-update' // Raw observations for timeline-based interpolation
   | 'aircraft-removals' // Aircraft that have been removed
+  | 'aircraft-cleared' // The main window cleared all its aircraft (no payload)
   | 'source-drops' // A source's data ended for some aircraft, each with its VATSIM seed (SourceDrop[])
   | 'model-info-update' // Model assignments for callsigns
   | 'settings-update'

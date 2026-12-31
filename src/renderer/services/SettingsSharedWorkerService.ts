@@ -18,7 +18,12 @@
 import { modService } from '@/services/ModService'
 import { serializedWeather } from '@/utils/serializedWeather'
 import { insetTowerHeight } from '@/utils/towerHeight'
-import { registerBroadcastCallbacks, registerDropBroadcastCallback } from '../stores/aircraftTimelineStore'
+import {
+  registerBroadcastCallbacks,
+  registerClearBroadcastCallback,
+  registerDropBroadcastCallback,
+  useAircraftTimelineStore,
+} from '../stores/aircraftTimelineStore'
 import { useAirportStore } from '../stores/airportStore'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
 import type { SourceDrop } from '../stores/heldUpdates'
@@ -37,6 +42,7 @@ import type {
 import { isRemoteMode } from '../utils/remoteMode'
 // Import worker URL using Vite's worker query - this ensures proper bundling
 import SharedDataWorkerUrl from '../workers/shared-data.worker.ts?sharedworker&url'
+import type { ModelInfo } from './AircraftModelService'
 
 const SETTINGS_DEBOUNCE_MS = 100
 
@@ -79,12 +85,32 @@ export function toRemoteObservation({
   }
 }
 
+/** What an inset draws an aircraft's model with, as one string: a model is sent again only when this changes. */
+function modelKey({ modelUrl, scale, rotationOffset, isFsltl }: ModelInfo): string {
+  return `${modelUrl}|${scale.x},${scale.y},${scale.z}|${rotationOffset ?? 0}|${isFsltl === true}`
+}
+
+function serializedModel(
+  callsign: string,
+  { modelUrl, scale, rotationOffset, isFsltl }: ModelInfo,
+): SerializedModelInfo {
+  return {
+    callsign,
+    modelUrl,
+    scale: [scale.x, scale.y, scale.z],
+    rotationOffset: rotationOffset ?? 0,
+    isFsltl: isFsltl === true,
+  }
+}
+
 class SettingsSharedWorkerService {
   private worker: SharedWorker | null = null
   private port: MessagePort | null = null
   private isInitialized = false
   private settingsDebounceTimer: ReturnType<typeof setTimeout> | null = null
   private unsubscribers: (() => void)[] = []
+  /** The key of the model sent for each callsign. While an inset is open it holds what the worker's cache holds. */
+  private sentModels = new Map<string, string>()
 
   /**
    * Initialize the service - creates SharedWorker and sets up subscriptions
@@ -157,19 +183,23 @@ class SettingsSharedWorkerService {
       // Subscribe to settings/weather/airport changes
       this.subscribeToStoreChanges()
 
-      // Register broadcast callbacks with timeline store
-      // This enables automatic broadcasting of observations/removals to insets
-      registerBroadcastCallbacks(
-        (observations) => this.broadcastObservations(observations),
-        (callsigns) => this.broadcastRemovals(callsigns),
-      )
-      registerDropBroadcastCallback((drops) => this.broadcastSourceDrops(drops))
+      this.registerTimelineCallbacks()
 
       this.isInitialized = true
       console.log('[SettingsSharedWorkerService] Initialization complete')
     } catch (error) {
       console.error('[SettingsSharedWorkerService] Failed to initialize:', error)
     }
+  }
+
+  /** Have the timeline store tell of its observations, removals, source drops and clears as they happen */
+  private registerTimelineCallbacks(): void {
+    registerBroadcastCallbacks(
+      (observations) => this.broadcastObservations(observations),
+      (callsigns) => this.broadcastRemovals(callsigns),
+    )
+    registerDropBroadcastCallback((drops) => this.broadcastSourceDrops(drops))
+    registerClearBroadcastCallback(() => this.broadcastCleared())
   }
 
   /**
@@ -294,9 +324,12 @@ class SettingsSharedWorkerService {
   }
 
   /**
-   * Push initial settings/weather/airport data
+   * Push initial settings/weather/airport data, after emptying the worker of aircraft from before: it was told of no
+   * removal while there was no inset
    */
   private pushInitialData(): void {
+    this.broadcastCleared()
+
     this.postMessage({
       type: 'settings-update',
       payload: this.serializeSettings(),
@@ -431,6 +464,7 @@ class SettingsSharedWorkerService {
 
     // Broadcast to insets via SharedWorker
     if (this.hasInsets()) {
+      for (const callsign of callsigns) this.sentModels.delete(callsign)
       this.postMessage({
         type: 'aircraft-removals',
         payload: callsigns,
@@ -442,6 +476,17 @@ class SettingsSharedWorkerService {
     if (!isRemoteMode()) {
       this.relayRemovalsToRemote(callsigns)
     }
+  }
+
+  /**
+   * Empty all insets of their aircraft and models, and forget which models were sent.
+   * Called by the timeline store when it is cleared. Remote browsers are not told.
+   */
+  private broadcastCleared(): void {
+    if (!this.hasInsets()) return
+
+    this.sentModels.clear()
+    this.postMessage({ type: 'aircraft-cleared', payload: null, source: 'main' })
   }
 
   /**
@@ -521,11 +566,24 @@ class SettingsSharedWorkerService {
   }
 
   /**
-   * Broadcast model info updates to all insets.
-   * Called when model assignments change for aircraft (new model resolved, conversion complete).
+   * Send insets the models that changed since they were last sent; called with every frame. A model still converting
+   * (no URL) and an aircraft without a timeline, whose removal would never be told, are left out.
+   *
+   * @param resolved - The model of each aircraft in the data, by callsign
    */
-  broadcastModelInfo(models: SerializedModelInfo[]): void {
-    if (!this.hasInsets() || models.length === 0) return
+  broadcastModelInfo(resolved: ReadonlyMap<string, ModelInfo>): void {
+    if (!this.port || !this.hasInsets()) return
+
+    const { timelines } = useAircraftTimelineStore.getState()
+    const models: SerializedModelInfo[] = []
+    for (const [callsign, model] of resolved) {
+      if (!model.modelUrl || !timelines.has(callsign)) continue
+      const key = modelKey(model)
+      if (this.sentModels.get(callsign) === key) continue
+      this.sentModels.set(callsign, key)
+      models.push(serializedModel(callsign, model))
+    }
+    if (models.length === 0) return
 
     this.postMessage({
       type: 'model-info-update',

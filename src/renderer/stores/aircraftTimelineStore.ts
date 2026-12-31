@@ -104,9 +104,12 @@ type RemovalBroadcastCallback = (callsigns: string[]) => void
 
 type DropBroadcastCallback = (drops: SourceDrop[]) => void
 
+type ClearBroadcastCallback = () => void
+
 let observationBroadcastCallback: ObservationBroadcastCallback | null = null
 let removalBroadcastCallback: RemovalBroadcastCallback | null = null
 let dropBroadcastCallback: DropBroadcastCallback | null = null
+let clearBroadcastCallback: ClearBroadcastCallback | null = null
 
 /**
  * Register callbacks for broadcasting observations/removals to insets.
@@ -126,6 +129,14 @@ export function registerBroadcastCallbacks(
  */
 export function registerDropBroadcastCallback(onDrops: DropBroadcastCallback | null): void {
   dropBroadcastCallback = onDrops
+}
+
+/**
+ * Register the callback that empties insets when this window's timelines are cleared; null to tell none. It is called
+ * at every `clear`, in any playback mode and also with no aircraft here, before the timelines empty. Insets register none.
+ */
+export function registerClearBroadcastCallback(onClear: ClearBroadcastCallback | null): void {
+  clearBroadcastCallback = onClear
 }
 
 /**
@@ -481,9 +492,10 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
   },
 
   /**
-   * Clear all timelines
+   * Clear all timelines, here and in the insets
    */
   clear: () => {
+    clearBroadcastCallback?.()
     clearHeldUpdates()
     clearDropped()
     forgetKeptRecording()

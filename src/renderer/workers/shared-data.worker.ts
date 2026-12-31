@@ -41,6 +41,7 @@ type SharedWorkerMessageType =
   | 'aircraft-update'
   | 'observations-update' // Raw observations for timeline-based interpolation
   | 'aircraft-removals' // Aircraft that have been removed
+  | 'aircraft-cleared' // The main window cleared all its aircraft (no payload)
   | 'source-drops' // A source's data ended for some aircraft, each with its VATSIM seed
   | 'model-info-update' // Model assignments for callsigns
   | 'settings-update'
@@ -136,6 +137,13 @@ const dataCache = {
 // ============================================================================
 // MESSAGE HANDLING
 // ============================================================================
+
+/** The main window cleared its aircraft (main → insets): forget every model, and have each inset empty too */
+function handleAircraftCleared(port: MessagePort, source: SharedWorkerInboundMessage['source']) {
+  if (source !== 'main' && port !== mainAppPort) return
+  dataCache.modelInfo.clear()
+  broadcastToInsets({ type: 'aircraft-cleared', payload: null, timestamp: Date.now() })
+}
 
 /**
  * Handle incoming messages from connected ports
@@ -256,6 +264,10 @@ function handleMessage(port: MessagePort, event: MessageEvent<SharedWorkerInboun
         }
         broadcastToInsets({ type, payload, timestamp: Date.now() })
       }
+      break
+
+    case 'aircraft-cleared':
+      handleAircraftCleared(port, source)
       break
 
     case 'model-info-update':
