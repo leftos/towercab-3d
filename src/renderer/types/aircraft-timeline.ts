@@ -9,7 +9,7 @@
 /**
  * Data source identifier
  */
-export type AircraftDataSource = 'vatsim' | 'vnas' | 'realtraffic' | 'replay' | 'broadcast'
+export type AircraftDataSource = 'vatsim' | 'vnas' | 'realtraffic' | 'adsb' | 'replay' | 'broadcast'
 
 /**
  * Single position observation for an aircraft.

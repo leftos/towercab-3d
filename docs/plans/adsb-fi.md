@@ -181,6 +181,10 @@ adsb.fi answers a request with an `Origin` header without any `Access-Control-Al
 
 The limit of one request per second counts per internet address, so everything on this PC shares it. That fits the present design: remote browsers never poll, but get the host's observations over `/api/observations/ws`, and insets get them from the main window. One limiter in Rust, beside the command, keeps it true whatever the pages do.
 
+The host command (`src-tauri/src/adsb.rs`) keeps the starts of two requests at least 1.5 s apart, since a first request also spends time connecting. It refuses an answer that is not a 2xx, breaks off or is over 8 MiB, and gives up after 10 s. A 403 or 429 pauses it for 60 s, doubling at each further refusal up to 10 minutes until a 2xx; the answer to a request that started before the latest pause changes nothing.
+
+The adapter (`services/adsbFeed.ts`) leaves out a broken record and a position over 60 s old, and does not send a position older than the one it last sent for that aircraft. An answer whose own time is no number, or lies more than 60 s from when this PC received it, is refused whole and changes nothing the adapter remembers, since the timeline draws by this PC's clock. A heading held for a standing aircraft is sent as true.
+
 No `/api/adsb/*` route should be added to `server/proxy.rs`: it would let any device on the network spend the limit.
 
 Best timing: one request every 2 s, sent about 0.2 s after the next snapshot is due (`now` plus 2 s). It halves the requests of the recording and gets each snapshot nearly as fresh as it can be.
@@ -249,7 +253,7 @@ So the adapter takes a list of records and a time in seconds, and each provider 
 By the owner:
 
 - **Build it** as one new traffic source, "ADS-B", beside VATSIM and RealTraffic, with a provider under it: adsb.fi first, the user's own receiver second (TC3D-874, Read live traffic from the user's own ADS-B receiver). It is described as traffic for large airports where receivers hear the ground, with no promise for small fields or full gates.
-- **An aircraft that stood still stays shown for 5 minutes** after it goes silent, as it stood; a moving one 30 s.
+- **An aircraft that stood still stays shown for 5 minutes** after it goes silent, as it stood; a moving one 30 s. No source has this 5 minute hold today; stage 2 adds it.
 - **adsb.fi is not asked first.** The app follows their terms, below.
 
 By the orchestrator, open to the owner:

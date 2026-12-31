@@ -60,6 +60,7 @@ export const SOURCE_COLORS: Record<AircraftDataSource, string> = {
   vatsim: '#4fc3f7', // Light blue
   vnas: '#81c784', // Green
   realtraffic: '#ffb74d', // Orange
+  adsb: '#dce775', // Lime
   replay: '#ce93d8', // Purple
   broadcast: '#f06292', // Pink (for inset broadcasts)
 }
@@ -69,6 +70,7 @@ export const SOURCE_NAMES: Record<AircraftDataSource, string> = {
   vatsim: 'VATSIM',
   vnas: 'vNAS',
   realtraffic: 'RealTraffic',
+  adsb: 'ADS-B',
   replay: 'Replay',
   broadcast: 'Broadcast',
 }

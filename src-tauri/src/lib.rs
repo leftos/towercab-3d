@@ -33,6 +33,7 @@ pub mod conversion;
 pub mod files;
 pub mod mods;
 pub mod msfs;
+pub mod adsb;
 pub mod realtraffic;
 pub mod scenery;
 mod server;
@@ -1160,6 +1161,8 @@ pub fn run() {
             realtraffic::realtraffic_traffic,
             realtraffic::realtraffic_parked_traffic,
             realtraffic::realtraffic_deauth,
+            // ADS-B commands
+            adsb::adsb_traffic,
             // File commands
             files::pick_folder,
             files::pick_files,

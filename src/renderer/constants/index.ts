@@ -443,3 +443,17 @@ export { isRotorcraftType, ROTORCRAFT_TYPES } from './rotorcraftTypes'
 // ============================================================================
 
 export { VNAS_ENVIRONMENT_OPTIONS, type VnasEnvironmentOption } from './vnas'
+
+// ============================================================================
+// ADS-B FEED CONSTANTS
+// ============================================================================
+
+export {
+  ADSB_FEET_PER_HPA,
+  ADSB_MAX_CLOCK_GAP_S,
+  ADSB_MAX_POSITION_AGE_S,
+  ADSB_MEMORY_S,
+  ADSB_MOVING_KTS,
+  ADSB_REPEAT_AFTER_MS,
+  ADSB_STANDARD_PRESSURE_HPA,
+} from './adsb'
