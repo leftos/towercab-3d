@@ -48,6 +48,8 @@ try:
     import os
     import gltf_geometry
     import gltf_materials
+    import gltf_pose
+    import gltf_skin
 except ImportError as e:
     _startup_error(
         f"Failed to import required module: {e.name}",
@@ -65,12 +67,13 @@ except Exception as e:
 #   3: Fixed steering animations by using identity quaternion frame instead of frame 0
 #   4: Fixed model.cfg parsing to read GLTF filename from XML (fixes wrong engine variant textures)
 #   5: Fixed base_container resolution for FSLTL freighter variants (e.g., B77LF, B744F)
-#   6: Added --no-discovery mode; Rust now handles model.cfg parsing (fixes wrong engine variant for liveries)
+#   6: Rust now handles model.cfg parsing (fixes wrong engine variant for liveries)
 #   8: Exclude cargo/attachment GLTFs from model selection
 #   9: The app hands over a JSON job; output names are a sanitized title plus a hash of it
 #   10: Each material draws its own part of a mesh, normals are kept with the winding they belong to, see-through
 #      materials stay see-through, frost layers are left out
-CONVERTER_VERSION = 10  # Bump when converter output changes
+#   11: Skinned wings, flaps and slats stand where the aircraft has them; rudders, elevators and ailerons are neutral
+CONVERTER_VERSION = 11  # Bump when converter output changes
 
 # The job format version this converter reads
 JOB_VERSION = 1
@@ -287,6 +290,18 @@ def sweep_stale_temp_files(folder: Path) -> None:
             continue  # its writer renamed it into place between the listing and the removal
         except OSError as e:
             print(f"WARNING: could not remove stale temp file {path}: {e}", file=sys.stderr)
+
+
+def serialize_gltf(gltf: dict, livery: str) -> str:
+    """The glTF document of one livery as JSON.
+
+    Raises:
+        ValueError: When the document holds NaN or an infinity, which JSON has no form for and no viewer loads.
+    """
+    try:
+        return json.dumps(gltf, separators=(',', ':'), allow_nan=False)
+    except ValueError as error:
+        raise ValueError(f"{livery}: the model holds a number that is not finite, so no GLB is written ({error})") from error
 
 
 def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[Path],
@@ -532,79 +547,9 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
             acc.pop('min', None)
             acc.pop('max', None)
 
-    # ========================================================================
-    # MSFS SKINNING FIX
-    # ========================================================================
-    # MSFS uses skinning differently than standard glTF:
-    # 1. MSFS ignores inverseBindMatrices (vertices already in model space)
-    # 2. Node transforms are applied differently
-    # 3. Standard loaders apply both, causing incorrect positioning
-    #
-    # Solution: Strip skinning entirely and fix node transforms
-    # - Wings: Vertices already in model space, zero translation/rotation
-    # - Slats: Skinned slats are in skeleton-local space, hide them
-    #          (non-skinned bone-parented slats render correctly)
-    # - Left meshes: May need mirroring if vertices are on wrong side
-    # ========================================================================
-    meshes_list = gltf.get('meshes', [])
-    skins = gltf.get('skins', [])
-
-    if skins:
-        for node in gltf.get('nodes', []):
-            if 'skin' not in node:
-                continue
-
-            node_name = node.get('name', 'unnamed')
-            is_slat = 'slat' in node_name.lower()
-
-            # Remove skin reference (standard loaders can't handle MSFS skinning)
-            del node['skin']
-
-            if is_slat:
-                # Skinned slat meshes are in skeleton-local space and can't be
-                # properly positioned without MSFS-specific skinning logic.
-                # Hide them by removing mesh reference - the non-skinned slat
-                # meshes (r_slats1/l_slats1 parented to bone) render correctly.
-                if 'mesh' in node:
-                    del node['mesh']
-                if 'rotation' in node:
-                    del node['rotation']
-                node['translation'] = [0.0, 0.0, 0.0]
-            else:
-                # Wings and other skinned meshes: vertices are already in model
-                # space, so zero node transforms (MSFS applies differently)
-                node['translation'] = [0.0, 0.0, 0.0]
-                if 'rotation' in node:
-                    del node['rotation']
-
-            # Auto-detect left meshes that need mirroring
-            # Some left meshes have vertices on the right side (positive X)
-            # and need scale=[-1,1,1] to render correctly
-            is_left = node_name.lower().startswith('l_')
-            if 'mesh' in node and is_left:
-                mesh = meshes_list[node['mesh']]
-                prims = mesh.get('primitives', [])
-                if prims:
-                    pos_acc_idx = prims[0].get('attributes', {}).get('POSITION')
-                    if pos_acc_idx is not None:
-                        acc = accessors[pos_acc_idx]
-                        x_min = acc.get('min', [0])[0] if acc.get('min') else 0
-                        x_max = acc.get('max', [0])[0] if acc.get('max') else 0
-                        x_center = (x_min + x_max) / 2
-                        if x_center > 1.0:
-                            # Left mesh but vertices on right side - mirror it
-                            node['scale'] = [-1.0, 1.0, 1.0]
-
-        # Remove skins array entirely (no longer used)
-        del gltf['skins']
-
-        # Remove JOINTS_0 and WEIGHTS_0 from mesh primitives (skinning stripped)
-        for mesh in meshes_list:
-            for prim in mesh.get('primitives', []):
-                attrs = prim.get('attributes', {})
-                for attr in list(attrs.keys()):
-                    if attr.startswith('JOINTS_') or attr.startswith('WEIGHTS_'):
-                        del attrs[attr]
+    # The joints are read before the skins go: wing flex is not baked into them
+    joints = gltf_skin.skin_joints(gltf)
+    gltf_skin.place_skinned_meshes(gltf, warn)
 
     gltf_materials.convert_materials(gltf)
     gltf_geometry.rebuild_geometry(gltf, bin_data, warn)
@@ -695,73 +640,7 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
                         if not prim['extensions']:
                             del prim['extensions']
 
-    # Bake first frame of ALL animations into node transforms (MSFS models fix)
-    # MSFS models are designed to look correct with animations at their default state.
-    # For static display (without animation playback), we bake the t=0 keyframe of all
-    # animations into the node transforms so parts render in their correct positions.
-    # This fixes issues with flaps, slats, spoilers, gear, and other animated parts.
-    #
-    # Special handling for steering animations (e.g., front wheel):
-    # - Rotation channels are scanned to find the keyframe closest to identity quaternion
-    # - If a near-identity keyframe exists (angle < 5°), use that instead of frame 0
-    # - This ensures steering wheels point straight forward rather than turned
-    if 'animations' in gltf and 'accessors' in gltf and 'bufferViews' in gltf:
-        import math
-        animation_count = len(gltf['animations'])
-        if animation_count > 0:
-            print(f"  Baking first frame of {animation_count} animations into static transforms")
-
-        for anim in gltf['animations']:
-            for channel in anim.get('channels', []):
-                target_node = channel['target']['node']
-                target_path = channel['target']['path']  # 'translation', 'rotation', or 'scale'
-                sampler = anim['samplers'][channel['sampler']]
-
-                # Read the output accessor (animation data)
-                output_acc_idx = sampler['output']
-                output_acc = gltf['accessors'][output_acc_idx]
-                output_bv = gltf['bufferViews'][output_acc['bufferView']]
-                offset = output_bv.get('byteOffset', 0) + output_acc.get('byteOffset', 0)
-                keyframe_count = output_acc['count']
-
-                # For rotations, find the keyframe closest to identity quaternion
-                # This handles steering animations where neutral position is in the middle
-                keyframe_to_use = 0
-                if target_path == 'rotation' and keyframe_count > 1:
-                    min_angle = float('inf')
-                    best_frame = 0
-
-                    for i in range(keyframe_count):
-                        frame_offset = offset + i * 16  # 4 floats = 16 bytes
-                        quat = struct.unpack_from('<4f', bin_data, frame_offset)
-                        # Angle from identity = 2 * acos(w), where w is the 4th component
-                        w_clamped = max(-1.0, min(1.0, quat[3]))
-                        angle = 2 * math.acos(w_clamped)
-
-                        if angle < min_angle:
-                            min_angle = angle
-                            best_frame = i
-
-                    # Use identity frame if it's close enough (< 5° = ~0.087 radians)
-                    if min_angle < 0.087:  # 5 degrees in radians
-                        keyframe_to_use = best_frame
-
-                # Read keyframe value
-                if target_path == 'translation':
-                    # VEC3 FLOAT
-                    value_offset = offset + keyframe_to_use * 12  # 3 floats = 12 bytes
-                    value = struct.unpack_from('<3f', bin_data, value_offset)
-                    gltf['nodes'][target_node]['translation'] = list(value)
-                elif target_path == 'rotation':
-                    # VEC4 FLOAT (quaternion)
-                    value_offset = offset + keyframe_to_use * 16  # 4 floats = 16 bytes
-                    value = struct.unpack_from('<4f', bin_data, value_offset)
-                    gltf['nodes'][target_node]['rotation'] = list(value)
-                elif target_path == 'scale':
-                    # VEC3 FLOAT
-                    value_offset = offset + keyframe_to_use * 12  # 3 floats = 12 bytes
-                    value = struct.unpack_from('<3f', bin_data, value_offset)
-                    gltf['nodes'][target_node]['scale'] = list(value)
+    gltf_pose.bake_poses(gltf, bin_data, gltf_path.name, joints, warn)
 
     # Clean up animation extensions (ASOBO_animation_retargeting, etc.)
     if 'animations' in gltf:
@@ -793,7 +672,7 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
         }
 
     # Serialize JSON
-    json_str = json.dumps(gltf, separators=(',', ':'))
+    json_str = serialize_gltf(gltf, (source_metadata or {}).get('livery_title') or output_path.name)
     json_bytes = json_str.encode('utf-8')
 
     json_padding = (4 - (len(json_bytes) % 4)) % 4

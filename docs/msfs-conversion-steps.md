@@ -51,7 +51,7 @@ Texture directories are discovered case-insensitively, matching any folder conta
 
 For each image in the GLTF:
 
-1. **Find texture file**: Search model directory and texture directories for `.DDS`, `.dds`, `.PNG`, `.png` variants
+1. **Find texture file**: Search model directory and texture directories for the name with `.DDS`, `.dds`, `.PNG`, `.png`, `.png.dds`, `.PNG.DDS` or no ending added (`TEXTURE_EXTENSIONS`)
 2. **Convert DDS**:
    - Decode with Pillow, which handles the DDS formats MSFS uses (BC1/BC3/BC5/BC7 and DX10)
    - Create a neutral placeholder if Pillow can't decode the format
@@ -111,8 +111,8 @@ The following mesh primitive attributes are removed:
 | `COLOR_0` | Vertex colors not needed for traffic display |
 | `TEXCOORD_1` | Secondary UVs (lightmaps) not used |
 | `TANGENT` | Tangents removed (no normal mapping) |
-| `JOINTS_0` | Bone indices removed (skinning stripped from AIG models) |
-| `WEIGHTS_0` | Bone weights removed (skinning stripped from AIG models) |
+| `JOINTS_0` | Bone indices removed with the skins ("MSFS Skinning Incompatibility") |
+| `WEIGHTS_0` | Bone weights removed with the skins |
 
 **Preserved attributes:**
 - `POSITION` - Vertex positions (required)
@@ -231,7 +231,7 @@ Offset  Size  Attribute
 ```json
 {
   "name": "skeleton #0",
-  "skeleton": 91,           // Root node index
+  "skeleton": 91,           // The vertices are in the frame of its parent
   "joints": [91, 92, 103],  // Node indices for bones
   "inverseBindMatrices": 0  // Accessor for MAT4 array
 }
@@ -246,67 +246,16 @@ The converter preserves interleaved data but doesn't de-interleave. Some rendere
 
 ### MSFS Skinning Incompatibility (Fixed)
 
-**Problem**: AIG models with GPU skinning (wings, slats) rendered incorrectly in standard glTF loaders:
-- Left wing detached and positioned far from fuselage
-- Right wing flipped both horizontally and vertically
-- Slats positioned incorrectly or forming an X pattern
+**Problem**: skinned parts (wings, flaps, slats, spoilers, and legs or brakes on some general aviation models) stand in the wrong place in a standard glTF loader.
 
-**Root Cause**: MSFS interprets glTF skinning differently than the specification:
+**Root cause**: the vertices of an MSFS skinned mesh are in the frame of the **parent of its skin's `skeleton` node**. That is neither model space nor where standard glTF skinning, with or without the `inverseBindMatrices`, puts them, and the transform of the mesh's own node does not apply.
 
-1. **inverseBindMatrices ignored**: MSFS doesn't apply these matrices. Standard loaders do, causing double-transformation of vertices already in model space.
+**Fix**: `place_skinned_meshes` in `gltf_skin.py` treats every skinned part alike, slats included:
 
-2. **Node transforms applied differently**: Skinned mesh nodes in AIG models have non-zero translations (e.g., `wing_r: [20.3, 1.28, 1.46]`) but the vertices are already positioned correctly in model space. Standard loaders apply both skinning AND node transforms.
-
-3. **Skeleton hierarchy differences**: MSFS uses skeleton bones for different purposes:
-   - Wing bones position wings for wing-flex animation
-   - Slat bones (Bone002) position slats relative to wing leading edge
-
-**Investigation Process**:
-```
-Vertex analysis showed:
-  wing_r: X center = 17.1 (correct position in model space)
-  wing_l: X center = -17.1 (correct position in model space)
-
-But node transforms:
-  wing_r: translation [20.3, 1.28, 1.46] → standard loaders add this!
-  wing_l: translation [-20.3, 1.28, 1.46] with 180° Y rotation
-
-Two types of slat meshes:
-  r_slats/l_slats: SKINNED, parented to ROOT → in skeleton-local space
-  r_slats1/l_slats1: NOT skinned, parented to Bone002 → correctly positioned
-```
-
-**Fix**: The converter now strips MSFS skinning and fixes geometry:
-
-```python
-# For each skinned node:
-for node in gltf.get('nodes', []):
-    if 'skin' in node:
-        del node['skin']  # Remove skin reference
-
-        if 'slat' in node_name.lower():
-            # Hide skinned slats (skeleton-local space, can't position)
-            # Non-skinned slat meshes in bone hierarchy render correctly
-            del node['mesh']
-        else:
-            # Wings: zero transforms (vertices already in model space)
-            node['translation'] = [0.0, 0.0, 0.0]
-            if 'rotation' in node:
-                del node['rotation']
-
-        # Auto-detect left meshes needing mirror
-        if is_left and x_center > 1.0:
-            node['scale'] = [-1.0, 1.0, 1.0]
-
-# Remove skins array and JOINTS_0/WEIGHTS_0 attributes
-del gltf['skins']
-```
-
-**Result**: Wings now render in correct positions. Slats use the non-skinned bone-parented meshes (r_slats1/l_slats1) which render correctly.
-
-**Compatibility**: This fix is safe for all MSFS models:
-- FSLTL models: No skinning, this section is a no-op
-- AIG models: Skinning stripped, geometry fixed
+- The mesh and its morph weights move to a new node, named `<node>_placed` and appended to the node list, under the parent of the skeleton, with no transform of its own. The old node keeps its transform and children.
+- A skin that names no `skeleton` is placed by its first joint. A skeleton without a parent, or a skin that names neither, puts the mesh at the root of the scene.
+- A node naming a skin the file lacks keeps its mesh, with a warning.
+- The skins and every `JOINTS_*` and `WEIGHTS_*` attribute are removed. No part is mirrored or hidden by its name.
 
 ### AIG SCALAR WEIGHTS_0 (Fixed)
 **Problem**: Some AIG models use `type: SCALAR` for WEIGHTS_0 instead of the required VEC4. This caused:
@@ -325,72 +274,30 @@ The SCALAR weight value was always 1.0, meaning "100% bound to first joint".
 - Input: SCALAR FLOAT `1.0`
 - Output: VEC4 UNSIGNED_SHORT normalized `(65535, 0, 0, 0)` = `(1.0, 0.0, 0.0, 0.0)`
 
-**Note**: This conversion happens before the skinning fix strips the WEIGHTS_0 attributes, so it's technically redundant for AIG models. However, keeping it ensures the buffer data is valid if we ever need to re-enable skinning for specific models.
+**Note**: This conversion happens before `place_skinned_meshes` removes the `WEIGHTS_0` attributes, so no converted model carries the weights.
 
 ### Animation Baking for Static Display (Fixed)
 
-**Problem**: AIG models have animated parts (flaps, spoilers, slats, gear) rendering misaligned - standing up vertically instead of lying flat, clipping through the wing.
+**Problem**: a model drawn without its animations playing has parts out of place: flaps, spoilers or gear standing up through the wing, rudders and ailerons hard over.
 
-**Root Cause**: MSFS models are designed to look correct WITH animations at their first keyframe (t=0). The animations compensate for the coordinate system differences between the main body and animated parts:
-- Main body meshes: Direct children of scene root, in glTF Y-up coordinates
-- Animated parts: Under `node_36` with rotation `[0, 0.707, 0.707, 0]` (Z-up to Y-up conversion)
-- Animations: Contain transforms at t=0 that position parts correctly relative to the rotated coordinate system
+**Root cause**: MSFS poses many parts by their clips, not by the nodes' own transforms, and the neutral of a control surface is at no fixed place in its clip.
 
-Standard glTF loaders render animated parts incorrectly in static state (without animation playback).
+**Fix**: `bake_poses` in `gltf_pose.py` writes one pose of every clip into the nodes it moves; the animations stay in the file.
 
-**Investigation Process**:
-```
-User testing revealed:
-1. Removing node_36 rotation made it WORSE (wrong approach!)
-2. Playing specific animations fixed positioning:
-   - custom_anim_FLAPS_AIRLINER
-   - custom_anim_SLATS_AIRLINER
-   - l_spoiler_key / r_spoiler_key
-3. After running all animations, nothing was misaligned anymore
-4. Conclusion: Need to bake first keyframe of ALL animations
-```
+Every clip first gives each of its nodes its first key, or for a rotation the near-identity key ("Steering Animation Neutral Position"). A clip with `wingflex` in its name leaves the joints of the source's skins alone, since a converted wing has no skin to bend with them; this keeps the ailerons, slats and spoilers on it.
 
-**MSFS Landing Gear Animation Structure**: According to MSFS docs, landing gear animations are split 50/50:
-- **Frame 0 (neutral position)**: The "rest state" for static display
-- **Frames 0-50%**: Extension/retraction (or static neutral for non-retractable)
-- **Frames 50-100%**: Compression animation
+A control surface clip (`aileron`, `elevator` or `rudder` in its name, trim tabs included; never one with `spoiler`) then poses its nodes at the share of its time where the surface is neutral, parents before children, interpolating between keys:
 
-This confirms that baking frame 0 gives us the correct static display state.
+| Clip | Neutral |
+|---|---|
+| Rudder, aileron | The middle |
+| `inner_aileron` (777 flaperon) | The start |
+| `l_aileron_key`, `r_aileron_key` in a glTF of the TFS A340-500 or -600 | Three quarters |
+| Elevator, per node | The more level end, when it is level; else the middle |
 
-**Fix**: Bake the first keyframe (t=0) of ALL animations into static node transforms:
+Many elevator clips only droop, so an end is neutral. The converter measures the pitch of the surface under the node at the start, middle and end: the node takes the more level end when its pitch is under `LEVEL_PITCH` and the middle is not more level by over `MIDDLE_OVERRULES_END_BY`. A surface too small to measure takes the middle.
 
-```python
-# Bake first frame of ALL animations into node transforms
-if 'animations' in gltf and 'accessors' in gltf and 'bufferViews' in gltf:
-    for anim in gltf['animations']:
-        for channel in anim.get('channels', []):
-            target_node = channel['target']['node']
-            target_path = channel['target']['path']  # 'translation', 'rotation', or 'scale'
-            sampler = anim['samplers'][channel['sampler']]
-
-            # Read the output accessor (animation data)
-            output_acc = gltf['accessors'][sampler['output']]
-            output_bv = gltf['bufferViews'][output_acc['bufferView']]
-            offset = output_bv.get('byteOffset', 0) + output_acc.get('byteOffset', 0)
-
-            # Read first keyframe value and apply to node
-            if target_path == 'translation':
-                first_value = struct.unpack_from('<3f', bin_data, offset)
-                gltf['nodes'][target_node]['translation'] = list(first_value)
-            elif target_path == 'rotation':
-                first_value = struct.unpack_from('<4f', bin_data, offset)
-                gltf['nodes'][target_node]['rotation'] = list(first_value)
-            elif target_path == 'scale':
-                first_value = struct.unpack_from('<3f', bin_data, offset)
-                gltf['nodes'][target_node]['scale'] = list(first_value)
-```
-
-**Result**: All animated parts (flaps, slats, spoilers, gear, doors, etc.) now render in correct positions for static display. The node_36 rotation is preserved and the animations compensate for it.
-
-**Compatibility**: Safe for all MSFS models:
-- **FSLTL models**: May have animations that benefit from baking
-- **AIG models**: Critical fix for correct rendering
-- **Models without animations**: No-op, no animations to bake
+A surface clip whose data cannot be read or measured keeps its first pose, with a warning.
 
 ### Steering Animation Neutral Position (Fixed)
 
@@ -440,11 +347,11 @@ if target_path == 'rotation' and keyframe_count > 1:
 **Result**:
 - **Steering wheels**: Point straight forward (identity quaternion used)
 - **Landing gear**: Still use frame 0 (no identity keyframe exists)
-- **Other animations**: Automatically select correct neutral position
+- **Control surfaces**: posed by their own rule ("Animation Baking for Static Display")
 
 **Compatibility**: Safe for all animations:
 - Animations with identity keyframes use the neutral position
-- Animations without identity keyframes use frame 0 (existing behavior)
+- Other animations without an identity keyframe use frame 0, control surfaces aside
 
 ### FSLTL Model.cfg Path Resolution (Fixed)
 

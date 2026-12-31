@@ -14,7 +14,7 @@ Files are in the order to read them, under `src/renderer/` except `src-tauri/`, 
 | MSFS model indexing, the index cache, or what a remote browser gets from it | `src-tauri/src/msfs/listing.rs` (`index_source` → `scan_package`) → `msfs/plan.rs` (`plan_index`) → `msfs/store.rs` (`ModelIndexStore`) → `msfs/cache.rs` (`load_model_cache`, `save_model_cache`) → `msfs/remote.rs` (`remote_index`, `find_index_entry`) → `msfs/tests/` (`reindex.rs`, `listing_failures.rs`, `store.rs`, `remote.rs`) → `src-tauri/src/server/msfs_models.rs` (`/api/msfs/*`) → `services/MSFSModelConversionService.ts` (`initialize`, `buildFsltlIndex`, `fetchRemoteModelIndex`) → `stores/globalSettingsStore.ts` (`updateMsfsModels`) → `components/UI/settings/panels/ModelSourcesPanel.tsx`, `VmrFilesPanel.tsx`, `ModelCachePanel.tsx` (`settings/registry/models.ts`) | [Model Index Cache](msfs-model-index.md#model-index-cache); [remote-server.md](remote-server.md) |
 | Which glTF a livery's model comes from (attachments, LOD choice, aircraft.cfg parsing, borrowed models) | `src-tauri/src/msfs/aircraft_cfg.rs` (`parse_aircraft_cfg_str`) → `msfs/gltf.rs` (`find_gltf_in_model_dir`, `is_attachment_gltf`) → `msfs/folder.rs` (`AircraftFolder::own_model_gltf`) → `msfs/resolve.rs` (`ModelRegistry`, `IndexContext::resolve`) | [Livery Texture Folder Order](msfs-conversion-steps.md#livery-texture-folder-order-fixed) |
 | Converter tests, or the GLB source lookup | `scripts/shipping/conversion/test_*.py` → `scripts/debugging/lookup_glb_source.py` → `.claude/rules/msfs-conversion.md` | "Debugging" below |
-| MSFS model conversion: a livery fails to convert, or converts with the wrong paint, shading or see-through parts; job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `scripts/shipping/conversion/gltf_materials.py` → `scripts/shipping/conversion/gltf_geometry.py` → `src-tauri/src/msfs/glb.rs` (`read_glb_extras`) → `msfs/mod.rs` (`convert_msfs_model`) → `msfs/textures.rs` (`texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | [Conversion Owner](msfs-model-index.md#conversion-owner) |
+| MSFS model conversion: a livery fails to convert, or converts with the wrong paint, shading or see-through parts, or with misplaced or stuck parts; job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `scripts/shipping/conversion/gltf_materials.py` → `scripts/shipping/conversion/gltf_geometry.py` → `scripts/shipping/conversion/gltf_skin.py` → `scripts/shipping/conversion/gltf_pose.py` → `src-tauri/src/msfs/glb.rs` (`read_glb_extras`) → `msfs/mod.rs` (`convert_msfs_model`) → `msfs/textures.rs` (`texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | [Conversion Owner](msfs-model-index.md#conversion-owner) |
 | Change how a model conversion is started (what asks for one, which goes first) | `hooks/useAircraftModels.ts` → `services/AircraftModelService.ts` → `services/MSFSModelConversionService.ts` (`convertModel`, `queueConversion`, `processQueue`, `setCameraPosition`) → `src-tauri/src/msfs/mod.rs` (`convert_msfs_model`) → `src-tauri/src/conversion.rs` → `services/MSFSModelConversionService.test.ts` | [Conversion Owner](msfs-model-index.md#conversion-owner) |
 | Conversion queue: limits, timeouts, kill, cancel, shared jobs, what a remote gets back | `src-tauri/src/conversion.rs` (`ConversionOwner`, `acquire_permits`, `execute`, the `tests` module) → `src-tauri/src/server/msfs_models.rs` (`request_msfs_conversion`, `convert_for_remote`) → `services/MSFSModelConversionService.ts` (`executeRemoteConversion`, `handleRefusal`) | [Conversion Owner](msfs-model-index.md#conversion-owner); [remote-server.md](remote-server.md) |
 | Change which model an aircraft gets (order, VMR rules, fallbacks, failures) | `utils/aircraft/matchModel.ts` (`matchCandidates`) → `utils/aircraft/matchModel.test.ts` → `services/AircraftModelService.ts` (`getModelInfo`, `checkMsfsModel`) → `services/MSFSModelConversionService.ts` (`matchCandidates`, `setSourceModels`) → `services/UserVMRService.ts` → `services/vmrUtils.ts` → `utils/aircraft/closestScale.ts` → `public/aircraft-dimensions.json` → `tests/aircraft-model-cache.test.ts` | [Model Matching Flow](msfs-model-index.md#model-matching-flow) |
@@ -40,7 +40,7 @@ Our converter transforms these into self-contained GLB files with embedded PNG t
 ├─────────────────────────────────────────────────────────────────┤
 │  MSFSModelConversionService.ts (TypeScript)                     │
 │  - Detects FSLTL/AIG installations                              │
-│  - Builds model indexes from aircraft.cfg                       │
+│  - Holds the model indexes that msfs/ builds                    │
 │  - Manages conversion queue and caching                         │
 │  - Calls Rust backend for conversion                            │
 ├─────────────────────────────────────────────────────────────────┤
@@ -50,6 +50,7 @@ Our converter transforms these into self-contained GLB files with embedded PNG t
 ├─────────────────────────────────────────────────────────────────┤
 │  msfs/ (Rust/Tauri Backend)                                     │
 │  - Handles file I/O and path resolution                         │
+│  - Builds model indexes from aircraft.cfg                       │
 │  - Caches model indexes as JSON                                 │
 ├─────────────────────────────────────────────────────────────────┤
 │  fsltl_converter.exe (Python/PyInstaller)                       │
@@ -75,19 +76,17 @@ Entry points per layer:
 ## Source Model Differences
 
 ### FSLTL Models
-- **Skinning**: None (no `skins` array)
-- **Animations**: Node-based only (gear rotation/translation)
+- **Skinning**: Only small parts of some general aviation models (such as brakes and legs)
+- **Animations**: Node-based only (gear, control surfaces)
 - **Attributes**: POSITION, TEXCOORD_0, TEXCOORD_1, NORMAL, TANGENT, COLOR_0
 - **Complexity**: Simpler, designed for AI traffic performance
 
 ### AIG Models
 - **Skinning**: Yes in source (wing flex, stabilizer flex via GPU skinning)
-  - **Note**: Skinning is stripped during conversion due to MSFS/glTF incompatibility
-  - Wings render correctly without skinning (vertices already in model space)
-  - Slats use non-skinned bone-parented meshes (r_slats1/l_slats1)
+  - **Note**: A converted model has no skins; each skinned mesh hangs on the parent of its skin's skeleton, whose frame its vertices are in ([MSFS Skinning Incompatibility](msfs-conversion-steps.md#msfs-skinning-incompatibility-fixed))
 - **Animations**: Both node-based and skeletal (Wingflex_L/R, Stabilizer_Flex)
 - **Attributes**: POSITION, TEXCOORD_0, TEXCOORD_1, NORMAL, TANGENT, COLOR_0, JOINTS_0, WEIGHTS_0
-  - **Note**: JOINTS_0 and WEIGHTS_0 are removed during conversion (skinning stripped)
+  - **Note**: JOINTS_0 and WEIGHTS_0 are removed during conversion, with the skins
 - **Complexity**: Higher fidelity, more detailed models
 
 ## File Locations
@@ -98,9 +97,13 @@ Entry points per layer:
 | `scripts/shipping/conversion/gltf_geometry.py` | Each primitive's index list, the winding and the normals |
 | `scripts/shipping/conversion/gltf_materials.py` | Materials, frost, which images keep alpha |
 | `scripts/shipping/conversion/gltf_hidden.py` | Which triangles a `MASK` material's texture hides |
+| `scripts/shipping/conversion/gltf_skin.py` | Where skinned meshes hang, and the removal of skins |
+| `scripts/shipping/conversion/gltf_pose.py` | The static pose: each clip's key, neutral control surfaces |
 | `scripts/shipping/conversion/test_gltf_geometry.py` | Tests of `gltf_geometry.py` |
 | `scripts/shipping/conversion/test_gltf_materials.py` | Tests of `gltf_materials.py` and of the texture alpha |
 | `scripts/shipping/conversion/test_gltf_hidden.py` | Tests of `gltf_hidden.py` |
+| `scripts/shipping/conversion/test_gltf_skin.py` | Tests of `gltf_skin.py` |
+| `scripts/shipping/conversion/test_gltf_pose.py` | Tests of `gltf_pose.py` |
 | `scripts/shipping/conversion/test_convert_fsltl_batch.py` | Tests of the converter: package path refusal, atomic writes, the job |
 | `scripts/shipping/conversion/test_lookup_glb_source.py` | Tests of the GLB source lookup utility |
 | `scripts/debugging/lookup_glb_source.py` | GLB source file lookup utility |

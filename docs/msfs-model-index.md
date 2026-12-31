@@ -12,7 +12,7 @@ Converted GLB files contain embedded source metadata in `asset.extras.towercab3d
     "version": "2.0",
     "extras": {
       "towercab3d": {
-        "converterVersion": 10,
+        "converterVersion": 11,
         "source": "aig",
         "liveryTitle": "AIGAIM_United Airlines Boeing 737 MAX 8",
         "folderName": "AIGAIM_AIA_B737-MAX8",
@@ -41,9 +41,10 @@ The `converterVersion` field tracks which version of the conversion logic was us
 - **Version 5**: Fixed base_container resolution for FSLTL freighter variants (e.g., B77LF, B744F)
 - **Version 6**: Rust handles model.cfg parsing and hands the converter its resolved paths (fixes wrong engine variant for liveries)
 - **Version 7**: FROST materials (MSFS 2024 GeoDecalFrosted) replaced with solid color sampled from livery texture
-- **Version 8**: Exclude cargo/attachment GTLFs from model selection; fix single-digit LOD matching (fixes invisible hulls on freighter models)
+- **Version 8**: Exclude cargo/attachment GLTFs from model selection; fix single-digit LOD matching (fixes invisible hulls on freighter models)
 - **Version 9**: The app hands over a JSON job; output names are a sanitized title plus a hash of it (every GLB converted earlier is converted again once)
 - **Version 10**: Each material draws its own part of a mesh, normals are kept with the winding they belong to, see-through materials stay see-through, frost layers and parts the livery hides are left out
+- **Version 11**: Skinned wings, flaps and slats stand where the aircraft has them; rudders, elevators and ailerons are neutral
 
 **Implementation:**
 - Python converter: `CONVERTER_VERSION` constant in `convert_fsltl_batch.py`
