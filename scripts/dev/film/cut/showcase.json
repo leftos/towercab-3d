@@ -17,7 +17,7 @@
       "name": "1 fly in",
       "airport": "KSFO",
       "caption": "Airports as they stand today",
-      "parts": [{ "take": "s01-fly-in", "seconds": 8 }]
+      "parts": [{ "take": "s01-fly-in", "seconds": 7 }]
     },
     {
       "name": "2 cab",
@@ -36,10 +36,10 @@
       "airport": "KOAK",
       "caption": "The tower cab, drawn around you",
       "parts": [
-        { "take": "s04-koak", "seconds": 2 },
-        { "take": "s04-ksjc", "seconds": 2, "airport": "KSJC" },
-        { "take": "s04-kmry", "seconds": 2, "airport": "KMRY" },
-        { "take": "s04-ksmf", "seconds": 2, "airport": "KSMF" }
+        { "take": "s04-koak", "seconds": 1.75 },
+        { "take": "s04-ksjc", "seconds": 1.75, "airport": "KSJC" },
+        { "take": "s04-kmry", "seconds": 1.75, "airport": "KMRY" },
+        { "take": "s04-ksmf", "seconds": 1.75, "airport": "KSMF" }
       ]
     },
     {
@@ -50,16 +50,22 @@
       "pointer": { "from": [1760, 1060], "to": [1205, 653], "appears": 0.3, "clicks": 1.4, "leaves": 1.65 }
     },
     {
+      "name": "5b gear",
+      "airport": "KLAX",
+      "caption": "Landing gear retracts after takeoff",
+      "parts": [{ "take": "s05-gear", "seconds": 4 }]
+    },
+    {
       "name": "6 fog",
       "airport": "KSFO",
       "caption": "Fog as thick as reported",
-      "parts": [{ "take": "s06-fog", "seconds": 6 }]
+      "parts": [{ "take": "s06-fog", "seconds": 5 }]
     },
     {
       "name": "7 rain on glass",
       "airport": "KSMF",
       "caption": "Rain streaks the tower cab windows",
-      "parts": [{ "take": "s07-rain", "seconds": 6 }]
+      "parts": [{ "take": "s07-rain", "seconds": 5 }]
     },
     {
       "name": "8 wet ground",

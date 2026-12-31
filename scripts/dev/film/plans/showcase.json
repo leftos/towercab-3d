@@ -523,6 +523,62 @@
       ]
     },
     {
+      "name": "s05-gear",
+      "airport": "KLAX",
+      "hour": 15.5,
+      "weather": { "precipitation": null, "clouds": [], "wind": { "direction": 0, "speed": 0, "gustSpeed": null }, "visibilitySM": 10 },
+      "settings": {
+        "graphics": {
+          "msaaSamples": 8,
+          "enableFxaa": true,
+          "enableHdr": false,
+          "enableAmbientOcclusion": false,
+          "enableAircraftSilhouettes": false,
+          "enableShadows": true,
+          "shadowMapSize": 4096,
+          "shadowMaxDistance": 10000,
+          "shadowSoftness": true,
+          "buildingShadows": true,
+          "insetGraphics": {
+            "msaa": "medium",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": true,
+            "shadows": true,
+            "silhouettes": false
+          }
+        },
+        "cesium": {
+          "buildings3D": "all",
+          "show3DBuildings": true,
+          "showCabFromOutside": true,
+          "enableLighting": true,
+          "terrainQuality": 4,
+          "buildingQuality": "high",
+          "buildingEffects": "full"
+        },
+        "weather": { "stageQuality": "high", "showGlassDroplets": true },
+        "memory": { "inMemoryTileCacheSize": 4000 },
+        "aircraft": { "datablockFontSize": 20 }
+      },
+      "prepare": "if ('__TAURI_INTERNALS__' in window) await window.__tc3d.settings.set('labels.datablocks.mode', 'none')\nelse if (!document.getElementById('showcase-no-labels')) document.head.insertAdjacentHTML('beforeend', '<style id=\"showcase-no-labels\">.datablock-canvas{display:none!important}</style>')\nconst views = window.__tc3d.stores.viewport.getState()\nviews.setFollowMode('orbit')\nviews.setOrbitHeading(54)\nviews.setOrbitPitch(-12)\nviews.setOrbitDistance(55)",
+      "hideUi": true,
+      "seconds": 4,
+      "waitMs": 12000,
+      "replay": { "file": ".tmp/routed/replays/klax.json", "fromSeconds": 74 },
+      "path": {
+        "from": { "lat": 33.9376012, "lon": -118.3981759, "heightM": 31.9, "heading": 316.97, "pitch": 12, "fov": 44 },
+        "to": { "lat": 33.937244, "lon": -118.4020914, "heightM": 92.69, "heading": 308.97, "pitch": 12, "fov": 44 },
+        "ease": "linear"
+      },
+      "cues": [
+        {
+          "at": 0,
+          "run": "window.__film.releaseCamera()\nconst { viewport } = window.__tc3d.stores\nviewport.getState().setFov(44)\nviewport.getState().followAircraft('CPA881')\nconst t0 = performance.now()\nconst drift = () => {\n  const share = Math.min(1, (performance.now() - t0) / 4000)\n  viewport.getState().setOrbitHeading(54 - 8 * share)\n  if (share < 1) requestAnimationFrame(drift)\n}\ndrift()"
+        }
+      ]
+    },
+    {
       "name": "s06-fog",
       "airport": "KSFO",
       "hour": 8.5,

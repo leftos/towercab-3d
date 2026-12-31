@@ -1,6 +1,6 @@
 # Showcase video for the next release: shot list
 
-For TC3D-495 (Make a showcase video for the next release: buildings, weather and scenery). 14 shots, 90 seconds, approved by the owner. The final takes are not filmed yet. Every shot but 13 stands in `scripts/dev/film/plans/showcase.json`, shot 13 is three stills of the desktop app, and the edit is built by a script ("The cut", below).
+For TC3D-495 (Make a showcase video for the next release: buildings, weather and scenery). 15 shots, 90 seconds, approved by the owner (shot 5b was added at their wish). The final takes are not filmed yet. Every shot but 13 stands in `scripts/dev/film/plans/showcase.json`, shot 13 is three stills of the desktop app, and the edit is built by a script ("The cut", below).
 
 ## 1. What is filmed and what is not
 
@@ -74,7 +74,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Forced weather** is set through the app's test hook, which holds clouds, rain, snow and wind. Visibility and fog are set again before every take.
 - Every shot has one caption, low on the left. The airport's code stands small in a corner.
 
-### Shot 1, 0:00 to 0:08 (8 s): "Airports as they stand today"
+### Shot 1, 0:00 to 0:07 (7 s): "Airports as they stand today"
 
 - **Place:** KSFO, from the airfield east of the terminals, looking at the tower and the International Terminal.
 - **Camera:** One move. Start at 37.6185, -122.3745, about 870 m from the tower, where the "terminal" view of the comparison pictures stands (`terminal-day` in `scripts/dev/stills/plans/release.json`). Fly toward the tower and rise to 75 m over the ground, ending 500 m from it, aimed at 45 m up the tower all the way (heading about 251). About 45 m a second, slow at both ends.
@@ -83,7 +83,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Traffic:** The San Francisco replay: aircraft at the gates, one taxiing.
 - **What could go wrong:** Terminal 2 stands between the camera and the tower; check that the path clears it. Buildings may sharpen during the flight: fly the path once first, so they are loaded.
 
-### Shot 2, 0:08 to 0:16 (8 s): "Inside the tower cab, by DN"
+### Shot 2, 0:07 to 0:15 (8 s): "Inside the tower cab, by DN"
 
 - **Place:** KSFO tower: first from outside, then from the controller's eye.
 - **Camera:** One cut inside the shot. Outside, 3 s: from 40 m on bearing 110 at eye height, push in to 25 m. Inside, 5 s: eye still, 4 degrees down, turn from bearing 118 to 70, about 10 degrees a second. The brief of the cab names all of these views.
@@ -92,7 +92,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Traffic:** The same replay. The inside half starts as UAL697 lifts off runway 1R.
 - **What could go wrong:** The cab is still being built. The outside half needs **Tower Cab From Outside** on, and sky in the glass may hide the room; try bearings 20 and 200 too. The credit "Tower cab by DN" is the agreed wording.
 
-### Shot 3, 0:16 to 0:21 (5 s): "KLAX's Theme Building, day and night"
+### Shot 3, 0:15 to 0:20 (5 s): "KLAX's Theme Building, day and night"
 
 - **Place:** KLAX, the Theme Building, from bearing 190, 110 m away, aimed at 18 m up.
 - **Camera:** One drift of 3 m sideways over the 5 s, filmed as two takes of 2.75 s: day covers its first part, night its last, and both cover the 0.5 s in the middle where they dissolve.
@@ -101,16 +101,16 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Traffic:** None.
 - **What could go wrong:** The night picture known to look good is from bearing 320, 120 m. If the violet light is weak from bearing 190, shoot both from 320. The two takes must stand at the same places during the dissolve, or it jumps: change both paths together.
 
-### Shot 4, 0:21 to 0:29 (8 s): "The tower cab, drawn around you"
+### Shot 4, 0:20 to 0:27 (7 s): "The tower cab, drawn around you"
 
-- **Place:** Four cabs, 2 s each: KOAK, KSJC, KMRY, KSMF. The airport name stands small in a corner.
+- **Place:** Four cabs, 1.75 s each: KOAK, KSJC, KMRY, KSMF. The airport name stands small in a corner.
 - **Camera:** Three cuts. Each from the controller's eye, 4 degrees down, turning 6 degrees: KOAK from bearing 160.7, KSJC from 336.6, KMRY from 97.6, KSMF from 2. These are the views the app opens with.
 - **Local time:** 09:00, 11:00, 13:00, 15:00, so the light moves on with each cut.
 - **Weather:** A different sky each: clear, few, scattered, broken. Forced.
 - **Traffic:** None needed.
-- **What could go wrong:** KSMF is still being built. Four cabs in 8 s may look alike; if so, let the last one tilt down to the desk. Turn the same way in all four.
+- **What could go wrong:** KSMF is still being built. Four cabs in 7 s may look alike; if so, let the last one tilt down to the desk. Turn the same way in all four.
 
-### Shot 5, 0:29 to 0:35 (6 s): "Click a datablock to follow it"
+### Shot 5, 0:27 to 0:33 (6 s): "Click a datablock to follow it"
 
 - **Place:** KLAX, from 30 m south of the tower, outside the cab, at the height of the cab's eye, looking south-east. From the click on, 140 m from the aircraft.
 - **Camera:** 14 degrees wide, 3.6 degrees down, turning right by a degree a second from heading 122.5, which brings the aircraft to the middle. After 1.5 s a cue does what a click on the datablock does, and the picture jumps to the app's own follow camera.
@@ -120,7 +120,16 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Traffic:** The Los Angeles replay from second 68: CPA881 rolls on runway 25R and lifts off 4 s into the shot. Parked aircraft show no datablock.
 - **What could go wrong:** Datablocks must show here, but no panels or buttons. The pointer is drawn in the edit, at a place written in the cut list: when the path, the start second or the datablock's size changes, read the place anew from the clip, 1.4 s into the take.
 
-### Shot 6, 0:35 to 0:41 (6 s): "Fog as thick as reported"
+### Shot 5b, 0:33 to 0:37 (4 s): "Landing gear retracts after takeoff"
+
+- **Place:** KLAX, 55 m from the aircraft of shot 5, just after it has left runway 25R.
+- **Camera:** The app's own follow camera in orbit mode from the first frame on, 12 degrees below the aircraft and 44 degrees wide. It stands on the aircraft's left, the sunny side, 54 degrees round from straight behind, and drifts evenly to 46 degrees.
+- **Local time:** 15:30.
+- **Weather:** Clear. Forced.
+- **Traffic:** The Los Angeles replay from second 74: CPA881 climbs out, and its gear starts to fold as it passes 150 ft over the ground, about half a second into the shot. No datablocks.
+- **What could go wrong:** The gear folds fast at first and slowly at the end, so half a second in the start second changes the shot. From the side or from the front, an engine hides a main gear or the nose gear leaves the picture. A test picture holds the replay still, which keeps the gear down: judge the folding in a rendered clip.
+
+### Shot 6, 0:37 to 0:42 (5 s): "Fog as thick as reported"
 
 - **Place:** KSFO, from the start point of shot 1, looking at the tower and terminals.
 - **Camera:** Still camera with a slow push of 20 m. The fog does the moving.
@@ -129,10 +138,10 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Traffic:** None.
 - **What could go wrong:** The tower is about 870 m away, so at 1 mile it is pale and below that it is gone. Fog changes ease in, so start the change early. Fog forced by hand is lost when the next weather report loads; force it again just before.
 
-### Shot 7, 0:41 to 0:47 (6 s): "Rain streaks the tower cab windows"
+### Shot 7, 0:42 to 0:47 (5 s): "Rain streaks the tower cab windows"
 
 - **Place:** KSMF, inside the tower cab, looking north along the airfield (bearing 2).
-- **Camera:** A slow turn of 10 degrees to the right over the whole 6 s, slow at both ends.
+- **Camera:** A slow turn of 10 degrees to the right over the 6 s of the take, slow at both ends; the cut shows its first 5 s.
 - **Local time:** 14:00.
 - **Weather:** Heavy rain, overcast at 2,000 ft, 4 miles, wind 160 at 15 kt. Forced. Let it rain for 30 s before the take.
 - **Traffic:** None.
@@ -202,7 +211,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 - **Traffic:** The San Francisco replay, with one landing in the picture if it can be timed.
 - **What could go wrong:** The red lamps burn steadily at KSFO, as far as any source shows, so do not wait for them to flash. The cab is meant to be dark. Dark blue areas turn blocky on YouTube: upload at high quality.
 
-**Sum:** 8 + 8 + 5 + 8 + 6 + 6 + 6 + 5 + 6 + 6 + 6 + 9 + 4 + 7 = 90 seconds.
+**Sum:** 7 + 8 + 5 + 7 + 6 + 4 + 5 + 5 + 5 + 6 + 6 + 6 + 9 + 4 + 7 = 90 seconds.
 
 **If it must be shorter,** drop shot 13 and put its words on the end title: 86 seconds.
 
@@ -215,7 +224,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 
 **Saved replays**
 
-- The traffic comes from two YAAT scenarios beside the film script, not from live traffic: San Francisco for shots 1, 2 and 14, Los Angeles for shot 5. How to record them, and the second at which each landing, takeoff and taxi comes, is in [their README](../../scripts/dev/film/traffic/README.md).
+- The traffic comes from two YAAT scenarios beside the film script, not from live traffic: San Francisco for shots 1, 2 and 14, Los Angeles for shots 5 and 5b. How to record them, and the second at which each landing, takeoff and taxi comes, is in [their README](../../scripts/dev/film/traffic/README.md).
 - An export holds the whole replay buffer, so set **Replay Buffer Duration** to cover the take.
 - Shot 5 follows CPA881, a Cathay 777, off runway 25R, from outside the cab: inside it, desks and window posts hide the roll.
 - Before filming, look at the gates once more with the official scenery installed: the replays were checked against the generic buildings.

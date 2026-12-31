@@ -130,8 +130,8 @@ describe('checking the cut list', () => {
   it('takes the list of the showcase video, which runs 90 s', () => {
     const plan = readCutPlan(JSON.parse(readFileSync('scripts/dev/film/cut/showcase.json', 'utf8')))
     const shots = placeShots(plan)
-    expect(shots).toHaveLength(14)
-    expect(shots[13].end).toBe(90 * plan.fps)
+    expect(shots).toHaveLength(15)
+    expect(shots[14].end).toBe(90 * plan.fps)
   })
 
   it('names shots that do not add up to the length', () => {

@@ -1,6 +1,6 @@
 # Traffic for the showcase video
 
-`ksfo.json` and `klax.json` are YAAT scenarios. Played in a YAAT room and watched by TowerCab 3D, they give the two replay files of [the shot list](../../../../docs/plans/showcase-video.md): San Francisco for shots 1, 2 and 14, Los Angeles for shot 5.
+`ksfo.json` and `klax.json` are YAAT scenarios. Played in a YAAT room and watched by TowerCab 3D, they give the two replay files of [the shot list](../../../../docs/plans/showcase-video.md): San Francisco for shots 1, 2 and 14, Los Angeles for shots 5 and 5b.
 
 Every movement is a preset command in the scenario, so nothing is typed while recording. A replay is untracked; the two in use lie in `X:/dev/towercab-3d.wt/_kept/showcase/replays/`.
 
