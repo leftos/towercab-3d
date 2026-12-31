@@ -21,6 +21,20 @@
         "way/1112600057",
         "way/983406424"
       ]
+    },
+    {
+      "id": "old-tower",
+      "modelFile": "old-tower.glb",
+      "scale": 1,
+      "position": {
+        "lat": 38.951985,
+        "lon": -77.447816,
+        "height": 0,
+        "rotation": 90.65
+      },
+      "replaces": [
+        "way/61120922"
+      ]
     }
   ],
   "cameraPosition": {
