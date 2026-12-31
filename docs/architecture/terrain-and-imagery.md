@@ -19,9 +19,11 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 ```
 Tile Caching Strategy
     ├─ In-memory: 50-5000 tiles (user configurable)
-    ├─ Service Worker: 0.1-10 GB disk cache
+    ├─ Service Worker: 2 GB disk cache of tiles, 7 days per entry (public/service-worker.js)
     └─ Terrain quality changes: Evict cache before loading new tiles
 ```
+
+A release has the in-memory cache and, where the page can register one, the service worker. A development server's page on `localhost` or `127.0.0.1` unregisters the service worker and uses the dev server's web cache on disk instead, which the Clear terrain cache button does not empty ("Stills, films and dev runs download the web through this machine's cache" in [DRIVING_CONVENTIONS.md](../DRIVING_CONVENTIONS.md)).
 
 ## Runway Heights
 

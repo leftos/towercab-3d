@@ -84,6 +84,9 @@ importers:
       geist:
         specifier: 1.7.0
         version: 1.7.0(next@16.2.4(@babel/core@7.29.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+      http-cache-semantics:
+        specifier: ^4.3.0
+        version: 4.3.0
       sharp:
         specifier: ^0.34.5
         version: 0.34.5
@@ -1590,6 +1593,9 @@ packages:
 
   grapheme-splitter@1.0.4:
     resolution: {integrity: sha512-bzh50DW9kTPM00T8y4o8vQg89Di9oLJVLW/KaOGIXJWP/iqCN6WKYkbNOF04vFLJhwcpYUh9ydh/+5vpOqV4YQ==}
+
+  http-cache-semantics@4.3.0:
+    resolution: {integrity: sha512-M5t5LlJpS1UHMjvwRQVdFHvPISGeLAxNcrWuJkeGh0KxsqCHZ1O3NXZU/8x7cD0BDcGW8kapxMKTvwlqrNkHkA==}
 
   is-binary-path@2.1.0:
     resolution: {integrity: sha512-ZMERYes6pDydyuGidse7OsHxtbI7WVeUEozgR/g7rd0xUimYNlvZRE/K2MgZTjWy725IfelLeVcEM97mmtRGXw==}
@@ -4153,6 +4159,8 @@ snapshots:
       is-glob: 4.0.3
 
   grapheme-splitter@1.0.4: {}
+
+  http-cache-semantics@4.3.0: {}
 
   is-binary-path@2.1.0:
     dependencies:

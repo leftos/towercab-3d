@@ -31,11 +31,11 @@ Source: the `tauri-app` entry in .mcp.json; `useAgentHarness` in src/renderer/ho
 
 Drive the desktop app itself (WebView2 over CDP) for anything that touches the backend; a plain browser pointed at the dev frontend is a different app.
 
-In towercab-3d the frontend-only server gets the SPA's HTML for every `/api/*` request, so mods, tower positions, METAR and saved global settings are missing and the Cesium token lasts only until reload; worse, a plain browser counts as remote mode (`isRemoteMode()`), so the app waits for a host and never polls VATSIM, and no aircraft appear until polling is started by hand from `browser_evaluate`.
+In towercab-3d the frontend-only server gets the SPA's HTML for every `/api/*` request but `/api/web-cache` (see web-download-cache), so mods, tower positions, METAR and saved global settings are missing and the Cesium token lasts only until reload; worse, a plain browser counts as remote mode (`isRemoteMode()`), so the app waits for a host and never polls VATSIM, and no aircraft appear until polling is started by hand from `browser_evaluate`.
 
 The no-polling fact was written down long after the frontend-only route was first documented, in the commit that fixed a bug found while driving.
 
-Write down, per driving route, exactly which subsystems are absent, so a run that "shows nothing" is not mistaken for a bug. This file holds that list for each route here (`playwright-headless` has no host WebSockets or aircraft feed, see headless-first-render-checks; `playwright` lacks every `/api/*`).
+Write down, per driving route, exactly which subsystems are absent, so a run that "shows nothing" is not mistaken for a bug. This file holds that list for each route here (`playwright-headless` has no host WebSockets or aircraft feed, see headless-first-render-checks; `playwright` lacks every `/api/*` but `/api/web-cache`).
 
 The frontend-only route: start `pnpm run vite:dev` (port 5173), navigate, and click "Not now" on the Cesium Ion token prompt (airports load from GitHub without the token). Start polling by hand with `(await import('/stores/vatsimStore.ts')).useVatsimStore.getState().startPolling()` from `browser_evaluate`.
 
@@ -65,7 +65,7 @@ On a machine without the settings file (the Windows gate builder) the token come
 
 `/api/dev-health` answers only `{ settings: found|missing|unreadable, ionToken: boolean, modsRoot: found|missing, sceneryRoot: found|missing }`, and the start-up log prints `mods root: found|missing; scenery root: found|missing`, never the paths.
 
-The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes` and `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once); `POST /api/global-settings` and `/api/log` are accepted and dropped, and other writes get 405. The host WebSockets close at once.
+The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once) and `/api/web-cache` (see web-download-cache); `POST /api/global-settings` and `/api/log` are accepted and dropped, and other writes get 405. The host WebSockets close at once.
 
 The page points Cesium's ion server at the dev server's `/api/ion/` route (dev builds only), which forwards `GET /v1/assets/<id>/endpoint` to ion with the real token added server-side, so the browser holds only the per-asset tokens ion returns. With a fake or missing token the forwarder answers 401 (an ion token in the dev settings is required for terrain and imagery).
 
@@ -75,6 +75,24 @@ The full transcript list: never read `/api/global-settings` or the localStorage 
 
 Never list `browser_network_requests` unfiltered, call `browser_network_request` on an ion or `/api/global-settings` entry, or save either into the repository (Vite's `/@fs/` serves it); a console line located at a failed ion URL prints the URL. The Google key is served when Google is the imagery provider, as the desktop server serves it, so the same rules cover it.
 Source: scripts/dev/devApi.ts; .mcp.json; the `vite:headless` script in package.json. Seen: documented.
+
+### Stills, films and dev runs download the web through this machine's cache
+<!-- rule: web-download-cache scope: project -->
+
+Every Vite dev server here (`pnpm run dev`, `vite:dev`, `vite:headless`, the stills and film servers) keeps web downloads in a folder on its own machine, so a later run takes what is still fresh from disk. A film's own build goes through it too. Every other build, installed releases included, has no trace of it. A `compare.ts` build uses it only where the served tree's own `vite.config.ts` has it.
+
+A page on `localhost` or `127.0.0.1` sends its GETs of listed addresses (`WEB_CACHE_ROUTES` in `scripts/dev/webCache/config.ts`: ion assets, Bing and Google map tiles, the airport and runway files) to `/api/web-cache/<host><path>`. The ion endpoint call, the rest of `api.cesium.com`, Google's session and viewport calls, Bing's metadata, VATSIM and METAR go out as before, and so does an image element's own download.
+
+A reply is kept and reused as its own headers allow a private cache, and one whose time is up is asked about upstream before it is used. A plain reply that does not say where it ends is served and not kept. A fault of the cache costs a warning, never the download.
+
+Read what a run cost from the line that ends it: stills and films print `[web-cache]` with hits, misses, MB from the cache and MB from the network, in all and then by host, and a dev server prints the same when it closes. `GET /api/web-cache` gives a running server's counts as JSON, by host (`hits`, `rechecked`, `misses`, `failed`, `cacheBytes`, `networkBytes`). The start line says whether the folder is the default or set, the limit and the size used.
+
+The folder is `%LOCALAPPDATA%\tc3d-web-cache` on Windows and `~/Library/Caches/tc3d-web-cache` on a Mac; `TC3D_WEB_CACHE_DIR` names another. It must lie outside the repository and every folder the server serves, or the server refuses to start. The limit is 20 GB (`TC3D_WEB_CACHE_MAX_GB`), what was used longest ago goes first, and the disk is left at least 10 GB free. Deleting the folder empties the cache.
+
+`TC3D_WEB_CACHE=off` runs without it. Each builder has its own folder.
+
+A development page on this machine removes the tile service worker and its tiles, but one an earlier page registered may still serve the first load. Judge what the cache does after a reload.
+Source: scripts/dev/webCache/; src/renderer/utils/webCacheShim.ts; src/renderer/main.tsx. Seen: documented.
 
 ### Take app stills with the tracked script
 <!-- rule: app-stills-script scope: project -->
@@ -117,7 +135,7 @@ A video take of the running app comes from `scripts/dev/film/film.ts`, which rea
 
 `pnpm exec node scripts/dev/film/film.ts <plan.json> [--only <take>,<take>] [--out <folder>] [--render <30|60>] [--pictures] [--dev-server] [--port <n>]`
 
-That build is a release's in all but the test hook, which `TC3D_DEV_TOOLS=1` leaves in (`scripts/dev/devTools.ts`); it goes to a folder of its own under `.tmp/tools-build/`, never to `dist/`, and is refused in CI, beside a signing variable and under Tauri. `--dev-server` films from a dev server instead.
+That build is a release's in all but the test hook, which `TC3D_DEV_TOOLS=1` leaves in (`scripts/dev/devTools.ts`), and the web cache (web-download-cache); it goes to a folder of its own under `.tmp/tools-build/`, never to `dist/`, and is refused in CI, beside a signing variable and under Tauri. `--dev-server` films from a dev server instead.
 
 `--pictures` takes pictures of each take's start, middle and end instead of running it. The output, with `takes.json`, goes to `.tmp/routed/film/<plan name>/` unless `--out` names another folder.
 

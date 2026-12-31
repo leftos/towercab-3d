@@ -1,4 +1,4 @@
-import fs, { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import fs, { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer as createHttpServer, request, type Server } from 'node:http'
 import { syncBuiltinESMExports } from 'node:module'
 import type { AddressInfo } from 'node:net'
@@ -15,6 +15,7 @@ import {
   type DevApiOptions,
 } from '../scripts/dev/devApi'
 import { ION_PLACEHOLDER } from '../scripts/dev/settingsView'
+import { WEB_CACHE_PLUGIN_NAME } from '../scripts/dev/webCache/plugin'
 
 const REPO = resolve(__dirname, '..')
 const CONFIG_FILE = join(REPO, 'vite.config.ts')
@@ -96,6 +97,29 @@ function get(port: number, path: string, headers: Record<string, string>): Promi
     req.on('error', fail)
     req.end()
   })
+}
+
+/** What starting the repository's dev server comes to: its error, or what the web cache's counts route answers. */
+async function startOutcome(customLogger = createLogger('silent')): Promise<string> {
+  let server: ViteDevServer
+  try {
+    server = await createServer({
+      configFile: CONFIG_FILE,
+      logLevel: 'silent',
+      customLogger,
+      optimizeDeps: { noDiscovery: true, include: [] },
+      server: { middlewareMode: true, ws: false, watch: null },
+    })
+  } catch (error) {
+    return String(error)
+  }
+  const listener = createHttpServer(server.middlewares)
+  await new Promise<void>((done) => listener.listen(0, '127.0.0.1', done))
+  const { port } = listener.address() as AddressInfo
+  const { status } = await get(port, '/api/web-cache', { host: `localhost:${port}` })
+  await new Promise((done) => listener.close(done))
+  await server.close()
+  return `counts ${status}`
 }
 
 function pluginNames(config: { plugins: readonly { name: string }[] }): string[] {
@@ -259,6 +283,73 @@ describe('devApi', () => {
     process.env.TC3D_SETTINGS_FILE = settingsFile
     vite = await startHeadless()
     expect(pluginNames(vite.config)).toContain(DEV_API_PLUGIN_NAME)
+  })
+
+  it('webCacheRouteIsOnForViteDevAndHeadless', async () => {
+    process.env.TC3D_SETTINGS_FILE = settingsFile
+    process.env.TC3D_MODS_DIR = dir
+    const filmConfig = join(REPO, 'scripts/dev/film/filmServe.config.ts')
+    const cases: [string, string, string, string | undefined, number][] = [
+      ['vite dev', CONFIG_FILE, 'development', undefined, 200],
+      ['headless', CONFIG_FILE, DEV_API_MODE, undefined, 200],
+      ['film', filmConfig, DEV_API_MODE, undefined, 200],
+      ['headless, cache off', CONFIG_FILE, DEV_API_MODE, 'off', 404],
+    ]
+    for (const [name, configFile, mode, isOff, status] of cases) {
+      process.env.TC3D_WEB_CACHE_DIR = join(dir, 'web-cache')
+      if (isOff) process.env.TC3D_WEB_CACHE = isOff
+      const server = await createServer({
+        configFile,
+        mode,
+        logLevel: 'silent',
+        optimizeDeps: { noDiscovery: true, include: [] },
+        server: { middlewareMode: true, ws: false, watch: null },
+      })
+      const listener = createHttpServer(server.middlewares)
+      await new Promise<void>((done) => listener.listen(0, '127.0.0.1', done))
+      const { port } = listener.address() as AddressInfo
+      const reply = await get(port, '/api/web-cache', { host: `localhost:${port}` })
+      await new Promise((done) => listener.close(done))
+      await server.close()
+      expect(pluginNames(server.config)).toContain(WEB_CACHE_PLUGIN_NAME)
+      expect({ name, status: reply.status }).toEqual({ name, status })
+      if (status === 200) expect(JSON.parse(reply.body)).toEqual([])
+    }
+  })
+
+  it('webCacheFolderInsideServedFoldersRefusedAtStart', async () => {
+    process.env.TC3D_SETTINGS_FILE = settingsFile
+    mkdirSync(join(REPO, '.tmp'), { recursive: true })
+    const link = join(dir, 'link')
+    symlinkSync(join(REPO, '.tmp'), link, 'junction')
+    const dangling = join(dir, 'dangling')
+    symlinkSync(join(REPO, '.tmp', 'no-such-folder'), dangling, 'junction')
+    const inside = [join(REPO, '.tmp', 'web-cache'), join(link, 'new', 'web-cache'), link, dangling]
+    for (const folder of inside) {
+      process.env.TC3D_WEB_CACHE_DIR = folder
+      expect({ folder, started: await startOutcome() }).toEqual({ folder, started: expect.stringContaining('TC3D_WEB_CACHE_DIR') })
+    }
+    process.env.TC3D_WEB_CACHE_DIR = join(dir, 'web-cache')
+    process.env.TC3D_WEB_CACHE_MAX_GB = 'much'
+    expect(await startOutcome()).toContain('TC3D_WEB_CACHE_MAX_GB')
+  })
+
+  it('webCacheFolderOutOfReachWarnsOnceAndTheServerRuns', async () => {
+    process.env.TC3D_SETTINGS_FILE = settingsFile
+    const notAFolder = join(dir, 'a-file')
+    writeFileSync(notAFolder, '')
+    const unused = [...'ZYXWVUTSRQPONMLKJIHG'].find((letter) => !fs.existsSync(`${letter}:\\`))
+    const unreachable = [join(notAFolder, 'web-cache'), notAFolder]
+    if (process.platform === 'win32' && unused) unreachable.push(`${unused}:\\web-cache`)
+    for (const folder of unreachable) {
+      process.env.TC3D_WEB_CACHE_DIR = folder
+      const logger = createLogger('silent')
+      const warn = vi.spyOn(logger, 'warn')
+      expect({ folder, started: await startOutcome(logger) }).toEqual({ folder, started: 'counts 200' })
+      const said = warn.mock.calls.map(([line]) => line).filter((line) => line.includes('[web-cache]'))
+      expect({ folder, said }).toEqual({ folder, said: [expect.stringContaining('TC3D_WEB_CACHE_DIR')] })
+      expect(said[0]).not.toContain(dir)
+    }
   })
 
   it('offWithoutOptIn', async () => {

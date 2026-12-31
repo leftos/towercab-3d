@@ -3,7 +3,10 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import './assets/styles/global.css'
 import { initFileLogging } from './utils/fileLogger'
-import { registerTileCacheServiceWorker } from './utils/serviceWorkerRegistration'
+import { registerTileCacheServiceWorker, unregisterTileCacheServiceWorker } from './utils/serviceWorkerRegistration'
+import { installWebCacheShim, isLoopbackPage } from './utils/webCacheShim'
+
+if (__WEB_CACHE__) installWebCacheShim(window, __WEB_CACHE__)
 
 // Initialize file logging FIRST, before anything else
 // This must happen synchronously to catch all early logs
@@ -74,8 +77,9 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Error
 }
 
 // Register service worker for tile caching
-// This caches tiles at the HTTP layer, transparent to Cesium
-registerTileCacheServiceWorker()
+// This caches tiles at the HTTP layer, transparent to Cesium. A development server's web cache takes its place.
+if (__WEB_CACHE__ && isLoopbackPage(window.location.href)) unregisterTileCacheServiceWorker()
+else registerTileCacheServiceWorker()
 
 // Wait for self-hosted webfonts to be ready before mounting React. The datablocks and
 // AircraftTimelineModal render text via the 2D canvas API, which does NOT pick up

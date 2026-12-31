@@ -125,12 +125,12 @@ export function requestRefusal(req: IncomingMessage): string | null {
 }
 
 /** Whether the browser marks a request as this page's own script call (not a navigation or another site). */
-function isSameOriginCall(req: IncomingMessage): boolean {
+export function isSameOriginCall(req: IncomingMessage): boolean {
   const mode = req.headers['sec-fetch-mode']
   return req.headers['sec-fetch-site'] === 'same-origin' && mode !== undefined && mode !== 'navigate'
 }
 
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
+export function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
   res.setHeader('Cache-Control', 'no-store')
@@ -458,6 +458,15 @@ function comparablePath(path: string): string {
   return process.platform === 'win32' ? real.toLowerCase() : real
 }
 
+/** Whether a path is, or lies inside, any of `servedFolders`, where Vite would serve it raw through `/@fs/`. */
+export function isInServedFolder(path: string, servedFolders: readonly string[]): boolean {
+  const compared = comparablePath(path)
+  return servedFolders.some((folder) => {
+    const served = comparablePath(folder)
+    return compared === served || compared.startsWith(join(served, sep))
+  })
+}
+
 /**
  * Refuses a settings file Vite would serve raw through `/@fs/`: one inside any of `servedFolders`
  * (`server.fs.allow` and the project root).
@@ -467,16 +476,11 @@ function comparablePath(path: string): string {
  *     never the file's contents.
  */
 export function assertSettingsOutsideServedFolders(settingsFile: string, servedFolders: readonly string[]): void {
-  const settings = comparablePath(settingsFile)
-  for (const folder of servedFolders) {
-    const served = comparablePath(folder)
-    if (settings === served || settings.startsWith(join(served, sep))) {
-      throw new Error(
-        '[dev-api] the settings file lies inside a folder the dev server serves (server.fs.allow or the project root), ' +
-          'where /@fs/ would hand it to any page; set TC3D_SETTINGS_FILE to a file outside the repository',
-      )
-    }
-  }
+  if (!isInServedFolder(settingsFile, servedFolders)) return
+  throw new Error(
+    '[dev-api] the settings file lies inside a folder the dev server serves (server.fs.allow or the project root), ' +
+      'where /@fs/ would hand it to any page; set TC3D_SETTINGS_FILE to a file outside the repository',
+  )
 }
 
 /**

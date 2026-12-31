@@ -31,6 +31,18 @@ export async function registerTileCacheServiceWorker(): Promise<ServiceWorkerReg
   }
 }
 
+/** Takes away the service worker an earlier page of this origin registered and the tiles it kept: they would be a second copy. */
+export async function unregisterTileCacheServiceWorker(): Promise<void> {
+  if (!('serviceWorker' in navigator)) return
+  try {
+    const registrations = await navigator.serviceWorker.getRegistrations()
+    await Promise.all(registrations.map((registration) => registration.unregister()))
+    if ('caches' in window) await caches.delete('cesium-tiles-v1')
+  } catch (error) {
+    console.error('[TileCache] Service worker removal failed:', error)
+  }
+}
+
 /**
  * Clears the tile cache via the service worker.
  */

@@ -62,6 +62,8 @@ It differs from the desktop server: loopback sockets only (no private LAN ranges
 
 The desktop server is unchanged.
 
+Separately, every Vite dev server here, `pnpm run dev` included, answers `GET /api/web-cache` and `/api/web-cache/<host><path>` for its own pages (`scripts/dev/webCache/plugin.ts`; rule web-download-cache in `DRIVING_CONVENTIONS.md`). Neither the desktop server nor a release has them.
+
 ### Request path containment
 
 Every route that builds a file path from a request resolves it with `resolve_within` in `server/paths.rs` and refuses a path that leaves its root: through `..`, a drive prefix, a UNC path, an NTFS stream (`:`), a symlink or junction (a dangling one included), or a name Windows cannot hold (`< > " | ? *`, control characters). `\` separates components like `/`. The static root (`dist`) is canonicalised once when the server starts; a missing `dist` fails the start.

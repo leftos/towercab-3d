@@ -8,6 +8,7 @@ import { withoutIonToken } from '../childEnv.ts'
 import { DEV_TOOLS_BUILDS_DIR } from '../devTools.ts'
 import { errorText, forwardLines, runtimeState, scrub, whenSpawned } from '../stills/browser.ts'
 import { startServer } from '../stills/session.ts'
+import { WEB_CACHE_PAGE_VARIABLE } from '../webCache/config.ts'
 
 /** A build that has not ended within this time is taken as hung. */
 const BUILD_HUNG_MS = 600_000
@@ -78,7 +79,7 @@ async function buildApp(repoRoot: string, folder: string): Promise<void> {
     cwd: repoRoot,
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
-    env: { ...withoutIonToken(process.env), TC3D_DEV_TOOLS: '1' },
+    env: { ...withoutIonToken(process.env), TC3D_DEV_TOOLS: '1', [WEB_CACHE_PAGE_VARIABLE]: '1' },
   })
   runtimeState.children.push(child)
   forwardLines(child.stdout, (line) => process.stdout.write(`${scrub(line)}\n`), () => {})

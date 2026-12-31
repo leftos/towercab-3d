@@ -7,6 +7,7 @@ import { serveCesiumAssets } from './scripts/dev/cesiumAssets'
 import { stripCesiumDebugPlugin } from './scripts/dev/stripCesiumDebug'
 import { devApiOptionsFromEnv, devApiPlugin } from './scripts/dev/devApi'
 import { DEV_TOOLS_OUT_DIR, devToolsPlugin, hasDevToolsFlag } from './scripts/dev/devTools'
+import { webCachePlugin } from './scripts/dev/webCache/plugin'
 
 // Read version from package.json
 const packageJson = JSON.parse(readFileSync(resolve('package.json'), 'utf-8'))
@@ -147,6 +148,8 @@ export default defineConfig({
     ...(fastDevBuild ? [] : [stripCesiumDebugPlugin()]),
     react(),
     serveCesiumDev(),
+    // Ahead of the dev API, which answers every other /api/* path itself
+    webCachePlugin(process.env),
     // `pnpm run vite:headless` only: answers /api/* from the dev build's settings and mods
     // (scripts/dev/devApi.ts); every other serve and every build leave it out.
     devApiPlugin((logger) => devApiOptionsFromEnv(resolve('.'), logger)),

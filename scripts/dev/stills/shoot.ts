@@ -5,7 +5,7 @@ import { cleanup, errorText, isMainModule, scrub } from './browser.ts'
 import { pageScript } from './page.ts'
 import { buildStillsMetar, parseCli, selectViews, validatePlan } from './plan.ts'
 import type { CliOptions, StillsPlan, ViewPlan } from './plan.ts'
-import { arriveAtView, drainLogSafe, openBrowser, settleView, startServer } from './session.ts'
+import { arriveAtView, drainLogSafe, openBrowser, sayWebCache, settleView, startServer } from './session.ts'
 import type { BrowserSession } from './session.ts'
 
 export { buildStillsMetar, parseCli, selectViews, validatePlan, wetnessToHold } from './plan.ts'
@@ -253,6 +253,7 @@ async function execute(prepared: Prepared): Promise<number> {
   }
   writeFileSync(join(outDir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`)
   console.log(`stills: wrote ${outDir} (${reports.length} views, report.json)`)
+  await sayWebCache(server.origin)
   await session.close()
   return runExitCode(reports, anyThrew)
 }

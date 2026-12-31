@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto'
 import { connectCdp, errorText, makeEvaluate, pollUntil, scrub } from '../stills/browser.ts'
 import type { Cdp } from '../stills/browser.ts'
-import { appAppeared, openBrowser, pageSession, waitUntilLoaded } from '../stills/session.ts'
+import { appAppeared, openBrowser, pageSession, sayWebCache, waitUntilLoaded } from '../stills/session.ts'
 import type { BrowserSession } from '../stills/session.ts'
 import { startFilmServer } from './filmBuild.ts'
 import { clockScript } from './filmClock.ts'
@@ -218,7 +218,12 @@ export interface OwnAppOptions {
 export async function ownApp(size: [number, number], repoRoot: string, { isRender, isDevServer }: OwnAppOptions): Promise<FilmApp> {
   const id = randomUUID()
   const server = await startFilmServer(repoRoot, isDevServer)
-  const session = await openBrowser(size, server.origin, filmScript(id))
+  const opened = await openBrowser(size, server.origin, filmScript(id))
+  const close = async (): Promise<void> => {
+    await sayWebCache(server.origin)
+    await opened.close()
+  }
+  const session: BrowserSession = { ...opened, close }
   if (isRender) await loadWithClock(session, filmScript(id))
   const link: AppLink = {
     evaluate: session.evaluate,

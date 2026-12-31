@@ -8,6 +8,7 @@ import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 import { serveCesiumAssets } from '../cesiumAssets'
 import { devApiOptionsFromEnv, devApiPlugin } from '../devApi'
+import { webCachePlugin } from '../webCache/plugin'
 
 function serveBuild(): Plugin {
   return {
@@ -29,5 +30,5 @@ export default defineConfig({
   appType: 'custom',
   optimizeDeps: { noDiscovery: true, include: [] },
   server: { hmr: false, watch: null },
-  plugins: [devApiPlugin((logger) => devApiOptionsFromEnv(resolve('.'), logger)), serveBuild()],
+  plugins: [webCachePlugin(process.env), devApiPlugin((logger) => devApiOptionsFromEnv(resolve('.'), logger)), serveBuild()],
 })

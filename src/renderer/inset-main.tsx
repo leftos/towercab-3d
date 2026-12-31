@@ -13,8 +13,11 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { readAreaShareParam } from '@/utils/insetAreaShare'
+import { installWebCacheShim } from '@/utils/webCacheShim'
 import InsetApp from './components/InsetApp'
 import './assets/styles/global.css'
+
+if (__WEB_CACHE__) installWebCacheShim(window, __WEB_CACHE__)
 
 // Parse URL parameters
 const urlParams = new URLSearchParams(window.location.search)

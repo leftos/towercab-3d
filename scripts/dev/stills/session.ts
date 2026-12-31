@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import {
   attachPage,
   chooseBrowser,
+  errorText,
   forwardLines,
   launchBrowser,
   makeEvaluate,
@@ -23,6 +24,8 @@ import {
 import type { Cdp } from './browser.ts'
 import { buildStillsMetar } from './plan.ts'
 import type { ViewPlan } from './plan.ts'
+import { formatWebCacheLine } from '../webCache/report.ts'
+import type { HostTally } from '../webCache/report.ts'
 
 const ANSI_PATTERN = /\u001b\[[0-?]*[ -/]*[@-~]/g
 
@@ -113,6 +116,18 @@ export async function startServer(repoRoot: string, viteArgs: readonly string[])
     await sleep(250)
   }
   throw new Error('the dev server did not print its ready line and answer /api/dev-health within 180 s')
+}
+
+/** Prints what the server's web cache answered in this run; nothing when the server has the cache off. */
+export async function sayWebCache(origin: string): Promise<void> {
+  try {
+    const reply = await fetch(`${origin}/api/web-cache`, { signal: AbortSignal.timeout(5000) })
+    if (reply.status === 404) return
+    if (!reply.ok) throw new Error(`HTTP ${reply.status}`)
+    console.log(formatWebCacheLine((await reply.json()) as HostTally[]))
+  } catch (error) {
+    console.error(`${runtimeState.label}: could not read the web cache's counts: ${scrub(errorText(error))}`)
+  }
 }
 
 /** The session of a page connection: evaluation, the window.__stills calls and pictures. */
