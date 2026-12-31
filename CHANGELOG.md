@@ -2,7 +2,13 @@
 
 All notable changes to TowerCab 3D will be documented in this file.
 
-## [Unreleased]
+## [0.4.0-alpha] - 2026-12-30
+
+### Highlights
+- Ten airports now have hand-made buildings and their real control towers, which you download on the new **Mods and Scenery** screen: KSFO, KLAX, KDEN, KOAK, KSJC, KSMF, KMRY, KRNO, KSTS and KAPC. At six of them you look out from inside the tower cab.
+- The sky, sunsets, clouds and nights are drawn anew, and rain wets the ground and runs down the cab windows.
+- Settings is now a drawer beside the live view, with a search field and one **Graphics quality** choice that sets every graphics setting at once.
+- The app runs much smoother, most of all with insets open, and aircraft take off, land and taxi without stops and jumps.
 
 ### Added
 - KSFO, KLAX, KDEN, KOAK, KSJC, KSMF, KMRY, KRNO, KSTS and KAPC have their real control towers, with landmarks such as KLAX's Theme Building and KDEN's tented terminal, modelled as they stand today and lit at night.
