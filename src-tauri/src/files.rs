@@ -11,7 +11,6 @@ use std::path::{Path, PathBuf};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::msfs::is_converted_glb;
-use crate::normalize_path_string;
 
 // =============================================================================
 // DIALOG FUNCTIONS
@@ -138,12 +137,6 @@ pub fn get_file_size(path: String) -> Result<u64, String> {
         .map_err(|e| format!("Failed to get file size: {}", e))
 }
 
-/// Delete a file from disk
-#[tauri::command]
-pub fn delete_file(path: String) -> Result<(), String> {
-    fs::remove_file(&path).map_err(|e| format!("Failed to delete file {}: {}", path, e))
-}
-
 /// Delete a cache file, which must be a model the converter wrote
 #[tauri::command]
 pub async fn delete_cache_file(path: String) -> Result<(), String> {
@@ -228,109 +221,4 @@ pub fn is_path_writable(path: &Path) -> bool {
 #[tauri::command]
 pub fn check_path_writable(path: String) -> bool {
     is_path_writable(&PathBuf::from(&path))
-}
-
-// =============================================================================
-// CONVERTED MODELS FOLDER
-// =============================================================================
-
-/// Get smart default output path for converted MSFS models
-/// Returns (default_path, is_writable)
-#[tauri::command]
-pub fn get_converted_models_default_path(app: tauri::AppHandle) -> Result<(String, bool), String> {
-    use crate::mods::find_mods_root;
-    use tauri::Manager;
-
-    let mods_root = find_mods_root(&app);
-    let mods_path = mods_root.join("aircraft").join("fsltl");
-
-    // Try to create and check if mods path is writable
-    if fs::create_dir_all(&mods_path).is_ok() && is_path_writable(&mods_path) {
-        return Ok((normalize_path_string(&mods_path), true));
-    }
-
-    // Fall back to APPDATA
-    let appdata_path = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("Failed to get app data directory: {}", e))?
-        .join("fsltl_models");
-
-    fs::create_dir_all(&appdata_path)
-        .map_err(|e| format!("Failed to create APPDATA FSLTL directory: {}", e))?;
-
-    Ok((normalize_path_string(&appdata_path), true))
-}
-
-/// Get the converted models output path (legacy - always returns mods path)
-#[tauri::command]
-pub fn get_converted_models_path(app: tauri::AppHandle) -> Result<String, String> {
-    let (path, _) = get_converted_models_default_path(app)?;
-    Ok(path)
-}
-
-/// Check if FSLTL source path is valid (contains FSLTL_Rules.vmr)
-#[tauri::command]
-pub fn validate_fsltl_source(source_path: String) -> Result<bool, String> {
-    let path = PathBuf::from(&source_path);
-    let vmr_path = path.join("FSLTL_Rules.vmr");
-    let airplanes_path = path.join("SimObjects").join("Airplanes");
-
-    Ok(vmr_path.exists() && airplanes_path.exists())
-}
-
-/// List available aircraft folders in FSLTL source
-#[tauri::command]
-pub fn list_fsltl_aircraft(source_path: String) -> Result<Vec<String>, String> {
-    let airplanes_path = PathBuf::from(&source_path)
-        .join("SimObjects")
-        .join("Airplanes");
-
-    if !airplanes_path.exists() {
-        return Ok(Vec::new());
-    }
-
-    let entries = fs::read_dir(&airplanes_path)
-        .map_err(|e| format!("Failed to read airplanes directory: {}", e))?
-        .filter_map(|e| e.ok())
-        .filter(|e| e.path().is_dir())
-        .filter_map(|e| {
-            let name = e.file_name().into_string().ok()?;
-            // Only include FSLTL folders (start with FSLTL_)
-            if name.starts_with("FSLTL_") {
-                Some(name)
-            } else {
-                None
-            }
-        })
-        .collect();
-
-    Ok(entries)
-}
-
-/// Check if a converted model GLB file exists in the output directory
-#[tauri::command]
-pub fn check_converted_model_exists(
-    output_path: String,
-    model_name: String,
-) -> Result<bool, String> {
-    // Models are stored as: output_path/TYPE/AIRLINE/model.glb or output_path/TYPE/base/model.glb
-    let path = PathBuf::from(&output_path);
-
-    // Extract type and airline from model name (e.g., FSLTL_B738_AAL -> B738, AAL)
-    let parts: Vec<&str> = model_name.split('_').collect();
-    if parts.len() >= 2 {
-        let type_code = parts.get(1).unwrap_or(&"");
-        let airline_code = parts.get(2);
-
-        let model_path = if let Some(airline) = airline_code {
-            path.join(type_code).join(airline).join("model.glb")
-        } else {
-            path.join(type_code).join("base").join("model.glb")
-        };
-
-        Ok(model_path.exists())
-    } else {
-        Ok(false)
-    }
 }

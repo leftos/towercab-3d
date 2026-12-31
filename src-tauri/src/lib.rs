@@ -620,31 +620,6 @@ pub(crate) const CONVERTER_BIN: &str = "fsltl_converter.exe";
 pub(crate) const CONVERTER_BIN: &str = "fsltl_converter";
 
 // =============================================================================
-// BACKWARD-COMPATIBLE COMMAND ALIASES
-// =============================================================================
-
-// These aliases maintain backward compatibility with existing frontend code
-// that uses the old command names. They simply delegate to the new names.
-
-/// Alias for get_converted_models_path (backward compatibility)
-#[tauri::command]
-fn get_fsltl_output_path(app: tauri::AppHandle) -> Result<String, String> {
-    files::get_converted_models_path(app)
-}
-
-/// Alias for get_converted_models_default_path (backward compatibility)
-#[tauri::command]
-fn get_fsltl_default_output_path(app: tauri::AppHandle) -> Result<(String, bool), String> {
-    files::get_converted_models_default_path(app)
-}
-
-/// Alias for check_converted_model_exists (backward compatibility)
-#[tauri::command]
-fn check_fsltl_model_exists(output_path: String, model_name: String) -> Result<bool, String> {
-    files::check_converted_model_exists(output_path, model_name)
-}
-
-// =============================================================================
 // WEBVIEW CONFIGURATION
 // =============================================================================
 
@@ -1171,13 +1146,10 @@ pub fn run() {
             files::load_model_manifest,
             files::file_exists,
             files::get_file_size,
-            files::delete_file,
             files::delete_cache_file,
             files::clear_cache_directory,
             files::check_path_writable,
             files::save_diagnostic,
-            files::validate_fsltl_source,
-            files::list_fsltl_aircraft,
             // MSFS model commands
             msfs::detect_msfs_installations,
             msfs::list_fsltl_models,
@@ -1185,10 +1157,6 @@ pub fn run() {
             msfs::convert_msfs_model,
             msfs::scan_cache_directory,
             msfs::find_cached_model,
-            // Backward-compatible aliases (old names -> new implementations)
-            get_fsltl_output_path,
-            get_fsltl_default_output_path,
-            check_fsltl_model_exists,
             // vNAS commands
             vnas::vnas_get_status,
             vnas::vnas_is_available,
