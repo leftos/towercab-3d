@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binoculars: how much frame?</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 56px;background:#14161b;color:#e9ecf1;font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 4px}
+body>p{margin:4px 0}
+h2{font-size:17px;font-weight:600;margin:0 0 10px}
+h2 b{display:inline-block;width:28px;height:28px;margin-right:6px;border-radius:50%;background:#e9ecf1;color:#14161b;text-align:center;line-height:28px}
+h2 em{margin-left:6px;padding:2px 8px;border-radius:10px;background:#1f5a3a;font:600 13px/1.4 "Segoe UI",system-ui,sans-serif}
+.lanes{display:grid;gap:22px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:24px}
+.lane p{margin:6px 0 0}
+.worst{color:#f0b46a}
+.pic{position:relative;aspect-ratio:16/9;margin-bottom:10px;overflow:hidden;border-radius:4px;background:#000;container-type:inline-size;user-select:none}
+.phone{aspect-ratio:844/390}
+.pic img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tag{position:absolute;left:50%;bottom:calc(100cqw * 36 / 1920);transform:translateX(-50%);padding:calc(100cqw * 5 / 1920) calc(100cqw * 12 / 1920);border-radius:calc(100cqw * 5 / 1920);background:rgba(0,0,0,.6);color:rgba(255,255,255,.88);font:600 calc(100cqw * 20 / 1920)/1.3 "Geist Mono",Consolas,monospace}
+.phone .tag{bottom:calc(100cqw * 20 / 844);padding:calc(100cqw * 3 / 844) calc(100cqw * 9 / 844);border-radius:calc(100cqw * 4 / 844);font-size:calc(100cqw * 16 / 844)}
+.btn{position:absolute;right:calc(100cqw * 16 / 844);bottom:calc(100cqw * 60 / 844);width:calc(100cqw * 52 / 844);height:calc(100cqw * 52 / 844);padding:calc(100cqw * 11 / 844);border:calc(100cqw * 2 / 844) solid rgba(79,195,247,.6);border-radius:calc(100cqw * 12 / 844);background:rgba(79,195,247,.4);fill:none;stroke:#fff;stroke-width:1.8;stroke-linejoin:round}
+.shot{cursor:zoom-in}
+.stage{cursor:pointer;touch-action:manipulation;outline:2px solid #4fc3f7;outline-offset:2px;margin-top:16px}
+.stage .w,.stage .z{transform-origin:0 0}
+.stage .z,.stage .f,.stage .tag{opacity:0}
+dialog{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:rgba(0,0,0,.92);cursor:zoom-out}
+dialog[open]{display:grid;place-items:center}
+dialog .pic{width:min(100vw,177.778vh);margin:0;border-radius:0;cursor:zoom-out}
+dialog .phone{width:min(100vw,216.41vh)}
+@media(max-width:800px){body{padding:20px 14px 40px}.lanes{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body data-no-lightbox>
+<h1>Binoculars: how much frame?</h1>
+<p>Settled: two round fields, soft edge, strength only, 150 ms, posts stay.</p>
+<p>Hold B, or press a blue-edged picture. Click others to enlarge.</p>
+<div class="lanes">
+<article class="lane" id="size-a">
+<h2><b>A</b> A quarter dark (24%)</h2>
+<div class="pic shot" data-still="taxi"><img src="taxi.webp" alt="Airliner on a taxiway, about 1 NM away"><img class="f" src="frame-A.webp" alt=""><span class="tag">7x</span></div>
+<div class="pic shot" data-still="final"><img src="final.webp" alt="Airliner on final, about 4 NM away"><img class="f" src="frame-A.webp" alt=""><span class="tag">7x</span></div>
+<div class="pic shot phone" data-still="phone-taxi"><img src="phone-taxi.webp" alt="The taxiway on a phone"><img class="f" src="frame-phone-A.webp" alt=""><span class="tag">7x</span><svg class="btn" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h2.5v4h5V5H17l3.2 9M7 5 3.8 14M10.2 15.4h3.6"/><circle cx="6.6" cy="16" r="3.6"/><circle cx="17.4" cy="16" r="3.6"/></svg></div>
+<div class="pic stage"><img class="w" src="wide.webp" alt="The view from the tower" draggable="false"><img class="z" src="taxi.webp" alt="" draggable="false"><img class="f" src="frame-A.webp" alt="" draggable="false"><span class="tag">7x</span></div>
+<p>Both fields fit the window.</p><p class="worst">Worst: hides traffic at the sides.</p>
+</article>
+<article class="lane" id="size-b">
+<h2><b>B</b> A tenth dark (9%) <em>recommended</em></h2>
+<div class="pic shot" data-still="taxi"><img src="taxi.webp" alt="Airliner on a taxiway, about 1 NM away"><img class="f" src="frame-B.webp" alt=""><span class="tag">7x</span></div>
+<div class="pic shot" data-still="final"><img src="final.webp" alt="Airliner on final, about 4 NM away"><img class="f" src="frame-B.webp" alt=""><span class="tag">7x</span></div>
+<div class="pic shot phone" data-still="phone-taxi"><img src="phone-taxi.webp" alt="The taxiway on a phone"><img class="f" src="frame-phone-B.webp" alt=""><span class="tag">7x</span><svg class="btn" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h2.5v4h5V5H17l3.2 9M7 5 3.8 14M10.2 15.4h3.6"/><circle cx="6.6" cy="16" r="3.6"/><circle cx="17.4" cy="16" r="3.6"/></svg></div>
+<div class="pic stage"><img class="w" src="wide.webp" alt="The view from the tower" draggable="false"><img class="z" src="taxi.webp" alt="" draggable="false"><img class="f" src="frame-B.webp" alt="" draggable="false"><span class="tag">7x</span></div>
+<p>Fields run past top and bottom.</p><p class="worst">Worst: corners hide traffic.</p>
+</article>
+<article class="lane" id="size-c">
+<h2><b>C</b> Almost none (1%)</h2>
+<div class="pic shot" data-still="taxi"><img src="taxi.webp" alt="Airliner on a taxiway, about 1 NM away"><img class="f" src="frame-C.webp" alt=""><span class="tag">7x</span></div>
+<div class="pic shot" data-still="final"><img src="final.webp" alt="Airliner on final, about 4 NM away"><img class="f" src="frame-C.webp" alt=""><span class="tag">7x</span></div>
+<div class="pic shot phone" data-still="phone-taxi"><img src="phone-taxi.webp" alt="The taxiway on a phone"><img class="f" src="frame-phone-C.webp" alt=""><span class="tag">7x</span><svg class="btn" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h2.5v4h5V5H17l3.2 9M7 5 3.8 14M10.2 15.4h3.6"/><circle cx="6.6" cy="16" r="3.6"/><circle cx="17.4" cy="16" r="3.6"/></svg></div>
+<div class="pic stage"><img class="w" src="wide.webp" alt="The view from the tower" draggable="false"><img class="z" src="taxi.webp" alt="" draggable="false"><img class="f" src="frame-C.webp" alt="" draggable="false"><span class="tag">7x</span></div>
+<p>Shadowed corners, faint wedges.</p><p class="worst">Worst: barely looks like binoculars.</p>
+</article>
+</div>
+<dialog></dialog>
+<script>
+// The two stills are shown through one camera that turns and zooms from the wide view to the aircraft, as the app's would.
+const RAD=Math.PI/180
+const WIDE={heading:103,pitch:-1.5,focal:.5/Math.tan(30*RAD)}
+const NEAR={heading:84.609464,pitch:-1.980225,focal:.5/Math.tan(4.7*RAD)}
+const mul=(a,b)=>a.map((r)=>b[0].map((_,j)=>r.reduce((sum,v,k)=>sum+v*b[k][j],0)))
+const axes=({heading,pitch})=>{
+  const sh=Math.sin(heading*RAD),ch=Math.cos(heading*RAD),sp=Math.sin(pitch*RAD),cp=Math.cos(pitch*RAD)
+  return [[ch,-sh,0],[-sp*sh,-sp*ch,cp],[cp*sh,cp*ch,sp]]
+}
+const turned=(a)=>a[0].map((_,j)=>a.map((r)=>r[j]))
+const warp=(still,cam,w,h)=>{
+  const f=cam.focal*w,g=still.focal*w
+  const out=[[f,0,w/2],[0,-f,h/2],[0,0,1]],back=[[1/g,0,-w/2/g],[0,-1/g,h/2/g],[0,0,1]]
+  const m=mul(out,mul(axes(cam),mul(turned(axes(still)),back)))
+  return 'matrix3d('+[m[0][0],m[1][0],0,m[2][0],m[0][1],m[1][1],0,m[2][1],0,0,1,0,m[0][2],m[1][2],0,m[2][2]].join()+')'
+}
+const show=(s,t)=>{
+  const e=1-(1-t)**3,[wide,near,frame,tag]=s.children,w=s.clientWidth,h=s.clientHeight
+  const focal=WIDE.focal*(NEAR.focal/WIDE.focal)**e
+  const aim=(k)=>NEAR[k]+Math.atan((1-e)*Math.tan((WIDE[k]-NEAR[k])*RAD)*WIDE.focal/focal)/RAD
+  const cam={heading:aim('heading'),pitch:aim('pitch'),focal}
+  wide.style.transform=t>0?warp(WIDE,cam,w,h):'none'
+  near.style.transform=t<1?warp(NEAR,cam,w,h):'none'
+  near.style.opacity=Math.min(1,t*5)
+  frame.style.transform='scale('+(2.4-1.4*e)+')'
+  frame.style.opacity=Math.min(1,t*3)
+  tag.style.opacity=t
+}
+const stages=[...document.querySelectorAll('.stage')]
+const state=new Map(stages.map((s)=>[s,{t:0,to:0,last:0}]))
+const step=(s,now)=>{
+  const v=state.get(s),by=(now-v.last)/150
+  v.last=now
+  v.t=v.to>v.t?Math.min(v.to,v.t+by):Math.max(v.to,v.t-by)
+  show(s,v.t)
+  if(v.t!==v.to)requestAnimationFrame((n)=>step(s,n))
+}
+const set=(list,on)=>{
+  for(const s of list){
+    const v=state.get(s),isMoving=v.t!==v.to
+    v.to=on?1:0
+    if(isMoving||v.t===v.to)continue
+    v.last=performance.now()
+    requestAnimationFrame((n)=>step(s,Math.max(n,v.last)))
+  }
+}
+addEventListener('keydown',(e)=>{if(e.key.toLowerCase()==='b'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)set(stages,true)})
+addEventListener('keyup',(e)=>{if(e.key.toLowerCase()==='b')set(stages,false)})
+addEventListener('blur',()=>set(stages,false))
+for(const s of stages){
+  s.addEventListener('pointerdown',()=>set([s],true))
+  s.addEventListener('contextmenu',(e)=>e.preventDefault())
+}
+for(const type of ['pointerup','pointercancel'])addEventListener(type,()=>set(stages,false))
+const big=document.querySelector('dialog')
+for(const p of document.querySelectorAll('.shot'))p.addEventListener('click',()=>{big.replaceChildren(p.cloneNode(true));big.showModal()})
+big.addEventListener('click',()=>big.close())
+</script>
+</body>
+</html>

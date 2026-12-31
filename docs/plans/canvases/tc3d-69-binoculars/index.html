@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binoculars</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 56px;background:#14161b;color:#e9ecf1;font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:20px;margin:40px 0 14px;padding-top:18px;border-top:1px solid #333944}
+h3{font-size:17px;font-weight:600;margin:0 0 10px}
+h3 b{display:inline-block;width:28px;height:28px;margin-right:6px;border-radius:50%;background:#e9ecf1;color:#14161b;text-align:center;line-height:28px}
+h3 em{margin-left:6px;padding:2px 8px;border-radius:10px;background:#1f5a3a;font:600 13px/1.4 "Segoe UI",system-ui,sans-serif}
+.lanes{display:grid;gap:22px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lane>img{display:block;width:100%;height:auto;margin-bottom:10px;border-radius:4px}
+.lane p{margin:6px 0 0}
+.worst{color:#f0b46a}
+#line-a>img,#line-b>img{max-width:700px}
+.stage{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:4px;margin-bottom:10px;container-type:inline-size;cursor:pointer;user-select:none;touch-action:manipulation}
+.stage>img{display:block;width:100%;height:100%}
+.lens{position:absolute;left:50%;top:50%;width:32.3cqw;height:32.3cqw;margin:-16.15cqw 0 0 -16.15cqw;border-radius:50%;overflow:hidden;visibility:hidden;box-shadow:0 0 0 .26cqw #15181d,0 .4cqw 1.6cqw rgba(0,0,0,.6)}
+.lens img{position:absolute;width:100cqw;height:56.25cqw;max-width:none;left:-33.85cqw;top:-11.975cqw}
+.open .lens{visibility:visible}
+#open-b .lens{transform:scale(0);transition:transform 150ms ease-out,visibility 0s 150ms}
+#open-b .open .lens{transform:none;transition:transform 150ms ease-out}
+@media(max-width:800px){body{padding:20px 14px 40px}.lanes,.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<h1>Binoculars: how should they look?</h1>
+<p>San Francisco tower, 7x: taxiway, final, phone. Click to enlarge.</p>
+
+<section>
+<h2>1. The look</h2>
+<div class="lanes">
+<article class="lane" id="look-a"><h3><b>A</b> Two round fields</h3>
+<img src="look-A-taxi.webp" width="1920" height="1080" alt="Airliner on a taxiway, about 1 NM away">
+<img src="look-A-final.webp" width="1920" height="1080" alt="Airliner on final, about 4 NM away">
+<img src="look-A-phone.webp" width="1688" height="780" alt="The same on a phone">
+<p>The picture fills two round fields; the rest is black.</p><p class="worst">Worst: you see no other traffic.</p></article>
+<article class="lane" id="look-b"><h3><b>B</b> One round lens <em>recommended</em></h3>
+<img src="look-B-taxi.webp" width="1920" height="1080" alt="Airliner on a taxiway, about 1 NM away">
+<img src="look-B-final.webp" width="1920" height="1080" alt="Airliner on final, about 4 NM away">
+<img src="look-B-phone.webp" width="1688" height="780" alt="The same on a phone">
+<p>The lens opens in the middle; the view around it stays still.</p><p class="worst">Worst: the lens covers what is behind it.</p></article>
+<article class="lane" id="look-c"><h3><b>C</b> Whole window</h3>
+<img src="look-C-taxi.webp" width="1920" height="1080" alt="Airliner on a taxiway, about 1 NM away">
+<img src="look-C-final.webp" width="1920" height="1080" alt="Airliner on final, about 4 NM away">
+<img src="look-C-phone.webp" width="1688" height="780" alt="The same on a phone">
+<p>Everything zooms, with a soft dark edge.</p><p class="worst">Worst: you lose track of where you are looking.</p></article>
+</div>
+</section>
+
+<section>
+<h2>2. Beside the picture</h2>
+<div class="lanes two">
+<article class="lane" id="line-a"><h3><b>A</b> Nothing</h3>
+<img src="line-A.webp" width="700" height="490" alt="The lens with nothing beside it">
+<p>Only the picture.</p><p class="worst">Worst: labels off, no callsign.</p></article>
+<article class="lane" id="line-b"><h3><b>B</b> Strength and callsign <em>recommended</em></h3>
+<img src="line-B.webp" width="700" height="490" alt="The lens with a small line under it: 7x UAL123">
+<p>A small line under the lens.</p><p class="worst">Worst: the callsign shows twice.</p></article>
+</div>
+</section>
+
+<section>
+<h2>3. Opening</h2>
+<p>Hold B, or press a picture.</p>
+<div class="lanes two">
+<article class="lane" id="open-a"><h3><b>A</b> At once</h3>
+<div class="stage" data-no-lightbox><img src="wide.webp" alt="The view from the tower" draggable="false"><div class="lens"><img src="taxi.webp" alt="" draggable="false"></div></div>
+<p>Opens on the key press.</p><p class="worst">Worst: a hard jump.</p></article>
+<article class="lane" id="open-b"><h3><b>B</b> Grows in 150 ms <em>recommended</em></h3>
+<div class="stage" data-no-lightbox><img src="wide.webp" alt="The view from the tower" draggable="false"><div class="lens"><img src="taxi.webp" alt="" draggable="false"></div></div>
+<p>Grows from the middle.</p><p class="worst">Worst: a short wait, every time.</p></article>
+</div>
+</section>
+<script>
+const stages=[...document.querySelectorAll('.stage')]
+const set=(list,on)=>{for(const s of list)s.classList.toggle('open',on)}
+const isB=(e)=>e.key.toLowerCase()==='b'&&!e.ctrlKey&&!e.metaKey&&!e.altKey
+addEventListener('keydown',(e)=>{if(isB(e)&&!e.repeat)set(stages,true)})
+addEventListener('keyup',(e)=>{if(e.key.toLowerCase()==='b')set(stages,false)})
+addEventListener('blur',()=>set(stages,false))
+for(const s of stages){
+  s.addEventListener('pointerdown',()=>set([s],true))
+  s.addEventListener('contextmenu',(e)=>e.preventDefault())
+}
+for(const type of ['pointerup','pointercancel'])addEventListener(type,()=>set(stages,false))
+</script>
+</body>
+</html>
