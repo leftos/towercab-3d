@@ -336,7 +336,6 @@
 - [ ] TC3D-56 Native glTF gear animation (E1)
 - [ ] TC3D-57 Spike: do converted models keep nav and strobe light meshes (E2-c)
 - [ ] TC3D-58 Aircraft custom shaders for tint and night boost (E2)
-- [ ] TC3D-69 Design a binoculars key for a quick zoom on the selected aircraft · release vNext
 - [ ] TC3D-70 Design METAR-accurate visibility: RVR, vertical visibility and calibrated fog
 - [ ] TC3D-71 Design airport lighting: runway, approach and taxiway lights and stop bars · release vNext+1
 - [ ] TC3D-72 Design replay clips: marks, trimmed export and video
@@ -345,9 +344,7 @@
 - [ ] TC3D-75 Design a command palette for airports, bookmarks, aircraft and toggles
 - [ ] TC3D-159 Design VR on Cesium through WebXR
 - [ ] TC3D-210 Replace the terrain flattening with the greenfield airfield surface · release vNext
-- [/] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext
-  - [ ] TC3D-929 Read the nose wheel and its steering from each aircraft model · release vNext
-  - [ ] TC3D-930 Tell remote browsers whether an aircraft's heading is true · release vNext
+- [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext
   - [ ] TC3D-931 Model the two pushback tugs · release vNext
   - [ ] TC3D-932 Draw the tug at the nose, and turn the nose wheels with it · release vNext
   - [ ] TC3D-933 Light the tugs' lamps and beacon at night · release vNext
@@ -359,7 +356,7 @@
 - [ ] TC3D-871 Remove the regular streaks in a closed cloud layer at sunset · release vNext
 - [ ] TC3D-872 Add free live real-world traffic from adsb.fi and other ADS-B sources · release vNext
   - [ ] TC3D-897 ADS-B stage 2: draw the source with a fixed delay and hold silent aircraft · release vNext
-    - [ ] TC3D-901 ADS-B stage 2c: bring silent aircraft back without a glide, and never mix them with another source · release vNext
+    - [ ] TC3D-941 ADS-B stage 2c, part 2: judge and record the end of an ADS-B turn on one clock · release vNext
   - [ ] TC3D-898 ADS-B stage 3: let users pick the source, with settings, status, sync and credits · release vNext
 - [ ] TC3D-874 Read live traffic from the user's own ADS-B receiver · release vNext
 - [ ] TC3D-909 Show the runways in use from the VATSIM or real-world ATIS beside the METAR · release vNext+1
@@ -378,7 +375,6 @@
 - [ ] TC3D-492 Keep the top bar heading current while an inset follows an aircraft · release vNext
 - [ ] TC3D-493 Put the camera at the cab at once after an airport is selected · release vNext
 - [ ] TC3D-494 Load an inset viewport after the page is reloaded · release vNext
-- [ ] TC3D-499 Give an inset the keyboard back when you click into it · release vNext
 - [ ] TC3D-521 Pass the reference altitude in meters to the label range and the Nearby Aircraft list · release vNext
 - [ ] TC3D-522 Let an inset's own top-down view decide whether clouds hide its labels · release vNext
 - [ ] TC3D-527 Tell the main window about view mode, top-down height, follow zoom and label position set in an inset · release vNext
@@ -432,6 +428,7 @@
 - [ ] TC3D-907 Keep interpolated weather while following an aircraft without an airport · release vNext+1
 - [ ] TC3D-923 Keep terrain and map buildings in the app's tile cache · release vNext+1
 - [ ] TC3D-927 Ask for the nearest station's weather when interpolated weather is switched off during a follow
+- [ ] TC3D-942 Check the lengths of five more small types in the aircraft size table
 
 ## No project
 
@@ -440,7 +437,6 @@
 ## Design files
 
 - [adsb-fi.md](adsb-fi.md) — TC3D-872, TC3D-874, TC3D-875
-- [adsb-stage2.md](adsb-stage2.md) — TC3D-901
 - [aircraft-motion-review.md](aircraft-motion-review.md) — TC3D-52, TC3D-53, TC3D-181, Aircraft motion model
 - [aircraft-orientation-yaat-data.md](aircraft-orientation-yaat-data.md) — TC3D-52
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-159, Babylon to Cesium migration
@@ -452,7 +448,7 @@
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
-- [pushback-tug.md](pushback-tug.md) — TC3D-363, TC3D-929, TC3D-930, TC3D-931, TC3D-932, TC3D-933, TC3D-934, TC3D-935
+- [pushback-tug.md](pushback-tug.md) — TC3D-363, TC3D-931, TC3D-932, TC3D-933, TC3D-934, TC3D-935
 - [releases.md](releases.md) — Babylon to Cesium migration
 - [remote-server-security.md](remote-server-security.md) — TC3D-175
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
