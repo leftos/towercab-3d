@@ -1,6 +1,6 @@
 ---
 name: prepare-release
-description: Prepare a new TowerCab 3D release. Walks through version bump, CHANGELOG promotion, pre-release checks, signed build, commit/tag/push, and post-release notes editing. Interactive — asks for confirmation at the draft-review checkpoint before any push.
+description: Prepare a new TowerCab 3D release. Walks through version bump, CHANGELOG promotion, pre-release checks, signed build, commit/tag/push, post-release notes editing, and the leftos.dev page. Interactive — asks for confirmation at the draft-review checkpoint before any push.
 ---
 
 # Prepare a TowerCab 3D Release
@@ -166,6 +166,8 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
 5. **Build the release body** locally:
 
    ```
+   **Watch the video of this release:** [YouTube link; leave the line out when the release has no video]
+
    ## Highlights
 
    - [highlight 1]
@@ -212,6 +214,18 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
    Each Done issue of `vNext` whose landing commit (its `Landed <sha>` comment) is in the tag's history moves into a new release named `vX.X.X-alpha` and gets the comment `Released vX.X.X-alpha`; that release is completed. No issue changes state: each went to Done, and its GitHub issue closed, when it was landed.
 
    The rest stay in `vNext`, every issue of `vNext+1` moves up into `vNext`, and both placeholders keep their ids (`~/.claude/docs/plan-operations.md`, **release**). Report the lines it prints per issue. If it exits 2 with `LINEAR_OAUTH_CLIENT_ID is not set`, the shell predates the user variables: run it from PowerShell after `$env:LINEAR_OAUTH_CLIENT_ID = [Environment]::GetEnvironmentVariable('LINEAR_OAUTH_CLIENT_ID','User')` and the same for `LINEAR_OAUTH_CLIENT_SECRET`.
+
+8. **Update the website, leftos.dev.** Every release ends with its page brought up to date, in the site's own repo, `X:/dev/leftos.dev`. Read that repo's `CLAUDE.md` first: no third-party scripts or embeds, WebP pictures at most 2064 px wide, root-relative links, and a higher `?v=` on every page when the stylesheet or script changes. Check `git status` there, and keep any work of another session.
+
+   - `towercab-3d/index.html`: the version in the pill, the trailer (its YouTube link, and a poster from the film without captions), and the **New in vX.X.X** section, replaced whole: four pictures with a short text each, a card for the rest, and the link to the release notes. A release without a video keeps the last trailer, named by its version.
+   - The rest of that page: read every claim against `USER_GUIDE.md` and the CHANGELOG section, and correct what the release changed. Replace a screenshot that shows an old screen or an old look.
+   - `index.html`: the version and the picture on the TowerCab 3D card.
+   - `privacy-policy.html`: when the release changed what the app sends, stores or shares, with its "Last updated" date.
+   - Pictures come from this version: the new build's stills of item 4 (`<folder>/<label>/<view>--<label>.png`), the film's takes, or a fresh still. New pictures get new file names, since browsers and Cloudflare keep the old ones; delete the files no page uses.
+
+   Serve the folder on `127.0.0.1` and look at both pages in light, dark and at 390 px wide: no broken picture, no sideways scroll. Show the owner the preview, then commit and push there, and deploy with `bash ./deploy.sh`. The deploy deletes nothing on the server, so name the files left there to the owner.
+
+   Then open https://leftos.dev/towercab-3d/ and check the version, the trailer link and the new pictures.
 
 ## Errors and recovery
 
