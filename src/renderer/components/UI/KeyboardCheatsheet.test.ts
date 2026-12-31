@@ -26,6 +26,10 @@ describe('the camera keys on the sheet', () => {
     expect(camera).toContainEqual(['= -', 'Zoom in / out — altitude in top-down view, distance in orbit mode'])
   })
 
+  it('have one line for the binoculars', () => {
+    expect(camera.filter(([keys]) => keys === 'B')).toHaveLength(1)
+  })
+
   it('have no line for Z and C, which do nothing', () => {
     expect(camera.filter(([keys]) => /\b[ZC]\b/.test(keys))).toEqual([])
   })

@@ -15,6 +15,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WEATHER_STAGE_INSET_RESIZE_SETTLE_MS } from '@/constants'
+import { useInsetBinoculars } from '@/hooks/useInsetBinoculars'
+import { useBinocularStore } from '@/stores/binocularStore'
 import { insetAreaShare, insetIframeUrl } from '@/utils/insetAreaShare'
 import { useInsetLabelClickGuard } from '../../hooks/useInsetLabelClickGuard'
 import { useViewportStore } from '../../stores/viewportStore'
@@ -29,7 +31,7 @@ interface InsetCesiumViewerProps {
  * Message types received from inset iframe
  */
 interface InsetMessage {
-  type: 'inset-ready' | 'inset-focus' | 'camera-change' | 'aircraft-select' | 'error' | 'debug-log'
+  type: 'inset-ready' | 'inset-focus' | 'camera-change' | 'aircraft-select' | 'binoculars' | 'error' | 'debug-log'
   viewportId: string
   payload?: unknown
   /** When true, manipulation has ended and this is the final state to persist */
@@ -117,6 +119,8 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
         case 'inset-focus':
           // User clicked/interacted with the inset - activate this viewport
           useViewportStore.getState().setActiveViewport(viewportId)
+          // An inset that was active already hears of no activation, and a click there does not bring it the keys
+          iframeRef.current?.focus()
           break
 
         case 'camera-change': {
@@ -172,6 +176,12 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
           }
           break
         }
+
+        case 'binoculars':
+          useBinocularStore
+            .getState()
+            .reportInset(viewportId, (payload as { isZoomed?: unknown } | undefined)?.isZoomed === true)
+          break
 
         case 'aircraft-select':
           // Propagate aircraft selection to main app
@@ -263,6 +273,7 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
   }, [iframeSrc])
 
   useInsetLabelClickGuard(iframeReady, sendToIframe)
+  useInsetBinoculars(viewportId, iframeReady, sendToIframe, iframeRef)
 
   // Subscribe to viewport store changes to forward camera updates to iframe
   useEffect(() => {

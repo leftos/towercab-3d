@@ -111,7 +111,7 @@ Remote devices with touchscreens have specialized controls:
 | **Virtual joystick** | Move camera position (appears in bottom-left, equivalent to WASD keys) |
 | **Tap aircraft datablock** | Follow that aircraft |
 
-The round button at the right edge, above the controls bar, shows or hides the virtual joystick.
+The round button at the right edge, above the controls bar, shows or hides the virtual joystick. The button beside it is the [binoculars](#binoculars).
 
 **Virtual joystick sensitivity:** Adjust in Settings > Camera & input > Camera > Joystick sensitivity (range: 1-10, default: 5)
 
@@ -325,6 +325,18 @@ TowerCab 3D offers two primary view modes:
 | **Mouse Wheel Down** | Zoom out (increase FOV) | Decrease altitude |
 | **+ or =** | Zoom in | Increase altitude |
 | **-** | Zoom out | Decrease altitude |
+
+### Binoculars
+
+Press **B** for a quick, closer look, through the frame of a pair of binoculars. Hold the key and the zoom lasts until you let go; tap it and the zoom stays until you tap it again or press **Escape**. Either way you get back the view you had.
+
+- **Where they look:** at the aircraft you are following, keeping it in the middle; with none followed, at the point under the mouse pointer (or the middle of the view when the pointer is not over it).
+- **How strong:** 7x at first. The mouse wheel, **+** and **-**, or a pinch change it from 3x to 20x, and the last strength is remembered. If your view is already zoomed further than that, the binoculars start from there.
+- **Looking around:** drag to move the aim, unless you are following an aircraft. The keys and joystick that move or turn the camera do nothing meanwhile, and one you are still holding afterwards works again once you let go of it.
+- **Phones and tablets:** hold or tap the binocular button above the controls bar. It aims at the followed aircraft, or the middle of the view, and the **+** and **-** buttons by the joystick change the strength.
+- **Insets:** the binoculars open in the active view, so click into an inset to use them there. An inset keeps its own change of strength only while it is open.
+
+They also close when you switch views, view or follow modes, airports or the followed aircraft, load a bookmark, reset the view or go **Back to cab**, look at an aircraft or runway, open a dialog, the command line, Settings or the Mods screen, or leave the window. They do not open on the globe with nothing followed, or while you are repositioning a tower cab.
 
 ### Reset Controls
 
@@ -1408,6 +1420,7 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 | + or = | Zoom in |
 | - | Zoom out |
 | Mouse Wheel | Smooth zoom |
+| B | [Binoculars](#binoculars): hold, or tap to keep |
 
 ### View Controls
 
@@ -1424,7 +1437,7 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 |-----|--------|
 | O | Switch between tower and orbit |
 | W/A/S/D (orbit mode) | Leave orbit mode and look at the aircraft |
-| Escape | Stop following |
+| Escape | Close the binoculars if open, else stop following |
 
 ### Tools
 
@@ -1487,7 +1500,7 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 | Key | Action |
 |-----|--------|
 | Ctrl+, (Cmd+, on Mac) | Open Settings and focus its icon column |
-| Escape | Close modals or the Settings drawer, stop following, exit measuring mode |
+| Escape | Close modals or the Settings drawer, close the binoculars, stop following, exit measuring mode |
 
 ---
 

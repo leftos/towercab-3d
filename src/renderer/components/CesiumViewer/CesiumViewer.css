@@ -22,13 +22,13 @@
 }
 
 /* Map data credits: Cesium's credit display as a compact strip at the bottom of the main view, above
-   the datablock canvas: one line at the right where it fits, else wrapped between credits, since every
+   the datablock canvas and the binoculars' frame: one line at the right where it fits, else wrapped between credits, since every
    credit must be readable in full. Only the strip takes pointer events, so the map around it stays
    draggable. Insets keep their credits in a detached div and show no strip. */
 .cesium-viewer-container .cesium-viewer-bottom {
   display: flex;
   justify-content: flex-end;
-  z-index: 11;
+  z-index: 12;
   /* useMapCreditBand adds this space to the strip's height to set --map-credits-h */
   padding: 0 calc(var(--drawer-w) + 6px) 4px 6px;
   pointer-events: none;
@@ -38,10 +38,10 @@
   display: none;
 }
 
-/* On touch screens the strip starts at the left and stops short of the touch button beside it */
+/* On touch screens the strip starts at the left and stops short of the two touch buttons beside it */
 :root:has(.touch-controls-toggle) .cesium-viewer-container .cesium-viewer-bottom {
   justify-content: flex-start;
-  padding-right: calc(var(--drawer-w) + var(--touch-toggle-size) + 16px);
+  padding-right: calc(var(--drawer-w) + 2 * var(--touch-toggle-size) + 24px);
 }
 
 .cesium-viewer-container .cesium-viewer-bottom .cesium-widget-credits {

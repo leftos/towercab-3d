@@ -12,6 +12,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Camera behaviour | `hooks/useCesiumCamera.ts` → `utils/orbitLag.ts` → `hooks/interpolation/interpolationClock.ts` → `utils/cameraGround.ts` → `utils/terrainCache.ts` (`fineGroundHeight`) → `hooks/useCameraInput.ts` → `stores/viewportStore.ts` → `utils/orbitLag.test.ts`, `hooks/useCesiumCamera.orbitLag.test.ts`, `hooks/interpolation/interpolationClock.test.ts` | "Camera State Flow" below |
 | Add or change a camera mode (tower follow, orbit, or a new one such as on-plane or director) | `types/camera.ts` (`FollowMode`, `ViewportCameraState`) → `stores/viewportStore.ts` (`followAircraft`, `followAircraftInOrbit`, `setFollowMode`, `toggleFollowMode`) → `hooks/useCesiumCamera.ts` (the per-frame follow branches) → `utils/cameraGeometry.ts` → `utils/viewingContext.ts` → `hooks/useCameraInput.ts` (keys, what breaks a follow) → `utils/inputVelocity.ts` → `hooks/useTouchInput.ts` → `components/UI/AircraftPanel.tsx`, `GlobalSearchPanel.tsx`, `ControlsBar.tsx`, `TouchControls.tsx`, `MagnificationIndicator.tsx` → `types/shared-worker.ts` (`CameraStateUpdate`) → `components/Viewport/InsetCesiumViewer.tsx` → `utils/insetCamera.ts` → `utils/insetCameraReporter.ts` → `stores/viewport/globalSettingsSync.ts` and `services/airportChecks.ts` (the modes a saved or imported view may hold) → `hooks/useAgentHarness.ts` → `types/harness.ts` → `hooks/useCesiumCamera.test.ts`, `utils/insetCamera.test.ts`, `utils/insetCameraReporter.test.ts` | "Camera State Flow" and "Footguns" below |
 | Move the camera to a preset (defaults, bookmarks, a go-to button) | `stores/viewportStore.ts` (`resetToDefault`, `resetToAppDefault`, `loadBookmark`, `goToCab`, `stopFollowing`, `setViewMode`) → `stores/airportStore.ts` (`defaultEye`) → `services/ModService.ts` (`getDefaultCamera`, `hasDefaultCameraInCab`, `getScenery`) → `hooks/useCabInUse.ts` → `hooks/useCesiumCamera.ts` → `hooks/useCameraInput.ts` → `components/UI/ControlsBar.tsx` with `ControlsBar.css`, `MoreMenu.tsx`, `ReplayControls.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `utils/insetCamera.ts` → `tests/viewportStore.defaultCamera.test.ts`, `components/UI/ControlsBar.cab.test.ts` | "Camera State Flow", "Tower Point and Saved Offsets", "Bookmark System" below |
+| Lay a temporary zoom or aim over a view without changing it (the binoculars), or find who reads the field of view | `stores/binocularStore.ts` → `stores/binocularPress.ts` → `hooks/useBinocularKeys.ts` → `hooks/useBinocularCamera.ts` → `hooks/binocularCamera.ts` → `utils/binocularAim.ts`, `utils/binoculars.ts` → `hooks/binocularEnds.ts` → `hooks/binocularInput.ts`, `hooks/binocularHeldKeys.ts` → `hooks/useCameraInput.ts`, `hooks/useCameraWheel.ts`, `hooks/useTouchInput.ts` → `hooks/useInsetBinoculars.ts` → `components/UI/BinocularOverlay.tsx`, `BinocularButton.tsx` → `hooks/useCesiumCamera.ts` (flights and follow writes) → `hooks/useRenderCulling.ts` (reads the field of view) → `components/UI/MagnificationIndicator.tsx` | "Binoculars" below |
 | Move a bundled tower position | `scripts/shipping/data-generation/measured_tower_eyes.csv` → `scripts/shipping/data-generation/scrape-tower-positions.py --measured-only` → `services/ModService.ts` → `utils/towerHeight.ts` → `utils/cameraGeometry.ts` | "Tower Point and Saved Offsets" below |
 | Send, clear or replay something between the main window and its insets (weather, settings, aircraft, models, a new message) | `stores/aircraftTimelineStore.ts` → `hooks/useAircraftModels.ts` → `types/shared-worker.ts` → `services/SettingsSharedWorkerService.ts` → `workers/shared-data.worker.ts` → `hooks/useSharedWorkerConsumer.ts` → `components/InsetApp.tsx` → `hooks/useInsetStoreSync.ts` → `hooks/useInsetStoreSync.test.ts`, `tests/insetModels.test.ts`, `tests/sourceDrops.test.ts` | [inset-architecture.md](../inset-architecture.md), "Communication Channels" |
 | Report something set in an inset back to the main window | `components/InsetApp.tsx` → `utils/insetCameraReporter.ts` → `types/shared-worker.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `utils/insetCamera.ts` → `stores/viewport/globalSettingsSync.ts` | [inset-architecture.md](../inset-architecture.md), "Persistence" |
@@ -49,7 +50,7 @@ Camera State Structure:
   viewMode: '3d' | 'topdown',
   heading: 0-360,
   pitch: -90 to 90,
-  fov: 10-120,
+  fov: 3-120,
   positionOffset: {x, y, z},
   topdownAltitude: meters,
   followingCallsign: string | null,
@@ -119,6 +120,21 @@ useCesiumCamera detects the change and moves the camera
 A saved default view (`saveCurrentAsDefault`) takes the same path. A page reads the views in `global-settings.json` when it loads (`loadFromGlobalSettings`), so another device sees a new bookmark on its next load.
 
 The sync works by comparing configs, so an action that changes a saved view builds new config objects rather than editing the stored ones. An inset never syncs, and `globalSettingsApi.write` blocks a write from one.
+
+## Binoculars
+
+A temporary zoom laid over one view (B, or the binocular button on a touch screen). It writes nothing to the kept view: `viewportStore` holds it unchanged, and the camera hooks go on writing it to Cesium. `binocularStore` is not saved and holds only the zoom (hold, aim, strength, how far it is open); the last strength is the device setting `camera.binocularStrength`, which has no row in the drawer.
+
+- **Where it is written.** `useBinocularCamera` adds a `scene.preRender` listener after `useCesiumCamera`'s. Each frame `createBinocularCamera` (`hooks/binocularCamera.ts`) takes what the camera code wrote as the kept view (direction and up apart from the field of view), writes the zoomed aim and field of view in its place, and writes the kept ones back at the end. It never moves the camera.
+- **Aim and strength.** A followed aircraft is tracked; else the direction under the pointer, read once at the press; else the middle of the view (no pointer over it, or the touch button). A strength is times the `FOV_DEFAULT` view, and a kept view narrower than that starts at its own (`startStrength`). The opening steps by drawn frames' `performance.now`.
+- **Refused** on the bare globe with nothing followed, in the tower positioning wizard, during a main-view flight and while input is blocked (`zoomableCamera`, `stores/binocularPress.ts`). A press during a look-at turn finishes the turn first, then zooms.
+- **Ends at once** (`watchBinocularEnds`, `hooks/binocularEnds.ts`; store subscribers run before React renders, so a flight starts from the kept camera): another airport, active view, view mode, follow mode or followed aircraft, a look-at turn set, a bookmark, the wizard, and a view reset or Back to cab.
+- **Closes with the movement back** on a second tap, the release of a hold, Escape, the loss of the window's focus, a bar screen or anything that blocks input. Escape goes: modal or drawer, pending datablock, zoom, follow. A resize keeps the zoom.
+- **A new action that puts a view somewhere** calls `tellViewReset` (`stores/viewResets.ts`) before it writes: it may change nothing the store subscribers can see, and must end the zoom all the same.
+- **While zoomed** the wheel, a pinch, = and -, and the screen's + and - change the strength; a drag moves the aim unless an aircraft is tracked (`hooks/binocularInput.ts`).
+- **Held keys.** A camera key or joystick held, or refused, during the zoom does nothing until it is let go, its repeats included, also after the zoom has closed (`hooks/binocularHeldKeys.ts`, `VirtualJoystick`). A drag or pinch the zoom took never moves the view (`createBinocularGesture`).
+- **Insets.** Each window zooms its own view with its own store. The main window's touch button asks the active inset by message, and the inset reports whether it is zoomed (`hooks/useInsetBinoculars.ts`; [inset-architecture.md](../inset-architecture.md)). For what the inset cannot see, the main window closes its zoom. An inset keeps a changed strength only while it is open.
+- **Over the picture** `BinocularOverlay` draws the frame (`utils/binocularFrame.ts`; a window taller than wide gets two tall fields) and the strength, above the datablocks and under the map credits. `useBinocularFrame` draws the frame ahead, in idle time once the canvas is there and after each resize, so the first opening does not pay for it. The magnification figure and the command line's idle hint hide meanwhile.
 
 ## Multi-Viewport Architecture
 
@@ -245,6 +261,13 @@ useCesiumCamera(viewer, viewportId, interpolatedAircraft)
 - Turns off Cesium's own lift of a camera below the terrain
 - Makes up once, after the flight, for a placement that a running flight drops
 
+#### Step 8a: useBinocularCamera and useBinocularKeys
+
+useBinocularCamera(viewer, viewportId, interpolatedAircraft, isInputEnabled), then useBinocularKeys(viewer, viewportId, isInputEnabled)
+
+- Lays the zoom over what step 8 wrote ("Binoculars" above), so its preRender listener must be added after that one
+- An inset that is not activated has neither, which ends its zoom
+
 #### After the hooks above: useFrameListeners
 
 useFrameListeners(viewer, { updateCameraPosition, setCameraGeoPosition, isInset, ... })
@@ -268,6 +291,14 @@ useInsetTurns(viewer, { isInset, maxFps })
 - `hooks/`: Frame hook (useFrameListeners: performance phase marks, the GPU timer, camera-position tracking)
 - `stores/airportStore.ts`
 - `stores/viewportStore.ts`: PRIMARY CAMERA STORE
+- `stores/binocularStore.ts`, `stores/binocularPress.ts`: the zoom's state, not saved, and what a press of the key or button does
+- `stores/viewResets.ts`: tells of a view about to be put back to a default; imports no store
+- `hooks/useBinocularCamera.ts`, `hooks/useBinocularKeys.ts`, `hooks/useInsetBinoculars.ts`, `hooks/useBinocularFrame.ts`: the binoculars' hooks
+- `hooks/binocularCamera.ts`, `hooks/binocularEnds.ts`, `hooks/binocularInput.ts`, `hooks/binocularHeldKeys.ts`: the camera layer, its ends and its input
+- `hooks/useCameraWheel.ts`: the mouse wheel over a view
+- `hooks/pendingDatablock.ts`: Escape's cancel of a pending datablock position
+- `components/UI/BinocularOverlay.tsx`, `BinocularButton.tsx`: the frame with the strength, and the touch button
+- `utils/binocularAim.ts`, `utils/binoculars.ts`, `utils/binocularFrame.ts`: aim, strength and opening, and the frame picture
 - `utils/orbitLag.ts`: the orbit follow camera's lag
 - `hooks/interpolation/interpolationClock.ts`: the clock that goes forward with the drawn aircraft states
 - `utils/towerHeight.ts`: tower position calculation
@@ -288,4 +319,5 @@ useInsetTurns(viewer, { isInset, maxFps })
 ## Tests
 
 - `tests/viewportStore.defaultCamera.test.ts`, `tests/useCesiumCamera.test.ts`, `tests/useTowerGround.test.ts` and `tests/orbitDefaults.test.ts`: where the camera stands.
+- `hooks/useBinocularCamera.test.ts`, `hooks/useBinocularKeys.test.ts`, `hooks/useCameraInput.binoculars.test.ts` and the other `*inocular*.test.ts` files: the binoculars.
 - `stores/viewportStore.insetPersistence.test.ts` and `hooks/useInsetStoreSync.test.ts`: insets.

@@ -697,11 +697,6 @@ export interface GraphicsSettings {
 }
 
 /**
- * Camera behavior settings
- *
- * Settings for camera movement speed and input sensitivity.
- */
-/**
  * Per-axis invert flags for an input device
  *
  * Allows users to flip the horizontal (X) or vertical (Y) axis of an
@@ -715,9 +710,13 @@ export interface AxisInvertSettings {
   invertY: boolean
 }
 
+/** Camera movement, zoom and input sensitivity */
 export interface CameraSettings {
   /** Default field of view in degrees (10-120, default: 60) */
   defaultFov: number
+
+  /** Strength of the binoculars as last used on this device (3-20 times, default: 7) */
+  binocularStrength: number
 
   /** Camera movement speed (1-10 scale, default: 5) */
   cameraSpeed: number
@@ -2007,6 +2006,7 @@ export const DEFAULT_SETTINGS: Omit<
   },
   camera: {
     defaultFov: 60,
+    binocularStrength: 7,
     cameraSpeed: 5,
     mouseSensitivity: 1.0,
     joystickSensitivity: 5,

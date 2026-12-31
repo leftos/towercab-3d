@@ -14,6 +14,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { readBinocularRequest, useBinocularReport } from '@/hooks/useInsetBinoculars'
+import { answerBinocularRequest } from '@/stores/binocularPress'
 import { readAreaShare } from '@/utils/insetAreaShare'
 import { useInsetStoreSync } from '../hooks/useInsetStoreSync'
 import { enableObservationAutoFeed, useSharedWorkerConsumer } from '../hooks/useSharedWorkerConsumer'
@@ -38,7 +40,7 @@ interface InsetAppProps {
  * Message types sent from inset to parent
  */
 interface InsetToParentMessage {
-  type: 'inset-ready' | 'inset-focus' | 'camera-change' | 'aircraft-select' | 'error'
+  type: 'inset-ready' | 'inset-focus' | 'camera-change' | 'aircraft-select' | 'binoculars' | 'error'
   viewportId: string
   payload?: unknown
   /** When true, manipulation has ended and this is the final state to persist */
@@ -57,6 +59,7 @@ interface ParentToInsetMessage {
     | 'set-activated'
     | 'set-label-clicks-taken'
     | 'set-area-share'
+    | 'binoculars'
     | 'request-focus'
   viewportId: string
   payload?: unknown
@@ -109,6 +112,13 @@ function InsetApp({ viewportId, parentOrigin, initialAreaShare }: InsetAppProps)
     },
     [parentOrigin],
   )
+
+  // The main window hides its zoom factor and stops its joystick while this view is zoomed
+  const reportBinoculars = useCallback(
+    (isZoomed: boolean) => sendToParent({ type: 'binoculars', viewportId, payload: { isZoomed } }),
+    [viewportId, sendToParent],
+  )
+  useBinocularReport(reportBinoculars)
 
   // Initialize viewport in local viewportStore when component mounts
   // The inset's viewportStore may have rehydrated state from localStorage (shared with main app)
@@ -338,6 +348,13 @@ function InsetApp({ viewportId, parentOrigin, initialAreaShare }: InsetAppProps)
             break
           }
           setInsetAreaShare(share)
+          break
+        }
+
+        case 'binoculars': {
+          const request = readBinocularRequest(payload)
+          if (request) answerBinocularRequest(viewportId, request)
+          else console.warn('[InsetApp] Ignoring an unusable binoculars message:', payload)
           break
         }
 

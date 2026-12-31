@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { isZoomed, useBinocularStore } from '@/stores/binocularStore'
 import { useDatablockPositionStore } from '../../stores/datablockPositionStore'
 import { useUIFeedbackStore } from '../../stores/uiFeedbackStore'
 import { useViewportStore } from '../../stores/viewportStore'
@@ -205,7 +206,9 @@ function CommandInput() {
     }
   }, [isActive, isModsOpen, inputBuffer, processCommand])
 
-  const showIdleHint = !isActive && !feedback && !pendingDirection && Boolean(currentAirportIcao)
+  // The strength of the binoculars stands where the hint does
+  const isMainViewZoomed = useBinocularStore(isZoomed)
+  const showIdleHint = !isActive && !feedback && !pendingDirection && !isMainViewZoomed && Boolean(currentAirportIcao)
 
   if (!isActive && !feedback && !pendingDirection && !currentAirportIcao) {
     return null

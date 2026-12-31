@@ -33,6 +33,7 @@ const SECTIONS: Section[] = [
       { keys: ['Q', 'E'], label: 'Move camera down / up', note: '3D view, not in orbit mode' },
       { keys: ['=', '-'], label: 'Zoom in / out', note: 'altitude in top-down view, distance in orbit mode' },
       { keys: ['Wheel'], label: 'Zoom / altitude / distance', note: 'as for = and - above' },
+      { keys: ['B'], label: 'Binoculars: hold, or tap to keep' },
     ],
   },
   {

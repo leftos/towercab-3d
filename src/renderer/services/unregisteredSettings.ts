@@ -4,6 +4,7 @@
  */
 
 import type { DeviceStore, SharedStore } from '@/components/UI/settings/registry/types'
+import { BINOCULAR_STRENGTH_MAX, BINOCULAR_STRENGTH_MIN } from '@/constants'
 import type { FileSetting, Values } from '@/services/settingsFileValues'
 import { valueAt } from '@/services/settingsFileValues'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
@@ -70,6 +71,16 @@ export const UNREGISTERED_SECTIONS: readonly { title: string; settings: readonly
       ),
       deviceValue('aircraft.pinFollowedAircraftToTop', isBoolean, (store, pinFollowedAircraftToTop) =>
         store.updateAircraftSettings({ pinFollowedAircraftToTop }),
+      ),
+    ],
+  },
+  {
+    title: 'Binoculars',
+    settings: [
+      deviceValue(
+        'camera.binocularStrength',
+        isNumberFrom(BINOCULAR_STRENGTH_MIN, BINOCULAR_STRENGTH_MAX),
+        (store, binocularStrength) => store.updateCameraSettings({ binocularStrength }),
       ),
     ],
   },

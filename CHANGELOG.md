@@ -5,6 +5,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Press **B** for binoculars: the view zooms in on the aircraft you follow, or on the point under the mouse. Hold or tap; the wheel changes the strength.
 - KIAD joins the official scenery with its real control tower, the old one of 1962 and the main terminal; you look out from the height of the new cab.
 - KJFK joins the official scenery with its real control tower; you look out from the height of its cab.
 - A scenery mod can now replace one part of a map building whose outline covers several, and the rest stays; the modding guide shows how.
@@ -16,6 +17,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - After a shower, wet runways and aprons now take on a little of the clearing sky's blue instead of a flat grey haze.
 
 ### Fixed
+- A click in an inset now gives it the keyboard again, so its camera keys work at once.
+- One tap on the + or - button of a touch screen now zooms by one step, not two.
 - When the weather service is too busy to answer, the app now asks again after a minute instead of five.
 - RealTraffic's aircraft now come back by themselves after a failed request, a lost session or a server that could not be reached.
 - Closing an airport now stops loading RealTraffic's aircraft around it.

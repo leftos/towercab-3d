@@ -1,5 +1,9 @@
 import * as Cesium from 'cesium'
 import { useEffect, useMemo, useRef } from 'react'
+import { createHeldKeys } from '@/hooks/binocularHeldKeys'
+import { createBinocularGesture, escapeBinoculars, isViewZoomed } from '@/hooks/binocularInput'
+import { cancelPendingDatablock } from '@/hooks/pendingDatablock'
+import { isTouchDevice } from '@/utils/deviceDetection'
 import { isFreshEscape } from '../components/UI/settings/drawerRules'
 import {
   FOLLOW_ZOOM_MAX,
@@ -32,7 +36,11 @@ import {
   MOVEMENT_KEYS,
 } from '../utils/inputVelocity'
 import { hasViewingContext } from '../utils/viewingContext'
+import { useCameraWheel } from './useCameraWheel'
 import { useTouchInput } from './useTouchInput'
+
+/** A left drag pulls the top-down picture along, so the aim goes the other way */
+const PULLED = { invertX: true, invertY: true }
 
 interface UseCameraInputOptions {
   /** Callback when user manually breaks out of tower follow mode */
@@ -257,6 +265,8 @@ export function useCameraInput(
   const isDraggingRef = useRef(false)
   const isLeftDraggingRef = useRef(false)
   const lastMousePosRef = useRef({ x: 0, y: 0 })
+  const binocularGestureRef = useRef(createBinocularGesture())
+  const heldKeysRef = useRef(createHeldKeys())
 
   // Smooth keyboard movement state
   const pressedKeysRef = useRef<Set<string>>(new Set())
@@ -327,6 +337,7 @@ export function useCameraInput(
       setActiveViewport(viewportIdRef.current)
       isActiveRef.current = true
       startManipulation()
+      binocularGestureRef.current.start()
       if (viewModeRef.current === 'topdown') {
         isLeftDraggingRef.current = true
         lastMousePosRef.current = { x: movement.position.x, y: movement.position.y }
@@ -354,6 +365,8 @@ export function useCameraInput(
       isDraggingRef.current = true
       startManipulation()
       lastMousePosRef.current = { x: movement.position.x, y: movement.position.y }
+      binocularGestureRef.current.start()
+      if (isViewZoomed()) return
 
       // Cancel any ongoing look-at animation when user manually moves camera
       if (lookAtTargetRef.current) {
@@ -374,6 +387,8 @@ export function useCameraInput(
       isDraggingRef.current = true
       startManipulation()
       lastMousePosRef.current = { x: movement.position.x, y: movement.position.y }
+      binocularGestureRef.current.start()
+      if (isViewZoomed()) return
 
       // Cancel any ongoing look-at animation when user manually moves camera
       if (lookAtTargetRef.current) {
@@ -391,8 +406,21 @@ export function useCameraInput(
       const deltaX = movement.endPosition.x - lastMousePosRef.current.x
       const deltaY = movement.endPosition.y - lastMousePosRef.current.y
 
+      // Base sensitivity (0.3) scaled by user setting (0.1-2.0, default 1.0)
+      const sensitivity = 0.3 * mouseSensitivityRef.current
+      const isPanning = isLeftDraggingRef.current && viewModeRef.current === 'topdown'
+      if (isPanning || isDraggingRef.current) {
+        const invert = isPanning ? PULLED : mouseInvertRef.current
+        // On a touch screen useTouchInput moves the aim with the same drag
+        const aimSensitivity = isPanning && isTouchDevice() ? 0 : sensitivity
+        if (binocularGestureRef.current.drag(deltaX, deltaY, aimSensitivity, invert)) {
+          lastMousePosRef.current = { x: movement.endPosition.x, y: movement.endPosition.y }
+          return
+        }
+      }
+
       // Handle left-click drag for panning in top-down view
-      if (isLeftDraggingRef.current && viewModeRef.current === 'topdown') {
+      if (isPanning) {
         // Scale pan speed with altitude (higher = faster panning)
         const panScale = topdownAltitudeRef.current / 1000
         // Account for heading rotation
@@ -409,9 +437,6 @@ export function useCameraInput(
       }
 
       if (!isDraggingRef.current) return
-
-      // Base sensitivity (0.3) scaled by user setting (0.1-2.0, default 1.0)
-      const sensitivity = 0.3 * mouseSensitivityRef.current
 
       if (followingCallsignRef.current && followModeRef.current === 'orbit') {
         // In orbit mode: adjust orbit heading/pitch
@@ -503,64 +528,16 @@ export function useCameraInput(
     isInputEnabled,
   ])
 
-  // Mouse wheel for zoom - direct adjustment per scroll notch
-  useEffect(() => {
-    // Skip wheel handling when input is disabled (e.g., inactive iframe inset)
-    if (!isInputEnabled) return
-    if (!viewer || viewer.isDestroyed()) return
-
-    const handleWheel = (event: WheelEvent) => {
-      event.preventDefault()
-
-      // Normalize wheel delta: one notch = ~1 unit
-      // Cap at 150 to handle high-DPI mice, divide by 100 for unit scale
-      let normalizedDelta = (Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY), 150)) / 100
-
-      // Optionally invert wheel direction (user preference)
-      if (invertWheelZoomRef.current) {
-        normalizedDelta = -normalizedDelta
-      }
-
-      // Scale wheel sensitivity based on viewport size
-      // Smaller viewports get reduced sensitivity to prevent aggressive zooming
-      // Reference size is 800px - viewports smaller than this get proportionally reduced sensitivity
-      const viewportSize = Math.min(canvas.clientWidth, canvas.clientHeight)
-      const sizeScale = Math.min(1, Math.max(0.2, viewportSize / 800))
-      normalizedDelta *= sizeScale
-
-      // Apply zoom directly based on current mode
-      const currentViewMode = viewModeRef.current
-      const currentFollowingCallsign = followingCallsignRef.current
-      const currentFollowMode = followModeRef.current
-
-      if (currentViewMode === 'topdown') {
-        // Top-down: adjust altitude (scale with current altitude for natural feel)
-        const altitudeStep = topdownAltitudeRef.current * 0.15 * normalizedDelta
-        adjustTopdownAltitude(altitudeStep)
-      } else if (currentFollowingCallsign && currentFollowMode === 'orbit') {
-        // Orbit mode: adjust distance (scale with current distance)
-        const distanceStep = orbitDistanceRef.current * 0.15 * normalizedDelta
-        adjustOrbitDistance(distanceStep)
-      } else if (currentFollowingCallsign && currentFollowMode === 'tower') {
-        // Tower follow mode: proportional follow zoom (inverted so scroll down = zoom in)
-        const zoomStep = -normalizedDelta * followZoomRef.current * 0.05
-        adjustFollowZoom(zoomStep)
-      } else {
-        // Normal 3D mode: proportional FOV zoom
-        // Each scroll notch changes FOV by ~8%, giving ~5° at 60° and ~0.24° at 3°
-        const currentFov = fovRef.current
-        const fovStep = currentFov * (1.08 ** normalizedDelta - 1)
-        adjustFov(fovStep)
-      }
-    }
-
-    const canvas = viewer.canvas
-    canvas.addEventListener('wheel', handleWheel, { passive: false })
-
-    return () => {
-      canvas.removeEventListener('wheel', handleWheel)
-    }
-  }, [viewer, isInputEnabled, adjustFov, adjustTopdownAltitude, adjustFollowZoom, adjustOrbitDistance])
+  useCameraWheel(viewer, isInputEnabled, {
+    invertWheelZoomRef,
+    viewModeRef,
+    followingCallsignRef,
+    followModeRef,
+    followZoomRef,
+    topdownAltitudeRef,
+    orbitDistanceRef,
+    fovRef,
+  })
 
   // Smooth keyboard controls with animation loop
   useEffect(() => {
@@ -588,6 +565,7 @@ export function useCameraInput(
         return
       }
 
+      if (heldKeysRef.current.refuses(event)) return
       const key = event.key
 
       // Handle tower positioning mode
@@ -724,13 +702,7 @@ export function useCameraInput(
         case 'Escape': {
           // The settings drawer closed on this press, and a repeat of a held key does nothing
           if (!isFreshEscape(event)) return
-          // First check if we're in datablock position mode
-          const datablockStore = useDatablockPositionStore.getState()
-          if (datablockStore.pendingDirection) {
-            datablockStore.setPendingDirection(null)
-            useUIFeedbackStore.getState().showFeedback('Datablocks not moved', 'error')
-            return
-          }
+          if (cancelPendingDatablock() || escapeBinoculars()) return
           // Otherwise stop following
           stopFollowing()
           return
@@ -799,6 +771,7 @@ export function useCameraInput(
 
     const handleKeyUp = (event: KeyboardEvent) => {
       const key = event.key
+      heldKeysRef.current.release(key)
       pressedKeysRef.current.delete(key.toLowerCase())
       // Also remove the uppercase version in case it was tracked that way
       pressedKeysRef.current.delete(key)
@@ -823,6 +796,12 @@ export function useCameraInput(
       // Only process input if this viewport is active
       if (!isActiveRef.current) {
         // Still need to schedule next frame but skip processing
+        animationFrameRef.current = requestAnimationFrame(animate)
+        return
+      }
+
+      if (heldKeysRef.current.step(keys, dt)) {
+        velocityRef.current = createVelocityState()
         animationFrameRef.current = requestAnimationFrame(animate)
         return
       }

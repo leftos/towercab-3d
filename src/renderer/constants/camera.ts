@@ -35,6 +35,28 @@ export const FOV_MAX = 120
 export const FOV_DEFAULT = 60
 
 // ============================================================================
+// BINOCULARS
+// ============================================================================
+
+/** Strength of the binoculars before the user changes it, in times the `FOV_DEFAULT` view */
+export const BINOCULAR_STRENGTH_DEFAULT = 7
+
+/** Weakest strength of the binoculars */
+export const BINOCULAR_STRENGTH_MIN = 3
+
+/** Greatest strength of the binoculars: `FOV_DEFAULT` over it is `FOV_MIN` */
+export const BINOCULAR_STRENGTH_MAX = 20
+
+/** How long the binoculars take to open or close, in milliseconds of drawn frames */
+export const BINOCULAR_OPENING_MS = 150
+
+/** A press shorter than this many milliseconds is a tap, which keeps the zoom */
+export const BINOCULAR_TAP_MS = 250
+
+/** How much one press of a zoom button on the screen multiplies or divides the strength */
+export const BINOCULAR_BUTTON_FACTOR = 1.2
+
+// ============================================================================
 // CAMERA MOVEMENT SPEEDS
 // ============================================================================
 

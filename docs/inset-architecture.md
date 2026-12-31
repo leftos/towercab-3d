@@ -28,6 +28,7 @@ Inset viewports are additional Cesium viewers that run in **isolated iframes**. 
 | File | Purpose |
 |------|---------|
 | `components/Viewport/InsetCesiumViewer.tsx` | Wrapper that creates iframe, handles postMessage communication |
+| `hooks/useInsetBinoculars.ts` | Both sides of an inset's binoculars: the main window's requests and closes, the inset's report |
 | `services/SettingsSharedWorkerService.ts` | Sends settings, weather, token, airport, aircraft observations, removals, clears and model info to insets via SharedWorker |
 | `workers/shared-data.worker.ts` | SharedWorker that carries everything between the main window and its insets |
 | `hooks/useInsetTurns.ts`, `utils/insetTurns.ts` | The main window's arbiter that lets insets take turns drawing (see "Taking Turns") |
@@ -176,8 +177,9 @@ In addition to SharedWorkers, iframes use `postMessage` for direct communication
 ### Inset → Main (via postMessage)
 
 - `inset-ready`: Cesium viewer initialized
-- `inset-focus`: User clicked in inset (for activation)
+- `inset-focus`: User clicked in inset; the main window activates it and gives its iframe the keyboard, also when it was active already
 - `camera-change`: Camera state changed, including the followed aircraft and follow mode
+- `binoculars`: Whether this inset is zoomed through the binoculars, at first and at each change
 - `error`: Error occurred in inset
 
 ### Main → Inset (via postMessage)
@@ -189,6 +191,7 @@ In addition to SharedWorkers, iframes use `postMessage` for direct communication
 - `set-area-share`: The inset's drawn share of the main view's area
 - `set-label-clicks-taken`: Whether clicks on labels belong to the main window's measuring tool or pending label direction
 - `request-focus`: Request iframe to take keyboard focus
+- `binoculars`: Press, release, change of strength or close of this inset's binoculars (`BinocularRequest`)
 
 ## Persistence
 

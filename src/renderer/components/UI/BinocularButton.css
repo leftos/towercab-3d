@@ -1,0 +1,27 @@
+/* Left of the button that shows and hides the joystick, in the row the map credits stop short of */
+.binocular-button {
+  position: fixed;
+  bottom: calc(var(--controls-h) + 9px);
+  right: calc(var(--drawer-w) + var(--touch-toggle-size) + 18px);
+  z-index: 1000;
+  width: var(--touch-toggle-size);
+  height: var(--touch-toggle-size);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-primary);
+  background: var(--bg-overlay);
+  border: 2px solid var(--white-a30);
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.binocular-button[aria-pressed="true"] {
+  background: rgba(79, 195, 247, 0.4);
+  border-color: var(--accent);
+}

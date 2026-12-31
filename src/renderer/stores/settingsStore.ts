@@ -11,6 +11,7 @@ import type {
   ShownQualityLevel,
   WeatherQualityPreset,
 } from '@/types'
+import { clampStrength } from '@/utils/binoculars'
 import { checkedBuildingShadows, flatBuildingShadows, withBuildingShadows } from '@/utils/buildingShadows'
 import { isBuildings3D, withBuildings3D } from '@/utils/buildings3D'
 import { defaultSettingsPreset, presetApplied } from '@/utils/devicePreset'
@@ -276,6 +277,9 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
             ...(updates.defaultFov !== undefined && {
               defaultFov: Math.max(10, Math.min(120, updates.defaultFov)),
             }),
+            ...(updates.binocularStrength !== undefined && {
+              binocularStrength: clampStrength(updates.binocularStrength),
+            }),
             ...(updates.cameraSpeed !== undefined && {
               cameraSpeed: Math.max(1, Math.min(10, updates.cameraSpeed)),
             }),
@@ -504,7 +508,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 54,
+      version: 55,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -897,6 +901,7 @@ export function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
         : DEFAULT_SETTINGS.graphics.insetGraphics,
     },
     camera: {
+      ...DEFAULT_SETTINGS.camera,
       defaultFov: oldSettings.defaultFov ?? DEFAULT_SETTINGS.camera.defaultFov,
       cameraSpeed: oldSettings.cameraSpeed ?? DEFAULT_SETTINGS.camera.cameraSpeed,
       mouseSensitivity: oldSettings.mouseSensitivity ?? DEFAULT_SETTINGS.camera.mouseSensitivity,
@@ -904,13 +909,6 @@ export function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       joystickCorner: oldSettings.joystickCorner ?? DEFAULT_SETTINGS.camera.joystickCorner,
       enableAutoAirportSwitch: oldSettings.enableAutoAirportSwitch ?? DEFAULT_SETTINGS.camera.enableAutoAirportSwitch,
       orbitCameraLag: oldSettings.orbitCameraLag ?? DEFAULT_SETTINGS.camera.orbitCameraLag,
-      mouseInvert: DEFAULT_SETTINGS.camera.mouseInvert,
-      mouseOrbitInvert: DEFAULT_SETTINGS.camera.mouseOrbitInvert,
-      invertWheelZoom: DEFAULT_SETTINGS.camera.invertWheelZoom,
-      touchInvert: DEFAULT_SETTINGS.camera.touchInvert,
-      touchOrbitInvert: DEFAULT_SETTINGS.camera.touchOrbitInvert,
-      keyboardInvert: DEFAULT_SETTINGS.camera.keyboardInvert,
-      keyboardOrbitInvert: DEFAULT_SETTINGS.camera.keyboardOrbitInvert,
     },
     weather: {
       showWeatherEffects: oldSettings.showWeatherEffects ?? DEFAULT_SETTINGS.weather.showWeatherEffects,

@@ -8,8 +8,12 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import BinocularButton from '@/components/UI/BinocularButton'
 import { DRAWER_WIDTH_PROPERTY } from '@/components/UI/settings/drawerRules'
+import { BINOCULAR_BUTTON_FACTOR } from '@/constants'
 import { readPxVar } from '@/hooks/useAircraftPanelDrag'
+import { scaleActiveStrength } from '@/stores/binocularPress'
+import { isActiveViewZoomed, useBinocularStore } from '@/stores/binocularStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { useUIFeedbackStore } from '../../stores/uiFeedbackStore'
 import { useViewportStore } from '../../stores/viewportStore'
@@ -18,6 +22,8 @@ import './TouchControls.css'
 
 interface JoystickState {
   active: boolean
+  /** The binoculars were open during this push, which therefore moves nothing until it is let go */
+  isSpent: boolean
   deltaX: number
   deltaY: number
   startX: number
@@ -202,6 +208,7 @@ function VirtualJoystick({
   const knobRef = useRef<HTMLDivElement>(null)
   const stateRef = useRef<JoystickState>({
     active: false,
+    isSpent: false,
     deltaX: 0,
     deltaY: 0,
     startX: 0,
@@ -221,7 +228,12 @@ function VirtualJoystick({
   useEffect(() => {
     const animate = () => {
       const state = stateRef.current
-      if (state.active && (Math.abs(state.deltaX) > DEAD_ZONE || Math.abs(state.deltaY) > DEAD_ZONE)) {
+      state.isSpent ||= isActiveViewZoomed(useBinocularStore.getState())
+      if (
+        state.active &&
+        !state.isSpent &&
+        (Math.abs(state.deltaX) > DEAD_ZONE || Math.abs(state.deltaY) > DEAD_ZONE)
+      ) {
         onMove(state.deltaX, state.deltaY)
       }
       animationRef.current = requestAnimationFrame(animate)
@@ -258,6 +270,7 @@ function VirtualJoystick({
 
     stateRef.current = {
       active: true,
+      isSpent: isActiveViewZoomed(useBinocularStore.getState()),
       deltaX: 0,
       deltaY: 0,
       startX: centerX,
@@ -394,6 +407,10 @@ function ZoomButtons() {
   // Determine which zoom function to use based on camera mode
   const handleZoom = useCallback(
     (direction: 'in' | 'out') => {
+      if (isActiveViewZoomed(useBinocularStore.getState())) {
+        scaleActiveStrength(direction === 'in' ? BINOCULAR_BUTTON_FACTOR : 1 / BINOCULAR_BUTTON_FACTOR)
+        return
+      }
       const delta = direction === 'in' ? 0.2 : -0.2
 
       if (followingCallsign && followMode !== 'orbit') {
@@ -411,16 +428,26 @@ function ZoomButtons() {
     [followingCallsign, followMode, adjustFollowZoom, adjustOrbitDistance, adjustFov],
   )
 
+  const handlePointerDown = (event: React.PointerEvent, direction: 'in' | 'out') => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    handleZoom(direction)
+  }
+
+  /** A finger's or a mouse's click follows its pointerdown; a keyboard's or a screen reader's comes alone */
+  const handleClick = (event: React.MouseEvent, direction: 'in' | 'out') => {
+    if (event.detail > 0) return
+    handleZoom(direction)
+  }
+
   return (
-    <div className="touch-zoom-buttons">
+    // biome-ignore lint/a11y/noStaticElementInteractions: only keeps the focus of a zoomed inset, which ends its zoom without it
+    <div className="touch-zoom-buttons" onMouseDown={(e) => e.preventDefault()}>
       <button
         type="button"
         className="touch-zoom-btn zoom-in"
-        onTouchStart={(e) => {
-          e.preventDefault()
-          handleZoom('in')
-        }}
-        onClick={() => handleZoom('in')}
+        onPointerDown={(e) => handlePointerDown(e, 'in')}
+        onClick={(e) => handleClick(e, 'in')}
       >
         <svg
           aria-hidden="true"
@@ -439,11 +466,8 @@ function ZoomButtons() {
       <button
         type="button"
         className="touch-zoom-btn zoom-out"
-        onTouchStart={(e) => {
-          e.preventDefault()
-          handleZoom('out')
-        }}
-        onClick={() => handleZoom('out')}
+        onPointerDown={(e) => handlePointerDown(e, 'out')}
+        onClick={(e) => handleClick(e, 'out')}
       >
         <svg
           aria-hidden="true"
@@ -488,6 +512,7 @@ function TouchControls() {
   // Handle joystick movement
   const handleJoystickMove = useCallback(
     (deltaX: number, deltaY: number) => {
+      if (isActiveViewZoomed(useBinocularStore.getState())) return
       // Scale movement speed based on sensitivity setting (1-10 maps to 1-10 speed)
       const speed = joystickSensitivity
 
@@ -569,6 +594,8 @@ function TouchControls() {
           <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
         </svg>
       </button>
+
+      <BinocularButton />
 
       {/* Virtual joystick (left side) with zoom buttons */}
       {isJoystickVisible && (

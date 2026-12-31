@@ -1,3 +1,4 @@
+import { isActiveViewZoomed, useBinocularStore } from '@/stores/binocularStore'
 import { FOV_DEFAULT } from '../../constants'
 import { useViewportStore } from '../../stores/viewportStore'
 import { calculateFollowFov } from '../../utils/cameraGeometry'
@@ -10,15 +11,15 @@ import './MagnificationIndicator.css'
  * - Normal 3D mode: effectiveFov = camera FOV
  * - Tower follow mode: effectiveFov = calculateFollowFov(60, followZoom)
  *
- * Only visible when magnification >= 1.1x. Hidden in topdown mode.
+ * Only visible when magnification >= 1.1x. Hidden in topdown mode, and while the binoculars show their own strength.
  */
 function MagnificationIndicator() {
   const cameraState = useViewportStore((state) => state.getActiveCameraState())
+  const isZoomed = useBinocularStore(isActiveViewZoomed)
 
   const { viewMode, followingCallsign, followMode, fov, followZoom } = cameraState
 
-  // Don't show in topdown mode
-  if (viewMode === 'topdown') return null
+  if (isZoomed || viewMode === 'topdown') return null
 
   // Calculate effective FOV
   let effectiveFov: number

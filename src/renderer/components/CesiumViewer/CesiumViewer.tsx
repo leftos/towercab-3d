@@ -2,6 +2,8 @@ import * as Cesium from 'cesium'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { setInterpolationTerrainData } from '@/hooks/interpolation/terrainHeight'
 import { useAirportScenery } from '@/hooks/useAirportScenery'
+import { useBinocularCamera } from '@/hooks/useBinocularCamera'
+import { useBinocularKeys } from '@/hooks/useBinocularKeys'
 import { useFrameListeners } from '@/hooks/useFrameListeners'
 import { useHaze } from '@/hooks/useHaze'
 import { useInsetTurns } from '@/hooks/useInsetTurns'
@@ -71,6 +73,7 @@ import { neutralEnvironmentMapOptions } from '../../utils/environmentMap'
 import { performanceMonitor } from '../../utils/performanceMonitor'
 import { feetToMeters, getTowerPosition, metersToFeet } from '../../utils/towerHeight'
 import { isOrbitWithoutAirport } from '../../utils/viewingContext'
+import BinocularOverlay from '../UI/BinocularOverlay'
 import DebugCoordinateOverlay from '../UI/DebugCoordinateOverlay'
 import './CesiumViewer.css'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
@@ -115,6 +118,7 @@ interface CesiumViewerProps {
  * 5. useAircraftModels - aircraft model pool
  * 6. useDatablockLayer and useDatablockWeather - the canvas and the weather culling useCesiumLabels works with
  * 7. useCesiumLabels - datablock labels and leader lines
+ * 8. useCesiumCamera - the camera, then useBinocularCamera - the zoom laid over it
  */
 function CesiumViewer({
   viewportId = 'main',
@@ -468,6 +472,9 @@ function CesiumViewer({
   // 8. Camera Controls
   // =========================================================================
   useCesiumCamera(viewer, viewportId, interpolatedAircraft, isActivated)
+  // After useCesiumCamera, so its preRender listener lays the zoom over what the camera code wrote.
+  useBinocularCamera(viewer, viewportId, interpolatedAircraft, isActivated)
+  useBinocularKeys(viewer, viewportId, isActivated)
   // After useCesiumCamera so the dev camera override's preRender listener runs after the app's.
   useWeatherStageDriveAids(isInset ? null : viewer)
 
@@ -959,6 +966,7 @@ function CesiumViewer({
 
   return (
     <div className={`cesium-viewer-container ${isInset ? 'inset' : ''}`} ref={containerRef}>
+      {viewer && <BinocularOverlay />}
       {!isInset && <DebugCoordinateOverlay viewer={viewer} enabled={enableDebugCoordinateOverlay} />}
     </div>
   )

@@ -71,6 +71,7 @@ import {
   type ViewModeDefaults,
 } from './viewport/viewportHelpers'
 import { migrateToGlobalSettings } from './viewport/viewportMigrations'
+import { tellViewReset } from './viewResets'
 
 // Re-export types for consumers
 export type { AirportViewportConfig, GlobalOrbitSettings, ViewModeDefaults }
@@ -874,6 +875,7 @@ export const useViewportStore = create<ViewportStore>()(
           },
 
           resetPosition: () => {
+            tellViewReset(get().activeViewportId)
             const { activeViewportId, viewports } = get()
             set({
               viewports: updateViewportCameraState(viewports, activeViewportId, () => ({
@@ -1396,6 +1398,7 @@ export const useViewportStore = create<ViewportStore>()(
           },
 
           resetToDefault: () => {
+            tellViewReset(get().activeViewportId)
             const state = get()
             const icao = state.currentAirportIcao
             if (!icao) return
@@ -1435,6 +1438,7 @@ export const useViewportStore = create<ViewportStore>()(
             // Reset active viewport to app defaults based on current view mode
             // Uses the airport's default 3D camera and its 2D tower-positions view if available
             // Only updates the active viewport's camera state, preserves other viewports
+            tellViewReset(get().activeViewportId)
             const state = get()
             const icao = state.currentAirportIcao
             if (!icao) return
@@ -1455,39 +1459,15 @@ export const useViewportStore = create<ViewportStore>()(
             let newCameraState: Partial<ViewportCameraState>
 
             if (currentViewMode === 'topdown') {
-              // Reset 2D topdown view
-              if (position2d) {
-                newCameraState = {
-                  positionOffsetX: 0,
-                  positionOffsetY: 0,
-                  positionOffsetZ: 0,
-                  heading: position2d.heading ?? HEADING_DEFAULT,
-                  topdownAltitude: position2d.altitude,
-                  pitch: PITCH_DEFAULT,
-                  fov: FOV_DEFAULT,
-                }
-              } else if (position3d) {
-                // Derive 2D from 3D: use 3D heading but default altitude
-                newCameraState = {
-                  positionOffsetX: 0,
-                  positionOffsetY: 0,
-                  positionOffsetZ: 0,
-                  heading: position3d.heading ?? HEADING_DEFAULT,
-                  topdownAltitude: TOPDOWN_ALTITUDE_DEFAULT,
-                  pitch: PITCH_DEFAULT,
-                  fov: FOV_DEFAULT,
-                }
-              } else {
-                // Pure defaults
-                newCameraState = {
-                  positionOffsetX: 0,
-                  positionOffsetY: 0,
-                  positionOffsetZ: 0,
-                  heading: HEADING_DEFAULT,
-                  topdownAltitude: TOPDOWN_ALTITUDE_DEFAULT,
-                  pitch: PITCH_DEFAULT,
-                  fov: FOV_DEFAULT,
-                }
+              // The 2D position, else the heading of the 3D one at the default altitude
+              newCameraState = {
+                positionOffsetX: 0,
+                positionOffsetY: 0,
+                positionOffsetZ: 0,
+                heading: (position2d ?? position3d)?.heading ?? HEADING_DEFAULT,
+                topdownAltitude: position2d?.altitude ?? TOPDOWN_ALTITUDE_DEFAULT,
+                pitch: PITCH_DEFAULT,
+                fov: FOV_DEFAULT,
               }
             } else {
               // Reset 3D view
@@ -1508,6 +1488,7 @@ export const useViewportStore = create<ViewportStore>()(
             const { currentAirportIcao: icao, viewports, activeViewportId } = get()
             if (!icao || !modService.hasDefaultCameraInCab(icao)) return
 
+            tellViewReset(activeViewportId)
             useAirportStore.setState(defaultEye(icao, useAirportStore.getState().airports.get(icao)))
             set({
               viewports: updateViewportCameraState(viewports, activeViewportId, (camera) => ({

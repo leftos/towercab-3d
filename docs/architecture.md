@@ -71,6 +71,7 @@ The order in which `CesiumViewer.tsx` calls its hooks is critical. The numbers a
 - **5** `useAircraftModels` ([aircraft-drawing](architecture/aircraft-drawing.md)).
 - **6** `useDatablockLayer` and `useDatablockWeather`, then `useLabelOcclusion`, **7** `useCesiumLabels` ([aircraft-drawing](architecture/aircraft-drawing.md)): step 7 takes the layer and both checks.
 - **8** `useCesiumCamera` ([camera-and-viewports](architecture/camera-and-viewports.md)).
+- **8a** `useBinocularCamera`, then `useBinocularKeys` ([camera-and-viewports](architecture/camera-and-viewports.md)): the zoom is laid over the camera step 8 wrote, so its `preRender` listener comes after.
 - After the buildings effects: `useBuildingShadowMode`, `useBuildingSky` ([sky-and-light](architecture/sky-and-light.md)), then `useBuildingNightLight`, `useBuildingLitHour`, `useBuildingEffects` ([buildings](architecture/buildings.md)).
 - After the hooks above: `useReferencePosition` ([aircraft-timeline](architecture/aircraft-timeline.md)), `useFrameListeners`, then `useInsetTurns` ([camera-and-viewports](architecture/camera-and-viewports.md)), which follows the hooks that draw in `postRender` so that their work counts as the main view's; last `useLabelFollowClick` ([aircraft-drawing](architecture/aircraft-drawing.md)).
 
@@ -82,7 +83,8 @@ useAircraftInterpolation (singleton, runs independently)
          ├─ useAircraftModels
          ├─ useLabelOcclusion
          ├─ useCesiumLabels
-         └─ useCesiumCamera (for follow mode)
+         ├─ useCesiumCamera (for follow mode)
+         └─ useBinocularCamera (to track the followed aircraft)
 
 useCesiumViewer
     └─ Provides viewer to:
@@ -93,7 +95,9 @@ useCesiumViewer
          ├─ useAircraftModels (also needs modelPoolRefs)
          ├─ useLabelOcclusion
          ├─ useCesiumLabels
-         └─ useCesiumCamera
+         ├─ useCesiumCamera
+         ├─ useBinocularCamera
+         └─ useBinocularKeys
 
 useDatablockLayer, useDatablockWeather and useLabelOcclusion
     └─ Provide the layer, the weather check and the occlusion check to:
@@ -137,6 +141,7 @@ Zustand stores hold the state; the area doc says what is in each and who uses it
 | `settingsStore` | settings of this device | [settings](architecture/settings.md) |
 | `airportStore` | the airport, tower height, tower ground | [camera-and-viewports](architecture/camera-and-viewports.md) |
 | `viewportStore` | all camera state, views, bookmarks | [camera-and-viewports](architecture/camera-and-viewports.md) |
+| `binocularStore` | the zoom laid over a view, not saved | [camera-and-viewports](architecture/camera-and-viewports.md) |
 | `vatsimStore` | pilots, reference position | [aircraft-timeline](architecture/aircraft-timeline.md) |
 | `realTrafficStore` | RealTraffic connection | [realtraffic](architecture/realtraffic.md) |
 | `vnasStore` | vNAS session and subscriptions | [aircraft-timeline](architecture/aircraft-timeline.md) |

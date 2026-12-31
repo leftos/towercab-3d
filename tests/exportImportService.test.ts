@@ -57,6 +57,7 @@ const UNREGISTERED = {
     'ui.aircraftPanelWidth',
     'ui.aircraftPanelHeight',
     'aircraft.pinFollowedAircraftToTop',
+    'camera.binocularStrength',
     'ui.askToContributePositions',
     'ui.deviceOptimizationPromptDismissed',
     'ui.keyboardCheatsheetDismissed',
@@ -121,7 +122,6 @@ async function changeEverySetting(): Promise<void> {
   useGlobalSettingsStore.setState({ imagery: { ...shared().imagery, provider: 'google' } })
   for (const def of EXPORTED.filter((entry) => entry.id.startsWith('connections.imagery.'))) await changeSetting(def)
   useGlobalSettingsStore.setState({
-    imagery: { ...shared().imagery, provider: 'google' },
     airports: {
       defaultIcao: 'KOAK',
       recentAirports: ['KOAK', 'KSFO'],
@@ -129,8 +129,8 @@ async function changeEverySetting(): Promise<void> {
       realtrafficFavorites: ['EDDF'],
     },
   })
-  const { ui, aircraft } = device()
-  useSettingsStore.setState({
+  useSettingsStore.setState(({ ui, aircraft, camera }) => ({
+    camera: { ...camera, binocularStrength: 12 },
     aircraft: { ...aircraft, pinFollowedAircraftToTop: false },
     ui: {
       ...ui,
@@ -141,7 +141,7 @@ async function changeEverySetting(): Promise<void> {
       deviceOptimizationPromptDismissed: true,
       keyboardCheatsheetDismissed: true,
     },
-  })
+  }))
 }
 
 const exportAll = () => exportSelectiveData(new Set(getAllLeafIds(buildExportTree())))

@@ -1,0 +1,42 @@
+/* Above the datablock canvas (10) and below the map credits (12) */
+.binocular-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.binocular-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.binocular-strength {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--bottom-clear) + 8px);
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--text-primary);
+  background: var(--bg-overlay);
+  border-radius: var(--radius-sm);
+}
+
+/* On a phone held upright a joystick in a bottom corner and its zoom buttons reach past the middle */
+@media (max-width: 540px) {
+  :root:has(.touch-controls-container[data-corner^="B"]) .binocular-strength {
+    bottom: calc(var(--joystick-bottom) + var(--joystick-size) + 8px);
+  }
+}
+
+/* An inset has no controls bar and shows no credits */
+.cesium-viewer-container.inset .binocular-strength {
+  bottom: 8px;
+}

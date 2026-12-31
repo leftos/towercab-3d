@@ -25,6 +25,7 @@
 
 import * as Cesium from 'cesium'
 import { useEffect, useRef } from 'react'
+import { createBinocularGesture, isViewZoomed } from '@/hooks/binocularInput'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useViewportStore } from '../stores/viewportStore'
 import { isTouchDevice } from '../utils/deviceDetection'
@@ -111,6 +112,7 @@ export function useTouchInput(
     isPinching: false,
     wasMultiTouch: false,
   })
+  const binocularGestureRef = useRef(createBinocularGesture())
   // Track accumulated movement to require a threshold before breaking follow
   const accumulatedMovementRef = useRef(0)
 
@@ -160,8 +162,9 @@ export function useTouchInput(
       pinchStateRef.current.wasMultiTouch = false
       accumulatedMovementRef.current = 0
 
+      binocularGestureRef.current.start()
       // Cancel any look-at animation
-      clearLookAtTarget()
+      if (!isViewZoomed()) clearLookAtTarget()
 
       // NOTE: Don't break tower follow here - wait for intentional single-finger movement.
       // This prevents pinch-to-zoom from breaking follow mode. The break is deferred to
@@ -187,6 +190,13 @@ export function useTouchInput(
 
       const deltaX = movement.endPosition.x - lastPosRef.current.x
       const deltaY = movement.endPosition.y - lastPosRef.current.y
+
+      // A finger pulls the picture along, against the direction a mouse turns it
+      const { invertX, invertY } = touchInvertRef.current
+      if (binocularGestureRef.current.drag(deltaX, deltaY, sensitivity, { invertX: !invertX, invertY: !invertY })) {
+        lastPosRef.current = { x: movement.endPosition.x, y: movement.endPosition.y }
+        return
+      }
 
       // Only break tower follow for gestures that were NEVER multi-touch
       // This prevents pinch-to-zoom from breaking follow mode even if the first
@@ -244,6 +254,7 @@ export function useTouchInput(
       // Stop single-finger drag when pinch starts
       isDraggingRef.current = false
       pinchStateRef.current.isPinching = true
+      binocularGestureRef.current.start()
       // Mark this gesture as multi-touch so we never break follow for it
       pinchStateRef.current.wasMultiTouch = true
     }, Cesium.ScreenSpaceEventType.PINCH_START)
@@ -265,6 +276,7 @@ export function useTouchInput(
       const prevDistance = pinchEvent.distance.startPosition.y * 4
       const currDistance = pinchEvent.distance.endPosition.y * 4
       const pinchDelta = currDistance - prevDistance
+      if (binocularGestureRef.current.pinch(pinchDelta)) return
 
       // Extract angle delta from Cesium's pre-calculated values (in radians)
       const prevAngle = pinchEvent.angleAndHeight.startPosition.x
