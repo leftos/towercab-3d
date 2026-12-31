@@ -21,7 +21,13 @@
 
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import type { MSFSModelSettings, MSFSModelSource } from '@/types'
-import { closestMatchScale } from '@/utils/aircraft/closestScale'
+import {
+  airlineFallback,
+  buildModelIndex,
+  type MatchCandidate,
+  type ModelIndex,
+  matchCandidates,
+} from '@/utils/aircraft/matchModel'
 import { isTauri } from '@/utils/tauriApi'
 import { aircraftDimensionsService } from './AircraftDimensionsService'
 
@@ -247,6 +253,9 @@ class MSFSModelConversionServiceClass {
   /** AIG model index: modelName -> SourceModelInfo */
   private aigModels = new Map<string, SourceModelInfo>()
 
+  /** Lookup maps over the two model maps, with the source settings they were built from */
+  private builtIndex: { settingsKey: string; index: ModelIndex } | null = null
+
   /** Initialization promise - allows multiple callers to await the same initialization */
   private initPromise: Promise<void> | null = null
 
@@ -384,8 +393,8 @@ class MSFSModelConversionServiceClass {
    */
   private applyRemoteModelIndex(index: RemoteModelIndex): boolean {
     const changed = !sameNames(this.fsltlModels, index.fsltl) || !sameNames(this.aigModels, index.aig)
-    this.fsltlModels = index.fsltl
-    this.aigModels = index.aig
+    this.setSourceModels('fsltl', index.fsltl)
+    this.setSourceModels('aig', index.aig)
     if (changed) {
       console.log(
         `[MSFSConversion] Loaded ${index.fsltl.size + index.aig.size} models from remote (${index.fsltl.size} FSLTL, ${index.aig.size} AIG)${index.complete ? '' : ', host still listing'}`,
@@ -765,10 +774,7 @@ class MSFSModelConversionServiceClass {
           basePath: fsltlPath,
         })
 
-        this.fsltlModels.clear()
-        for (const model of models) {
-          this.fsltlModels.set(model.modelName, model)
-        }
+        this.setSourceModels('fsltl', new Map(models.map((model) => [model.modelName, model])))
 
         // A cached match computed from the previous index must not outlive it
         await this.clearModelMatchCache()
@@ -814,10 +820,7 @@ class MSFSModelConversionServiceClass {
           basePath: aigPath,
         })
 
-        this.aigModels.clear()
-        for (const model of models) {
-          this.aigModels.set(model.modelName, model)
-        }
+        this.setSourceModels('aig', new Map(models.map((model) => [model.modelName, model])))
 
         // A cached match computed from the previous index must not outlive it
         await this.clearModelMatchCache()
@@ -838,284 +841,57 @@ class MSFSModelConversionServiceClass {
   // ===========================================================================
 
   /**
+   * The lookup maps over the enabled sources, built again after the models or the source settings change
+   */
+  private get modelIndex(): ModelIndex {
+    const { priority, enableFsltl, enableAig } = this.getSettings()
+    const settingsKey = JSON.stringify([priority, enableFsltl, enableAig])
+    if (this.builtIndex?.settingsKey !== settingsKey) {
+      const sources = priority
+        .filter((source) => (source === 'fsltl' ? enableFsltl : enableAig))
+        .map((source) => [...(source === 'fsltl' ? this.fsltlModels : this.aigModels).values()])
+      this.builtIndex = { settingsKey, index: buildModelIndex(sources) }
+    }
+    return this.builtIndex.index
+  }
+
+  /** Replace one source's models */
+  private setSourceModels(source: MSFSModelSource, models: Map<string, SourceModelInfo>): void {
+    if (source === 'fsltl') this.fsltlModels = models
+    else this.aigModels = models
+    this.builtIndex = null
+  }
+
+  /**
    * Find source model info for a given model name
    * Checks enabled sources in priority order
    */
   resolveSourceModel(modelName: string): SourceModelInfo | null {
-    const settings = this.getSettings()
-
-    // Check sources in priority order
-    for (const source of settings.priority) {
-      if (source === 'fsltl' && settings.enableFsltl) {
-        const model = this.fsltlModels.get(modelName)
-        if (model) return model
-      }
-      if (source === 'aig' && settings.enableAig) {
-        const model = this.aigModels.get(modelName)
-        if (model) return model
-      }
-    }
-
-    return null
+    return this.modelIndex.byName.get(modelName) ?? null
   }
 
   /**
-   * Find model by aircraft type and airline code
-   * Used for model matching when exact model name is not known
+   * The models to try for an aircraft, best first
    *
-   * Matching logic:
-   * 1. Exact airline match: aircraftType + airlineCode
-   * 2. Generic fallback: aircraftType + airlineCode="ZZZZ" (guaranteed white livery)
-   *
-   * Note: Models with null airlineCode are private aircraft (e.g., N100VE) and should
-   * only be matched via findModelByCallsign() with exact registration match.
+   * @param alternatives - Model names the user's rules give for the aircraft, in their order
    */
-  findModelByTypeAndAirline(aircraftType: string, airlineCode: string | null): SourceModelInfo | null {
-    const settings = this.getSettings()
-
-    // Search in priority order
-    for (const source of settings.priority) {
-      const models = source === 'fsltl' ? this.fsltlModels : this.aigModels
-      const enabled = source === 'fsltl' ? settings.enableFsltl : settings.enableAig
-
-      if (!enabled) continue
-
-      // Only try exact match (type + airline) - no ZZZZ fallback here
-      // ZZZZ fallback is handled separately in findGenericModel()
-      if (airlineCode) {
-        for (const model of models.values()) {
-          if (model.aircraftType === aircraftType && model.airlineCode === airlineCode) {
-            return model
-          }
-        }
-      }
-    }
-
-    return null
+  matchCandidates(
+    aircraftType: string,
+    airlineCode: string | null,
+    callsign: string | null | undefined,
+    alternatives: string[],
+  ): Generator<MatchCandidate> {
+    const request = { aircraftType, airlineCode, callsign }
+    return matchCandidates(request, this.modelIndex, alternatives, (type) =>
+      aircraftDimensionsService.getDimensions(type),
+    )
   }
 
   /**
-   * Find generic (ZZZZ) model for an aircraft type
-   * Used as last-resort fallback when no airline-specific match exists
-   *
-   * @param aircraftType - ICAO aircraft type code
-   * @returns Generic model info, or null if no ZZZZ model exists
-   */
-  findGenericModel(aircraftType: string): SourceModelInfo | null {
-    const settings = this.getSettings()
-
-    for (const source of settings.priority) {
-      const models = source === 'fsltl' ? this.fsltlModels : this.aigModels
-      const enabled = source === 'fsltl' ? settings.enableFsltl : settings.enableAig
-
-      if (!enabled) continue
-
-      for (const model of models.values()) {
-        if (model.aircraftType === aircraftType && model.airlineCode === 'ZZZZ') {
-          return model
-        }
-      }
-    }
-
-    return null
-  }
-
-  /**
-   * Find model by aircraft type and exact callsign (for private aircraft)
-   * Used when callsign matches aircraft registration (atc_id)
-   *
-   * Private aircraft (models with null airlineCode) should only be matched
-   * when the callsign exactly matches the atc_id (e.g., "N100VE")
-   */
-  findModelByCallsign(aircraftType: string, callsign: string): SourceModelInfo | null {
-    const settings = this.getSettings()
-    const callsignUpper = callsign.toUpperCase()
-
-    // Search in priority order
-    for (const source of settings.priority) {
-      const models = source === 'fsltl' ? this.fsltlModels : this.aigModels
-      const enabled = source === 'fsltl' ? settings.enableFsltl : settings.enableAig
-
-      if (!enabled) continue
-
-      // Find private aircraft (null airlineCode) where atc_id matches callsign exactly
-      for (const model of models.values()) {
-        if (
-          model.aircraftType === aircraftType &&
-          model.airlineCode === null &&
-          model.atcId?.toUpperCase() === callsignUpper
-        ) {
-          return model
-        }
-      }
-    }
-
-    return null
-  }
-
-  /**
-   * Find closest model for an airline by dimensions
-   * Used when exact type match doesn't exist but airline-specific model of similar size does
-   *
-   * @param targetType - Requested aircraft type
-   * @param airlineCode - Airline code to search for
-   * @param maxSizeDifference - Maximum normalized size difference (default 0.5 = 50%)
-   * @returns Closest model with scale factors, or null
-   */
-  findClosestModelForAirline(
-    targetType: string,
-    airlineCode: string,
-    maxSizeDifference = 0.5,
-  ): { model: SourceModelInfo; scale: { x: number; y: number; z: number }; distance: number } | null {
-    const settings = this.getSettings()
-
-    // Get target dimensions
-    const targetDims = aircraftDimensionsService.getDimensions(targetType)
-    if (!targetDims?.wingspan || !targetDims?.length) return null
-
-    let bestMatch: SourceModelInfo | null = null
-    let bestDistance = Infinity
-    let bestScale = { x: 1, y: 1, z: 1 }
-
-    // Search all sources
-    for (const source of settings.priority) {
-      const models = source === 'fsltl' ? this.fsltlModels : this.aigModels
-      const enabled = source === 'fsltl' ? settings.enableFsltl : settings.enableAig
-      if (!enabled) continue
-
-      for (const model of models.values()) {
-        // Only consider models for this airline
-        if (model.airlineCode !== airlineCode) continue
-
-        // Get dimensions for this model's aircraft type
-        const modelDims = aircraftDimensionsService.getDimensions(model.aircraftType)
-        if (!modelDims?.wingspan || !modelDims?.length) continue
-
-        // Calculate normalized Euclidean distance
-        const wingspanDiff = (modelDims.wingspan - targetDims.wingspan) / targetDims.wingspan
-        const lengthDiff = (modelDims.length - targetDims.length) / targetDims.length
-        const distance = Math.sqrt(wingspanDiff * wingspanDiff + lengthDiff * lengthDiff)
-
-        if (distance < bestDistance) {
-          bestDistance = distance
-          bestMatch = model
-
-          bestScale = closestMatchScale(targetDims, modelDims)
-        }
-      }
-    }
-
-    if (bestMatch && bestDistance <= maxSizeDifference) {
-      return { model: bestMatch, scale: bestScale, distance: bestDistance }
-    }
-
-    return null
-  }
-
-  /**
-   * Find an airline-specific fallback model from common narrowbody types
-   * Used when aircraft type is unknown but airline is known
-   *
-   * Searches through common narrowbody types in order of preference:
-   * B738, A320, A321, B739, A319, B737, A20N, A21N, A19N, B38M, B39M
-   *
-   * @param airlineCode - Airline code to search for
-   * @returns First matching model info, or null if no airline model found
+   * Find an airline's model among common narrowbody types, for an aircraft of unknown type
    */
   findAirlineFallbackModel(airlineCode: string): SourceModelInfo | null {
-    const settings = this.getSettings()
-
-    // Common narrowbody types to try, in order of preference
-    const narrowbodyTypes = [
-      'B738',
-      'A320',
-      'A321',
-      'B739',
-      'A319',
-      'B737',
-      'A20N',
-      'A21N',
-      'A19N',
-      'B38M',
-      'B39M',
-      'B73X',
-    ]
-
-    // Search in source priority order
-    for (const source of settings.priority) {
-      const models = source === 'fsltl' ? this.fsltlModels : this.aigModels
-      const enabled = source === 'fsltl' ? settings.enableFsltl : settings.enableAig
-      if (!enabled) continue
-
-      // Try each narrowbody type
-      for (const aircraftType of narrowbodyTypes) {
-        for (const model of models.values()) {
-          if (model.aircraftType === aircraftType && model.airlineCode === airlineCode) {
-            return model
-          }
-        }
-      }
-    }
-
-    return null
-  }
-
-  /**
-   * Find closest model across ALL available models by dimensions
-   * Used as fallback when no airline-specific match exists
-   *
-   * @param targetType - Requested aircraft type
-   * @param maxSizeDifference - Maximum normalized size difference (default 0.5 = 50%)
-   * @returns Closest model with scale factors, or null
-   */
-  findClosestModel(
-    targetType: string,
-    maxSizeDifference = 0.5,
-  ): { model: SourceModelInfo; scale: { x: number; y: number; z: number }; distance: number } | null {
-    const settings = this.getSettings()
-
-    // Get target dimensions
-    const targetDims = aircraftDimensionsService.getDimensions(targetType)
-    if (!targetDims?.wingspan || !targetDims?.length) return null
-
-    let bestMatch: SourceModelInfo | null = null
-    let bestDistance = Infinity
-    let bestScale = { x: 1, y: 1, z: 1 }
-
-    // Search all sources
-    for (const source of settings.priority) {
-      const models = source === 'fsltl' ? this.fsltlModels : this.aigModels
-      const enabled = source === 'fsltl' ? settings.enableFsltl : settings.enableAig
-      if (!enabled) continue
-
-      for (const model of models.values()) {
-        // A private registration belongs to one aircraft and is matched by its callsign, so
-        // it must not win a size-only match. A generic livery has no airline and no atc_id.
-        if (model.airlineCode === null && model.atcId) continue
-
-        // Get dimensions for this model's aircraft type
-        const modelDims = aircraftDimensionsService.getDimensions(model.aircraftType)
-        if (!modelDims?.wingspan || !modelDims?.length) continue
-
-        // Calculate normalized Euclidean distance
-        const wingspanDiff = (modelDims.wingspan - targetDims.wingspan) / targetDims.wingspan
-        const lengthDiff = (modelDims.length - targetDims.length) / targetDims.length
-        const distance = Math.sqrt(wingspanDiff * wingspanDiff + lengthDiff * lengthDiff)
-
-        if (distance < bestDistance) {
-          bestDistance = distance
-          bestMatch = model
-
-          bestScale = closestMatchScale(targetDims, modelDims)
-        }
-      }
-    }
-
-    if (bestMatch && bestDistance <= maxSizeDifference) {
-      return { model: bestMatch, scale: bestScale, distance: bestDistance }
-    }
-
-    return null
+    return airlineFallback(this.modelIndex, airlineCode)
   }
 
   // ===========================================================================

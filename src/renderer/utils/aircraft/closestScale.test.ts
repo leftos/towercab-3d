@@ -34,8 +34,7 @@ describe('the closest search of the MSFS service', () => {
     const { dimensions } = aircraftDimensionsService as unknown as { dimensions: Map<string, typeof A332> }
     dimensions.set('A332', A332)
     dimensions.set('A21N', A21N)
-    const { fsltlModels } = msfs as unknown as { fsltlModels: Map<string, SourceModelInfo> }
-    fsltlModels.set('FSLTL_A21N_UAL', {
+    const model: SourceModelInfo = {
       source: 'fsltl',
       modelName: 'FSLTL_A21N_UAL',
       folderName: '',
@@ -45,14 +44,23 @@ describe('the closest search of the MSFS service', () => {
       aircraftType: 'A21N',
       airlineCode: 'UAL',
       atcId: null,
-    })
+    }
+    const internals = msfs as unknown as {
+      setSourceModels: (source: 'fsltl', models: Map<string, SourceModelInfo>) => void
+    }
+    internals.setSourceModels('fsltl', new Map([[model.modelName, model]]))
   })
 
+  function scaleOf(step: 'closestAny' | 'closestAirline', airlineCode: string | null) {
+    const candidate = [...msfs.matchCandidates('A332', airlineCode, null, [])].find((c) => c.step === step)
+    return candidate && 'scale' in candidate ? candidate.scale : undefined
+  }
+
   it.each([
-    ['of any airline', () => msfs.findClosestModel('A332')],
-    ['of the airline', () => msfs.findClosestModelForAirline('A332', 'UAL')],
+    ['of any airline', () => scaleOf('closestAny', null)],
+    ['of the airline', () => scaleOf('closestAirline', 'UAL')],
   ])('scales a match %s by length along x and by wingspan along y', (_case, search) => {
-    const scale = search()?.scale
+    const scale = search()
 
     expect(scale?.x).toBeCloseTo(A332.length / A21N.length, 12)
     expect(scale?.y).toBeCloseTo(A332.wingspan / A21N.wingspan, 12)

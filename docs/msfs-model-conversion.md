@@ -17,6 +17,7 @@ Files are in the order to read them, under `src/renderer/` except `src-tauri/`, 
 | MSFS model conversion: a livery fails to convert, or converts with the wrong paint, shading or see-through parts; job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `scripts/shipping/conversion/gltf_materials.py` → `scripts/shipping/conversion/gltf_geometry.py` → `src-tauri/src/msfs/glb.rs` (`read_glb_extras`) → `msfs/mod.rs` (`convert_msfs_model`) → `msfs/textures.rs` (`texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | [Conversion Owner](msfs-model-index.md#conversion-owner) |
 | Change how a model conversion is started (what asks for one, which goes first) | `hooks/useAircraftModels.ts` → `services/AircraftModelService.ts` → `services/MSFSModelConversionService.ts` (`convertModel`, `queueConversion`, `processQueue`, `setCameraPosition`) → `src-tauri/src/msfs/mod.rs` (`convert_msfs_model`) → `src-tauri/src/conversion.rs` → `services/MSFSModelConversionService.test.ts` | [Conversion Owner](msfs-model-index.md#conversion-owner) |
 | Conversion queue: limits, timeouts, kill, cancel, shared jobs, what a remote gets back | `src-tauri/src/conversion.rs` (`ConversionOwner`, `acquire_permits`, `execute`, the `tests` module) → `src-tauri/src/server/msfs_models.rs` (`request_msfs_conversion`, `convert_for_remote`) → `services/MSFSModelConversionService.ts` (`executeRemoteConversion`, `handleRefusal`) | [Conversion Owner](msfs-model-index.md#conversion-owner); [remote-server.md](remote-server.md) |
+| Change which model an aircraft gets (order, VMR rules, fallbacks, failures) | `utils/aircraft/matchModel.ts` (`matchCandidates`) → `utils/aircraft/matchModel.test.ts` → `services/AircraftModelService.ts` (`getModelInfo`, `checkMsfsModel`) → `services/MSFSModelConversionService.ts` (`matchCandidates`, `setSourceModels`) → `services/UserVMRService.ts` → `services/vmrUtils.ts` → `utils/aircraft/closestScale.ts` → `public/aircraft-dimensions.json` → `tests/aircraft-model-cache.test.ts` | [Model Matching Flow](msfs-model-index.md#model-matching-flow) |
 | Which liveries a headless page, a still or a film take draws | `services/MSFSModelConversionService.ts` (`fetchRemoteModelIndex`, `loadRemoteConvertedModels`) → `services/AircraftModelService.ts` (`checkMsfsModel`) → `hooks/useAircraftModels.ts` → `scripts/dev/devApi.ts` → `scripts/dev/msfsModels.ts` → `scripts/dev/film/exportModels.ts` → `tests/devApiModels.test.ts` | [DRIVING_CONVENTIONS.md](DRIVING_CONVENTIONS.md) |
 
 ## Overview
@@ -61,7 +62,7 @@ Our converter transforms these into self-contained GLB files with embedded PNG t
 
 Entry points per layer:
 
-- `MSFSModelConversionService`: `initialize()` detects FSLTL and AIG in the Community folder and builds the model indexes. `resolveSourceModel()` finds a model by name, honouring source priority; `findModelByTypeAndAirline()` matches type and airline code; `findClosestModel()` is the dimension-based fallback with a scale factor.
+- `MSFSModelConversionService`: `initialize()` detects FSLTL and AIG in the Community folder and builds the model indexes. `resolveSourceModel()` finds a model by name, honouring source priority; `matchCandidates()` gives the models to try for an aircraft, best first, as `utils/aircraft/matchModel.ts` orders them.
 
   `convertModel()` queues a conversion through the Rust backend: 2 at a time on the desktop, while a remote browser asks `POST /api/msfs/convert`, 1 at a time, and retries a 503 up to 3 times. The service also keeps the memory and disk cache with LRU eviction.
 - `src-tauri/src/msfs/` (the commands are in `mod.rs`, indexing in `listing.rs`): `detect_msfs_installations()` finds the FSLTL and AIG folders; `list_fsltl_models()` / `list_aig_models()` parse `aircraft.cfg` and index liveries with their own texture folders and `texture.cfg` fallbacks. Model indexes are held in memory and cached as JSON files, and only changed aircraft folders are re-indexed (see [Model Index Cache](msfs-model-index.md#model-index-cache)).
@@ -114,6 +115,7 @@ Entry points per layer:
 | `src-tauri/src/msfs/aircraft_cfg.rs`, `folder.rs`, `resolve.rs`, `gltf.rs`, `textures.rs`, `fs_paths.rs` | aircraft.cfg parsing, and which glTF and texture folders a livery gets |
 | `src-tauri/src/msfs/glb.rs`, `cached.rs`, `remote.rs` | GLB check and embedded metadata, cache folder scan, what a remote browser gets |
 | `src/renderer/services/MSFSModelConversionService.ts` | Frontend service |
+| `src/renderer/utils/aircraft/matchModel.ts` | The model index and the order of models to try for an aircraft |
 
 ## Debugging
 

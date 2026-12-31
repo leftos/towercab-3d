@@ -113,7 +113,7 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 
 ## Model Matching Flow
 
-`AircraftModelService.checkMsfsModel` tries, in order, the first that matches winning:
+`AircraftModelService.checkMsfsModel` tries, in the order `matchCandidates` in `utils/aircraft/matchModel.ts` gives them, the first that matches winning:
 
 1. **User VMR rules**: the rule's alternatives, the first one with a cached or convertible model.
 2. **Registration match**: the callsign equals a private livery's `atc_id` for the type. For an aircraft with no airline code the result is cached per callsign (`{type}@{CALLSIGN}`), so two aircraft of one type do not share a livery.

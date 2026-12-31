@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { SourceModelInfo } from '@/services/MSFSModelConversionService'
 
 /**
- * Model cache and closest-search behaviour of AircraftModelService, with the MSFS
+ * Model cache behaviour of AircraftModelService, with the MSFS
  * services' index seeded in memory: no Community folder, no real conversion.
  */
 
@@ -20,8 +20,7 @@ vi.stubGlobal('window', {
 const realFetch = globalThis.fetch
 
 type IndexInternals = {
-  fsltlModels: Map<string, SourceModelInfo>
-  aigModels: Map<string, SourceModelInfo>
+  setSourceModels: (source: 'fsltl' | 'aig', models: Map<string, SourceModelInfo>) => void
   buildFsltlIndex: (path: string) => Promise<void>
   buildAigIndex: (path: string) => Promise<void>
 }
@@ -53,7 +52,7 @@ function indexInternals(): IndexInternals {
 }
 
 function seedFsltlModels(...models: SourceModelInfo[]): void {
-  for (const model of models) indexInternals().fsltlModels.set(model.modelName, model)
+  indexInternals().setSourceModels('fsltl', new Map(models.map((model) => [model.modelName, model])))
 }
 
 function seedDimensions(aircraftType: string, wingspan: number, length: number): void {
@@ -80,11 +79,10 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.restoreAllMocks()
   invoke.mockReset()
-  indexInternals().fsltlModels.clear()
-  indexInternals().aigModels.clear()
+  indexInternals().setSourceModels('fsltl', new Map())
+  indexInternals().setSourceModels('aig', new Map())
   ;(dimensions as unknown as DimensionsInternals).dimensions.clear()
   seedDimensions('C172', 11, 8.28)
-  seedDimensions('C17X', 11.4, 8.5)
   seedDimensions('B738', 35.78, 39.47)
   aircraftModelService.clearCache()
 })
@@ -114,34 +112,13 @@ describe('AircraftModelService model cache', () => {
       sourceModel({ modelName: 'FSLTL_C172_N100VE', aircraftType: 'C172', airlineCode: null, atcId: 'N100VE' }),
     )
     stubSourceLookup(['FSLTL_C172_N100VE'])
-    const findModelByCallsign = vi.spyOn(msfs, 'findModelByCallsign')
+    const matchCandidates = vi.spyOn(msfs, 'matchCandidates')
 
     const first = aircraftModelService.getModelInfo('C172', 'N100VE')
     const second = aircraftModelService.getModelInfo('C172', 'N100VE')
 
-    expect(findModelByCallsign).toHaveBeenCalledTimes(1)
+    expect(matchCandidates).toHaveBeenCalledTimes(1)
     expect(second.matchedModel).toBe(first.matchedModel)
-  })
-
-  it('findClosestModel skips registered private liveries', () => {
-    seedFsltlModels(
-      sourceModel({ modelName: 'C172_PRIVATE_N100VE', aircraftType: 'C172', airlineCode: null, atcId: 'N100VE' }),
-      sourceModel({ modelName: 'FSLTL_C17X_UAL', aircraftType: 'C17X', airlineCode: 'UAL', atcId: null }),
-    )
-
-    const closest = msfs.findClosestModel('C172')
-
-    expect(closest?.model.modelName).toBe('FSLTL_C17X_UAL')
-  })
-
-  it('findClosestModel keeps generic null-airline liveries', () => {
-    seedFsltlModels(
-      sourceModel({ modelName: 'FSLTL_C172_GENERIC', aircraftType: 'C172', airlineCode: null, atcId: null }),
-    )
-
-    const closest = msfs.findClosestModel('C172')
-
-    expect(closest?.model.modelName).toBe('FSLTL_C172_GENERIC')
   })
 
   it('unknown-type airline aircraft checks the cache before scanning', () => {
@@ -173,10 +150,10 @@ describe('AircraftModelService model cache', () => {
   })
 
   it('remote index reload clears the model cache', async () => {
-    const findModelByTypeAndAirline = vi.spyOn(msfs, 'findModelByTypeAndAirline')
+    const matchCandidates = vi.spyOn(msfs, 'matchCandidates')
 
     aircraftModelService.getModelInfo('A320', 'UAL123')
-    expect(findModelByTypeAndAirline).toHaveBeenCalledTimes(1)
+    expect(matchCandidates).toHaveBeenCalledTimes(1)
 
     vi.stubGlobal(
       'fetch',
@@ -194,7 +171,7 @@ describe('AircraftModelService model cache', () => {
     await msfs.initialize()
 
     aircraftModelService.getModelInfo('A320', 'UAL123')
-    expect(findModelByTypeAndAirline).toHaveBeenCalledTimes(2)
+    expect(matchCandidates).toHaveBeenCalledTimes(2)
   })
 
   it('desktop index load clears the model cache', async () => {
@@ -204,17 +181,17 @@ describe('AircraftModelService model cache', () => {
         : [sourceModel({ modelName: 'FSLTL_C172_INDEXED', aircraftType: 'C172' })],
     )
     ;(globalThis.window as unknown as { __TAURI__?: unknown }).__TAURI__ = {}
-    const findModelByTypeAndAirline = vi.spyOn(msfs, 'findModelByTypeAndAirline')
+    const matchCandidates = vi.spyOn(msfs, 'matchCandidates')
 
     aircraftModelService.getModelInfo('A320', 'UAL123')
-    expect(findModelByTypeAndAirline).toHaveBeenCalledTimes(1)
+    expect(matchCandidates).toHaveBeenCalledTimes(1)
 
     await indexInternals().buildFsltlIndex('C:/Community/fsltl-traffic-base')
     aircraftModelService.getModelInfo('A320', 'UAL123')
-    expect(findModelByTypeAndAirline).toHaveBeenCalledTimes(2)
+    expect(matchCandidates).toHaveBeenCalledTimes(2)
 
     await indexInternals().buildAigIndex('C:/Community/aig-aitraffic-oci')
     aircraftModelService.getModelInfo('A320', 'UAL123')
-    expect(findModelByTypeAndAirline).toHaveBeenCalledTimes(3)
+    expect(matchCandidates).toHaveBeenCalledTimes(3)
   })
 })

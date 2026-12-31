@@ -27,6 +27,7 @@
  */
 
 import { closestMatchScale } from '@/utils/aircraft/closestScale'
+import type { MatchCandidate } from '@/utils/aircraft/matchModel'
 import { convertToAssetUrlSync } from '../utils/tauriApi'
 import { type AircraftDimensions, aircraftDimensionsService } from './AircraftDimensionsService'
 import { customVMRService } from './CustomVMRService'
@@ -424,6 +425,51 @@ export interface ModelInfo {
   msfsConversionPending?: boolean
 }
 
+type ModelScale = { x: number; y: number; z: number }
+
+/** What the answers of one MSFS lookup share */
+interface MsfsLookup {
+  /** Dimensions of the aircraft the answer draws */
+  dimensions: AircraftDimensions
+  cacheKey: string
+  aircraftPosition?: { lat: number; lon: number }
+}
+
+function msfsResult(
+  matchType: 'exact' | 'closest' | 'pending',
+  modelName: string,
+  modelUrl: string,
+  scale: ModelScale,
+  dimensions: AircraftDimensions,
+): ModelInfo {
+  return { modelUrl, scale, matchType, matchedModel: modelName, dimensions, rotationOffset: 180, isFsltl: true }
+}
+
+/** A converted model drawn at its own size */
+function exactResult(cachedPath: string, modelName: string, dimensions: AircraftDimensions): ModelInfo {
+  return msfsResult('exact', modelName, convertToAssetUrlSync(cachedPath), { x: 1, y: 1, z: 1 }, dimensions)
+}
+
+/** A model whose conversion is under way: it has no URL yet */
+function pendingResult(sourceInfo: SourceModelInfo, scale: ModelScale, dimensions: AircraftDimensions): ModelInfo {
+  return {
+    ...msfsResult('pending', sourceInfo.modelName, '', scale, dimensions),
+    pendingMsfsModel: sourceInfo,
+    msfsConversionPending: true,
+  }
+}
+
+/** The converted file of a model name in the enabled sources, in priority order */
+function findCachedModel(modelName: string): string | null {
+  const { priority, enableFsltl, enableAig } = MSFSModelConversionService.getSettings()
+  for (const source of priority) {
+    if (!(source === 'fsltl' ? enableFsltl : enableAig)) continue
+    const cachedPath = MSFSModelConversionService.getCachedModel(modelName, source)
+    if (cachedPath) return cachedPath
+  }
+  return null
+}
+
 class AircraftModelServiceClass {
   /**
    * Cache of ModelInfo results by cache key: `{type}_{airline}`, `{type}@{CALLSIGN}` for an
@@ -433,31 +479,6 @@ class AircraftModelServiceClass {
 
   /** Keys with pending MSFS conversions - will be invalidated when conversion completes */
   private pendingConversions = new Set<string>()
-
-  /** Callsigns already logged (to avoid spam - only log once per callsign per app run) */
-  private loggedCallsigns = new Set<string>()
-
-  /**
-   * Log model matching details for a callsign (disabled - enable for debugging)
-   */
-  private logModelMatch(
-    _callsign: string | null | undefined,
-    _aircraftType: string,
-    _airlineCode: string | null,
-    _step: string,
-    _result: string,
-  ): void {
-    // Disabled - uncomment for debugging model matching issues
-    // if (!callsign || this.loggedCallsigns.has(callsign)) return
-    // console.log(`[ModelMatch] ${callsign} (${aircraftType}/${airlineCode ?? 'no-airline'}): ${step} -> ${result}`)
-  }
-
-  /**
-   * Mark a callsign as logged (prevents further logging for this callsign)
-   */
-  private markLogged(callsign: string | null | undefined): void {
-    if (callsign) this.loggedCallsigns.add(callsign)
-  }
 
   /**
    * Get the cache key for a model lookup
@@ -514,11 +535,63 @@ class AircraftModelServiceClass {
   }
 
   /**
+   * Try a source model: cached, already converting, or start its conversion
+   *
+   * @param scale Scale of a closest match, or null to draw the model as it is
+   * @returns Model info, or null when the model failed to convert before
+   */
+  private trySourceModel(sourceInfo: SourceModelInfo, scale: ModelScale | null, lookup: MsfsLookup): ModelInfo | null {
+    const { modelName, source } = sourceInfo
+    if (MSFSModelConversionService.hasConversionFailed(modelName, source)) return null
+
+    const cachedPath = MSFSModelConversionService.getCachedModel(modelName, source)
+    if (cachedPath) {
+      return scale
+        ? msfsResult('closest', modelName, convertToAssetUrlSync(cachedPath), scale, lookup.dimensions)
+        : exactResult(cachedPath, modelName, lookup.dimensions)
+    }
+
+    if (MSFSModelConversionService.isConverting(modelName, source)) {
+      this.pendingConversions.add(lookup.cacheKey)
+    } else {
+      this.startConversion(sourceInfo, lookup)
+    }
+    return pendingResult(sourceInfo, scale ?? { x: 1, y: 1, z: 1 }, lookup.dimensions)
+  }
+
+  /** Convert a model in the background and drop the cached answers waiting for it */
+  private startConversion(sourceInfo: SourceModelInfo, lookup: MsfsLookup): void {
+    this.pendingConversions.add(lookup.cacheKey)
+    MSFSModelConversionService.convertModel(sourceInfo, lookup.aircraftPosition)
+      .then(() => {
+        this.invalidateCacheForModel(sourceInfo.modelName)
+      })
+      .catch((err) => {
+        console.error(`[ModelMatch] Conversion error for ${sourceInfo.modelName}:`, err)
+        this.invalidateCacheForModel(sourceInfo.modelName)
+      })
+  }
+
+  /** Try one candidate of the match, giving null when it cannot be used */
+  private tryCandidate(candidate: MatchCandidate, lookup: MsfsLookup): ModelInfo | null {
+    if (candidate.step === 'rule') {
+      // A pre-converted model answers for a rule's name even when no source lists it
+      const cachedPath = findCachedModel(candidate.modelName)
+      if (cachedPath) return exactResult(cachedPath, candidate.modelName, lookup.dimensions)
+      return candidate.model ? this.trySourceModel(candidate.model, null, lookup) : null
+    }
+
+    const result = this.trySourceModel(candidate.model, 'scale' in candidate ? candidate.scale : null, lookup)
+    if (result && candidate.step === 'generic') result.matchType = 'fallback'
+    return result
+  }
+
+  /**
    * Check for MSFS model match
-   * Tries VMR rules first, then falls back to type+airline and type-only matches
+   * Tries the candidates of the match in order until one can be used
    *
    * @param cacheKey Cache key for tracking pending conversions
-   * @param callsign Optional callsign for logging
+   * @param callsign Optional callsign for registration matching
    * @param aircraftPosition Optional position for conversion queue prioritization
    * @returns Model info with converted GLB, or null if no MSFS model available
    */
@@ -529,234 +602,27 @@ class AircraftModelServiceClass {
     callsign?: string | null,
     aircraftPosition?: { lat: number; lon: number },
   ): ModelInfo | null {
-    const log = (step: string, result: string) => {
-      this.logModelMatch(callsign, aircraftType, airlineCode, step, result)
+    const lookup: MsfsLookup = {
+      dimensions: aircraftDimensionsService.getDimensions(aircraftType) ?? { wingspan: 35.78, length: 39.47 },
+      cacheKey,
+      aircraftPosition,
     }
 
-    const targetDims = aircraftDimensionsService.getDimensions(aircraftType)
-    const defaultDims = { wingspan: 35.78, length: 39.47 }
-    const uniformScale = { x: 1, y: 1, z: 1 }
-
-    // Helper to create result for exact match (scale 1:1)
-    const createExactResult = (cachedPath: string, modelName: string): ModelInfo => ({
-      modelUrl: convertToAssetUrlSync(cachedPath),
-      scale: uniformScale,
-      matchType: 'exact',
-      matchedModel: modelName,
-      dimensions: targetDims ?? defaultDims,
-      rotationOffset: 180,
-      isFsltl: true,
-    })
-
-    // Helper to create result for closest match (with scaling)
-    const createClosestResult = (
-      cachedPath: string,
-      modelName: string,
-      scale: { x: number; y: number; z: number },
-    ): ModelInfo => ({
-      modelUrl: convertToAssetUrlSync(cachedPath),
-      scale,
-      matchType: 'closest',
-      matchedModel: modelName,
-      dimensions: targetDims ?? defaultDims,
-      rotationOffset: 180,
-      isFsltl: true,
-    })
-
-    // Helper to create pending result (used when conversion is in progress)
-    const createPendingResult = (
-      modelName: string,
-      sourceInfo: SourceModelInfo,
-      scale: { x: number; y: number; z: number } = uniformScale,
-    ): ModelInfo => ({
-      modelUrl: '', // No URL yet - conversion pending
-      scale,
-      matchType: 'pending',
-      matchedModel: modelName,
-      dimensions: targetDims ?? defaultDims,
-      rotationOffset: 180,
-      isFsltl: true,
-      pendingMsfsModel: sourceInfo,
-      msfsConversionPending: true,
-    })
-
-    // Helper to start conversion and return pending result
-    const startConversionAndReturnPending = (
-      sourceInfo: SourceModelInfo,
-      scale: { x: number; y: number; z: number } = uniformScale,
-    ): ModelInfo => {
-      this.pendingConversions.add(cacheKey)
-      //console.log(`[ModelMatch] Starting conversion for ${sourceInfo.modelName}, cacheKey=${cacheKey}`)
-      MSFSModelConversionService.convertModel(sourceInfo, aircraftPosition)
-        .then((_result) => {
-          //console.log(`[ModelMatch] Conversion completed for ${sourceInfo.modelName}:`, result.success ? 'success' : 'failed', result.glbPath || result.error)
-          this.invalidateCacheForModel(sourceInfo.modelName)
-        })
-        .catch((err) => {
-          console.error(`[ModelMatch] Conversion error for ${sourceInfo.modelName}:`, err)
-          this.invalidateCacheForModel(sourceInfo.modelName)
-        })
-      return createPendingResult(sourceInfo.modelName, sourceInfo, scale)
-    }
-
-    // Helper to try a source model (cached, converting, or start conversion)
-    const trySourceModel = (
-      sourceInfo: SourceModelInfo,
-      scale: { x: number; y: number; z: number } = uniformScale,
-    ): ModelInfo | null => {
-      // Skip if previously failed
-      if (MSFSModelConversionService.hasConversionFailed(sourceInfo.modelName, sourceInfo.source)) {
-        return null
-      }
-
-      // Check if cached
-      const cachedPath = MSFSModelConversionService.getCachedModel(sourceInfo.modelName, sourceInfo.source)
-      if (cachedPath) {
-        log('trySourceModel', `cache HIT for ${sourceInfo.modelName} -> ${cachedPath}`)
-        return scale === uniformScale
-          ? createExactResult(cachedPath, sourceInfo.modelName)
-          : createClosestResult(cachedPath, sourceInfo.modelName, scale)
-      }
-
-      // Already converting - return pending and track the cache key
-      if (MSFSModelConversionService.isConverting(sourceInfo.modelName, sourceInfo.source)) {
-        this.pendingConversions.add(cacheKey)
-        return createPendingResult(sourceInfo.modelName, sourceInfo, scale)
-      }
-
-      // Start conversion
-      return startConversionAndReturnPending(sourceInfo, scale)
-    }
-
-    // 1. Try VMR rules first (highest priority)
-    // Get settings to respect source priority and enabled state
-    const msfsSettings = MSFSModelConversionService.getSettings()
     let alternatives = userVMRService.getAlternatives(aircraftType, airlineCode)
-
-    // Filter out generic models if skipGenericVmrMatches is enabled
     // Generic models are identified by "_ZZZZ" in the name (base/no-livery variants)
-    if (msfsSettings.skipGenericVmrMatches && alternatives.length > 0) {
-      const originalCount = alternatives.length
+    if (MSFSModelConversionService.getSettings().skipGenericVmrMatches) {
       alternatives = alternatives.filter((name) => !name.toUpperCase().includes('_ZZZZ'))
-      if (alternatives.length < originalCount) {
-        log(
-          '1. VMR rules',
-          `filtered ${originalCount - alternatives.length} generic models (skipGenericVmrMatches=true)`,
-        )
-      }
     }
 
-    if (alternatives.length > 0) {
-      log('1. VMR rules', `found ${alternatives.length} alternatives: ${alternatives.join(', ')}`)
-    } else if (!userVMRService.hasRules()) {
-      log('1. VMR rules', 'no VMR files configured')
-    } else {
-      log('1. VMR rules', `no rule for ${aircraftType}/${airlineCode}`)
+    for (const candidate of MSFSModelConversionService.matchCandidates(
+      aircraftType,
+      airlineCode,
+      callsign,
+      alternatives,
+    )) {
+      const result = this.tryCandidate(candidate, lookup)
+      if (result) return result
     }
-    for (const modelName of alternatives) {
-      // Check if model is already cached (pre-converted)
-      // IMPORTANT: Use priority order and only check enabled sources
-      for (const source of msfsSettings.priority) {
-        const isEnabled = source === 'fsltl' ? msfsSettings.enableFsltl : msfsSettings.enableAig
-        if (!isEnabled) continue
-
-        const cachedPath = MSFSModelConversionService.getCachedModel(modelName, source)
-        if (cachedPath) {
-          log('1. VMR rules', `MATCH cached ${source}:${modelName}`)
-          return createExactResult(cachedPath, modelName)
-        }
-      }
-
-      // Try to find source model for on-demand conversion
-      // resolveSourceModel already respects priority and enabled state
-      const sourceInfo = MSFSModelConversionService.resolveSourceModel(modelName)
-      if (sourceInfo) {
-        const result = trySourceModel(sourceInfo)
-        if (result) {
-          log('1. VMR rules', `MATCH ${result.matchType} ${modelName}`)
-          return result
-        }
-      }
-      // No source for this alternative - continue to next
-    }
-
-    // 2. Try exact callsign match for private aircraft (e.g., N100VE)
-    // Private aircraft have null airlineCode and should only match when callsign === atc_id
-    if (callsign) {
-      const callsignSource = MSFSModelConversionService.findModelByCallsign(aircraftType, callsign)
-      if (callsignSource) {
-        const result = trySourceModel(callsignSource)
-        if (result) {
-          log('2. callsign', `MATCH ${result.matchType} ${callsignSource.modelName}`)
-          return result
-        }
-      } else {
-        log('2. callsign', `no private aircraft match for ${callsign}`)
-      }
-    }
-
-    // 3. Try type+airline exact match from indexed models
-    if (airlineCode) {
-      const typeAirlineSource = MSFSModelConversionService.findModelByTypeAndAirline(aircraftType, airlineCode)
-      if (typeAirlineSource) {
-        const result = trySourceModel(typeAirlineSource)
-        if (result) {
-          log('3. type+airline', `MATCH ${result.matchType} ${typeAirlineSource.modelName}`)
-          return result
-        }
-      } else {
-        log('3. type+airline', `no match for ${aircraftType}+${airlineCode}`)
-      }
-    }
-
-    // 4. Try closest airline model (scaled) - same airline, different but similar type
-    if (airlineCode) {
-      const closestAirline = MSFSModelConversionService.findClosestModelForAirline(aircraftType, airlineCode)
-      if (closestAirline) {
-        const result = trySourceModel(closestAirline.model, closestAirline.scale)
-        if (result) {
-          log(
-            '4. closest airline',
-            `MATCH ${result.matchType} ${closestAirline.model.modelName} (dist=${closestAirline.distance.toFixed(3)})`,
-          )
-          return result
-        }
-      } else {
-        log('4. closest airline', `no similar model for airline ${airlineCode}`)
-      }
-    }
-
-    // 5. Try generic model (ZZZZ livery) - last resort for exact type match
-    const genericSource = MSFSModelConversionService.findGenericModel(aircraftType)
-    if (genericSource) {
-      const result = trySourceModel(genericSource)
-      if (result) {
-        // Override match type to 'fallback' since this is a generic model
-        result.matchType = 'fallback'
-        log('5. generic ZZZZ', `MATCH fallback ${genericSource.modelName}`)
-        return result
-      }
-    } else {
-      log('5. generic ZZZZ', `no ZZZZ generic livery for ${aircraftType}`)
-    }
-
-    // 6. Try closest any model (scaled) - any MSFS model close in size
-    const closestAny = MSFSModelConversionService.findClosestModel(aircraftType)
-    if (closestAny) {
-      const result = trySourceModel(closestAny.model, closestAny.scale)
-      if (result) {
-        log(
-          '6. closest any',
-          `MATCH ${result.matchType} ${closestAny.model.modelName} (dist=${closestAny.distance.toFixed(3)})`,
-        )
-        return result
-      }
-    } else {
-      log('6. closest any', `no similar model found`)
-    }
-
-    // No MSFS model available (will fall back to built-in)
-    log('MSFS', 'no match, falling back to built-in')
     return null
   }
 
@@ -808,8 +674,6 @@ class AircraftModelServiceClass {
               isFsltl: true,
             }
             this.modelInfoCache.set(airlineKey, result)
-            this.logModelMatch(callsign, 'N/A', airlineCode, 'airline-fallback', `MATCH ${airlineFallback.modelName}`)
-            this.markLogged(callsign)
             return result
           }
 
@@ -843,8 +707,6 @@ class AircraftModelServiceClass {
             msfsConversionPending: true,
           }
           this.modelInfoCache.set(airlineKey, pendingResult)
-          this.logModelMatch(callsign, 'N/A', airlineCode, 'airline-fallback', `PENDING ${airlineFallback.modelName}`)
-          this.markLogged(callsign)
           return pendingResult
         }
       }
@@ -873,23 +735,10 @@ class AircraftModelServiceClass {
       return cached
     }
 
-    // Helper for final logging
-    const logFinal = (step: string, result: ModelInfo) => {
-      this.logModelMatch(
-        callsign,
-        normalized,
-        airlineCode,
-        step,
-        `${result.matchType} -> ${result.matchedModel ?? result.modelUrl}`,
-      )
-      this.markLogged(callsign)
-    }
-
     // 1. Check MSFS models (highest priority - handles VMR rules + on-demand conversion)
     const msfsModel = this.checkMsfsModel(normalized, airlineCode, cacheKey, callsign, aircraftPosition)
     if (msfsModel) {
       this.modelInfoCache.set(cacheKey, msfsModel)
-      logFinal('FINAL', msfsModel)
       return msfsModel
     }
 
@@ -911,7 +760,6 @@ class AircraftModelServiceClass {
         isFsltl: true,
       }
       this.modelInfoCache.set(cacheKey, result)
-      logFinal('custom VMR', result)
       return result
     }
 
@@ -927,7 +775,6 @@ class AircraftModelServiceClass {
         dimensions: modelDims,
       }
       this.modelInfoCache.set(cacheKey, result)
-      logFinal('built-in map', result)
       return result
     }
 
@@ -943,7 +790,6 @@ class AircraftModelServiceClass {
         dimensions: directDims,
       }
       this.modelInfoCache.set(cacheKey, result)
-      logFinal('built-in direct', result)
       return result
     }
 
@@ -960,7 +806,6 @@ class AircraftModelServiceClass {
         dimensions: closestDims,
       }
       this.modelInfoCache.set(cacheKey, result)
-      logFinal('built-in closest', result)
       return result
     }
 
@@ -975,7 +820,6 @@ class AircraftModelServiceClass {
       dimensions: finalFallbackDims,
     }
     this.modelInfoCache.set(cacheKey, result)
-    logFinal('built-in fallback', result)
     return result
   }
 
