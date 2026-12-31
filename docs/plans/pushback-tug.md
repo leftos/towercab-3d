@@ -185,7 +185,7 @@ The tug's position always hangs on the pose the aircraft is drawn at that frame,
 | The aircraft moves forward 1 m | Fades in 0.5 s | Fades in 0.5 s |
 | It is pushed again | Stays hitched | The leaving tug fades in 0.5 s, then a new one appears hitched |
 | Its samples stop | Stands with it, then the stop rule runs from its last backward step | Goes on leaving |
-| It falls back to VATSIM's feed (30 s of vNAS silence, or the feed dropped) | Fades in 1 s | Goes on leaving |
+| Its feed is dropped, and it falls back to VATSIM's | Fades in 1 s | Goes on leaving |
 | It is removed, or leaves the data radius | Goes with it at once | Goes with it at once |
 | It leaves the camera's view | Not drawn; comes back in the phase the clock says | The same |
 | It is too small on screen, or over the aircraft limit | Not drawn, as its aircraft is not | The same |
