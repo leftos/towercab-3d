@@ -1,6 +1,6 @@
 # Showcase video for the next release: shot list
 
-For TC3D-495 (Make a showcase video for the next release: buildings, weather and scenery). 15 shots, 90 seconds, approved by the owner (shot 5b was added at their wish). The final takes are not filmed yet. Every shot but 13 stands in `scripts/dev/film/plans/showcase.json`, shot 13 is three stills of the desktop app, and the edit is built by a script ("The cut", below).
+For TC3D-495 (Make a showcase video for the next release: buildings, weather and scenery). 15 shots, 90 seconds, approved by the owner (shot 5b was added at their wish). The video is finished: the cut, its takes and the text for YouTube lie in `X:/dev/towercab-3d.wt/_kept/showcase/`. Every shot but 13 stands in `scripts/dev/film/plans/showcase.json`, shot 13 is three stills of the desktop app, and the edit is built by a script ("The cut", below).
 
 ## 1. What is filmed and what is not
 
@@ -224,7 +224,7 @@ The walls by building type came with v0.3, so they have no bullet here. They are
 
 **Saved replays**
 
-- The traffic comes from two YAAT scenarios beside the film script, not from live traffic: San Francisco for shots 1, 2 and 14, Los Angeles for shots 5 and 5b. How to record them, and the second at which each landing, takeoff and taxi comes, is in [their README](../../scripts/dev/film/traffic/README.md).
+- The traffic comes from two YAAT scenarios beside the film script, not from live traffic: San Francisco for shots 1, 2 and 14, Los Angeles for shots 5 and 5b. How to record them, and the second at which each landing, takeoff and taxi comes, is in [their README](../../../scripts/dev/film/traffic/README.md).
 - An export holds the whole replay buffer, so set **Replay Buffer Duration** to cover the take.
 - Shot 5 follows CPA881, a Cathay 777, off runway 25R, from outside the cab: inside it, desks and window posts hide the roll.
 - Before filming, look at the gates once more with the official scenery installed: the replays were checked against the generic buildings.
