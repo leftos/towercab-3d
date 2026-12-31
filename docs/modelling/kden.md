@@ -55,6 +55,33 @@ Built by `scripts/scenery/kden/jeppesen_terminal.py`: 129,800 triangles, 4.25 MB
 
 **The four switches at the top of the script hold the owner's choices:** amber roof, hotel, decks, vault. `--choices` builds every side and renders the owner's stills; `--roof`, `--no-hotel`, `--ground` and `--no-vault` build one other side for one run, and refuse to install it. With `recess` the terminal is 4.05 MB.
 
+### The script's regions
+
+In file order, each under a `# ----` or `# ====` banner, with the symbols it begins with:
+
+- Owner choices: `ROOF_GLOW`, `Choice`.
+- Dimensions, one banner per part: `AXIS` (where it stands), `PITCH` (tent roof), `SPIRE_U` (caps), `DRUM`, `END_V` (ties and southern tips), `HOLLOW` (hoods), `KERB_PITCH`, `SIDE_U`, `ROAD_DECK`, `VAULT_CURVE`, `STATION_CURVE`, `WING_V`, `HOTEL_V`.
+- Looks, images and night light: `MATERIALS`, `FILE_MB`, `WARM`.
+- Axes: `place`, `Quarter`.
+- Smooth sheets: `spline`, `Sheet`.
+- Tent roof as a function: `edge_line`, `bay_sheet`.
+- Hall (roof, glass walls, floor): `Skin`, `Hall`.
+- Caps and spires: `loft`, `build_cap`.
+- Drums, fittings and posts: `tinted`, `build_drum`.
+- Ties, piers, end masts, southern tips: `build_ends`.
+- Kerb canopies: `kerb_away`, `KerbSpan`.
+- Blocks on plan lines: `Edge`, `terraces`.
+- Side buildings: `recesses`, `build_side`.
+- Glass vault: `vault_height`, `build_vault`.
+- Station roof: `StationEdge`, `build_station`.
+- North wing: `wing_cell`, `build_north_wing`.
+- Images: `stripe`, `draw_fabric`.
+- Whole model: `make_materials`, `build`.
+- Hotel: `hotel_curves`, `build_hotel`.
+- Measuring: `Shape`, `measure_terminal`.
+- Stills: `bearing`, `render`.
+- Mod folder and command line: `ENTRY`, `make`, `main`.
+
 ### Measuring the real terminal
 
 - **Fit a smooth sheet to the tables; do not join their points.** The tables are rounded to 0.05 or 0.1 m, and a curve through every one of them ripples in low sun. `Sheet` costs bending, and with the stiffness raised about forty times the roof lost its ripples and came no further from the lidar (0.37 m root mean square, against 0.38).

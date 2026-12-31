@@ -57,16 +57,16 @@ When loading cached models on startup, the frontend deletes GLBs of its own with
 ### Cache Integrity
 
 - **Atomic GLB writes**: the converter writes each GLB to `.{name}.{pid}.tmp` beside the final name and renames it into place, so a failed or killed conversion never leaves a truncated GLB under the loaded name. At start the converter removes `.*.tmp` files older than one hour from its output folder.
-- **Atomic index writes**: `save_model_cache` in `msfs.rs` writes the model index to a temp file in the cache folder and renames it over `{source}_model_cache.json`.
+- **Atomic index writes**: `save_model_cache` in `src-tauri/src/msfs/cache.rs` writes the model index to a temp file in the cache folder and renames it over `{source}_model_cache.json`.
 - **Damaged GLBs**: `scan_cache_directory` compares the length in each GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no converter version (and logs a warning), so the app deletes it and converts the model again. One too damaged for its JSON to be read cannot be told from a foreign file and stays until its livery is converted again.
 - **Index path form**: every path in the index is joined by name, as the `model.cfg` or `base_container` spells it, never resolved through junctions. Canonical paths serve only comparisons and the package rule. `normalize_path_string` turns `\\?\UNC\server\share` into `\\server\share`, so a Community folder on a network share works.
-- **Index cache version**: `MODEL_CACHE_VERSION` in `msfs.rs` names the cache format. The listing does not use a cache of another version and rebuilds it once with a full scan.
+- **Index cache version**: `MODEL_CACHE_VERSION` in `src-tauri/src/msfs/cache.rs` names the cache format. The listing does not use a cache of another version and rebuilds it once with a full scan.
 
   The indexed contents match aircraft.cfg keys exactly (`atc_id_enable` does not overwrite `atc_id`, and `model = "X"` with spaces is read), and each livery lists only its own texture folders (see [Livery Texture Folder Order](msfs-conversion-steps.md#livery-texture-folder-order-fixed)).
 
 ## Model Index Cache
 
-`index_source` in `msfs.rs` keeps one index per source (FSLTL and AIG), with a fingerprint per aircraft folder: the folder's own modification time and its `aircraft.cfg`'s modification time and size. The cache also records the package path and the `Airplanes` folder's modification time.
+`index_source` in `src-tauri/src/msfs/listing.rs` keeps one index per source (FSLTL and AIG), with a fingerprint per aircraft folder: the folder's own modification time and its `aircraft.cfg`'s modification time and size. The cache also records the package path and the `Airplanes` folder's modification time.
 
 `ModelIndexStore`, held in Tauri managed state, keeps each source's index in memory, with the cache file as its persistence. The file is read once, on first use; a file that is missing or cannot be parsed gives no index, and a corrupt one is logged as a warning. A read that fails is tried again on the next use.
 
@@ -94,7 +94,7 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
   The prefix is the model index's `source` for the livery, which `convert_msfs_model` takes as an argument; the owner refuses any source but `fsltl` and `aig`.
 - **Finding a cached GLB**: the file name cannot be read back as the title, so the app reads each GLB's embedded `source` and `liveryTitle`: `scan_cache_directory` lists the key `{source}_{liveryTitle}` from them, and `find_cached_model` (Tauri command; `source` must be `fsltl` or `aig`, else null) returns the GLB `output_file_name` names, or null.
 
-  `read_glb_extras` in `msfs.rs` reads the JSON chunk at the length its header declares, and reads no extras from a chunk declaring more than 64 MiB or running past the end of the file.
+  `read_glb_extras` in `src-tauri/src/msfs/glb.rs` reads the JSON chunk at the length its header declares, and reads no extras from a chunk declaring more than 64 MiB or running past the end of the file.
 
 - **Limits**: at most 2 converters at once in all; remote browsers share 1 of them, so the host always has a slot. A remote caller is allowed 1 conversion in flight per device (IP) and at most 8 remote requests waiting; a request past either is refused at once.
 - **Timeouts**: a converter running past 5 minutes is killed (with its whole process tree on Windows, the direct child only elsewhere) and its callers get "timed out". A remote request waiting past 2 minutes for a slot is refused. The host has no queue wait, since its queue is the frontend's (2 at a time).
@@ -103,7 +103,7 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 - **Shared jobs**: callers asking for the same output file (cache directory plus file name), host or remote, share one job; a job runs on a task the owner spawns. A host joining a remote browser's job promotes it and is never refused; a joining remote takes no remote slot.
 
   Closing or reloading a browser tab cancels its conversion only while it is still queued, no other device waits for it and no host ever asked for it. A running conversion finishes and leaves its model.
-- **Verified output**: a conversion succeeds only when the output file exists, passes the cache scan's GLB check (`is_accepted_glb` in `msfs.rs`: the header length matches the file size), embeds the requested `liveryTitle` and is of the current converter version.
+- **Verified output**: a conversion succeeds only when the output file exists, passes the cache scan's GLB check (`is_accepted_glb` in `src-tauri/src/msfs/glb.rs`: the header length matches the file size), embeds the requested `liveryTitle` and is of the current converter version.
 
   A verified file found after a timeout kill counts as success; a timed-out job that finds only an older file reports the timeout.
 - **Remote requests**: the model is looked up in the host's index first (enabled sources installed in the current Community folder), and a GLB already in the cache that passes the cache scan's check and is of the current converter version is answered without a converter. Any other cached file is converted again.

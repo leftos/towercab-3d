@@ -27,7 +27,7 @@ Find the area of the change, then read its doc: it holds the area's tasks, detai
 | Terrain and imagery | Terrain tiles, flattening, runway heights, imagery, map credits | `terrain/`, `hooks/`, `services/` | [`architecture/terrain-and-imagery.md`](architecture/terrain-and-imagery.md) |
 | User interface | The rest of the UI: bars, panels, dialogs, command input | `components/UI/` | [`architecture/ui.md`](architecture/ui.md) |
 | Remote server and browsers | The HTTP server, what remote browsers receive, touch input | `src-tauri/src/server/` | [`remote-access-architecture.md`](remote-access-architecture.md) |
-| MSFS models | FSLTL and AIG models: index, conversion, matching | `src-tauri/src/msfs.rs`, `src-tauri/src/conversion.rs`, `scripts/shipping/conversion/` | [`msfs-model-conversion.md`](msfs-model-conversion.md) |
+| MSFS models | FSLTL and AIG models: index, conversion, matching | `src-tauri/src/msfs/`, `src-tauri/src/conversion.rs`, `scripts/shipping/conversion/` | [`msfs-model-conversion.md`](msfs-model-conversion.md) |
 
 ## Task Index
 

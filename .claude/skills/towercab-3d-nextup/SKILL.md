@@ -48,8 +48,8 @@ The orchestration rules (agents, reviewers, gate commands, app checks, landing) 
   A build that runs the app (`pnpm run dev`, `cargo build` for the dev app) still needs both: run `pnpm run vite:build` once per fresh tree, after `pnpm install --frozen-lockfile`, and copy the exe from the main checkout's `src-tauri/resources/`.
 - The host's `cargo test --features vnas` binary does not start on this machine (`0xc0000139`, TC3D-240): host tests under `cfg(feature = "vnas")` cannot be run locally until that is fixed; say so in the report rather than retrying.
 - A `vnas.js` run that is killed (a stopped `pnpm run dev:vnas`) skips its `Cargo.lock` restore: check the diff is only the crate's dependencies, then `git checkout -- src-tauri/Cargo.lock`. `Cargo.lock` never lands carrying the private crate.
-- `cargo fmt` over the whole crate rewrites `lib.rs`, `mods.rs` and `msfs.rs`, which are unformatted at HEAD (backlogged): format only the files the item touches (`rustfmt --edition 2021 <file>`).
-- `msfs::tests::test_aig_crj200_indexing_with_shared_model` reads the machine's MSFS Community folder and fails when `cargo test` runs on this PC with `--local` (backlogged); routed to the builder it passes. A red result there alone is not the item's.
+- `cargo fmt` over the whole crate rewrites `lib.rs` and files under `src-tauri/src/msfs/`, which are unformatted at HEAD (backlogged): format only the files the item touches (`rustfmt --edition 2021 <file>`).
+- Some tests in `src-tauri/src/msfs/tests/` read an installed Community folder at a fixed `X:\Games` path and pass without checking anything where it is absent: `test_parse_aig_aircraft_cfg`, `test_parse_fsltl_generic_model` and `test_parse_icao_type` (`parsing.rs`), `test_fsltl_indexing_end_to_end` and `test_aig_shared_model_crj200_via_unified_indexing` (`resolve.rs`). A green run on the builder does not cover them.
 - Windows: never `2>nul` in a command (it creates a file named `nul`; `.claude/hooks/block-windows-nul-redirect.cjs` blocks it).
 
 ## Concurrency

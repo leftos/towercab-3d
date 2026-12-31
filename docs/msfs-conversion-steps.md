@@ -40,9 +40,9 @@ Or via `aircraft.cfg` with `base_container`:
 base_container="..\FSLTL_A320"
 ```
 
-The indexer in `msfs.rs` handles both patterns, and the converter is given the resolved glTF path:
-1. Parse `model.cfg` to extract the relative path to the base model's XML (`parse_model_cfg`)
-2. Fall back to the `aircraft.cfg` `base_container` reference (`IndexContext::resolve`)
+The indexer (`src-tauri/src/msfs/`) handles both patterns, and the converter is given the resolved glTF path:
+1. Parse `model.cfg` to extract the relative path to the base model's XML (`parse_model_cfg` in `msfs/gltf.rs`)
+2. Fall back to the `aircraft.cfg` `base_container` reference (`IndexContext::resolve` in `msfs/resolve.rs`)
 3. Derive the glTF path from the base model folder
 
 Texture directories are discovered case-insensitively, matching any folder containing "texture" (e.g., `TEXTURE`, `texture.AAL`, `oci.texture_772er`).
@@ -472,7 +472,7 @@ FSLTL_A321/                  (base model folder)
     └── (shared textures)
 ```
 
-**Fix**: The Rust backend parses `model.cfg` and the model XML it names (`parse_model_cfg`, `parse_model_xml` in `msfs.rs`).
+**Fix**: The Rust backend parses `model.cfg` and the model XML it names (`parse_model_cfg`, `parse_model_xml` in `src-tauri/src/msfs/gltf.rs`).
 
 **Job file**: The converter does no discovery; Rust hands it every resolved path in a JSON job (`--job job.json --result result.json`, see [Conversion Owner](msfs-model-index.md#conversion-owner)):
 - `gltf_path`: The exact GLTF file to convert (resolved via model.cfg)
@@ -505,7 +505,7 @@ Texture folders in the aircraft directory:
   texture.ASA-Alaska Airlines/
 ```
 
-**Fix**: `IndexContext` in `msfs.rs` builds each livery's `texture_dirs` in this order, the converter searching them first to last (a folder listed twice is kept once, compared case-insensitively):
+**Fix**: `IndexContext` in `src-tauri/src/msfs/resolve.rs` builds each livery's `texture_dirs` in this order, the converter searching them first to last (a folder listed twice is kept once, compared case-insensitively):
 
 1. The livery's own texture folder: `texture.<texture=>` in the aircraft folder, matched case-insensitively (`texture` for an empty `texture=`), then the folders its `texture.cfg` names.
 2. The aircraft folder's own `oci*` folders.
@@ -534,7 +534,7 @@ Then the `base_container` folder's glTF, then for AIG the folder offering `model
 
 **Problem**: Some AIG freighter folders hold overlay glTFs (such as `AIG_B757-200_PW_cargoF.gltf`, the cargo doors alone) beside the main model's `LOD0` glTF. MSFS composes them at runtime through `<ModelAttachments>` in the XML; picking an overlay draws the doors with no hull.
 
-**Choice of glTF** (`find_gltf_in_model_dir` in `msfs.rs`; `find_gltf_in_dir` applies it to the first `model*` folder that has one):
+**Choice of glTF** (`find_gltf_in_model_dir` in `src-tauri/src/msfs/gltf.rs`; `find_gltf_in_dir` applies it to the first `model*` folder that has one):
 
 - A file with `cockpit` or `interior` in its name is never the main model (`is_attachment_gltf`).
 - The lowest number after `lod` wins (`gltf_lod_priority`, `LOD0` and `LOD00` alike). A name without one ranks last, so an overlay loses to the LOD model beside it.
