@@ -17,6 +17,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - After a shower, wet runways and aprons now take on a little of the clearing sky's blue instead of a flat grey haze.
 
 ### Fixed
+- A 777-300 without a model of its own is now drawn with one of its own length, not a 777-200's.
 - A click in an inset now gives it the keyboard again, so its camera keys work at once.
 - One tap on the + or - button of a touch screen now zooms by one step, not two.
 - When the weather service is too busy to answer, the app now asks again after a minute instead of five.

@@ -32,6 +32,12 @@ OUTPUT_PATH = PROJECT_ROOT / "src" / "renderer" / "public" / "aircraft-dimension
 # Conversion factor: feet to meters
 FEET_TO_METERS = 0.3048
 
+# The FAA row for the 777-300 carries the 777-200's length, 209.1 ft. Boeing's airport planning document for the
+# 777-200/-200ER/-300, revision E, PDF page 21, gives 242 ft 4 in for the 777-300 and the 777-300ER alike.
+LENGTH_CORRECTIONS_M = {"B773": 73.86}
+# A table length this close to a correction means the correction is no longer needed
+CORRECTION_TOLERANCE_M = 0.5
+
 
 def download_file(url: str, output_path: str) -> None:
     """Download a file from URL to the specified path."""
@@ -58,6 +64,24 @@ def convert_feet_to_meters(value) -> float | None:
         return meters
     except (ValueError, TypeError):
         return None
+
+
+def apply_length_corrections(dimensions: dict) -> None:
+    """Overwrite the lengths the source table has wrong, in place.
+
+    Args:
+        dimensions: ICAO type code to its "wingspan" and "length" in meters.
+
+    Prints a line for each correction that can be removed: the table lacks the type, or already agrees.
+    """
+    for icao, length in LENGTH_CORRECTIONS_M.items():
+        if icao not in dimensions:
+            print(f"Length correction for {icao} can go: the table does not have the type")
+            continue
+        given = dimensions[icao]["length"]
+        if round(abs(given - length), 2) <= CORRECTION_TOLERANCE_M:
+            print(f"Length correction for {icao} can go: the table gives {given} m")
+        dimensions[icao]["length"] = length
 
 
 def main():
@@ -151,10 +175,7 @@ def main():
                 if existing_complete and not new_complete:
                     continue
 
-            dimensions[icao] = {
-                "wingspan": wingspan,
-                "length": length
-            }
+            dimensions[icao] = {"wingspan": wingspan, "length": length}
             included += 1
 
         print(f"\nIncluded: {included} aircraft types")
@@ -167,13 +188,14 @@ def main():
         }
 
         print(f"With both dimensions: {len(complete_dimensions)}")
+        apply_length_corrections(complete_dimensions)
 
         # Ensure output directory exists
         OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
         # Write main JSON file (for the app - only wingspan/length)
         json_content = json.dumps(complete_dimensions, indent=2, sort_keys=True)
-        OUTPUT_PATH.write_text(json_content)
+        OUTPUT_PATH.write_text(json_content, newline="\n")
 
         print(f"\nWritten to: {OUTPUT_PATH}")
         print(f"File size: {len(json_content)} bytes")
@@ -188,7 +210,7 @@ def main():
             for key, value in list(record.items()):
                 if pd.isna(value):
                     record[key] = None
-        full_data_path.write_text(json.dumps(full_records, indent=2, default=str))
+        full_data_path.write_text(json.dumps(full_records, indent=2, default=str), newline="\n")
         print(f"Full data saved to: {full_data_path}")
 
         # Show some sample entries
