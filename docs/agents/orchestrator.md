@@ -19,7 +19,9 @@ Each runs as `pwsh -NoProfile -File tools/gate.ps1 run --log <log> --timeout <n>
 - Scenery checker Python: `uv run --no-project --python 3.12 python -m unittest discover -s scripts/scenery -p "test_check_scenery.py"` (`light`, 600).
 - vNAS build of any change to `src-tauri/src/vnas.rs` or the crate: `node scripts/shipping/build/vnas.js cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --features vnas -- -D warnings` (`heavy`, 900); from a pair it builds against the pair's crate half, the sibling `vnas.js` picks by default.
 - Crate changes, in the crate root through its own `tools/gate.ps1`: `cargo nextest run --cargo-profile test-release`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`, and `cargo doc --no-deps` with no warnings.
-- Scratch tests and scripts (a probe, a mutation run, an oracle script) go under `.tmp/routed/<name>/`, never elsewhere in `.tmp/`: that folder is sent to the builder with each routed run of the worktree and what the run writes there comes back, so they need no `--local` (`pnpm vitest run --config .tmp/routed/<name>/vitest.config.ts`, `node .tmp/routed/<name>/<script>.mjs`).
+- Scratch tests and scripts (a probe, a mutation run, an oracle script) go under `.tmp/routed/<name>/`, never elsewhere in `.tmp/` nor in the session's scratchpad; a brief or review prompt that may lead to one names the folder.
+
+  That folder is sent to the builder with each routed run of the worktree and what the run writes there comes back, so they need no `--local` (`pnpm vitest run --config .tmp/routed/<name>/vitest.config.ts`, `node .tmp/routed/<name>/<script>.mjs`).
 
   Write their paths relative to the file (`import.meta.dirname`), put an old version of a file there instead of reading git history, keep big data out, never put a token there, and delete the folder when it is done with. `pnpm install` and `tauri dev` stay on this PC. A debug app build (`pnpm exec tauri build --debug --no-bundle …`) is routed like a test run; only the step that starts the app is `--local`.
 
