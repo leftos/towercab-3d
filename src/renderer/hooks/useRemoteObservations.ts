@@ -15,6 +15,7 @@
  * - `source_drops`: Sources whose data ended, with what each aircraft carries on from
  * - `subscriptions`: Current vNAS subscriptions (when changed)
  * - `airport_sync`: Airport synchronization for RealTraffic mode
+ * - `model_cache`: The model cache was cleared or its folder changed
  *
  * The socket itself, with its reconnects and the host's heartbeats, lives in `services/remoteSocket.ts`.
  *
@@ -106,6 +107,8 @@ interface InitMessage {
   session_facilities: string[]
   subscribed_facilities: string[]
   vnas_state: string
+  /** The number of the model cache; an older host leaves it out */
+  cache_generation?: number
 }
 
 interface ObservationsMessage {
@@ -140,6 +143,11 @@ interface VnasStateMessage {
   state: string
 }
 
+interface ModelCacheMessage {
+  type: 'model_cache'
+  generation: number
+}
+
 type WebSocketMessage =
   | InitMessage
   | ObservationsMessage
@@ -148,6 +156,7 @@ type WebSocketMessage =
   | SubscriptionsMessage
   | AirportSyncMessage
   | VnasStateMessage
+  | ModelCacheMessage
 
 type VnasState = ReturnType<typeof useVnasStore.getState>['status']['state']
 
@@ -188,7 +197,7 @@ function applyMessage(message: WebSocketMessage): void {
       break
 
     case 'removals':
-      for (const callsign of message.callsigns) useAircraftTimelineStore.getState().removeAircraft(callsign)
+      removeAll(message.callsigns)
       break
 
     case 'source_drops':
@@ -209,7 +218,16 @@ function applyMessage(message: WebSocketMessage): void {
       console.log('[RemoteObservations] vNAS state changed:', message.state)
       useVnasStore.getState().setStateOnly(message.state as VnasState)
       break
+
+    case 'model_cache':
+      console.log('[RemoteObservations] Model cache changed:', message.generation)
+      handOnGeneration(message.generation)
+      break
   }
+}
+
+function removeAll(callsigns: string[]): void {
+  for (const callsign of callsigns) useAircraftTimelineStore.getState().removeAircraft(callsign)
 }
 
 /** Take over the host's session as it is now, "disconnected" included: it may have ended while this page was away. */
@@ -220,6 +238,14 @@ function applyInit(message: InitMessage): void {
   vnas.setSubscribedFacilities(message.subscribed_facilities)
   // An older host leaves the state out
   if (message.vnas_state) vnas.setStateOnly(message.vnas_state as VnasState)
+  handOnGeneration(message.cache_generation)
+}
+
+/** Hand on the number of the host's model cache. The service is loaded late: the stores it needs load this module. */
+function handOnGeneration(generation: number | undefined): void {
+  import('@/services/MSFSModelConversionService')
+    .then(({ MSFSModelConversionService }) => MSFSModelConversionService.hostGeneration(generation))
+    .catch((error) => console.error('[RemoteObservations] Failed to hand on the model cache number:', error))
 }
 
 function applyObservations(data: RemoteObservationData[]): void {

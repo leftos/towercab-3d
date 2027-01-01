@@ -20,14 +20,28 @@ const MAX_OUTAGE_WAIT_S = 5 * 60
 
 /** Which models are not to be converted for now */
 export class ConversionFailures {
-  private entries = new Map<string, { failures: number; until: number }>()
+  private entries = new Map<string, { failures: number; until: number; byLoads: boolean }>()
 
   constructor(private readonly now: () => number) {}
 
   /** A conversion of the model failed */
   record(key: string): void {
+    this.block(key, false)
+  }
+
+  /** The model's converted file failed to load as often as it is tried */
+  recordLoads(key: string): void {
+    this.block(key, true)
+  }
+
+  /** The host has a converted file of the model: lift the block, unless a file of it failed to load */
+  onFile(key: string): void {
+    if (!this.entries.get(key)?.byLoads) this.entries.delete(key)
+  }
+
+  private block(key: string, byLoads: boolean): void {
     const failures = (this.entries.get(key)?.failures ?? 0) + 1
-    this.entries.set(key, { failures, until: this.now() + FIRST_BLOCK_MS * 2 ** (failures - 1) })
+    this.entries.set(key, { failures, until: this.now() + FIRST_BLOCK_MS * 2 ** (failures - 1), byLoads })
   }
 
   /** When a block that still runs ends, else null */

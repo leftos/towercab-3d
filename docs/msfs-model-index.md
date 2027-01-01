@@ -68,6 +68,10 @@ When loading cached models on startup, the frontend deletes the converter's GLBs
 - **Cache generation**: `CacheGeneration` in `src-tauri/src/model_cache/generation.rs` is one number for the run of the app, starting at the start time in ms. It rises when the cache is cleared and when a settings write changes its folder, and for nothing else.
 
   The new number goes to the desktop window as the Tauri event `model-cache-generation` (`{ generation }`) and to remote browsers over the [observations socket](remote-sockets.md#model-cache-generation). `clear_converted_models` also answers with it. It is compared by "is another", never by "is higher".
+
+  On another number a page drops the converted models it knows and the blocks of failed conversions, then lists the converted models anew (`hostGeneration` in `services/MSFSModelConversionService.ts`). A list that does not come is asked for again after 5, 30 and 120 s (`loadListPatiently` in `services/hostModelCache.ts`).
+
+  A browser only remembers the first number it hears; the desktop window takes its first as a change. The window's own clear counts the command's answer as heard. A queued conversion looks in memory again before it is sent.
 - **Own files**: `own_file` in `model_cache.rs` is the one proof that a file may be deleted or shown to a browser. The file is a regular file (no link) directly in the folder, ends `.glb` in any case, embeds `asset.extras.towercab3d` and bears the name `output_file_name` derives from its source and title (compared without case).
 
   A file of converter version 8 or lower needs only the extras, its name following an older scheme. The start, the size limit and Clear Cache leave every other file, since a user may pick a folder that holds other models.
@@ -154,7 +158,7 @@ A model from step 5 or 6 is reported as `fallback`, and as `pending` while it co
 
 Of the exact type-and-airline liveries only the first 3 in step 2's order may be converted, whichever step finds them; any other is drawn only if already converted (`mayConvert` on each of `matchCandidates`' candidates).
 
-A livery whose conversion fails is blocked for 10 minutes, twice as long after each further failure, and the match goes on to the next candidate (`ConversionFailures` in `services/conversionFailures.ts`). A cached answer that passed over a blocked livery is judged again when the block ends.
+A livery whose conversion fails is blocked for 10 minutes, twice as long after each further failure, and the match goes on to the next candidate (`ConversionFailures` in `services/conversionFailures.ts`). Dropping the converted models lifts every block. A cached answer that passed over a blocked livery is judged again when the block ends.
 
 A successful conversion forgets that livery's failures, and a newly read model index clears them all; a remote browser counts the host's index as new when its model names differ.
 
@@ -166,11 +170,11 @@ The result is cached per callsign (`{type}@{CALLSIGN}`) for an aircraft with no 
 
 A converted model that fails to load is forgotten, with the answers drawn from it, and looked up again (`modelLoadFailed` in `services/AircraftModelService.ts` and `services/MSFSModelConversionService.ts`). A second failed load in a row of the same address blocks the livery like a failed conversion (`FailedModelLoads` in `services/failedModelLoads.ts`).
 
-With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapped or direct model, the built-in closest by size, then PA28 (GA) or B738. Reloading the MSFS model index clears the cached matches, as does Clear Cache, so aircraft convert again.
+With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapped or direct model, the built-in closest by size, then PA28 (GA) or B738. Reloading the MSFS model index clears the cached matches, as does a drop of the converted models (Clear Cache or a change of cache folder), so aircraft are matched again.
 
-Clear Cache also puts an aircraft that drew a converted model back on its built-in one at once, until it has a model of its own again (`convertedFilesCleared`). A lookup or conversion asked before the clear is asked again, and none starts while the host deletes the files (`CacheGeneration` in `services/modelCacheGeneration.ts`).
+Such a drop also puts an aircraft that drew a converted model back on its built-in one at once, until it has a model of its own again (`convertedFilesCleared`). A lookup or conversion asked before the drop is asked again, and none starts while the host deletes the files (`CacheGeneration` in `services/modelCacheGeneration.ts`).
 
-Cesium keeps what it loads by address, so after the n-th clear of a session a converted model's address carries `?g={n}`.
+Cesium keeps what it loads by address, so after the page's n-th drop of the converted models a converted model's address carries `?g={n}`.
 
 ## Settings (`GlobalSettings.msfsModels`)
 

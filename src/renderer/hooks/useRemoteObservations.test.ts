@@ -21,6 +21,9 @@ vi.mock('@/stores/aircraftTimelineStore', () => ({ useAircraftTimelineStore: sto
 vi.mock('@/stores/vnasStore', () => ({ useVnasStore: stores.storeOf(stores.vnas) }))
 vi.mock('@/stores/remoteStatusStore', () => ({ useRemoteStatusStore: stores.storeOf(stores.status) }))
 
+const hostGeneration = vi.hoisted(() => vi.fn<(generation: number | undefined) => void>())
+vi.mock('@/services/MSFSModelConversionService', () => ({ MSFSModelConversionService: { hostGeneration } }))
+
 import { requestRemoteSubscription, useRemoteObservations } from '@/hooks/useRemoteObservations'
 
 class FakeSocket {
@@ -289,6 +292,22 @@ describe('the messages of the host', () => {
     latest().message({ type: 'init', session_facilities: [], subscribed_facilities: [], vnas_state: state })
     expect(stores.vnas.setStateOnly).toHaveBeenCalledExactlyOnceWith(state)
     expect(stores.vnas.setSessionFacilities).toHaveBeenCalledWith([])
+  })
+
+  it('hands on the number of the model cache in the greeting and in its own message', async () => {
+    latest().open()
+    latest().message({ ...GREETING[0], cache_generation: 41 })
+    latest().message({ type: 'model_cache', generation: 42 })
+    await vi.dynamicImportSettled()
+    expect(hostGeneration.mock.calls).toEqual([[41], [42]])
+  })
+
+  it('takes the greeting of a host without that number, and hands on none', async () => {
+    latest().open()
+    latest().message(GREETING[0])
+    await vi.dynamicImportSettled()
+    expect(stores.vnas.setSessionFacilities).toHaveBeenCalledWith([])
+    expect(hostGeneration).not.toHaveBeenCalledWith(expect.anything())
   })
 
   it('takes a heartbeat for nothing but a sign of life', () => {

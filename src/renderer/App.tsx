@@ -44,6 +44,7 @@ import { startVatsimFeed, useVnasEvents } from './hooks/useVnasEvents'
 import { useVnasSubscription } from './hooks/useVnasSubscription'
 import { aircraftDimensionsService } from './services/AircraftDimensionsService'
 import { airportService } from './services/AirportService'
+import { followHostGeneration } from './services/hostModelCache'
 import { isMigrationComplete, migrateFromElectron } from './services/MigrationService'
 import { MSFSModelConversionService } from './services/MSFSModelConversionService'
 import { realTrafficService } from './services/RealTrafficService'
@@ -225,6 +226,9 @@ function App() {
   // Receive observations from host via WebSocket (remote mode only)
   // In remote mode, the host relays observations from data sources, so we don't poll directly
   useRemoteObservations()
+
+  // Drop the converted models when the host's model cache was cleared or its folder changed (desktop app only)
+  useEffect(() => followHostGeneration((generation) => MSFSModelConversionService.hostGeneration(generation)), [])
 
   // Auto-request vNAS subscription when viewing an airport in remote mode
   useRemoteVnasSubscription()

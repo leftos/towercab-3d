@@ -529,6 +529,9 @@ class AircraftModelServiceClass {
   /** Keys that drew a converted file or waited for one when the files were cleared, with no model of their own since */
   private clearedKeys = new Set<string>()
 
+  /** Keys of dropped answers that drew a converted file or waited for one, until their next answer with an address */
+  private droppedKeys = new Set<string>()
+
   /** The cached answer of a key, unless it is to be worked out anew because a block has ended */
   private cachedAnswer(key: string): ModelInfo | null {
     const entry = this.modelInfoCache.get(key)
@@ -551,6 +554,7 @@ class AircraftModelServiceClass {
   private remember(key: string, found: CachedAnswer, builtIn: () => ModelInfo): ModelInfo {
     const drawn = found.info.modelUrl ? found.info : this.drawnAnswer(key)
     if (drawn) {
+      this.droppedKeys.delete(key)
       this.drawnAnswers.set(key, drawn)
       this.clearedKeys.delete(key)
     }
@@ -592,19 +596,15 @@ class AircraftModelServiceClass {
   }
 
   /**
-   * Drop every answer because the converted files were cleared. An aircraft that drew one of them goes
-   * back to its built-in model until it has a model of its own again, and so does one still waiting for
-   * an address, which may show the converted model it or its slot had before.
+   * Drop every answer because the converted files were cleared or their folder changed. An aircraft that
+   * drew one of them goes back to its built-in model until it has a model of its own again, and so does
+   * one still waiting for an address, which may show the converted model it or its slot had before.
    */
   convertedFilesCleared(): void {
-    for (const [key, drawn] of this.drawnAnswers) {
-      if (drawsConverted(drawn)) this.clearedKeys.add(key)
-    }
-    for (const [key, { info }] of this.modelInfoCache) {
-      if (!info.modelUrl) this.clearedKeys.add(key)
-    }
     forgetAddresses()
     this.clearCache()
+    for (const key of this.droppedKeys) this.clearedKeys.add(key)
+    this.droppedKeys.clear()
     this.notifyModelsChanged(null)
   }
 
@@ -640,9 +640,16 @@ class AircraftModelServiceClass {
   }
 
   /**
-   * Clear all cached model info (call when settings change)
+   * Clear all cached model info (call when settings change), but not which aircraft may show a converted
+   * model: the host may tell only later that its files are gone
    */
   clearCache(): void {
+    for (const [key, drawn] of this.drawnAnswers) {
+      if (drawsConverted(drawn)) this.droppedKeys.add(key)
+    }
+    for (const [key, { info }] of this.modelInfoCache) {
+      if (!info.modelUrl) this.droppedKeys.add(key)
+    }
     this.modelInfoCache.clear()
     this.drawnAnswers.clear()
     this.pendingConversions.clear()
