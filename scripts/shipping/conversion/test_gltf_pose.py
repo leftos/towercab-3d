@@ -342,6 +342,67 @@ class NotFiniteTests(SurfaceTest):
         self.assertFalse(output.exists())
 
 
+# A leg whose own rest turn hides where straight is: no key of a clip on it need be near identity there
+LEG = turn('z', -41)
+# The names the app's steering pattern is tested with, so that the two cannot part unseen
+STEERING_NAMES = (
+    'custom_anim_C_WHEEL_LR c_wheel c_wheel_key GEAR_STEER GEAR_Steering center_gear_steer front_gear_steer nose_steer '
+    'nose_steering custom_anim_GEAR_CENTER_STEER_ANGLE_03 GEAR_STEER_1 custom_anim_C_WHEEL_LR_0_12'
+).split()
+OTHER_NAMES = ['STEER_GEAR_L', 'STEER_GEAR_R', 'c_tire_key', 'c_wheel_spin', 'l_gear_steer', 'GEAR_STEER_L', 'c_gear']
+
+
+def steered(degrees: float) -> list[float]:
+    return times(LEG, turn('z', degrees))
+
+
+class SteeringTests(SurfaceTest):
+    def test_full_turn_stands_where_it_starts(self) -> None:
+        keys = [steered(3.6 * step) for step in range(100)]  # the FSLTL 737-800: its key at 39.6 degrees is near identity
+        self.assert_turned(self.surface('GEAR_STEER', keys), keys[0])
+
+    def test_sweep_from_side_to_side_stands_at_its_middle_key(self) -> None:
+        sweeps = {
+            'rests at full lock': ([0, 40, 40, 80], 40),  # the AIG 737-800
+            'holds full lock first': ([0, 0, 90, 180], 90),  # the Falcon 7X
+            'has uneven sides': ([0, 71, 162], 71),  # the AIG Piper Arrow
+        }
+        for name, (degrees, straight) in sweeps.items():
+            with self.subTest(name):
+                self.assert_turned(self.surface('custom_anim_C_WHEEL_LR', [turn('y', d) for d in degrees]), turn('y', straight))
+
+    def test_rest_pose_ahead_of_the_sweep_is_left_out(self) -> None:
+        keys = [turn('y', d) for d in (0, 50, 0, -50)]
+        self.assert_turned(self.surface('custom_anim_C_WHEEL_LR', keys), turn('y', 0))
+
+    def test_neutral_key_may_have_the_other_sign(self) -> None:
+        keys = [turn('y', -90), [0.0, 0.0, 0.0, -1.0], turn('y', 90)]  # the AIG CRJ-1000
+        self.assert_turned(self.surface('custom_anim_C_WHEEL_LR', keys), turn('y', 0))
+
+    def test_piston_that_turns_farther_than_the_wheel_does_not_give_the_time(self) -> None:
+        wheel, piston = (self.model.node(name, mesh=self.model.mesh(FLAT_SURFACE)) for name in ('wheel', 'piston'))
+        for node, degrees in ((wheel, (0, 40, 80, 80)), (piston, (0, 0, 125, 250))):
+            self.model.clip('GEAR_STEER', node, [turn('y', d) for d in degrees])
+        animations = self.model.gltf['animations']
+        second = animations.pop()
+        animations[0]['samplers'] += second['samplers']
+        animations[0]['channels'] += [{**second['channels'][0], 'sampler': 1}]
+        gltf, _ = self.convert()
+        self.assert_turned(gltf['nodes'][wheel]['rotation'], turn('y', 40))
+
+    def test_sweep_without_a_neutral_keeps_its_key_nearest_none(self) -> None:
+        keys = [turn('y', d) for d in (-46, -30, 2, 26)]
+        self.assert_turned(self.surface('GEAR_STEER', keys), keys[2])
+
+    def test_steering_clips_are_told_by_their_whole_names(self) -> None:
+        keys = [steered(3.6 * step) for step in range(100)]
+        for names, straight in ((STEERING_NAMES, keys[0]), (OTHER_NAMES, keys[11])):
+            for name in names:
+                with self.subTest(name):
+                    self.model = Model()
+                    self.assert_turned(self.surface(name, keys), straight)
+
+
 class OtherClipTests(SurfaceTest):
     def test_flap_clip_still_stands_at_its_first_key(self) -> None:
         keys = [turn('x', 30), turn('x', 60)]

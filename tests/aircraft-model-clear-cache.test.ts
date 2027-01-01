@@ -11,7 +11,7 @@ const invoke = vi.hoisted(() => vi.fn<(command: string, args?: Record<string, un
 vi.mock('@tauri-apps/api/core', () => ({ invoke }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {} }))
 
-const CONVERTER_VERSION = 11
+const CONVERTER_VERSION = 12
 const CLEAR = 'clear_converted_models'
 const CONVERT = 'convert_msfs_model'
 

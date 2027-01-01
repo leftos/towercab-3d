@@ -21,7 +21,7 @@ The pipeline is in `docs/msfs-model-conversion.md` and `docs/msfs-conversion-ste
 - **Package rule.** The converter opens only files inside the model's MSFS package (the folder holding `SimObjects/Airplanes`), with junctions and symlinks followed, and accepts a glTF buffer URI only as a plain file name. An image URI may carry a folder path, of which only the plain file name is looked up; one with a colon is refused. A whole-package junction (how AIG is installed on some machines) works; a junction on only `SimObjects` or `Airplanes` fails. Details in the doc's "Job file".
 - **MSFS source traps.** A mesh's primitives share one index list (`extras.ASOBO_primitive` says which part is whose), triangles are wound clockwise, and the alpha of `OPAQUE` paint is a day and night switch, not transparency. Details in `docs/msfs-conversion-steps.md`, "Conversion Steps".
 - **Skin frame.** A skinned mesh's vertices are in the frame of the parent of its skin's `skeleton` node, not in model space; see "MSFS Skinning Incompatibility" in the same doc.
-- **Clip neutral.** A control surface's neutral is not its clip's first key and differs by clip; see "Animation Baking for Static Display" in the same doc.
+- **Clip neutral.** A control surface's neutral is not its clip's first key and differs by clip; see "Animation Baking for Static Display" in the same doc. A nose wheel steering clip has its own rule ("Steering Animation Neutral Position").
 - **Converter tests.** Stdlib `unittest` in `scripts/shipping/conversion/` (needs Pillow and numpy), run through the gate:
 
   ```bash

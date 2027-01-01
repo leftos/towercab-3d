@@ -110,7 +110,7 @@ A file does not say which way its nose points, so both ends of both horizontal a
 
 A glTF 1.0 file has no steering and goes by rule 3, unless it is a built-in file: `constants/builtinNoseWheels.ts` holds their wheels, matched by file name and both ends of the model. `scripts/dev/builtin-nose-wheels.ts` writes it from the model files and each type's real distance from nose tip to nose gear.
 
-The steering (`utils/gltf/noseSteering.ts`) is the sweep of a nose steering clip, with its neutral at the middle of the sweep. It can reach far past a real nose wheel's limit, so what draws it holds the angle.
+The steering (`utils/gltf/noseSteering.ts`) is the sweep of a nose steering clip, with its neutral at the middle of the sweep, or at its first key for a full turn (`FULL_TURN_DEG`), which is straight at both ends: an angle to the other side is counted back from the last key. It can reach far past a real nose wheel's limit, so what draws it holds the angle.
 
 What a failure costs, each with a line in the log:
 

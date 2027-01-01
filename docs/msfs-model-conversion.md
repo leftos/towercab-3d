@@ -107,7 +107,7 @@ Entry points per layer:
 | `scripts/shipping/conversion/gltf_images.py` | Which images are read and written, missing textures, mipmap samplers |
 | `scripts/shipping/conversion/gltf_hidden.py` | Which triangles a `MASK` material's texture hides |
 | `scripts/shipping/conversion/gltf_skin.py` | Where skinned meshes hang, and the removal of skins |
-| `scripts/shipping/conversion/gltf_pose.py` | The static pose: each clip's key, neutral control surfaces |
+| `scripts/shipping/conversion/gltf_pose.py` | The static pose: each clip's key, straight nose wheels, neutral control surfaces |
 | `scripts/shipping/conversion/gltf_compact.py` | The last step: drops what nothing names and rewrites the buffer |
 | `scripts/shipping/conversion/test_gltf_geometry.py` | Tests of `gltf_geometry.py` |
 | `scripts/shipping/conversion/test_gltf_materials.py` | Tests of `gltf_materials.py` and of the texture alpha |

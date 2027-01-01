@@ -17,6 +17,9 @@ const HELD_STEP_DEG = 0.05
 /** Two turns that differ by no more than this, in degrees, are even */
 const EVEN_DEG = 1
 
+/** A sweep that turns the wheel this far, in degrees, goes all the way round and is straight where it starts */
+const FULL_TURN_DEG = 300
+
 const DEGREES = 180 / Math.PI
 
 /** One node that a steering clip turns */
@@ -128,9 +131,24 @@ function neutralOf(sweep: Sweep, angles: number[], keys: AnimationKey[]): { time
   return { time: (keys[before].time + keys[after].time) / 2, degrees }
 }
 
+/** Whether a steering goes all the way round from its neutral, so that the other side lies before the last key */
+const isFullTurn = ({ firstKeyDeg, lastKeyDeg }: NoseSteering): boolean =>
+  firstKeyDeg === 0 && Math.abs(lastKeyDeg) >= FULL_TURN_DEG
+
+/**
+ * The time on a full turn of an angle to the side the clip does not turn first: the rest of the way round from the
+ * first key. A clip may stop short of all the way round; in that gap, the nearer of the last and the first key.
+ */
+function otherSideTime({ neutralTime, lastKeyTime, lastKeyDeg }: NoseSteering, deg: number): number {
+  const span = Math.abs(lastKeyDeg)
+  const round = Math.max(0, 360 - Math.abs(deg))
+  if (round <= span) return neutralTime + (lastKeyTime - neutralTime) * (round / span)
+  return round - span < 360 - round ? lastKeyTime : neutralTime
+}
+
 /**
  * The time in a steering clip at which the wheel stands at an angle. The clip is taken to turn evenly from its neutral
- * to either end.
+ * to either end, and a full turn to turn on all the way round to straight again.
  *
  * @param steering - How the clip steers the wheel
  * @param deg - The angle against straight ahead, in degrees, positive to the aircraft's right
@@ -139,6 +157,7 @@ function neutralOf(sweep: Sweep, angles: number[], keys: AnimationKey[]): { time
 export function steeringTime(steering: NoseSteering, deg: number): number {
   const { firstKeyTime, neutralTime, lastKeyTime, firstKeyDeg, lastKeyDeg } = steering
   const isTowardLast = Math.sign(deg) === Math.sign(lastKeyDeg)
+  if (deg !== 0 && !isTowardLast && isFullTurn(steering)) return otherSideTime(steering, deg)
   const [endTime, endDeg] = isTowardLast ? [lastKeyTime, lastKeyDeg] : [firstKeyTime, firstKeyDeg]
   if (deg === 0 || Math.sign(deg) !== Math.sign(endDeg)) return neutralTime
   return neutralTime + (endTime - neutralTime) * Math.min(1, deg / endDeg)
@@ -147,8 +166,9 @@ export function steeringTime(steering: NoseSteering, deg: number): number {
 /**
  * Read the steering of a model's nose wheel.
  *
- * The neutral is the middle key of the clip's sweep. Neither the pose a converted node rests in nor the clip's first
- * keys tell it: both can be full lock, or a rest pose ahead of the sweep.
+ * The neutral of a sweep that makes a full turn is its first key, and of any other its middle key. Neither the pose a
+ * converted node rests in nor the clip's first keys tell the latter: both can be full lock, or a rest pose ahead of
+ * the sweep.
  *
  * @param json - The glTF document
  * @param bin - Its binary chunk
@@ -168,8 +188,12 @@ export function readNoseSteering(
   const angles = anglesFromFirstKey(keys, model.worlds[model.parents[track.node]] ?? identityMatrix())
   if (!angles) return null
   const sweep = widestSweep(angles)
-  if (Math.abs(angles[sweep.last] - angles[sweep.first]) < LEAST_STEERING_DEG) return null
-  const neutral = neutralOf(sweep, angles, keys)
+  const turned = Math.abs(angles[sweep.last] - angles[sweep.first])
+  if (turned < LEAST_STEERING_DEG) return null
+  const neutral =
+    turned >= FULL_TURN_DEG
+      ? { time: keys[sweep.first].time, degrees: angles[sweep.first] }
+      : neutralOf(sweep, angles, keys)
   if (!neutral) return null
   return {
     clip: track.clip.name ?? '',

@@ -78,7 +78,7 @@ except Exception as e:
 #      materials stay see-through, frost layers and parts the livery hides are left out
 #   11: Skinned wings, flaps and slats stand where the aircraft has them; rudders, elevators and ailerons are neutral;
 #       missing textures give grey or no parts; textures have mipmaps; unused data is left out
-CONVERTER_VERSION = 11  # Bump when converter output changes
+CONVERTER_VERSION = 12  # Bump when converter output changes
 
 # The job format version this converter reads
 JOB_VERSION = 1

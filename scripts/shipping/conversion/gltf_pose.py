@@ -2,11 +2,13 @@
 
 A converted model is drawn without its animations playing, so each animated node takes one key of its
 clip: the first, or the rotation key nearest to none, with wing flex leaving the bones of the skins
-alone. A control surface then takes the time at which it is not deflected. A surface that cannot be
-measured or read keeps that first pose.
+alone. A nose wheel steering clip then takes the one time at which the wheel is straight, and a control
+surface the time at which it is not deflected. A clip that cannot be measured or read keeps that first
+pose.
 """
 
 import math
+import re
 import struct
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -16,6 +18,12 @@ import numpy as np
 SURFACE_WORDS = ('aileron', 'elevator', 'rudder')
 # The 777's flaperon, which is neutral at the start of its clip
 FLAPERON_CLIP = 'inner_aileron'
+# The names of the clips that steer the nose wheel, by the whole name, as the app tells them
+NOSE_STEERING_CLIP_PATTERN = re.compile(
+    r'(?:custom_anim_C_WHEEL_LR|c_wheel|c_wheel_key|GEAR_STEER|GEAR_Steering|center_gear_steer|front_gear_steer'
+    r'|nose_steer|nose_steering|custom_anim_GEAR_CENTER_STEER_ANGLE)(?:_\d+)*',
+    re.IGNORECASE | re.ASCII,
+)
 # The A340-500 and -600 are neutral at three quarters of their aileron clips; other aircraft use the same clip names
 A340_AILERON_CLIPS = ('l_aileron_key', 'r_aileron_key')
 A340_FILE_PREFIXES = ('TFS_Airbus_A340-500', 'TFS_Airbus_A340-600')
@@ -29,6 +37,18 @@ TIME_TOLERANCE = 1e-6
 FEWEST_POINTS = 6
 # A rotation within this angle of none, in radians (5 degrees), is the neutral key of a steering clip
 NEAR_IDENTITY = 0.087
+# A channel of a steering clip that turns this far, in degrees, goes all the way round and is straight where it starts
+FULL_TURN_DEG = 300.0
+# One that turns this far and less than all the way round is a piston, which says nothing about where straight is
+PISTON_TURN_DEG = 200.0
+# From this turn between two keys on, in degrees, the shortest way round no longer tells the direction
+AMBIGUOUS_STEP_DEG = 170.0
+# A channel that turns less than this in all, in degrees, does not steer
+LEAST_STEERING_DEG = 5.0
+# A step smaller than this, in degrees, is a held key: rounding alone turns a repeated key by less
+HELD_STEP_DEG = 0.05
+# Two turns that differ by no more than this, in degrees, are even
+EVEN_DEG = 1.0
 
 FLOAT = 5126
 COMPONENT_TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, FLOAT: np.float32}
@@ -67,7 +87,11 @@ def bake_poses(gltf: dict, bin_data: bytearray, gltf_name: str, skin_joints: set
         _pose_first_keys(gltf, bin_data, clip, skin_joints if flexes else set(), warn)
     parents = {child: index for index, node in enumerate(gltf.get('nodes', [])) for child in node.get('children', [])}
     surfaces = [clip for clip in gltf['animations'] if _is_surface(clip.get('name', ''))]
-    _pose_surfaces(_Source(gltf, bin_data, gltf_name, parents, surfaces), warn)
+    source = _Source(gltf, bin_data, gltf_name, parents, surfaces)
+    for clip in gltf['animations']:
+        if NOSE_STEERING_CLIP_PATTERN.fullmatch(clip.get('name', '')):
+            _pose_steering(source, clip, warn)
+    _pose_surfaces(source, warn)
 
 
 def _is_surface(clip_name: str) -> bool:
@@ -112,6 +136,124 @@ def _neutral_key(bin_data: bytearray, offset: int, count: int) -> int:
         angles.append(2 * math.acos(max(-1.0, min(1.0, key[3]))) if finite else math.inf)
     best = angles.index(min(angles))
     return best if angles[best] < NEAR_IDENTITY else 0
+
+
+def _pose_steering(source: _Source, clip: dict, warn: Callable[[str], None]) -> None:
+    """Pose every node of a steering clip at the one time at which the wheel is straight.
+
+    A clip that tells no such time leaves its nodes as they are, and so does one that cannot be read,
+    with a warning.
+    """
+    try:
+        time = _straight_time(source, clip)
+        if time is None:
+            return
+        values = []
+        for channel in clip.get('channels', []):
+            node, path = channel['target']['node'], channel['target']['path']
+            if path in VALUE_FORMATS:
+                sampler = clip['samplers'][channel['sampler']]
+                values.append((node, path, _value_at(source, sampler, path, _share_at(source, sampler, time))))
+    except (KeyError, IndexError, ValueError) as error:
+        warn(f"steering clip {clip.get('name', '')!r} cannot be read ({type(error).__name__}: {error}); "
+             "its nodes keep the pose they have")
+        return
+    for node, path, value in values:
+        if value is not None:
+            source.gltf['nodes'][node][path] = value
+
+
+def _straight_time(source: _Source, clip: dict) -> float | None:
+    """The clip time at which the wheel is straight, from the rotation channel that turns the widest, pistons aside.
+
+    Returns None when no channel tells it.
+
+    Raises:
+        ValueError: When a channel's keys or times are not finite.
+    """
+    rotations = [channel for channel in clip.get('channels', []) if channel['target']['path'] == 'rotation']
+    measured = [_measure(source, clip['samplers'][channel['sampler']]) for channel in rotations]
+    candidates = [found for found in measured if found and not PISTON_TURN_DEG <= found[0] < FULL_TURN_DEG]
+    if not candidates:
+        return None
+    span, times, angles = max(candidates, key=lambda found: found[0])
+    return float(times[0]) if span >= FULL_TURN_DEG else _middle_time(times, angles)
+
+
+def _measure(source: _Source, sampler: dict) -> tuple[float, np.ndarray, np.ndarray] | None:
+    """How far a rotation channel turns, with its key times and angles; None when that cannot be told.
+
+    Raises:
+        ValueError: When a key or time is not finite.
+    """
+    times, values = _keys(source, sampler)
+    if not (np.isfinite(times).all() and np.isfinite(values).all()):
+        raise ValueError('a key or time of a rotation is not finite')
+    angles = _turns(values)
+    return None if angles is None else (float(np.ptp(angles)), times, angles)
+
+
+def _turns(keys: np.ndarray) -> np.ndarray | None:
+    """The angle in degrees at each rotation key against the first, added up from key to key.
+
+    Steps about the axis of the largest one count as positive, and against it as negative. Returns None
+    for fewer than two keys, and when a step is too near a half turn to have a direction.
+    """
+    steps = [_step(_unit(first), _unit(second)) for first, second in zip(keys, keys[1:])]
+    if not steps or any(degrees >= AMBIGUOUS_STEP_DEG for degrees, _ in steps):
+        return None
+    reference = max(steps, key=lambda step: step[0])[1]
+    return np.cumsum([0.0] + [degrees if axis @ reference >= 0 else -degrees for degrees, axis in steps])
+
+
+def _step(first: np.ndarray, second: np.ndarray) -> tuple[float, np.ndarray]:
+    """The shortest rotation that leads from one quaternion to another: its angle in degrees and its axis."""
+    back, forth = -first[:3], second[:3]
+    w = second[3] * first[3] - forth @ back
+    axis = second[3] * back + first[3] * forth + np.cross(forth, back)
+    degrees = math.degrees(2 * math.atan2(float(np.linalg.norm(axis)), abs(float(w))))
+    return degrees, -axis if w < 0 else axis
+
+
+def _widest_sweep(angles: np.ndarray) -> tuple[int, int]:
+    """The first and last key of the run that turns one way the farthest, the first of even ones.
+
+    Held keys count within a run and are left out at its ends.
+    """
+    widest, start, way = (0, 0), 0, 0.0
+    for index in range(1, len(angles)):
+        step = angles[index] - angles[index - 1]
+        if abs(step) < HELD_STEP_DEG:
+            continue
+        if np.sign(step) != way:
+            start = index - 1
+        way = np.sign(step)
+        if start == widest[0] or abs(angles[index] - angles[start]) > abs(angles[widest[1]] - angles[widest[0]]) + EVEN_DEG:
+            widest = (start, index)
+    return widest
+
+
+def _middle_time(times: np.ndarray, angles: np.ndarray) -> float | None:
+    """The time of the middle key of the widest sweep, or between its two middle keys when that leaves even sides.
+
+    Returns None for a sweep too small to steer, and for one whose two middle keys leave uneven sides.
+    """
+    first, last = _widest_sweep(angles)
+    if abs(angles[last] - angles[first]) < LEAST_STEERING_DEG:
+        return None
+    before, after = (first + last) // 2, (first + last + 1) // 2
+    degrees = (angles[before] + angles[after]) / 2
+    if before != after and abs(angles[first] + angles[last] - 2 * degrees) > EVEN_DEG:
+        return None
+    return float((times[before] + times[after]) / 2)
+
+
+def _share_at(source: _Source, sampler: dict, time: float) -> float:
+    """The share of a sampler's own time at which a clip time falls, its ends for a time outside them."""
+    times, _ = _keys(source, sampler)
+    if not len(times) or times[-1] == times[0]:
+        return 0.0
+    return float(np.clip((time - times[0]) / (times[-1] - times[0]), 0.0, 1.0))
 
 
 def _pose_surfaces(source: _Source, warn: Callable[[str], None]) -> None:
@@ -296,18 +438,14 @@ def _value_at(source: _Source, sampler: dict, path: str, share: float) -> list[f
 def _blend(source: _Source, sampler: dict, path: str, share: float) -> list[float] | None:
     """The keys of a sampler at a share of its time, as `_value_at` gives them, finite or not.
 
-    Keys are as many as both the times and the values hold. STEP gives the earlier key; LINEAR and the
-    value elements of CUBICSPLINE are blended, a rotation along the shorter way.
+    STEP gives the earlier key; LINEAR and the value elements of CUBICSPLINE are blended, a rotation
+    along the shorter way.
     """
-    times = _read(source, sampler['input'])[:, 0]
-    values = _read(source, sampler['output'])
+    times, values = _keys(source, sampler)
     interpolation = sampler.get('interpolation', 'LINEAR')
-    if interpolation == 'CUBICSPLINE':
-        values = values[1::3]
-    count = min(len(times), len(values))
+    count = len(times)
     if not count:
         return None
-    times = times[:count]
     span = times[-1] - times[0]
     at = times[0] + share * span
     if interpolation == 'STEP':
@@ -320,6 +458,16 @@ def _blend(source: _Source, sampler: dict, path: str, share: float) -> list[floa
     if path != 'rotation':
         return (first * (1 - part) + second * part).tolist()
     return _slerp(_unit(first), _unit(second), part).tolist()
+
+
+def _keys(source: _Source, sampler: dict) -> tuple[np.ndarray, np.ndarray]:
+    """The times and values of a sampler's keys, as many as both hold; of CUBICSPLINE, the value elements."""
+    times = _read(source, sampler['input'])[:, 0]
+    values = _read(source, sampler['output'])
+    if sampler.get('interpolation', 'LINEAR') == 'CUBICSPLINE':
+        values = values[1::3]
+    count = min(len(times), len(values))
+    return times[:count], values[:count]
 
 
 def _slerp(first: np.ndarray, second: np.ndarray, part: float) -> np.ndarray:

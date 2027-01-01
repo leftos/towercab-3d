@@ -30,11 +30,11 @@ beforeEach(() => {
   mkdirSync(cache, { recursive: true })
   const models = [entry('Delta', 'B738', 'DAL'), entry('Old', 'B738', 'ASA'), entry('Extra', 'E170', 'SKW'), entry('Other', 'A320', 'UAL')]
   writeFileSync(join(dir, 'data', 'fsltl_model_cache.json'), JSON.stringify({ models }))
-  writeFileSync(join(cache, 'fsltl_delta.glb'), glb('Delta', 11))
+  writeFileSync(join(cache, 'fsltl_delta.glb'), glb('Delta', ACCEPTED_CONVERTER_VERSION))
   writeFileSync(join(cache, 'fsltl_old.glb'), glb('Old', 8))
-  writeFileSync(join(cache, 'fsltl_extra.glb'), glb('Extra', 11))
-  writeFileSync(join(cache, 'fsltl_other.glb'), glb('Other', 11))
-  writeFileSync(join(cache, 'aig_x.glb'), glb('Delta', 11))
+  writeFileSync(join(cache, 'fsltl_extra.glb'), glb('Extra', ACCEPTED_CONVERTER_VERSION))
+  writeFileSync(join(cache, 'fsltl_other.glb'), glb('Other', ACCEPTED_CONVERTER_VERSION))
+  writeFileSync(join(cache, 'aig_x.glb'), glb('Delta', ACCEPTED_CONVERTER_VERSION))
   const timeline = (callsign: string, aircraftType: string | null) => ({ callsign, metadata: { aircraftType }, observations: [] })
   const replay = { version: 2, timelines: [timeline('DAL123', 'B738'), timeline('ASA4', 'B738'), timeline('UAL1', null)] }
   writeFileSync(join(dir, 'replay.json'), JSON.stringify(replay))
@@ -51,11 +51,25 @@ describe('exportModels', () => {
     expect(report.found).toEqual(['DAL B738'])
     expect(report.missing).toEqual(['ASA B738'])
     expect(report.files).toBe(2)
-    expect(report.bytes).toBe(glb('Delta', 11).length + glb('Extra', 11).length)
+    expect(report.bytes).toBe(glb('Delta', ACCEPTED_CONVERTER_VERSION).length + glb('Extra', ACCEPTED_CONVERTER_VERSION).length)
     expect(readdirSync(join(dir, 'out')).sort()).toEqual(['fsltl_delta.glb', 'fsltl_extra.glb', 'manifest.json'])
     expect(JSON.parse(readFileSync(join(dir, 'out', 'manifest.json'), 'utf8'))).toEqual([
-      { modelName: 'Delta', aircraftType: 'B738', airlineCode: 'DAL', atcId: null, file: 'fsltl_delta.glb', converterVersion: 11 },
-      { modelName: 'Extra', aircraftType: 'E170', airlineCode: 'SKW', atcId: null, file: 'fsltl_extra.glb', converterVersion: 11 },
+      {
+        modelName: 'Delta',
+        aircraftType: 'B738',
+        airlineCode: 'DAL',
+        atcId: null,
+        file: 'fsltl_delta.glb',
+        converterVersion: ACCEPTED_CONVERTER_VERSION,
+      },
+      {
+        modelName: 'Extra',
+        aircraftType: 'E170',
+        airlineCode: 'SKW',
+        atcId: null,
+        file: 'fsltl_extra.glb',
+        converterVersion: ACCEPTED_CONVERTER_VERSION,
+      },
     ])
   })
 

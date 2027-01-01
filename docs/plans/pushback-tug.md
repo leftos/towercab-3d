@@ -161,7 +161,7 @@ A pushed aircraft pivots near its main wheels, so its nose swings wide and the t
 - **The bar and the towbarless tug** point along that path: from where the nose wheel is to where it was 1 m of travel earlier, averaged over the last 1.25 m of travel.
 - **The tow-bar tug** hangs on the bar's end and points along that end's path over its last 2 m, averaged the same way, so tug and bar bend against each other, as real ones do. It folds 15 degrees against its bar at most.
 - The angles of bar and tug are held within 60 degrees of the centreline.
-- The nose wheels turn to the bar's angle, or the low tug's, by the model's steering clip, and straighten as the tug fades. The clip's neutral is the middle of its sweep. Many clips reach 90 to 180 degrees, so what draws them holds the wheel within 60.
+- The nose wheels turn to the bar's angle, or the low tug's, by the model's steering clip, and straighten as the tug fades. The clip's neutral is the middle of its sweep, or the first key of a clip that makes a full turn, whose other side is counted back from its last key. Many clips reach 90 to 180 degrees, so what draws them holds the wheel within 60.
 - The bar and the low tug are blended in from straight over the first metre of travel, and the tow-bar tug's fold against its bar over the first 2 m.
 
 For a model whose nose wheel comes from rule 3, everything is the same but the hitch point, which can be off by a metre or two. The tow-bar tug still clears the nose, because it is placed from the tip.

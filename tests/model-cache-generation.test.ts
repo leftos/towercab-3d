@@ -61,7 +61,7 @@ const fileOf = (title: string, at = folder) => ({
   model_key: `fsltl_${title}`,
   file_name: `${title}.glb`,
   file_size: MB,
-  converter_version: 11,
+  converter_version: 12,
 })
 
 /** Notes a request, waits while it is held and fails it when it is to fail */

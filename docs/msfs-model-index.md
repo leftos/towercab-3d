@@ -12,7 +12,7 @@ Converted GLB files contain embedded source metadata in `asset.extras.towercab3d
     "version": "2.0",
     "extras": {
       "towercab3d": {
-        "converterVersion": 11,
+        "converterVersion": 12,
         "source": "aig",
         "liveryTitle": "AIGAIM_United Airlines Boeing 737 MAX 8",
         "folderName": "AIGAIM_AIA_B737-MAX8",
@@ -45,6 +45,7 @@ The `converterVersion` field tracks which version of the conversion logic was us
 - **Version 9**: The app hands over a JSON job; output names are a sanitized title plus a hash of it (every GLB converted earlier is converted again once)
 - **Version 10**: Each material draws its own part of a mesh, normals are kept with the winding they belong to, see-through materials stay see-through, frost layers and parts the livery hides are left out
 - **Version 11**: Skinned wings, flaps and slats stand where the aircraft has them; rudders, elevators and ailerons are neutral; a texture named with a folder path is read by its file name alone; a missing texture gives a grey part, or none where see-through; textures have mipmaps; unused data is left out
+- **Version 12**: Nose wheels stand straight, posed from their steering clips
 
 **Implementation:**
 - Python converter: `CONVERTER_VERSION` constant in `convert_fsltl_batch.py`

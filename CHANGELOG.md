@@ -38,6 +38,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - One failed conversion or a lost connection no longer hides a livery until you restart; another livery of the airline stands in meanwhile.
 - AIG's A380 has a wing on each side again, and its 787, A350, A330, 757 and 777 have all their flaps and slats in place.
 - Rudders, elevators and ailerons of FSLTL and AIG aircraft no longer stand turned to one side; each model converts once more for this.
+- The nose wheel of FSLTL and AIG aircraft now stands straight; on more than a third of the models it was turned to one side.
 - A 777-300 without a model of its own is now drawn with one of its own length, not a 777-200's.
 - A click in an inset now gives it the keyboard again, so its camera keys work at once.
 - One tap on the + or - button of a touch screen now zooms by one step, not two.

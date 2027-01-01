@@ -51,7 +51,7 @@ const KILL_DEADLINE: Duration = Duration::from_secs(10);
 pub const QUEUE_DEADLINE: Duration = Duration::from_secs(2 * 60);
 /// The version a current converter writes into its GLBs as `converterVersion`; the converter and the
 /// browser code hold a copy each.
-pub const CONVERTER_VERSION: u32 = 11;
+pub const CONVERTER_VERSION: u32 = 12;
 /// The job format version the converter reads.
 const JOB_VERSION: u32 = 1;
 /// The start of every job folder's name under the system temp folder.

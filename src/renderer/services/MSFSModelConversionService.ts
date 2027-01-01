@@ -187,7 +187,7 @@ interface RunningConversion extends QueuedConversion {
  *   9: The app hands over a JSON job; output names are a sanitized title plus a hash of it
  *  10: Each material draws its own part of a mesh, normals stay, see-through parts stay see-through, frost is left out
  */
-const CONVERTER_VERSION = 11
+const CONVERTER_VERSION = 12
 
 /** How long a remote browser waits before it asks again for a model index it does not have in full */
 const REMOTE_INDEX_RETRY_MS = 10_000

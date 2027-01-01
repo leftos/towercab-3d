@@ -83,8 +83,20 @@ describe('the steering of a nose wheel', () => {
   it('adds the steps up past a half turn', () => {
     const keys = [-180, -90, 0, 90, 180].map((deg, i) => [i, deg] as [number, number])
     const found = steering([steer('custom_anim_GEAR_CENTER_STEER_ANGLE_09', 2, keys)])
-    expect(found?.firstKeyDeg).toBeCloseTo(-180, 3)
-    expect(found?.lastKeyDeg).toBeCloseTo(180, 3)
+    expect(found).toMatchObject({ firstKeyTime: 0, neutralTime: 0, lastKeyTime: 4 })
+    expect(found?.firstKeyDeg).toBeCloseTo(0, 3)
+    expect(found?.lastKeyDeg).toBeCloseTo(360, 3)
+  })
+
+  it.each([
+    ['straight', 0, 0],
+    ['to the right', 36, 10],
+    ['to the left', -36, 90],
+  ])('of a clip that makes a full turn starts and ends straight: a wheel %s', (_, deg, time) => {
+    const keys = Array.from({ length: 101 }, (_, i) => [i, i * 3.6] as [number, number])
+    const found = steering([steer('GEAR_STEER', 2, keys)])
+    if (!found) throw new Error('no steering')
+    expect(steeringTime(found, deg)).toBeCloseTo(time, 3)
   })
 
   it.each([
@@ -272,6 +284,8 @@ describe('the clip time of a nose wheel angle', () => {
   const leftFirst = sweep([100, -50], 150, [170, 40])
   const rightFirst = sweep([0, 60], 2, [5, -30])
   const rightOnly = sweep([4, 0], 4, [6, 20])
+  const fullTurn = sweep([10, 0], 10, [110, 360])
+  const fullTurnLeft = sweep([10, 0], 10, [110, -360])
 
   it.each<[string, NoseSteering, number, number]>([
     ['straight', leftFirst, 0, 150],
@@ -285,8 +299,41 @@ describe('the clip time of a nose wheel angle', () => {
     ['to the only side there is', rightOnly, 5, 4.5],
     ['to the side there is not', rightOnly, -5, 4],
     ['straight with one side only', rightOnly, 0, 4],
+    ['straight on a full turn', fullTurn, 0, 10],
+    ['past the right end of a full turn', fullTurn, 400, 110],
+    ['past the left end of a full turn', fullTurn, -400, 10],
+    ['to the left of a full turn', fullTurn, -36, 100],
+    ['to the right of a full turn that goes left', fullTurnLeft, 36, 100],
   ])('is right for a wheel %s', (_, steering, deg, time) => {
     expect(steeringTime(steering, deg)).toBeCloseTo(time, 9)
+  })
+})
+
+describe('the clip time of a full turn', () => {
+  // Keys 3.6 degrees and one second apart: 100 of them stop at 356.4 degrees, 101 make the whole 360
+  const turning = (keys: number, way: number): NoseSteering => {
+    const clip = Array.from({ length: keys }, (_, i) => [i, way * i * 3.6] as [number, number])
+    const found = steering([steer('GEAR_STEER', 2, clip)])
+    if (!found) throw new Error('no steering')
+    return found
+  }
+
+  it.each<[number, string, number, number]>([
+    [100, 'straight', 0, 0],
+    [100, 'in the near half of the gap', -1, 0],
+    [100, 'in the far half of the gap', -3, 99],
+    [100, 'to the other side', -36, 90],
+    [100, 'to the side the clip turns', 36, 10],
+    [100, 'past the other end', -400, 0],
+    [101, 'straight', 0, 0],
+    [101, 'just to the other side', -1, 99.722],
+    [101, 'a little to the other side', -3, 99.167],
+    [101, 'to the other side', -36, 90],
+    [101, 'to the side the clip turns', 36, 10],
+    [101, 'past the other end', -400, 0],
+  ])('of %d keys, for a wheel %s, whichever way the clip turns', (keys, _, deg, time) => {
+    expect(steeringTime(turning(keys, 1), deg)).toBeCloseTo(time, 2)
+    expect(steeringTime(turning(keys, -1), -deg)).toBeCloseTo(time, 2)
   })
 })
 

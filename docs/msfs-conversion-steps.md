@@ -256,7 +256,7 @@ The converter preserves interleaved data but doesn't de-interleave. Some rendere
 
 **Fix**: `bake_poses` in `gltf_pose.py` writes one pose of every clip into the nodes it moves; the animations stay in the file.
 
-Every clip first gives each of its nodes its first key, or for a rotation the near-identity key ("Steering Animation Neutral Position"). A clip with `wingflex` in its name leaves the joints of the source's skins alone, since a converted wing has no skin to bend with them; this keeps the ailerons, slats and spoilers on it.
+Every clip first gives each of its nodes its first key, or for a rotation the key nearest identity when one is within 5 degrees of it (`_neutral_key`). A nose wheel steering clip then poses its nodes where the wheel is straight ("Steering Animation Neutral Position"). A clip with `wingflex` in its name leaves the joints of the source's skins alone, since a converted wing has no skin to bend with them; this keeps the ailerons, slats and spoilers on it.
 
 A control surface clip (`aileron`, `elevator` or `rudder` in its name, trim tabs included; never one with `spoiler`) then poses its nodes at the share of its time where the surface is neutral, parents before children, interpolating between keys:
 
@@ -273,37 +273,20 @@ A surface clip whose data cannot be read or measured keeps its first pose, with 
 
 ### Steering Animation Neutral Position (Fixed)
 
-**Problem**: Front landing gear steering wheels render rotated 90 degrees sideways, clipping through the fuselage, instead of pointing straight forward.
+**Problem**: a nose wheel stands turned on a parked aircraft.
 
-**Root Cause**: Steering animations (e.g., `custom_anim_C_WHEEL_LR`) have their neutral/straight-ahead position at a middle keyframe, not at frame 0:
-- **Frame 0**: Quaternion `[0, 0.707, 0, 0.707]` = 90° left turn
-- **Frame 1**: Quaternion `[0, 0, 0, 1]` = IDENTITY = straight forward (neutral)
-- **Frame 2**: Quaternion `[0, -0.707, 0, 0.707]` = 90° right turn
+**Root cause**: a steering clip's straight-ahead pose need not be its first key, and the rotation key nearest identity need not be straight either: a node's own frame can be turned against the aircraft.
 
-This is different from extension/retraction animations where frame 0 is the correct neutral position.
+**Fix**: after the first pose ("Animation Baking for Static Display"), `_pose_steering` in `gltf_pose.py` poses every node of a nose wheel steering clip at one clip time, the one at which the wheel is straight. A steering clip is told by its whole name (`NOSE_STEERING_CLIP_PATTERN`, the same names as in the app's `utils/gltf/clipNames.ts`).
 
-**Investigation**:
-```
-Analysis of custom_anim_C_WHEEL_LR (3 keyframes):
-  Frame 0 (t=100s): 90° from identity (wheel turned left)
-  Frame 1 (t=150s):  0° from identity (wheel straight) ← NEUTRAL
-  Frame 2 (t=200s): 90° from identity (wheel turned right)
+The time comes from the clip's rotation channel that turns the widest. A channel that turns from `PISTON_TURN_DEG` up to `FULL_TURN_DEG` is a piston and is left out.
 
-Landing gear extension (c_gear) has no identity keyframe:
-  Frame 0: 189° from identity (rotated for extension mechanism)
-  All frames are far from identity - this is correct behavior
-```
+| That channel | Straight |
+|---|---|
+| Turns `FULL_TURN_DEG` or more | Its first key: a full turn is straight at both ends |
+| Turns less | The middle of its widest run that turns one way: the middle key, or half way between the two middle keys when that leaves even sides |
 
-**Fix**: For rotation channels, scan all keyframes to find the one closest to identity quaternion `[0,0,0,1]`. If a near-identity keyframe exists (angle < 5°), use that instead of frame 0 (`_neutral_key` in `gltf_pose.py`).
-
-**Result**:
-- **Steering wheels**: Point straight forward (identity quaternion used)
-- **Landing gear**: Still use frame 0 (no identity keyframe exists)
-- **Control surfaces**: posed by their own rule ("Animation Baking for Static Display")
-
-**Compatibility**: Safe for all animations:
-- Animations with identity keyframes use the neutral position
-- Other animations without an identity keyframe use frame 0, control surfaces aside
+The nodes keep their first pose when no channel tells a time: no rotation channel can be measured, the sweep is under `LEAST_STEERING_DEG`, or the two middle keys leave uneven sides. A steering clip whose data cannot be read keeps it too, with a warning.
 
 ### FSLTL Model.cfg Path Resolution (Fixed)
 
