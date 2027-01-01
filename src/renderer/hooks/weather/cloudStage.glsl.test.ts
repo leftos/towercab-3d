@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { WEATHER_STAGE_PRESETS } from '@/constants'
 import { CLOUD_NOISE, CLOUD_STORM, WET_GROUND_SPLASHES } from '@/constants/weather'
-import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, mostCappedSteps } from '@/hooks/weather/cloudStage.glsl'
+import { CLOUD_STAGE_MAX_STEPS, cloudStageFs, mostCappedSteps } from '@/hooks/weather/cloudStage.glsl'
 import { weatherCompositeFs } from '@/hooks/weather/compositeStage.glsl'
 import stageSource from '@/hooks/weather/createWeatherStage.ts?raw'
 import { deckEdgeElevationDeg, EARTH_RADIUS_M, horizonDipDeg } from '@/utils/cloudDeckGeometry'
 import { CLOUD_DETAIL_SIZE, CLOUD_SHAPE_SIZE } from '@/utils/cloudNoise'
 
-const WEATHER_COMPOSITE_FS = weatherCompositeFs({ clouds: true, snow: false })
+const CLOUD_STAGE_FS = cloudStageFs(null)
+const WEATHER_COMPOSITE_FS = weatherCompositeFs({ clouds: true, snow: false, blowingSnow: null })
 
 /** Source of the GLSL function whose signature starts with `signature`, up to its closing brace. */
 function glslFunction(source: string, signature: string): string {

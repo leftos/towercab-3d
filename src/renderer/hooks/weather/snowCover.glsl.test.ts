@@ -2,20 +2,30 @@ import * as Cesium from 'cesium'
 import { describe, expect, it } from 'vitest'
 import { weatherCompositeFs } from '@/hooks/weather/compositeStage.glsl'
 import { HAZE_LIGHT, HAZE_STAGE_FS } from '@/utils/hazeStage.glsl'
+import { TERRAIN_ALPHA } from '@/utils/waterMark'
 
 const FORMS = [
-  { clouds: false, snow: false },
-  { clouds: false, snow: true },
-  { clouds: true, snow: false },
-  { clouds: true, snow: true },
+  { clouds: false, snow: false, blowingSnow: null },
+  { clouds: false, snow: true, blowingSnow: null },
+  { clouds: true, snow: false, blowingSnow: null },
+  { clouds: true, snow: true, blowingSnow: null },
 ]
-const SNOW_FS = weatherCompositeFs({ clouds: true, snow: true })
+const SNOW_FS = weatherCompositeFs({ clouds: true, snow: true, blowingSnow: null })
 
 /** Source of the GLSL function whose signature starts with `signature`, up to its closing brace. */
 function glslFunction(source: string, signature: string): string {
   const start = source.indexOf(signature)
   expect(start, `missing ${signature}`).toBeGreaterThanOrEqual(0)
   return source.slice(start, source.indexOf('\n}\n', start) + 2)
+}
+
+/** A GLSL function of the alpha alone, run as JavaScript */
+function ofAlpha<T>(signature: string): (alpha: number) => T {
+  const text = glslFunction(SNOW_FS, signature)
+  const body = text.slice(text.indexOf('{') + 1, text.lastIndexOf('}'))
+  const clamp = (x: number, low: number, high: number) => Math.min(Math.max(x, low), high)
+  const run = new Function('alpha', 'clamp', 'abs', 'TERRAIN_ALPHA', body)
+  return (alpha) => run(alpha, clamp, Math.abs, TERRAIN_ALPHA)
 }
 
 const withoutComments = (source: string) => source.replace(/\/\/.*$/gm, '')
@@ -37,6 +47,44 @@ describe('the forms of the composite', () => {
     // Direct3D's compiler moves a read that needs derivatives, and all it hangs on, out of the branch it stands in.
     expect(withoutComments(weatherCompositeFs(form)).match(/\btexture\(.*/g) ?? []).toEqual([])
   })
+})
+
+describe('the alpha of the scene', () => {
+  const openShare = ofAlpha<number>('float openShare(')
+  const isTerrain = ofAlpha<boolean>('bool isTerrain(')
+  const stored = (alpha: number) => Math.round(alpha * 255) / 255
+
+  it('has open land and open scenery in full and water not at all', () => {
+    expect(SNOW_FS).toContain(`const float TERRAIN_ALPHA = ${TERRAIN_ALPHA};`)
+    for (const open of [TERRAIN_ALPHA, stored(TERRAIN_ALPHA), 1]) expect(openShare(open)).toBeCloseTo(1, 9)
+    expect(openShare(TERRAIN_ALPHA / 2)).toBeCloseTo(0.5, 9)
+    expect(openShare(0)).toBe(0)
+  })
+
+  it('tells terrain from what stands on it, also once it is stored in 8 bits', () => {
+    expect(stored(TERRAIN_ALPHA)).toBe(253 / 255)
+    for (const terrain of [TERRAIN_ALPHA, stored(TERRAIN_ALPHA)]) expect(isTerrain(terrain)).toBe(true)
+    for (const other of [1, stored(1)]) expect(isTerrain(other)).toBe(false)
+  })
+
+  it.each([
+    ['a lamp and water', 0],
+    ['land behind glass', 0.9 * TERRAIN_ALPHA],
+    ['a roof behind glass', 0.9],
+    ['the middle between land and a roof', 254 / 255],
+  ])('does not count %s as terrain', (_, alpha) => {
+    expect(isTerrain(alpha)).toBe(false)
+  })
+
+  it.each([null, 'drifting', 'blowing'] as const)(
+    'is read by both snows through its functions alone with %s',
+    (blowingSnow) => {
+      const source = weatherCompositeFs({ clouds: false, snow: true, blowingSnow })
+      const reads = source.match(/\w*\(?\b(?:bare|c|ground)\.a\b\)?/g) ?? []
+      expect(reads.length).toBeGreaterThan(0)
+      for (const read of reads) expect(read).toMatch(/^(openShare|isTerrain)\(\w+\.a\)$/)
+    },
+  )
 })
 
 describe('snow cover shader', () => {
@@ -96,7 +144,7 @@ describe('snow cover shader', () => {
 
   it('lies by the open share in the alpha, evenly, never by a colour, and lets the mark out no further', () => {
     const ground = glslFunction(SNOW_FS, 'vec3 snowGround(')
-    expect(ground).toContain('float land = clamp(bare.a, 0.0, 1.0);')
+    expect(ground).toContain('float land = openShare(bare.a);')
     expect(ground.match(/land/g)).toHaveLength(3)
     expect(withoutComments(SNOW_FS)).not.toMatch(/water/i)
     expect(main).toMatch(/out_FragColor = vec4\([^;]*, 1\.0\);/)

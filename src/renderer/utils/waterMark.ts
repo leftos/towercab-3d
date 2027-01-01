@@ -4,11 +4,17 @@ import * as Cesium from 'cesium'
  * The share of each pixel that is open to snow, kept in the alpha of the scene's colour for the post-process stages, which
  * see neither the globe's water mask nor what was drawn over the ground without depth.
  *
- * While it is wanted, the globe's shader (`seaMirror.glsl.ts`) writes alpha 0 on water, scenery does where it glows
- * (`sceneryLight.ts`), and a line on the ground (`groundLine.ts`) takes its own opacity off. Everything else opaque
- * writes 1. CesiumJS's composite of translucent things sets the alpha back to 1, so its shader is changed to leave the
+ * While it is wanted, the globe's shader (`seaMirror.glsl.ts`) writes alpha 0 on water and `TERRAIN_ALPHA` on land, scenery
+ * writes 0 where it glows (`sceneryLight.ts`), and a line on the ground (`groundLine.ts`) takes its own opacity off.
+ * Everything else opaque writes 1. CesiumJS's composite of translucent things sets the alpha back to 1, so its shader is changed to leave the
  * share of it that they let through.
  */
+
+/**
+ * The alpha of open land on the globe while the mark is wanted: open to snow in full, like the 1 of 3D Tiles, scenery and
+ * models, but told from it. Two steps of an 8-bit channel lie between them, so that it outlasts the rounding.
+ */
+export const TERRAIN_ALPHA = 253 / 255
 
 interface ShaderSource {
   sources: string[]
@@ -39,7 +45,7 @@ const ALPHA_KEPT = 'out_FragColor.a=opaque.a*transparent.a;'
 const wanted = new WeakSet<Cesium.Scene>()
 const failed = new WeakSet<Cesium.Scene>()
 
-/** Whether the globe's shader marks water now, as its uniform takes it */
+/** Whether the globe's shader marks water and land now, as its uniform takes it */
 export function waterMark(scene: Cesium.Scene): number {
   return wanted.has(scene) ? 1 : 0
 }

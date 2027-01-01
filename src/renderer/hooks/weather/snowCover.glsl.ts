@@ -1,38 +1,38 @@
+import { glslFloat } from '@/hooks/weather/cloudStage.glsl'
 import { HAZE_LIGHT } from '@/utils/hazeStage.glsl'
+import { TERRAIN_ALPHA } from '@/utils/waterMark'
 
 /**
- * GLSL for snow lying on the ground, a term of the weather composite (`compositeStage.glsl.ts`), which it follows.
- *
- * Cesium copies the depth of terrain, 3D Tiles and the scenery drawn with them before it draws any other model. Where the
- * scene's own depth is nearer, such a model stands in front (aircraft, tower, cab), and the pixel gets no snow. The alpha
- * of the scene's colour holds the share of the pixel that is open to snow (`utils/waterMark.ts`): 0 on water and lamps.
+ * GLSL that lying snow and blowing snow (`blowingSnow.glsl.ts`) share: the light of the snow, the haze in front of it, what
+ * tells a model from the ground behind it, and what the alpha of the scene's colour says (`utils/waterMark.ts`). It
+ * follows the uniforms and functions of the composite.
  */
-export const SNOW_COVER = /* glsl */ `
-// Depth in mm (0 for none), the share of open ground it covers, the share of the imagery's light and dark kept, and the
-// strength of the drifts.
-uniform vec4 u_snow;
-// Up part of the slope between which ground goes from bare to covered.
-uniform vec2 u_snowSlope;
+export const SNOW_LIGHT = /* glsl */ `
 // Level white ground as the ground's light shows it, screen colour.
 uniform vec3 u_snowLight;
 // The globe's depth copy behind a stand-in, since Cesium has none in a frame that draws nothing.
 uniform sampler2D u_groundDepth;
 // 1 where the scene's colour has the haze over it already, else 0.
 uniform float u_hazeOn;
-// 1 where the scene's colour has CesiumJS's own fog in it already, else 0; its density says nothing of that.
-uniform float u_cesiumFogOn;
 
 ${HAZE_LIGHT}
 
 // Depth is copied through four bytes, so equal depths come back this far apart at most.
 const float SNOW_DEPTH_SLACK = 1.0e-6;
 const vec3 SNOW_GREY = vec3(0.299, 0.587, 0.114);
-// Meters within which a model stands on all four sides of its widest window.
-const float SNOW_PANE = 1.3;
-// Meters from the eye up to which a crack between terrain tiles is told from a low wall.
-const float SNOW_SEAM_REACH = 800.0;
-// Meters from the eye between which the grain of the surface fades out.
-const vec2 SNOW_GRAIN_FADE = vec2(150.0, 300.0);
+// The scene's alpha on open land, where everything else that is open has 1.
+const float TERRAIN_ALPHA = ${glslFloat(TERRAIN_ALPHA)};
+
+// The share of a pixel that is open to snow, by the scene's alpha.
+float openShare(float alpha) {
+  return clamp(alpha / TERRAIN_ALPHA, 0.0, 1.0);
+}
+
+// Whether the scene's alpha is that of open terrain, within half the step to 1 of it. Water, lamps and what stands behind
+// something see-through take the band of built things, which reaches a few meters over the ground.
+bool isTerrain(float alpha) {
+  return abs(alpha - TERRAIN_ALPHA) < 0.5 * (1.0 - TERRAIN_ALPHA);
+}
 
 float groundRawDepth(vec2 uv) {
   float raw = czm_unpackDepth(textureLod(u_groundDepth, uv, 0.0));
@@ -44,6 +44,35 @@ float groundRawDepth(vec2 uv) {
 bool modelAt(vec2 uv) {
   return groundRawDepth(uv) - textureLod(depthTexture, uv, 0.0).r > SNOW_DEPTH_SLACK;
 }
+
+// Meters a pixel spans across the view.
+float pixelSize(float dist) {
+  return 2.0 * dist / (czm_projection[1][1] * czm_viewport.w);
+}
+`
+
+/**
+ * GLSL for snow lying on the ground, a term of the weather composite (`compositeStage.glsl.ts`), which it follows with `SNOW_LIGHT`.
+ *
+ * Cesium copies the depth of terrain, 3D Tiles and the scenery drawn with them before it draws any other model. Where the
+ * scene's own depth is nearer, such a model stands in front (aircraft, tower, cab), and the pixel gets no snow. The alpha
+ * of the scene's colour holds the share of the pixel that is open to snow (`utils/waterMark.ts`): 0 on water and lamps.
+ */
+export const SNOW_COVER = /* glsl */ `
+// Depth in mm (0 for none), the share of open ground it covers, the share of the imagery's light and dark kept, and the
+// strength of the drifts.
+uniform vec4 u_snow;
+// Up part of the slope between which ground goes from bare to covered.
+uniform vec2 u_snowSlope;
+// 1 where the scene's colour has CesiumJS's own fog in it already, else 0; its density says nothing of that.
+uniform float u_cesiumFogOn;
+
+// Meters within which a model stands on all four sides of its widest window.
+const float SNOW_PANE = 1.3;
+// Meters from the eye up to which a crack between terrain tiles is told from a low wall.
+const float SNOW_SEAM_REACH = 800.0;
+// Meters from the eye between which the grain of the surface fades out.
+const vec2 SNOW_GRAIN_FADE = vec2(150.0, 300.0);
 
 // How deep in the picture the terrain or tile at the pixel lies, whatever stands in front of it.
 float groundZ(vec2 uv) {
@@ -105,11 +134,6 @@ float groundLevel(vec2 uv, float dist, vec3 p) {
   return isSteep ? max(level, levelAcross(uv, dist, p)) : level;
 }
 
-// Meters a pixel spans across the view.
-float pixelSize(float dist) {
-  return 2.0 * dist / (czm_projection[1][1] * czm_viewport.w);
-}
-
 // Meters a pixel spans on the ground along the view.
 float footprintOf(float dist, vec3 rd) {
   return pixelSize(dist) / max(-rd.z, 0.01);
@@ -162,9 +186,9 @@ float openInCesiumFog(float dist) {
   return exp(-((m * s + m) * (s * (1.0 + m))));
 }
 
-// The scene colour of terrain or a tile with snow on it. dist and rd are the pixel's; bare has the open share in a.
+// The scene colour of terrain or a tile with snow on it. dist and rd are the pixel's; bare has the scene's alpha in a.
 vec3 snowGround(vec4 bare, vec2 uv, float dist, vec3 rd) {
-  float land = clamp(bare.a, 0.0, 1.0);
+  float land = openShare(bare.a);
   vec3 p = scenePoint(uv, dist);
   // Far off a pixel spans hills and hollows, so only what stands upright stays bare.
   float far = smoothstep(4000.0, 12000.0, dist);

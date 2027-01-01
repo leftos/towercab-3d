@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { KNOTS_TO_MS } from '@/constants'
+import { BLOWING_SNOW } from '@/constants/weather'
 import type { Precipitation, PrecipitationState, WindState } from '@/types'
 import {
   createDropRamp,
   createDropWind,
+  createSnowDrift,
   DROP_BUILD_UP_S,
   DROP_CLASSES,
   DROP_THIN_OUT_S,
@@ -18,6 +20,7 @@ import {
   snowFallSpeed,
   stepDropRamp,
   stepDropWind,
+  stepSnowDrift,
 } from '@/utils/precipitationDrops'
 
 const FRAME_S = 1 / 60
@@ -373,5 +376,95 @@ describe('stepDropWind', () => {
     expect(Math.max(...bearings.map(Math.abs))).toBeLessThanOrEqual(30 + 1e-9)
     const steepest = Math.max(...bearings.slice(1).map((bearing, i) => Math.abs(bearing - bearings[i])))
     expect(steepest).toBeLessThan(1)
+  })
+})
+
+describe('stepSnowDrift', () => {
+  const { speeds } = BLOWING_SNOW.blowing
+  const wind = (patch: Partial<WindState> = {}): WindState => ({
+    direction: 270,
+    speed: 20,
+    gustSpeed: null,
+    isVariable: false,
+    ...patch,
+  })
+  /** Steps the drift for some seconds; the way the groups went along their axis in each frame, past the tile's end too */
+  function run(drift: ReturnType<typeof createSnowDrift>, blowing: WindState, seconds: number): number[] {
+    const tileM = BLOWING_SNOW.groupTileM[0]
+    return Array.from({ length: Math.round(seconds / FRAME_S) }, () => {
+      const before = drift.pattern.groupsM[0]
+      stepSnowDrift(drift, blowing, speeds, FRAME_S)
+      return (((drift.pattern.groupsM[0] - before) % tileM) + tileM) % tileM
+    })
+  }
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+
+  it.each([
+    { from: 270, east: 1, north: 0 },
+    { from: 0, east: 0, north: -1 },
+    { from: 135, east: -Math.SQRT1_2, north: Math.SQRT1_2 },
+  ])('lies along a wind out of $from and goes with it by its share', ({ from, east, north }) => {
+    const drift = createSnowDrift(1)
+    const gone = sum(run(drift, wind({ direction: from }), 1))
+    expect(drift.pattern.axis[0]).toBeCloseTo(east, 9)
+    expect(drift.pattern.axis[1]).toBeCloseTo(north, 9)
+    expect(gone).toBeCloseTo(20 * KNOTS_TO_MS * speeds.groups, 6)
+    expect(drift.pattern.gustsM[0]).toBeCloseTo(20 * KNOTS_TO_MS * speeds.gusts, 6)
+    expect(drift.pattern.gustsM[1]).toBeCloseTo(0, 6)
+  })
+
+  it('moves no pattern at once when the wind changes, and fades to one along the new wind', () => {
+    const drift = createSnowDrift(1)
+    run(drift, wind(), 5)
+    const shown = drift.pattern
+    const before = [...shown.groupsM]
+    stepSnowDrift(drift, wind({ direction: 350, speed: 35 }), speeds, FRAME_S)
+    expect(drift.turned).toBe(0)
+    expect(drift.before).toBe(shown)
+    const frameM = 35 * KNOTS_TO_MS * FRAME_S
+    // Past a tile's end an offset starts again, which shows the same place of the picture.
+    const moved = (i: 0 | 1) => {
+      const way = Math.abs(shown.groupsM[i] - before[i])
+      return Math.min(way, BLOWING_SNOW.groupTileM[i] - way)
+    }
+    expect(Math.hypot(moved(0), moved(1))).toBeLessThanOrEqual(frameM)
+    run(drift, wind({ direction: 350, speed: 35 }), BLOWING_SNOW.turnS + 1)
+    expect(drift.turned).toBe(1)
+    expect(drift.pattern.axis[1]).toBeCloseTo(-Math.cos((350 * Math.PI) / 180), 9)
+  })
+
+  it('keeps its axis in a small change, in a calm and while a variable wind swings', () => {
+    const drift = createSnowDrift(1)
+    run(drift, wind({ isVariable: true }), 20)
+    const { pattern } = drift
+    expect(Math.abs(pattern.groupsM[1])).toBeGreaterThan(0)
+    run(drift, wind({ direction: 278 }), 1)
+    run(drift, wind({ direction: 0, speed: 0 }), 1)
+    expect(drift.pattern).toBe(pattern)
+  })
+
+  it('stands still in a calm', () => {
+    const drift = createSnowDrift(1)
+    expect(sum(run(drift, wind({ direction: 0, speed: 0 }), 2))).toBe(0)
+  })
+
+  it('goes faster in the gusts, the same ones for the same seed', () => {
+    const gusty = wind({ gustSpeed: 35 })
+    const gone = run(createSnowDrift(5), gusty, 30)
+    expect(Math.min(...gone)).toBeCloseTo(20 * KNOTS_TO_MS * speeds.groups * FRAME_S, 6)
+    expect(Math.max(...gone)).toBeCloseTo(35 * KNOTS_TO_MS * speeds.groups * FRAME_S, 6)
+    expect(run(createSnowDrift(5), gusty, 30)).toEqual(gone)
+  })
+
+  it('keeps the offsets within a tile however long it blows', () => {
+    const drift = createSnowDrift(1)
+    for (let i = 0; i < 5000; i++) stepSnowDrift(drift, wind({ isVariable: true }), speeds, 1)
+    const { gustsM, groupsM } = drift.pattern
+    for (const [gone, tileM] of [
+      [gustsM, BLOWING_SNOW.gustTileM],
+      [groupsM, BLOWING_SNOW.groupTileM],
+    ]) {
+      expect(gone.every((value, i) => value >= 0 && value < tileM[i])).toBe(true)
+    }
   })
 })

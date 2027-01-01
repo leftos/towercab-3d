@@ -86,11 +86,12 @@ export function pageBuildWind(w: any): any {
 export function pageBuildPrecip(w: any): any {
   const p = w.precipitation
   const hasThunderstorm = w.thunderstorm === true
-  if (!p) return { active: false, types: [], hasThunderstorm }
+  const blowingSnow = w.blowingSnow ?? null
+  if (!p) return { active: false, types: [], hasThunderstorm, blowingSnow }
   const prefix = p.intensity === 'light' ? '-' : p.intensity === 'heavy' ? '+' : ''
   const code = prefix + (p.type === 'rain' ? 'RA' : 'SN')
   const type = { type: p.type, intensity: p.intensity, code }
-  return { active: true, types: [type], hasThunderstorm }
+  return { active: true, types: [type], hasThunderstorm, blowingSnow }
 }
 
 export async function pageBuildClouds(rt: any, list: any[]): Promise<any[]> {
@@ -166,7 +167,7 @@ export function pageClearWeather(rt: any): void {
     currentMetar: null,
     fogDensity: 0,
     cloudLayers: [],
-    precipitation: { active: false, types: [], hasThunderstorm: false },
+    precipitation: { active: false, types: [], hasThunderstorm: false, blowingSnow: null },
     wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false },
     useInterpolation: false,
     interpolatedWeather: null,
@@ -199,7 +200,7 @@ export function pageWeatherCleared(rt: any): boolean {
     now.currentMetar === null &&
     now.fogDensity === 0 &&
     pageSameJson(now.cloudLayers, []) &&
-    pageSameJson(now.precipitation, { active: false, types: [], hasThunderstorm: false }) &&
+    pageSameJson(now.precipitation, { active: false, types: [], hasThunderstorm: false, blowingSnow: null }) &&
     pageSameJson(now.wind, { direction: 0, speed: 0, gustSpeed: null, isVariable: false }) &&
     now.useInterpolation === false &&
     now.interpolatedWeather === null &&

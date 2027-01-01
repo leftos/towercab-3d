@@ -146,11 +146,13 @@ describe('stills ground wetness held', () => {
     active: true,
     types: [{ type: 'rain', intensity: 'heavy', code: '+RA' }],
     hasThunderstorm: false,
+    blowingSnow: null,
   }
   const snow = {
     active: true,
     types: [{ type: 'snow', intensity: 'heavy', code: '+SN' }],
     hasThunderstorm: false,
+    blowingSnow: null,
   }
   const noRain = { active: false, types: [], hasThunderstorm: false }
 
@@ -462,6 +464,7 @@ describe('stills neutral METAR', () => {
       rawOb: '',
       precipitation: [],
       hasThunderstorm: false,
+      blowingSnow: null,
       wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false },
     })
   })
@@ -484,8 +487,24 @@ describe('stills neutral METAR', () => {
       rawOb: '',
       precipitation: [{ type: 'rain', intensity: 'moderate', code: 'RA' }],
       hasThunderstorm: false,
+      blowingSnow: null,
       wind: { direction: 270, speed: 10, gustSpeed: 15, isVariable: false },
     })
+  })
+})
+
+describe('stills blowing snow', () => {
+  it.each(['drifting', 'blowing'] as const)('reports %s snow in the METAR and beside what falls', (blowingSnow) => {
+    const result = validatePlan(basePlan([baseView({ weather: { ...validWeather, precipitation: null, blowingSnow } })]))
+    if ('errors' in result) throw new Error(result.errors.join(' | '))
+    const weather = result.plan.views[0].weather
+    if (!weather) throw new Error('the plan lost its weather')
+    expect(buildStillsMetar(weather)).toMatchObject({ blowingSnow, precipitation: [] })
+    expect(pageBuildPrecip(weather)).toEqual({ active: false, types: [], hasThunderstorm: false, blowingSnow })
+  })
+
+  it.each(['snow', true, null])('refuses %s', (blowingSnow) => {
+    expectRefusal(basePlan([baseView({ weather: { ...validWeather, blowingSnow } })]), 'views[0].weather.blowingSnow')
   })
 })
 
@@ -504,13 +523,13 @@ describe('stills thunderstorm', () => {
     const weather = weatherOf(storm)
     const rain = [{ type: 'rain', intensity: 'moderate', code: 'RA' }]
     expect(buildStillsMetar(weather)).toMatchObject({ hasThunderstorm: true, precipitation: rain })
-    expect(pageBuildPrecip(weather)).toEqual({ active: true, types: rain, hasThunderstorm: true })
+    expect(pageBuildPrecip(weather)).toEqual({ active: true, types: rain, hasThunderstorm: true, blowingSnow: null })
   })
 
   it('reports a storm without rain', () => {
     const weather = weatherOf({ ...storm, precipitation: null })
     expect(buildStillsMetar(weather)).toMatchObject({ hasThunderstorm: true, precipitation: [] })
-    expect(pageBuildPrecip(weather)).toEqual({ active: false, types: [], hasThunderstorm: true })
+    expect(pageBuildPrecip(weather)).toEqual({ active: false, types: [], hasThunderstorm: true, blowingSnow: null })
   })
 
   it('refuses a thunderstorm that is no boolean', () => {
@@ -532,12 +551,14 @@ describe('stills thunderstorm', () => {
       rawOb: '',
       precipitation: [{ type: 'rain', intensity: 'moderate', code: 'RA' }],
       hasThunderstorm: false,
+      blowingSnow: null,
       wind: { direction: 270, speed: 10, gustSpeed: null, isVariable: false },
     })
     expect(pageBuildPrecip(weather)).toEqual({
       active: true,
       types: [{ type: 'rain', intensity: 'moderate', code: 'RA' }],
       hasThunderstorm: false,
+      blowingSnow: null,
     })
   })
 })

@@ -544,13 +544,11 @@ export async function pageApplyWeather(store: any, plan: any, metar: any): Promi
       types: metar.precipitation,
       visibilityFactor: await pagePrecipFactor(plan.visibilitySM),
       hasThunderstorm: metar.hasThunderstorm,
+      blowingSnow: metar.blowingSnow,
     },
-    cloudLayers: plan.clouds.map((layer: any) => ({
-      type: layer.type,
-      coverage: cover[layer.type],
-      altitude: layer.altitudeFt * 0.3048,
-      convective: layer.convective,
-    })),
+    cloudLayers: plan.clouds.map(({ type, altitudeFt, convective }: any) => {
+      return { type, coverage: cover[type], altitude: altitudeFt * 0.3048, convective }
+    }),
     currentMetar: metar,
   })
   store.getState().triggerInstantUpdate?.()

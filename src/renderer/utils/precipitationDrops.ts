@@ -1,6 +1,7 @@
 import { KNOTS_TO_MS, WEATHER_STAGE_INSET_FULL_AREA_RATIO, WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO } from '@/constants'
+import { BLOWING_SNOW, type BlowingSnowSpeeds } from '@/constants/weather'
 import type { PrecipitationIntensity, PrecipitationState, PrecipitationType, WindState } from '@/types'
-import type { RandomSource } from '@/utils/lightning'
+import { type RandomSource, seededRandom } from '@/utils/lightning'
 
 /**
  * The arithmetic of the drawn rain and snow: how many drops and of what size, how their
@@ -211,7 +212,7 @@ export function stepDropRamp(ramp: DropRamp, target: DropTarget, dtS: number): v
   ramp.rateMmH = ramp.startRateMmH * (1 - t) + ramp.targetRateMmH * t
 }
 
-/** The wind the drops drift in, and how far it has carried them */
+/** The wind that drops or blown snow drift in, and how far it has carried them */
 export interface DropWind {
   /** Wind this frame, metres a second, towards east and north */
   eastMs: number
@@ -286,7 +287,7 @@ function stepSwing(state: DropWind, random: RandomSource): number {
 }
 
 /**
- * Blows the drops along for one frame. The offset is the sum of what each frame's wind
+ * Blows drops or blown snow along for one frame. The offset is the sum of what each frame's wind
  * moved them, so a gust changes how fast they drift and never where they are.
  *
  * @param state - Stepped in place
@@ -307,4 +308,99 @@ export function stepDropWind(state: DropWind, wind: WindState, dtS: number, rand
   state.northMs = -Math.cos(from) * speedKt * KNOTS_TO_MS
   state.offsetEastM += state.eastMs * dtS
   state.offsetNorthM += state.northMs * dtS
+}
+
+/** A pattern of blown snow, which lies along one wind and is carried by every later one */
+export interface SnowPattern {
+  /** Level direction the pattern lies along, its parts east and north */
+  axis: readonly [number, number]
+  /** How far the gust patches and the groups have gone along the axis and across it, within their tiles, meters */
+  gustsM: [number, number]
+  groupsM: [number, number]
+}
+
+/** The blown snow of one viewer: the pattern the wind carries, and the one that it fades out of after a turn */
+export interface SnowDrift {
+  wind: DropWind
+  random: RandomSource
+  /** Bearing the wind came from when the pattern was laid, degrees; null before the first step */
+  fromDeg: number | null
+  pattern: SnowPattern
+  before: SnowPattern
+  /** How far the pattern has come in for the one before it, 0 to 1 */
+  turned: number
+}
+
+function snowPatternFrom(fromDeg: number): SnowPattern {
+  const from = fromDeg * DEG_TO_RAD
+  return { axis: [-Math.sin(from), -Math.cos(from)], gustsM: [0, 0], groupsM: [0, 0] }
+}
+
+/**
+ * Blown snow that has not moved yet
+ *
+ * @param seed - Picks the gusts and the swings of a variable wind, the same ones for the same seed
+ */
+export function createSnowDrift(seed: number): SnowDrift {
+  const pattern = snowPatternFrom(0)
+  return { wind: createDropWind(), random: seededRandom(seed), fromDeg: null, pattern, before: pattern, turned: 1 }
+}
+
+/** Degrees between two bearings, 0 to 180 */
+function bearingsApart(a: number, b: number): number {
+  return Math.abs(((((a - b + 180) % 360) + 360) % 360) - 180)
+}
+
+/**
+ * Lays a pattern along a wind that has turned away from the present one. Turning the pattern itself would sweep its far
+ * parts over the field, so the new one fades in over it.
+ */
+function turnSnowPattern(drift: SnowDrift, wind: WindState, dtS: number): void {
+  if (drift.fromDeg === null) {
+    drift.fromDeg = wind.direction
+    drift.pattern = snowPatternFrom(wind.direction)
+    return
+  }
+  drift.turned = Math.min(drift.turned + dtS / BLOWING_SNOW.turnS, 1)
+  if (drift.turned < 1 || wind.speed <= 0) return
+  if (bearingsApart(wind.direction, drift.fromDeg) <= BLOWING_SNOW.turnDeg) return
+  drift.before = drift.pattern
+  drift.pattern = snowPatternFrom(wind.direction)
+  drift.fromDeg = wind.direction
+  drift.turned = 0
+}
+
+/** Moves an offset on, and back by whole tiles, which does not show and keeps the shader's floats exact */
+function carry(goneM: [number, number], tileM: readonly [number, number], alongM: number, acrossM: number): void {
+  const wrapped = (value: number, size: number) => ((value % size) + size) % size
+  goneM[0] = wrapped(goneM[0] + alongM, tileM[0])
+  goneM[1] = wrapped(goneM[1] + acrossM, tileM[1])
+}
+
+function carryPattern(
+  { axis, gustsM, groupsM }: SnowPattern,
+  { eastMs, northMs }: DropWind,
+  speeds: BlowingSnowSpeeds,
+  dtS: number,
+) {
+  const alongM = (eastMs * axis[0] + northMs * axis[1]) * dtS
+  const acrossM = (northMs * axis[0] - eastMs * axis[1]) * dtS
+  carry(gustsM, BLOWING_SNOW.gustTileM, alongM * speeds.gusts, acrossM * speeds.gusts)
+  carry(groupsM, BLOWING_SNOW.groupTileM, alongM * speeds.groups, acrossM * speeds.groups)
+}
+
+/**
+ * Blows the snow over the ground along for one frame, in the wind the drops have: its gusts, and the swing of a variable
+ * one. A change of wind changes how fast and which way the patterns go from here on, never where they are.
+ *
+ * @param drift - Stepped in place
+ * @param wind - The weather store's wind
+ * @param speeds - Shares of the wind that the two pictures go with
+ * @param dtS - Seconds since the last step
+ */
+export function stepSnowDrift(drift: SnowDrift, wind: WindState, speeds: BlowingSnowSpeeds, dtS: number): void {
+  stepDropWind(drift.wind, wind, dtS, drift.random)
+  turnSnowPattern(drift, wind, dtS)
+  carryPattern(drift.pattern, drift.wind, speeds, dtS)
+  if (drift.turned < 1) carryPattern(drift.before, drift.wind, speeds, dtS)
 }

@@ -4,7 +4,7 @@
  * Configuration for METAR weather interpolation and auto-airport switching features.
  */
 
-import type { Obscuration, WeatherQualityPreset } from '@/types'
+import type { Obscuration, PrecipitationState, WeatherQualityPreset } from '@/types'
 
 // ============================================================================
 // WEATHER INTERPOLATION
@@ -294,6 +294,64 @@ export const FILM_PUDDLES = { noiseFrom: 0.54, noiseSoft: 0.2, share: 0.22 } as 
 
 /** Share of the ground under pools of standing water at most */
 export const POOL_TOP_SHARE = 0.5
+
+/** Snow the wind has lifted off the ground: below eye level (DRSN), or higher (BLSN) */
+export type BlowingSnowKind = NonNullable<PrecipitationState['blowingSnow']>
+
+/** Shares of the wind that the gust patches and the groups of streaming snow go with */
+export interface BlowingSnowSpeeds {
+  gusts: number
+  groups: number
+}
+
+interface BlowingSnowLook {
+  speeds: BlowingSnowSpeeds
+  /** Thickness, seen from straight above, of the snow that streams over the ground, and of the body of snow over it */
+  ground: number
+  body: number
+  /** How strong the pattern is between the gusts and in them */
+  gusts: readonly [number, number]
+  /** The most that the snow over the ground hides */
+  mostHidden: number
+}
+
+/** Drifting and blowing snow, which streams over the ground with the wind. The strengths are set by eye. */
+export const BLOWING_SNOW = {
+  /** Meters that each tiling picture spans along and across the wind */
+  gustTileM: [512, 256],
+  groupTileM: [256, 128],
+  /** Mean of each picture, 0 to 1 */
+  gustMean: 0.17,
+  groupMean: 0.38,
+  /** Mean strength that the two pictures together are scaled to */
+  patternMean: 0.35,
+  /** A wind this far off the pattern's axis, degrees, brings a pattern along the new one, which takes this long, seconds */
+  turnDeg: 10,
+  turnS: 8,
+  /**
+   * Between these heights over the ground under the camera the snow fades out, meters: on terrain, where a runway that
+   * lies higher keeps it and hills do not, and on what is built on it, whose roofs stay clear
+   */
+  groundBandM: { terrain: [40, 80], built: [3, 6] },
+  /** Height up to which the body is at its full density, and where it ends, meters */
+  bodyM: [4, 8],
+  /** How much thicker the body is drawn in front of aircraft and other models */
+  onModels: 2,
+  drifting: {
+    speeds: { gusts: 0.85, groups: 0.65 },
+    ground: 0.06,
+    body: 0,
+    gusts: [0.5, 1.6],
+    mostHidden: 0.85,
+  } as BlowingSnowLook,
+  blowing: {
+    speeds: { gusts: 0.9, groups: 0.7 },
+    ground: 0.08,
+    body: 0.06,
+    gusts: [1, 1.3],
+    mostHidden: 1,
+  } as BlowingSnowLook,
+} as const
 
 /**
  * Splashes of rain on wet ground, at their real size. The sizes and times follow a drop's splash; the

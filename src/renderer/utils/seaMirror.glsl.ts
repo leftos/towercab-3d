@@ -1,10 +1,23 @@
 import { BEFORE_TONEMAPPING } from '@/utils/naturalSky.glsl'
+import { TERRAIN_ALPHA } from '@/utils/waterMark'
 
 const float = (value: number) => value.toFixed(6)
 
 /** Heights over the horizon the mirrored sky's colours are given at, degrees; between them the shader mixes */
 export const SEA_SKY_LOW_DEG = 7
 export const SEA_SKY_HIGH_DEG = 20
+
+/** The switch of both marks, put ahead of the globe's whole shader */
+export const TERRAIN_MARK_GLOBAL = /* glsl */ `// 1 to mark water and land in the alpha (waterMark.ts), else 0
+uniform float u_waterMark;
+`
+
+/**
+ * Marks a tile as terrain in its alpha, put right after its imagery is laid together: CesiumJS runs its function for the
+ * water's colour on no pixel that is all land. Only the first of a tile's imagery passes carries the mark.
+ */
+export const TERRAIN_MARK = /* glsl */ `
+    color.a *= mix(1.0, ${float(TERRAIN_ALPHA)}, u_waterMark * step(0.5, u_initialColor.a));`
 
 /**
  * What the water's colour is worked out with, put in front of CesiumJS's own function
@@ -13,8 +26,6 @@ export const SEA_SKY_HIGH_DEG = 20
  */
 export const SEA_MIRROR_GLOBALS = /* glsl */ `// How much the water mirrors, 0 to 1
 uniform float u_seaMirror;
-// 1 to mark water with alpha 0 (waterMark.ts), else 0
-uniform float u_waterMark;
 // The sky's linear light toward the sun and away from it, low down and higher up
 uniform vec3 u_seaTowardLow;
 uniform vec3 u_seaTowardHigh;

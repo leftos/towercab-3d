@@ -9,7 +9,7 @@ From a METAR report to what is drawn of it: clouds, fog, rain, snow, lightning, 
 | [weather-reports.md](weather-reports.md) | METAR requests, parsing, interpolation, the weather store, a failing API, which aircraft the weather hides |
 | [weather-clouds.md](weather-clouds.md) | The weather stage: clouds, fog, lightning, their light and drift, the fog of steps 4 and 4b |
 | [weather-precipitation.md](weather-precipitation.md) | Falling rain and snow, droplets on the cab glass |
-| [weather-ground.md](weather-ground.md) | Snow and water on the ground, drawn snow, wet ground and puddles |
+| [weather-ground.md](weather-ground.md) | Snow and water on the ground, drawn snow, drifting and blowing snow, wet ground and puddles |
 
 ## Tasks
 
@@ -18,7 +18,7 @@ Tasks that cross the subject docs; each subject doc has the rest. Files are in t
 | Task | Files, in order | Deep doc |
 |---|---|---|
 | Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/createWeatherStage.ts` → `hooks/weather/cloudStage.glsl.ts` → `hooks/weather/compositeStage.glsl.ts` → `utils/weatherStage.ts` → `utils/weatherStageGates.ts` → `utils/cloudForm.ts` → `utils/weatherInterpolation.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
-| What moves in the weather (cloud drift, rain slant, the wind) | `utils/metarParser.ts` (`parseWind`) → `utils/weatherInterpolation.ts` (`interpolateWind`) → `stores/weatherStore.ts` (`wind`) → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/mainDrift.ts` → `utils/cloudDrift.ts` → `hooks/weather/cloudStage.glsl.ts` → `hooks/useCesiumPrecipitation.ts` → `utils/precipitationDrops.ts` (`stepDropWind`) → `services/SettingsSharedWorkerService.ts` → `hooks/useInsetStoreSync.ts` → `hooks/useLightning.ts` (`lightningNow`, the clock both steps read) | "Weather Data Flow" below, [Step 4](weather-clouds.md#step-4-usecesiumweatherstages) |
+| What moves in the weather (cloud drift, rain slant, the wind) | `utils/metarParser.ts` (`parseWind`) → `utils/weatherInterpolation.ts` (`interpolateWind`) → `stores/weatherStore.ts` (`wind`) → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/mainDrift.ts` → `utils/cloudDrift.ts` → `hooks/weather/cloudStage.glsl.ts` → `hooks/useCesiumPrecipitation.ts` → `utils/precipitationDrops.ts` (`stepDropWind`, `stepSnowDrift`) → `hooks/useSnowCover.ts` (`useBlowingSnow`) → `services/SettingsSharedWorkerService.ts` → `hooks/useInsetStoreSync.ts` → `hooks/useLightning.ts` (`lightningNow`, the clock both steps read) | "Weather Data Flow" below, [Step 4](weather-clouds.md#step-4-usecesiumweatherstages) |
 
 ## Weather Data Flow
 
@@ -44,6 +44,7 @@ weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchI
          │      ├─ Post-process stage drawing clouds, fog and a thunderstorm's lightning against scene depth, the clouds drifting with the wind ("Step 4", weather-clouds.md; no clouds or fog in top-down)
          │      └─ Also draws the ground wet in and after rain, with pools of standing water (useGroundWetness; not in insets, top-down or at Low quality)
          │      └─ Also draws the snow lying on the ground (useSnowCover; every view and quality, top-down included)
+         │      └─ Also draws drifting and blowing snow streaming with the wind (useBlowingSnow; every view and quality, top-down included)
          │
          ├──→ useCesiumPrecipitation
          │      └─ Rain and snow with the wind (not top-down; "After step 4c", weather-precipitation.md)

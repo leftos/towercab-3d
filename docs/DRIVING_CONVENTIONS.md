@@ -125,7 +125,9 @@ The browser is the newest Playwright headless shell (under `PLAYWRIGHT_BROWSERS_
 
 `TC3D_BROWSER=<exe>` names the only browser to use, with no fallback. The run prints the browser it used, and `report.json` holds it as `browser`. Timings taken on Edge cannot be compared with timings from the shell, so a comparison stays on one browser: set `TC3D_BROWSER` for both runs.
 
-Each view stands alone: settings and weather go back to the start-up state before it, and a `weather` block replaces the real weather whole (`thunderstorm: true` in it reports a thunderstorm). The ground is held as wet as the view's rain keeps it, or at the view's `wetness` (0 to 1). The picture waits for tiles, buildings, the test aircraft and the fog, and the camera and the canvas size are checked. A view that fails or never settles, or an uncaught error in the page, makes the run exit 1.
+Each view stands alone: settings and weather go back to the start-up state before it, and a `weather` block replaces the real weather whole (`thunderstorm: true` in it reports a thunderstorm, and `blowingSnow: "drifting"` or `"blowing"` drifting or blowing snow).
+
+The ground is held as wet as the view's rain keeps it, or at the view's `wetness` (0 to 1). The picture waits for tiles, buildings, the test aircraft and the fog, and the camera and the canvas size are checked. A view that fails or never settles, or an uncaught error in the page, makes the run exit 1.
 
 Snow and water on the ground are held too, so the live reports never show: at the view's `ground` block (`waterMm`, `depthMm`, `isLoose`, `wetness`, `standingMm`, all required), or bare and dry without one. `standingMm` is drawn as pools on wet ground; how wet it is comes from the view's rain or `wetness`, not from `ground.wetness`.
 

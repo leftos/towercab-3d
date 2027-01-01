@@ -223,7 +223,7 @@ describe('the weather stage with pools on the ground', () => {
     await frame(viewer)
     expect(uniform(viewer, 'u_snow')).toMatchObject({ x: 30 })
     expect(pools(viewer).x).toBeGreaterThan(0.3)
-    const source = weatherCompositeFs({ clouds: false, snow: true })
+    const source = weatherCompositeFs({ clouds: false, snow: true, blowingSnow: null })
     const main = source.slice(source.indexOf('void main('))
     expect(main.indexOf('wetGround(')).toBeGreaterThan(0)
     expect(main.indexOf('wetGround(')).toBeLessThan(main.search(/snow/i))
@@ -253,7 +253,7 @@ describe('the weather stage with pools on the ground', () => {
 })
 
 describe('the pools in the composite shader', () => {
-  const source = weatherCompositeFs({ clouds: false, snow: false })
+  const source = weatherCompositeFs({ clouds: false, snow: false, blowingSnow: null })
   const puddles = source.slice(source.indexOf('float puddles('), source.indexOf('// Screen position of a point'))
 
   it('keeps the puddles of a film as they are, from a noise of 0.54 to 0.74 and 0.22 of far ground', () => {

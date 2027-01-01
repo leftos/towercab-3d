@@ -5,8 +5,8 @@ import { LUMINANCE } from '@/utils/hazeStage.glsl'
 import { MAX_CAMERA_HEIGHT_M } from '@/utils/naturalSky'
 import { BEFORE_TONEMAPPING } from '@/utils/naturalSky.glsl'
 import { addSeaMirror, createSeaSky, patchWaterShader, writeSeaSky } from '@/utils/seaMirror'
-import { SEA_MIRROR_BODY, SEA_MIRROR_GLOBALS } from '@/utils/seaMirror.glsl'
-import { markWater } from '@/utils/waterMark'
+import { SEA_MIRROR_BODY, SEA_MIRROR_GLOBALS, TERRAIN_MARK, TERRAIN_MARK_GLOBAL } from '@/utils/seaMirror.glsl'
+import { markWater, TERRAIN_ALPHA } from '@/utils/waterMark'
 
 /** The globe's fragment shader of the installed CesiumJS */
 const { _shadersGlobeFS: GLOBE_FS, VERSION } = Cesium as unknown as { _shadersGlobeFS: string; VERSION: string }
@@ -155,7 +155,6 @@ describe('the mark on water', () => {
   })
 
   it('takes the alpha down on water alone, and by nothing while it is not wanted', () => {
-    expect(SEA_MIRROR_GLOBALS).toContain('uniform float u_waterMark;')
     expect(SEA_MIRROR_BODY).toContain(
       'float alpha = imageryColor.a * smoothstep(0.1, 0.5, 1.0 - water * u_waterMark * step(0.5, u_initialColor.a));',
     )
@@ -164,12 +163,56 @@ describe('the mark on water', () => {
   })
 })
 
+describe('the mark on terrain', () => {
+  /** The alpha the mark leaves of an opaque tile, its line run as JavaScript */
+  function markedAlpha(u_waterMark: number, initialAlpha: number): number {
+    const color = { a: 1 }
+    const mix = (from: number, to: number, share: number) => from * (1 - share) + to * share
+    const step = (edge: number, x: number) => (x < edge ? 0 : 1)
+    const run = new Function('color', 'mix', 'step', 'u_waterMark', 'u_initialColor', TERRAIN_MARK)
+    run(color, mix, step, u_waterMark, { a: initialAlpha })
+    return color.a
+  }
+
+  it("lies on a tile's first pass alone, and leaves the alpha as it was while it is not wanted", () => {
+    expect(Math.round(markedAlpha(1, 1) * 255)).toBe(253)
+    expect(markedAlpha(1, 1)).toBeCloseTo(TERRAIN_ALPHA, 6)
+    expect([markedAlpha(1, 0), markedAlpha(0, 1), markedAlpha(0, 0)]).toEqual([1, 1, 1])
+  })
+
+  it('stands on every tile, before the branch that only water takes', () => {
+    const sources = [GLOBE_FS]
+    patchWaterShader(sources)
+    const [text] = sources
+    const main = text.slice(text.indexOf('void main()'))
+    const day = main.search(/vec4 color = computeDayColor\(/)
+    const mark = main.indexOf(TERRAIN_MARK)
+    expect(day).toBeGreaterThan(0)
+    expect(main.slice(main.indexOf(';', day) + 1, mark).trim()).toBe('')
+    expect(mark).toBeLessThan(main.indexOf('#if defined(HAS_WATER_MASK)'))
+    expect(mark).toBeLessThan(main.indexOf('if (mask > 0.0)'))
+    // Every block and every condition of the compiler that was opened before the mark is closed again.
+    const before = main.slice(main.indexOf('{') + 1, mark).replace(/\/\/.*$/gm, '')
+    expect(before.split('{').length).toBe(before.split('}').length)
+    expect(before.match(/#if/g)?.length).toBe(before.match(/#endif/g)?.length)
+  })
+
+  it('has its uniform declared once, ahead of every function', () => {
+    const sources = [GLOBE_FS]
+    patchWaterShader(sources)
+    expect(sources[0].split('uniform float u_waterMark;')).toHaveLength(2)
+    expect(sources[0].startsWith(TERRAIN_MARK_GLOBAL)).toBe(true)
+  })
+})
+
 describe("the patch of CesiumJS's shader", () => {
-  it('replaces the one function and leaves the rest of the text', () => {
+  it('replaces the one function, adds the mark and leaves the rest of the text', () => {
     const sources = ['float before;', GLOBE_FS]
     expect(patchWaterShader(sources)).toBe(true)
     expect(sources[0]).toBe('float before;')
-    const [beforeGlobals, afterGlobals, ...moreGlobals] = sources[1].split(SEA_MIRROR_GLOBALS)
+    const [beforeMark, afterMark, ...moreMarks] = sources[1].slice(TERRAIN_MARK_GLOBAL.length).split(TERRAIN_MARK)
+    expect(moreMarks).toHaveLength(0)
+    const [beforeGlobals, afterGlobals, ...moreGlobals] = (beforeMark + afterMark).split(SEA_MIRROR_GLOBALS)
     expect(moreGlobals).toHaveLength(0)
     const [signature, afterBody, ...moreBodies] = afterGlobals.split(SEA_MIRROR_BODY)
     expect(moreBodies).toHaveLength(0)
@@ -219,6 +262,8 @@ describe("the patch of CesiumJS's shader", () => {
   it.each([
     ['no such function', [GLOBE_FS.replaceAll('computeWaterColor', 'colourWater')]],
     ['two of them', [GLOBE_FS + GLOBE_FS]],
+    ['no place for the mark', [GLOBE_FS.replace('vec4 color = computeDayColor', 'vec4 colour = computeDayColor')]],
+    ['two places for the mark', [GLOBE_FS.replace(/vec4 color = computeDayColor[^;]*;/, (line) => line + line)]],
     ['no text at all', undefined],
   ])('logs one error with the version and changes nothing with %s', (_case, sources) => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})

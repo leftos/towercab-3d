@@ -8,9 +8,9 @@ import {
   type WeatherStageQuality,
 } from '@/constants'
 import { CLOUD_NOISE_RETRY_MS, CLOUD_STORM } from '@/constants/weather'
-import { useGroundWetness, type WetGround } from '@/hooks/useGroundWetness'
-import { type Lightning, useLightning } from '@/hooks/useLightning'
-import { type SnowCover, useSnowCover, useSnowOnTowers } from '@/hooks/useSnowCover'
+import { useGroundWetness } from '@/hooks/useGroundWetness'
+import { useLightning } from '@/hooks/useLightning'
+import { createBlowingSnow, useBlowingSnow, useSnowCover, useSnowOnTowers } from '@/hooks/useSnowCover'
 import type { WeatherStageForm } from '@/hooks/weather/compositeStage.glsl'
 import {
   createStage,
@@ -153,7 +153,7 @@ function buildEnuFrame(
 
 /**
  * Enables the stage only while it has a frame and something to draw, a fog still easing out included,
- * or while a storm can flash, the ground is wet or snow lies on it
+ * or while a storm can flash, the ground is wet, snow lies on it or blows over it
  */
 function syncStageEnabled(refs: StageRefs): void {
   const stage = refs.stage.current
@@ -165,6 +165,7 @@ function syncStageEnabled(refs: StageRefs): void {
     lightning: refs.lightning.enabled,
     wetGround: refs.wetGround.enabled,
     snow: refs.snow.enabled,
+    blowingSnow: Boolean(refs.blowing.kind),
     hasFrame: refs.frame.current !== null,
   })
 }
@@ -427,16 +428,16 @@ interface StageBuild extends WeatherStageForm {
  * scene's post-process stages: stages added later (the silhouette stage is
  * added a few frames after the viewer) would draw over the clouds and fog.
  * Removing destroys a stage, so a fresh one is added at the end. Another form
- * (clouds or snow come or go) rebuilds the stage, and so do, while it has a cloud
+ * (clouds, lying snow or blowing snow come or go) rebuilds the stage, and so do, while it has a cloud
  * pass, another resolution, since Cesium reads it at creation, and other noise textures.
  *
- * Water is marked for the snow (`waterMark.ts`) only while the stage draws snow.
+ * Water is marked for the snow (`waterMark.ts`) only while the stage draws snow, lying or blowing.
  */
 function useWeatherStageComposite(
   viewer: Cesium.Viewer | null,
   stageOn: boolean,
   refs: StageRefs,
-  { clouds, snow, resolutionScale, noise }: StageBuild,
+  { clouds, snow, blowingSnow, resolutionScale, noise }: StageBuild,
 ): void {
   const cloudScale = clouds ? resolutionScale : null
   const cloudNoise = clouds ? noise : null
@@ -447,7 +448,8 @@ function useWeatherStageComposite(
     const { scene } = viewer
     const stages = scene.postProcessStages
     const addStage = () => {
-      refs.stage.current = stages.add(createStage(viewer, refs, { clouds, snow }, resolutionScale)) as WeatherStage
+      const form = { clouds, snow, blowingSnow }
+      refs.stage.current = stages.add(createStage(viewer, refs, form, resolutionScale)) as WeatherStage
       syncStageEnabled(refs)
     }
     addStage()
@@ -458,9 +460,10 @@ function useWeatherStageComposite(
       stages.remove(current)
       addStage()
     })
-    const mark = scene.preRender.addEventListener(() =>
-      markWater(scene, refs.snow.enabled && refs.stage.current?.enabled === true),
-    )
+    const mark = scene.preRender.addEventListener(() => {
+      const drawsSnow = refs.snow.enabled || Boolean(refs.blowing.kind)
+      markWater(scene, drawsSnow && refs.stage.current?.enabled === true)
+    })
     return () => {
       easeFog()
       keepLast()
@@ -471,7 +474,7 @@ function useWeatherStageComposite(
       }
       refs.stage.current = null
     }
-  }, [viewer, stageOn, refs, clouds, snow, cloudScale, cloudNoise])
+  }, [viewer, stageOn, refs, clouds, snow, blowingSnow, cloudScale, cloudNoise])
 }
 
 /**
@@ -523,12 +526,9 @@ export function useDrawnFogSource(viewer: Cesium.Viewer | null, fogDrawn: boolea
 
 /** What the stage's uniform callbacks and pre-render listeners read, before any weather is written into it */
 function initialStageRefs(
-  lightning: Lightning,
-  wetGround: WetGround,
-  snow: SnowCover,
+  parts: Pick<StageRefs, 'lightning' | 'wetGround' | 'snow' | 'isInset'>,
   wind: WindState,
   quality: WeatherStageQuality,
-  isInset: boolean,
 ): StageRefs {
   const refs: StageRefs = {
     sheen: new SheenCover(() => sheenSource(refs)),
@@ -549,13 +549,11 @@ function initialStageRefs(
     drift: { current: createCloudDrift() },
     driftTimeMs: { current: null },
     noiseOrigin: { current: null },
-    isInset,
     hasCopiedDrift: { current: false },
     wind: { current: wind },
     driftLayers: { current: driftLayersOf([]) },
-    lightning,
-    wetGround,
-    snow,
+    ...parts,
+    blowing: createBlowingSnow(),
     noise: { current: null },
     stormMap: { current: null },
     quality: { current: quality },
@@ -597,9 +595,10 @@ function sheenSource({ fog, inputs, wetGround }: StageRefs): SheenCoverSource {
  * resolution rebuilds the stage. The clouds are shaped from noise loaded once per
  * window (`useCloudNoise`): until it is there, or when it cannot be had, no clouds
  * are drawn and the rest goes on. Rain wets the ground (`useGroundWetness`), drawn
- * under the flashes and the fog, and lying snow covers it (`useSnowCover`). The
- * top-down view draws the snow alone. The stage has a cloud pass only while a layer
- * is drawn, and the snow in its shader only while snow lies. It is
+ * under the flashes and the fog, lying snow covers it (`useSnowCover`), and drifting
+ * or blowing snow streams over it with the wind (`useBlowingSnow`). The top-down view
+ * draws both snows alone. The stage has a cloud pass only while a layer is drawn, and
+ * each snow in its shader only while there is some. It is
  * disabled while there is no anchor or nothing to draw. Without a logarithmic
  * depth buffer on the scene the stage stays out (no clouds or METAR fog are
  * drawn) and one warning is logged. The stage is kept last among the scene's
@@ -642,6 +641,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const interpolatedObscured = useWeatherStore((state) => state.interpolatedWeather?.skyObscured)
   const interpolatedObscuration = useWeatherStore((state) => state.interpolatedWeather?.obscuration)
   const wind = useWeatherStore((state) => state.wind)
+  const blowingSnow = useWeatherStore((state) => state.precipitation.blowingSnow)
 
   // The scene's flag is fixed when the viewer is created; it is false without fragmentDepth too.
   const logDepth = viewer && !viewer.isDestroyed() ? viewer.scene.logarithmicDepthBuffer : true
@@ -662,12 +662,13 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     showPrecipitation,
     groundWet,
     snowLies: snowDepthMm > 0,
+    blowingSnow,
     preset,
   })
   useSnowOnTowers(viewer, gates.snow ? snowDepthMm : 0)
 
   const quality = weatherStageQuality(preset)
-  const refs = useRef<StageRefs>(initialStageRefs(lightning, wetGround, snow, wind, quality, isInset)).current
+  const refs = useRef<StageRefs>(initialStageRefs({ lightning, wetGround, snow, isInset }, wind, quality)).current
   useLayoutEffect(() => {
     refs.quality.current = quality
   }, [quality, refs])
@@ -785,10 +786,12 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     )
   }, [gates.missingLogDepth])
 
+  useBlowingSnow(viewer, refs, gates.blowingSnow)
   useWeatherStageFrame(viewer, anchor, gates.stage, refs)
   useWeatherStageComposite(viewer, gates.stage, refs, {
     clouds: cloudsOn && hasLayer,
     snow: gates.snow,
+    blowingSnow: gates.blowingSnow,
     resolutionScale: quality.resolutionScale,
     noise,
   })

@@ -8,7 +8,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 
 | Task | Files, in order | Deep doc |
 |---|---|---|
-| Change the weather fog's colour, or the sky colour wet ground mirrors | `hooks/weather/cloudStage.glsl.ts` (`fogColor`, `sunFacing`) → `hooks/useCesiumWeatherStages.ts` → `utils/weatherLight.ts` (`ViewWeatherLight`) → `utils/haze.ts` → `utils/naturalSkyColours.ts` → `utils/weatherStage.ts` → `constants/weather.ts` → `utils/weatherLight.test.ts` → `hooks/weather/cloudStage.glsl.test.ts` | [Fog and cloud light](#fog-and-cloud-light) |
+| Change the weather fog's colour, or the sky colour wet ground mirrors | `hooks/weather/cloudStage.glsl.ts` (`fogColor`, `sunFacing`) → `hooks/weather/lowSky.glsl.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/weatherLight.ts` (`ViewWeatherLight`) → `utils/haze.ts` → `utils/naturalSkyColours.ts` → `utils/weatherStage.ts` → `constants/weather.ts` → `utils/weatherLight.test.ts` → `hooks/weather/cloudStage.glsl.test.ts` | [Fog and cloud light](#fog-and-cloud-light) |
 | Change how fog is drawn or mapped from visibility | `utils/weatherStage.ts` (`stageFogFade`, `stageFogDensity`, `stageFogHeightM`, `stageFogExtinction`) → `constants/weather.ts` (`METAR_VISIBILITY_OPTICAL_DEPTH`, `WEATHER_STAGE_PRESETS`) → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/drawnFog.ts` (the fog labels are hidden by); where the stage draws no fog: `utils/metarDerived.ts` (`visibilityToFogDensity`) → `utils/weatherStage.ts` (`sceneFogValues`) → `hooks/useCesiumWeather.ts`; tests: `utils/weatherStage.test.ts`, `utils/metarDerived.test.ts`, `utils/drawnFog.test.ts`, `hooks/useCesiumWeatherStages.test.ts` | [Fog and cloud light](#fog-and-cloud-light), [Step 4](#step-4-usecesiumweatherstages) and [Step 4b](#step-4b-usecesiumweather) below |
 | Give an inset what the main view's weather holds (lightning, cloud drift) | `hooks/useLightning.ts` → `hooks/weather/mainDrift.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/cloudDrift.ts` → `hooks/useCesiumWeatherStages.test.ts` | "Step 4" below; [insets](../inset-architecture.md) |
 | Change which cloud a METAR layer is drawn as, the shape of the clouds or their noise | `constants/weather.ts` (`CLOUD_NOISE`, `CLOUD_THICKNESS_M`, `CLOUD_SHEETS`, `CLOUD_CELLS`, `CLOUD_STORM`) → `utils/cloudForm.ts` → `utils/weatherStage.ts` → `utils/cloudNoise.ts` → `scripts/dev/cloudNoise.ts` → `public/cloud-noise/` → `utils/cloudNoiseTexture.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/cloudForm.test.ts`, `utils/cloudNoiseTexture.test.ts`, `hooks/useCesiumWeatherStages.test.ts`, `hooks/weather/cloudStage.glsl.test.ts`, `tests/cloudNoise.test.ts` at the repo root | "Step 4" below; [cloud types: rules, shares and cost](../plans/canvases/tc3d-332-cloud-types/RECIPE.md); [the noise change](../plans/canvases/tc3d-335-clouds/RECIPE.md) |
@@ -20,6 +20,8 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 The stage's fog density follows the reported visibility alone; its colour by day follows the obscuration kind (`stageFogTint`, `WEATHER_STAGE_FOG_TINTS`; none draws the `fog` grey).
 
 `ViewWeatherLight` (`utils/weatherLight.ts`) works out the stage's light once a frame from the sun's height, the clouds' cover (`greatestCover`) and the sky's table; the shaders only mix its colours toward and away from the sun by where a pixel looks (`sunFacing`).
+
+With blowing snow the fog low over the horizon turns to the snow's own pale tone (`blowFog` in `hooks/weather/lowSky.glsl.ts`), in the cloud pass and the composite alike (`fogAlongRay`), so clouds and sky run into one tone. It needs drawn fog.
 
 The fog keeps its tint by day. At a lower sun each channel changes as the haze's light does (`writeHazeLight`): away from the sun by the haze's own, toward it by a softened, half-grey share (`fogTowardLinear`). The fog's cover, 1 with the sky obscured, turns that light grey.
 
@@ -41,14 +43,14 @@ Order: the [index](../architecture.md), "Hook Call Order".
 
 useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset, insetAreaShare, cloudCover }), returning its gates
 
-- Adds the cloud, fog, lightning, wet ground and lying snow post-process stage (built in hooks/weather/createWeatherStage.ts; pure helpers in utils/weatherStage.ts), kept after the silhouette stage so aircraft in cloud get no outline
+- Adds the cloud, fog, lightning, wet ground, lying snow and drifting or blowing snow post-process stage (built in hooks/weather/createWeatherStage.ts; pure helpers in utils/weatherStage.ts), kept after the silhouette stage so aircraft in cloud get no outline
 - Knobs come from a quality preset (WEATHER_STAGE_PRESETS in constants/weather.ts, resolved by weatherStageQuality): the `weather.stageQuality` setting in the main view, `insetStageQuality` in an inset (the share of the main viewport its picture covers, title bar left out: at least 50% the main preset, at least 15% one step down, else Low).
 
   The main window measures the share (utils/insetAreaShare.ts): the first goes in the inset's URL, a changed one by `set-area-share` message once a resize settles.
 
   The default follows the device (`defaultWeatherQuality`): High without touch, Medium on every iPad (mini included) and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads; the desktop app is always High.
 
-  A preset change rebuilds the stage only when resolutionScale changes, since Cesium reads textureScale at creation; steps, radius, depthAwareUpsample, stepCap and the look knobs are read live
+  Clouds, lying snow or drifting or blowing snow coming or going rebuild the stage. A preset change rebuilds it only when resolutionScale changes, since Cesium reads textureScale at creation; steps, radius, depthAwareUpsample, stepCap and the look knobs are read live
 - The cloud pass draws at the preset's resolutionScale of the canvas; its march jitter depends on the pixel alone, so the grain stands still. `stepCap` (High) caps a sheet's steps by distance, against horizon grain, and reads the noise no finer than a step (`g_readLod`). Each texel marches to the depth of one full-resolution pixel (`cloudDepthUv`)
 
   The composite reads the clouds by texel (`upsampledCloud`), since Cesium creates the texture with nearest sampling: plain bilinear at Low and Medium; at High (`depthAwareUpsample`) from the texels that see the pixel's depth (`depthAwareWeights`), so edges follow buildings, hills and aircraft
@@ -86,8 +88,8 @@ useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset,
   and a camera jump (WEATHER_CAMERA_JUMP_DEG) until the next weather write or WEATHER_REFRESH_INTERVAL; the first weather after either applies without a delay (`nextStormReport`)
 - Reads showWeatherEffects, showClouds, showFog, showLightning, showPrecipitation, stageQuality, visibilityScale, fogIntensity (scales the fog's optical depth, which is ln 20 over the reported visibility at 1: `METAR_VISIBILITY_OPTICAL_DEPTH`, 5% contrast left), weatherStore.useInterpolation / interpolatedWeather.visibility
 
-  Disabled when there is nothing to draw (no anchor frame, or no layers, no fog, no storm that can flash, no wet ground and no lying snow); it stays enabled between flashes, since Cesium frees a disabled stage's shaders
-- Reads the live scene.logarithmicDepthBuffer, not graphics.enableLogDepth: without it the stage is hidden, one warning is logged if clouds or fog are wanted, and the view shows only the globe's distance fog, with no clouds, METAR fog, lightning, wet ground or lying snow
+  Disabled when there is nothing to draw (no anchor frame, or no layers, no fog, no storm that can flash, no wet ground, no lying snow and no drifting or blowing snow); it stays enabled between flashes, since Cesium frees a disabled stage's shaders
+- Reads the live scene.logarithmicDepthBuffer, not graphics.enableLogDepth: without it the stage is hidden, one warning is logged if clouds or fog are wanted, and the view shows only the globe's distance fog, with no clouds, METAR fog, lightning, wet ground, lying snow or drifting and blowing snow
 - Cloud frame anchored on the airport (re-anchors past 100 m within it), or on the followed aircraft every 5 km in orbit-follow; terrain is resampled on terrainProviderChanged and retried each second on failure; ground changes between samples slide over 5 s
 - Cloud noise is world-stable: the cloud pass looks it up in the axes of the noise origin, so a re-anchor does not move the pattern; puddles and splashes use the frame's own axes; the origin resets past 50 km
 - Cloud shapes and torn edges (none at Low) come from tileable 3D noise: `utils/cloudNoise.ts` makes it, `scripts/dev/cloudNoise.ts` writes `public/cloud-noise/*.bin`; lightning lumps and puddles use value noise (`hooks/weather/valueNoise.glsl.ts`)
@@ -120,6 +122,7 @@ useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDra
 - `hooks/weather/createWeatherStage.ts`: the stage and its uniforms
 - `hooks/weather/cloudStage.glsl.ts`: the cloud pass
 - `hooks/weather/compositeStage.glsl.ts`: the composite pass
+- `hooks/weather/lowSky.glsl.ts`: the pale low sky of blowing snow, shared by both passes
 - `utils/weatherStageGates.ts`: what the stage draws in a viewport
 - `stores/weatherStageStore.ts`: dev-only drive aids of the stage, not persisted
 - `constants/weather.ts`: cloud/fog, lightning and wet ground params, layer geometry, animation

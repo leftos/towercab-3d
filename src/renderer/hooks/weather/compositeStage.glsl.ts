@@ -1,6 +1,8 @@
-import { FILM_PUDDLES, WET_GROUND_SPLASHES } from '@/constants/weather'
+import { type BlowingSnowKind, FILM_PUDDLES, WET_GROUND_SPLASHES } from '@/constants/weather'
+import { blowingSnowGlsl } from '@/hooks/weather/blowingSnow.glsl'
 import { COMMON, glslFloat, HASH } from '@/hooks/weather/cloudStage.glsl'
-import { SNOW_COVER } from '@/hooks/weather/snowCover.glsl'
+import { fogAlongRay } from '@/hooks/weather/lowSky.glsl'
+import { SNOW_COVER, SNOW_LIGHT } from '@/hooks/weather/snowCover.glsl'
 import { VALUE_NOISE } from '@/hooks/weather/valueNoise.glsl'
 
 /**
@@ -420,6 +422,8 @@ export interface WeatherStageForm {
   clouds: boolean
   /** Whether snow lies on the ground */
   snow: boolean
+  /** What snow the wind carries over the ground, null for none */
+  blowingSnow: BlowingSnowKind | null
 }
 
 /** The line of the composite that lays the snow on the ground */
@@ -428,18 +432,29 @@ const SNOW_ON_SCENE = /* glsl */ `  if (u_snow.x > 0.0 && dist > 6.0 && dist < S
   }
 `
 
+/** The line of the composite that draws the snow the wind carries */
+const BLOWN_ON_SCENE = '  scene.rgb = blowingSnow(scene, uv, dist, rd);\n'
+
+/** The functions of both kinds of snow, as far as the form has them */
+function snowFunctions({ snow, blowingSnow }: WeatherStageForm): string {
+  if (!snow && !blowingSnow) return ''
+  return [SNOW_LIGHT, snow ? SNOW_COVER : '', blowingSnow ? blowingSnowGlsl(blowingSnow) : ''].join('\n')
+}
+
 /**
  * The fragment shader of the composite pass
  *
  * @param form - What it draws; a part left out leaves no text behind
  */
-export function weatherCompositeFs({ clouds, snow }: WeatherStageForm): string {
+export function weatherCompositeFs(form: WeatherStageForm): string {
+  const { clouds, snow, blowingSnow } = form
   const drawn = clouds ? 'fogged * (1.0 - cloud.a) + cloud.rgb' : 'fogged'
-  // With snow the scene's alpha carries the share open to snow, which ends here.
-  const alpha = snow ? '1.0' : 'scene.a'
+  const ofSnow = snowFunctions(form)
+  // With either snow the scene's alpha carries the share open to snow, which ends here.
+  const alpha = ofSnow ? '1.0' : 'scene.a'
   return /* glsl */ `
 ${COMPOSITE_HEAD}
-${clouds ? `${CLOUD_UPSAMPLE}\n` : ''}${snow ? `${SNOW_COVER}\n` : ''}
+${clouds ? `${CLOUD_UPSAMPLE}\n` : ''}${ofSnow}
 void main() {
   vec2 uv = v_textureCoordinates;
   vec4 scene = textureLod(colorTexture, uv, 0.0);
@@ -463,7 +478,7 @@ ${clouds ? '  vec4 cloud = upsampledCloud(uv, dist);\n' : ''}  vec3 rd = viewRay
       }
     }
   }
-${snow ? SNOW_ON_SCENE : ''}  if (u_flash > 0.0 && dist > 6.0 && dist < SKY_DISTANCE) {
+${snow ? SNOW_ON_SCENE : ''}${blowingSnow ? BLOWN_ON_SCENE : ''}  if (u_flash > 0.0 && dist > 6.0 && dist < SKY_DISTANCE) {
     float lit = surfaceFlash(p, n, dist);
     float gain = lit * mix(2.2, 0.5, u_lightLevel);
     vec3 added = scene.rgb * gain + vec3(0.045, 0.05, 0.06) * lit;
@@ -479,7 +494,7 @@ ${snow ? SNOW_ON_SCENE : ''}  if (u_flash > 0.0 && dist > 6.0 && dist < SKY_DIST
     scene.rgb = mix(scene.rgb, vec3(1.0), skyGlowAt(rd));
   }
   float fogT = fogTransmittance(u_camPosEnu, rd, dist);
-  vec3 fogged = mix(fogColor(rd), scene.rgb, fogT);
+  vec3 fogged = mix(${fogAlongRay(blowingSnow)}, scene.rgb, fogT);
   out_FragColor = vec4(${drawn}, ${alpha});
 }
 `

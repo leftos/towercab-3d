@@ -65,7 +65,7 @@ Water mirrors some of the evening sky. `useCesiumViewer` asks the world terrain 
 
 Water takes about a fifth to a third of its colour from the sky (`skyColourAt` in `utils/naturalSkyColours.ts`), more toward the horizon and none when seen from more than 45 degrees above. The mirror is at full strength with the sun 5 degrees up or lower and gone from 20 degrees up. Clouds dim the mirrored sky and turn it grey; Night brightness does not change it. It is off with Day and night light off, in the top-down view, above `MAX_CAMERA_HEIGHT_M` and before the sun's height is known.
 
-On a CesiumJS update, check `utils/seaMirror.ts`, which also reaches private globe and frame fields. When the shader's `computeWaterColor` is not found exactly once, one `[seaMirror]` console error names the CesiumJS version and the sea draws as before.
+On a CesiumJS update, check `utils/seaMirror.ts`, which also reaches private globe and frame fields. The same patch marks terrain in the scene's alpha, after the statement that calls `computeDayColor` (`TERRAIN_MARK`). When that statement or `computeWaterColor` is not found exactly once, one `[seaMirror]` console error names the CesiumJS version and the sea draws as before; water and terrain then go unmarked for the [drawn snow](weather-ground.md#drawing-the-snow).
 
 ## Reading the Frame's Depth
 
@@ -73,8 +73,8 @@ Two depth pictures of a frame are read, and they differ in what they hold.
 
 | Depth | Holds | Read by |
 |-------|-------|---------|
-| Scene depth: `globeDepth.depthStencilTexture`, and a post-process stage's `depthTexture` | Terrain, 3D Tiles and the opaque parts of every model, aircraft included; 1.0 where nothing is drawn | `hooks/useCesiumPrecipitation.ts` (drops), `hooks/weather/cabGlass.ts` (droplets), `hooks/weather/cloudStage.glsl.ts`, `hooks/weather/compositeStage.glsl.ts`, `hooks/weather/snowCover.glsl.ts` (snow) |
-| Globe depth copy: the colour texture of `globeDepth._copyDepthFramebuffer`, packed, 0 where nothing is drawn | What is drawn before the other models: terrain, 3D buildings and the scenery models other than the tower, the cab and those with `takesSnow` false; no aircraft | `hooks/useLabelOcclusion.ts`, `hooks/weather/snowCover.glsl.ts` (through `hooks/useSnowCover.ts`) |
+| Scene depth: `globeDepth.depthStencilTexture`, and a post-process stage's `depthTexture` | Terrain, 3D Tiles and the opaque parts of every model, aircraft included; 1.0 where nothing is drawn | `hooks/useCesiumPrecipitation.ts` (drops), `hooks/weather/cabGlass.ts` (droplets), `hooks/weather/cloudStage.glsl.ts`, `hooks/weather/compositeStage.glsl.ts`, `hooks/weather/snowCover.glsl.ts` and `hooks/weather/blowingSnow.glsl.ts` (snow) |
+| Globe depth copy: the colour texture of `globeDepth._copyDepthFramebuffer`, packed, 0 where nothing is drawn | What is drawn before the other models: terrain, 3D buildings and the scenery models other than the tower, the cab and those with `takesSnow` false; no aircraft | `hooks/useLabelOcclusion.ts`, `hooks/weather/snowCover.glsl.ts` and `hooks/weather/blowingSnow.glsl.ts` (through `hooks/useSnowCover.ts`) |
 
 ## Environment-Map Lighting
 

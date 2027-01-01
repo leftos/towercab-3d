@@ -99,7 +99,7 @@ import { hookState } from '@/hooks/hookRenderer.testing'
 import { useCesiumWeatherStages } from '@/hooks/useCesiumWeatherStages'
 import { lightningHandle } from '@/hooks/useLightning'
 import { cloudNoise } from '@/hooks/weather/cloudNoise.testing'
-import { CLOUD_STAGE_FS } from '@/hooks/weather/cloudStage.glsl'
+import { cloudStageFs } from '@/hooks/weather/cloudStage.glsl'
 import { WEATHER_STAGE_NAME } from '@/hooks/weather/createWeatherStage'
 import { type FakeViewer, fakeViewer, OPTIONS } from '@/hooks/weather/stageViewer.testing'
 import { createHazeStage, type HazeInputs } from '@/utils/haze'
@@ -188,7 +188,7 @@ function expectOnePass(stage: Stage): void {
 function expectTwoPasses(stage: Stage): void {
   expect(passesOf(stage)).toHaveLength(2)
   const [clouds, composite] = passesOf(stage)
-  expect(clouds.fragmentShader).toBe(CLOUD_STAGE_FS)
+  expect(clouds.fragmentShader).toBe(cloudStageFs(null))
   expect(composite.fragmentShader).toContain('uniform sampler2D cloudTexture;')
   expect(composite.uniforms.cloudTexture).toBe(clouds.name)
 }

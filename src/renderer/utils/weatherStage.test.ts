@@ -9,7 +9,7 @@ import {
   WEATHER_STAGE_PRESETS,
 } from '@/constants'
 import type { CloudForm } from '@/constants/weather'
-import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS } from '@/hooks/weather/cloudStage.glsl'
+import { CLOUD_STAGE_MAX_STEPS, cloudStageFs } from '@/hooks/weather/cloudStage.glsl'
 import { weatherCompositeFs } from '@/hooks/weather/compositeStage.glsl'
 import type { CloudLayer, Convective, Obscuration, WeatherQualityPreset } from '@/types'
 import { insetAreaShare } from '@/utils/insetAreaShare'
@@ -1218,8 +1218,8 @@ describe('horizontalNoiseOffset', () => {
 
 describe('fog shader', () => {
   it.each([
-    ['cloud', CLOUD_STAGE_FS],
-    ['composite', weatherCompositeFs({ clouds: true, snow: false })],
+    ['cloud', cloudStageFs(null)],
+    ['composite', weatherCompositeFs({ clouds: true, snow: false, blowingSnow: null })],
   ])('caps the fog density at its ground value below the anchor ground in the %s pass', (_pass, source) => {
     // Clamping only the camera height let points below the ground grow exponentially denser fog.
     expect(source).not.toContain('float h0 = max(ro.z, 0.0);')

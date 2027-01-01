@@ -5,7 +5,14 @@ import { LUMINANCE } from '@/utils/hazeStage.glsl'
 import { CLOUD_POWER } from '@/utils/naturalLight'
 import { glowPowerAt, MAX_CAMERA_HEIGHT_M, SUN_STEP_DEG } from '@/utils/naturalSky'
 import { createSkyColours, decode, type SkyColours, skyColourAt, writeSkyColours } from '@/utils/naturalSkyColours'
-import { SEA_MIRROR_BODY, SEA_MIRROR_GLOBALS, SEA_SKY_HIGH_DEG, SEA_SKY_LOW_DEG } from '@/utils/seaMirror.glsl'
+import {
+  SEA_MIRROR_BODY,
+  SEA_MIRROR_GLOBALS,
+  SEA_SKY_HIGH_DEG,
+  SEA_SKY_LOW_DEG,
+  TERRAIN_MARK,
+  TERRAIN_MARK_GLOBAL,
+} from '@/utils/seaMirror.glsl'
 import { waterMark } from '@/utils/waterMark'
 import { coverShare } from '@/utils/weatherLight'
 
@@ -158,6 +165,9 @@ const DEFINITION = new RegExp(
   'g',
 )
 
+/** The statement that lays a tile's imagery together */
+const DAY_COLOUR = /vec4\s+color\s*=\s*computeDayColor\s*\([^;]*\)\s*;/g
+
 /** Index of the brace that closes a block, or -1 when none does; `start` is just after the opening one */
 function closingBrace(text: string, start: number): number {
   let depth = 1
@@ -167,6 +177,12 @@ function closingBrace(text: string, start: number): number {
     if (depth === 0) return i
   }
   return -1
+}
+
+/** A shader text with the mark on terrain, or null unless the statement it follows is there exactly once */
+function withTerrainMark(text: string): string | null {
+  if ([...text.matchAll(DAY_COLOUR)].length !== 1) return null
+  return TERRAIN_MARK_GLOBAL + text.replace(DAY_COLOUR, (statement) => statement + TERRAIN_MARK)
 }
 
 /** A shader text with the mirror in the place of CesiumJS's water, or null unless the function is there exactly once */
@@ -181,18 +197,25 @@ function withMirror(text: string): string | null {
 }
 
 /**
- * Puts the mirror in the place of CesiumJS's own water in the globe's shader
+ * Puts the mirror in the place of CesiumJS's own water in the globe's shader, and the mark on its terrain
  *
  * @param sources - The parts of the shader's text, changed in place; left unchanged, with one error logged, unless the
- *   function that colours the water is there exactly once. Parts that have the mirror already stay as they are.
+ *   function that colours the water and the statement the mark follows are there exactly once,
+ *   in one part. Parts that have the mirror already stay as they are.
  * @returns Whether the shader has the mirror
  */
 export function patchWaterShader(sources: string[] | undefined): boolean {
   if (sources?.some((text) => text.includes(SEA_MIRROR_BODY))) return true
-  const patched = sources?.map(withMirror) ?? []
+  const patched =
+    sources?.map((text) => {
+      const mirrored = withMirror(text)
+      return mirrored === null ? null : withTerrainMark(mirrored)
+    }) ?? []
   if (!sources || patched.filter((text) => text !== null).length !== 1) {
     const { VERSION } = Cesium as unknown as { VERSION: string }
-    console.error(`[seaMirror] The globe shader of CesiumJS ${VERSION} has no single ${FUNCTION_NAME} to replace`)
+    console.error(
+      `[seaMirror] The globe shader of CesiumJS ${VERSION} has no single ${FUNCTION_NAME} to replace or place for the terrain mark`,
+    )
     return false
   }
   for (const [i, text] of patched.entries()) sources[i] = text ?? sources[i]

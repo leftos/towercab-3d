@@ -64,6 +64,9 @@ export interface WindPlan {
   gustSpeed: number | null
 }
 
+const BLOWING_SNOW_KINDS = ['drifting', 'blowing'] as const
+type BlowingSnowPlan = (typeof BLOWING_SNOW_KINDS)[number]
+
 export interface WeatherPlan {
   precipitation: PrecipPlan | null
   clouds: CloudPlan[]
@@ -71,6 +74,8 @@ export interface WeatherPlan {
   visibilitySM: number
   /** Reports a thunderstorm, absent for none; the plan names the CB layer the storm stands in */
   thunderstorm?: boolean
+  /** Snow the wind carries over the ground (DRSN or BLSN), absent for none */
+  blowingSnow?: BlowingSnowPlan
 }
 
 export interface AircraftPlan {
@@ -339,13 +344,33 @@ function validateWind(raw: unknown, base: string, errors: string[]): WindPlan | 
   return { direction, speed, gustSpeed }
 }
 
+function validateBlowingSnow(raw: unknown, path: string, errors: string[]): BlowingSnowPlan | undefined {
+  const kind = BLOWING_SNOW_KINDS.find((known) => known === raw)
+  if (!kind) errors.push(`${path}: must be ${BLOWING_SNOW_KINDS.map((known) => `"${known}"`).join(' or ')}`)
+  return kind
+}
+
+/** The fields of a weather block that may be left out, those that are there */
+function validateWeatherExtras(
+  raw: Record<string, unknown>,
+  base: string,
+  errors: string[],
+): Pick<WeatherPlan, 'thunderstorm' | 'blowingSnow'> {
+  const extras: Pick<WeatherPlan, 'thunderstorm' | 'blowingSnow'> = {}
+  if (hasOptional(raw, 'thunderstorm')) extras.thunderstorm = optionalBoolean(raw, 'thunderstorm', base, errors)
+  if (hasOptional(raw, 'blowingSnow')) {
+    extras.blowingSnow = validateBlowingSnow(raw.blowingSnow, fieldPath(base, 'blowingSnow'), errors)
+  }
+  return extras
+}
+
 function validateWeather(raw: unknown, base: string, errors: string[]): WeatherPlan | undefined {
   if (!isPlainObject(raw)) {
     errors.push(`${base}: must be an object`)
     return undefined
   }
   const before = errors.length
-  checkUnknownKeys(raw, ['precipitation', 'clouds', 'wind', 'visibilitySM', 'thunderstorm'], base, errors)
+  checkUnknownKeys(raw, ['precipitation', 'clouds', 'wind', 'visibilitySM', 'thunderstorm', 'blowingSnow'], base, errors)
   const precipRaw = requiredField(raw, 'precipitation', base, errors)
   const precipitation =
     precipRaw === undefined ? undefined : validatePrecip(precipRaw, fieldPath(base, 'precipitation'), errors)
@@ -354,14 +379,14 @@ function validateWeather(raw: unknown, base: string, errors: string[]): WeatherP
   const windRaw = requiredField(raw, 'wind', base, errors)
   const wind = windRaw === undefined ? undefined : validateWind(windRaw, fieldPath(base, 'wind'), errors)
   const visibilitySM = numField(raw, 'visibilitySM', base, errors, { min: 0, exclusiveMin: true })
-  const thunderstorm = hasOptional(raw, 'thunderstorm') ? optionalBoolean(raw, 'thunderstorm', base, errors) : undefined
+  const extras = validateWeatherExtras(raw, base, errors)
   if (errors.length > before) return undefined
   return {
     precipitation: precipitation as PrecipPlan | null,
     clouds: clouds as CloudPlan[],
     wind: wind as WindPlan,
     visibilitySM,
-    ...(thunderstorm === undefined ? {} : { thunderstorm }),
+    ...extras,
   }
 }
 
@@ -610,6 +635,7 @@ export interface StillsWeatherMetar {
   rawOb: string
   precipitation: { type: PrecipPlan['type']; intensity: PrecipPlan['intensity']; code: string }[]
   hasThunderstorm: boolean
+  blowingSnow: BlowingSnowPlan | null
   wind: { direction: number; speed: number; gustSpeed: number | null; isVariable: boolean }
 }
 
@@ -637,6 +663,7 @@ export function buildStillsMetar(weather: WeatherPlan): StillsWeatherMetar {
       ? [{ type: weather.precipitation.type, intensity: weather.precipitation.intensity, code: precipCode(weather.precipitation) }]
       : [],
     hasThunderstorm: weather.thunderstorm === true,
+    blowingSnow: weather.blowingSnow ?? null,
     wind: {
       direction: weather.wind.direction,
       speed: weather.wind.speed,

@@ -14,6 +14,7 @@ describe('weatherStageGates', () => {
     showPrecipitation: true,
     groundWet: false,
     snowLies: false,
+    blowingSnow: null,
     preset: 'high',
   }
 
@@ -25,6 +26,7 @@ describe('weatherStageGates', () => {
       lightning: false,
       wetGround: false,
       snow: false,
+      blowingSnow: null,
       missingLogDepth: false,
     })
   })
@@ -53,6 +55,7 @@ describe('weatherStageGates', () => {
       lightning: false,
       wetGround: false,
       snow: false,
+      blowingSnow: null,
       missingLogDepth: false,
     })
   })
@@ -65,6 +68,7 @@ describe('weatherStageGates', () => {
       lightning: false,
       wetGround: false,
       snow: false,
+      blowingSnow: null,
       missingLogDepth: true,
     })
   })
@@ -87,6 +91,7 @@ describe('weatherStageGates', () => {
       lightning: true,
       wetGround: false,
       snow: false,
+      blowingSnow: null,
       missingLogDepth: false,
     })
   })
@@ -132,6 +137,7 @@ describe('weatherStageGates', () => {
       lightning: false,
       wetGround: true,
       snow: false,
+      blowingSnow: null,
       missingLogDepth: false,
     })
   })
@@ -165,6 +171,7 @@ describe('weatherStageGates', () => {
     lightning: false,
     wetGround: false,
     snow: true,
+    blowingSnow: null,
     missingLogDepth: false,
   }
   it.each([
@@ -190,10 +197,59 @@ describe('weatherStageGates', () => {
     const all = { ...allOn, stormActive: true, groundWet: true, snowLies: true, viewMode: 'topdown' as const }
     expect(weatherStageGates(all)).toEqual(snowAlone)
   })
+
+  const KINDS = ['drifting', 'blowing'] as const
+  const blown = { ...allOn, ...noClouds }
+  const blownAlone = { ...snowAlone, snow: false }
+  const views = [
+    ['the 3D view', {}],
+    ['an inset', { isInset: true }],
+    ['the top-down view', { viewMode: 'topdown' as const }],
+    ['low quality', { preset: 'low' as const }],
+  ] as const
+  it.each(KINDS.flatMap((blowingSnow) => views.map(([where, change]) => [blowingSnow, where, change] as const)))(
+    'brings the stage in for %s snow alone in %s',
+    (blowingSnow, _where, change) => {
+      expect(weatherStageGates({ ...blown, ...change, blowingSnow })).toEqual({ ...blownAlone, blowingSnow })
+    },
+  )
+
+  it.each(
+    KINDS.flatMap((blowingSnow) =>
+      [
+        { showPrecipitation: false },
+        { showWeatherEffects: false },
+        { showPrecipitation: false, showWeatherEffects: false },
+        { logDepth: false },
+        { isInset: true, showPrecipitation: false },
+        { isInset: true, showWeatherEffects: false },
+      ].map((change) => [blowingSnow, change] as const),
+    ),
+  )('draws no %s snow with %o', (blowingSnow, change) => {
+    expect(weatherStageGates({ ...blown, ...change, blowingSnow })).toEqual({ ...blownAlone, stage: false })
+  })
+
+  it.each([
+    ['fog', { showFog: true }, { fog: true }],
+    ['clouds', { showClouds: true }, { clouds: true }],
+    ['lying snow', { snowLies: true }, { snow: true }],
+  ])('draws it beside %s, which goes on alone when the report ends', (_what, change, part) => {
+    const beside = { ...blown, ...change }
+    expect(weatherStageGates({ ...beside, blowingSnow: 'blowing' })).toMatchObject({ ...part, blowingSnow: 'blowing' })
+    expect(weatherStageGates(beside)).toMatchObject({ ...part, stage: true, blowingSnow: null })
+  })
 })
 
 describe('weatherStageHasWork', () => {
-  const nothing = { layerCount: 0, fogDensity: 0, lightning: false, wetGround: false, snow: false, hasFrame: true }
+  const nothing = {
+    layerCount: 0,
+    fogDensity: 0,
+    lightning: false,
+    wetGround: false,
+    snow: false,
+    blowingSnow: false,
+    hasFrame: true,
+  }
 
   it('is false with no cloud layers, no fog and no lightning', () => {
     expect(weatherStageHasWork(nothing)).toBe(false)
@@ -213,6 +269,10 @@ describe('weatherStageHasWork', () => {
     expect(weatherStageHasWork({ ...nothing, snow: true })).toBe(true)
   })
 
+  it('is true with blowing snow alone', () => {
+    expect(weatherStageHasWork({ ...nothing, blowingSnow: true })).toBe(true)
+  })
+
   it('is false without a frame to draw in, whatever the weather', () => {
     expect(
       weatherStageHasWork({
@@ -221,6 +281,7 @@ describe('weatherStageHasWork', () => {
         lightning: true,
         wetGround: true,
         snow: true,
+        blowingSnow: true,
         hasFrame: false,
       }),
     ).toBe(false)

@@ -1,4 +1,5 @@
 import {
+  type BlowingSnowKind,
   CLOUD_HAZE_COVERAGE,
   CLOUD_HAZE_VISIBILITY_M,
   CLOUD_NOISE,
@@ -11,6 +12,7 @@ import {
   WEATHER_STAGE_PRESETS,
   type WeatherStageQuality,
 } from '@/constants/weather'
+import { fogAlongRay, hasPaleLowSky, LOW_SKY } from '@/hooks/weather/lowSky.glsl'
 import { SCENE_DISTANCE, VIEW_RAY_ENU } from '@/hooks/weather/sceneRay.glsl'
 import { CLOUD_CELL_MAP_CELLS, CLOUD_DETAIL_SIZE, CLOUD_SHAPE_SIZE, STORM_MAP_REACH } from '@/utils/cloudNoise'
 
@@ -137,7 +139,8 @@ const SHAPE_TEXEL_LOD = texelLod(CLOUD_NOISE.shapeTileM.acrossM, CLOUD_SHAPE_SIZ
 /** Most raymarch steps the cloud pass takes per layer; the `u_steps` uniform is clamped to it. */
 export const CLOUD_STAGE_MAX_STEPS = 256
 
-export const CLOUD_STAGE_FS = /* glsl */ `
+/** The functions of the cloud pass, and the uniforms they read */
+const CLOUD_FUNCTIONS = /* glsl */ `
 ${COMMON}
 uniform vec4 u_layer0;
 uniform vec4 u_layer1;
@@ -732,7 +735,17 @@ void marchLayers(vec3 ro, vec3 rd, float tScene, float jitter, vec3 sun, inout G
     at = mix(at, vec4(came >= stretch.y ? SKY_DISTANCE : came), own);
   }
 }
+`
 
+/**
+ * The fragment shader of the cloud pass
+ *
+ * @param blowingSnow - What snow the wind carries over the ground, null for none; blowing snow makes the low sky pale, which
+ *   clouds far off run into as the scene does
+ */
+export function cloudStageFs(blowingSnow: BlowingSnowKind | null): string {
+  const lowSky = hasPaleLowSky(blowingSnow) ? `uniform vec3 u_snowLight;\n${LOW_SKY}` : ''
+  return /* glsl */ `${CLOUD_FUNCTIONS}${lowSky}
 void main() {
   vec2 uv = v_textureCoordinates;
   vec3 ro = u_camPosEnu;
@@ -749,11 +762,12 @@ void main() {
   vec3 color = got.color;
   if (got.weightSum > 0.0) {
     float fogT = fogTransmittance(ro, rd, got.weightedT / got.weightSum);
-    color = color * fogT + fogColor(rd) * (1.0 - fogT) * alpha;
+    color = color * fogT + ${fogAlongRay(blowingSnow)} * (1.0 - fogT) * alpha;
   }
   out_FragColor = vec4(color, alpha);
 }
 `
+}
 
 /** A number as a GLSL float literal */
 export function glslFloat(value: number): string {

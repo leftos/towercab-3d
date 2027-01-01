@@ -1,12 +1,19 @@
 import * as Cesium from 'cesium'
 import { WEATHER_STAGE_PRESETS, type WeatherStageQuality } from '@/constants'
-import { CLOUD_NOISE, WET_GROUND_SPLASHES } from '@/constants/weather'
+import { type BlowingSnowKind, CLOUD_NOISE, WET_GROUND_SPLASHES } from '@/constants/weather'
 import { DropAxes, placeCab } from '@/hooks/useCesiumPrecipitation'
 import { drawnPools, drawnShine, drawnSplashRate, drawnWetness, type WetGround } from '@/hooks/useGroundWetness'
 import { type Lightning, lightningNow } from '@/hooks/useLightning'
-import { type SnowCover, snowUniforms } from '@/hooks/useSnowCover'
-import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS } from '@/hooks/weather/cloudStage.glsl'
+import {
+  type BlowingSnow,
+  blowingSnowUniforms,
+  type SnowCover,
+  snowLightUniforms,
+  snowUniforms,
+} from '@/hooks/useSnowCover'
+import { CLOUD_STAGE_MAX_STEPS, cloudStageFs } from '@/hooks/weather/cloudStage.glsl'
 import { type WeatherStageForm, weatherCompositeFs } from '@/hooks/weather/compositeStage.glsl'
+import { hasPaleLowSky } from '@/hooks/weather/lowSky.glsl'
 import type { DriftRefs, NoiseFrame } from '@/hooks/weather/mainDrift'
 import { type CloudFrame, cameraInFrame, currentShift } from '@/hooks/weather/rainShare'
 import type { CloudLayerUniform } from '@/utils/cloudForm'
@@ -109,6 +116,8 @@ export interface StageRefs extends DriftRefs {
   wetGround: WetGround
   /** The snow lying on the ground */
   snow: SnowCover
+  /** The snow the wind carries over it; stepped by `useBlowingSnow`, only read here */
+  blowing: BlowingSnow
   /** The cover the wet ground's sheen goes by */
   sheen: SheenCover
   /** The noise the clouds are shaped from, on this viewer's context; null while there is none to draw clouds with */
@@ -331,10 +340,27 @@ function cloudUniforms(refs: StageRefs, noise: CloudNoiseTextures, light: ViewWe
   }
 }
 
+/** The uniforms of the snow a form has, lying and carried by the wind, and the light they share */
+function snowFormUniforms(viewer: Cesium.Viewer, refs: StageRefs, { snow, blowingSnow }: WeatherStageForm) {
+  return {
+    ...(snow || blowingSnow ? snowLightUniforms(viewer.scene) : {}),
+    ...(snow ? snowUniforms(viewer.scene, refs.snow) : {}),
+    ...(blowingSnow ? blowingSnowUniforms(viewer, refs.blowing, frameReader(refs.frame)) : {}),
+  }
+}
+
+/** What the cloud pass reads of the snow's light: nothing but under the pale low sky of blowing snow */
+function lowSkyUniforms(viewer: Cesium.Viewer, blowingSnow: BlowingSnowKind | null) {
+  if (!hasPaleLowSky(blowingSnow)) return {}
+  const { u_snowLight } = snowLightUniforms(viewer.scene)
+  return { u_snowLight }
+}
+
 /**
  * Builds the stage: the composite pass, after a cloud pass where the form has clouds. Without
  * clouds it is a single stage, since a composite's `enabled` is its first pass's. While there are
- * no noise textures it has no clouds, since a 3D sampler cannot be left unbound. Cesium reads
+ * no noise textures it has no clouds, since a 3D sampler cannot be left unbound, and without its pictures no
+ * blowing snow. Cesium reads
  * uniforms only while the stage is enabled, and `syncStageEnabled` enables it only with a frame,
  * so the uniform callbacks can count on one.
  *
@@ -349,6 +375,7 @@ export function createStage(
   form: WeatherStageForm,
   resolutionScale: number,
 ): WeatherStage {
+  const blowingSnow = refs.blowing.pictures ? form.blowingSnow : null
   const frame = frameReader(refs.frame)
   const light = new ViewWeatherLight(viewer.scene, () => ({
     rotation: frame().ecefToEnuRotation,
@@ -361,22 +388,22 @@ export function createStage(
   const overScene = {
     ...shared,
     ...compositeUniforms(viewer, refs, light),
-    ...(form.snow ? snowUniforms(viewer.scene, refs.snow) : {}),
+    ...snowFormUniforms(viewer, refs, { ...form, blowingSnow }),
   }
   const noise = form.clouds ? refs.noise.current : null
   if (!noise) {
-    const fragmentShader = weatherCompositeFs({ clouds: false, snow: form.snow })
+    const fragmentShader = weatherCompositeFs({ clouds: false, snow: form.snow, blowingSnow })
     return new Cesium.PostProcessStage({ name: WEATHER_STAGE_NAME, fragmentShader, uniforms: overScene })
   }
   const clouds = new Cesium.PostProcessStage({
     name: CLOUD_PASS_NAME,
-    fragmentShader: CLOUD_STAGE_FS,
+    fragmentShader: cloudStageFs(blowingSnow),
     textureScale: Cesium.Math.clamp(resolutionScale, 0.25, 1),
-    uniforms: { ...shared, ...cloudUniforms(refs, noise, light) },
+    uniforms: { ...shared, ...cloudUniforms(refs, noise, light), ...lowSkyUniforms(viewer, blowingSnow) },
   })
   const composite = new Cesium.PostProcessStage({
     name: COMPOSITE_PASS_NAME,
-    fragmentShader: weatherCompositeFs({ clouds: true, snow: form.snow }),
+    fragmentShader: weatherCompositeFs({ clouds: true, snow: form.snow, blowingSnow }),
     uniforms: {
       ...overScene,
       cloudTexture: CLOUD_PASS_NAME,

@@ -860,6 +860,12 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - At an airport, snow left by the last day's reports lies on the ground and on level roofs, in every view (the top-down one and insets too) and at every Weather quality. Aircraft, vehicles and the tower cab stay clean; runways and taxiways are covered like the grass
 - Needs Rain and snow on, and is not drawn with the Logarithmic depth buffer graphics setting off
 
+**Drifting and Blowing Snow:**
+- When the report names drifting snow (DRSN), soft patches of snow stream low over the ground with the wind and fade out between 3 and 6 km. There is none on open water
+- With blowing snow (BLSN) the air over the ground is white up to about 8 m and aircraft standing in it are partly hidden. It lies over water too, as an even veil, and where fog is drawn the low sky is pale
+- Both follow the reported wind and its gusts. Roofs stay clear of the streaming snow, though the white air of blowing snow reaches over low ones, and the tower cab stays clean. Blowing or drifting snow only in the vicinity (VCBLSN) does not count. Between stations, the nearest one's report decides
+- Shown in every view (the top-down one and insets too) and at every Weather quality. Needs Rain and snow on, and is not drawn with the Logarithmic depth buffer graphics setting off
+
 **Wet Ground:**
 - In rain (drizzle and hail included) the ground gets darker, with a sheen of the sky, puddles, and mirrored buildings, aircraft and lit windows; the effect follows the light of the hour. Falling snow and ice pellets do not wet it
 - At an airport, long or heavy rain, as the last day's reports tell it, grows the puddles into larger, shinier pools, over at most about half of the level ground. They fade as the ground dries and are gone once it is dry. With nearest-station or interpolated weather the puddles do not grow
@@ -1181,7 +1187,7 @@ A setting that depends on another stays in view, disabled, with the reason: "Nee
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Rain and snow** | Rain and snow from the METAR, snow lying on the ground, and wet ground and droplets on the cab glass in rain | On |
+| **Rain and snow** | Rain and snow from the METAR, snow lying on the ground, drifting and blowing snow, and wet ground and droplets on the cab glass in rain | On |
 | **Raindrops on the cab windows** | Raindrops on the tower cab windows while it rains; not at Low Weather quality, and needs Rain and snow. Kept per browser | On |
 | **Rain and snow density** | Multiplier for the number of drops and flakes (0.5x-2x); needs Rain and snow | 1x |
 | **Lightning** | Lightning flashes during storms | On |
