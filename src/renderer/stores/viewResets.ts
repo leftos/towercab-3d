@@ -18,3 +18,18 @@ export function onViewReset(listener: ViewResetListener): () => void {
 export function tellViewReset(viewportId: string): void {
   for (const listener of viewResetListeners) listener(viewportId)
 }
+
+/** Subscribers told when a bookmark, a reset or Back to Cab gives a view a new camera, before it is written */
+const viewSetListeners = new Set<ViewResetListener>()
+
+/** @returns Stops the listening */
+export function onViewSet(listener: ViewResetListener): () => void {
+  viewSetListeners.add(listener)
+  return () => {
+    viewSetListeners.delete(listener)
+  }
+}
+
+export function tellViewSet(viewportId: string): void {
+  for (const listener of viewSetListeners) listener(viewportId)
+}

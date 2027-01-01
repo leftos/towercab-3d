@@ -166,7 +166,6 @@ function ReplayControls({ onSettingsClick }: ReplayControlsProps) {
             data-testid="back-to-cab-replay"
             title={CAB_TITLE}
             onClick={goToCab}
-            disabled={cabControl === 'disabled'}
           >
             <svg
               aria-hidden="true"

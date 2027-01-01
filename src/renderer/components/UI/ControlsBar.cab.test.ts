@@ -145,32 +145,19 @@ const HIDDEN: [string, () => void][] = [
   ['an inset is active', () => (fakes.activeViewportId = 'inset-1')],
   ['the positioning wizard is open', () => (fakes.isPositioning = true)],
   ['the default camera is not inside the cab', () => (fakes.isCameraInCab = false)],
-  ['the main view is flying to the airport', () => (fakes.mainFlight = { kind: 'airport' })],
 ]
 
-describe('the way back to the cab after the flight to the airport', () => {
-  it('is gone while the main view flies and back once it has landed', () => {
-    fakes.mainFlight = { kind: 'airport' }
-    expect([item(), button()]).toEqual([undefined, undefined])
+describe('the way back to the cab while the main view flies', () => {
+  it.each([
+    ['to the airport', 'airport' as const],
+    ['back from a follow', 'followEnd' as const],
+  ])('is there to end the flight %s', (_which, kind) => {
+    fakes.mainFlight = { kind }
 
-    fakes.mainFlight = null
-
-    expect(item()).toBeDefined()
-    expect(button()).toBeDefined()
-  })
-})
-
-describe('the way back to the cab during the flight that ends a follow', () => {
-  const disabled = () => [item()?.props.disabled, button()?.props.disabled]
-
-  it('stays in its place under the pointer that ended the follow, disabled until the flight lands', () => {
-    fakes.mainFlight = { kind: 'followEnd' }
-
-    expect(disabled()).toEqual([true, true])
-
-    fakes.mainFlight = null
-
-    expect(disabled()).toEqual([false, false])
+    expect([item()?.props.disabled, button()?.props.disabled]).toEqual([undefined, undefined])
+    item()?.props.onClick?.({})
+    button()?.props.onClick?.({})
+    expect(fakes.goToCab).toHaveBeenCalledTimes(2)
   })
 })
 

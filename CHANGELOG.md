@@ -58,6 +58,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - An airport picked while the camera is still flying is now the one you end at, in the view you left it in.
 - Switching between 3D and the top-down view during a flight now takes effect at the landing.
 - An aircraft followed during a flight no longer changes the view you come back to.
+- Dragging the view while the camera flies to an airport no longer changes the view you saved there; the flight just goes on.
+- A bookmark, a view reset or **Back to cab** used while the camera flies to an airport now takes effect at once and stays.
 
 ## [0.4.0-alpha] - 2026-12-30
 

@@ -27,6 +27,7 @@ import * as Cesium from 'cesium'
 import { useEffect, useRef } from 'react'
 import { createBinocularGesture, isViewZoomed } from '@/hooks/binocularInput'
 import { useSettingsStore } from '../stores/settingsStore'
+import { clearLookByHand } from '../stores/viewport/mainFlight'
 import { useViewportStore } from '../stores/viewportStore'
 import { isTouchDevice } from '../utils/deviceDetection'
 
@@ -99,7 +100,6 @@ export function useTouchInput(
   const adjustOrbitDistance = useViewportStore((state) => state.adjustOrbitDistance)
   const moveForward = useViewportStore((state) => state.moveForward)
   const moveRight = useViewportStore((state) => state.moveRight)
-  const clearLookAtTarget = useViewportStore((state) => state.clearLookAtTarget)
 
   // Refs for current state (avoid stale closures)
   const viewportIdRef = useRef(viewportId)
@@ -144,8 +144,14 @@ export function useTouchInput(
         topdownAltitude: viewport?.cameraState.topdownAltitude ?? 5000,
         followingCallsign: viewport?.cameraState.followingCallsign ?? null,
         followMode: viewport?.cameraState.followMode ?? 'tower',
+        lookAtTarget: viewport?.cameraState.lookAtTarget ?? null,
         isActive: state.activeViewportId === viewportIdRef.current,
       }
+    }
+
+    /** A hand that turns or pans the view takes it from a look-at, unless the view flies */
+    const takeFromLook = () => {
+      if (getViewportState().lookAtTarget) clearLookByHand(useViewportStore.getState(), viewportIdRef.current)
     }
 
     // Single-finger touch start (treated as LEFT_DOWN in Cesium)
@@ -164,7 +170,7 @@ export function useTouchInput(
 
       binocularGestureRef.current.start()
       // Cancel any look-at animation
-      if (!isViewZoomed()) clearLookAtTarget()
+      if (!isViewZoomed()) clearLookByHand(useViewportStore.getState(), viewportIdRef.current)
 
       // NOTE: Don't break tower follow here - wait for intentional single-finger movement.
       // This prevents pinch-to-zoom from breaking follow mode. The break is deferred to
@@ -197,6 +203,7 @@ export function useTouchInput(
         lastPosRef.current = { x: movement.endPosition.x, y: movement.endPosition.y }
         return
       }
+      takeFromLook()
 
       // Only break tower follow for gestures that were NEVER multi-touch
       // This prevents pinch-to-zoom from breaking follow mode even if the first
@@ -289,6 +296,7 @@ export function useTouchInput(
 
       // Apply rotation (two-finger twist)
       if (Math.abs(angleDelta) > 0.5) {
+        takeFromLook()
         if (vpState.followingCallsign && vpState.followMode === 'orbit') {
           adjustOrbitHeading(-angleDelta * 0.5)
         } else {
@@ -341,7 +349,6 @@ export function useTouchInput(
     adjustOrbitDistance,
     moveForward,
     moveRight,
-    clearLookAtTarget,
     onBreakTowerFollow,
     isInputEnabled,
   ])

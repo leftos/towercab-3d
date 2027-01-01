@@ -349,3 +349,81 @@ describe('a drag over a zoomed view', () => {
     expect(kept().heading).toBeCloseTo(93, 10)
   })
 })
+
+describe('a hand turn while the main view flies, a look waiting', () => {
+  const LOOK = { heading: 200, pitch: -3 }
+  const { MIDDLE_DOWN } = Cesium.ScreenSpaceEventType
+
+  function mountFlying(): void {
+    useViewportStore.getState().beginMainFlight('airport')
+    mount({ heading: 90, pitch: -10, lookAtTarget: LOOK })
+  }
+  const land = () => useViewportStore.getState().landMainFlight()
+
+  it.each([
+    ['right', RIGHT_DOWN],
+    ['middle', MIDDLE_DOWN],
+  ])('keeps the look at a press of the %s button', (_name, press) => {
+    mountFlying()
+    gesture(press, { position: { x: 100, y: 100 } })
+    expect(kept().lookAtTarget).toEqual(LOOK)
+  })
+
+  it('drops the look at a press after the landing', () => {
+    mountFlying()
+    land()
+    gesture(RIGHT_DOWN, { position: { x: 100, y: 100 } })
+    expect(kept().lookAtTarget).toBeNull()
+  })
+
+  it.each([
+    ['a right drag', {}, RIGHT_DOWN],
+    ['a top-down pan', { viewMode: 'topdown' as const }, LEFT_DOWN],
+  ])('drops the look at the first move after the landing of %s begun before it', (_name, camera, press) => {
+    useViewportStore.getState().beginMainFlight('airport')
+    mount({ ...camera, lookAtTarget: LOOK })
+    gesture(press, { position: { x: 100, y: 100 } })
+    drag(10, 0)
+    expect(kept().lookAtTarget).toEqual(LOOK)
+    land()
+
+    drag(10, 0)
+
+    expect(kept().lookAtTarget).toBeNull()
+  })
+
+  it('keeps the look after a drag let go in flight', () => {
+    mountFlying()
+    gesture(RIGHT_DOWN, { position: { x: 100, y: 100 } })
+    drag(10, 0)
+    gesture(RIGHT_UP)
+    land()
+    drag(10, 0)
+    expect(kept().lookAtTarget).toEqual(LOOK)
+  })
+
+  it('turns to the look after a turn key let go just before the landing', () => {
+    mountFlying()
+    key('ArrowRight')
+    animateFor(500)
+    listeners.get('keyup')?.({ key: 'ArrowRight' })
+    land()
+
+    animateFor(20)
+
+    expect(kept().lookAtTarget).toEqual(LOOK)
+    expect(kept().heading).toBeGreaterThan(90)
+  })
+
+  it('turns by a key still held after the landing', () => {
+    mountFlying()
+    key('ArrowRight')
+    animateFor(500)
+    land()
+
+    animateFor(500)
+
+    expect(kept().lookAtTarget).toBeNull()
+    expect(kept().heading).not.toBe(90)
+  })
+})

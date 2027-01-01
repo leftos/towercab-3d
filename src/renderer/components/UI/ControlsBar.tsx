@@ -630,10 +630,9 @@ function ControlsBar() {
                     {cabControl !== 'hidden' && (
                       <button
                         type="button"
-                        className={`defaults-dropdown-item ${cabControl === 'disabled' ? 'disabled' : ''}`}
+                        className="defaults-dropdown-item"
                         data-testid="back-to-cab"
                         title={CAB_TITLE}
-                        disabled={cabControl === 'disabled'}
                         onClick={() => {
                           goToCab()
                           setShowDefaultsDropdown(false)

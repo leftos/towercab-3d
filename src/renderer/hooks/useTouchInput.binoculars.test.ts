@@ -139,3 +139,49 @@ describe('one finger on a zoomed view', () => {
     expect(kept()).toBe(before)
   })
 })
+
+describe('a touch while the main view flies, a look waiting', () => {
+  const LOOK = { heading: 200, pitch: -3 }
+
+  it.each([
+    ['keeps the look', true, LOOK],
+    ['drops the look after the landing', false, null],
+  ])('%s', (_name, isFlying, left) => {
+    if (isFlying) useViewportStore.getState().beginMainFlight('airport')
+    mount({ lookAtTarget: LOOK })
+    gesture(LEFT_DOWN, { position: { x: 100, y: 100 } })
+    expect(kept().lookAtTarget).toEqual(left)
+  })
+})
+
+describe('a finger still down when the main view lands, a look waiting', () => {
+  const LOOK = { heading: 200, pitch: -3 }
+  const move = () => gesture(MOUSE_MOVE, { endPosition: { x: 110, y: 100 } })
+
+  it.each([
+    ['a drag', () => gesture(LEFT_DOWN, { position: { x: 100, y: 100 } }), move],
+    ['a twist', () => gesture(PINCH_START), () => pinch(0, 20)],
+  ])('drops the look at the first move after the landing of %s', (_name, press, turn) => {
+    useViewportStore.getState().beginMainFlight('airport')
+    mount({ lookAtTarget: LOOK })
+    press()
+    turn()
+    expect(kept().lookAtTarget).toEqual(LOOK)
+    useViewportStore.getState().landMainFlight()
+
+    turn()
+
+    expect(kept().lookAtTarget).toBeNull()
+  })
+
+  it('keeps the look after a finger lifted in flight', () => {
+    useViewportStore.getState().beginMainFlight('airport')
+    mount({ lookAtTarget: LOOK })
+    gesture(LEFT_DOWN, { position: { x: 100, y: 100 } })
+    move()
+    gesture(LEFT_UP)
+    useViewportStore.getState().landMainFlight()
+    move()
+    expect(kept().lookAtTarget).toEqual(LOOK)
+  })
+})

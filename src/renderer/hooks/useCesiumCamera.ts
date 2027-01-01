@@ -8,7 +8,6 @@ import { withFlightWritten } from '../stores/viewport/deviceViews'
 import { useViewportStore } from '../stores/viewportStore'
 import type { InterpolatedAircraftState } from '../types/vatsim'
 import {
-  applyPositionOffsets,
   calculateFollowFov,
   calculateHorizontalDistance,
   calculateOrbitCameraPosition,
@@ -32,8 +31,11 @@ import {
   land,
   lookDownHeight,
   takeOff,
+  useFlightDroppedWithViewer,
+  useFlightEndedByNewCamera,
 } from './cameraFlights'
 import { interpolationFrameMs } from './interpolation/interpolationClock'
+import { topdownCentre } from './topdownCentre'
 import { useCameraInput } from './useCameraInput'
 
 interface CameraControls {
@@ -194,6 +196,9 @@ export function useCesiumCamera(
 
   // FOV animation state (Cesium flyTo doesn't animate FOV, so we do it manually)
   const fovAnimationRef = useRef<FovAnimation | null>(null)
+  const isViewSetRef = useRef(false)
+  const flightRefs = { isFlyingToAirportRef, isAnimatingToFollowRef, fovAnimationRef, isViewSetRef }
+  useFlightDroppedWithViewer(viewer, viewportId, flightRefs)
 
   // Orbit camera lag state for cinematic effect
   // Tracks smoothed absolute orbit angle (camera's position around the aircraft)
@@ -205,6 +210,7 @@ export function useCesiumCamera(
   const rememberedPositionRef = useRef<Cesium.Cartographic | null>(null)
   const cameraGroundRef = useRef<{ viewer: Cesium.Viewer | null; ground: CameraGround } | null>(null)
   const [groundVersion, setGroundVersion] = useState(0)
+  useFlightEndedByNewCamera(viewer, viewportId, flightRefs, setGroundVersion)
   let cameraGround = cameraGroundRef.current?.viewer === viewer ? cameraGroundRef.current.ground : null
   if (cameraGround === null) {
     cameraGround = createCameraGround(fineGroundHeight)
@@ -727,10 +733,12 @@ export function useCesiumCamera(
     // airport goes before it
     const isEndingFollow =
       !isAirportSwitch &&
+      !isViewSetRef.current &&
       followingCallsign === null &&
       previousFollowingRef.current !== null &&
       isTurned({ heading: prevHeadingRef.current, pitch: prevPitchRef.current }, { heading, pitch })
 
+    isViewSetRef.current = false
     previousFollowingRef.current = followingCallsign
     prevHeadingRef.current = heading
     prevPitchRef.current = pitch
@@ -797,50 +805,15 @@ export function useCesiumCamera(
       // Top-down view: camera above looking straight down
       const airportElevation = currentAirport?.elevation ? feetToMeters(currentAirport.elevation) : 0
 
-      // Determine camera center point - follow aircraft if active, otherwise use 2D position or tower/offset
-      // Priority: following aircraft > custom 2D position > tower position with offsets
-      let centerLat: number
-      let centerLon: number
+      const followed = followingCallsign ? interpolatedAircraft?.get(followingCallsign) : undefined
+      const offset = { x: positionOffsetX, y: positionOffsetY }
+      const centre = topdownCentre(followed, custom2dPosition, offset, offsetPos)
 
-      if (followingCallsign && interpolatedAircraft) {
-        const aircraft = interpolatedAircraft.get(followingCallsign)
-        if (aircraft) {
-          // Center on followed aircraft, with position offset applied
-          const aircraftOffsetPos = applyPositionOffsets(
-            { latitude: aircraft.interpolatedLatitude, longitude: aircraft.interpolatedLongitude, height: 0 },
-            { x: positionOffsetX, y: positionOffsetY, z: 0 },
-          )
-          centerLat = aircraftOffsetPos.latitude
-          centerLon = aircraftOffsetPos.longitude
-        } else {
-          // Aircraft not found, fall back to 2D position or tower
-          if (custom2dPosition?.lat !== undefined && custom2dPosition?.lon !== undefined) {
-            const pos2dOffset = applyPositionOffsets(
-              { latitude: custom2dPosition.lat, longitude: custom2dPosition.lon, height: 0 },
-              { x: positionOffsetX, y: positionOffsetY, z: 0 },
-            )
-            centerLat = pos2dOffset.latitude
-            centerLon = pos2dOffset.longitude
-          } else {
-            centerLat = offsetPos.latitude
-            centerLon = offsetPos.longitude
-          }
-        }
-      } else if (custom2dPosition?.lat !== undefined && custom2dPosition?.lon !== undefined) {
-        // Use custom 2D center position if defined, with position offsets applied
-        const pos2dOffset = applyPositionOffsets(
-          { latitude: custom2dPosition.lat, longitude: custom2dPosition.lon, height: 0 },
-          { x: positionOffsetX, y: positionOffsetY, z: 0 },
-        )
-        centerLat = pos2dOffset.latitude
-        centerLon = pos2dOffset.longitude
-      } else {
-        // Fall back to tower position with offsets
-        centerLat = offsetPos.latitude
-        centerLon = offsetPos.longitude
-      }
-
-      const cameraPosition = Cesium.Cartesian3.fromDegrees(centerLon, centerLat, airportElevation + topdownAltitude)
+      const cameraPosition = Cesium.Cartesian3.fromDegrees(
+        centre.longitude,
+        centre.latitude,
+        airportElevation + topdownAltitude,
+      )
 
       // Use flyTo for airport switches to allow terrain tiles to load progressively
       if (isAirportSwitch) {

@@ -422,19 +422,16 @@ describe('a flight of the camera', () => {
     expect(stored('KOAK') ?? []).toEqual([])
   })
 
-  it.each<[string, (page: Page) => void]>([
-    ['during it', ({ flightFrame, views }) => (flightFrame(60), views().cancelMainFlight())],
-    ['and that ends it', ({ views }) => views().cancelMainFlight()],
-  ])('stores the view when the user drags %s', async (_when, end) => {
-    const opened = await start()
-    opened.airports().selectAirport('KOAK')
-    opened.views().beginMainFlight('airport')
-    opened.flightFrame(100)
-    opened.drag()
-    opened.views().adjustHeading(20)
-    end(opened)
-    opened.drop()
-    expect(headings(opened.stored('KOAK'))).toEqual(headings(opened.views().viewports))
+  it('stores the view when the user drags after the flight is cut short', async () => {
+    const { airports, stored, flightFrame, views, drag, drop } = await start()
+    airports().selectAirport('KOAK')
+    views().beginMainFlight('airport')
+    flightFrame(100)
+    views().cancelMainFlight()
+    drag()
+    views().adjustHeading(20)
+    drop()
+    expect(headings(stored('KOAK'))).toEqual([120])
   })
 
   it('stores the view when the user turns after the landing', async () => {
@@ -503,9 +500,9 @@ describe('the opening flight at an airport with a stored view', () => {
 
   it('stores the heading the user drags to', async () => {
     const { views, drag, drop } = await openFlying()
+    views().cancelMainFlight()
     drag()
     views().adjustHeading(10)
-    views().cancelMainFlight()
     drop()
     expect(storedHeadings()).toEqual([MID_FLIGHT + 10])
   })
@@ -832,5 +829,135 @@ describe('the view stored after something done during a flight', () => {
     views().stopFollowing()
     expect(views().viewports[0].cameraState).toMatchObject({ heading: 123, pitch: 0 })
     expect(storedCamera()).toMatchObject({ heading: 123, pitch: 0 })
+  })
+})
+
+describe("a hand turn while the main view's camera flies", () => {
+  /** KOAK stored at 123, its flight under way */
+  async function openFlying(): Promise<Page> {
+    storeViews('KOAK', [123])
+    const opened = await start()
+    opened.airports().selectAirport('KOAK')
+    opened.views().beginMainFlight('airport')
+    opened.flightFrame(20)
+    return opened
+  }
+  const storedCamera = () => inStorage().KOAK.viewports[0].cameraState
+  const land = ({ flightFrame, views }: Page) => {
+    flightFrame(123, 0)
+    views().landMainFlight()
+  }
+  const turn = ({ views }: Page) => {
+    views().adjustHeading(20)
+    views().adjustPitch(5)
+  }
+  const dragTurn = (page: Page) => {
+    page.drag()
+    turn(page)
+    page.drop()
+  }
+
+  it.each<[string, (page: Page) => void, (page: Page) => void]>([
+    ['a drag, left before the landing', dragTurn, () => {}],
+    ['a drag, left after the landing', dragTurn, land],
+    ['a turn without one, left before the landing', turn, () => {}],
+    ['a turn without one, left after the landing', turn, land],
+  ])('changes neither the view nor what is stored: %s', async (_what, act, arrive) => {
+    const page = await openFlying()
+    const before = page.views().viewports[0].cameraState
+    act(page)
+    expect(page.views().viewports[0].cameraState).toEqual(before)
+    page.flightFrame(47)
+    arrive(page)
+    page.airports().selectAirport('KSFO')
+    expect(storedCamera()).toMatchObject({ heading: 123, pitch: 0 })
+  })
+
+  it('leaves a waiting first-install turn to happen at the landing', async () => {
+    const page = await openFlying()
+    page.sceneryLooksTo(200)
+    page.airports().followDefaultCamera('KOAK', { turnIfUnmoved: true })
+    turn(page)
+    land(page)
+    expect(page.views().viewports[0].cameraState.heading).toBe(200)
+  })
+
+  it('still turns an inset', async () => {
+    const page = await openFlying()
+    const inset = page.views().addViewport()
+    page.views().setActiveViewport(inset)
+    const { heading } = page.views().viewports[1].cameraState
+    turn(page)
+    expect(page.views().viewports[1].cameraState.heading).toBe((heading + 20) % 360)
+  })
+
+  it('holds a look asked for on the way until the landing, with the view stored as before it', async () => {
+    const page = await openFlying()
+    const { isMainFlying } = await import('@/stores/viewport/mainFlight')
+    page.views().setLookAtTarget(200, -3)
+    expect(isMainFlying(page.views(), 'main')).toBe(true)
+    expect(isMainFlying(page.views(), 'inset-1')).toBe(false)
+    land(page)
+    expect(isMainFlying(page.views(), 'main')).toBe(false)
+    expect(page.views().viewports[0].cameraState.lookAtTarget).toEqual({ heading: 200, pitch: -3 })
+    expect(storedCamera()).toMatchObject({ heading: 123, pitch: 0 })
+  })
+})
+
+describe('a bookmark or a reset while the camera flies', () => {
+  /** KOAK stored at 123 with a bookmark, its flight under way */
+  async function openFlying(bookmarkHeading = 280) {
+    storeViews('KOAK', [123], { bookmarks: { 3: savedBookmark(bookmarkHeading) } })
+    const opened = await start()
+    const { modService } = await import('@/services/ModService')
+    const { onViewSet } = await import('@/stores/viewResets')
+    vi.spyOn(modService, 'hasDefaultCameraInCab').mockReturnValue(true)
+    opened.airports().selectAirport('KOAK')
+    opened.views().beginMainFlight('airport')
+    opened.flightFrame(47, -5)
+    /** What the view showed each time it was told of a new camera */
+    const told: [string, number][] = []
+    onViewSet((viewportId) => told.push([viewportId, opened.views().viewports[0].cameraState.heading]))
+    return { ...opened, told }
+  }
+  const storedCamera = () => inStorage().KOAK.viewports[0].cameraState
+
+  it.each<[string, (page: Page) => void]>([
+    ['a bookmark', ({ views }) => views().loadBookmark(3)],
+    ['a reset to the saved default', (page) => (page.saveDefaultElsewhere('KOAK', 200), page.views().resetToDefault())],
+    ['a reset with no saved default', ({ views }) => views().resetToDefault()],
+    ["a reset to the app's default", ({ views }) => views().resetToAppDefault()],
+    ['Back to Cab', ({ views }) => views().goToCab()],
+    ['a reset of the view', ({ views }) => views().resetView()],
+  ])('tells once of the new camera before it writes it: %s', async (_what, act) => {
+    const page = await openFlying()
+    act(page)
+    expect(page.told).toEqual([['main', 47]])
+  })
+
+  it('tells of nothing for a bookmark that is not there', async () => {
+    const page = await openFlying()
+    page.views().loadBookmark(4)
+    expect(page.told).toEqual([])
+  })
+
+  it.each([
+    ['other angles', 280],
+    ['the heading and pitch the flight wrote last', 47],
+  ])("stores the bookmark's view, at %s", async (_what, heading) => {
+    const page = await openFlying(heading)
+    page.views().loadBookmark(3)
+    page.views().cancelMainFlight()
+    page.airports().selectAirport('KSFO')
+    expect(storedCamera()).toMatchObject({ heading, pitch: -5, fov: 50 })
+  })
+
+  it('keeps the top-down view of before the flight when Back to Cab leaves it', async () => {
+    const page = await openFlying()
+    page.views().toggleViewMode()
+    const { heading } = page.views().viewports[0].cameraState
+    page.flightFrame(60, -90)
+    page.views().goToCab()
+    expect(page.views().viewports[0].cameraState.savedMode2dState?.heading).toBe(heading)
   })
 })

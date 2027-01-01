@@ -49,11 +49,6 @@
   border-color: var(--white-a30);
 }
 
-.cab-button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 .control-button.wide {
   min-width: 145px;
 }

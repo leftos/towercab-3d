@@ -3,6 +3,7 @@
 import { FOLLOW_ZOOM_MIN, FOV_DEFAULT } from '@/constants'
 import type { FollowMode, ViewportCameraState } from '@/types'
 import { cameraBeforeFlight, type ScreenState } from './deviceViews'
+import { NO_LOOK } from './mainFlight'
 
 /** The most a follow magnifies at its start, however narrow the view was */
 const STARTING_ZOOM_MAX = 5
@@ -21,7 +22,7 @@ export function followStart(
   callsign: string,
   followMode: FollowMode,
 ): Partial<ViewportCameraState> {
-  const followed = { followingCallsign: callsign, followMode }
+  const followed = { followingCallsign: callsign, followMode, ...NO_LOOK }
   if (camera.followingCallsign) return followed
   const { heading, pitch, fov, viewMode } = cameraBeforeFlight(state, state.activeViewportId, camera)
   return {

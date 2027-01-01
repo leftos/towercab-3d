@@ -1,6 +1,7 @@
 /** The flights of a view's camera: which picks start one, what ends one early, and what the stores hear of it */
 
 import * as Cesium from 'cesium'
+import { useEffect } from 'react'
 import {
   AIRPORT_FLYTO_DURATION,
   GLOBE_ARRIVAL_LOOK_DOWN_HEIGHT,
@@ -11,6 +12,7 @@ import { useAirportStore } from '@/stores/airportStore'
 import { cameraBeforeFlight, withFlightWritten } from '@/stores/viewport/deviceViews'
 import { MAIN_VIEWPORT_ID, updateViewportCameraState } from '@/stores/viewport/viewportHelpers'
 import { useViewportStore } from '@/stores/viewportStore'
+import { onViewSet } from '@/stores/viewResets'
 import type { ViewMode } from '@/types'
 
 /** Where a flight leaves its view's own camera: at an airport, or back after a follow */
@@ -64,6 +66,71 @@ export function land(landing: Landing): void {
 /** Ends a flight that was cut short: nothing that waited for its landing happens */
 export function abortFlight(viewportId: string): void {
   if (viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().cancelMainFlight()
+}
+
+/** What the camera hook holds of the flight under way */
+export interface FlightRefs {
+  isFlyingToAirportRef: { current: boolean }
+  isAnimatingToFollowRef: { current: boolean }
+  fovAnimationRef: { current: FovAnimation | null }
+  /** Set when a new camera ended a flight, until the next placement: it ends no follow with a flight back */
+  isViewSetRef: { current: boolean }
+}
+
+/**
+ * Ends a flight of the view when a bookmark, a reset or Back to Cab gives it a new camera, and asks for a placement,
+ * also when the new camera has the very angles of the moment. The flight out to the globe goes on
+ */
+export function useFlightEndedByNewCamera(
+  viewer: Cesium.Viewer | null,
+  viewportId: string,
+  refs: FlightRefs,
+  setPlacementVersion: (next: (version: number) => number) => void,
+): void {
+  const { isFlyingToAirportRef, isAnimatingToFollowRef, isViewSetRef } = refs
+  useEffect(() => {
+    if (!viewer) return
+    return onViewSet((setViewportId) => {
+      const isFlying = isFlyingToAirportRef.current || isAnimatingToFollowRef.current
+      if (setViewportId !== viewportId || !isFlying || !useAirportStore.getState().currentAirport) return
+      isViewSetRef.current = true
+      viewer.camera.cancelFlight()
+      setPlacementVersion((version) => version + 1)
+    })
+  }, [viewer, viewportId, isFlyingToAirportRef, isAnimatingToFollowRef, isViewSetRef, setPlacementVersion])
+}
+
+/** Puts the heading and pitch of before the flight back into the main view; an inset has no record of its own */
+function giveBackLook(viewportId: string): void {
+  if (viewportId !== MAIN_VIEWPORT_ID) return
+  useViewportStore.setState((prev) => {
+    const camera = prev.viewports.find((v) => v.id === viewportId)?.cameraState
+    if (!camera) return prev
+    const { heading, pitch } = cameraBeforeFlight(prev, viewportId, camera)
+    return {
+      viewports: updateViewportCameraState(prev.viewports, viewportId, () => ({ heading, pitch })),
+      flownView: null,
+    }
+  })
+}
+
+/**
+ * Drops the flight under way when the view's viewer is replaced or the view goes away: the old camera neither lands
+ * nor cancels, and the next viewer's camera is placed as one that never flew
+ */
+export function useFlightDroppedWithViewer(viewer: Cesium.Viewer | null, viewportId: string, refs: FlightRefs): void {
+  const { isFlyingToAirportRef, isAnimatingToFollowRef, fovAnimationRef } = refs
+  useEffect(() => {
+    if (!viewer) return
+    return () => {
+      if (!isFlyingToAirportRef.current && !isAnimatingToFollowRef.current) return
+      isFlyingToAirportRef.current = false
+      isAnimatingToFollowRef.current = false
+      fovAnimationRef.current = null
+      giveBackLook(viewportId)
+      abortFlight(viewportId)
+    }
+  }, [viewer, viewportId, isFlyingToAirportRef, isAnimatingToFollowRef, fovAnimationRef])
 }
 
 /**

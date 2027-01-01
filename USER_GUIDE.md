@@ -441,6 +441,9 @@ The camera flies to the airport you pick, from another airport or from the globe
 - You can pick another airport while the camera is still flying: it flies on from where it is.
 - Leaving the airport while still flying to it takes you out to the globe.
 - If you switch between 3D and top-down during a flight, the change shows when you arrive.
+- Turning the camera by mouse, touch or keys does nothing while it flies to an airport, or back after you stop following an aircraft, so your saved view stays as it is.
+- If you look at an aircraft or runway during a flight to an airport, the camera turns to it after you arrive. Loading a bookmark, resetting the view, following an aircraft, changing the view mode or the active view, or turning or panning by hand after you arrive cancels that look.
+- Loading a bookmark, [resetting the view](#reset-controls) or going [Back to cab](#back-to-cab) during a flight to an airport ends the flight and puts you in that view at once.
 - If you start following an aircraft during a flight, ending the follow brings you back to your view of that airport.
 - The airport in the page's address opens at once, without a flight, and so does the first airport a browser takes over from the host as the page loads.
 

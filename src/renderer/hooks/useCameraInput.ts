@@ -25,6 +25,7 @@ import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useTowerPositioningStore } from '../stores/towerPositioningStore'
 import { useUIFeedbackStore } from '../stores/uiFeedbackStore'
+import { clearLookByHand, isMainFlying } from '../stores/viewport/mainFlight'
 import { endManipulation, startManipulation } from '../stores/viewport/viewportHelpers'
 import { useViewportStore } from '../stores/viewportStore'
 import {
@@ -369,9 +370,7 @@ export function useCameraInput(
       if (isViewZoomed()) return
 
       // Cancel any ongoing look-at animation when user manually moves camera
-      if (lookAtTargetRef.current) {
-        clearLookAtTarget()
-      }
+      if (lookAtTargetRef.current) clearLookByHand(useViewportStore.getState(), viewportIdRef.current)
 
       // In tower follow mode, stop following when user starts dragging
       if (followingCallsignRef.current && followModeRef.current === 'tower') {
@@ -391,9 +390,7 @@ export function useCameraInput(
       if (isViewZoomed()) return
 
       // Cancel any ongoing look-at animation when user manually moves camera
-      if (lookAtTargetRef.current) {
-        clearLookAtTarget()
-      }
+      if (lookAtTargetRef.current) clearLookByHand(useViewportStore.getState(), viewportIdRef.current)
 
       // In tower follow mode, stop following when user starts dragging
       if (followingCallsignRef.current && followModeRef.current === 'tower') {
@@ -417,6 +414,7 @@ export function useCameraInput(
           lastMousePosRef.current = { x: movement.endPosition.x, y: movement.endPosition.y }
           return
         }
+        if (lookAtTargetRef.current) clearLookByHand(useViewportStore.getState(), viewportIdRef.current)
       }
 
       // Handle left-click drag for panning in top-down view
@@ -524,7 +522,6 @@ export function useCameraInput(
     moveRight,
     onBreakTowerFollow,
     setActiveViewport,
-    clearLookAtTarget,
     isInputEnabled,
   ])
 
@@ -932,12 +929,14 @@ export function useCameraInput(
       // Velocity threshold for applying movements
       const threshold = MOVEMENT_CONFIG.VELOCITY_THRESHOLD
 
-      // Smooth look-at animation toward target heading/pitch
-      // This runs independently of velocity-based input
-      const target = lookAtTargetRef.current
+      // A flying view builds up no turn, which would move it or drop a waiting look after the landing
+      const isFlying = isMainFlying(useViewportStore.getState(), viewportIdRef.current)
+      if (isFlying) Object.assign(vel, { heading: 0, pitch: 0 })
+
+      // Smooth look-at animation toward target heading/pitch, apart from velocity input; it waits while the view flies
+      const target = isFlying ? null : lookAtTargetRef.current
       if (target) {
-        // Check if user is actively trying to move camera via keyboard
-        // If so, cancel the look-at animation
+        // A turn by keyboard cancels the look-at animation
         if (Math.abs(vel.heading) > threshold || Math.abs(vel.pitch) > threshold) {
           clearLookAtTarget()
         } else {
