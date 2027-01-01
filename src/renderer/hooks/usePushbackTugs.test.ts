@@ -12,7 +12,7 @@ const data = vi.hoisted(() => ({
   runways: {} as Record<string, unknown[]>,
 }))
 /** How far ahead every model's nose wheel stands; a model at './broken.glb' cannot be read */
-const nose = vi.hoisted(() => ({ wheelM: 15, rule: 1 }))
+const nose = vi.hoisted(() => ({ wheelM: 15, rule: 1, isSteered: false }))
 
 vi.mock('@/utils/aircraft/pushbackTug', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/utils/aircraft/pushbackTug')>()
@@ -54,17 +54,23 @@ vi.mock('@/services/AircraftDimensionsService', () => {
 vi.mock('@/utils/gltfAnimationParser', () => {
   const end = (tip: number, along: number) => ({ tip, wheel: { along, across: 0, up: 0 }, rule: nose.rule })
   const reads = new Map<string, object>()
+  // One second of the clip is one degree, and 90 s is straight ahead
+  const sweep = { firstKeyTime: 0, neutralTime: 90, lastKeyTime: 180, firstKeyDeg: -90, lastKeyDeg: 90 }
   const read = (wheelM: number) => {
     const ends = { negative: end(-wheelM - 4, -wheelM), positive: end(20, 16) }
-    return { noseWheel: { x: ends, z: ends, steering: null } }
+    return { noseWheel: { x: ends, z: ends, steering: nose.isSteered ? { clip: 'GEAR_STEER', ...sweep } : null } }
   }
   const getModelGroundData = (url: string) => {
     if (url === './broken.glb') throw new Error('broken model')
-    const key = `${nose.wheelM} ${nose.rule}`
+    const key = `${nose.wheelM} ${nose.rule} ${nose.isSteered}`
     if (!reads.has(key)) reads.set(key, read(nose.wheelM))
     return reads.get(key)
   }
-  return { getModelGroundData }
+  const parseAnimationSetFromUrl = async () => ({ animations: [], nodes: new Map() })
+  const poseClip = (model: { wheelDeg: number }, _set: object, _clip: string, time: number) => {
+    model.wheelDeg = time - sweep.neutralTime
+  }
+  return { getModelGroundData, parseAnimationSetFromUrl, poseClip }
 })
 
 import { TUG_DROP_FADE_MS } from '@/constants/pushbackTug'
@@ -74,10 +80,9 @@ import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import { keepDropped } from '@/stores/droppedSamples'
 import { useReplayStore } from '@/stores/replayStore'
 import { drawnTimelines, keepDroppedRun } from '@/stores/timeline/recordedTimelines'
-import type { ViewMode } from '@/types'
 import type { AircraftObservation, AircraftTimeline } from '@/types/aircraft-timeline'
 import type { DrawnAircraft } from '@/utils/aircraft/drawnAircraft'
-import { findPush, hasBackwardStep } from '@/utils/aircraft/pushbackTug'
+import { findPush } from '@/utils/aircraft/pushbackTug'
 import { performanceMonitor } from '@/utils/performanceMonitor'
 import { TUG_MOVING_NODES } from '@/utils/tugModel'
 import { TUG_POOL_SIZE } from '@/utils/tugPool'
@@ -86,6 +91,7 @@ const T0 = Date.UTC(2026, 0, 1, 12)
 const LAT = 37.6
 const LON = -122.4
 const M_PER_DEG = 111_320
+const M_PER_DEG_EAST = M_PER_DEG * Math.cos((LAT * Math.PI) / 180)
 const SPEED_MPS = 1.39
 
 // A push from 10 s to 30 s: the tug fades in over the second from 9.5 s, is hitched to 55 s, lets go to 61 s and is gone
@@ -95,15 +101,21 @@ const HITCHED = 20
 const LEAVING = 70
 const OVER = 90
 
-/** Samples of an aircraft heading north that stands for 10 s and is pushed south until 30 s, or that stands throughout */
-function samplesOf(northM: number, isPushed: boolean, count = 101): AircraftObservation[] {
+/**
+ * Samples of an aircraft heading north that stands for 10 s and is pushed south until 30 s, or that stands throughout.
+ * A turn is the rate at which the push turns it to its right, in degrees a second.
+ */
+function samplesOf(northM: number, isPushed: boolean, count = 101, turn = 0): AircraftObservation[] {
   return Array.from({ length: count }, (_, s) => {
-    const backM = isPushed ? Math.min(20, Math.max(0, s - 10)) * SPEED_MPS : 0
+    const pushedS = isPushed ? Math.min(20, Math.max(0, s - 10)) : 0
+    const half = Cesium.Math.toRadians(turn * pushedS) / 2
+    const backM = (pushedS * SPEED_MPS * Math.sin(half)) / (half || 1) || pushedS * SPEED_MPS
+    const latitude = LAT + (northM - backM * Math.cos(half)) / M_PER_DEG
     return {
-      latitude: LAT + (northM - backM) / M_PER_DEG,
-      longitude: LON,
+      latitude,
+      longitude: LON - (backM * Math.sin(half)) / (M_PER_DEG * Math.cos(Cesium.Math.toRadians(latitude))),
       altitude: 3,
-      heading: 0,
+      heading: turn * pushedS,
       groundspeed: 0,
       groundTrack: null,
       headingIsTrue: true,
@@ -118,6 +130,9 @@ function samplesOf(northM: number, isPushed: boolean, count = 101): AircraftObse
     }
   })
 }
+
+/** An aircraft's model, with the angle its nose wheel was last turned to, or null while it never was */
+const fakeAircraftModel = () => ({ ready: true, isDestroyed: () => false, wheelDeg: null as number | null })
 
 interface FakeModel {
   url: string
@@ -185,19 +200,27 @@ function fakeViewer() {
 
 /** The aircraft the frame shows, as useAircraftModels would say, and what the view asks for */
 const drawnRef = { current: new Map<string, DrawnAircraft>() }
-const view = { viewer: fakeViewer(), viewMode: '3d' as ViewMode, airportIcao: 'KSFO' }
+const view = { viewer: fakeViewer(), airportIcao: 'KSFO' }
 
 interface Plane {
   callsign: string
   type?: string
   northM?: number
   isPushed?: boolean
+  turn?: number
   url?: string
 }
 let planes: Plane[] = []
+/** The model each aircraft is drawn with */
+const aircraftModels = new Map<string, ReturnType<typeof fakeAircraftModel>>()
+function aircraftModel(callsign: string) {
+  const model = aircraftModels.get(callsign) ?? fakeAircraftModel()
+  aircraftModels.set(callsign, model)
+  return model
+}
 
-function timelineOf({ callsign, type = 'B738', northM = 0, isPushed = true }: Plane): AircraftTimeline {
-  const observations = samplesOf(northM, isPushed)
+function timelineOf({ callsign, type = 'B738', northM = 0, isPushed = true, turn = 0 }: Plane): AircraftTimeline {
+  const observations = samplesOf(northM, isPushed, 101, turn)
   const metadata = { cid: 0, aircraftType: type, transponder: '', departure: '', arrival: '' }
   return { callsign, observations, metadata, lastSource: 'vnas', lastReceivedAt: T0, lastListedAt: null }
 }
@@ -211,12 +234,11 @@ function fly(...flown: Plane[]) {
 
 function render() {
   hookState.begin()
-  const { viewer, viewMode, airportIcao } = view
+  const { viewer, airportIcao } = view
   // biome-ignore lint/correctness/useHookAtTopLevel: driven by the minimal renderer above, one render per call
   usePushbackTugs({
     viewer: viewer as unknown as Cesium.Viewer,
     drawnRef,
-    viewMode,
     outsideLight: { sunHeight: null, cloudCover: 0, nightFloor: 0.16 },
     airportIcao,
   })
@@ -236,6 +258,7 @@ function frame(
     const { latitude, longitude, heading } = sample
     const placement = { rotationOffset: 0, scale: { x: 1, y: 1, z: 1 } }
     const drawn = {
+      model: aircraftModel(callsign) as unknown as Cesium.Model,
       url,
       placement,
       latitude,
@@ -302,8 +325,9 @@ beforeEach(() => {
   })
   Object.assign(settings, { isOn: true, brightness: 1 })
   Object.assign(data, { isLoaded: true, runways: {} })
-  Object.assign(view, { viewer: fakeViewer(), viewMode: '3d', airportIcao: 'KSFO' })
-  Object.assign(nose, { wheelM: 15, rule: 1 })
+  Object.assign(view, { viewer: fakeViewer(), airportIcao: 'KSFO' })
+  Object.assign(nose, { wheelM: 15, rule: 1, isSteered: false })
+  aircraftModels.clear()
   loads.length = 0
   vi.mocked(findPush).mockClear()
   useReplayStore.setState({ playbackMode: 'live' })
@@ -559,18 +583,12 @@ describe('what is said of the tugs', () => {
 })
 
 describe('how a tug looks', () => {
-  it('is white from above, and not tinted but brightened as the built-in aircraft are in 3D', async () => {
-    settings.brightness = 2
+  it('draws a tug from above in the colours it has in 3D', async () => {
     fly({ callsign: 'AAL1' })
     render()
     const [tug] = await loadedFrame(HITCHED)
-    expect(tug.color.red).toBe(tug.color.blue)
-    expect(tug.colorBlendAmount).toBeLessThan(1)
-    view.viewMode = 'topdown'
-    render()
-    frame(HITCHED)
-    for (const channel of [tug.color.red, tug.color.green, tug.color.blue]) expect(channel).toBeCloseTo(1, 12)
-    expect(tug.colorBlendAmount).toBe(1)
+    for (const channel of [tug.color.red, tug.color.green, tug.color.blue]) expect(channel).toBeCloseTo(0.95, 12)
+    expect(tug.colorBlendAmount).toBeCloseTo(0.15, 12)
   })
 
   it('takes its opacity from the phase it is in', async () => {
@@ -632,6 +650,107 @@ describe('how a tug looks', () => {
     expect(heightOf(tug)).toBeCloseTo(3.2, 3)
     for (let i = 0; i < 100; i++) frame(HITCHED)
     expect(globe.getHeight).toHaveBeenCalledTimes(6)
+  })
+})
+
+describe('how the nose wheels follow a tug', () => {
+  const wheelDeg = (callsign = 'AAL1') => aircraftModel(callsign).wheelDeg
+  const tugs = () => tugHandle(view.viewer as unknown as Cesium.Viewer).state()
+
+  /** The angle of an aircraft's wheel at a second, once the clips of its model are read */
+  async function steeredFrame(second: number, callsign = 'AAL1') {
+    frame(second)
+    await settle()
+    frame(second)
+    return wheelDeg(callsign) ?? Number.NaN
+  }
+
+  /** From the aircraft's nose to the line from its nose wheel to the pin, positive to the right */
+  function barAngle(second: number): number {
+    const aircraft = samplesOf(0, true, 101, 3)[second]
+    const [pin] = tugs()
+    const ahead = Cesium.Math.toRadians(aircraft.heading)
+    const northM = (pin.latitude - aircraft.latitude) * M_PER_DEG - nose.wheelM * Math.cos(ahead)
+    const eastM = (pin.longitude - aircraft.longitude) * M_PER_DEG_EAST - nose.wheelM * Math.sin(ahead)
+    return Cesium.Math.toDegrees(Cesium.Math.negativePiToPi(Math.atan2(eastM, northM) - ahead))
+  }
+
+  beforeEach(() => {
+    nose.isSteered = true
+    fly({ callsign: 'AAL1', turn: 3 })
+  })
+
+  it('turns the nose wheel to the angle of the bar, and of the low tug', async () => {
+    render()
+    const towed = await steeredFrame(HITCHED)
+    expect(Math.abs(towed)).toBeGreaterThan(10)
+    expect(towed).toBeCloseTo(barAngle(HITCHED), 0)
+
+    fly({ callsign: 'UAL1', type: 'B77W', turn: 3 })
+    const carried = await steeredFrame(HITCHED, 'UAL1')
+    expect(Math.abs(carried)).toBeGreaterThan(10)
+    expect(carried).toBeCloseTo(tugs()[0].angleToAircraftDeg, 6)
+  })
+
+  it('holds the same angle at an instant however it was reached', async () => {
+    render()
+    const expected = await steeredFrame(HITCHED)
+    for (const second of [OVER, 5, 15, LEAVING, HITCHED]) frame(second)
+    expect(wheelDeg()).toBeCloseTo(expected, 9)
+  })
+
+  it('keeps the angle while the tug drives off and straightens it as the tug fades', async () => {
+    render()
+    const held = await steeredFrame(40)
+    expect(Math.abs(held)).toBeGreaterThan(10)
+    frame(LEAVING)
+    expect(wheelDeg()).toBeCloseTo(held, 9)
+    frame(80)
+    const [{ opacity }] = tugs()
+    expect(opacity).toBeLessThan(1)
+    expect(wheelDeg()).toBeCloseTo(held * opacity, 9)
+    frame(OVER)
+    expect(wheelDeg()).toBe(0)
+  })
+
+  it('straightens the model an aircraft leaves behind and turns the one it changes to', async () => {
+    render()
+    const expected = await steeredFrame(HITCHED)
+    const left = aircraftModel('AAL1')
+    aircraftModels.set('AAL1', fakeAircraftModel())
+    expect(await steeredFrame(HITCHED)).toBeCloseTo(expected, 9)
+    expect(left.wheelDeg).toBe(0)
+
+    const destroyed = aircraftModel('AAL1')
+    destroyed.isDestroyed = () => true
+    aircraftModels.set('AAL1', fakeAircraftModel())
+    expect(await steeredFrame(HITCHED)).toBeCloseTo(expected, 9)
+    expect(destroyed.wheelDeg).toBeCloseTo(expected, 9)
+  })
+
+  it('turns the wheel of a push past the number of tugs drawn', async () => {
+    const callsigns = Array.from({ length: TUG_POOL_SIZE + 1 }, (_, i) => `AAL${i}`)
+    fly(...callsigns.map((callsign, i) => ({ callsign, northM: i * 100, turn: 3 })))
+    render()
+    const expected = await steeredFrame(HITCHED)
+    expect(Math.abs(expected)).toBeGreaterThan(10)
+    for (const callsign of callsigns) expect(wheelDeg(callsign)).toBeCloseTo(expected, 3)
+  })
+
+  it('straightens the wheels when the setting goes off', async () => {
+    render()
+    expect(Math.abs(await steeredFrame(HITCHED))).toBeGreaterThan(10)
+    settings.isOn = false
+    render()
+    expect(wheelDeg()).toBe(0)
+  })
+
+  it('leaves a model without a steering clip alone', async () => {
+    nose.isSteered = false
+    render()
+    await steeredFrame(HITCHED)
+    expect(tugs()).toHaveLength(1)
+    expect(wheelDeg()).toBeNull()
   })
 })
 
@@ -858,41 +977,5 @@ describe('which aircraft is searched for a push', () => {
     const opacity = view.viewer.shown()[0].color.alpha
     expect(opacity).toBeGreaterThan(0)
     expect(opacity).toBeLessThan(1)
-  })
-})
-
-/** Samples every four seconds of an aircraft that backs at a speed and turns at a rate, both constant */
-function backingPath(source: 'vnas' | 'realtraffic', mps: number, turnDegPerS: number): AircraftObservation[] {
-  const [first] = samplesOf(0, false, 1)
-  let [northM, eastM] = [0, 0]
-  return Array.from({ length: 20 }, (_, i) => {
-    const heading = (360 + turnDegPerS * i * 4) % 360
-    northM -= mps * 4 * Math.cos((heading * Math.PI) / 180)
-    eastM -= mps * 4 * Math.sin((heading * Math.PI) / 180)
-    return {
-      ...first,
-      latitude: LAT + northM / M_PER_DEG,
-      longitude: LON + eastM / (M_PER_DEG * Math.cos((LAT * Math.PI) / 180)),
-      heading,
-      source,
-      observedAt: T0 + i * 4000,
-      receivedAt: T0 + i * 4000,
-    }
-  })
-}
-
-describe('hasBackwardStep', () => {
-  it.each([
-    ['a straight push', samplesOf(0, true)],
-    ['a turning push', backingPath('vnas', 1.39, 2)],
-    ['a slow push that RealTraffic shows', backingPath('realtraffic', 0.7, 0)],
-  ])('is true of %s, which findPush finds', (_shape, samples) => {
-    const facts = { isOnRunwayAt: () => false, droppedAt: null }
-    expect(findPush(samples, samples[samples.length - 1].observedAt, facts)).not.toBeNull()
-    expect(hasBackwardStep(samples)).toBe(true)
-  })
-
-  it('is false of an aircraft that stands', () => {
-    expect(hasBackwardStep(samplesOf(0, false))).toBe(false)
   })
 })

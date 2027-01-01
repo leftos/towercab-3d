@@ -5,14 +5,22 @@
  * and the gear's progress cache does not answer for another class of clip on the same model.
  */
 import * as Cesium from 'cesium'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { box, buildGlb2, documentOf, type StoredAs, type TestClip, turn } from '@/utils/gltf/glbBuilder.test-support'
+import { type Gltf2Json, readKeys } from '@/utils/gltf/modelParts'
+import { steeringTime } from '@/utils/gltf/noseSteering'
+import type { AnimationKey } from '@/utils/gltf/types'
 import {
   type Animation,
   type AnimationSet,
   applyClipAnimationsPercent,
   applyWheelSpin,
+  clearAnimationCache,
   clipTimeAtPercent,
   isOneRevolutionClip,
+  parseAnimationSetFromUrl,
+  parseGroundDataFromUrl,
+  poseClip,
 } from '@/utils/gltfAnimationParser'
 
 /** A quaternion turning `deg` degrees about the Y axis, after a base orientation of `baseDeg` about X. */
@@ -247,5 +255,146 @@ describe('applyWheelSpin', () => {
     expect(applyWheelSpin(model, animSet, 0.25)).toBe(0)
     expect(nodeAngleDeg(model, 'RockingWheel')).toBeCloseTo(0, 6)
     expect(nodeAngleDeg(model, 'NoseSteer')).toBeCloseTo(0, 6)
+  })
+})
+
+describe('poseClip', () => {
+  it('poses only the clip it is named', () => {
+    const { model, set, writes } = fakeModel(['Leg', 'GearNode'])
+    const animSet = set([rotationClip('c_gear', 'GearNode', [0, 90]), rotationClip('GEAR_STEER', 'Leg', [0, 40], 2, 1)])
+    poseClip(model, animSet, 'GEAR_STEER', 2.5)
+    expect(nodeAngleDeg(model, 'Leg')).toBeCloseTo(20, 3)
+    expect(writes('GearNode')).toBe(0)
+  })
+
+  it('writes straight back to a node it steered', () => {
+    const { model, set } = fakeModel(['Leg'])
+    const animSet = set([rotationClip('GEAR_STEER', 'Leg', [-60, 0, 60], 0, 1)])
+    poseClip(model, animSet, 'GEAR_STEER', 1.75)
+    expect(nodeAngleDeg(model, 'Leg')).toBeCloseTo(45, 3)
+    poseClip(model, animSet, 'GEAR_STEER', 1)
+    expect(nodeAngleDeg(model, 'Leg')).toBeCloseTo(0, 3)
+  })
+})
+
+describe('the keys of a clip in a file', () => {
+  const INT16: StoredAs = { componentType: 5122, normalized: true }
+  const files = new Map<string, ArrayBuffer>()
+
+  beforeEach(() => {
+    files.clear()
+    clearAnimationCache()
+    vi.stubGlobal('fetch', async (url: string) => ({ ok: true, arrayBuffer: async () => files.get(url) }))
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  /** A fuselage and a leg with a wheel, which the clips may turn */
+  const fileWith = (...clips: TestClip[]) =>
+    buildGlb2(
+      [
+        { name: 'fuselage', box: box([0, 2, 0], [4, 4, 40]) },
+        { name: 'Leg', translation: [0, 0, -14], children: [2] },
+        { name: 'Wheel', translation: [0, -2, 0], box: box([0, 0, 0], [0.4, 1, 1]) },
+      ],
+      clips,
+    )
+
+  /** A clip with one key a second that turns the leg through angles about the up axis, positive to the left */
+  const turning = (name: string, angles: number[], stored?: StoredAs, byteStride?: number): TestClip => ({
+    name,
+    stored,
+    byteStride,
+    channels: [{ node: 1, path: 'rotation', keys: angles.map((deg, s) => [s, turn([0, 1, 0], deg)]) }],
+  })
+
+  /** The file with its document changed, and as many bytes put before its binary data as asked for */
+  function changed(glb: ArrayBuffer, change: (json: Gltf2Json) => void, shift = 0): ArrayBuffer {
+    const model = documentOf(glb)
+    if (model.version !== 2) throw new Error('Not a glTF 2.0 file')
+    change(model.json)
+    for (const view of model.json.bufferViews ?? []) view.byteOffset = (view.byteOffset ?? 0) + shift
+    const json = new TextEncoder().encode(JSON.stringify(model.json))
+    const out = new Uint8Array(28 + json.length + shift + model.bin.byteLength)
+    const view = new DataView(out.buffer)
+    view.setUint32(12, json.length, true)
+    view.setUint32(20 + json.length, shift + model.bin.byteLength, true)
+    out.set(json, 20)
+    out.set(new Uint8Array(model.bin), 28 + json.length + shift)
+    return out.buffer
+  }
+
+  async function animationsOf(glb: ArrayBuffer): Promise<Animation[]> {
+    files.set('m.glb', glb)
+    return (await parseAnimationSetFromUrl('m.glb'))?.animations ?? expect.fail('no clips were read')
+  }
+
+  /** The same file's first clip as the nose wheel's reader has it */
+  function steeringKeysOf(glb: ArrayBuffer): AnimationKey[] {
+    const model = documentOf(glb)
+    const clip = model.version === 2 ? model.json.animations?.[0] : undefined
+    if (model.version !== 2 || !clip) throw new Error('No clip')
+    return readKeys(model.json, new DataView(model.bin), clip, clip.channels[0])
+  }
+
+  it.each<[string, StoredAs | undefined, number | undefined]>([
+    ['normalized int16', INT16, undefined],
+    ['interleaved floats', undefined, 28],
+    ['interleaved int16', INT16, 12],
+  ])('turn the wheel by the angle asked for when stored as %s', async (_, stored, byteStride) => {
+    files.set('mod.glb', fileWith(turning('GEAR_STEER', [60, 0, -60], stored, byteStride)))
+    const steering = (await parseGroundDataFromUrl('mod.glb'))?.noseWheel?.steering ?? expect.fail('no steering')
+    const animationSet = (await parseAnimationSetFromUrl('mod.glb')) ?? expect.fail('no clips')
+    const { model } = fakeModel(['Leg'])
+    for (const deg of [20, -35, 0]) {
+      poseClip(model, animationSet, steering.clip, steeringTime(steering, deg))
+      expect(nodeAngleDeg(model, 'Leg')).toBeCloseTo(Math.abs(deg), 1)
+    }
+  })
+
+  it.each<[string, StoredAs, number]>([
+    ['int8', { componentType: 5120, normalized: true }, 2],
+    ['uint8', { componentType: 5121, normalized: true }, 2],
+    ['int16', INT16, 4],
+    ['uint16', { componentType: 5123, normalized: true }, 4],
+  ])('are read as normalized %s, packed and with a stride, as the steering is', async (_, stored, digits) => {
+    for (const byteStride of [undefined, 12]) {
+      clearAnimationCache()
+      const glb = fileWith(turning('GEAR_STEER', [30, 90], stored, byteStride))
+      const keys = (await animationsOf(glb))[0].tracks.get('Leg')?.rotationKeys
+      expect(keys).toEqual(steeringKeysOf(glb))
+      turn([0, 1, 0], 90).forEach((part, i) => {
+        expect(keys?.[1].value[i]).toBeCloseTo(part, digits)
+      })
+    }
+  })
+
+  it.each([0, 2])('are the floats of a packed clip to the bit, %d bytes off a multiple of 4', async (shift) => {
+    const glb = changed(fileWith(turning('GEAR_STEER', [-50, 10, 70])), () => {}, shift)
+    const [clip] = await animationsOf(glb)
+    const stored = [-50, 10, 70].map((deg, time) => ({ time, value: turn([0, 1, 0], deg).map(Math.fround) }))
+    expect(clip.tracks.get('Leg')?.rotationKeys).toEqual(stored)
+    expect(steeringKeysOf(glb)).toEqual(stored)
+    expect(clip.duration).toBe(2)
+  })
+
+  it.each<[string, StoredAs | undefined, (json: Gltf2Json) => void]>([
+    ['numbers of a type a clip may not have', { componentType: 5122 }, () => {}],
+    [
+      'fewer values than times',
+      undefined,
+      ({ accessors, animations }) => {
+        if (accessors && animations) accessors[animations[0].samplers[0].output].count = 1
+      },
+    ],
+  ])('leave a clip with %s out, which is logged once, and the others in', async (_, stored, change) => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const glb = changed(fileWith(turning('spoilers', [0, 40], stored), turning('c_gear', [0, 90])), change)
+    expect((await animationsOf(glb)).map(({ name }) => name)).toEqual(['c_gear'])
+    await parseGroundDataFromUrl('m.glb')
+    expect(logged).toHaveBeenCalledOnce()
+    expect(logged.mock.calls[0].join(' ')).toMatch(/spoilers of m\.glb/)
   })
 })

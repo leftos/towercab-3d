@@ -14,7 +14,6 @@ import { lastObservedBy } from '@/stores/observationSearch'
 import { useReplayStore } from '@/stores/replayStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { drawnTimelines } from '@/stores/timeline/recordedTimelines'
-import type { ViewMode } from '@/types'
 import type { AircraftObservation, AircraftTimeline } from '@/types/aircraft-timeline'
 import type { Runway } from '@/types/airport'
 import type { TugsHandle } from '@/types/harness'
@@ -25,6 +24,7 @@ import { calculateHorizontalDistance } from '@/utils/cameraGeometry'
 import type { NoseWheelData } from '@/utils/gltf/types'
 import { getModelGroundData } from '@/utils/gltfAnimationParser'
 import type { OutsideLight } from '@/utils/naturalLight'
+import { NoseWheels } from '@/utils/noseWheelSteering'
 import { performanceMonitor } from '@/utils/performanceMonitor'
 import { aircraftLight, applyAircraftLight, sceneryNightGlow } from '@/utils/sceneryLight'
 import { aircraftColorShare } from '@/utils/surfaceLight'
@@ -47,7 +47,6 @@ const MAX_GROUND_DIFFERENCE_M = 1
 interface TugLook {
   /** The aircraft the frame shows, by callsign */
   drawnRef: RefObject<Map<string, DrawnAircraft>>
-  viewMode: ViewMode
   outsideLight: OutsideLight
   /** The brightness of the built-in aircraft models */
   brightness: number
@@ -164,6 +163,7 @@ class TugDrawing {
   private readonly tracker = createTugTracker()
   private readonly records = new Map<string, TugRecord>()
   private readonly poses = createNodePoses()
+  private readonly noseWheels = new NoseWheels()
   private timelines: Map<string, AircraftTimeline> | null = null
   /** The airport's runways, or null while they are not loaded */
   private runways: Runway[] | null = null
@@ -203,6 +203,7 @@ class TugDrawing {
       const timeline = timelines.get(callsign)
       if (timeline) this.findTug(this.recordOf(callsign), aircraft, timeline)
     }
+    this.noseWheels.endFrame()
     if (this.shown.length > TUG_POOL_SIZE) this.keepNearest()
 
     this.shownCallsigns.clear()
@@ -211,8 +212,9 @@ class TugDrawing {
     if (this.shown.length > 0) this.drawShown(look)
   }
 
-  /** Forgets every aircraft and hides its tug; the models stay for the next ones */
+  /** Forgets every aircraft, hides its tug and puts its nose wheel straight; the tug models stay for the next ones */
   forgetAll(): void {
+    this.noseWheels.straightenAll()
     this.tracked.length = 0
     this.timelines = null
     this.forgetAllBut(new Map())
@@ -280,6 +282,7 @@ class TugDrawing {
       record.isDrawn = false
       this.shown.push(record)
       this.tracked.push(record)
+      this.noseWheels.steer(aircraft.model, aircraft.url, record.tug.placement.noseWheelDeg)
     } catch (error) {
       this.logOnce(record, error)
     }
@@ -371,12 +374,11 @@ class TugDrawing {
     if (this.loadingFrames % GROUND_LOADING_FRAMES === 0) this.groundRevision++
   }
 
-  private drawShown({ viewMode, outsideLight, brightness }: TugLook): void {
+  private drawShown({ outsideLight, brightness }: TugLook): void {
     const light = aircraftLight(outsideLight)
     const glow = sceneryNightGlow(outsideLight.sunHeight)
-    const isTopDown = viewMode === 'topdown'
-    const [red, green, blue] = isTopDown ? [1, 1, 1] : getModelColorRgb(brightness, 'white')
-    const blendAmount = isTopDown ? 1 : getModelColorBlendAmount(brightness, 'white')
+    const [red, green, blue] = getModelColorRgb(brightness, 'white')
+    const blendAmount = getModelColorBlendAmount(brightness, 'white')
     // CesiumJS mixes a model's colour in after lighting it, so the colour has to darken by itself
     const share = aircraftColorShare(outsideLight, this.viewer.scene.highDynamicRange)
     scratchColor.red = red * share
@@ -490,14 +492,14 @@ function watchRecording(forget: () => void): () => void {
 }
 
 /**
- * Draws the pushback tugs of a viewer while the setting is on.
+ * Draws the pushback tugs of a viewer while the setting is on, and turns the nose wheels of their aircraft with them.
  *
  * Call it after useAircraftModels: its frame listener then runs after the one that says which aircraft are shown. All
  * that is remembered goes with the setting, the airport and the viewer, when the timelines are emptied and when a file is
  * opened or closed.
  *
  * Args:
- *   options: The viewer, the aircraft useAircraftModels shows, how the view is drawn and the airport.
+ *   options: The viewer, the aircraft useAircraftModels shows, the light outside and the airport.
  */
 export function usePushbackTugs({ viewer, airportIcao, ...view }: PushbackTugsOptions): void {
   const isOn = useSettingsStore((state) => state.graphics.pushbackTugs)

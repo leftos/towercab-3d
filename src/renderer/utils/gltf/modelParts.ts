@@ -61,7 +61,7 @@ export interface ModelPart extends MeshBounds {
   node: number | null
 }
 
-/** A gear clip whose keys could not be read */
+/** A clip whose keys could not be read */
 export interface UnreadClip {
   name: string
   error: unknown
@@ -121,11 +121,19 @@ function readNumbers(json: Gltf2Json, bin: DataView, accessorIndex: number): num
   )
 }
 
-/** The keys of one channel of a clip */
+/**
+ * The keys of one channel of a clip, in whichever number format and layout glTF 2.0 allows
+ *
+ * @throws When an accessor of the channel cannot be read or there are fewer values than times
+ */
 export function readKeys(json: Gltf2Json, bin: DataView, clip: GltfClip, channel: GltfChannel): AnimationKey[] {
   const sampler = clip.samplers[channel.sampler]
   const values = readNumbers(json, bin, sampler.output)
-  return readNumbers(json, bin, sampler.input).map(([time], i) => ({ time, value: values[i] }))
+  const times = readNumbers(json, bin, sampler.input)
+  if (values.length < times.length) {
+    throw new Error(`An animation has ${times.length} key times and only ${values.length} values`)
+  }
+  return times.map(([time], i) => ({ time, value: values[i] }))
 }
 
 /** The values a clip leaves each node it moves with at its last keys, by node index and then by path */

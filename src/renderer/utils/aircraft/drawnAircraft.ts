@@ -11,6 +11,8 @@ const POOL_START_MODEL_URL = './b738.glb'
 
 /** One aircraft as a frame shows it */
 export interface DrawnAircraft {
+  /** The model on screen */
+  model: Cesium.Model
   /** The address of the model on screen */
   url: string
   /** The rotation offset and scale it was drawn with */
@@ -35,7 +37,8 @@ export interface DrawnRecords {
 
 export const createDrawnRecords = (): DrawnRecords => ({ shown: new Map(), objects: new Map(), urls: new WeakMap() })
 
-const blankAircraft = (): DrawnAircraft => ({
+const blankAircraft = (model: Cesium.Model): DrawnAircraft => ({
+  model,
   url: POOL_START_MODEL_URL,
   placement: { rotationOffset: 0, scale: { x: 1, y: 1, z: 1 } },
   latitude: 0,
@@ -64,7 +67,8 @@ export function fillDrawnAircraft(
   wanted: { modelUrl: string; wantedUrl?: string },
   placement: ModelPlacement,
 ): void {
-  const drawn = records.objects.get(aircraft.callsign) ?? blankAircraft()
+  const drawn = records.objects.get(aircraft.callsign) ?? blankAircraft(model)
+  drawn.model = model
   drawn.url = records.urls.get(model) ?? POOL_START_MODEL_URL
   drawn.placement = placement
   drawn.latitude = aircraft.interpolatedLatitude

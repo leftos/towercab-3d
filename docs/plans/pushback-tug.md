@@ -285,7 +285,7 @@ One issue a part, under TC3D-363; what waits on what is on the issues.
 | Placement: where the tug stands, hitched and driving off, with its tests (part of TC3D-932) | TC3D-955 | `utils/tugPlacement.ts`, `utils/tugPlacement.test.ts`, `utils/aircraft/pushbackTug.ts`, `constants/pushbackTug.ts` |
 | Drawing, switched off: pool, fades (part of TC3D-932) | TC3D-956 | `hooks/usePushbackTugs.ts`, `utils/tugPool.ts`, `utils/aircraft/pushbackTug.ts` (`hasBackwardStep`), `CesiumViewer.tsx`, `useAircraftModels.ts` (says which aircraft it drew) |
 | The harness handle and its reasons, the tugs' timer, made-up pushes, the cost reading and first stills | TC3D-977 | `hooks/usePushbackTugs.ts`, `utils/tugReport.ts`, `utils/tugTracker.ts`, `utils/aircraft/pushbackTug.ts`, `useAgentHarness.ts`, `types/harness.ts`, `utils/performanceMonitor.ts`, `utils/frameStats.ts`, `types/performance.ts`, `scripts/dev/tugs/pushReplay.ts` |
-| The nose wheels turn with the tug (part of TC3D-932) | TC3D-957 | `hooks/usePushbackTugs.ts`, `useAircraftModels.ts` |
+| The nose wheels turn with the tug (part of TC3D-932) | TC3D-957 | `hooks/usePushbackTugs.ts`, `utils/noseWheelSteering.ts`, `utils/gltf/noseSteering.ts`, `utils/gltfAnimationParser.ts` (`poseClip`), `utils/aircraft/drawnAircraft.ts`, `CesiumViewer.tsx` |
 | The relay carries `headingIsTrue` | TC3D-930 | `src-tauri/src/server/observations.rs`, `types/remote.ts`, `SettingsSharedWorkerService.ts`, `useRemoteObservations.ts`, their tests |
 | The two tug models, by the modeller, then an art review | TC3D-931 | `scripts/ground-vehicles/`, `src/renderer/public/`, `CREDITS.md` |
 | Night lights and beacon | TC3D-933 | `hooks/usePushbackTugs.ts`, `utils/sceneryLight.ts` |

@@ -436,7 +436,7 @@ function CesiumViewer({
     silhouetteRefs,
     outsideLight,
   )
-  usePushbackTugs({ viewer, drawnRef, viewMode, outsideLight, airportIcao: currentAirport?.icao ?? null })
+  usePushbackTugs({ viewer, drawnRef, outsideLight, airportIcao: currentAirport?.icao ?? null })
 
   // =========================================================================
   // 7. Datablock Label Rendering

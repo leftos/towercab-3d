@@ -405,10 +405,11 @@ describe('what the hook says it drew', () => {
   })
 
   it('is the pool model under ./b738.glb, with the values of the aircraft', () => {
-    const { drawn, aircraft } = useOneAircraft('3d', DAY, true)
+    const { model, drawn, aircraft } = useOneAircraft('3d', DAY, true)
     aircraft.set('AAL1', { ...AIRCRAFT, interpolatedHeading: 33, timestamp: 12000, displayTime: 5000 })
     frame.draw()
     expect(drawn.current.get('AAL1')).toEqual({
+      model,
       url: './b738.glb',
       placement: { rotationOffset: 0, scale: { x: 1, y: 1, z: 1 } },
       latitude: 37,
@@ -439,6 +440,16 @@ describe('what the hook says it drew', () => {
     await loads[1](WITH_NORMALS)
     frame.draw()
     expect(shown()).toMatchObject({ url: './a320.glb', placement: { rotationOffset: 90 }, isStandIn: false })
+  })
+
+  it('has the model the aircraft is drawn with, through a swap', async () => {
+    const loads = holdLoads()
+    wanted.modelUrl = './c172.glb'
+    const { model, drawn } = useOneAircraft('3d', DAY, true)
+    expect(drawn.current.get('AAL1')?.model).toBe(model)
+    const landed = await loads[0](WITH_NORMALS)
+    frame.draw()
+    expect(drawn.current.get('AAL1')?.model).toBe(landed)
   })
 
   it('keeps the old model after a failed load', async () => {

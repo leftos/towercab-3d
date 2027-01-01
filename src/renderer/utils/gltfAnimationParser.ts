@@ -28,6 +28,7 @@ export { type AnimationClipClass, classifyAnimationClip, isGearClip } from './gl
 import type { Animation, AnimationKey, AnimationSet, AnimationTrack, ModelGroundData, NodeData } from './gltf'
 import { computeMinYAtGearState, getKeysAtTime, parseExtendedNodes, parseGroundDataGltf1 } from './gltf'
 import { type AnimationClipClass, classifyAnimationClip, isGearClip } from './gltf/clipNames'
+import { type GltfClip, readKeys, type UnreadClip } from './gltf/modelParts'
 import { readNoseWheel } from './gltf/noseWheelReader'
 
 // =============================================================================
@@ -130,7 +131,7 @@ export async function parseAnimationSetFromUrl(glbUrl: string): Promise<Animatio
       }
 
       const arrayBuffer = await response.arrayBuffer()
-      const animationSet = parseAnimationSetFromArrayBuffer(arrayBuffer)
+      const animationSet = parseAnimationSetFromArrayBuffer(arrayBuffer, glbUrl)
 
       if (animationSet && !parse.isForgotten) {
         animationSetCache.set(glbUrl, animationSet)
@@ -153,7 +154,7 @@ export async function parseAnimationSetFromUrl(glbUrl: string): Promise<Animatio
 /**
  * Parse animation set from a GLB array buffer
  */
-function parseAnimationSetFromArrayBuffer(arrayBuffer: ArrayBuffer): AnimationSet | null {
+function parseAnimationSetFromArrayBuffer(arrayBuffer: ArrayBuffer, glbUrl: string): AnimationSet | null {
   try {
     // Parse glTF JSON from GLB
     const dv = new DataView(arrayBuffer, 12, 4)
@@ -174,7 +175,10 @@ function parseAnimationSetFromArrayBuffer(arrayBuffer: ArrayBuffer): AnimationSe
     const nodes = parseNodes(gltfJson)
 
     // Parse animations
-    const animations = parseAnimations(gltfJson, binDataChunk)
+    const { animations, unread } = parseAnimations(gltfJson, binDataChunk)
+    for (const { name, error } of unread) {
+      console.error(`[AnimParser] Could not read the clip ${name} of ${glbUrl}, so it is not played:`, error)
+    }
 
     return { animations, nodes }
   } catch (error) {
@@ -219,83 +223,64 @@ function parseNodes(gltfJson: any): Map<string, NodeData> {
   return nodes
 }
 
+/** The clips of a file, with those left out because an accessor of theirs could not be read */
+interface ParsedClips {
+  animations: Animation[]
+  unread: UnreadClip[]
+}
+
 /**
  * Parse animations from glTF JSON and binary data
  */
 // biome-ignore lint/suspicious/noExplicitAny: glTF JSON parsing
-function parseAnimations(gltfJson: any, binData: ArrayBuffer): Animation[] {
-  const animations: Animation[] = []
-
-  if (!gltfJson.animations) return animations
-
-  for (let i = 0; i < gltfJson.animations.length; i++) {
-    const animJson = gltfJson.animations[i]
-    const name = animJson.name || `animation_${i}`
-    const tracks = new Map<string, AnimationTrack>()
-    let duration = 0
-
-    for (const channel of animJson.channels) {
-      const dofType = channel.target.path // 'translation', 'rotation', or 'scale'
-      const nodeIndex = channel.target.node
-      const node = gltfJson.nodes[nodeIndex]
-      if (!node) continue
-
-      const nodeName = node.name || `node_${nodeIndex}`
-
-      // Get or create track for this node
-      if (!tracks.has(nodeName)) {
-        tracks.set(nodeName, {
-          translationKeys: [],
-          rotationKeys: [],
-          scaleKeys: [],
-        })
-      }
-      const track = tracks.get(nodeName)!
-
-      const sampler = animJson.samplers[channel.sampler]
-
-      // Parse input accessor (keyframe times)
-      const inputAccessor = gltfJson.accessors[sampler.input]
-      const inputBufferView = gltfJson.bufferViews[inputAccessor.bufferView]
-      // Note: byteOffset can be undefined (means 0) - must handle to avoid NaN
-      const inputOffset = (inputBufferView.byteOffset || 0) + (inputAccessor.byteOffset || 0)
-      const inputData = new Float32Array(binData.slice(inputOffset, inputOffset + inputAccessor.count * 4))
-
-      // Parse output accessor (keyframe values)
-      const outputAccessor = gltfJson.accessors[sampler.output]
-      const outputBufferView = gltfJson.bufferViews[outputAccessor.bufferView]
-      const outputOffset = (outputBufferView.byteOffset || 0) + (outputAccessor.byteOffset || 0)
-      const componentCount = outputAccessor.type === 'VEC3' ? 3 : 4
-      const outputData = new Float32Array(
-        binData.slice(outputOffset, outputOffset + outputAccessor.count * componentCount * 4),
-      )
-
-      // Build keyframes
-      for (let j = 0; j < inputAccessor.count; j++) {
-        const time = inputData[j]
-        if (time > duration) duration = time
-
-        const value: number[] = []
-        for (let k = 0; k < componentCount; k++) {
-          value.push(outputData[j * componentCount + k])
-        }
-
-        const key = { time, value }
-
-        if (dofType === 'translation') {
-          track.translationKeys.push(key)
-        } else if (dofType === 'rotation') {
-          track.rotationKeys.push(key)
-        } else if (dofType === 'scale') {
-          track.scaleKeys.push(key)
-        }
-      }
+function parseAnimations(gltfJson: any, binData: ArrayBuffer): ParsedClips {
+  const parsed: ParsedClips = { animations: [], unread: [] }
+  const bin = new DataView(binData)
+  // A glTF 1.0 file has an object here, which has no length
+  const count = gltfJson.animations?.length ?? 0
+  for (let i = 0; i < count; i++) {
+    const clip = gltfJson.animations[i]
+    const name = clip.name || `animation_${i}`
+    try {
+      parsed.animations.push({ name, ...readTracks(gltfJson, bin, clip) })
+    } catch (error) {
+      parsed.unread.push({ name, error })
     }
-
-    animations.push({ name, duration, tracks })
   }
+  return parsed
+}
 
-  return animations
+/**
+ * The keys of a clip by the name of the node they move, and the time of its last key
+ *
+ * @throws When an accessor of the clip cannot be read
+ */
+// biome-ignore lint/suspicious/noExplicitAny: glTF JSON parsing
+function readTracks(gltfJson: any, bin: DataView, clip: GltfClip): Omit<Animation, 'name'> {
+  const tracks = new Map<string, AnimationTrack>()
+  let duration = 0
+  for (const channel of clip.channels) {
+    const { node: nodeIndex, path } = channel.target
+    const node = nodeIndex === undefined ? undefined : gltfJson.nodes[nodeIndex]
+    if (!node) continue
+    const nodeName = node.name || `node_${nodeIndex}`
+    const track = tracks.get(nodeName) ?? { translationKeys: [], rotationKeys: [], scaleKeys: [] }
+    tracks.set(nodeName, track)
+    const moved = keysOfPath(track, path)
+    for (const key of readKeys(gltfJson, bin, clip, channel)) {
+      if (key.time > duration) duration = key.time
+      moved?.push(key)
+    }
+  }
+  return { duration, tracks }
+}
+
+/** The keys of a track that a channel's path adds to, or undefined for a path that moves no node */
+function keysOfPath(track: AnimationTrack, path: string): AnimationKey[] | undefined {
+  if (path === 'translation') return track.translationKeys
+  if (path === 'rotation') return track.rotationKeys
+  if (path === 'scale') return track.scaleKeys
+  return undefined
 }
 
 // =============================================================================
@@ -649,6 +634,20 @@ function applyClipAtTime(
   }
 }
 
+/**
+ * Pose what one clip animates as the clip has it at a time. Nothing is cached: every call writes the nodes.
+ *
+ * @param model - Cesium Model primitive, ready
+ * @param animationSet - Parsed animation set
+ * @param clipName - The clip's name; every clip that has it is posed
+ * @param time - Clip time in seconds
+ */
+export function poseClip(model: Cesium.Model, animationSet: AnimationSet, clipName: string, time: number): void {
+  for (const animation of animationSet.animations) {
+    if (animation.name === clipName) applyClipAtTime(model, animationSet, animation, time, null)
+  }
+}
+
 // =============================================================================
 // Cache Management
 // =============================================================================
@@ -787,8 +786,8 @@ function parseGroundDataFromArrayBuffer(arrayBuffer: ArrayBuffer, glbUrl: string
   // Parse extended node data with hierarchy and mesh bounds
   const extendedNodes = parseExtendedNodes(gltfJson)
 
-  // Parse animations to identify gear-related nodes
-  const animations = parseAnimations(gltfJson, binDataChunk)
+  // Parse animations to identify gear-related nodes. readNoseWheel names a gear clip that cannot be read.
+  const { animations } = parseAnimations(gltfJson, binDataChunk)
   const gearAnimations = animations.filter((a) => isGearClip(a.name))
 
   // Compute ground data at both gear states

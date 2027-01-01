@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { isNoseSteeringClip } from '@/utils/gltf/clipNames'
 import { box, buildGlb2, documentOf, type TestClip, type TestNode, turn } from '@/utils/gltf/glbBuilder.test-support'
+import { steeringTime } from '@/utils/gltf/noseSteering'
 import { readNoseWheel } from '@/utils/gltf/noseWheelReader'
 import type { NoseSteering } from '@/utils/gltf/types'
 
@@ -256,6 +257,36 @@ describe('the steering of a nose wheel', () => {
         ]),
       ]),
     ).toBeNull()
+  })
+})
+
+describe('the clip time of a nose wheel angle', () => {
+  const sweep = (first: [number, number], neutralTime: number, last: [number, number]): NoseSteering => ({
+    clip: 'GEAR_STEER',
+    firstKeyTime: first[0],
+    firstKeyDeg: first[1],
+    neutralTime,
+    lastKeyTime: last[0],
+    lastKeyDeg: last[1],
+  })
+  const leftFirst = sweep([100, -50], 150, [170, 40])
+  const rightFirst = sweep([0, 60], 2, [5, -30])
+  const rightOnly = sweep([4, 0], 4, [6, 20])
+
+  it.each<[string, NoseSteering, number, number]>([
+    ['straight', leftFirst, 0, 150],
+    ['to the right', leftFirst, 10, 155],
+    ['to the left', leftFirst, -25, 125],
+    ['past the right end', leftFirst, 60, 170],
+    ['past the left end', leftFirst, -60, 100],
+    ['to the right where that comes first', rightFirst, 30, 1],
+    ['to the left where that comes last', rightFirst, -10, 3],
+    ['past the right end where that comes first', rightFirst, 90, 0],
+    ['to the only side there is', rightOnly, 5, 4.5],
+    ['to the side there is not', rightOnly, -5, 4],
+    ['straight with one side only', rightOnly, 0, 4],
+  ])('is right for a wheel %s', (_, steering, deg, time) => {
+    expect(steeringTime(steering, deg)).toBeCloseTo(time, 9)
   })
 })
 

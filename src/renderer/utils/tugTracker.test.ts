@@ -3,6 +3,7 @@
  * The pushback tug of each aircraft from frame to frame: what it is placed by in each phase, and that a frame shows the
  * same tug however it was reached.
  */
+import type * as Cesium from 'cesium'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { aircraftDimensionsService } from '@/services/AircraftDimensionsService'
 import type { AircraftObservation } from '@/types/aircraft-timeline'
@@ -108,6 +109,7 @@ function show(tracker: TugTracker, samples: AircraftObservation[], s: number, fr
   return tracker.update({
     callsign: CS,
     aircraft: {
+      model: {} as Cesium.Model,
       url: './b738.glb',
       placement: { rotationOffset: 0, scale: { x: 1, y: 1, z: 1 } },
       altitudeM: 3,

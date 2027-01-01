@@ -129,6 +129,22 @@ function neutralOf(sweep: Sweep, angles: number[], keys: AnimationKey[]): { time
 }
 
 /**
+ * The time in a steering clip at which the wheel stands at an angle. The clip is taken to turn evenly from its neutral
+ * to either end.
+ *
+ * @param steering - How the clip steers the wheel
+ * @param deg - The angle against straight ahead, in degrees, positive to the aircraft's right
+ * @returns The clip time in seconds, that of the clip's end for an angle past it
+ */
+export function steeringTime(steering: NoseSteering, deg: number): number {
+  const { firstKeyTime, neutralTime, lastKeyTime, firstKeyDeg, lastKeyDeg } = steering
+  const isTowardLast = Math.sign(deg) === Math.sign(lastKeyDeg)
+  const [endTime, endDeg] = isTowardLast ? [lastKeyTime, lastKeyDeg] : [firstKeyTime, firstKeyDeg]
+  if (deg === 0 || Math.sign(deg) !== Math.sign(endDeg)) return neutralTime
+  return neutralTime + (endTime - neutralTime) * Math.min(1, deg / endDeg)
+}
+
+/**
  * Read the steering of a model's nose wheel.
  *
  * The neutral is the middle key of the clip's sweep. Neither the pose a converted node rests in nor the clip's first
