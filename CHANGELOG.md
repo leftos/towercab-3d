@@ -42,6 +42,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - A 777-300 without a model of its own is now drawn with one of its own length, not a 777-200's.
 - A click in an inset now gives it the keyboard again, so its camera keys work at once.
 - One tap on the + or - button of a touch screen now zooms by one step, not two.
+- The height shown in the top-down view is now really in feet; it was metres with the label ft.
+- **M** now turns the measuring tool on and off, as the keyboard help always said.
 - When the weather service is too busy to answer, the app now asks again after a minute instead of five.
 - A browser on another device now gets the smooth vNAS positions also when you join or change a session after it connected.
 - Phase labels such as Rolling and Roll Out now name the runway the aircraft is on, and its right end.

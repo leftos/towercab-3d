@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { electronMigrationMessage, SETTINGS_IMPORTED_TEXT } from '@/components/UI/settings/panels/ImportExportPanel'
 import type { ViewOrigin } from '@/types/mod'
 import { fieldElevationFt } from '@/utils/fieldElevation'
+import { formatTopdownHeight } from '@/utils/topdownHeight'
 import { useActiveViewportCamera } from '../../hooks/useActiveViewportCamera'
 import { CAB_ITEM_LABEL, CAB_TITLE, useCabInUse } from '../../hooks/useCabInUse'
 import { modService } from '../../services/ModService'
@@ -778,7 +779,7 @@ function ControlsBar() {
                       HDG {hasReference ? formatHeading(heading) : '--'}
                     </span>
                     <span className="info-item" title="Above ground level">
-                      AGL {hasReference ? `${Math.round(topdownAltitude).toLocaleString()} ft` : '--'}
+                      AGL {hasReference ? formatTopdownHeight(topdownAltitude) : '--'}
                     </span>
                   </>
                 ) : (
