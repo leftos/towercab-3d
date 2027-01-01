@@ -43,7 +43,9 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
         id: 'weather.report.enableInterpolation',
         fileKeys: ['weather.enableWeatherInterpolation'],
         label: 'Blend nearby stations',
-        hint: 'Mixes the METARs of the 3 stations nearest to the camera.',
+        hint:
+          'Mixes the METARs of the 3 stations nearest to the camera while no airport is selected. ' +
+          'With an airport selected, its own report counts.',
         keywords: ['interpolate from', 'interpolation', 'report'],
         dependsOn: weatherEffects,
         get: (settings) => settings.weather.enableWeatherInterpolation,

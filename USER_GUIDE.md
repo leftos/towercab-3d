@@ -1156,7 +1156,7 @@ A setting that depends on another stays in view, disabled, with the reason: "Nee
 | Setting | Description | Default |
 |---------|-------------|---------|
 | **Weather effects** | Fetches real weather data for the current airport; the settings below depend on it | On |
-| **Blend nearby stations** | Blends the 3 nearest METAR stations by camera position; when more than one is blended, a line lists them with their weights | On |
+| **Blend nearby stations** | Blends the 3 nearest METAR stations by camera position while no airport is selected; when more than one is blended, a line lists them with their weights | On |
 | **Weather quality** | Cloud, fog, rain and snow detail: Low, Medium or High. Lower draws clouds nearer and coarser and fewer drops and flakes for a faster frame; smaller inset windows use a lower quality. Low also leaves cloud edges smooth, the ground dry in rain and the cab glass clear. Graphics quality on the Scene tab sets it too | High in the desktop app; in a browser, High without touch, Medium on iPads, Low on phones |
 
 **Clouds**
