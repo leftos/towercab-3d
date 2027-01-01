@@ -28,10 +28,10 @@ export const PUSH_STRAIGHT_M = 5
 /** How long a tug takes to fade in */
 export const TUG_APPEAR_MS = 1000
 
-/** How long a tug takes to let go, backing straight off by TUG_LET_GO_DISTANCE_M */
+/** How long a tug takes to let go, moving straight off by TUG_LET_GO_DISTANCE_M */
 export const TUG_LET_GO_MS = 6000
 
-/** How far a tug backs straight off as it lets go */
+/** How far a tug moves straight off as it lets go */
 export const TUG_LET_GO_DISTANCE_M = 6
 
 /** How long a tug takes to leave */
@@ -54,3 +54,42 @@ export const TUG_TOWBARLESS_MIN_LENGTH_M = 48
 
 /** Tail-wheel types, which get no tug */
 export const TUG_TAILWHEEL_TYPES: ReadonlySet<string> = new Set(['DC3', 'C47', 'DC3S', 'DC3T'])
+
+/** The most a tug or its bar stands off the aircraft's heading */
+export const TUG_MAX_ANGLE_DEG = 60
+
+/** The travel of the nose wheel that the bar or the low tug looks back over for its direction */
+export const TUG_LOOK_BACK_M = 1
+
+/** The travel of the nose wheel over which a direction is averaged */
+export const TUG_AVERAGE_M = 1.25
+
+/** The step between the points of travel a direction is averaged over */
+export const TUG_AVERAGE_STEP_M = 0.25
+
+/** The most the tow-bar tug stands off its bar */
+export const TUG_HINGE_MAX_DEG = 15
+
+/** The travel of the hitch pin that the tow-bar tug looks back over for its direction, and swings off its bar's over */
+export const TUG_BODY_LOOK_BACK_M = 2
+
+/** How far ahead of the nose tip the tow-bar tug's hitch pin stands */
+export const TUG_BAR_CLEARANCE_M = 0.4
+
+/** The shortest and longest tow bar */
+export const TUG_BAR_LENGTH_M = { min: 2.6, max: 6.3 } as const
+
+/** The radius of the quarter turn each kind of tug leaves by */
+export const TUG_TURN_RADIUS_M = { towBar: 7.7, towbarless: 10.5 } as const
+
+/** How far a tug goes on after its quarter turn */
+export const TUG_AWAY_DISTANCE_M = 30
+
+/** How far each of the low tug's gates opens */
+export const TUG_GATE_OPEN_DEG = 90
+
+/** How long the low tug's gates take to open, and to close */
+export const TUG_GATE_MS = 1000
+
+/** How far the nose wheel is behind the low tug when its gates start to close */
+export const TUG_GATE_CLEAR_M = 3

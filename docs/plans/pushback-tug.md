@@ -41,7 +41,7 @@ These are written procedures and accident reports. No video was watched for this
 - **The drawn state has no source.** `InterpolatedAircraftState` does not say which feed drew it, and `TimelineInterpolationResult.source` is the newest report's, which reads `vatsim` just after a VATSIM report even while vNAS samples are drawn. The tug must look at the samples.
 - **RealTraffic's heading may be its track.** With no true heading in the data, `RealTrafficService` uses the track and the sample carries `headingIsTrue: false`. The relay carries the flag to remote browsers. Its reports come 2 to 3 s apart, not every second.
 - **Drawn motion runs behind.** A vNAS aircraft is drawn about 1.15 s late, so one newer sample is usually already known. The timeline keeps 5 minutes of samples, up to 400.
-- Flashing lamps and lights that come on after dusk exist on `feat/custom-scenery` (`SceneryShaders` in `utils/sceneryLight.ts`, `utils/lampFlash.ts`), not on `main`.
+- **Flashing lamps and lights that come on after dusk** exist: `SceneryShaders` in `utils/sceneryLight.ts`, and `hooks/useLampFlash.ts`, which steps the lamps.
 
 ## Decisions
 
@@ -149,7 +149,7 @@ The position is scaled by the model's own length scale. For an aircraft with no 
 ### Hitched, going straight
 
 - The nose tip is 2.2 m (CRJ7), 4.1 m (B738), 5.1 m (A320) and 5.9 m (B752) ahead of the wheel.
-- **Tow-bar tug:** its bumper stands 0.4 m ahead of the nose tip. The bar fills the gap, so it is 2.6 to 6.3 m long: the middle of the bar is a node of its own, stretched to fit.
+- **Tow-bar tug:** its hitch pin stands 0.4 m ahead of the nose tip. The bar runs from the nose wheel to the pin, so it is 2.6 to 6.3 m long: the middle of the bar is a node of its own, stretched to fit.
 - **Towbarless tug:** its cradle sits on the nose wheel and its body runs forward under the nose. The nose is not lifted.
 - **Height:** the wheels' ground height of the aircraft, plus the difference of the drawn terrain between tug and aircraft, held within 1 m.
 
@@ -157,17 +157,16 @@ The position is scaled by the model's own length scale. For an aircraft with no 
 
 A pushed aircraft pivots near its main wheels, so its nose swings wide and the tug pushes at an angle. That angle is the direction the nose wheel is really moving in. For a B738 at 2.7 kt turning 3 degrees a second it is 30 degrees, and the tug's middle stands about 3.4 m off the aircraft's centreline.
 
-- **The bar and the towbarless tug** point along the nose wheel's path: from where it is to where it was 1 m of travel ago, averaged over the last second.
-- **The tow-bar tug** hangs on the bar's end and points along that end's path over its last 2 m, so tug and bar bend against each other, as real ones do.
-- The angle is held within 60 degrees of the centreline.
-- The nose wheels turn by the model's steering clip, whose neutral is the middle of the clip's sweep. Many clips reach 90 to 180 degrees, so what draws them holds the wheel within 60.
-- Before 1 m has been travelled the angle is blended in from straight. Once stopped it holds, since the look back runs along the path, not the clock.
-
-Worked out with one sample a second, averaging keeps the angle within 2 degrees on average and turns it at 22 degrees a second at most. Without averaging it is 1.3 degrees and 51: a visible twitch at each sample. The largest error, about 21 degrees, comes at the final braking.
+- **The angles follow the distance pushed,** not the clock. The nose wheel's path is chained from the backward steps alone, so a pause holds the angles, and a creep forward or a jump neither turns the tug nor rolls its wheels.
+- **The bar and the towbarless tug** point along that path: from where the nose wheel is to where it was 1 m of travel earlier, averaged over the last 1.25 m of travel.
+- **The tow-bar tug** hangs on the bar's end and points along that end's path over its last 2 m, averaged the same way, so tug and bar bend against each other, as real ones do. It folds 15 degrees against its bar at most.
+- The angles of bar and tug are held within 60 degrees of the centreline.
+- The nose wheels turn to the bar's angle, or the low tug's, by the model's steering clip, and straighten as the tug fades. The clip's neutral is the middle of its sweep. Many clips reach 90 to 180 degrees, so what draws them holds the wheel within 60.
+- The bar and the low tug are blended in from straight over the first metre of travel, and the tow-bar tug's fold against its bar over the first 2 m.
 
 For a model whose nose wheel comes from rule 3, everything is the same but the hitch point, which can be off by a metre or two. The tow-bar tug still clears the nose, because it is placed from the tip.
 
-The tug's position always hangs on the pose the aircraft is drawn at that frame, so it never slides against the nose. Only its angle comes from the samples.
+While hitched, the tug's position hangs on the pose the aircraft is drawn at that frame, so it never slides against the nose; only its angles and the roll of its wheels come from the samples. Once it lets go, it drives off from where the aircraft stood at that moment.
 
 ## Life cycle
 
@@ -175,12 +174,13 @@ The tug's position always hangs on the pose the aircraft is drawn at that frame,
 |---|---|---|
 | Appearing | Push found, first 1 s | Fades in, already hitched |
 | Hitched | To 25 s after the last backward step | Pushes, or stands with the aircraft |
-| Letting go | Next 6 s | The tow-bar tug backs straight off by 6 m, the bar with it. The low tug opens its gates, then drives 6 m straight ahead, cab first |
+| Letting go | Next 6 s | The tow-bar tug backs straight off by 6 m, the bar with it and swinging into line behind it. The low tug opens its gates, then drives 6 m straight ahead, cab first, and closes them once the nose wheel is clear |
 | Leaving | About 20 s | The tow-bar tug backs through a quarter turn (radius 7.7 m), the low one curves forward through it (radius 10.5 m); then about 30 m to the side at up to 3 m/s |
 | Gone | Last 1.5 s of leaving | Fades out |
 
 - **The low tug never backs.** It leaves cab first, straight ahead, then curves forward toward the stand, and its gates are open before it moves.
-- **The wheels roll** by the distance driven along the path.
+- **The wheels roll** by the distance the nose wheel has been pushed, then by the distance the tug drives.
+- **A second push starts anew:** its angles and the roll of the wheels grow from nothing, whatever the first push left.
 - **Which side:** the side the push came from, where the stand is. After a straight push (under 5 m to either side) it is the aircraft's right, as in the Heathrow report.
 - Real crews need longer than 25 s, but the aircraft may taxi at any time, and a tug that is late to leave gets driven through. The whole exit takes about 50 s after the stop.
 - **Nothing tells the push beforehand.** The feeds carry no "about to push", so a tug that waits hitched before the push would have to stand at every parked airliner.
@@ -227,7 +227,7 @@ vNAS often goes quiet for an aircraft that stands still, so silence after a push
 | [FlightGear's Goldhofert and Douglas tugs](https://gitlab.com/flightgear/fgdata/-/tree/next/Models/Airport/Pushback) | From the project our built-in aircraft come from, and this app is GPL-2.0 too | Detailed low tugs of 19,119 and 21,932 triangles, over the budget; company names on them; one credits another author, whose licence is unread |
 | [Airport pushback tug by Pilot_WL](https://sketchfab.com/3d-models/airport-pushback-tug-d165180208494a90a604d3811c94a1a6) | Towbarless and detailed | **Out:** non-commercial licence, 54,100 triangles |
 
-No free towbarless tug that the app may ship was found, and the towbarless kind is the one that fits under a wide-body's nose. The two are built here. A plain block of the true size stands in while the code is built.
+No free towbarless tug that the app may ship was found, and the towbarless kind is the one that fits under a wide-body's nose. The two are built here.
 
 **The two models,** whose full specification is [the brief](../modelling/briefs/pushback-tugs.md):
 
@@ -246,8 +246,7 @@ No free towbarless tug that the app may ship was found, and the towbarless kind 
 ## The setting
 
 - **Pushback Tugs**, on, per device: `graphics.pushbackTugs`. Hint: "Draws a tug at the nose of airliners being pushed back. Needs vNAS or RealTraffic data."
-- With the settings drawer (`feat/settings-drawer`): the field and its default in `types/settings.ts`, a higher `version` in `settingsStore.ts`, and one `deviceSetting` toggle in `registry/models.ts`, section "Aircraft rendering", id `models.rendering.pushbackTugs`, with its `fileKeys`.
-- Before the drawer is merged, the same field gets a row in `SettingsAircraftLabelsTab.tsx` and a line in `SettingsTreeBuilder.ts`. Building the row after the merge saves doing it twice.
+- In the settings drawer: the field and its default in `types/settings.ts`, a higher `version` in `settingsStore.ts`, and one `deviceSetting` toggle in `components/UI/settings/registry/models.ts`, section "Look and motion", id `models.rendering.pushbackTugs`, with its `fileKeys`.
 - It belongs to no graphics quality level: it costs too little. Insets get it with the other graphics settings. No Rust change, since it is not a shared setting.
 
 ## How an agent checks it
@@ -262,7 +261,7 @@ No free towbarless tug that the app may ship was found, and the towbarless kind 
 
 - **Rule** (`tests/motion/pushbackTug.test.ts`): each row of the two "not a push" and "cut short" tables; both thresholds from just under and just over; a pause of 24 s and of 26 s; the A320 of `sim.ts` through its curved push; a parked aircraft with noise.
 - **No memory:** the state at an instant is the same whether reached by playing, by scrubbing back or by a first look, for every instant of a push.
-- **Placement:** heading north and pushed south puts the tug north of the nose, facing south; a turn puts it on the outer side; the bumper is never closer than 0.4 m to the nose tip going straight; the angle never passes 60 degrees.
+- **Placement** (`utils/tugPlacement.test.ts`): heading north and pushed south puts the tug north of the nose, facing south; a turn puts it on the outer side; the hitch pin is never closer than 0.4 m to the nose tip going straight; neither angle passes 60 degrees, and the tow-bar tug never folds more than 15 against its bar.
 - **Nose wheel:** a small glTF per rule, plus every row of the built-in table lying between the model's middle and its tip.
 - **Pool:** a 25th push draws the nearest 24; turning the setting off frees all; a failed load leaves the aircraft drawn.
 - **Relay:** `headingIsTrue` survives the trip to a remote browser, and a host that predates the field reads as not true for RealTraffic.
@@ -276,14 +275,16 @@ One issue a part, under TC3D-363; what waits on what is on the issues.
 |---|---|---|
 | The push rule and phases, with their tests | TC3D-928 | `utils/aircraft/pushbackTug.ts`, `constants/pushbackTug.ts`, `aircraftTimelineStore.ts` (reading a callsign's drawn samples), `tests/motion/pushbackTug.test.ts` |
 | The nose wheel: three rules, the built-in table and its script, and which models can steer | TC3D-929 | `utils/gltf/groundDataComputation.ts`, `utils/gltf/types.ts`, `utils/gltfAnimationParser.ts`, `constants/builtinNoseWheels.ts`, `scripts/dev/` |
-| Drawing: placement, pool, fades, the turning nose wheels, the harness, with a plain block as a stand-in; the cost reading | TC3D-932 | `utils/tugPlacement.ts`, `hooks/usePushbackTugs.ts`, `CesiumViewer.tsx`, `useAircraftModels.ts` (says which aircraft it drew), `useAgentHarness.ts`, `types/harness.ts` |
+| Placement: where the tug stands, hitched and driving off, with its tests (part of TC3D-932) | TC3D-955 | `utils/tugPlacement.ts`, `utils/tugPlacement.test.ts`, `utils/aircraft/pushbackTug.ts`, `constants/pushbackTug.ts` |
+| Drawing, switched off: pool, fades, the harness; the cost reading (part of TC3D-932) | TC3D-956 | `hooks/usePushbackTugs.ts`, `CesiumViewer.tsx`, `useAircraftModels.ts` (says which aircraft it drew), `useAgentHarness.ts`, `types/harness.ts` |
+| The nose wheels turn with the tug (part of TC3D-932) | TC3D-957 | `hooks/usePushbackTugs.ts`, `useAircraftModels.ts` |
 | The relay carries `headingIsTrue` | TC3D-930 | `src-tauri/src/server/observations.rs`, `types/remote.ts`, `SettingsSharedWorkerService.ts`, `useRemoteObservations.ts`, their tests |
 | The two tug models, by the modeller, then an art review | TC3D-931 | `scripts/ground-vehicles/`, `src/renderer/public/`, `CREDITS.md` |
 | Night lights and beacon | TC3D-933 | `hooks/usePushbackTugs.ts`, `utils/sceneryLight.ts` |
 | Record real pushes from vNAS and RealTraffic and set the thresholds from them; needs the owner's sign-in and live traffic | TC3D-934 | A dev script in `scripts/dev/`; this document |
-| The setting, the user guide, the changelog, a Tasks row; the tug is switched on | TC3D-935 | `types/settings.ts`, `settingsStore.ts`, `registry/models.ts`, `USER_GUIDE.md`, `CHANGELOG.md`, `docs/architecture/aircraft-drawing.md` |
+| The setting, the user guide, the changelog; the tug is switched on | TC3D-935 | `types/settings.ts`, `settingsStore.ts`, `registry/models.ts`, `USER_GUIDE.md`, `CHANGELOG.md` |
 
-The drawing part brings the setting's field, off, so users see nothing until the last part adds its row and turns it on.
+The drawing part (TC3D-956) brings the setting's field, off, so users see nothing until the last part adds its row and turns it on.
 
 ## Risks
 

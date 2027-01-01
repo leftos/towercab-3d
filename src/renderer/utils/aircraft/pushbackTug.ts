@@ -35,7 +35,7 @@ import { mpsToKnots } from '@/utils/coordinates'
 export type TugPhase = 'appearing' | 'hitched' | 'lettingGo' | 'leaving'
 export type TugKind = 'towBar' | 'towbarless'
 export type TugSide = 'left' | 'right'
-type TugSource = keyof typeof PUSH_START
+export type TugSource = keyof typeof PUSH_START
 
 /** What the samples do not say */
 export interface TugFacts {
@@ -78,7 +78,7 @@ export interface Push {
 }
 
 /** The movement between two neighbouring samples of one source */
-interface Step {
+export interface Step {
   from: AircraftObservation
   to: AircraftObservation
   /** Displacement against the mean of the two headings, negative when forward */
@@ -253,6 +253,25 @@ const emptyTrack = (): SourceTrack => ({ last: null, recent: [], seen: new Set()
 const emptyTracks = (): Search['tracks'] => ({ vnas: emptyTrack(), realtraffic: emptyTrack() })
 
 /**
+ * The movements a source's samples show, as the push search takes them: none for a late copy, over a gap too long to
+ * say anything, too fast to be a push, or across the end of a recording's run.
+ *
+ * Args:
+ *   samples: The aircraft's samples by observedAt, sources mixed.
+ *   source: The source whose steps are given.
+ */
+export function sampleSteps(samples: AircraftObservation[], source: TugSource): Step[] {
+  let track = emptyTrack()
+  const steps: Step[] = []
+  for (const sample of samples) {
+    const step = sample.source === source ? advance(track, source, sample) : null
+    if (step) steps.push(step)
+    if (sample.sourceEnd) track = emptyTrack()
+  }
+  return steps
+}
+
+/**
  * Ends a recording's run: no step crosses its end. A run that ends at its last sample's own time says nothing of when a
  * drop came, so it cuts nothing.
  */
@@ -310,10 +329,16 @@ function leftByCut(cut: Cut | null, time: number): number {
   return time >= cut.at + cut.fadeMs ? 0 : 1 - (time - cut.at) / cut.fadeMs
 }
 
+/** The push whose tug is shown at an instant: the one replaced, while its tug still fades before the new one appears */
+export function pushShownAt(push: Push, time: number): Push {
+  return push.replaced && time < push.startedAt ? push.replaced : push
+}
+
 /** The tug of a found push at the displayed instant, or null when there is none then */
-export function phaseOf(push: Push | null, displayTime: number): TugState | null {
-  if (!push) return null
-  if (displayTime < push.startedAt) return phaseOf(push.replaced, displayTime)
+export function phaseOf(found: Push | null, displayTime: number): TugState | null {
+  if (!found) return null
+  const push = pushShownAt(found, displayTime)
+  if (displayTime < push.startedAt) return null
   const clock = phaseByClock(push, displayTime)
   const left = leftByCut(push.cut, displayTime)
   if (!clock || left === 0) return null
