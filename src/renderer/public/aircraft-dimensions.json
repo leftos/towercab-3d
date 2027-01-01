@@ -95,6 +95,10 @@
     "length": 72.73,
     "wingspan": 79.77
   },
+  "A3ST": {
+    "length": 56.15,
+    "wingspan": 44.84
+  },
   "A400": {
     "length": 45.11,
     "wingspan": 42.4
@@ -503,6 +507,10 @@
     "length": 71.69,
     "wingspan": 64.92
   },
+  "BN2P": {
+    "length": 10.86,
+    "wingspan": 14.92
+  },
   "BT36": {
     "length": 8.38,
     "wingspan": 11.52
@@ -795,6 +803,10 @@
     "length": 36.21,
     "wingspan": 24.84
   },
+  "CRJX": {
+    "length": 39.1,
+    "wingspan": 26.2
+  },
   "CRUZ": {
     "length": 6.49,
     "wingspan": 8.78
@@ -971,6 +983,10 @@
     "length": 9.14,
     "wingspan": 11.28
   },
+  "F100": {
+    "length": 35.53,
+    "wingspan": 28.08
+  },
   "F15": {
     "length": 19.45,
     "wingspan": 13.05
@@ -998,6 +1014,14 @@
   "F406": {
     "length": 11.89,
     "wingspan": 15.09
+  },
+  "F50": {
+    "length": 25.25,
+    "wingspan": 29
+  },
+  "F70": {
+    "length": 30.91,
+    "wingspan": 28.08
   },
   "F900": {
     "length": 20.21,

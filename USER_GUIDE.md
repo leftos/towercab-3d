@@ -1267,7 +1267,8 @@ TowerCab 3D takes the first of these that it finds among your FSLTL and AIG mode
 3. **VMR Rule**: A model that one of your imported VMR files names for the type and airline
 4. **Airline Fallback**: The airline's model nearest in size, scaled to fit
 5. **Plain Livery**: The type's livery with no airline (ZZZZ)
-6. **Dimension Match**: The model of any airline nearest in size, scaled to fit
+6. **Same Type**: For an aircraft without an airline code, the type's livery with neither an airline nor a registration, then another private aircraft's livery, whose registration can be read on it. For a type whose size TowerCab 3D does not know, any installed model of that type
+7. **Dimension Match**: The model of any airline nearest in size, scaled to fit
 
 When none of these fits, VMR files in the `mods/` folder are tried, then the built-in models.
 

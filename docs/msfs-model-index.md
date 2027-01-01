@@ -125,7 +125,10 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 3. **User VMR rules**: the rule's alternatives, the first one with a cached or convertible model. A converted GLB of a named model answers even when no source lists it or a source's conversion of it failed.
 4. **Closest for the airline**: the airline's model closest in wingspan and length, with a scale factor.
 5. **Generic**: the type's ZZZZ (no-airline) livery.
-6. **Closest of any airline**: closest by size, skipping liveries registered to a private aircraft (no airline code, non-empty registration).
+6. **Same type** (`sameType`): another livery of the exact type, at its own size. For an aircraft with no airline code, the plain livery (no airline code, no registration), then a private one. For a type without a known size, the type's first livery that is not private, then a private one. An aircraft that is both gets them in that order.
+7. **Closest of any airline**: closest by size, skipping liveries registered to a private aircraft (no airline code, non-empty registration).
+
+A model from step 5 or 6 is reported as `fallback`, and as `pending` while it converts.
 
 Of the exact type-and-airline liveries only the first 3 in step 2's order may be converted, whichever step finds them; any other is drawn only if already converted (`mayConvert` on each of `matchCandidates`' candidates).
 

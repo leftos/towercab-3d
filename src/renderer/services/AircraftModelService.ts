@@ -447,6 +447,9 @@ function msfsResult(
   return { modelUrl, scale, matchType, matchedModel: modelName, dimensions, rotationOffset: 180, isFsltl: true }
 }
 
+/** Steps that draw another model of the exact type at its own size, reported as a fallback once it can be drawn */
+const STAND_IN_STEPS: ReadonlySet<MatchCandidate['step']> = new Set(['generic', 'sameType'])
+
 /** The dimensions assumed for an aircraft whose own are unknown */
 const B738_DIMENSIONS: AircraftDimensions = { wingspan: 35.78, length: 39.47 }
 
@@ -652,7 +655,7 @@ class AircraftModelServiceClass {
 
     const scale = 'scale' in candidate ? candidate.scale : null
     const result = this.tryModel(candidate.model, scale, mayConvert, lookup)
-    if (result && candidate.step === 'generic') result.matchType = 'fallback'
+    if (result?.matchType === 'exact' && STAND_IN_STEPS.has(candidate.step)) result.matchType = 'fallback'
     return result
   }
 

@@ -104,10 +104,44 @@ describe('AircraftModelService model cache', () => {
 
     const registered = aircraftModelService.getModelInfo('C172', 'N100VE')
     expect(registered.matchedModel).toBe('FSLTL_C172_N100VE')
+    expect(registered.matchType).toBe('exact')
 
     const other = aircraftModelService.getModelInfo('C172', 'N200XY')
-    expect(other.matchedModel).not.toBe('FSLTL_C172_N100VE')
-    expect(other.modelUrl).not.toContain('FSLTL_C172_N100VE')
+    expect(other.matchedModel).toBe('FSLTL_C172_N100VE')
+    expect(other.matchType).toBe('fallback')
+  })
+
+  it.each([
+    ['a plain livery', null],
+    ["another aircraft's private livery", 'N999ZZ'],
+  ])('draws %s of the type at its own size, reported as a fallback', (_case, atcId) => {
+    seedFsltlModels(sourceModel({ modelName: 'FSLTL_C172_STAND_IN', atcId }))
+    stubSourceLookup(['FSLTL_C172_STAND_IN'])
+
+    const info = aircraftModelService.getModelInfo('C172', 'N100VE')
+
+    expect(info).toMatchObject({ matchedModel: 'FSLTL_C172_STAND_IN', matchType: 'fallback', scale: { x: 1, y: 1, z: 1 } })
+  })
+
+  it.each([
+    ['a plain livery', null],
+    ['a generic livery', 'ZZZZ'],
+  ])('reports %s not yet converted as pending, and as a fallback once converted', async (_case, airlineCode) => {
+    const cached: string[] = []
+    seedFsltlModels(sourceModel({ modelName: 'FSLTL_C172_LATER', airlineCode }))
+    stubSourceLookup(cached)
+    const conversion = Promise.resolve({ success: true, glbPath: 'C:/cache/FSLTL_C172_LATER.glb' })
+    vi.spyOn(msfs, 'convertModel').mockReturnValue(conversion)
+
+    const converting = aircraftModelService.getModelInfo('C172', 'N100VE')
+    expect(converting).toMatchObject({ matchedModel: 'FSLTL_C172_LATER', matchType: 'pending', modelUrl: '' })
+
+    cached.push('FSLTL_C172_LATER')
+    await conversion
+
+    const converted = aircraftModelService.getModelInfo('C172', 'N100VE')
+    expect(converted).toMatchObject({ matchedModel: 'FSLTL_C172_LATER', matchType: 'fallback' })
+    expect(converted.modelUrl).toContain('FSLTL_C172_LATER')
   })
 
   it('the same registered callsign hits the cache', () => {

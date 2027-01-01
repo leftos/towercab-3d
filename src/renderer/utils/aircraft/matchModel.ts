@@ -57,12 +57,16 @@ export interface ModelIndex {
   firstOfTypeByAirline: Map<string, Map<string, SourceModelInfo>>
   /** The first model of each type that may win a size match against any airline */
   firstOfType: Map<string, SourceModelInfo>
+  /** The first livery of each type with neither an airline nor a registration */
+  plainByType: Map<string, SourceModelInfo>
+  /** The first private livery of each type */
+  privateByType: Map<string, SourceModelInfo>
 }
 
 /** A model a step of the match found. A rule's model is null when the index does not hold its name. */
 type FoundModel =
   | { step: 'rule'; modelName: string; model: SourceModelInfo | null }
-  | { step: 'registration' | 'exact' | 'generic'; model: SourceModelInfo }
+  | { step: 'registration' | 'exact' | 'generic' | 'sameType'; model: SourceModelInfo }
   | { step: 'closestAirline' | 'closestAny'; model: SourceModelInfo; scale: Scale }
 
 /** One model to try, and whether it may be converted; one that may not is drawn only from a file already converted */
@@ -84,8 +88,10 @@ function addModel(index: ModelIndex, ofSource: Map<string, SourceModelInfo>, mod
   // A generic livery has no airline and no atc_id.
   if (airlineCode === null && atcId) {
     keepFirst(index.byRegistration, pairKey(aircraftType, atcId.toUpperCase()), model)
+    keepFirst(index.privateByType, aircraftType, model)
   } else {
     keepFirst(index.firstOfType, aircraftType, model)
+    if (airlineCode === null) keepFirst(index.plainByType, aircraftType, model)
   }
 
   if (airlineCode === null) return
@@ -112,6 +118,8 @@ export function buildModelIndex(sources: SourceModelInfo[][]): ModelIndex {
     bySource: [],
     firstOfTypeByAirline: new Map(),
     firstOfType: new Map(),
+    plainByType: new Map(),
+    privateByType: new Map(),
   }
   for (const models of sources) {
     const ofSource = new Map<string, SourceModelInfo>()
@@ -121,20 +129,26 @@ export function buildModelIndex(sources: SourceModelInfo[][]): ModelIndex {
   return index
 }
 
+/** The dimensions of a type when both its wingspan and its length are known, else null */
+function knownDimensions(aircraftType: string, dimensionsOf: DimensionsOf): Dimensions | null {
+  const dimensions = dimensionsOf(aircraftType)
+  return dimensions?.wingspan && dimensions.length ? dimensions : null
+}
+
 /** The model nearest in size to a type, the first met keeping a tie, or null when none is near enough */
 function closestBySize(
   models: Iterable<SourceModelInfo>,
   aircraftType: string,
   dimensionsOf: DimensionsOf,
 ): { model: SourceModelInfo; scale: Scale } | null {
-  const target = dimensionsOf(aircraftType)
-  if (!target?.wingspan || !target.length) return null
+  const target = knownDimensions(aircraftType, dimensionsOf)
+  if (!target) return null
 
   let best: { model: SourceModelInfo; dimensions: Dimensions } | null = null
   let bestDistance = Infinity
   for (const model of models) {
-    const dimensions = dimensionsOf(model.aircraftType)
-    if (!dimensions?.wingspan || !dimensions.length) continue
+    const dimensions = knownDimensions(model.aircraftType, dimensionsOf)
+    if (!dimensions) continue
 
     const wingspanDiff = (dimensions.wingspan - target.wingspan) / target.wingspan
     const lengthDiff = (dimensions.length - target.length) / target.length
@@ -181,7 +195,23 @@ function* namedCandidates(request: MatchRequest, index: ModelIndex, alternatives
   }
 }
 
-/** The airline's model nearest in size, the generic livery of the type, then any model nearest in size */
+/**
+ * The models of the exact type that stand in for it, each once: for an aircraft without an airline the
+ * plain livery then a private one; for a type without a size, where no size match can be made, the first
+ * model of the type then a private one
+ */
+function sameTypeModels(request: MatchRequest, index: ModelIndex, dimensionsOf: DimensionsOf): SourceModelInfo[] {
+  const { aircraftType, airlineCode } = request
+  const privateOne = index.privateByType.get(aircraftType)
+  const unpainted = airlineCode ? [] : [index.plainByType.get(aircraftType), privateOne]
+  const unsized = knownDimensions(aircraftType, dimensionsOf) ? [] : [index.firstOfType.get(aircraftType), privateOne]
+  return [...new Set([...unpainted, ...unsized])].filter((model) => model !== undefined)
+}
+
+/**
+ * The airline's model nearest in size, the generic livery of the type, the other liveries of the type,
+ * then any model nearest in size
+ */
 function* standInCandidates(
   request: MatchRequest,
   index: ModelIndex,
@@ -195,6 +225,7 @@ function* standInCandidates(
   }
   const generic = index.byTypeAndAirline.get(pairKey(aircraftType, 'ZZZZ'))?.[0]
   if (generic) yield { step: 'generic', model: generic }
+  for (const model of sameTypeModels(request, index, dimensionsOf)) yield { step: 'sameType', model }
   const any = closestBySize(index.firstOfType.values(), aircraftType, dimensionsOf)
   if (any) yield { step: 'closestAny', ...any }
 }

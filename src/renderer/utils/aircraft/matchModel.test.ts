@@ -131,9 +131,9 @@ describe('matchCandidates', () => {
       ['registration:REG', 'exact:EXACT', 'closestAirline:EXACT', 'closestAny:EXACT'],
     ],
     [
-      'no airline: registration, rule, generic, closestAny',
+      'no airline: registration, rule, generic, sameType, closestAny',
       { models: [REGISTRATION, WHITE, GENERIC], rules: ['WHITE'], request: NO_AIRLINE },
-      ['registration:REG', 'rule:WHITE', 'generic:GENERIC', 'closestAny:WHITE'],
+      ['registration:REG', 'rule:WHITE', 'generic:GENERIC', 'sameType:WHITE', 'sameType:REG', 'closestAny:WHITE'],
     ],
     [
       'two alternatives, one exact and one not: exact, then both as rules',
@@ -257,15 +257,18 @@ describe('matchCandidates', () => {
     const own = model('PRIVATE', 'A320', null, { atcId: 'n100Ve' })
     const request = { aircraftType: 'A320', airlineCode: null, callsign: 'N100vE' }
 
-    expect(steps([[own]], request)).toEqual(['registration:PRIVATE'])
-    expect(steps([[own]], { ...request, callsign: 'N200XY' })).toEqual([])
+    expect(steps([[own]], request)).toEqual(['registration:PRIVATE', 'sameType:PRIVATE'])
+    expect(steps([[own]], { ...request, callsign: 'N200XY' })).toEqual(['sameType:PRIVATE'])
   })
 
   it('lets a livery with no airline and no atc_id into closestAny', () => {
     const request = { aircraftType: 'A320', airlineCode: null, callsign: 'N100VE' }
 
-    expect(steps([[model('WHITE', 'A320', null)]], request)).toEqual(['closestAny:WHITE'])
-    expect(steps([[model('BLANK', 'A320', null, { atcId: '' })]], request)).toEqual(['closestAny:BLANK'])
+    expect(steps([[model('WHITE', 'A320', null)]], request)).toEqual(['sameType:WHITE', 'closestAny:WHITE'])
+    expect(steps([[model('BLANK', 'A320', null, { atcId: '' })]], request)).toEqual([
+      'sameType:BLANK',
+      'closestAny:BLANK',
+    ])
   })
 
   it('yields a rule name the index lacks, with no model', () => {
@@ -288,6 +291,92 @@ describe('matchCandidates', () => {
 
     expect(first?.step).toBe('exact')
     expect(counted).not.toHaveBeenCalled()
+  })
+})
+
+describe('matchCandidates for a private aircraft', () => {
+  const request: MatchRequest = { aircraftType: 'A320', airlineCode: null, callsign: 'N100VE' }
+  const near = model('NEAR', 'A21N', 'DAL')
+  const liner = model('LINER', 'A320', 'DAL')
+  const plain = model('PLAIN', 'A320', null)
+  const other = model('OTHER', 'A320', null, { atcId: 'N200XY' })
+  const generic = model('GENERIC', 'A320', 'ZZZZ')
+  const own = model('OWN', 'A320', null, { atcId: 'N100VE' })
+
+  it.each([
+    [
+      'its registration installed: registration wins',
+      [near, liner, plain, other, generic, own],
+      ['registration:OWN', 'generic:GENERIC', 'sameType:PLAIN', 'sameType:OTHER', 'closestAny:LINER'],
+    ],
+    [
+      'not installed: ZZZZ, plain, another private, an airline livery of the type',
+      [near, liner, plain, other, generic],
+      ['generic:GENERIC', 'sameType:PLAIN', 'sameType:OTHER', 'closestAny:LINER'],
+    ],
+    ['no ZZZZ: plain first', [near, liner, plain, other], ['sameType:PLAIN', 'sameType:OTHER', 'closestAny:LINER']],
+    ['no plain: another private', [near, liner, other], ['sameType:OTHER', 'closestAny:LINER']],
+    ['no private: the airline livery of the type', [near, liner], ['closestAny:LINER']],
+    ['nothing of the type: the nearest in size', [near], ['closestAny:NEAR']],
+  ])('%s', (_case, models, expected) => {
+    expect(steps([models], request)).toEqual(expected)
+  })
+
+  it('puts a rule before every stand-in and after the registration', () => {
+    expect(steps([[plain, other, own, RULE]], request, ['RULE'])).toEqual([
+      'registration:OWN',
+      'rule:RULE',
+      'sameType:PLAIN',
+      'sameType:OTHER',
+      'closestAny:PLAIN',
+    ])
+  })
+
+  it('gives an airline aircraft with a known size no sameType candidate', () => {
+    expect(steps([[plain, other, liner, near]])).toEqual(['closestAny:PLAIN'])
+  })
+})
+
+describe('matchCandidates for a type without a size', () => {
+  const airline: MatchRequest = { aircraftType: 'NONE', airlineCode: 'UAL', callsign: 'UAL1' }
+  const privately: MatchRequest = { aircraftType: 'NONE', airlineCode: null, callsign: 'N100VE' }
+  const delta = model('DELTA', 'NONE', 'DAL')
+  const exact = model('EXACT', 'NONE', 'UAL')
+  const generic = model('GENERIC', 'NONE', 'ZZZZ')
+  const plain = model('PLAIN', 'NONE', null)
+  const other = model('OTHER', 'NONE', null, { atcId: 'N200XY' })
+
+  it.each([
+    [
+      'airline: exact, rule, generic, the first of the type',
+      airline,
+      [delta, exact, RULE, generic],
+      ['RULE'],
+      ['exact:EXACT', 'rule:RULE', 'generic:GENERIC', 'sameType:DELTA'],
+    ],
+    ['airline with only a private livery of it', airline, [other], [], ['sameType:OTHER']],
+    ['private with only a private livery of it', privately, [other, RULE], [], ['sameType:OTHER']],
+    [
+      'private: plain, private, the first of the type',
+      privately,
+      [delta, plain, other],
+      [],
+      ['sameType:PLAIN', 'sameType:OTHER', 'sameType:DELTA'],
+    ],
+    ['private: the plain livery that is also the first, once', privately, [plain], [], ['sameType:PLAIN']],
+    ['nothing of it installed', privately, [RULE, ANY], [], []],
+  ])('%s', (_case, request, models, rules, expected) => {
+    expect(steps([models], request, rules)).toEqual(expected)
+  })
+
+  it('lets a livery over the limit be converted in no sameType step', () => {
+    const liveries = ['ONE', 'TWO', 'THREE', 'FOUR'].map((name) => model(name, 'NONE', 'UAL'))
+    const candidates = [
+      ...matchCandidates(airline, buildModelIndex([liveries]), ['TWO', 'THREE', 'FOUR'], dimensionsOf),
+    ]
+    const sameType = candidates.filter((c) => c.step === 'sameType')
+
+    expect(sameType.map((c) => [c.model?.modelName, c.mayConvert])).toEqual([['ONE', false]])
   })
 })
 

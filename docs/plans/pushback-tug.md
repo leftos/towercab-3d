@@ -113,16 +113,16 @@ How often a parked aircraft would raise a false tug, worked out with random posi
 
 ## Which aircraft, and which tug
 
-Lengths come from `aircraft-dimensions.json`, which has 394 types, helicopters and military ones included.
+Lengths come from `aircraft-dimensions.json`, helicopters and military types included.
 
-| Length | Types in the file | Tug |
-|---|---|---|
-| Under 19.5 m | 237 | None: pushed by hand or a small tow bar |
-| 19.5 to under 48 m | 118 | Tow-bar tug, 4.5 x 2.0 x 2.0 m |
-| 48 m and over | 39 | Towbarless tug, 9.5 x 4.5 x 1.65 m |
+| Length | Tug |
+|---|---|
+| Under 19.5 m | None: pushed by hand or a small tow bar |
+| 19.5 to under 48 m | Tow-bar tug, 4.5 x 2.0 x 2.0 m |
+| 48 m and over | Towbarless tug, 9.5 x 4.5 x 1.65 m |
 
 - 19.5 m takes in the SF34, CL30 to CL60, F2TH, GLF and every airliner from the regional jets up, and leaves out the JS41, C680 and light jets. The issue asks for airliners and large business jets.
-- No tug for a rotorcraft type, a tail-wheel type (a short list: the DC3 family) or a type the file does not know. The last leaves out a few real airliners, such as the A3ST, until they are added.
+- No tug for a rotorcraft type, a tail-wheel type (a short list: the DC3 family) or a type the file does not know.
 - **The nose decides the split.** Measured in the converted models, the underside from 0.6 m ahead of the nose wheel to the tip is 1.5 to 2.3 m above the ground on a CRJ7, E170 or MD-81 and 1.2 to 2.4 m on a B738: a 2 m high tug cannot stand under it.
 - From 1.6 m ahead of the wheel it is 2.6 m or more on every wide-body looked at, so a 1.65 m high tug fits under the nose there. The B752 (47.3 m long) has 2.4 m and gets the tow-bar tug.
 
