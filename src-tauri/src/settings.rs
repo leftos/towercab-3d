@@ -1254,13 +1254,13 @@ fn write_settings_file(settings_file: &Path, settings: &GlobalSettings) -> Resul
     Ok(())
 }
 
-/// Read the stored vNAS tokens (serialised `StoredTokens`), for `vnas.rs` only
+/// Read the stored vNAS tokens (serialised `StoredTokens`), for the `vnas` module only
 #[cfg_attr(not(feature = "vnas"), allow(dead_code))] // only the vnas feature signs in
 pub(crate) fn read_vnas_tokens(app: &tauri::AppHandle) -> Result<Option<String>, String> {
     read_vnas_tokens_at(&get_global_settings_file(app)?)
 }
 
-/// Store the vNAS tokens, or remove them from the file with `None`, for `vnas.rs` only
+/// Store the vNAS tokens, or remove them from the file with `None`, for the `vnas` module only
 #[cfg_attr(not(feature = "vnas"), allow(dead_code))] // only the vnas feature signs in
 pub(crate) fn write_vnas_tokens(
     app: &tauri::AppHandle,

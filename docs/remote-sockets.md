@@ -198,7 +198,7 @@ function applyMessage(message: WebSocketMessage): void {
 
 ## vNAS Subscription Management
 
-Remote clients can request vNAS facility subscriptions. A remote browser names no session: the host checks the facility against the held session's airport list and claims it under one lock (`claim_remote_subscribe` in `src-tauri/src/vnas.rs`), and refuses it with a log line otherwise.
+Remote clients can request vNAS facility subscriptions. A remote browser names no session: the host checks the facility against the held session's airport list and claims it under one lock (`claim_remote_subscribe` in `src-tauri/src/vnas/cells.rs`), and refuses it with a log line otherwise.
 
 ```typescript
 // src/renderer/hooks/useRemoteVnasSubscription.ts

@@ -195,4 +195,4 @@ The greatest risk is the socket's life, not the merging. Build that first.
 
 ## Beside the path, for the plan
 
-`RS/vnas.rs:unsubscribe_facility_internal` counts no other watchers. One browser leaving an airport ends its vNAS updates for the host and the other browsers too. The claim list from part D could cure it.
+`RS/vnas/real_impl/subscribe.rs:unsubscribe_facility_internal` counts no other watchers. One browser leaving an airport ends its vNAS updates for the host and the other browsers too. The claim list from part D could cure it.

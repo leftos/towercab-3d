@@ -33,7 +33,7 @@ linear: towercab-3d
   Release membership is the record of what the cut waits on, as plan-operations' "Release fence" says, and it follows that plan: work the owner authorizes joins the release the plan names for it (`vNext` when the plan names none), never a whole project at once. A review finding booked while an item is built joins `vNext+1`, unless it blocks a `vNext` item's merge or is a security or data-loss bug, which join `vNext`.
 - Release blockers: whenever an **add**, a **split** or a ruling makes an open issue wait on another (a sub-issue of an issue in the open release, or a fix that issue needs first), the blocker joins `vNext` too, and the relation is recorded with `linear edit <blocker ID> --blocks <release issue ID>`.
 - Pull requests: `gh pr list --repo leftos/towercab-3d --state open --json number,title,author`, and the same with `--repo leftos/towercab-3d-vnas`.
-- Hotspots (two items touching one wait on each other): `src/renderer/types/settings.ts` (every setting, and `DEFAULT_SETTINGS`), `src/renderer/stores/settingsStore.ts` (the persisted `version` and the migration repair list), `src/renderer/stores/viewportStore.ts`, `src/renderer/stores/vnasStore.ts`, `src-tauri/src/vnas.rs`, `src-tauri/src/lib.rs` (the `generate_handler!` list), `src/renderer/hooks/useBabylonOverlay.ts`, `src/renderer/components/CesiumViewer/CesiumViewer.tsx`.
+- Hotspots (two items touching one wait on each other): `src/renderer/types/settings.ts` (every setting, and `DEFAULT_SETTINGS`), `src/renderer/stores/settingsStore.ts` (the persisted `version` and the migration repair list), `src/renderer/stores/viewportStore.ts`, `src/renderer/stores/vnasStore.ts`, `src-tauri/src/vnas/`, `src-tauri/src/lib.rs` (the `generate_handler!` list), `src/renderer/hooks/useBabylonOverlay.ts`, `src/renderer/components/CesiumViewer/CesiumViewer.tsx`.
 
 ## Agents, gates and landing
 
@@ -59,7 +59,7 @@ The orchestration rules (agents, reviewers, gate commands, app checks, landing) 
 
   A review or fix round of an item near landing goes before a new item. Each worktree compiles the Tauri app into its own `target/` (minutes cold), and most items share a hotspot above.
 - Context: read `bash ~/.claude/tools/context-usage/context-usage.sh` at every landing; past 600K the loop stops refilling, per the user-level `nextup`.
-- Depends on, where file lists hide it: a crate API one item adds and a host (`src-tauri/src/vnas.rs`) item consumes; a Tauri command one item adds and a frontend item invokes; two items that each bump the settings `version` (the second rebases its bump).
+- Depends on, where file lists hide it: a crate API one item adds and a host (`src-tauri/src/vnas/`) item consumes; a Tauri command one item adds and a frontend item invokes; two items that each bump the settings `version` (the second rebases its bump).
 
 ## Docs map
 

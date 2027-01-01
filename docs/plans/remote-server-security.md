@@ -12,7 +12,7 @@ The design for closing the remote server's credential leak, from a read-only inv
 - The Host header is never checked (`auth_middleware`, ~:176-224) and the WebSockets (~:1521, ~:1728) don't check `Origin`, so a DNS-rebound web page talks to the server from the victim's own address.
 - `require_local_network` (~:137, ~:183; local = 127/8, 10/8, 172.16/12, 192.168/16, 169.254/16, ::1, fe80::/10, fc00::/7) is off by default, and Rust always writes the field, so every existing file holds an explicit `false`; global settings have no schema version.
 - The bearer token can never work: no client sends `Authorization`, browsers cannot add headers to WebSocket upgrades, and there is no UI to set it.
-- `write_global_settings` (`settings.rs` ~:627-658) keeps tokens only when the incoming value is `None`, and the host webview writes back the `vnasTokens` it loaded at startup, so a host save overwrites the crate's rotated refresh token (`towercab-3d-vnas/src/lib.rs` ~:129), and `clear_tokens` (`vnas.rs` ~:438-444) clears nothing on disk.
+- `write_global_settings` (`settings.rs` ~:627-658) keeps tokens only when the incoming value is `None`, and the host webview writes back the `vnasTokens` it loaded at startup, so a host save overwrites the crate's rotated refresh token (`towercab-3d-vnas/src/lib.rs` ~:129), and `clear_tokens` (`vnas/real_impl/auth.rs`) clears nothing on disk.
 
 ## Which secrets a remote client uses
 
@@ -46,13 +46,13 @@ The design for closing the remote server's credential leak, from a read-only inv
 - **Read:** one `remote_view(&GlobalSettings) -> GlobalSettings` for the GET and the POST echo: blank `licenseKey`, blank `googleMapsApiKey` unless the provider is Google, clear `vnasTokens`. Blank strings rather than dropping fields (several have no serde default, `settings.rs` ~:512-523). A classification test serialises a fully populated `GlobalSettings`, walks every JSON path and requires each to be listed public, host-owned or secret, so a new field turns it red until classified.
 - **Write:** `merge_remote_write(existing, incoming)` takes the incoming object, then copies every host-owned field from `existing` (the ion token kept unless `existing`'s is empty). The same classification list drives it.
 - **Remote load writes nothing:** `initializeGlobalSettings()` in remote mode sends no POST.
-- **vNAS tokens:** an exact internal read/write for `vnas.rs` (so `clear_tokens` clears) and a command wrapper that never returns `vnas_tokens` and always keeps them on write; `vnasTokens` leaves the TS type and `getSettings`.
+- **vNAS tokens:** an exact internal read/write for `vnas/real_impl/auth.rs` (so `clear_tokens` clears) and a command wrapper that never returns `vnas_tokens` and always keeps them on write; `vnasTokens` leaves the TS type and `getSettings`.
 
 Rejected: a separate typed `RemoteGlobalSettings` (new non-secret fields silently never reach remotes, a parallel TS type); proxying ion and Google tiles through the host (large, and anyone on the LAN still fetches what the token allows); per-section PATCH endpoints (fixes lost updates too, but a rewrite); a read-only remote (breaks shared bookmarks and datablock positions, `USER_GUIDE.md` ~:66).
 
 ## Tests red today
 
-- `src-tauri/src/settings.rs` (inline `#[cfg(test)]`, as `vnas.rs` ~:1374): default server settings refuse non-local clients and `{"port":8765,"enabled":true}` deserialises restricted; `remote_view` holds no sentinel secret but keeps the ion token; the classification test.
+- `src-tauri/src/settings.rs` (inline `#[cfg(test)]`, as `vnas/yaat_probe.rs`): default server settings refuse non-local clients and `{"port":8765,"enabled":true}` deserialises restricted; `remote_view` holds no sentinel secret but keeps the ion token; the classification test.
 
   `merge_remote_write` keeps every secret across a redacted round trip with a display change. It ignores incoming `vnasTokens`, `licenseKey` and `cacheDirectory: "C:/"`, and takes the ion token only when the host's is empty; a host write keeps missing tokens and an internal clear removes them.
 - `src-tauri/src/server/`: host check (`192.168.1.5:8765`, `localhost`, `pc.local` pass; `evil.example` refused); `is_local_network_ip` table. Containment tests belong to the Urgent issue: `resolve_static_path(dist, "C:/Users/x/global-settings.json")` and `"../x"` are `None`, `"assets/app.js"` stays inside; the diagnostic filename refuses `../x`, `C:/x`, `a/b`. For each, move today's logic into the function unchanged first so the test fails on its assertion.

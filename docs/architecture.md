@@ -14,7 +14,7 @@ Find the area of the change, then read its doc: it holds the area's tasks, detai
 
 | Area | Owns | Folders | Doc |
 |---|---|---|---|
-| Aircraft timeline | A sample from arrival to the state a frame draws: clocks, brackets, holds, and the traffic sources with the vNAS session | `stores/timeline/`, `stores/`, `src-tauri/src/vnas.rs` | [`architecture/aircraft-timeline.md`](architecture/aircraft-timeline.md), RealTraffic in [`architecture/realtraffic.md`](architecture/realtraffic.md) |
+| Aircraft timeline | A sample from arrival to the state a frame draws: clocks, brackets, holds, and the traffic sources with the vNAS session | `stores/timeline/`, `stores/`, `src-tauri/src/vnas/` | [`architecture/aircraft-timeline.md`](architecture/aircraft-timeline.md), RealTraffic in [`architecture/realtraffic.md`](architecture/realtraffic.md) |
 | Replay and kept traffic | What replays and saved files show, updates and drops held during one, how long samples are kept | `stores/` | [`architecture/aircraft-replay.md`](architecture/aircraft-replay.md) |
 | Ground contact | Contact, drawn height, resting heights, hovering types, gear and surfaces | `hooks/interpolation/`, `utils/aircraft/` | [`architecture/aircraft-contact.md`](architecture/aircraft-contact.md) |
 | Aircraft drawing | Which aircraft are drawn, models, labels, flight phases | `hooks/`, `utils/aircraft/`, `scripts/ground-vehicles/` | [`architecture/aircraft-drawing.md`](architecture/aircraft-drawing.md) |

@@ -185,7 +185,7 @@ Host paths are not treated as secret, and converted GLBs embed their MSFS source
   The Mods and Scenery screen stores and compares ids. The desktop's `discover_all_mods` result gains `id` while its `path` stays absolute.
 - A second test fills every path field with host paths and requires no string of the remote view to hold one or to look like an absolute path (a drive letter, `\\` or `/`); the `/api/msfs/index` and `/api/msfs/models` responses are checked the same way.
 
-The host webview reads every field except `vnasTokens` (`read_global_settings` never returns them). Only Rust writes the tokens (`read_vnas_tokens` / `write_vnas_tokens`, used by `vnas.rs`): a host write keeps the tokens already in the file, and an empty ion token from the host keeps the stored one. `vnasTokens` is not in the TypeScript `GlobalSettings` type.
+The host webview reads every field except `vnasTokens` (`read_global_settings` never returns them). Only Rust writes the tokens (`read_vnas_tokens` / `write_vnas_tokens`, used by `vnas/real_impl/auth.rs`): a host write keeps the tokens already in the file, and an empty ion token from the host keeps the stored one. `vnasTokens` is not in the TypeScript `GlobalSettings` type.
 
 A settings export holds no keys or tokens and nothing from the `server` block, and an import takes nothing from that block, so an imported file cannot open the server to other networks.
 
