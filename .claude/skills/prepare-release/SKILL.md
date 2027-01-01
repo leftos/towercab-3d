@@ -85,7 +85,7 @@ If the current heading is `## [Unreleased]`, replace it entirely with the new ve
 
 Once the user approves, execute these steps in order. Stop on any failure.
 
-First, in PowerShell, set `$env:TC3D_VNAS_SOURCE='main'`: a release checks and ships GitHub main, so every vNAS step below (`pnpm run check`, the signed build) patches in the private crate's GitHub `main` instead of the sibling checkout `../towercab-3d-vnas`. The gated commands below also pass it with `--env TC3D_VNAS_SOURCE=main`, and run `--local`, since fetching the private crate from GitHub may not work on a gate builder. Unset it with `$env:TC3D_VNAS_SOURCE=$null` after 7.6, or when you stop on a failure.
+First, in PowerShell, set `$env:TC3D_VNAS_SOURCE='main'`: a release checks and ships GitHub main, so every vNAS step below (`pnpm run check`, the signed build) patches in the private crate's GitHub `main` instead of the sibling checkout `../towercab-3d-vnas`. The gated `pnpm run check` and signed build below also pass it with `--env TC3D_VNAS_SOURCE=main`, and run `--local`, since fetching the private crate from GitHub may not work on a gate builder. Unset it with `$env:TC3D_VNAS_SOURCE=$null` after 7.6, or when you stop on a failure.
 
 ### 7.1 Bump version in the version files
 
@@ -107,6 +107,22 @@ Run `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/release-check.log --tim
 
 - Auto-fixable lints/format → run `pnpm biome check src/ --fix` and `cargo fmt`, then re-run the gated check.
 - Anything else → stop and surface the failure to the user. Do not commit a release with failing checks.
+
+Then run the full test suites. GitHub's check does not run the Rust tests, so this run is the only one a release is sure to get. All must pass before the version is tagged; on a failure, stop and surface it.
+
+1. The frontend tests:
+
+   `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/release-vitest.log --timeout 900 --slot heavy -- pnpm vitest run`
+
+2. The Rust tests:
+
+   `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/release-cargo-test.log --timeout 900 --slot heavy --env TC3D_CHECK_BUILD=1 -- cargo test --manifest-path src-tauri/Cargo.toml --release`
+
+3. The converter and scenery checker tests, in Python:
+
+   `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/release-conversion-tests.log --timeout 600 --slot light -- uv run --no-project --python 3.12 --with "numpy>=1.24,<2.0" --with "pillow>=11.3" python -m unittest discover -s scripts/shipping/conversion -p "test_*.py" -v`
+
+   `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/release-scenery-tests.log --timeout 600 --slot light -- uv run --no-project --python 3.12 python -m unittest discover -s scripts/scenery -p "test_check_scenery.py"`
 
 ### 7.4 Run the signed build (optional but recommended)
 

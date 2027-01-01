@@ -6,11 +6,13 @@
  * Vitest wraps every hook in a wall-clock timeout (`hookTimeout`) and runs a file's top level with no timeout at
  * all, so seconds of work under a hook are a bound a passing run must beat on a busy machine, while the same work
  * at the file's top level never is. This check measures the work itself — thread CPU time and the modules the
- * worker evaluated, never wall time — so machine load cannot turn it red or green.
+ * worker evaluated, never wall time — so machine load cannot turn it red or green. CPU time still grows on a slower
+ * processor, so under CI the check warns instead of failing (budgetVerdict.ts).
  *
  * It reads Vitest's internal `__vitest_worker__` (5.1.2); the guard below names this file when that changes.
  */
 import { afterAll, beforeAll, beforeEach, vi } from 'vitest'
+import { judgeHookBudget } from './budgetVerdict'
 import { createLoadCounter, type EvaluatedModule, type ModuleMap, settledReset } from './moduleLoads'
 
 const COLD_CPU_BUDGET_MS = 250
@@ -70,10 +72,5 @@ beforeEach((context) => {
 })
 
 afterAll(() => {
-  if (problems.length > 0) {
-    throw new Error(
-      `Load-sized work under a hook or test timeout (budget ${COLD_CPU_BUDGET_MS} ms thread CPU); ` +
-        `move it to the file's top level: ${problems.join('; ')}`,
-    )
-  }
+  judgeHookBudget(problems, COLD_CPU_BUDGET_MS, process.env.CI)
 })

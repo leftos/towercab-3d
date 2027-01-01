@@ -21,8 +21,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Fast Linux job: lint + typecheck. Fails in ~1 minute, blocking the slow
-  # Windows build below from running when there's a trivial frontend error.
+  # Linux job: lint, typecheck, and the frontend and Python tests. A failure here
+  # blocks the slow Windows build below. The Rust tests do not run in this workflow.
   quick-checks:
     runs-on: ubuntu-latest
     steps:
@@ -46,6 +46,23 @@ jobs:
 
       - name: Run TypeScript type check
         run: pnpm run typecheck
+
+      - name: Run the frontend tests
+        run: pnpm vitest run
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install Python dependencies
+        # The ranges of scripts/shipping/build/converter-requirements.txt, which the shipped converter is built with
+        run: pip install "numpy>=1.24,<2.0" "pillow>=11.3"
+
+      - name: Run the converter and scenery tests
+        run: |
+          python -m unittest discover -s scripts/shipping/conversion -p "test_*.py"
+          python -m unittest discover -s scripts/scenery -p "test_check_scenery.py"
 
   build:
     needs: quick-checks
