@@ -203,17 +203,25 @@ function hitchAt(way: TugWay, travelM: number, barM: number | null): Hitch {
 }
 
 /**
- * The travel before a push's own start: older samples are dropped, and the same push then begins further on along the
- * way the earlier one already covered. A push that was cut, had moved off or had ended is not carried on.
+ * Whether a push carries an earlier way on: the way covers where the push now begins, the source is the same and the
+ * push started by the earlier one's last backward step. That one having been cut or having moved off counts against it
+ * only when this push begins after that step.
  */
-function travelBefore(push: Push, earlier: TugWay | null): number {
-  if (!earlier) return 0
+function isCarriedOn(push: Push, earlier: TugWay): boolean {
   const start = push.origin.observedAt
   const { origin, source, cut, movedOffAt, lastBackwardAt } = earlier.push
   const covered = start >= origin.observedAt && start <= earlier.seenTo
-  const samePush = source === push.source && cut === null && movedOffAt === null && push.startedAt <= lastBackwardAt
-  if (!covered || !samePush) return 0
-  return earlier.beforeM + travelAt(earlier, start)
+  const endedBefore = start > lastBackwardAt && (cut !== null || movedOffAt !== null)
+  return covered && source === push.source && !endedBefore && push.startedAt <= lastBackwardAt
+}
+
+/**
+ * The travel before a push's own start: older samples are dropped, and the same push then begins further on along the
+ * way the earlier one already covered. Another push starts at 0.
+ */
+function travelBefore(push: Push, earlier: TugWay | null): number {
+  if (!earlier || !isCarriedOn(push, earlier)) return 0
+  return earlier.beforeM + travelAt(earlier, push.origin.observedAt)
 }
 
 /** How far the nose wheel's axle moved from one sample to the next */

@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium'
 import { useCallback, useEffect, useRef } from 'react'
 import { aircraftDimensionsService } from '@/services/AircraftDimensionsService'
+import { createDrawnRecords, fillDrawnAircraft } from '@/utils/aircraft/drawnAircraft'
 import {
   beginSlotLoad,
   choosePoolSlot,
@@ -148,6 +149,7 @@ function paintModel(model: Cesium.Model, day: MixedColour & { share: number }, i
  * @param groundElevationMeters - Ground elevation in meters MSL (for gear AGL calculation)
  * @param silhouetteRefs - Silhouette stage refs for outline rendering (null for inset viewports)
  * @param outsideLight - The light outside (aircraft darken with the ground)
+ * @returns A ref of the aircraft the last frame showed, by callsign
  *
  * @example
  * ```tsx
@@ -201,6 +203,10 @@ export function useAircraftModels(
   // How each model was last drawn, or else loaded for. A stand-in keeps it, so this is held by model too.
   const placementsRef = useRef(new WeakMap<Cesium.Model, ModelPlacement>())
 
+  // What the last frame showed, and the address each loaded model came from
+  const drawnRecordsRef = useRef(createDrawnRecords())
+  const drawnRef = useRef(drawnRecordsRef.current.shown)
+
   // Track URLs that have failed to load (avoid repeated error logging)
   const failedModelUrlsRef = useRef<Set<string>>(new Set())
 
@@ -209,6 +215,7 @@ export function useAircraftModels(
 
   // Update aircraft models
   const updateAircraftModels = useCallback(() => {
+    drawnRef.current.clear()
     isPoolReady = modelPoolReady.current
     if (!viewer || !isPoolReady) return
 
@@ -301,6 +308,8 @@ export function useAircraftModels(
         scale: { x: number; y: number; z: number }
         rotationOffset?: number
         isFsltl?: boolean | null
+        /** The address the aircraft should have, where that is not the one to load: empty while none is known */
+        wantedUrl?: string
       }
 
       if (isInset) {
@@ -321,6 +330,7 @@ export function useAircraftModels(
           // Fallback to generic model if no broadcast info yet
           modelInfo = {
             modelUrl: './b738.glb',
+            wantedUrl: '',
             scale: { x: 1, y: 1, z: 1 },
             rotationOffset: 0,
             isFsltl: false,
@@ -448,6 +458,7 @@ export function useAircraftModels(
                 modelPool.current.set(poolIndex, newModel)
                 if (isUnlit) unlitModelsRef.current.add(newModel)
                 placementsRef.current.set(newModel, wantedPlacement)
+                drawnRecordsRef.current.urls.set(newModel, modelUrl)
                 modelPoolLoading.current.delete(poolIndex)
                 return true
               })
@@ -546,6 +557,7 @@ export function useAircraftModels(
 
           // Show the model
           model.show = true
+          fillDrawnAircraft(drawnRecordsRef.current, aircraft, model, modelInfo, drawn)
 
           applyAircraftLight(model, light, glow)
 
@@ -614,6 +626,7 @@ export function useAircraftModels(
 
         // Release this slot and hide the model; the slot keeps its URL and FSLTL flag
         releasePoolSlot(idx, callsign, slotBookkeeping)
+        drawnRecordsRef.current.objects.delete(callsign)
 
         const model = modelPool.current.get(idx)
         if (model) {
@@ -715,4 +728,6 @@ export function useAircraftModels(
       window.removeEventListener('msfs-settings-changed', handleMsfsSettingsChange)
     }
   }, [modelPoolUrls])
+
+  return drawnRef
 }

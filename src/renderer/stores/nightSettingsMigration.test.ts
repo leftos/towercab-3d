@@ -76,20 +76,20 @@ describe('a stored version 52 state', () => {
   it('loses the night darkening settings, starts at the default brightness and keeps the rest', async () => {
     useSettingsStore.getState().updateGraphicsSettings({ nightBrightness: 0.3 })
     const persisted = await loadStored({ ...structuredClone(DEFAULT_SETTINGS), graphics: oldGraphics() }, 52)
-    expect(persisted.version).toBe(55)
+    expect(persisted.version).toBe(56)
     expect(persisted.state.graphics).toEqual(NEW_GRAPHICS)
     expect(graphics()).toEqual(NEW_GRAPHICS)
   })
 
   it('loads without them', async () => {
     const state = { ...structuredClone(DEFAULT_SETTINGS), graphics: withoutNightDarkening(oldGraphics()) }
-    expect((await loadStored(state, 52)).version).toBe(55)
+    expect((await loadStored(state, 52)).version).toBe(56)
     expect(graphics()).toEqual(NEW_GRAPHICS)
   })
 
   it('loads without a graphics group', async () => {
     const { graphics: _graphics, ...state } = structuredClone(DEFAULT_SETTINGS)
-    expect((await loadStored(state, 52)).version).toBe(55)
+    expect((await loadStored(state, 52)).version).toBe(56)
     expect(graphics()).toEqual(DEFAULT_SETTINGS.graphics)
   })
 })

@@ -6,6 +6,14 @@ const frame = vi.hoisted(() => ({ draw: () => {} }))
 const wanted = vi.hoisted(() => ({ modelUrl: './b738.glb', rotationOffset: 0, scale: { x: 1, y: 1, z: 1 } }))
 /** The lowest point of every model, gear up or down, in model space. */
 const ground = vi.hoisted(() => ({ minY: 0 }))
+/** The callsigns render culling leaves out of a frame. */
+const culled = vi.hoisted(() => new Set<string>())
+
+/** Whether the hook runs in an inset, and what the main window has broadcast to it. */
+const inset = vi.hoisted(() => ({
+  isInset: false,
+  broadcast: null as null | { modelUrl: string; scale: number[]; rotationOffset: number; isFsltl: boolean },
+}))
 
 vi.mock('react', () => ({
   useRef: <T>(initial: T) => ({ current: initial }),
@@ -37,11 +45,14 @@ vi.mock('@/utils/environmentMap', () => ({
 }))
 vi.mock('@/hooks/useRenderCulling', () => ({
   filterAircraftForRendering: ({ interpolatedAircraft }: { interpolatedAircraft: Map<string, unknown> }) => ({
-    filteredAircraft: interpolatedAircraft,
+    filteredAircraft: new Map([...interpolatedAircraft].filter(([callsign]) => !culled.has(callsign))),
   }),
 }))
-vi.mock('@/hooks/useInsetStoreSync', () => ({ isInsetContext: () => false }))
-vi.mock('@/hooks/useSharedWorkerConsumer', () => ({ getModelInfoForCallsign: () => null, insetLog: () => {} }))
+vi.mock('@/hooks/useInsetStoreSync', () => ({ isInsetContext: () => inset.isInset }))
+vi.mock('@/hooks/useSharedWorkerConsumer', () => ({
+  getModelInfoForCallsign: () => inset.broadcast,
+  insetLog: () => {},
+}))
 vi.mock('@/utils/gearAnimationController', () => ({
   applyGearAnimation: () => {},
   applySurfaceAnimation: () => {},
@@ -105,7 +116,8 @@ const AIRCRAFT = {
   interpolatedPitch: 0,
   interpolatedRoll: 0,
   verticalRate: 0,
-  timestamp: 0,
+  timestamp: 9000,
+  displayTime: 4000,
   inContact: true,
 } as unknown as InterpolatedAircraftState
 
@@ -121,9 +133,10 @@ function useOneAircraft(viewMode: ViewMode, light: OutsideLight, highDynamicRang
   const camera = { positionCartographic: new Cesium.Cartographic() }
   const viewer = { isDestroyed: () => false, scene, camera } as unknown as Cesium.Viewer
   const model = fakeModel()
-  useAircraftModels(viewer, poolOf(model), new Map([['AAL1', AIRCRAFT]]), viewMode, null, 0, null, light)
+  const aircraft = new Map([['AAL1', AIRCRAFT]])
+  const drawn = useAircraftModels(viewer, poolOf(model), aircraft, viewMode, null, 0, null, light)
   frame.draw()
-  return { model, scene }
+  return { model, scene, drawn, aircraft }
 }
 
 const channels = ({ color }: { color: Cesium.Color }) => [color.red, color.green, color.blue]
@@ -355,5 +368,148 @@ describe('where an aircraft model is drawn', () => {
     expect(drawAt(landed, './c172.glb', 1.3)).toBeCloseTo(1.3, 5)
     expect(drawAt(landed, './c172.glb', 1)).toBeCloseTo(1, 5)
     expect(drawAt(landed, '', 1.7)).toBeCloseTo(1, 5)
+  })
+})
+
+describe('what the hook says it drew', () => {
+  beforeEach(() => {
+    vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} })
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    Object.assign(wanted, { modelUrl: './b738.glb', rotationOffset: 0, scale: { x: 1, y: 1, z: 1 } })
+    culled.clear()
+  })
+
+  afterEach(() => {
+    Object.assign(wanted, { modelUrl: './b738.glb', rotationOffset: 0 })
+    culled.clear()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('is the pool model under ./b738.glb, with the values of the aircraft', () => {
+    const { drawn, aircraft } = useOneAircraft('3d', DAY, true)
+    aircraft.set('AAL1', { ...AIRCRAFT, interpolatedHeading: 33, timestamp: 12000, displayTime: 5000 })
+    frame.draw()
+    expect(drawn.current.get('AAL1')).toEqual({
+      url: './b738.glb',
+      placement: { rotationOffset: 0, scale: { x: 1, y: 1, z: 1 } },
+      latitude: 37,
+      longitude: -122,
+      heading: 33,
+      altitudeM: 10,
+      displayTime: 5000,
+      isStandIn: false,
+    })
+  })
+
+  it('keeps the old model, as a stand-in, until the load of the new one has landed', async () => {
+    const loads = holdLoads()
+    wanted.modelUrl = './c172.glb'
+    wanted.rotationOffset = 180
+    const { drawn } = useOneAircraft('3d', DAY, true)
+    const shown = () => drawn.current.get('AAL1')
+    expect(shown()).toMatchObject({ url: './b738.glb', placement: { rotationOffset: 0 }, isStandIn: true })
+
+    await loads[0](WITH_NORMALS)
+    frame.draw()
+    expect(shown()).toMatchObject({ url: './c172.glb', placement: { rotationOffset: 180 }, isStandIn: false })
+
+    Object.assign(wanted, { modelUrl: './a320.glb', rotationOffset: 90 })
+    frame.draw()
+    expect(shown()).toMatchObject({ url: './c172.glb', placement: { rotationOffset: 180 }, isStandIn: true })
+
+    await loads[1](WITH_NORMALS)
+    frame.draw()
+    expect(shown()).toMatchObject({ url: './a320.glb', placement: { rotationOffset: 90 }, isStandIn: false })
+  })
+
+  it('keeps the old model after a failed load', async () => {
+    const load = Promise.reject(new Error('no such file'))
+    vi.spyOn(Cesium.Model, 'fromGltfAsync').mockReturnValue(load)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    wanted.modelUrl = './missing.glb'
+    const { drawn } = useOneAircraft('3d', DAY, true)
+    await load.catch(() => {})
+    frame.draw()
+    expect(drawn.current.get('AAL1')).toMatchObject({ url: './b738.glb', isStandIn: true })
+  })
+
+  it('is a stand-in while the wanted model has no address yet', () => {
+    wanted.modelUrl = ''
+    const { drawn } = useOneAircraft('3d', DAY, true)
+    expect(drawn.current.get('AAL1')).toMatchObject({ url: './b738.glb', isStandIn: true })
+  })
+
+  it('uses the same object again in the next frame', () => {
+    const { drawn } = useOneAircraft('3d', DAY, true)
+    const first = drawn.current.get('AAL1')
+    frame.draw()
+    expect(drawn.current.get('AAL1')).toBe(first)
+  })
+
+  it('leaves out an aircraft that is culled or gone', () => {
+    const { drawn, aircraft } = useOneAircraft('3d', DAY, true)
+    culled.add('AAL1')
+    frame.draw()
+    expect([...drawn.current.keys()]).toEqual([])
+
+    culled.clear()
+    frame.draw()
+    expect([...drawn.current.keys()]).toEqual(['AAL1'])
+
+    aircraft.delete('AAL1')
+    frame.draw()
+    expect([...drawn.current.keys()]).toEqual([])
+  })
+
+  it('leaves out an aircraft with no slot', () => {
+    const { drawn, aircraft } = useOneAircraft('3d', DAY, true)
+    aircraft.set('AAL2', { ...AIRCRAFT, callsign: 'AAL2' })
+    frame.draw()
+    expect([...drawn.current.keys()]).toEqual(['AAL1'])
+  })
+})
+
+describe('what an inset says it drew', () => {
+  const broadcast = (modelUrl: string) => ({ modelUrl, scale: [1, 1, 1], rotationOffset: 0, isFsltl: false })
+
+  beforeEach(() => {
+    vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} })
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    Object.assign(inset, { isInset: true, broadcast: null })
+  })
+
+  afterEach(() => {
+    Object.assign(inset, { isInset: false, broadcast: null })
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['nothing broadcast', null],
+    ['an empty address broadcast', broadcast('')],
+  ])('is a stand-in with %s, until the address is known and its load has landed', async (_case, unknown) => {
+    const loads = holdLoads()
+    inset.broadcast = unknown
+    const { drawn } = useOneAircraft('3d', DAY, true)
+    const shown = () => drawn.current.get('AAL1')
+    expect(shown()).toMatchObject({ url: './b738.glb', isStandIn: true })
+
+    inset.broadcast = broadcast('./c172.glb')
+    frame.draw()
+    expect(shown()).toMatchObject({ url: './b738.glb', isStandIn: true })
+
+    await loads[0](WITH_NORMALS)
+    frame.draw()
+    expect(shown()).toMatchObject({ url: './c172.glb', isStandIn: false })
+  })
+
+  it('is no stand-in once the address broadcast is ./b738.glb itself', () => {
+    const { drawn } = useOneAircraft('3d', DAY, true)
+    expect(drawn.current.get('AAL1')).toMatchObject({ url: './b738.glb', isStandIn: true })
+
+    inset.broadcast = broadcast('./b738.glb')
+    frame.draw()
+    expect(drawn.current.get('AAL1')).toMatchObject({ url: './b738.glb', isStandIn: false })
   })
 })

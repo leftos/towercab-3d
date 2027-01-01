@@ -294,7 +294,7 @@ function isInboundToThreshold(
  * A more precise algorithm would use point-in-polygon with runway corners,
  * but the haversine + bearing approach is faster for real-time use.
  */
-function isOnRunway(aircraftLat: number, aircraftLon: number, runway: Runway): boolean {
+export function isOnRunway(aircraftLat: number, aircraftLon: number, runway: Runway): boolean {
   // Skip runways with missing coordinate data (both ends must have valid coords)
   if ((runway.lowEnd.lat === 0 && runway.lowEnd.lon === 0) || (runway.highEnd.lat === 0 && runway.highEnd.lon === 0)) {
     return false

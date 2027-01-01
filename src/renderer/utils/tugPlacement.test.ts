@@ -860,4 +860,41 @@ describe('a push longer than the stored samples', () => {
       before = rolledM
     }
   })
+
+  /** The way of the push the samples show, made with the one before passed in */
+  const wayOf = (samples: AircraftObservation[], earlier: TugWay | null) => {
+    const time = samples[samples.length - 1].observedAt
+    const push = findPush(samples, time, FACTS)
+    if (!push) throw new Error('no push')
+    return tugWay(pushShownAt(push, time), samples, NOSE, earlier)
+  }
+
+  it('keeps the roll through a trim after a move forward has cut the push', () => {
+    const samples = path([
+      { until: 420, mps: -SPEED, turn: 0.3 },
+      { until: 430, mps: SPEED },
+    ])
+    const before = wayOf(samples, null)
+    expect(before.push.movedOffAt).not.toBeNull()
+    const after = wayOf(samples.slice(31), before)
+    const state: TugState = {
+      phase: 'hitched',
+      secondsIn: 0,
+      opacity: 1,
+      side: before.push.side,
+      source: 'vnas',
+      pushStartedAt: T0,
+      stoppedAt: null,
+    }
+    const rolled = (way: TugWay) =>
+      placeTug({ kind: 'towBar', state, way, pose: poseAt(samples, 420), time: at(420) }).rolledM
+    expect(Math.abs(rolled(after) - rolled(before))).toBeLessThanOrEqual(0.01)
+  })
+
+  it('starts a new push after a cut one at 0', () => {
+    const samples = path([{ until: 20, ...BACK }, { until: 30, mps: SPEED }, { until: 40 }, { until: 60, ...BACK }])
+    const way = wayThrough(samples)
+    expect(way.push.origin.observedAt).toBeGreaterThan(at(20))
+    expect(way.beforeM).toBe(0)
+  })
 })

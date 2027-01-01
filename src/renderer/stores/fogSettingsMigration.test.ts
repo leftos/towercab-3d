@@ -54,7 +54,7 @@ it('loads a stored version 53 state with its fog setting under the new name', as
   )
   await useSettingsStore.persist.rehydrate()
   const persisted = JSON.parse(stored.get('settings-store') ?? '{}')
-  expect(persisted.version).toBe(55)
+  expect(persisted.version).toBe(56)
   expect(persisted.state.weather.showFog).toBe(false)
   expectNoOldKeys(persisted.state.weather)
   expect(weather().showFog).toBe(false)

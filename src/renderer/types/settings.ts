@@ -582,6 +582,9 @@ export interface GraphicsSettings {
   /** Show the moon in the sky (default: true) */
   showMoon: boolean
 
+  /** Draw pushback tugs at aircraft that push back (default: false) */
+  pushbackTugs: boolean
+
   /**
    * Enable SSAO (Screen-Space Ambient Occlusion)
    * Adds contact shadows but can cause visible banding artifacts (default: false)
@@ -1984,6 +1987,7 @@ export const DEFAULT_SETTINGS: Omit<
     enableLogDepth: true,
     enableGroundAtmosphere: true,
     showMoon: true,
+    pushbackTugs: false,
     enableAmbientOcclusion: false,
     enableAircraftSilhouettes: false,
     enableShadows: true,

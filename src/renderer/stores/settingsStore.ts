@@ -508,7 +508,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 55,
+      version: 56,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -862,6 +862,7 @@ export function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       enableLogDepth: oldSettings.enableLogDepth ?? DEFAULT_SETTINGS.graphics.enableLogDepth,
       enableGroundAtmosphere: oldSettings.enableGroundAtmosphere ?? DEFAULT_SETTINGS.graphics.enableGroundAtmosphere,
       showMoon: DEFAULT_SETTINGS.graphics.showMoon,
+      pushbackTugs: DEFAULT_SETTINGS.graphics.pushbackTugs,
       enableAmbientOcclusion: oldSettings.enableAmbientOcclusion ?? DEFAULT_SETTINGS.graphics.enableAmbientOcclusion,
       enableAircraftSilhouettes:
         oldSettings.enableAircraftSilhouettes ?? DEFAULT_SETTINGS.graphics.enableAircraftSilhouettes,
