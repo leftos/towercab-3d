@@ -31,8 +31,12 @@ use tauri::Manager;
 use crate::conversion::{Caller, ConversionError, ConversionOwner, ConversionRequest, Converted};
 use crate::normalize_path_string;
 
-use listing::index_source;
-use source::{read_saved_package, source_package, AIG_SOURCE, FSLTL_SOURCE};
+use listing::{list_package, ListingHost};
+use source::{
+    community_in_reach, offered_package, read_saved_package, read_settings, source_package,
+    AIG_SOURCE, FSLTL_SOURCE,
+};
+use store::SourceIndex;
 
 pub(crate) use glb::{check_glb_length, is_accepted_glb, read_glb_extras, GlbDefect, GlbExtras};
 pub use remote::{
@@ -49,6 +53,8 @@ pub use store::ModelIndexStore;
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MSFSDetectionResult {
+    /// False when the Community folder cannot be opened and listed
+    pub community_reachable: bool,
     pub fsltl_found: bool,
     pub fsltl_path: Option<String>,
     pub fsltl_model_count: Option<u32>,
@@ -107,44 +113,63 @@ pub struct CachedGlbInfo {
 
 /// Detect FSLTL and AIG installations in Community folder
 #[tauri::command]
-pub fn detect_msfs_installations(community_path: String) -> Result<MSFSDetectionResult, String> {
-    let base = PathBuf::from(&community_path);
+pub async fn detect_msfs_installations(
+    app: tauri::AppHandle,
+    community_path: String,
+) -> Result<MSFSDetectionResult, String> {
+    tokio::task::spawn_blocking(move || {
+        let store = app.state::<ModelIndexStore>();
+        detect_in(&store, &community_path)
+    })
+    .await
+    .map_err(|e| format!("Task join error: {}", e))
+}
 
-    if !base.exists() {
-        return Err(format!(
-            "Community folder does not exist: {}",
-            community_path
-        ));
-    }
-
-    let mut result = MSFSDetectionResult {
-        fsltl_found: false,
-        fsltl_path: None,
+/// The installations in the Community folder at `community_path`. While it is out of reach, a source
+/// counts as found, switched on or not, when a converted model of it can still be drawn.
+fn detect_in(store: &ModelIndexStore, community_path: &str) -> MSFSDetectionResult {
+    let community = Path::new(community_path);
+    let reachable = community_in_reach(community);
+    let packages = if reachable {
+        [&FSLTL_SOURCE, &AIG_SOURCE].map(|source| source_package(community, source))
+    } else {
+        offered_packages(store, community)
+    };
+    // The model counts come from the listing commands, not from here
+    let [fsltl_path, aig_path] =
+        packages.map(|package| package.map(|package| normalize_path_string(&package)));
+    let result = MSFSDetectionResult {
+        community_reachable: reachable,
+        fsltl_found: fsltl_path.is_some(),
+        fsltl_path,
         fsltl_model_count: None,
-        aig_found: false,
-        aig_path: None,
+        aig_found: aig_path.is_some(),
+        aig_path,
         aig_model_count: None,
     };
 
-    // The model counts come from the listing commands, not from here
-    if let Some(package) = source_package(&base, &FSLTL_SOURCE) {
-        result.fsltl_found = true;
-        result.fsltl_path = Some(normalize_path_string(&package));
-    }
-    if let Some(package) = source_package(&base, &AIG_SOURCE) {
-        result.aig_found = true;
-        result.aig_path = Some(normalize_path_string(&package));
-    }
-
     tracing::info!(
-        "[MSFSDetection] FSLTL: {} ({:?}), AIG: {} ({:?})",
+        "[MSFSDetection] Community folder in reach: {}, FSLTL: {}, AIG: {}",
+        result.community_reachable,
         result.fsltl_found,
-        result.fsltl_model_count,
-        result.aig_found,
-        result.aig_model_count
+        result.aig_found
     );
 
-    Ok(result)
+    result
+}
+
+/// The packages of a Community folder out of reach that offer a model; none while the converted
+/// models cannot be listed, which leaves the folder still reported as out of reach
+fn offered_packages(store: &ModelIndexStore, community: &Path) -> [Option<PathBuf>; 2] {
+    match store.converted() {
+        Ok(converted) => {
+            [&store.fsltl, &store.aig].map(|source| offered_package(source, community, &converted))
+        }
+        Err(e) => {
+            tracing::warn!("[MSFSDetection] Cannot list the converted models: {}", e);
+            [None, None]
+        }
+    }
 }
 
 // =============================================================================
@@ -158,14 +183,7 @@ pub async fn list_fsltl_models(
     app: tauri::AppHandle,
     base_path: String,
 ) -> Result<Vec<SourceModelInfo>, String> {
-    // Run on background thread to avoid blocking UI
-    tokio::task::spawn_blocking(move || {
-        let store = app.state::<ModelIndexStore>();
-        let saved_package = || read_saved_package(&app, &FSLTL_SOURCE);
-        index_source(&store.fsltl, Path::new(&base_path), Some(&app), &saved_package)
-    })
-    .await
-    .map_err(|e| format!("Task join error: {}", e))
+    list_for(app, |store| &store.fsltl, base_path).await
 }
 
 /// List available AIG models from source
@@ -175,14 +193,28 @@ pub async fn list_aig_models(
     app: tauri::AppHandle,
     base_path: String,
 ) -> Result<Vec<SourceModelInfo>, String> {
-    // Run on background thread to avoid blocking UI
+    list_for(app, |store| &store.aig, base_path).await
+}
+
+/// Lists the source `pick` takes from the store, on a background thread so the UI is not blocked
+async fn list_for(
+    app: tauri::AppHandle,
+    pick: fn(&ModelIndexStore) -> &SourceIndex,
+    base_path: String,
+) -> Result<Vec<SourceModelInfo>, String> {
     tokio::task::spawn_blocking(move || {
         let store = app.state::<ModelIndexStore>();
-        let saved_package = || read_saved_package(&app, &AIG_SOURCE);
-        index_source(&store.aig, Path::new(&base_path), Some(&app), &saved_package)
+        let source = pick(&store);
+        let saved_package = || read_saved_package(&app, &source.config);
+        let host = ListingHost {
+            app: Some(&app),
+            saved_package: &saved_package,
+            settings: &|| read_settings(&app),
+        };
+        list_package(&store, source, Path::new(&base_path), &host)
     })
     .await
-    .map_err(|e| format!("Task join error: {}", e))
+    .map_err(|e| format!("Task join error: {}", e))?
 }
 
 // =============================================================================

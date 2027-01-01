@@ -3,6 +3,7 @@
 mod folder_change;
 mod glb;
 mod listing_failures;
+mod out_of_reach;
 mod parsing;
 mod reindex;
 mod remote;
@@ -13,6 +14,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::model_cache::index::ModelCacheIndex;
 use crate::msfs::cache::{cache_package_path, get_cache_path, ModelIndexCache};
 use crate::msfs::listing::{index_source, index_source_with_hooks, ListingHooks};
 use crate::msfs::remote::RemoteModelInfo;
@@ -333,14 +335,49 @@ impl HostFolders {
         livery_folder(&self.aig_package(), "AIGAIM_T_A320", "A320", title);
     }
 
+    /// The folder the converted models are in
+    fn converted_dir(&self) -> PathBuf {
+        self.0.path().join("converted")
+    }
+
     /// The store of a freshly started host
     fn store(&self) -> ModelIndexStore {
-        ModelIndexStore::new(self.cache_dir())
+        let (index, folder) = (ModelCacheIndex::default(), self.converted_dir());
+        ModelIndexStore::new(self.cache_dir(), move || index.list_current(&folder))
+    }
+
+    /// Put the converted GLB of `source` `title`, written by converter `version`, among the
+    /// converted models
+    fn convert(&self, source: &str, title: &str, version: u32) {
+        let extras = serde_json::json!({
+            "converterVersion": version,
+            "source": source,
+            "liveryTitle": title,
+        });
+        let name = crate::conversion::output_file_name(source, title);
+        fs::create_dir_all(self.converted_dir()).expect("create converted folder");
+        fs::write(
+            self.converted_dir().join(name),
+            glb_with_extras(&extras, 64),
+        )
+        .expect("write GLB");
     }
 
     /// List the AIG package in another process, so that only the cache file holds the index
     fn save_aig_index(&self) {
         index_aig(&self.aig_package(), &self.cache_dir());
+    }
+
+    /// Make the saved AIG index a file without the spelled package path
+    fn forget_spelled_path(&self) {
+        let path = get_cache_path(&self.cache_dir(), "aig");
+        let content = fs::read_to_string(&path).expect("read cache file");
+        let mut value: serde_json::Value = serde_json::from_str(&content).expect("parse cache");
+        value
+            .as_object_mut()
+            .expect("cache is an object")
+            .remove("spelled_path");
+        fs::write(&path, value.to_string()).expect("write cache file");
     }
 
     /// The AIG package in the Community folder the settings name

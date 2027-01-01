@@ -119,6 +119,12 @@ A livery added inside an existing aircraft folder appears on the next start when
 
 A folder that could not be read in full (its listing, its `aircraft.cfg` or a `model.cfg`) is saved so that the next start reads it again. A missing or unlistable `Airplanes` folder, at any point of the scan, returns no models and saves nothing.
 
+The Community folder is out of reach when it cannot be opened and listed (`community_in_reach` in `src-tauri/src/msfs/source.rs`). `list_fsltl_models`, `list_aig_models` and the remote index then give only the models of the saved index that have a converted GLB of the current converter version in the cache folder in use, none for a switched-off source, and leave the index as it is (`offered_models`).
+
+`detect_msfs_installations` then reports `community_reachable` false and counts a source as found when it has such a model, switched off or not. An error of the converted models' list leaves both not found, and a browser's index incomplete.
+
+The saved index is then found by `spelled_path`, the package path as the settings spell it, since a mapped network drive that is away has no canonical path; a file without it is matched by its canonical `package_path`. A listing that reuses an index writes the spelled path into it when it differs.
+
 ## Conversion Owner
 
 Every conversion, from the host window (`convert_msfs_model`) or a remote browser (`POST /api/msfs/convert`), runs through `ConversionOwner` in `src-tauri/src/conversion.rs`, held in Tauri managed state.
@@ -148,7 +154,7 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 - **Verified output**: a conversion succeeds only when the staged file exists, passes the GLB check (`is_accepted_glb` in `src-tauri/src/msfs/glb.rs`: the header length matches the file size), embeds the requested `liveryTitle` and is of the current converter version.
 
   A staged file that passes after a timeout kill counts as success; otherwise the job reports the timeout. The file is then published ([Cache Integrity](#cache-integrity)), and a publishing failure fails the conversion.
-- **Remote requests**: the model is looked up in the host's index first (enabled sources installed in the current Community folder), and an undamaged own file of the current converter version already in the cache folder is answered without a converter. An outdated or damaged own file is converted again and replaced; a file at that name that is not TowerCab's own fails the request and is left.
+- **Remote requests**: the model is looked up in the host's index first (enabled sources installed in the current Community folder, or [the converted ones](#model-index-cache) while it is out of reach), and an undamaged own file of the current converter version already in the cache folder is answered without a converter. An outdated or damaged own file is converted again and replaced; a file at that name that is not TowerCab's own fails the request and is left.
 
   A model not found while such a source is not yet listed in this session is HTTP 503 with `Retry-After: 30`. A refusal for load, or a cache folder changed during the conversion, is HTTP 503 with `Retry-After: 30`. Remote conversions always use the host's `msfsModels.textureScale`, whatever the request says.
 - **Browser retries**: on a 503 the frontend re-queues that model after `Retry-After` seconds (30 when absent), up to 3 times, then gives up for now and pauses the host for 5 minutes. A remote browser converts 1 model at a time; the desktop converts 2.

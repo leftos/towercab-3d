@@ -13,7 +13,7 @@ use crate::msfs::source::{saved_package_path, AIG_SOURCE};
 use crate::msfs::store::ModelIndexStore;
 use crate::msfs::tests::{
     airplanes, livery_folder, marker_model, model_named, read_cache, remote_names, settings_for,
-    write_fixture, HostFolders,
+    write_cache, write_fixture, HostFolders,
 };
 use crate::server::test_logs::with_log_sink;
 
@@ -401,4 +401,59 @@ fn an_index_request_during_a_scan_gets_the_previous_index() {
     assert!(during.complete);
     let after = remote_index(&store, &host.settings());
     assert_eq!(remote_names(&after.aig), ["T Before", "T Added"]);
+}
+
+/// The host's saved AIG index, re-saved with these two package paths; an empty spelled one is
+/// left out of the file
+fn save_aig_paths(host: &HostFolders, package_path: &str, spelled_path: &str) {
+    host.install_aig("T One");
+    host.save_aig_index();
+    let mut cache = read_cache(&host.cache_dir(), "aig");
+    cache.package_path = package_path.to_string();
+    cache.spelled_path = spelled_path.to_string();
+    write_cache(&host.cache_dir(), "aig", &cache);
+    if spelled_path.is_empty() {
+        host.forget_spelled_path();
+    }
+}
+
+#[test]
+fn a_saved_index_is_found_by_its_spelled_path() {
+    let host = HostFolders::new();
+    save_aig_paths(&host, r"\\server\share\package", "Z:/package");
+
+    let found = host.store().aig.saved_for("Z:/package");
+
+    model_named(
+        &found.expect("the index of the spelled path").models,
+        "T One",
+    );
+}
+
+#[test]
+fn a_saved_index_without_a_spelled_path_is_found_by_its_canonical_one() {
+    let host = HostFolders::new();
+    save_aig_paths(&host, "Z:/package", "");
+
+    let found = host.store().aig.saved_for("Z:/package");
+
+    model_named(
+        &found.expect("the index of the canonical path").models,
+        "T One",
+    );
+}
+
+#[test]
+fn a_saved_index_of_another_folder_is_not_found() {
+    let host = HostFolders::new();
+    save_aig_paths(&host, "Z:/package", "Y:/other");
+
+    assert!(
+        host.store().aig.saved_for("Z:/package").is_none(),
+        "spelled as another folder"
+    );
+    assert!(
+        host.store().aig.saved_for("X:/third").is_none(),
+        "neither path"
+    );
 }

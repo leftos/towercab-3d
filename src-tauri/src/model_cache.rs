@@ -65,6 +65,12 @@ fn folder_now(app: &AppHandle) -> Result<PathBuf, String> {
     folder_for(app, &settings)
 }
 
+/// The converted models a browser may be shown in the cache folder in use now.
+pub(crate) fn converted_now(app: &AppHandle) -> Result<Vec<CachedGlbInfo>, String> {
+    let index = app.state::<Arc<ModelCacheIndex>>();
+    index.list_current(&folder_now(app)?)
+}
+
 /// Whether `folder` is the cache folder in use now.
 pub(crate) fn is_in_use(app: &AppHandle, folder: &Path) -> Result<bool, String> {
     Ok(same_folder(folder, &folder_now(app)?))

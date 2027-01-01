@@ -22,6 +22,11 @@ pub(super) struct ModelIndexCache {
     /// Canonical package path the index was built from; a cache for another package is not used
     #[serde(default)]
     pub(super) package_path: String,
+    /// The package path as the listing was asked for it, which can differ from the canonical one:
+    /// a mapped network drive's canonical path cannot be worked out while the drive is away. Empty
+    /// in a file that lacks it
+    #[serde(default)]
+    pub(super) spelled_path: String,
     /// Airplanes folder modification time in nanoseconds since the Unix epoch; a version 11 cache
     /// has none and reads as 0, which differs from any real folder
     #[serde(default)]
@@ -31,6 +36,19 @@ pub(super) struct ModelIndexCache {
     pub(super) folders: BTreeMap<String, FolderFingerprint>,
     /// The cached model list
     pub(super) models: Vec<SourceModelInfo>,
+}
+
+impl ModelIndexCache {
+    /// Whether this is the index of the package the settings spell `spelled_path`: by the spelled
+    /// path it was listed under, or by its canonical one in a file that lacks the spelled path
+    pub(super) fn was_listed_as(&self, spelled_path: &str) -> bool {
+        let known_as = if self.spelled_path.is_empty() {
+            &self.package_path
+        } else {
+            &self.spelled_path
+        };
+        known_as == spelled_path
+    }
 }
 
 /// What identifies the files of one aircraft folder that affect its indexed liveries

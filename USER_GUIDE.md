@@ -190,7 +190,7 @@ The indicator uses source-aware thresholds: vNAS data is considered stale after 
 - **Connections tab:** The Cesium Ion token, Google Maps key, RealTraffic license key, vNAS connection, YAAT Local address and server controls are not shown. The other settings, the imagery provider included, are read-only, marked "Set on the host PC"
 - **FSLTL Conversion:** Models are converted on the host PC, using its texture scale. A browser converts one model at a time and shares the host with the desktop app, so when the host is busy a model may appear a little later; the browser asks again by itself, up to 3 times
 - **Converted models:** A browser uses the models already converted in the host's model cache folder, the default one included, if TowerCab 3D made them with its current conversion. Other files in that folder are never sent to it
-- **MSFS Model List:** A browser gets the models of the sources that are enabled on the host and installed in its Community folder. While the host is still listing them (just after it starts, for example), the browser uses last session's models and asks again every 10 seconds, for up to 15 minutes; after that, reload the page to ask again
+- **MSFS Model List:** A browser gets the models of the sources that are enabled on the host and installed in its Community folder. While the host is still listing them (just after it starts, for example), the browser uses last session's models and asks again every 10 seconds, for up to 15 minutes; after that, reload the page to ask again. While the host cannot reach its Community folder, a browser gets only the models the host has already converted
 - **Updates:** Update checks and downloads happen on the host PC only
 - **General tab:** Updates, Import / export settings and Repair settings are not shown
 - **Aircraft models tab:** Model sources, VMR files and Model cache are not shown, and the other MSFS model settings are read-only
@@ -1267,7 +1267,7 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 
 ### How It Works
 
-1. **Automatic Detection**: TowerCab 3D scans your MSFS Community folder for FSLTL and AIG installations
+1. **Automatic Detection**: TowerCab 3D scans your MSFS Community folder for FSLTL and AIG installations. If the folder cannot be reached (gone, such as a network drive that is away, or not readable), the models already converted are still drawn for the sources that are on; other liveries are left out
 2. **On-Demand Conversion**: Models are converted automatically when an aircraft with that livery first has to be drawn; a datablock alone does not start a conversion
 3. **Smart Matching**: Aircraft are matched by type code and airline ICAO (e.g., UAL123 → United B738)
 4. **Caching**: Converted models are cached to disk for instant loading on subsequent uses, and are still there after a restart. **Clear cache** deletes the models TowerCab 3D converted, leaving any other files in the folder. Aircraft drawn with a converted model go back to the built-in one at once, in the main view, insets and remote browsers, and get their livery again once it is converted anew. Liveries that failed to convert are tried again. After an update that changes the conversion, each one is converted again, once, when it is next needed

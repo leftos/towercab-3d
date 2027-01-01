@@ -4,23 +4,48 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use parking_lot::Mutex;
+use tauri::Manager;
 
 use crate::msfs::cache::{get_cache_path, load_model_cache, ModelIndexCache};
 use crate::msfs::source::{SavedPackage, SourceConfig, AIG_SOURCE, FSLTL_SOURCE};
+use crate::msfs::CachedGlbInfo;
+
+/// Gives the converted models the host has now
+type ConvertedModels = Box<dyn Fn() -> Result<Vec<CachedGlbInfo>, String> + Send + Sync>;
 
 /// The model index of every source
 pub struct ModelIndexStore {
     pub(super) fsltl: SourceIndex,
     pub(super) aig: SourceIndex,
+    converted: ConvertedModels,
 }
 
 impl ModelIndexStore {
-    /// `cache_dir` is the app data folder, which holds the cache files
-    pub fn new(cache_dir: PathBuf) -> Self {
+    /// `cache_dir` is the app data folder, which holds the cache files, and `converted` gives the
+    /// converted models the host has now
+    pub fn new(
+        cache_dir: PathBuf,
+        converted: impl Fn() -> Result<Vec<CachedGlbInfo>, String> + Send + Sync + 'static,
+    ) -> Self {
         ModelIndexStore {
             fsltl: SourceIndex::new(FSLTL_SOURCE, cache_dir.clone()),
             aig: SourceIndex::new(AIG_SOURCE, cache_dir),
+            converted: Box::new(converted),
         }
+    }
+
+    /// The store of the running app, with its data folder and its converted models
+    pub fn for_app(app: &tauri::AppHandle) -> tauri::Result<Self> {
+        let cache_dir = app.path().app_data_dir()?;
+        let app = app.clone();
+        Ok(Self::new(cache_dir, move || {
+            crate::model_cache::converted_now(&app)
+        }))
+    }
+
+    /// The converted models the host has now
+    pub(super) fn converted(&self) -> Result<Vec<CachedGlbInfo>, String> {
+        (self.converted)()
     }
 }
 
@@ -72,6 +97,14 @@ impl SourceIndex {
         self.held_index(package_path, read).map(|(index, _)| index)
     }
 
+    /// The saved index of the package the settings spell `spelled_path`, for a Community folder out
+    /// of reach, where the canonical path cannot be worked out
+    pub(super) fn saved_for(&self, spelled_path: &str) -> Option<Arc<ModelIndexCache>> {
+        let wanted = |index: &ModelIndexCache| index.was_listed_as(spelled_path);
+        self.held_where(wanted, load_model_cache)
+            .map(|(index, _)| index)
+    }
+
     /// Make a listing's index the one every reader gets. False, changing nothing, when the settings
     /// name another package: the index is of a folder the user has left.
     pub(super) fn publish(&self, index: Arc<ModelIndexCache>, saved_package: SavedPackage) -> bool {
@@ -93,11 +126,21 @@ impl SourceIndex {
     }
 
     /// The index of the package at the canonical `package_path`, and whether it was listed in this
-    /// session. The file is read under the lock, so two first requests read it once and a slow read
-    /// never replaces a newer index.
+    /// session
     pub(super) fn held_index(
         &self,
         package_path: &str,
+        read: impl FnOnce(&Path, &str) -> std::io::Result<Option<ModelIndexCache>>,
+    ) -> Option<(Arc<ModelIndexCache>, bool)> {
+        self.held_where(|index| index.package_path == package_path, read)
+    }
+
+    /// The held index when it `is_wanted`, and whether it was listed in this session. The file is
+    /// read under the lock, so two first requests read it once and a slow read never replaces a
+    /// newer index.
+    fn held_where(
+        &self,
+        is_wanted: impl FnOnce(&ModelIndexCache) -> bool,
         read: impl FnOnce(&Path, &str) -> std::io::Result<Option<ModelIndexCache>>,
     ) -> Option<(Arc<ModelIndexCache>, bool)> {
         let mut held = self.held.lock();
@@ -118,6 +161,6 @@ impl SourceIndex {
             }
         }
         let index = held.index.as_ref()?;
-        (index.package_path == package_path).then(|| (Arc::clone(index), held.listed))
+        is_wanted(index).then(|| (Arc::clone(index), held.listed))
     }
 }

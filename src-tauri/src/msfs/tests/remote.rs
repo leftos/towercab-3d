@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
+use crate::conversion::CONVERTER_VERSION;
 use crate::msfs::cache::{
     cache_package_path, get_cache_path, load_model_cache, save_model_cache, ModelIndexCache,
     MODEL_CACHE_VERSION,
@@ -17,7 +18,7 @@ use crate::msfs::tests::{
     entry_keys, host_cached_models, host_model, key_set, livery_folder, model_named, read_cache,
     remote_names, settings_for, write_cache, write_fixture, HostFolders, TempFolder,
 };
-use crate::msfs::{detect_msfs_installations, SourceModelInfo};
+use crate::msfs::{detect_in, SourceModelInfo};
 use crate::settings::host_path_walk::assert_holds_no_host_path;
 
 #[test]
@@ -27,6 +28,7 @@ fn save_model_cache_replaces_existing_and_leaves_no_temp() {
     let cache = |models: Vec<SourceModelInfo>| ModelIndexCache {
         version: MODEL_CACHE_VERSION,
         package_path: "C:\\package".to_string(),
+        spelled_path: String::new(),
         airplanes_mtime_ns: 0,
         folders: BTreeMap::new(),
         models,
@@ -50,7 +52,7 @@ fn save_model_cache_replaces_existing_and_leaves_no_temp() {
 
 #[test]
 fn msfs_index_response_holds_no_host_path() {
-    let index = remote_model_index(&[host_model("fsltl")], &[host_model("aig")], true);
+    let index = remote_model_index(&[host_model("fsltl")], &[host_model("aig")], true, true);
     assert_holds_no_host_path(&serde_json::to_value(index).expect("serialise index"));
 }
 
@@ -60,6 +62,7 @@ fn msfs_index_response_sends_only_the_remote_fields() {
         &[host_model("fsltl")],
         &[host_model("aig")],
         false,
+        true,
     ))
     .expect("serialise index");
     let top: BTreeSet<String> = index
@@ -68,7 +71,16 @@ fn msfs_index_response_sends_only_the_remote_fields() {
         .keys()
         .cloned()
         .collect();
-    assert_eq!(top, key_set(&["aig", "complete", "fsltl", "totalCount"]));
+    assert_eq!(
+        top,
+        key_set(&[
+            "aig",
+            "communityReachable",
+            "complete",
+            "fsltl",
+            "totalCount"
+        ])
+    );
     assert_eq!(index["totalCount"], 2);
     assert_eq!(index["complete"], false);
     let remote_fields = key_set(&[
@@ -273,7 +285,8 @@ fn a_source_without_its_package_does_not() {
 fn detection_goes_by_the_models_folder_not_a_rules_file() {
     let host = HostFolders::new();
     let community = host.community().display().to_string();
-    let detect = || detect_msfs_installations(community.clone()).expect("detect");
+    let store = host.store();
+    let detect = || detect_in(&store, &community);
     write_fixture(&host.fsltl_package().join("manifest.json"), "");
     assert!(!detect().fsltl_found, "a folder without SimObjects/Airplanes is no install");
     write_fixture(&host.fsltl_package().join("FSLTL_rules_Option1.vmr"), "");
@@ -356,4 +369,36 @@ fn a_listing_replaces_the_index_requests_get() {
     let after = remote_index(&store, &host.settings());
     assert_eq!(remote_names(&after.aig), ["T Before", "T Added"]);
     assert!(after.complete);
+}
+
+#[test]
+fn an_index_of_a_folder_out_of_reach_sends_the_converted_models_and_no_path() {
+    let host = HostFolders::new();
+    host.install_aig("T Converted");
+    livery_folder(
+        &host.aig_package(),
+        "AIGAIM_T_B738",
+        "B738",
+        "T Source Only",
+    );
+    host.save_aig_index();
+    host.convert("aig", "T Converted", CONVERTER_VERSION);
+    fs::remove_dir_all(host.community()).expect("remove Community folder");
+    let store = host.store();
+    let settings = host.settings();
+
+    let index = remote_index(&store, &settings);
+
+    assert_eq!(remote_names(&index.aig), ["T Converted"]);
+    assert_eq!(index.total_count, 1);
+    assert!(index.complete, "there is nothing to wait for");
+    let sent = serde_json::to_value(index).expect("serialise index");
+    assert_eq!(sent["communityReachable"], false);
+    assert_holds_no_host_path(&sent);
+    let found = find_index_entry(&store, &settings, "T Converted");
+    assert!(matches!(&found, IndexLookup::Found(model) if model.model_name == "T Converted"));
+    assert!(matches!(
+        find_index_entry(&store, &settings, "T Source Only"),
+        IndexLookup::Unknown
+    ));
 }

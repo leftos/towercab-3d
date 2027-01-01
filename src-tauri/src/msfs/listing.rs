@@ -17,8 +17,10 @@ use crate::msfs::plan::{
     dirty_folders, plan_index, stored_folder_fingerprints, IndexPlan, PartialScan,
 };
 use crate::msfs::resolve::{IndexContext, ModelRegistry};
-use crate::msfs::source::{SavedPackage, SourceConfig};
-use crate::msfs::store::SourceIndex;
+use crate::msfs::source::{community_in_reach, offered_models, SavedPackage, SourceConfig};
+use crate::msfs::store::{ModelIndexStore, SourceIndex};
+use crate::normalize_path_string;
+use crate::settings::MsfsModelSettings;
 
 // =============================================================================
 // UNIFIED MODEL LISTING
@@ -251,6 +253,32 @@ pub(super) struct ListingHooks<'a> {
     pub(super) after_folders: Option<&'a dyn Fn()>,
 }
 
+/// What a listing asks of the app around it
+pub(super) struct ListingHost<'a> {
+    pub(super) app: Option<&'a tauri::AppHandle>,
+    pub(super) saved_package: SavedPackage<'a>,
+    /// The settings now, read only for a Community folder out of reach
+    pub(super) settings: &'a dyn Fn() -> Result<MsfsModelSettings, String>,
+}
+
+/// What a listing command answers for `package`: its index, or, while its Community folder is out
+/// of reach, the converted models of the saved index, which is then left as it is
+pub(super) fn list_package(
+    store: &ModelIndexStore,
+    source: &SourceIndex,
+    package: &Path,
+    host: &ListingHost,
+) -> Result<Vec<SourceModelInfo>, String> {
+    let community = package.parent().unwrap_or(package);
+    if community_in_reach(community) {
+        return Ok(index_source(source, package, host.app, host.saved_package));
+    }
+    if !(source.config.enabled)(&(host.settings)()?) {
+        return Ok(Vec::new());
+    }
+    Ok(offered_models(source, package, &store.converted()?))
+}
+
 /// Index one MSFS source, re-indexing only the folders whose fingerprints changed
 pub(super) fn index_source(
     source: &SourceIndex,
@@ -308,6 +336,7 @@ pub(super) fn index_source_with_hooks(
             cache.models.len()
         );
         source.confirm();
+        respell(source, cache, normalize_path_string(package), saved_package);
         return cache.models.clone();
     }
     let report = ScanReport {
@@ -321,6 +350,7 @@ pub(super) fn index_source_with_hooks(
     let index = Arc::new(ModelIndexCache {
         version: MODEL_CACHE_VERSION,
         package_path,
+        spelled_path: normalize_path_string(package),
         airplanes_mtime_ns,
         folders: stored_folder_fingerprints(fingerprints, &outcome.records),
         models: outcome.models,
@@ -342,6 +372,25 @@ pub(super) fn index_source_with_hooks(
         start_time.elapsed()
     );
     index.models.clone()
+}
+
+/// Write the spelled path into a saved index that has another one, or none
+fn respell(
+    source: &SourceIndex,
+    cache: &ModelIndexCache,
+    spelled_path: String,
+    saved_package: SavedPackage,
+) {
+    if cache.spelled_path == spelled_path {
+        return;
+    }
+    let index = Arc::new(ModelIndexCache {
+        spelled_path,
+        ..cache.clone()
+    });
+    if source.publish(Arc::clone(&index), saved_package) {
+        save_model_cache(&source.cache_dir, source.config.source, &index);
+    }
 }
 
 /// Scan the package as `plan` says, None when its Airplanes folder could not be listed

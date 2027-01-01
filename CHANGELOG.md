@@ -37,6 +37,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Parts of FSLTL and AIG aircraft whose texture is missing are no longer bright magenta: solid parts are grey, see-through ones are left out.
 - One failed conversion or a lost connection no longer hides a livery until you restart; another livery of the airline stands in meanwhile.
 - AIG's A380 has a wing on each side again, and its 787, A350, A330, 757 and 777 have all their flaps and slats in place.
+- Converted FSLTL and AIG models are still drawn when the Community folder cannot be reached, such as on a drive that is not connected.
 - Rudders, elevators and ailerons of FSLTL and AIG aircraft no longer stand turned to one side; each model converts once more for this.
 - The nose wheel of FSLTL and AIG aircraft now stands straight; on more than a third of the models it was turned to one side.
 - A 777-300 without a model of its own is now drawn with one of its own length, not a 777-200's.

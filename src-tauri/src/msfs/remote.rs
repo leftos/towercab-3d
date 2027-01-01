@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde::Serialize;
 
 use crate::msfs::cache::{cache_package_path, load_model_cache, ModelIndexCache};
-use crate::msfs::source::source_package;
+use crate::msfs::source::{community_reach, offered_models, source_package};
 use crate::msfs::store::{ModelIndexStore, SourceIndex};
 use crate::msfs::{CachedGlbInfo, SourceModelInfo};
 
@@ -20,6 +20,8 @@ enum SourceState {
     /// Installed and enabled, but not listed in this session yet: last session's index of the
     /// package, when there is one
     NotListed(Option<Arc<ModelIndexCache>>),
+    /// The Community folder is out of reach: the models that can still be drawn
+    OutOfReach(Vec<SourceModelInfo>),
     /// Disabled, or without a package to list
     Absent,
 }
@@ -38,24 +40,73 @@ impl SourceState {
         }
     }
 
+    /// A source whose Community folder is out of reach. Without the `converted` models, which the
+    /// host could not list, an enabled source counts as not listed, so the client asks again.
+    fn out_of_reach(
+        source: &SourceIndex,
+        enabled: bool,
+        community: &Path,
+        converted: Option<&[CachedGlbInfo]>,
+    ) -> Self {
+        if !enabled {
+            return SourceState::Absent;
+        }
+        let Some(converted) = converted else {
+            return SourceState::NotListed(None);
+        };
+        let package = source.config.package_in(community);
+        SourceState::OutOfReach(offered_models(source, &package, converted))
+    }
+
     fn models(&self) -> &[SourceModelInfo] {
         match self {
             SourceState::Listed(index) | SourceState::NotListed(Some(index)) => &index.models,
+            SourceState::OutOfReach(models) => models,
             SourceState::NotListed(None) | SourceState::Absent => &[],
         }
     }
 }
 
-/// The state of every source for the current settings, in the order a model is looked up
+/// The state of every source while the Community folder at `community` is out of reach
+fn states_out_of_reach(
+    store: &ModelIndexStore,
+    settings: &crate::settings::MsfsModelSettings,
+    community: &Path,
+) -> [SourceState; 2] {
+    let converted = store
+        .converted()
+        .map_err(|e| tracing::warn!("[MSFSDetection] Cannot list the converted models: {}", e))
+        .ok();
+    let converted = converted.as_deref();
+    [
+        SourceState::out_of_reach(&store.fsltl, settings.enable_fsltl, community, converted),
+        SourceState::out_of_reach(&store.aig, settings.enable_aig, community, converted),
+    ]
+}
+
+/// Whether the Community folder is in reach, which it counts as while the settings name none, and
+/// the state of every source for the current settings, in the order a model is looked up
 fn source_states(
     store: &ModelIndexStore,
     settings: &crate::settings::MsfsModelSettings,
-) -> [SourceState; 2] {
+) -> (bool, [SourceState; 2]) {
     let community = settings.community_path.as_deref();
-    [
+    let out_of_reach = community
+        .map(Path::new)
+        .and_then(|folder| community_reach(folder).err().map(|e| (folder, e)));
+    if let Some((folder, e)) = out_of_reach {
+        tracing::debug!(
+            "[MSFSDetection] Cannot reach the Community folder {}: {}",
+            folder.display(),
+            e
+        );
+        return (false, states_out_of_reach(store, settings, folder));
+    }
+    let states = [
         SourceState::of(&store.fsltl, settings.enable_fsltl, community),
         SourceState::of(&store.aig, settings.enable_aig, community),
-    ]
+    ];
+    (true, states)
 }
 
 /// The combined model index for remote clients: the FSLTL and AIG models of the enabled sources in
@@ -64,10 +115,10 @@ pub fn remote_index(
     store: &ModelIndexStore,
     settings: &crate::settings::MsfsModelSettings,
 ) -> RemoteModelIndex {
-    let states = source_states(store, settings);
+    let (community_reachable, states) = source_states(store, settings);
     let complete = !states.iter().any(|state| matches!(state, SourceState::NotListed(_)));
     let [fsltl, aig] = &states;
-    remote_model_index(fsltl.models(), aig.models(), complete)
+    remote_model_index(fsltl.models(), aig.models(), complete, community_reachable)
 }
 
 /// What a remote client learns about one source model: the name it converts the model by and the
@@ -104,6 +155,9 @@ pub struct RemoteModelIndex {
     /// False while an enabled source whose package is installed has not been listed in this session,
     /// so the client asks again
     pub complete: bool,
+    /// False while the host cannot reach its Community folder, and the lists hold only the models
+    /// it converted before
+    pub community_reachable: bool,
 }
 
 /// The model index a remote client receives for the host's FSLTL and AIG models.
@@ -111,12 +165,14 @@ pub fn remote_model_index(
     fsltl: &[SourceModelInfo],
     aig: &[SourceModelInfo],
     complete: bool,
+    community_reachable: bool,
 ) -> RemoteModelIndex {
     RemoteModelIndex {
         fsltl: fsltl.iter().map(RemoteModelInfo::from).collect(),
         aig: aig.iter().map(RemoteModelInfo::from).collect(),
         total_count: fsltl.len() + aig.len(),
         complete,
+        community_reachable,
     }
 }
 
@@ -159,7 +215,7 @@ pub fn find_index_entry(
     settings: &crate::settings::MsfsModelSettings,
     model_name: &str,
 ) -> IndexLookup {
-    let states = source_states(store, settings);
+    let (_, states) = source_states(store, settings);
     let found = states
         .iter()
         .flat_map(SourceState::models)

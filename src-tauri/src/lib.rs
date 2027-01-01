@@ -925,7 +925,7 @@ pub fn run() {
             model_cache::manage(app.handle(), &app.path().app_data_dir()?);
 
             // The MSFS model index, held before any window or HTTP request can ask for it
-            app.manage(msfs::ModelIndexStore::new(app.path().app_data_dir()?));
+            app.manage(msfs::ModelIndexStore::for_app(app.handle())?);
 
             // Old and unfinished official scenery goes before a window or an HTTP request can read it
             let scenery_root = match scenery::store_root(app.handle()) {
