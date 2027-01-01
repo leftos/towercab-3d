@@ -12,8 +12,7 @@
 - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
 - [ ] TC3D-470 Model KJFK scenery: current control tower and the TWA Flight Center · release vNext
-  - [ ] TC3D-981 Model the Lockheed Constellation beside the TWA Hotel at KJFK · release vNext
-- [ ] TC3D-480 List a scenery model that only an inset fails to load on the Mods and Scenery screen · release vNext
+  - [/] TC3D-981 Model the Lockheed Constellation beside the TWA Hotel at KJFK · release vNext
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
 - [ ] TC3D-595 Remove the faint lines on KOAK's base building seen from 1 km · release vNext+1
 - [ ] TC3D-631 KOAK's cab window bars end in mid-air · release vNext+1
@@ -74,6 +73,8 @@
 
 ### No milestone
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext
+  - [ ] TC3D-998 Try out the look of blowing and drifting snow in the app, with pictures for the owner · release vNext
+  - [ ] TC3D-999 Draw the chosen blowing and drifting snow · release vNext
 - [ ] TC3D-688 Remove the still speckle in low clouds at High weather quality · release vNext
 - [ ] TC3D-786 Build up rain and snow on the ground, and let taxiing and departing aircraft kick it up · release vNext
   - [ ] TC3D-797 Clear runways and taxiways of snow, with traces and banks · release vNext
@@ -292,6 +293,7 @@
 - [ ] TC3D-658 Correct the Tab order in docs/testing/keyboard-nav.md
 - [ ] TC3D-844 Correct the architecture docs where the code has moved on: stores, camera state, hook order
 - [ ] TC3D-881 Correct the docs on RealTraffic data flow and the remote server's proxy
+- [ ] TC3D-1003 Split the weather architecture doc by subject · ships when ready
 
 ## Tooling and CI
 
@@ -357,8 +359,6 @@
 - [ ] TC3D-210 Replace the terrain flattening with the greenfield airfield surface · release vNext
 - [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext
   - [ ] TC3D-932 Draw the tug at the nose, and turn the nose wheels with it · release vNext
-    - [ ] TC3D-956 Draw the pushback tugs in every view, switched off · release vNext
-      - [ ] TC3D-977 Show the pushback tugs to the harness, measure twenty, and take first stills · release vNext
     - [ ] TC3D-957 Turn the nose wheels with the pushback tug · release vNext
   - [ ] TC3D-945 Send a new inset or browser the recent reports of each aircraft, so that it shows the tugs already there · release vNext
   - [ ] TC3D-933 Light the tugs' lamps and beacon at night · release vNext
@@ -408,7 +408,6 @@
 - [ ] TC3D-627 Save pending changes and sign RealTraffic out before an app update restarts · release vNext
 - [ ] TC3D-629 Check the lightning against flash-safety guidance
 - [ ] TC3D-633 Say what was imported when the browser storage is full · release vNext
-- [ ] TC3D-640 Stop an airport flight from overwriting the view of an airport picked during it · release vNext
 - [ ] TC3D-657 Drop runway ends that lie far from their own airport from the bundled data
 - [ ] TC3D-706 Move KRNO's built-in tower position to the tower in use · release vNext
 - [ ] TC3D-708 Stop map buildings hanging in the air on slopes beside a flattened airport · release vNext
@@ -442,7 +441,10 @@
 - [ ] TC3D-942 Check the lengths of five more small types in the aircraft size table
 - [ ] TC3D-943 Pan the top-down map once per finger drag, not twice · release vNext+1
 - [ ] TC3D-944 Forget an inset's look-at target in the main window once its turn has ended · release vNext+1
-- [ ] TC3D-994 Fly to an airport picked right after leaving another, and keep its saved view · release vNext
+- [ ] TC3D-996 Show the log lines of insets in the main window's console again · release vNext+1
+- [ ] TC3D-1000 Keep an inset's scenery error listed when official scenery is read again unchanged · release vNext+1
+- [ ] TC3D-1001 Let a hand turn end a flight, and a bookmark or reset during one win · release vNext
+- [ ] TC3D-1002 Remove the light and dark bands on a distant aircraft's fuselage when zoomed in from the cab
 
 ## No project
 
