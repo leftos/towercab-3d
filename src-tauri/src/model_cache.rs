@@ -3,6 +3,7 @@
 //! The host alone resolves the folder: no command or route takes it, or a file's path, from its
 //! caller. `own_file` is the one proof that a file may be deleted or shown to a browser.
 
+pub(crate) mod generation;
 pub(crate) mod index;
 pub(crate) mod staging;
 
@@ -13,6 +14,7 @@ use std::time::SystemTime;
 
 use tauri::{AppHandle, Manager};
 
+use self::generation::{announce, CacheGeneration};
 use self::index::ModelCacheIndex;
 use crate::conversion::{output_file_name, CONVERTER_VERSION};
 use crate::msfs::{check_glb_length, read_glb_extras, CachedGlbInfo, GlbDefect, GlbExtras};
@@ -37,13 +39,37 @@ fn folder_in(cache_directory: Option<&str>, app_data: &Path) -> PathBuf {
     }
 }
 
+/// As `folder_in`, for the folder chosen in `settings`.
+fn folder_of(settings: &MsfsModelSettings, app_data: &Path) -> PathBuf {
+    folder_in(settings.cache_directory.as_deref(), app_data)
+}
+
 /// The cache folder in use under `settings`; it may not exist yet.
 pub(crate) fn folder_for(app: &AppHandle, settings: &MsfsModelSettings) -> Result<PathBuf, String> {
-    let app_data = app
-        .path()
+    Ok(folder_of(settings, &app_data(app)?))
+}
+
+pub(crate) fn app_data(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
         .app_data_dir()
-        .map_err(|e| format!("Failed to get app data directory: {e}"))?;
-    Ok(folder_in(settings.cache_directory.as_deref(), &app_data))
+        .map_err(|e| format!("Failed to get app data directory: {e}"))
+}
+
+/// The cache folder the settings file names now.
+fn folder_now(app: &AppHandle) -> Result<PathBuf, String> {
+    let settings = read_settings_file(&get_global_settings_file(app)?)?.msfs_models;
+    folder_for(app, &settings)
+}
+
+/// Whether `folder` is the cache folder in use now.
+pub(crate) fn is_in_use(app: &AppHandle, folder: &Path) -> Result<bool, String> {
+    Ok(same_folder(folder, &folder_now(app)?))
+}
+
+/// Whether `a` and `b` are one cache folder, however it is spelled. Two different paths of which one
+/// cannot be resolved, such as that of a folder that is gone, are two folders.
+pub(crate) fn same_folder(a: &Path, b: &Path) -> bool {
+    a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
 /// Runs `work` on the cache folder in use, off the async workers.
@@ -52,12 +78,9 @@ pub(crate) async fn with_folder<T: Send + 'static>(
     work: impl FnOnce(&Path) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     let app = app.clone();
-    tokio::task::spawn_blocking(move || {
-        let settings = read_settings_file(&get_global_settings_file(&app)?)?.msfs_models;
-        work(&folder_for(&app, &settings)?)
-    })
-    .await
-    .map_err(|e| format!("Task join error: {e}"))?
+    tokio::task::spawn_blocking(move || work(&folder_now(&app)?))
+        .await
+        .map_err(|e| format!("Task join error: {e}"))?
 }
 
 /// Runs `work` on the index and the cache folder in use, off the async workers.
@@ -262,10 +285,16 @@ pub async fn find_converted_model(
     .await
 }
 
-/// Deletes every converted model in the cache folder, leaving every other file
+/// Deletes every converted model in the cache folder, leaving every other file, and answers with the
+/// cache's new generation
 #[tauri::command]
-pub async fn clear_converted_models(app: AppHandle) -> Result<(), String> {
-    with_index(&app, ModelCacheIndex::clear).await
+pub async fn clear_converted_models(app: AppHandle) -> Result<u64, String> {
+    let told = app.clone();
+    with_index(&app, move |index, folder| {
+        let generation = told.state::<CacheGeneration>();
+        generation.clear(index, folder, |number| announce(&told, number))
+    })
+    .await
 }
 
 /// Deletes one converted model from the cache folder by its file name
@@ -314,7 +343,7 @@ mod tests {
         index
             .delete(folder, name)
             .expect_err("a file that is not ours is refused");
-        index.clear(folder).expect("clear the folder");
+        index.clear(folder, || ()).expect("clear the folder");
         fs::symlink_metadata(folder.join(name)).expect("the file is still there");
     }
 
@@ -337,6 +366,28 @@ mod tests {
     }
 
     #[test]
+    fn one_path_is_one_folder_also_when_nothing_is_there() {
+        let dir = TempDir::new("cache-same");
+        let missing = dir.0.join("missing");
+        assert!(same_folder(&missing, &missing.clone()));
+        assert!(!same_folder(&missing, &dir.0));
+        assert!(!same_folder(&missing, &dir.0.join("gone")));
+    }
+
+    #[test]
+    fn an_existing_folder_is_the_same_by_any_spelling() {
+        let dir = TempDir::new("cache-spelled");
+        let (cache, other) = (dir.0.join("cache"), dir.0.join("other"));
+        for folder in [&cache, &other] {
+            fs::create_dir(folder).expect("create the folder");
+        }
+        assert!(same_folder(&cache, &other.join("..").join("cache")));
+        #[cfg(windows)]
+        assert!(same_folder(&cache, &dir.0.join("CACHE")));
+        assert!(!same_folder(&cache, &other));
+    }
+
+    #[test]
     fn a_missing_folder_is_an_empty_cache_and_is_not_created() {
         let index = ModelCacheIndex::default();
         let dir = TempDir::new("cache-missing");
@@ -346,7 +397,7 @@ mod tests {
             .find(&missing, "fsltl", "A")
             .expect("the folder can be read")
             .is_none());
-        index.clear(&missing).expect("nothing to clear");
+        index.clear(&missing, || ()).expect("nothing to clear");
         assert!(!missing.exists());
     }
 
@@ -360,7 +411,7 @@ mod tests {
         index
             .list_current(&file)
             .expect_err("listing a file for a browser");
-        index.clear(&file).expect_err("clearing a file");
+        index.clear(&file, || ()).expect_err("clearing a file");
         index
             .delete(&file, "a.glb")
             .expect_err("deleting inside a file");
@@ -475,7 +526,7 @@ mod tests {
             .current_file(&dir.0, &name)
             .expect("the folder can be read")
             .is_some());
-        index.clear(&dir.0).expect("clear the folder");
+        index.clear(&dir.0, || ()).expect("clear the folder");
         assert!(!dir.0.join(&name).exists());
     }
 

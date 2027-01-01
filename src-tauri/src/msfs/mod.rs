@@ -22,12 +22,13 @@ mod store;
 mod tests;
 mod textures;
 
+use std::future::Future;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
-use crate::conversion::{Caller, ConversionOwner, ConversionRequest, Converted};
+use crate::conversion::{Caller, ConversionError, ConversionOwner, ConversionRequest, Converted};
 use crate::normalize_path_string;
 
 use listing::index_source;
@@ -210,28 +211,33 @@ pub async fn convert_msfs_model(
     gltf_path: Option<String>,
     texture_dirs: Option<Vec<String>>,
 ) -> Result<MSFSConversionResult, String> {
-    let output_dir = crate::model_cache::with_folder(&app, |folder| Ok(folder.to_path_buf())).await?;
+    let folder_in_use = || crate::model_cache::with_folder(&app, |folder| Ok(folder.to_path_buf()));
     let request = ConversionRequest {
         source,
         livery_title,
         gltf_path: gltf_path.unwrap_or_default(),
         texture_dirs: texture_dirs.unwrap_or_default(),
         texture_scale,
-        output_dir,
+        output_dir: folder_in_use().await?,
     };
-    Ok(convert_for_host(&app.state::<ConversionOwner>(), request, &folder_name).await)
+    Ok(convert_for_host(&app.state::<ConversionOwner>(), request, &folder_name, folder_in_use).await)
 }
 
-/// Converts `request` for the host window; `folder_name` names the aircraft in the log.
-async fn convert_for_host(
+/// Converts `request` for the host window; `folder_name` names the aircraft in the log, and
+/// `folder_in_use` looks the cache folder up again when it changed meanwhile.
+async fn convert_for_host<F>(
     owner: &ConversionOwner,
     request: ConversionRequest,
     folder_name: &str,
-) -> MSFSConversionResult {
+    folder_in_use: impl Fn() -> F,
+) -> MSFSConversionResult
+where
+    F: Future<Output = Result<PathBuf, String>>,
+{
     let start_time = std::time::Instant::now();
-    let measured = match owner.convert(request, Caller::Host).await {
+    let measured = match convert_in_folder_in_use(owner, request, folder_in_use).await {
         Ok(converted) => path_and_size(converted).await,
-        Err(e) => Err(e.to_string()),
+        Err(e) => Err(e),
     };
     let duration_ms = start_time.elapsed().as_millis() as u64;
 
@@ -260,6 +266,34 @@ async fn convert_for_host(
                 error: Some(e),
                 duration_ms,
             }
+        }
+    }
+}
+
+/// How many cache folders a conversion for the host window is tried in before it is given up.
+const MAX_FOLDERS_TRIED: usize = 3;
+
+/// Converts `request` into its folder and, while that turns out to be out of use, into the one
+/// `folder_in_use` gives.
+async fn convert_in_folder_in_use<F>(
+    owner: &ConversionOwner,
+    mut request: ConversionRequest,
+    folder_in_use: impl Fn() -> F,
+) -> Result<Converted, String>
+where
+    F: Future<Output = Result<PathBuf, String>>,
+{
+    let mut tried = 1;
+    loop {
+        match owner.convert(request.clone(), Caller::Host).await {
+            Err(ConversionError::FolderChanged) if tried < MAX_FOLDERS_TRIED => {
+                request.output_dir = folder_in_use().await?;
+                tried += 1;
+            }
+            Err(ConversionError::FolderChanged) => {
+                return Err("The model cache folder kept changing during the conversion".to_string());
+            }
+            ended => return ended.map_err(|e| e.to_string()),
         }
     }
 }

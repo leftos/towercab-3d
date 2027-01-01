@@ -165,11 +165,18 @@ impl ModelCacheIndex {
         }
     }
 
-    /// Deletes every own file in `folder`; one that cannot be deleted is logged and left.
-    pub(crate) fn clear(&self, folder: &Path) -> Result<(), String> {
+    /// Deletes every own file in `folder`; one that cannot be deleted is logged and left. Answers with
+    /// what `before_deletion` gives, called once the folder was read and before the first file goes.
+    pub(crate) fn clear<T>(
+        &self,
+        folder: &Path,
+        before_deletion: impl FnOnce() -> T,
+    ) -> Result<T, String> {
         let _gate = self.gate();
+        let names = glb_names(folder)?;
+        let answer = before_deletion();
         let mut left = 0;
-        for name in glb_names(folder)? {
+        for name in names {
             match self.remove(folder, &name) {
                 None => left += 1,
                 Some(Ok(())) => {}
@@ -180,7 +187,7 @@ impl ModelCacheIndex {
             "[ModelCache] Cleared {}, left {left} GLB file(s) that TowerCab did not write",
             folder.display()
         );
-        Ok(())
+        Ok(answer)
     }
 
     /// Takes in the file just published as `file_name`, unless `folder` is not the index's.
@@ -342,10 +349,11 @@ mod tests {
 
     use super::*;
     use crate::conversion::test_support::{
-        remote, request, settle, start, write_livery_glb, write_versioned_glb, FakeExit,
-        FakeRunner, TempDir,
+        any_folder, remote, request, settle, start, write_livery_glb, write_versioned_glb,
+        FakeExit, FakeRunner, TempDir,
     };
     use crate::conversion::{Caller, ConversionOwner, CONVERTER_VERSION};
+    use crate::model_cache::generation::CacheGeneration;
 
     /// How long a thread waits for another before the test fails as hung.
     const HANG_GUARD: Duration = Duration::from_secs(60);
@@ -511,7 +519,7 @@ mod tests {
         assert_eq!(served(&index, &dir.0, &name), None);
         assert_eq!(listed(&index, &dir.0), Vec::<String>::new());
         index.delete(&dir.0, &name).expect_err("it is not ours");
-        index.clear(&dir.0).expect("clear the folder");
+        index.clear(&dir.0, || ()).expect("clear the folder");
         assert!(path.is_file(), "the foreign file was deleted");
     }
 
@@ -660,6 +668,52 @@ mod tests {
         assert_eq!(keys, [key_of(&current), key_of(&outdated)]);
     }
 
+    #[test]
+    fn a_clear_calls_back_under_the_gate_while_every_file_is_there() {
+        for titles in [&["A", "B"][..], &[]] {
+            let dir = TempDir::new("index-clear");
+            let names: Vec<_> = titles
+                .iter()
+                .map(|title| write_own(&dir.0, title))
+                .collect();
+            let index = ModelCacheIndex::default();
+            let there = index.clear(&dir.0, || {
+                assert!(index.gate.try_lock().is_err(), "the gate is free");
+                names
+                    .iter()
+                    .filter(|name| dir.0.join(name).is_file())
+                    .count()
+            });
+            assert_eq!(there, Ok(names.len()));
+            assert_eq!(listed(&index, &dir.0), Vec::<String>::new());
+        }
+    }
+
+    #[test]
+    fn a_clear_of_a_folder_that_cannot_be_read_does_not_call_back() {
+        let dir = TempDir::new("index-clear-unreadable");
+        let file = dir.0.join("cache");
+        fs::write(&file, b"a file").expect("write a file in the folder's place");
+        ModelCacheIndex::default()
+            .clear(&file, || panic!("called back"))
+            .expect_err("clearing a file");
+    }
+
+    #[test]
+    fn a_clear_is_announced_with_the_gate_free() {
+        let dir = TempDir::new("index-announce");
+        write_own(&dir.0, "A");
+        let index = ModelCacheIndex::default();
+        let mut announced = 0;
+        CacheGeneration::starting_at(0)
+            .clear(&index, &dir.0, |_| {
+                assert!(index.gate.try_lock().is_ok(), "the gate is held");
+                announced += 1;
+            })
+            .expect("clear the folder");
+        assert_eq!(announced, 1);
+    }
+
     #[cfg(windows)]
     #[test]
     fn a_file_that_cannot_be_deleted_stays_listed() {
@@ -678,7 +732,7 @@ mod tests {
 
         index.delete(&dir.0, &name).expect_err("the file is held");
         assert_eq!(index.state().listed_names(), [name.as_str()]);
-        index.clear(&dir.0).expect("clear the folder");
+        index.clear(&dir.0, || ()).expect("clear the folder");
         assert_eq!(listed(&index, &dir.0), [name]);
         drop(held);
     }
@@ -690,7 +744,7 @@ mod tests {
         let index = Arc::new(ModelCacheIndex::default());
         assert_eq!(listed(&index, &dir.0), Vec::<String>::new());
         let (runner, mut control) = FakeRunner::new();
-        let owner = ConversionOwner::new(runner, Arc::clone(&index));
+        let owner = ConversionOwner::new(runner, Arc::clone(&index), any_folder());
         let job = start(&owner, request(&dir.0, "A"), caller);
         let spawned = control.next_spawn().await;
         if leaves {

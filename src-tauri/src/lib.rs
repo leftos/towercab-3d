@@ -926,11 +926,14 @@ pub fn run() {
             let model_cache_index =
                 std::sync::Arc::<model_cache::index::ModelCacheIndex>::default();
             app.manage(std::sync::Arc::clone(&model_cache_index));
+            app.manage(model_cache::generation::CacheGeneration::starting_now());
 
             // The one owner of every model conversion, for the host window and the HTTP server
+            let folder_app = app.handle().clone();
             app.manage(conversion::ConversionOwner::new(
                 std::sync::Arc::new(conversion::BundledConverter::new(app.handle().clone())),
                 model_cache_index,
+                std::sync::Arc::new(move |folder: &Path| model_cache::is_in_use(&folder_app, folder)),
             ));
 
             // The MSFS model index, held before any window or HTTP request can ask for it

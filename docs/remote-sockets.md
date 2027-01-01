@@ -60,7 +60,8 @@ pub enum ObservationMessage {
     Removals { callsigns: Vec<String> },
     SourceDrops { drops: Vec<SourceDropData>, sent_at: u64 },
     Subscriptions { facilities: Vec<String> },
-    Init { session_facilities: Vec<String>, subscribed_facilities: Vec<String>, vnas_state: String },
+    Init { session_facilities: Vec<String>, subscribed_facilities: Vec<String>, vnas_state: String, cache_generation: u64 },
+    ModelCache { generation: u64 },   // "model_cache" on the wire
     VnasState { state: String },
     AirportSync { icao: Option<String>, realtraffic_active: bool },
     Heartbeat,
@@ -82,6 +83,10 @@ The host closes a socket (`SocketEnd` in `src-tauri/src/server/observations.rs`)
 The stop is a watch channel (`ServerState::stop_tx`), so a socket still connecting when the server stops is closed too. A page's requests are served beside the relay, in the order they came, so a slow one holds up no aircraft.
 
 The page's side is `openRemoteSocket` in `src/renderer/services/remoteSocket.ts`. It connects again 3 s after a close. It replaces a socket that was silent for 30 s, which it checks every 10 s, when the page becomes visible and when the browser comes online. A host that never sent a heartbeat (an older one) may just be quiet, so its socket is kept until it closes.
+
+### Model Cache Generation
+
+`init` carries `cache_generation`, the model cache's generation last announced. A `{ type: "model_cache", generation }` message follows when the cache is cleared or its folder changes ([Cache Integrity](msfs-model-index.md#cache-integrity)).
 
 ### Removals
 
@@ -119,7 +124,8 @@ Host Frontend                  Rust Backend               Remote Client
       │                             │───── init ──────────────>│
       │                             │  (session_facilities,    │
       │                             │   subscribed_facilities, │
-      │                             │   vnas_state)            │
+      │                             │   vnas_state,            │
+      │                             │   cache_generation)      │
       │                             │───── airport_sync ──────>│
       │                             │───── heartbeat ─────────>│
       │                             │  (then every 10 s,       │

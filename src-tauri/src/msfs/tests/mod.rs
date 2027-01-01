@@ -1,5 +1,6 @@
 //! Fixtures shared by the MSFS model tests.
 
+mod folder_change;
 mod glb;
 mod listing_failures;
 mod parsing;

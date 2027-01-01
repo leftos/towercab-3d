@@ -114,7 +114,7 @@ fn clear_and_delete_leave_files_towercab_did_not_write() {
     assert!(!ours.exists());
 
     fs::write(&ours, minimal_glb(8, 64)).expect("write GLB");
-    index.clear(folder.path()).expect("clear the cache");
+    index.clear(folder.path(), || ()).expect("clear the cache");
     let left = [&ours, &other, &notes, &cut].map(|path| path.exists());
     assert_eq!(left, [false, true, true, false]);
 }
@@ -138,7 +138,7 @@ async fn a_conversion_for_the_host_answers_the_path_and_size_of_its_file() {
 
     let dir = TempDir::new("host-size");
     let (runner, mut control) = FakeRunner::new();
-    let owner = crate::conversion::ConversionOwner::new(runner, std::sync::Arc::default());
+    let owner = crate::conversion::ConversionOwner::new(runner, std::sync::Arc::default(), crate::conversion::test_support::any_folder());
     let wanted = request(&dir.0, "Sized");
     let path = dir.0.join(wanted.output_file_name());
     let finish = async {
@@ -150,7 +150,9 @@ async fn a_conversion_for_the_host_answers_the_path_and_size_of_its_file() {
         spawned.finish.send(exit).expect("waiting");
     };
     let (result, ()) = tokio::join!(
-        crate::msfs::convert_for_host(&owner, wanted, "FSLTL_B738_ZZZZ"),
+        crate::msfs::convert_for_host(&owner, wanted, "FSLTL_B738_ZZZZ", || async {
+            panic!("the folder was looked up again")
+        }),
         finish
     );
 

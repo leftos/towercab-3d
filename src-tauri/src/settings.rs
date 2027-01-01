@@ -14,6 +14,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
+use crate::model_cache::generation::{announce, CacheGeneration};
 use crate::normalize_path_string;
 
 // =============================================================================
@@ -1160,22 +1161,37 @@ pub fn write_global_settings(
     app: tauri::AppHandle,
     settings: GlobalSettings,
 ) -> Result<(), String> {
-    write_host_settings_file(
-        &get_global_settings_file(&app)?,
-        settings,
-        &ALLOW_NON_LOCAL_CLIENTS,
+    let settings_file = get_global_settings_file(&app)?;
+    app.state::<CacheGeneration>().raise_on_folder_change(
+        &crate::model_cache::app_data(&app)?,
+        |generation| announce(&app, generation),
+        |compare| write_host_settings(&settings_file, settings, &ALLOW_NON_LOCAL_CLIENTS, compare),
     )
 }
 
-/// Write the host's settings, keeping the vNAS tokens already in the file, and publish
-/// `server.allowNonLocalClients` to `allow_non_local_clients`. An empty incoming Cesium ion
-/// token keeps the stored one; an existing file that does not parse is set aside first.
+/// `write_host_settings` with nobody to show the model settings to.
+#[cfg(test)]
 pub fn write_host_settings_file(
     settings_file: &Path,
     settings: GlobalSettings,
     allow_non_local_clients: &AtomicBool,
 ) -> Result<(), String> {
+    write_host_settings(settings_file, settings, allow_non_local_clients, |_, _| {})
+}
+
+/// Write the host's settings, keeping the vNAS tokens already in the file, and publish
+/// `server.allowNonLocalClients` to `allow_non_local_clients`. An empty incoming Cesium ion
+/// token keeps the stored one; an existing file that does not parse is set aside first.
+/// `before_write` is shown the old and the new model settings under the settings lock, before the
+/// new ones are in the file.
+fn write_host_settings(
+    settings_file: &Path,
+    settings: GlobalSettings,
+    allow_non_local_clients: &AtomicBool,
+    before_write: impl FnOnce(&MsfsModelSettings, &MsfsModelSettings),
+) -> Result<(), String> {
     let stored = update_settings_file_with(settings_file, read_or_set_aside, |existing| {
+        before_write(&existing.msfs_models, &settings.msfs_models);
         let mut stored = GlobalSettings {
             vnas_tokens: existing.vnas_tokens,
             ..settings
@@ -1335,6 +1351,9 @@ pub(crate) mod host_path_walk {
         );
     }
 }
+
+#[cfg(test)]
+mod folder_change_tests;
 
 #[cfg(test)]
 mod tests {

@@ -161,7 +161,7 @@ Detection: remoteMode.ts
 2. Server serves `index.html` and assets
 3. React app mounts, `isRemoteMode()` returns `true`
 4. `useRemoteObservations` connects to `/api/observations/ws`
-5. Server sends `init` message with vNAS session info
+5. Server sends `init` message with vNAS session info and the model cache's generation
 6. `globalSettingsStore` fetches settings via `GET /api/global-settings`
 7. Cesium viewer initializes with host's Ion token
 8. Observations begin flowing, aircraft appear

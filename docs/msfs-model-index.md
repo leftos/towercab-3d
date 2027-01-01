@@ -65,6 +65,9 @@ When loading cached models on startup, the frontend deletes the converter's GLBs
   A staged file is removed when its job ends, and one older than an hour before the next conversion. The staging folder stays, and a link in its place is refused. Its files are never listed or counted.
 - **Atomic index writes**: `save_model_cache` in `src-tauri/src/msfs/cache.rs` writes the model index to a temp file in the cache folder and renames it over `{source}_model_cache.json`.
 - **The cache folder**: `src-tauri/src/model_cache.rs` alone knows the folder in use: `msfsModels.cacheDirectory` when set, else `msfs_cache` in the app data folder. No command or route takes the folder, or a file's path, from its caller.
+- **Cache generation**: `CacheGeneration` in `src-tauri/src/model_cache/generation.rs` is one number for the run of the app, starting at the start time in ms. It rises when the cache is cleared and when a settings write changes its folder, and for nothing else.
+
+  The new number goes to the desktop window as the Tauri event `model-cache-generation` (`{ generation }`) and to remote browsers over the [observations socket](remote-sockets.md#model-cache-generation). `clear_converted_models` also answers with it. It is compared by "is another", never by "is higher".
 - **Own files**: `own_file` in `model_cache.rs` is the one proof that a file may be deleted or shown to a browser. The file is a regular file (no link) directly in the folder, ends `.glb` in any case, embeds `asset.extras.towercab3d` and bears the name `output_file_name` derives from its source and title (compared without case).
 
   A file of converter version 8 or lower needs only the extras, its name following an older scheme. The start, the size limit and Clear Cache leave every other file, since a user may pick a folder that holds other models.
@@ -109,6 +112,9 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 - **Output names**: `conversion::output_file_name` is the one function naming a GLB: `{fsltl|aig}_{sanitized title}-{hash}.glb`. The title keeps `[A-Za-z0-9._-]`, every other character becomes `_`, runs of `_` collapse, edge `.`, `_` and `-` go, and it is cut at 80 characters; `hash` is the FNV-1a 32-bit hash of the unsanitized title as 8 hex digits, so titles that sanitize alike stay apart. The Python never names a file; it writes the `output` path it is given.
 
   The prefix is the model index's `source` for the livery, which `convert_msfs_model` takes as an argument (writing into the cache folder in use and answering with the GLB's path and `fileSize`); the owner refuses any source but `fsltl` and `aig`.
+- **Folder changes**: the owner publishes only into the cache folder in use. It checks the request's folder when asked, before the converter starts and once it has ended; a folder out of use ends the job in `ConversionError::FolderChanged`, publishing nothing.
+
+  `convert_msfs_model` then converts into the folder now in use, trying three folders at most before it fails. A remote request gets a 503.
 - **Finding a cached GLB**: the file name cannot be read back as the title, so the app reads each GLB's embedded `source` and `liveryTitle`: `list_converted_models` lists the own files with the key `{source}_{liveryTitle}` from them, and `find_converted_model` (Tauri command; `source` must be `fsltl` or `aig`, else null) returns the undamaged own file under the name `output_file_name` gives, of any converter version, or null.
 
   `read_glb_extras` in `src-tauri/src/msfs/glb.rs` reads the JSON chunk at the length its header declares, and reads no extras from a chunk declaring more than 64 MiB or running past the end of the file.
@@ -125,7 +131,7 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
   A staged file that passes after a timeout kill counts as success; otherwise the job reports the timeout. The file is then published ([Cache Integrity](#cache-integrity)), and a publishing failure fails the conversion.
 - **Remote requests**: the model is looked up in the host's index first (enabled sources installed in the current Community folder), and an undamaged own file of the current converter version already in the cache folder is answered without a converter. An outdated or damaged own file is converted again and replaced; a file at that name that is not TowerCab's own fails the request and is left.
 
-  A model not found while such a source is not yet listed in this session is HTTP 503 with `Retry-After: 30`. A refusal for load is HTTP 503 with `Retry-After: 30`. Remote conversions always use the host's `msfsModels.textureScale`, whatever the request says.
+  A model not found while such a source is not yet listed in this session is HTTP 503 with `Retry-After: 30`. A refusal for load, or a cache folder changed during the conversion, is HTTP 503 with `Retry-After: 30`. Remote conversions always use the host's `msfsModels.textureScale`, whatever the request says.
 - **Browser retries**: on a 503 the frontend re-queues that model after `Retry-After` seconds (30 when absent), up to 3 times, then gives up for now and pauses the host for 5 minutes. A remote browser converts 1 model at a time; the desktop converts 2.
 
   A lost connection (no answer, HTTP 502 or 504, or a body cut off) pauses the host for 30 seconds, doubling each further time up to 5 minutes until the host answers a conversion again (`HostPause` in `services/conversionFailures.ts`).

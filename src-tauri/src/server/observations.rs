@@ -14,11 +14,12 @@ use axum::{
 };
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use serde::{Deserialize, Serialize};
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 use tokio::sync::{broadcast, mpsc, watch};
 use tokio::time::{interval_at, timeout, Instant, Interval, MissedTickBehavior};
 
 use super::{server_stopped, ServerState};
+use crate::model_cache::generation::CacheGeneration;
 
 /// The time between two pings to a page, and between two heartbeats.
 const PING_INTERVAL: Duration = Duration::from_secs(10);
@@ -110,7 +111,14 @@ pub enum ObservationMessage {
         session_facilities: Vec<String>,
         subscribed_facilities: Vec<String>,
         vnas_state: String,
+        /// The model cache's generation last announced (see `ModelCache`)
+        cache_generation: u64,
     },
+
+    /// The model cache was cleared or its folder changed: a page drops every converted model it knows
+    /// when `generation` is another number than the last it was told
+    #[serde(rename = "model_cache")]
+    ModelCache { generation: u64 },
 
     /// vNAS connection state change (broadcast to remote clients)
     #[serde(rename = "vnas_state")]
@@ -153,11 +161,14 @@ pub struct ClientRequest {
 /// app relays observations to this endpoint via Tauri commands.
 ///
 /// ## Message Types
-/// - `init`: Sent on connect with session/subscription state
+/// - `init`: Sent on connect with session/subscription state and the model cache's generation
 /// - `observations`: Batch of aircraft position updates
 /// - `removals`: Aircraft that have disconnected
 /// - `source_drops`: Sources whose data ended, with what each aircraft carries on from
 /// - `subscriptions`: Current vNAS subscriptions (when changed)
+/// - `vnas_state`: vNAS connection state (when changed)
+/// - `airport_sync`: On connect and when the airport synced for RealTraffic changes
+/// - `model_cache`: The model cache's new generation, when it was cleared or its folder changed
 /// - `heartbeat`: On connect and every 10 s, so the page can tell a quiet host from a lost one
 ///
 /// ## Client Messages
@@ -186,8 +197,13 @@ async fn handle_observations_websocket(
     let registration = SocketRegistration::new(&state.observation_sockets);
     let (requests, waiting) = mpsc::channel(MAX_WAITING_REQUESTS);
     let synced_airport = state.synced_airport.read().ok().and_then(|g| g.clone());
+    let cache_generation = state.app_handle.state::<CacheGeneration>().announced();
     let feed = SocketFeed {
-        greeting: greeting(synced_airport, is_realtraffic_active(&state)),
+        greeting: greeting(
+            synced_airport,
+            is_realtraffic_active(&state),
+            cache_generation,
+        ),
         messages,
         stopped,
         requests,
@@ -201,14 +217,19 @@ async fn handle_observations_websocket(
     tokio::join!(relay, serve_requests(&state, waiting));
 }
 
-/// What a page is told first: the vNAS session and subscriptions, then the synced airport. The heartbeat at the end
-/// lets the page judge this socket by its silence from the start.
-fn greeting(synced_airport: Option<String>, realtraffic_active: bool) -> Vec<ObservationMessage> {
+/// What a page is told first: the vNAS session and subscriptions with the model cache's generation, then the synced
+/// airport. The heartbeat at the end lets the page judge this socket by its silence from the start.
+fn greeting(
+    synced_airport: Option<String>,
+    realtraffic_active: bool,
+    cache_generation: u64,
+) -> Vec<ObservationMessage> {
     vec![
         ObservationMessage::Init {
             session_facilities: crate::vnas::get_session_facilities_sync(),
             subscribed_facilities: crate::vnas::get_subscribed_facilities_sync(),
             vnas_state: crate::vnas::get_state_sync(),
+            cache_generation,
         },
         ObservationMessage::AirportSync {
             icao: synced_airport,
@@ -487,9 +508,11 @@ fn set_synced_airport(state: &ServerState, icao: Option<String>) {
 }
 
 #[cfg(test)]
+mod relay_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
-    use crate::server::test_support::{serve_on_loopback, RelayClient, RELAY_GUARD};
 
     fn observation(height_above_ground: Option<f64>) -> ObservationData {
         ObservationData {
@@ -691,309 +714,23 @@ mod tests {
     }
 
     #[test]
+    fn model_cache_message_has_its_wire_names() {
+        let message = ObservationMessage::ModelCache { generation: 7 };
+        let json = serde_json::to_value(message).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({ "type": "model_cache", "generation": 7 })
+        );
+    }
+
+    #[test]
     fn greeting_ends_with_a_heartbeat() {
-        let json = serde_json::to_value(greeting(Some("KSFO".to_string()), true)).unwrap();
+        let json = serde_json::to_value(greeting(Some("KSFO".to_string()), true, 1_234)).unwrap();
         let messages = json.as_array().expect("a list of messages");
         let kinds: Vec<_> = messages.iter().map(|message| &message["type"]).collect();
         assert_eq!(kinds, ["init", "airport_sync", "heartbeat"], "{json}");
+        assert_eq!(messages[0]["cache_generation"], 1_234, "{json}");
         assert_eq!(messages[1]["icao"], "KSFO", "{json}");
         assert_eq!(messages[1]["realtraffic_active"], true, "{json}");
-    }
-
-    /// What a test socket is served from, and where it reports.
-    #[derive(Clone)]
-    struct RelayState {
-        messages: broadcast::Sender<ObservationMessage>,
-        stopped: watch::Sender<bool>,
-        /// A receiver to serve the socket from, in place of a fresh subscription
-        waiting: Arc<std::sync::Mutex<Option<broadcast::Receiver<ObservationMessage>>>>,
-        open_sockets: Arc<AtomicUsize>,
-        requests: mpsc::Sender<ClientRequest>,
-        /// Gets one entry for each frame the relay took from the page
-        heard: mpsc::UnboundedSender<()>,
-        /// Gets the reason the relay ended and the sockets still registered then
-        ended: mpsc::UnboundedSender<(SocketEnd, usize)>,
-    }
-
-    /// Serves one observations socket with `relay_observations`, as the route does.
-    async fn relay_test_handler(
-        ws: WebSocketUpgrade,
-        State(state): State<RelayState>,
-    ) -> Response<Body> {
-        let waiting = state.waiting.lock().expect("lock the receiver").take();
-        let feed = SocketFeed {
-            greeting: vec![ObservationMessage::VnasState {
-                state: "greeting".to_string(),
-            }],
-            messages: waiting.unwrap_or_else(|| state.messages.subscribe()),
-            stopped: state.stopped.subscribe(),
-            requests: state.requests.clone(),
-        };
-        ws.on_upgrade(move |socket| async move {
-            let registration = SocketRegistration::new(&state.open_sockets);
-            let (sender, receiver) = socket.split();
-            let heard = state.heard.clone();
-            let receiver = receiver.inspect(move |_| heard.send(()).expect("the test listens"));
-            let end = relay_observations(sender, receiver, feed, registration).await;
-            let open = state.open_sockets.load(Ordering::SeqCst);
-            let _ = state.ended.send((end, open));
-        })
-    }
-
-    /// Keeps tokio's paused clock from advancing by itself while the runtime waits on a real socket.
-    /// A test that hangs gets the clock back after `HANG_GUARD`, and its virtual guards then fail it.
-    struct HeldClock {
-        _release: std::sync::mpsc::Sender<()>,
-    }
-
-    const HANG_GUARD: Duration = Duration::from_secs(120);
-
-    impl HeldClock {
-        fn hold() -> Self {
-            let (release, released) = std::sync::mpsc::channel();
-            // The paused clock advances by itself only while no blocking task runs
-            tokio::task::spawn_blocking(move || released.recv_timeout(HANG_GUARD));
-            Self { _release: release }
-        }
-    }
-
-    /// One page on a loopback socket, on a clock only the test moves.
-    struct RelayTest {
-        client: RelayClient,
-        messages: broadcast::Sender<ObservationMessage>,
-        stopped: watch::Sender<bool>,
-        open_sockets: Arc<AtomicUsize>,
-        requests: mpsc::Receiver<ClientRequest>,
-        heard: mpsc::UnboundedReceiver<()>,
-        ended: mpsc::UnboundedReceiver<(SocketEnd, usize)>,
-        clock: HeldClock,
-        server: tokio::task::JoinHandle<()>,
-    }
-
-    impl RelayTest {
-        async fn start() -> Self {
-            let (messages, _) = broadcast::channel(16);
-            Self::start_from(messages, None).await
-        }
-
-        async fn start_from(
-            messages: broadcast::Sender<ObservationMessage>,
-            waiting: Option<broadcast::Receiver<ObservationMessage>>,
-        ) -> Self {
-            let (stopped, _) = watch::channel(false);
-            let mut test = Self::connect(messages, waiting, stopped).await;
-            let greeting = test.client.next_frame().await.expect("the greeting");
-            assert_eq!(greeting.0, 0x1, "a text frame");
-            test
-        }
-
-        /// Opens the page's socket and reads nothing from it yet.
-        async fn connect(
-            messages: broadcast::Sender<ObservationMessage>,
-            waiting: Option<broadcast::Receiver<ObservationMessage>>,
-            stopped: watch::Sender<bool>,
-        ) -> Self {
-            let clock = HeldClock::hold();
-            let (requests_tx, requests) = mpsc::channel(MAX_WAITING_REQUESTS);
-            let (heard_tx, heard) = mpsc::unbounded_channel();
-            let (ended_tx, ended) = mpsc::unbounded_channel();
-            let state = RelayState {
-                messages: messages.clone(),
-                stopped: stopped.clone(),
-                waiting: Arc::new(std::sync::Mutex::new(waiting)),
-                open_sockets: Arc::default(),
-                requests: requests_tx,
-                heard: heard_tx,
-                ended: ended_tx,
-            };
-            let open_sockets = state.open_sockets.clone();
-            let app = axum::Router::new()
-                .route(SOCKET_PATH, axum::routing::get(relay_test_handler))
-                .with_state(state);
-            let (addr, server) = serve_on_loopback(app).await;
-            let client = RelayClient::connect(addr, SOCKET_PATH).await;
-            Self {
-                client,
-                messages,
-                stopped,
-                open_sockets,
-                requests,
-                heard,
-                ended,
-                clock,
-                server,
-            }
-        }
-
-        /// Moves the clock to the next ping and reads it with its heartbeat.
-        async fn next_ping(&mut self) {
-            tokio::time::advance(PING_INTERVAL).await;
-            self.expect_ping().await;
-        }
-
-        async fn expect_ping(&mut self) {
-            let (opcode, _) = self.client.next_frame().await.expect("a ping");
-            assert_eq!(opcode, 0x9, "a ping frame");
-            let (opcode, payload) = self.client.next_frame().await.expect("a heartbeat");
-            assert_eq!(opcode, 0x1, "a text frame");
-            assert_eq!(payload, br#"{"type":"heartbeat"}"#);
-        }
-
-        /// Sends a frame and waits until the relay took it.
-        async fn send_heard(&mut self, opcode: u8, payload: &[u8]) {
-            self.client.send_frame(opcode, payload).await;
-            timeout(RELAY_GUARD, self.heard.recv())
-                .await
-                .expect("the relay hears the frame within the hang guard")
-                .expect("the relay runs");
-        }
-
-        fn assert_open(&mut self) {
-            assert!(self.ended.try_recv().is_err(), "the socket ended");
-            assert_eq!(self.open_sockets.load(Ordering::SeqCst), 1);
-        }
-
-        /// Waits for the relay's end and checks its reason and that its registration is gone.
-        async fn expect_end(&mut self, expected: SocketEnd) {
-            let end = timeout(RELAY_GUARD, self.ended.recv())
-                .await
-                .expect("the relay ends within the hang guard")
-                .expect("the relay reports its end");
-            assert_eq!(end, (expected, 0));
-            self.server.abort();
-        }
-    }
-
-    const SOCKET_PATH: &str = "/api/observations/ws";
-    const PONG: u8 = 0xA;
-
-    #[tokio::test(start_paused = true)]
-    async fn socket_of_a_page_that_answers_pings_stays_open() {
-        let mut test = RelayTest::start().await;
-        test.assert_open();
-        for _ in 0..3 * MAX_UNANSWERED_PINGS {
-            test.next_ping().await;
-            test.send_heard(PONG, b"").await;
-        }
-        test.assert_open();
-        test.server.abort();
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn socket_of_a_silent_page_ends_after_the_third_ping() {
-        let mut test = RelayTest::start().await;
-        for _ in 0..MAX_UNANSWERED_PINGS {
-            test.next_ping().await;
-        }
-        test.assert_open();
-
-        tokio::time::advance(PING_INTERVAL).await;
-        test.expect_end(SocketEnd::Silent).await;
-        test.client.expect_closed().await;
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn any_frame_starts_the_count_of_pings_again() {
-        let mut test = RelayTest::start().await;
-        for _ in 1..MAX_UNANSWERED_PINGS {
-            test.next_ping().await;
-        }
-        test.send_heard(0x1, br#"{"action":"subscribe","facilityId":"SFO"}"#)
-            .await;
-        let request = test.requests.try_recv().expect("the page's request");
-        assert_eq!(request.facility_id.as_deref(), Some("SFO"));
-
-        for _ in 0..MAX_UNANSWERED_PINGS {
-            test.next_ping().await;
-        }
-        test.assert_open();
-        tokio::time::advance(PING_INTERVAL).await;
-        test.expect_end(SocketEnd::Silent).await;
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn an_hour_of_host_sleep_counts_as_one_ping() {
-        let mut test = RelayTest::start().await;
-        tokio::time::advance(Duration::from_secs(3600)).await;
-        test.expect_ping().await;
-        for _ in 1..MAX_UNANSWERED_PINGS {
-            test.next_ping().await;
-        }
-        test.assert_open();
-        test.server.abort();
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_send_that_hangs_ends_the_socket() {
-        let mut test = RelayTest::start().await;
-        // More than the system buffers for a client that reads nothing. Windows takes one write of any size while
-        // its buffer has room, so only a later one hangs there.
-        for _ in 0..4 {
-            let callsigns = vec!["X".repeat(16 << 20)];
-            test.messages
-                .send(ObservationMessage::Removals { callsigns })
-                .expect("a subscriber");
-        }
-        // With nothing left to do but wait, the clock moves on to the send limit
-        drop(test.clock);
-        let end = timeout(RELAY_GUARD, test.ended.recv()).await;
-        assert_eq!(
-            end.expect("the relay ends within the hang guard"),
-            Some((SocketEnd::SendStalled, 0))
-        );
-        test.server.abort();
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_lagging_receiver_ends_the_socket() {
-        let (messages, lagged) = broadcast::channel(16);
-        for _ in 0..17 {
-            messages
-                .send(ObservationMessage::Heartbeat)
-                .expect("a subscriber");
-        }
-        let mut test = RelayTest::start_from(messages, Some(lagged)).await;
-        test.expect_end(SocketEnd::Lagged).await;
-        test.client.expect_closed().await;
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_stopped_server_ends_the_socket() {
-        let mut test = RelayTest::start().await;
-        test.stopped.send_replace(true);
-        test.expect_end(SocketEnd::ServerStopped).await;
-        test.client.expect_closed().await;
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_socket_that_subscribes_after_the_stop_ends_at_once() {
-        let (messages, _) = broadcast::channel(16);
-        let (stopped, _) = watch::channel(false);
-        stopped.send_replace(true);
-        let mut test = RelayTest::connect(messages, None, stopped).await;
-        test.expect_end(SocketEnd::ServerStopped).await;
-        test.client.expect_closed().await;
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn one_waiting_request_too_many_ends_the_socket() {
-        let mut test = RelayTest::start().await;
-        let request = br#"{"action":"subscribe","facilityId":"SFO"}"#;
-        for _ in 0..MAX_WAITING_REQUESTS {
-            test.send_heard(0x1, request).await;
-        }
-        test.assert_open();
-        assert_eq!(test.requests.len(), 64);
-
-        test.send_heard(0x1, request).await;
-        test.expect_end(SocketEnd::TooManyRequests).await;
-        test.client.expect_closed().await;
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_page_that_closes_ends_the_socket() {
-        let mut test = RelayTest::start().await;
-        test.client.send_frame(0x8, b"").await;
-        test.expect_end(SocketEnd::PageClosed).await;
     }
 }

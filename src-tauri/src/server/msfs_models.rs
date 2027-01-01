@@ -226,7 +226,7 @@ async fn convert_for_remote(
 }
 
 /// The reply to a remote conversion: the GLB's name, a 503 asking the client to come back after
-/// `Retry-After` when the host refused for load, or a fixed failure.
+/// `Retry-After` when the host refused for load or the cache folder changed, or a fixed failure.
 fn conversion_response(
     model_name: &str,
     result: Result<String, ConversionError>,
@@ -243,6 +243,13 @@ fn conversion_response(
                 "[Server] Refused converting MSFS model {:?}: {:?}",
                 model_name,
                 refusal
+            );
+            come_back_later()
+        }
+        Err(ConversionError::FolderChanged) => {
+            tracing::info!(
+                "[Server] The model cache folder changed while MSFS model {:?} was converted; client asks again",
+                model_name
             );
             come_back_later()
         }
@@ -309,7 +316,11 @@ mod tests {
 
         let dir = TempDir::new("server-refused");
         let (runner, mut control) = FakeRunner::new();
-        let owner = ConversionOwner::new(runner, Arc::default());
+        let owner = ConversionOwner::new(
+            runner,
+            Arc::default(),
+            crate::conversion::test_support::any_folder(),
+        );
         let _running = start(&owner, request(&dir.0, "Running"), remote(7));
         control.next_spawn().await;
 
@@ -326,6 +337,39 @@ mod tests {
         let body: serde_json::Value = serde_json::from_slice(&body).expect("JSON body");
         assert_eq!(
             body,
+            serde_json::json!({ "success": false, "error": "busy" })
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_conversion_whose_folder_changed_answers_503_with_retry_after() {
+        use crate::conversion::test_support::{owner_following, FakeExit, TempDir};
+
+        let (old, new) = (TempDir::new("server-old"), TempDir::new("server-new"));
+        let in_use = Arc::new(std::sync::Mutex::new(old.0.clone()));
+        let (owner, mut control) = owner_following(&in_use);
+        let change = async {
+            let spawned = control.next_spawn().await;
+            *in_use.lock().expect("the folder in use") = new.0.clone();
+            let exit = FakeExit {
+                success: true,
+                write_glb: true,
+            };
+            spawned.finish.send(exit).expect("waiting");
+        };
+        let index = Arc::default();
+        let ip = IpAddr::from([192, 168, 1, 7]);
+
+        let (result, ()) = tokio::join!(
+            convert_for_remote(&owner, &index, wanted("A", &old.0), ip),
+            change
+        );
+        let response = conversion_response("A", result);
+
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(response.headers()[header::RETRY_AFTER], "30");
+        assert_eq!(
+            json_body(response).await,
             serde_json::json!({ "success": false, "error": "busy" })
         );
     }
@@ -352,9 +396,8 @@ mod tests {
 
     #[tokio::test]
     async fn an_unknown_model_answers_a_failure_logged_as_model_not_found() {
-        let (reply, logged) = capture_logs(|| {
-            entry_or_reply("Nowhere", IndexLookup::Unknown).expect_err("no entry")
-        });
+        let (reply, logged) =
+            capture_logs(|| entry_or_reply("Nowhere", IndexLookup::Unknown).expect_err("no entry"));
 
         assert_eq!(reply.status(), StatusCode::OK);
         assert!(!reply.headers().contains_key(header::RETRY_AFTER));
@@ -380,7 +423,11 @@ mod tests {
         .output_file_name();
         write_livery_glb(&dir.0.join(&cached), "Cached");
         let (runner, control) = FakeRunner::new();
-        let owner = ConversionOwner::new(runner, Arc::default());
+        let owner = ConversionOwner::new(
+            runner,
+            Arc::default(),
+            crate::conversion::test_support::any_folder(),
+        );
 
         let ip = IpAddr::from([192, 168, 1, 8]);
         let answer =
@@ -399,7 +446,11 @@ mod tests {
         let name = wanted("Cached", &dir.0).output_file_name();
         write_versioned_glb(&dir.0.join(&name), "Cached", version);
         let (runner, mut control) = FakeRunner::new();
-        let owner = ConversionOwner::new(runner, Arc::default());
+        let owner = ConversionOwner::new(
+            runner,
+            Arc::default(),
+            crate::conversion::test_support::any_folder(),
+        );
 
         let ip = IpAddr::from([192, 168, 1, 8]);
         let convert = async {

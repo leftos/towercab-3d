@@ -360,7 +360,7 @@ mod tests {
             let served = index.current_file(&dir.0, &asked);
             assert_eq!(served, Ok(None), "{asked} served");
         }
-        index.clear(&dir.0).expect("clear the folder");
+        index.clear(&dir.0, || ()).expect("clear the folder");
         assert!(staged.path.is_file(), "cleared");
     }
 
@@ -487,7 +487,11 @@ mod tests {
     fn owner() -> (ConversionOwner, FakeControl) {
         let (runner, control) = FakeRunner::new();
         (
-            ConversionOwner::new(runner, std::sync::Arc::default()),
+            ConversionOwner::new(
+                runner,
+                std::sync::Arc::default(),
+                crate::conversion::test_support::any_folder(),
+            ),
             control,
         )
     }

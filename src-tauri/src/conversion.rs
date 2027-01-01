@@ -8,6 +8,8 @@
 //! whole process tree (giving up on a kill after `KILL_DEADLINE`), and reports success only for an output file that passes the cache scan's
 //! GLB check, holds the requested livery and is of the current converter version. A remote job every caller has left is cancelled while
 //! it still waits for a converter; once its converter has started, it runs to its end.
+//! A job whose folder is no longer the cache folder in use publishes nothing and ends in
+//! `ConversionError::FolderChanged`.
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
@@ -381,6 +383,8 @@ pub enum ConversionError {
     TimedOut,
     /// A remote request was refused (see `Refusal`)
     Refused(Refusal),
+    /// The request's folder is no longer the cache folder in use; nothing was published
+    FolderChanged,
 }
 
 impl std::fmt::Display for ConversionError {
@@ -389,6 +393,7 @@ impl std::fmt::Display for ConversionError {
             ConversionError::Failed(message) => f.write_str(message),
             ConversionError::TimedOut => f.write_str("timed out"),
             ConversionError::Refused(_) => f.write_str("busy"),
+            ConversionError::FolderChanged => f.write_str("the model cache folder changed"),
         }
     }
 }
@@ -426,6 +431,9 @@ pub struct ConversionOwner {
     inner: Arc<Inner>,
 }
 
+/// Whether a folder is the model cache folder in use now, or why that cannot be told.
+pub type FolderInUse = Arc<dyn Fn(&Path) -> Result<bool, String> + Send + Sync>;
+
 type JobResult = Result<Converted, ConversionError>;
 type JobReceiver = watch::Receiver<Option<JobResult>>;
 
@@ -440,6 +448,8 @@ struct Inner {
     job_root: PathBuf,
     /// Takes in each file a job publishes
     index: Arc<ModelCacheIndex>,
+    /// Asked before each converter starts and before its file is published
+    folder_in_use: FolderInUse,
 }
 
 #[derive(Default)]
@@ -487,19 +497,32 @@ impl Inner {
     fn state(&self) -> MutexGuard<'_, OwnerState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    fn check_folder(&self, folder: &Path) -> Result<(), ConversionError> {
+        match (self.folder_in_use)(folder) {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(ConversionError::FolderChanged),
+            Err(e) => Err(ConversionError::Failed(e)),
+        }
+    }
 }
 
 impl ConversionOwner {
     /// An owner starting its converters through `runner`, with job folders in the system temp
-    /// folder, and adding each converted model to `index`.
-    pub fn new(runner: Arc<dyn ConverterRunner>, index: Arc<ModelCacheIndex>) -> Self {
-        Self::with_job_root(runner, index, std::env::temp_dir())
+    /// folder, and adding each converted model to `index` while `folder_in_use` holds its folder.
+    pub fn new(
+        runner: Arc<dyn ConverterRunner>,
+        index: Arc<ModelCacheIndex>,
+        folder_in_use: FolderInUse,
+    ) -> Self {
+        Self::with_job_root(runner, index, folder_in_use, std::env::temp_dir())
     }
 
     /// An owner making its job folders under `job_root`, first removing the stale ones there.
     fn with_job_root(
         runner: Arc<dyn ConverterRunner>,
         index: Arc<ModelCacheIndex>,
+        folder_in_use: FolderInUse,
         job_root: PathBuf,
     ) -> Self {
         sweep_stale_job_dirs(&job_root, STALE_JOB_DIR_AGE);
@@ -511,6 +534,7 @@ impl ConversionOwner {
                 state: Mutex::new(OwnerState::default()),
                 job_root,
                 index,
+                folder_in_use,
             }),
         }
     }
@@ -521,6 +545,7 @@ impl ConversionOwner {
     /// is never refused: a host that joined a remote job just as it was refused starts again.
     /// A request the index resolved no glTF or texture folder for fails without converting.
     /// A request whose source is neither `fsltl` nor `aig` fails without converting too.
+    /// One for a folder no longer in use ends in `FolderChanged`, and that folder is not made anew.
     pub async fn convert(&self, request: ConversionRequest, caller: Caller) -> JobResult {
         if request.gltf_path.is_empty() || request.texture_dirs.is_empty() {
             return Err(ConversionError::Failed(format!(
@@ -535,6 +560,7 @@ impl ConversionOwner {
                 request.source
             )));
         }
+        self.inner.check_folder(&request.output_dir)?;
         let (key, converted) = output_paths(&request).map_err(ConversionError::Failed)?;
         loop {
             let result = self
@@ -812,8 +838,7 @@ async fn run_job(
     });
     let result = match permits {
         Ok(permits) => {
-            let convert = |staged| execute(&inner, &request, staged);
-            let result = staging::produce(&entry.key, convert).await;
+            let result = produce_in_use(&inner, &request, &entry.key).await;
             drop(permits);
             result.map(|()| {
                 let index = &inner.index;
@@ -838,6 +863,25 @@ async fn run_job(
     };
     drop(entry);
     sender.send_replace(Some(result));
+}
+
+/// Converts `request` and publishes its GLB at `final_path`, unless the request's folder is out of
+/// use before the converter starts or once it has ended. The folder's change then hides a failure of
+/// the converter, which may come of it.
+async fn produce_in_use(
+    inner: &Inner,
+    request: &ConversionRequest,
+    final_path: &Path,
+) -> Result<(), ConversionError> {
+    inner.check_folder(&request.output_dir)?;
+    let convert = |staged| async {
+        let converted = execute(inner, request, staged).await;
+        match inner.check_folder(&request.output_dir) {
+            Err(ConversionError::FolderChanged) => Err(ConversionError::FolderChanged),
+            checked => converted.and(checked),
+        }
+    };
+    staging::produce(final_path, convert).await
 }
 
 /// Why a job ended before its converter started.
@@ -1447,6 +1491,25 @@ pub(crate) mod test_support {
         }
     }
 
+    /// Takes every folder for the cache folder in use.
+    pub(crate) fn any_folder() -> FolderInUse {
+        Arc::new(|_| Ok(true))
+    }
+
+    /// An owner on a fake runner that takes the folder in `in_use` for the cache folder in use.
+    pub(crate) fn owner_following(in_use: &Arc<Mutex<PathBuf>>) -> (ConversionOwner, FakeControl) {
+        let (runner, control) = FakeRunner::new();
+        let in_use = Arc::clone(in_use);
+        let follows: FolderInUse = Arc::new(move |folder| {
+            let now = in_use.lock().expect("the folder in use");
+            Ok(crate::model_cache::same_folder(folder, &now))
+        });
+        (
+            ConversionOwner::new(runner, Arc::default(), follows),
+            control,
+        )
+    }
+
     /// A request for livery `title` of an FSLTL Boeing 737, written into `dir`.
     pub(crate) fn request(dir: &Path, title: &str) -> ConversionRequest {
         let folder = "C:/Community/fsltl-traffic-base/SimObjects/Airplanes/FSLTL_B738_ZZZZ";
@@ -1481,6 +1544,9 @@ pub(crate) mod test_support {
 }
 
 #[cfg(test)]
+mod folder_change_tests;
+
+#[cfg(test)]
 mod tests {
     use super::test_support::*;
     use super::*;
@@ -1492,7 +1558,10 @@ mod tests {
 
     fn owner() -> (ConversionOwner, FakeControl) {
         let (runner, control) = FakeRunner::new();
-        (ConversionOwner::new(runner, Arc::default()), control)
+        (
+            ConversionOwner::new(runner, Arc::default(), any_folder()),
+            control,
+        )
     }
 
     #[tokio::test(start_paused = true)]
@@ -1586,7 +1655,7 @@ mod tests {
     async fn a_kill_that_never_ends_frees_the_permits() {
         let dir = TempDir::new("endless-kill");
         let (runner, mut control) = FakeRunner::with_kills_that_end(false);
-        let owner = ConversionOwner::new(runner, Arc::default());
+        let owner = ConversionOwner::new(runner, Arc::default(), any_folder());
         let stuck = start(&owner, request(&dir.0, "Stuck"), Caller::Host);
         let spawned = control.next_spawn().await;
 
@@ -2108,7 +2177,12 @@ mod tests {
     fn owner_in(job_root: &Path) -> (ConversionOwner, FakeControl) {
         let (runner, control) = FakeRunner::new();
         (
-            ConversionOwner::with_job_root(runner, Arc::default(), job_root.to_path_buf()),
+            ConversionOwner::with_job_root(
+                runner,
+                Arc::default(),
+                any_folder(),
+                job_root.to_path_buf(),
+            ),
             control,
         )
     }
