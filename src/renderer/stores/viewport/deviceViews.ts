@@ -25,7 +25,7 @@ export type FlownView = Pick<ViewportCameraState, 'heading' | 'pitch'>
 export type OpenedLook = Pick<ViewportCameraState, 'viewMode' | 'heading' | 'pitch'>
 
 /** What is on screen, and what an untouched view looked like when it was opened */
-interface ScreenState {
+export interface ScreenState {
   currentAirportIcao: string | null
   airportViewportConfigs: AirportConfigs
   viewports: Viewport[]

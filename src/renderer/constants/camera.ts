@@ -277,6 +277,14 @@ export const CAMERA_MIN_AGL = 5
  */
 export const AIRPORT_FLYTO_DURATION = 5.0
 
+/**
+ * Height above which a flight to an airport looks down instead of turning evenly to its target (meters)
+ * Only a flight that starts above it does: from the globe, or on the way to or from it.
+ *
+ * Without it the camera looks up too early, and the Earth leaves the picture on the way.
+ */
+export const GLOBE_ARRIVAL_LOOK_DOWN_HEIGHT = 200_000
+
 // ============================================================================
 // GLOBE VIEW (MAIN MENU)
 // ============================================================================

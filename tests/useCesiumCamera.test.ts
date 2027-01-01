@@ -1,6 +1,11 @@
 import * as Cesium from 'cesium'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CAMERA_MIN_AGL } from '@/constants/camera'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  AIRPORT_FLYTO_DURATION,
+  CAMERA_MIN_AGL,
+  GLOBE_ARRIVAL_LOOK_DOWN_HEIGHT,
+  GLOBE_VIEW_HEIGHT,
+} from '@/constants/camera'
 import { useCesiumCamera } from '@/hooks/useCesiumCamera'
 import type { InterpolatedAircraftState } from '@/types/vatsim'
 import type { PositionOffset } from '@/utils/cameraGeometry'
@@ -39,7 +44,12 @@ const stores = vi.hoisted(() => {
     })
   return {
     viewport: create({ viewports: [] as Array<{ id: string; cameraState: Record<string, unknown> }> }),
-    airport: create({ currentAirport: { icao: 'KSFO', elevation: 13 }, towerHeight: 62, customTowerPosition: null }),
+    airport: create({
+      currentAirport: { icao: 'KSFO', elevation: 13 } as { icao: string; elevation: number } | null,
+      placeAtOnce: true,
+      towerHeight: 62,
+      customTowerPosition: null,
+    }),
     settings: create({ camera: { orbitCameraLag: 0 } }),
   }
 })
@@ -60,10 +70,20 @@ const controller = { enableCollisionDetection: true }
 const preRender = new Cesium.Event()
 const heights: number[] = []
 
-type FlightEnds = { complete: () => void; cancel: () => void }
+type FlightEnds = { complete: () => void; cancel: () => void; duration: number }
+type Aim = {
+  destination: Cesium.Cartesian3
+  orientation: { heading: number; pitch: number }
+  pitchAdjustHeight?: number
+}
+/** What the camera was last sent to look at, by a flight or at once */
+let aimed: Aim | null = null
 let flight: FlightEnds | null = null
 /** Where the camera looks while a flight turns it, in radians */
 const look = { heading: 0, pitch: 0 }
+
+/** Where the camera stands, high up while it flies or rests on the globe */
+const flown = Cesium.Cartographic.fromDegrees(TOWER.longitude, TOWER.latitude, TOWER.height)
 
 function createViewer(): Cesium.Viewer {
   const tile = () => ({
@@ -75,11 +95,22 @@ function createViewer(): Cesium.Viewer {
     isDestroyed: () => false,
     camera: {
       frustum: new Cesium.PerspectiveFrustum(),
-      setView: ({ destination }: { destination: Cesium.Cartesian3 }) =>
-        heights.push(Cesium.Cartographic.fromCartesian(destination).height),
-      flyTo: (options: FlightEnds) => {
-        flight = options
+      setView: (aim: Aim) => {
+        aimed = aim
+        heights.push(Cesium.Cartographic.fromCartesian(aim.destination).height)
       },
+      // As Cesium does: a new flight cancels the one under way, and setView leaves it running
+      flyTo: (options: FlightEnds & Aim) => {
+        viewer.camera.cancelFlight()
+        flight = options
+        aimed = options
+      },
+      cancelFlight: () => {
+        const ended = flight
+        flight = null
+        ended?.cancel()
+      },
+      positionCartographic: flown,
       get heading() {
         return look.heading
       },
@@ -154,7 +185,7 @@ function lookTowards(headingDegrees: number, pitchDegrees: number): void {
 }
 
 function selectAirport(currentAirport: typeof KSFO): void {
-  Object.assign(stores.airport.getState(), { currentAirport })
+  Object.assign(stores.airport.getState(), { currentAirport, placeAtOnce: false })
   render()
 }
 
@@ -223,8 +254,10 @@ beforeEach(() => {
   Object.assign(ground, FIELD)
   controller.enableCollisionDetection = true
   stores.viewport.getState().viewports = []
-  Object.assign(stores.airport.getState(), { currentAirport: KSFO })
+  Object.assign(stores.airport.getState(), { currentAirport: KSFO, placeAtOnce: true })
   flight = null
+  aimed = null
+  flown.height = TOWER.height
   shownId = 'main'
   vi.clearAllMocks()
   lookTowards(118, -10)
@@ -505,7 +538,7 @@ describe('when the ground reloads around a camera flight', () => {
     expectPlacedOnceAfter(placements)
   })
 
-  it('does not place the camera when the top-down view was chosen during the flight and kept', () => {
+  it('leaves the top-down view that was chosen during the flight where it is once the ground arrives', () => {
     const { complete } = flyToAnotherAirport()
     const placements = heights.length
 
@@ -621,16 +654,6 @@ describe('where a camera flight ends', () => {
     expect(shown()).toMatchObject({ heading: 33, pitch: -90 })
   })
 
-  it('writes no target over the view of an airport picked during the flight', () => {
-    const { complete } = flyToAnotherAirport()
-    selectAirport(KSFO)
-    render({ heading: 33 })
-
-    complete()
-
-    expect(shown().heading).toBe(33)
-  })
-
   it("tells the store nothing of an inset's flight", () => {
     shownId = 'inset-1'
     const { complete } = flyToAnotherAirport()
@@ -642,5 +665,318 @@ describe('where a camera flight ends', () => {
     expect(flights.beginMainFlight).not.toHaveBeenCalled()
     expect(flights.landMainFlight).not.toHaveBeenCalled()
     expect(flights.checkMainFlight).not.toHaveBeenCalled()
+  })
+})
+
+describe('an airport picked while the camera flies', () => {
+  const KMRY = { icao: 'KMRY', elevation: 257 }
+  const SAVED = { heading: 226, pitch: -31 }
+
+  /** Picks an airport as the stores do: its saved view is in the store before the hook renders */
+  function pick(currentAirport: typeof KSFO | null, view: object = {}): void {
+    Object.assign(stores.airport.getState(), { currentAirport, placeAtOnce: false })
+    render(view)
+  }
+
+  /** The camera stands at KSFO's tower, where the page opened */
+  function standAtTower(view: object = {}): void {
+    render({ ...TOWER_VIEW, positionOffsetZ: 0, ...view })
+  }
+
+  /** The flight under way, if any, flies one frame and lands */
+  function arrive(): void {
+    frame(FIELD)
+    const landing = flight
+    flight = null
+    landing?.complete()
+    frame(FIELD)
+  }
+
+  function lastAim() {
+    if (!aimed) throw new Error('the camera was sent nowhere')
+    return {
+      height: Cesium.Cartographic.fromCartesian(aimed.destination).height,
+      heading: Cesium.Math.toDegrees(aimed.orientation.heading),
+      pitch: Cesium.Math.toDegrees(aimed.orientation.pitch),
+    }
+  }
+
+  const atTower = ({ heading, pitch }: typeof SAVED) => ({
+    height: expect.closeTo(TOWER.height, 1),
+    heading: expect.closeTo(heading, 6),
+    pitch: expect.closeTo(pitch, 6),
+  })
+
+  const shown = () => stores.viewport.getState().viewports[0].cameraState
+
+  it.each<[string, () => void, [number, number]]>([
+    ['early on the way out to the globe', () => pick(null), [40, -70]],
+    ['late on the way out to the globe', () => pick(null), [0, -89.9]],
+    ['on the way to another airport', () => pick(KOAK), [40, -70]],
+  ])('is where the camera ends, in its saved view: %s', (_name, takeOff, [heading, pitch]) => {
+    standAtTower()
+    takeOff()
+    lookTowards(heading, pitch)
+    frame(FIELD)
+
+    pick(KMRY, SAVED)
+    expect(currentFlight().duration).toBe(AIRPORT_FLYTO_DURATION)
+    arrive()
+
+    expect(lastAim()).toEqual(atTower(SAVED))
+    expect(shown()).toMatchObject(SAVED)
+  })
+
+  it('is flown to when it is the one just left', () => {
+    standAtTower()
+    pick(null)
+    lookTowards(40, -70)
+    frame(FIELD)
+
+    pick(KSFO, SAVED)
+    expect(currentFlight().duration).toBe(AIRPORT_FLYTO_DURATION)
+    arrive()
+
+    expect(lastAim()).toEqual(atTower(SAVED))
+  })
+
+  it('gives way to the next one picked before the landing', () => {
+    standAtTower()
+    pick(null)
+    pick(KOAK, { heading: 10, pitch: -3 })
+    frame(FIELD)
+    pick(KMRY, SAVED)
+    arrive()
+
+    expect(lastAim()).toEqual(atTower(SAVED))
+    expect(shown()).toMatchObject(SAVED)
+  })
+
+  it('ends the flight before its own starts, and the one left behind never lands', () => {
+    standAtTower()
+    pick(KOAK)
+    pick(KMRY, SAVED)
+    arrive()
+
+    const [, second] = flights.beginMainFlight.mock.invocationCallOrder
+    expect(flights.beginMainFlight).toHaveBeenCalledTimes(2)
+    expect(flights.cancelMainFlight).toHaveBeenCalledTimes(1)
+    expect(flights.cancelMainFlight.mock.invocationCallOrder[0]).toBeLessThan(second)
+    expect(flights.landMainFlight).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes no heading of a follow that was starting', () => {
+    standAtTower()
+    render({ followingCallsign: 'UAL3', followZoom: 1 })
+    pick(KMRY, { ...SAVED, followingCallsign: null })
+    expect(currentFlight().duration).toBe(AIRPORT_FLYTO_DURATION)
+    arrive()
+    expect(shown()).toMatchObject(SAVED)
+  })
+
+  it('cuts short the flight back from a followed aircraft', () => {
+    standAtTower({ followMode: 'orbit', followingCallsign: 'UAL3' })
+    render({ followingCallsign: null, heading: 200 })
+    pick(KMRY, SAVED)
+    expect(currentFlight().duration).toBe(AIRPORT_FLYTO_DURATION)
+    arrive()
+    expect(lastAim()).toEqual(atTower(SAVED))
+  })
+
+  it('takes the long flight when the follow ends with the pick', () => {
+    standAtTower({ followMode: 'orbit', followingCallsign: 'UAL3' })
+    pick(KMRY, { ...SAVED, followingCallsign: null })
+    expect(currentFlight().duration).toBe(AIRPORT_FLYTO_DURATION)
+    expect(flights.beginMainFlight).toHaveBeenLastCalledWith('airport')
+  })
+
+  it('leaves for the globe when the airport is left on the way to it', () => {
+    standAtTower()
+    pick(KOAK)
+    pick(null)
+    arrive()
+    expect(lastAim().height).toBeCloseTo(GLOBE_VIEW_HEIGHT, -2)
+    expect(flights.landMainFlight).not.toHaveBeenCalled()
+  })
+
+  it('shows a top-down view chosen on the way', () => {
+    // What the store keeps of the view at a take-off, which withFlightWritten reads
+    Object.assign(stores.viewport.getState(), {
+      openedLook: { viewMode: '3d', heading: 118, pitch: -10 },
+      flownView: null,
+    })
+    standAtTower()
+    pick(KOAK)
+    render({ viewMode: 'topdown', heading: 33, pitch: -90, topdownAltitude: 5000 })
+    arrive()
+    render()
+    expect(lastAim()).toMatchObject({ heading: expect.closeTo(33, 6), pitch: expect.closeTo(-90, 6) })
+  })
+
+  it('is where an inset ends too, which tells the store of no flight', () => {
+    shownId = 'inset-1'
+    standAtTower()
+    pick(KOAK)
+    pick(KMRY, SAVED)
+    arrive()
+    expect(lastAim()).toEqual(atTower(SAVED))
+    expect(flights.beginMainFlight).not.toHaveBeenCalled()
+    expect(flights.cancelMainFlight).not.toHaveBeenCalled()
+  })
+
+  describe('from the globe', () => {
+    /** The camera has flown out to the globe and rests there */
+    function restOnGlobe(): void {
+      standAtTower()
+      pick(null)
+      arrive()
+      flown.height = GLOBE_VIEW_HEIGHT
+      vi.clearAllMocks()
+      heights.length = 0
+    }
+
+    it.each([
+      { name: '3D', view: { viewMode: '3d', ...SAVED } },
+      { name: 'top-down', view: { viewMode: 'topdown', heading: 33, pitch: -90, topdownAltitude: 5000 } },
+    ])('is flown to, in the $name view', ({ view }) => {
+      restOnGlobe()
+
+      pick(KMRY, view)
+
+      expect(currentFlight().duration).toBe(AIRPORT_FLYTO_DURATION)
+      expect(flights.beginMainFlight).toHaveBeenCalledWith('airport')
+      expect(heights).toHaveLength(0)
+      expect(lastAim()).toMatchObject({
+        heading: expect.closeTo(view.heading, 6),
+        pitch: expect.closeTo(view.pitch, 6),
+      })
+    })
+
+    it.each<[string, () => void]>([
+      ['from rest', restOnGlobe],
+      [
+        'on the way out',
+        () => {
+          standAtTower()
+          pick(null)
+          flown.height = 3_000_000
+        },
+      ],
+      [
+        'high up on the way to another airport',
+        () => {
+          standAtTower()
+          pick(KOAK)
+          flown.height = 3_000_000
+        },
+      ],
+    ])('is flown to with the Earth kept in view: %s', (_name, leave) => {
+      leave()
+      pick(KMRY, SAVED)
+      expect(aimed?.pitchAdjustHeight).toBe(GLOBE_ARRIVAL_LOOK_DOWN_HEIGHT)
+    })
+
+    it('turns evenly on the way from a tower, and when it is picked just after the airport was left', () => {
+      standAtTower()
+      pick(null)
+      pick(KMRY, SAVED)
+      expect(aimed?.pitchAdjustHeight).toBeUndefined()
+      arrive()
+      pick(KOAK)
+      expect(currentFlight().duration).toBe(AIRPORT_FLYTO_DURATION)
+      expect(aimed?.pitchAdjustHeight).toBeUndefined()
+    })
+
+    it('is flown to as the first one of a page that opened without an airport', () => {
+      Object.assign(stores.airport.getState(), { currentAirport: null, placeAtOnce: false })
+      standAtTower()
+      pick(KMRY, SAVED)
+      expect(currentFlight().duration).toBe(AIRPORT_FLYTO_DURATION)
+    })
+
+    it('is shown at once when the page opens with it', () => {
+      standAtTower()
+      expect(flight).toBeNull()
+      expect(heights).toHaveLength(1)
+    })
+
+    it('is shown at once as the first one of an inset', () => {
+      shownId = 'inset-1'
+      Object.assign(stores.airport.getState(), { currentAirport: null, placeAtOnce: false })
+      standAtTower()
+      pick(KMRY, SAVED)
+      expect(flight).toBeNull()
+      expect(lastAim()).toEqual(atTower(SAVED))
+    })
+  })
+
+  describe('with another zoom', () => {
+    let now = 0
+    const clock = vi.spyOn(Date, 'now')
+    beforeEach(() => {
+      now = 1_000_000
+      clock.mockImplementation(() => now)
+    })
+    afterAll(() => clock.mockRestore())
+
+    /** The field of view a frame is drawn with, this long after the one before */
+    function fovAfter(seconds: number): number {
+      now += seconds * 1000
+      frame(FIELD)
+      return shownFov()
+    }
+    const shownFov = () => Cesium.Math.toDegrees((viewer.camera.frustum as Cesium.PerspectiveFrustum).fov as number)
+
+    /** KSFO, seen with a field of view of 10 degrees, was left for the globe */
+    function leaveZoomedIn(): void {
+      standAtTower({ fov: 10 })
+      pick(null)
+      arrive()
+    }
+
+    it.each([
+      { name: '3D', view: { ...SAVED, fov: 50 }, halfway: 30, end: 50 },
+      { name: 'top-down', view: { viewMode: 'topdown', pitch: -90, topdownAltitude: 5000, fov: 20 }, halfway: 35, end: 60 },
+    ])('opens it step by step on the way from the globe, in the $name view', ({ view, halfway, end }) => {
+      leaveZoomedIn()
+      pick(KMRY, view)
+
+      expect(fovAfter(0)).toBeCloseTo(10, 6)
+      expect(fovAfter(2.5)).toBeCloseTo(halfway, 6)
+      expect(fovAfter(2.5)).toBeCloseTo(end, 6)
+      arrive()
+      expect(shownFov()).toBeCloseTo(end, 6)
+    })
+
+    it('goes on from the one of the moment when another airport is picked', () => {
+      leaveZoomedIn()
+      pick(KMRY, { ...SAVED, fov: 50 })
+      expect(fovAfter(2.5)).toBeCloseTo(30, 6)
+
+      pick(KOAK, { fov: 20 })
+
+      expect(fovAfter(0)).toBeCloseTo(30, 6)
+      expect(fovAfter(2.5)).toBeCloseTo(25, 6)
+      arrive()
+      expect(shownFov()).toBeCloseTo(20, 6)
+    })
+
+    it('stays at the one of the moment when the airport is left on the way', () => {
+      leaveZoomedIn()
+      pick(KMRY, { ...SAVED, fov: 50 })
+      expect(fovAfter(2.5)).toBeCloseTo(30, 6)
+
+      pick(null)
+
+      expect(fovAfter(1)).toBeCloseTo(30, 6)
+    })
+
+    it('takes it at the landing between two airports', () => {
+      standAtTower({ fov: 10 })
+      pick(KOAK, { fov: 50 })
+      expect(fovAfter(2.5)).toBeCloseTo(10, 6)
+      arrive()
+      expect(shownFov()).toBeCloseTo(50, 6)
+    })
   })
 })

@@ -61,7 +61,7 @@ beforeEach(async () => {
     },
   }
   app.airports().selectAirport('KSJC')
-  await vi.advanceTimersByTimeAsync(3000)
+  await vi.advanceTimersByTimeAsync(6000)
   app.app.viewer.camera.frustum.fov = (50 * Math.PI) / 180
 })
 

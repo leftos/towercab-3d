@@ -9,8 +9,8 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Task | Files, in order | Deep doc |
 |---|---|---|
 | Where the default 3D camera stands (height, ground, per scenery or tower position) | `services/ModService.ts` (`getDefaultCamera`) → `stores/airportStore.ts` (`defaultEye`, `setTowerGround`) → `hooks/useTowerGround.ts` → `utils/towerHeight.ts` (`heightOverField`, `getTowerPosition`) → `utils/groundedModel.ts` (`terrainReady`) → `hooks/useCesiumCamera.ts` → `stores/viewportStore.ts` (`lookAtPosition`, offsets) → `tests/useTowerGround.test.ts` → `tests/viewportStore.defaultCamera.test.ts` | "Tower Point and Saved Offsets" below |
-| Camera behaviour | `hooks/useCesiumCamera.ts` → `utils/orbitLag.ts` → `hooks/interpolation/interpolationClock.ts` → `utils/cameraGround.ts` → `utils/terrainCache.ts` (`fineGroundHeight`) → `hooks/useCameraInput.ts` → `stores/viewportStore.ts` → `utils/orbitLag.test.ts`, `hooks/useCesiumCamera.orbitLag.test.ts`, `hooks/interpolation/interpolationClock.test.ts` | "Camera State Flow" below |
-| Add or change a camera mode (tower follow, orbit, or a new one such as on-plane or director) | `types/camera.ts` (`FollowMode`, `ViewportCameraState`) → `stores/viewportStore.ts` (`followAircraft`, `followAircraftInOrbit`, `setFollowMode`, `toggleFollowMode`) → `hooks/useCesiumCamera.ts` (the per-frame follow branches) → `utils/cameraGeometry.ts` → `utils/viewingContext.ts` → `hooks/useCameraInput.ts` (keys, what breaks a follow) → `utils/inputVelocity.ts` → `hooks/useTouchInput.ts` → `components/UI/AircraftPanel.tsx`, `GlobalSearchPanel.tsx`, `ControlsBar.tsx`, `TouchControls.tsx`, `MagnificationIndicator.tsx` → `types/shared-worker.ts` (`CameraStateUpdate`) → `components/Viewport/InsetCesiumViewer.tsx` → `utils/insetCamera.ts` → `utils/insetCameraReporter.ts` → `stores/viewport/globalSettingsSync.ts` and `services/airportChecks.ts` (the modes a saved or imported view may hold) → `hooks/useAgentHarness.ts` → `types/harness.ts` → `hooks/useCesiumCamera.test.ts`, `utils/insetCamera.test.ts`, `utils/insetCameraReporter.test.ts` | "Camera State Flow" and "Footguns" below |
+| Camera behaviour, the flights to an airport and to the globe included | `hooks/useCesiumCamera.ts` → `hooks/cameraFlights.ts` → `utils/orbitLag.ts` → `hooks/interpolation/interpolationClock.ts` → `utils/cameraGround.ts` → `utils/terrainCache.ts` (`fineGroundHeight`) → `hooks/useCameraInput.ts` → `stores/viewportStore.ts` → `utils/orbitLag.test.ts`, `hooks/useCesiumCamera.orbitLag.test.ts`, `hooks/interpolation/interpolationClock.test.ts` | "Camera State Flow" below |
+| Add or change a camera mode (tower follow, orbit, or a new one such as on-plane or director) | `types/camera.ts` (`FollowMode`, `ViewportCameraState`) → `stores/viewportStore.ts` (`followAircraft`, `followAircraftInOrbit`, `setFollowMode`, `toggleFollowMode`) → `stores/viewport/followStart.ts` → `hooks/useCesiumCamera.ts` (the per-frame follow branches) → `utils/cameraGeometry.ts` → `utils/viewingContext.ts` → `hooks/useCameraInput.ts` (keys, what breaks a follow) → `utils/inputVelocity.ts` → `hooks/useTouchInput.ts` → `components/UI/AircraftPanel.tsx`, `GlobalSearchPanel.tsx`, `ControlsBar.tsx`, `TouchControls.tsx`, `MagnificationIndicator.tsx` → `types/shared-worker.ts` (`CameraStateUpdate`) → `components/Viewport/InsetCesiumViewer.tsx` → `utils/insetCamera.ts` → `utils/insetCameraReporter.ts` → `stores/viewport/globalSettingsSync.ts` and `services/airportChecks.ts` (the modes a saved or imported view may hold) → `hooks/useAgentHarness.ts` → `types/harness.ts` → `hooks/useCesiumCamera.test.ts`, `utils/insetCamera.test.ts`, `utils/insetCameraReporter.test.ts` | "Camera State Flow" and "Footguns" below |
 | Move the camera to a preset (defaults, bookmarks, a go-to button) | `stores/viewportStore.ts` (`resetToDefault`, `resetToAppDefault`, `loadBookmark`, `goToCab`, `stopFollowing`, `setViewMode`) → `stores/airportStore.ts` (`defaultEye`) → `services/ModService.ts` (`getDefaultCamera`, `hasDefaultCameraInCab`, `getScenery`) → `hooks/useCabInUse.ts` → `hooks/useCesiumCamera.ts` → `hooks/useCameraInput.ts` → `components/UI/ControlsBar.tsx` with `ControlsBar.css`, `MoreMenu.tsx`, `ReplayControls.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `utils/insetCamera.ts` → `tests/viewportStore.defaultCamera.test.ts`, `components/UI/ControlsBar.cab.test.ts` | "Camera State Flow", "Tower Point and Saved Offsets", "Bookmark System" below |
 | Lay a temporary zoom or aim over a view without changing it (the binoculars), or find who reads the field of view | `stores/binocularStore.ts` → `stores/binocularPress.ts` → `hooks/useBinocularKeys.ts` → `hooks/useBinocularCamera.ts` → `hooks/binocularCamera.ts` → `utils/binocularAim.ts`, `utils/binoculars.ts` → `hooks/binocularEnds.ts` → `hooks/binocularInput.ts`, `hooks/binocularHeldKeys.ts` → `hooks/useCameraInput.ts`, `hooks/useCameraWheel.ts`, `hooks/useTouchInput.ts` → `hooks/useInsetBinoculars.ts` → `components/UI/BinocularOverlay.tsx`, `BinocularButton.tsx` → `hooks/useCesiumCamera.ts` (flights and follow writes) → `hooks/useRenderCulling.ts` (reads the field of view) → `components/UI/MagnificationIndicator.tsx` | "Binoculars" below |
 | Move a bundled tower position | `scripts/shipping/data-generation/measured_tower_eyes.csv` → `scripts/shipping/data-generation/scrape-tower-positions.py --measured-only` → `services/ModService.ts` → `utils/towerHeight.ts` → `utils/cameraGeometry.ts` | "Tower Point and Saved Offsets" below |
@@ -63,6 +63,17 @@ Camera State Structure:
 ```
 
 Go-to actions (`resetToDefault`, `resetToAppDefault`, `loadBookmark`, `goToCab`) write a preset to the active viewport in place of a delta. `goToCab` ("Back to cab" in the Defaults menu, and the replay bar's "Cab" button) also sets 3D and ends a follow and a look-at.
+
+### Flights
+
+A view flies to another airport (`isFlownTo`, `hooks/cameraFlights.ts`), the main view also from the globe, and flies back out to the globe when the airport is left. It is placed at once at an inset's first airport, and where the selection asked for that (`selectAirport(icao, { atOnce: true })`, kept as `placeAtOnce`): the airport in the page's address, and a browser's first one from its host.
+
+- **Another airport, or none, during a flight** cancels it (`isFlightKept`), and the next one starts where the camera is.
+- **From high up** (`GLOBE_ARRIVAL_LOOK_DOWN_HEIGHT`) a 3D flight to an airport looks down first and lifts its view on the way (`lookDownHeight`).
+- **Field of view.** A flight from the globe, or one that cuts such a flight short, changes it on the way; others set it at the landing.
+- **3D or top-down chosen on the way** is shown at the landing, with that mode's own heading and pitch (`holdTarget`).
+- **A follow started on the way** goes back to the view from before the flight, not to the angles of that moment (`stores/viewport/followStart.ts`).
+- **Auto-switch to the nearest airport** picks none during a main-view flight (`useAutoAirportSwitch`).
 
 ### Orbit Follow Lag
 
@@ -129,7 +140,7 @@ An airport's view (`viewports` and `activeViewportId` in `airportViewportConfigs
 
 An empty `viewports` list means the device has no view. `viewsToOpen` (`stores/viewport/deviceViews.ts`) then lays the airport's saved default view over a fresh main view, which holds the app's default.
 
-Such a view is stored only once it differs from what opened (`openedView`, `isUntouched`), and the heading and pitch a flight writes do not count (`withFlightWritten`).
+Such a view is stored only once it differs from what opened (`openedView`, `isUntouched`), and the heading and pitch a flight writes do not count (`withFlightWritten`). A turn by hand during a flight ends that: the angles the flight writes after it are stored.
 
 Every page of a device shares the one entry. `stores/viewport/viewStorage.ts` writes only the airports its page changed, judged by content, and a selection takes what another page stored since (`latestOf`).
 
@@ -227,6 +238,7 @@ airportStore
 ├─ towerHeight: number (meters above the field elevation)
 ├─ towerGround: TowerGround | null (sampled ground at the scenery's groundPlace)
 ├─ customTowerPosition: View3dPosition | null (see "Tower Point and Saved Offsets")
+├─ placeAtOnce: boolean (the selection asked for no flight; see "Flights")
 └─ Used by:
      ├─ CesiumViewer (terrain offset calculation; time zone and longitude for useBuildingLitHour)
      ├─ useCesiumCamera (tower position)
@@ -273,7 +285,8 @@ useCesiumCamera(viewer, viewportId, interpolatedAircraft)
 - Manages smooth camera transitions
 - Clamps above the ground using fine loaded tiles only (fineGroundHeight): while tiles reload, the last fine height within CAMERA_GROUND_HOLD_METERS holds; without one the camera is not clamped and is placed again once fine ground is there (utils/cameraGround.ts)
 - Turns off Cesium's own lift of a camera below the terrain
-- Makes up once, after the flight, for a placement that a running flight drops
+- Flies between airports and the globe ("Flights" above)
+- Places the camera again once fine ground is there, for a placement that a running flight drops in a 3D tower view with nothing followed
 
 #### Step 8a: useBinocularCamera and useBinocularKeys
 
@@ -302,11 +315,13 @@ useInsetTurns(viewer, { isInset, maxFps })
 - `components/Viewport/`: ViewportManager, ViewportContainer, InsetCesiumViewer
 - `hooks/`: Core Cesium hooks (useCesiumViewer, useTerrainQuality, etc.)
 - `hooks/`: Camera hooks (useCesiumCamera, useCameraInput, etc.)
+- `hooks/cameraFlights.ts`: which picks start a flight, what ends one early, and what the stores hear of it
 - `hooks/`: Frame hook (useFrameListeners: performance phase marks, the GPU timer, camera-position tracking)
 - `stores/airportStore.ts`
 - `stores/viewportStore.ts`: PRIMARY CAMERA STORE
 - `stores/viewport/deviceViews.ts`, `stores/viewport/viewStorage.ts`: the views a device keeps, and the storage entry its pages share
 - `stores/binocularStore.ts`, `stores/binocularPress.ts`: the zoom's state, not saved, and what a press of the key or button does
+- `stores/viewport/followStart.ts`: what a view's camera becomes when a follow starts
 - `stores/viewResets.ts`: tells of a view about to be put back to a default; imports no store
 - `hooks/useBinocularCamera.ts`, `hooks/useBinocularKeys.ts`, `hooks/useInsetBinoculars.ts`, `hooks/useBinocularFrame.ts`: the binoculars' hooks
 - `hooks/binocularCamera.ts`, `hooks/binocularEnds.ts`, `hooks/binocularInput.ts`, `hooks/binocularHeldKeys.ts`: the camera layer, its ends and its input

@@ -241,8 +241,10 @@ interface FakePage {
   faults: Faults
   /** What stands at window.__tc3d, made anew by each load */
   app: Fields
-  /** While it is set the app takes no notice of another airport or of a refresh of its camera */
+  /** While it is set the app takes no notice of a refresh of its camera, and another airport ends the flight */
   isFlying: boolean
+  /** Cuts the flight under way short */
+  cancelFlight: () => void
 }
 
 /** Stands the camera at the tower of the airport, as the app does when a view changes; not while it flies. */
@@ -257,6 +259,7 @@ function placeCamera({ app, modules, isFlying }: FakePage): void {
 function switchAirport({ app, modules, settings }: FakePage): void {
   const { currentAirport, selectAirport } = modules.airports.getState()
   if (!settings.getState().camera.enableAutoAirportSwitch || !currentAirport) return
+  if (app.stores.viewport.getState().mainFlight !== null) return
   const away = (icao: string): number => between(app.viewer.camera.positionWC, towerOf(icao)) / NM
   const nearest = Object.keys(PLACES).reduce((best, icao) => (away(icao) < away(best) ? icao : best))
   if (nearest === currentAirport.icao || away(nearest) < 2) return
@@ -296,6 +299,7 @@ function fly(page: FakePage, ms: number, target: Cartesian3, isMain: boolean): v
   const { heading } = viewport.getState().getActiveCameraState()
   const from = camera.positionWC
   const start = Date.now()
+  page.cancelFlight()
   page.isFlying = true
   if (isMain) viewport.setState({ mainFlight: { kind: 'airport' } })
   const timer = setInterval(() => {
@@ -310,6 +314,12 @@ function fly(page: FakePage, ms: number, target: Cartesian3, isMain: boolean): v
     camera.frustum.fov = (viewport.getState().getActiveCameraState().fov * Math.PI) / 180
     if (isMain) viewport.setState({ mainFlight: null })
   }, 100)
+  page.cancelFlight = () => {
+    clearInterval(timer)
+    page.isFlying = false
+    if (isMain) viewport.setState({ mainFlight: null })
+    page.cancelFlight = () => {}
+  }
 }
 
 /** The airports store; what the app does on a new airport (report, refresh, flight) follows a little later. */
@@ -327,9 +337,8 @@ function createAirports(page: FakePage) {
     setTimeout(() => {
       weather.setState({ isLoading: true })
       weather.getState().startAutoRefresh(icao)
-      if (page.isFlying) return
-      if (before) fly(page, 5000, towerOf(icao), true)
-      else placeCamera(page)
+      page.cancelFlight()
+      fly(page, 5000, towerOf(icao), true)
     }, 20)
     setTimeout(() => {
       const report = { currentMetar: { icaoId: 'LIVE', visib: 3 }, fogDensity: 0.2 }
@@ -348,7 +357,6 @@ function createAirports(page: FakePage) {
       viewport.setState({ currentAirportIcao: null })
       setTimeout(() => {
         weather.getState().stopAutoRefresh()
-        if (page.isFlying) return
         const { x, y, z } = page.app.viewer.camera.positionWC
         const out = 1 + GLOBE_HEIGHT / Math.hypot(x, y, z)
         fly(page, 3000, new Cartesian3(x * out, y * out, z * out), false)
@@ -450,7 +458,7 @@ function stubDocument(elements: Map<string, Fields>): void {
 /** The app page the film script runs in, drawing frames on the test's fake timers. */
 export function createFakeApp(modules: Fields) {
   const faults: Faults = { lands: true, draws: true }
-  const page: FakePage = { modules, settings: createSettings(), elements: new Map(), faults, app: {}, isFlying: false }
+  const page: FakePage = { modules, settings: createSettings(), elements: new Map(), faults, app: {}, isFlying: false, cancelFlight: () => {} }
   stubDocument(page.elements)
   loadPage(page)
   setInterval(() => {

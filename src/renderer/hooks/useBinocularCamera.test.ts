@@ -67,6 +67,7 @@ const mainCamera = () => views().viewports[0].cameraState
 
 interface Flight {
   complete: () => void
+  cancel: () => void
 }
 
 /** A camera with the vectors, angles and calls the camera code uses, standing at the tower */
@@ -75,6 +76,7 @@ class FakeCamera {
   up = new Cesium.Cartesian3()
   right = new Cesium.Cartesian3()
   positionWC = Cesium.Cartesian3.fromDegrees(TOWER.longitude, TOWER.latitude, TOWER.height)
+  positionCartographic = Cesium.Cartographic.fromDegrees(TOWER.longitude, TOWER.latitude, TOWER.height)
   frustum = new Cesium.PerspectiveFrustum({ fov: rad(60), aspectRatio: 1.6, near: 1, far: 1e6 })
   flight: Flight | null = null
   /** The heading each flight took off with */
@@ -107,8 +109,15 @@ class FakeCamera {
   }
 
   flyTo(options: Flight): void {
+    this.cancelFlight()
     this.flight = options
     this.takeOffs.push(deg(this.heading))
+  }
+
+  cancelFlight(): void {
+    const ended = this.flight
+    this.flight = null
+    ended?.cancel()
   }
 
   private frame(): Cesium.Matrix4 {
@@ -185,7 +194,7 @@ beforeEach(() => {
   useUIFeedbackStore.setState(useUIFeedbackStore.getInitialState(), true)
   useTowerPositioningStore.setState({ isActive: false })
   useSettingsStore.getState().updateCameraSettings({ binocularStrength: 7 })
-  useAirportStore.setState({ currentAirport: { icao: 'KSFO', elevation: 13 } as Airport })
+  useAirportStore.setState({ currentAirport: { icao: 'KSFO', elevation: 13 } as Airport, placeAtOnce: true })
   useViewportStore.setState({ currentAirportIcao: 'KSFO' })
   setCamera({ viewMode: '3d', heading: 100, pitch: -5, fov: 50, followingCallsign: null, followMode: 'tower' })
   camera = new FakeCamera()
@@ -354,7 +363,7 @@ describe('when a menu opens', () => {
 describe('the flights', () => {
   it('start from the kept view when the airport changes, and write no zoomed heading to the store', () => {
     openAside()
-    useAirportStore.setState({ currentAirport: { icao: 'EGLL', elevation: 83 } as Airport })
+    useAirportStore.setState({ currentAirport: { icao: 'EGLL', elevation: 83 } as Airport, placeAtOnce: false })
     render()
     expect(camera.takeOffs).toHaveLength(1)
     expect(camera.takeOffs[0]).toBeCloseTo(100, 6)

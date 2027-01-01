@@ -169,6 +169,14 @@ describe('the view of the airport in the address', () => {
     vi.restoreAllMocks()
   })
 
+  it('is shown at once when the page opens with it, and not when it is picked', () => {
+    openPage('http://localhost/?airport=KOAK')
+    expect(useAirportStore.getState()).toMatchObject({ currentAirport: KOAK, placeAtOnce: true })
+
+    pickFromMenu('KPDX')
+    expect(useAirportStore.getState()).toMatchObject({ currentAirport: KPDX, placeAtOnce: false })
+  })
+
   it.each(WAYS_IN)('is not stored under the address but as the view of the device: %s', (_way, open) => {
     open()
 

@@ -30,7 +30,7 @@ const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(
 /** The app of a person at an airport, its report loaded and its refresh running. */
 async function atAirport(icao: string | null): Promise<void> {
   if (icao) app.airports().selectAirport(icao)
-  await vi.advanceTimersByTimeAsync(3000)
+  await vi.advanceTimersByTimeAsync(6000)
   app.app.viewer.camera.frustum.fov = (50 * Math.PI) / 180
 }
 

@@ -434,6 +434,16 @@ In Orbit mode, the camera circles around the aircraft, keeping it centered in vi
 
 Click the airport button in the top-left corner of the screen. This shows the current airport ICAO code, or "Select airport" if none is selected.
 
+### Flying to an Airport
+
+The camera flies to the airport you pick, from another airport or from the globe, and ends in your saved view of it.
+
+- You can pick another airport while the camera is still flying: it flies on from where it is.
+- Leaving the airport while still flying to it takes you out to the globe.
+- If you switch between 3D and top-down during a flight, the change shows when you arrive.
+- If you start following an aircraft during a flight, ending the follow brings you back to your view of that airport.
+- The airport in the page's address opens at once, without a flight, and so does the first airport a browser takes over from the host as the page loads.
+
 ### Tabbed Interface
 
 The airport list uses a tabbed interface for easy navigation:
@@ -949,7 +959,7 @@ The column of icons on its left switches between the categories (tabs) described
 | **Aircraft panel side** | Screen edge the aircraft panel anchors to: Left or Right | Right |
 | **Aircraft panel position** | **Reset position** returns a dragged panel to the top of its dock side | - |
 | **Pin runway panel** | Keeps the runway selection panel open after you pick a runway; the same setting as the pin on that panel | Off |
-| **Auto-switch to nearest airport** | Switch to the nearest airport as you move the camera | Off |
+| **Auto-switch to nearest airport** | Switch to the nearest airport as you move the camera, though not during a flight | Off |
 | **Updates** | **Check for updates**, with the current version | - |
 | **Import / export settings** | Save your settings to a file or load them from one (also brings settings over from the Electron version); the result shows as a line under the buttons; see [Import and Export settings](#import-and-export-settings) | - |
 | **Repair settings** | Re-checks for settings that went missing after an upgrade | - |

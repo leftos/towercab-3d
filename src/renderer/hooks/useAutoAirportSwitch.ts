@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AUTO_SWITCH_CHECK_INTERVAL_MS, AUTO_SWITCH_HYSTERESIS_NM, AUTO_SWITCH_MIN_DISTANCE_NM } from '@/constants'
 import { useAirportStore } from '@/stores/airportStore'
+import { useViewportStore } from '@/stores/viewportStore'
 import type { Airport } from '@/types'
 
 // Earth radius in nautical miles for haversine calculation
@@ -25,6 +26,11 @@ function haversineDistanceNM(lat1: number, lon1: number, lat2: number, lon2: num
     Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2)
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
   return EARTH_RADIUS_NM * c
+}
+
+/** Whether to look for a nearer airport now: not on a flight, which passes others on its way, and not too often */
+function isCheckDue(lastCheck: number, now: number): boolean {
+  return useViewportStore.getState().mainFlight === null && now - lastCheck >= AUTO_SWITCH_CHECK_INTERVAL_MS
 }
 
 interface UseAutoAirportSwitchOptions {
@@ -121,11 +127,8 @@ export function useAutoAirportSwitch(options: UseAutoAirportSwitchOptions): UseA
       return
     }
 
-    // Throttle checks
     const now = Date.now()
-    if (now - lastCheckRef.current < AUTO_SWITCH_CHECK_INTERVAL_MS) {
-      return
-    }
+    if (!isCheckDue(lastCheckRef.current, now)) return
     lastCheckRef.current = now
 
     // Find nearest airport

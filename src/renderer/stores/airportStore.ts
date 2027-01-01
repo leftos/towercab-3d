@@ -18,6 +18,8 @@ import { useVnasStore } from './vnasStore'
 export interface SelectAirportOptions {
   /** Don't take RealTraffic remote browsers along (a YAAT room's switch leaves them where they are) */
   skipRealTrafficBroadcast?: boolean
+  /** Show the airport at once instead of flying there: a page opens with it */
+  atOnce?: boolean
 }
 
 /** Tell RealTraffic remote browsers to switch to `icao` too (host only) */
@@ -140,6 +142,7 @@ interface AirportStore {
   towerGround: TowerGround | null // Ground the camera's heightAboveGround counts from; null until it is sampled
   custom2dPosition: ResolvedView2dPosition | null // Custom 2D view position from tower-positions (center point, altitude, heading)
   customHeading: number | null // Custom default heading in degrees, or null to use app default
+  placeAtOnce: boolean // Whether the current selection asked for its airport at once, without a flight
 
   // UI state
   isAirportSelectorOpen: boolean
@@ -175,6 +178,7 @@ export const useAirportStore = create<AirportStore>()((set, get) => ({
   towerGround: null,
   custom2dPosition: null,
   customHeading: null,
+  placeAtOnce: false,
   isAirportSelectorOpen: false,
 
   // recentAirports is now stored in globalSettingsStore
@@ -202,6 +206,7 @@ export const useAirportStore = create<AirportStore>()((set, get) => ({
       towerGround: null,
       custom2dPosition: null,
       customHeading: null,
+      placeAtOnce: false,
       isAirportSelectorOpen: true, // Reopen the airport selector
     })
     // The phases detected here mean nothing at the next airport, nor here after a while
@@ -246,6 +251,7 @@ export const useAirportStore = create<AirportStore>()((set, get) => ({
         currentAirport: airport,
         ...defaultEye(icao, airport),
         custom2dPosition,
+        placeAtOnce: options.atOnce === true,
         isAirportSelectorOpen: false,
       })
       addToRecent(icao)

@@ -73,6 +73,7 @@ const saved = applyPositionOffsets(getTowerPosition(AIRPORT, ORIGIN.height, ORIG
 function cameraPlace(camera: Partial<ViewportCameraState>, view2d: ResolvedView2dPosition | null = null): GeoPosition {
   stores.airport = {
     currentAirport: AIRPORT,
+    placeAtOnce: true,
     towerHeight: EYE.height,
     customTowerPosition: CORRECTED,
     custom2dPosition: view2d,

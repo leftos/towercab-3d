@@ -792,3 +792,45 @@ describe('the stored views', () => {
     expect(views().viewports[1].cameraState).toMatchObject({ heading: 45, pendingLookAtPosition: null })
   })
 })
+
+describe('the view stored after something done during a flight', () => {
+  /** KOAK stored at 123, its flight under way */
+  async function openFlying(): Promise<Page> {
+    storeViews('KOAK', [123])
+    const opened = await start()
+    opened.airports().selectAirport('KOAK')
+    opened.views().beginMainFlight('airport')
+    opened.flightFrame(20)
+    opened.flightFrame(47)
+    return opened
+  }
+  const storedCamera = () => inStorage().KOAK.viewports[0].cameraState
+
+  it('is the top-down view switched to, when a first install turns the 3D view at the landing', async () => {
+    const { airports, views, flightFrame, sceneryLooksTo } = await openFlying()
+    sceneryLooksTo(200)
+    airports().followDefaultCamera('KOAK', { turnIfUnmoved: true })
+    expect(views().mainFlight?.turnWaits).toBe(true)
+    views().toggleViewMode()
+    views().setHeading(33)
+    const chosen = { viewMode: 'topdown', heading: 33, pitch: -90 }
+    flightFrame(60)
+    flightFrame(122, -1)
+    expect(storedCamera()).toMatchObject(chosen)
+
+    views().landMainFlight()
+    views().refreshCamera()
+
+    expect(storedCamera()).toMatchObject({ ...chosen, savedMode3dState: { heading: 200 } })
+  })
+
+  it.each(['followAircraft', 'followAircraftInOrbit'] as const)('is the one before the flight after %s ends', async (follow) => {
+    const { views, flightFrame } = await openFlying()
+    views()[follow]('UAL3')
+    flightFrame(122, -1)
+    views().landMainFlight()
+    views().stopFollowing()
+    expect(views().viewports[0].cameraState).toMatchObject({ heading: 123, pitch: 0 })
+    expect(storedCamera()).toMatchObject({ heading: 123, pitch: 0 })
+  })
+})

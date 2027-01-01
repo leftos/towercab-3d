@@ -63,6 +63,7 @@ import {
   viewsToOpen,
   withScreenStored,
 } from './viewport/deviceViews'
+import { followStart } from './viewport/followStart'
 import {
   mergeGlobalAirportConfig,
   scheduleGlobalSync,
@@ -204,6 +205,13 @@ function marksAfterSelection(
     mainFlight: seenFrom(withoutWaitingTurn(state.mainFlight), state.viewports[0].cameraState),
     cameraAtSelection: isNewAirport ? camera3dOf(state.viewports[0].cameraState) : state.cameraAtSelection,
   }
+}
+
+/** Filters VATSIM's pilots around an aircraft right away, found among all of them, since it may not be drawn yet */
+function centreTrafficOn(callsign: string): void {
+  const { allPilots, setReferencePosition } = useVatsimStore.getState()
+  const pilot = allPilots.find((p) => p.callsign === callsign)
+  if (pilot) setReferencePosition(pilot.latitude, pilot.longitude)
 }
 
 /** Whether a mode switch gave a view a default 3D camera, having none saved */
@@ -934,7 +942,7 @@ export const useViewportStore = create<ViewportStore>()(
               cameraAtSelection: camera3dOf(state.viewports[0].cameraState),
               mainFlight: seenFrom(state.mainFlight, state.viewports[0].cameraState),
               openedView: state.openedView && pictureOf(state.viewports),
-              openedLook: lookOf(state.viewports[0].cameraState),
+              openedLook: lookAtTakeOff(state),
             }))
           },
 
@@ -1084,76 +1092,24 @@ export const useViewportStore = create<ViewportStore>()(
 
           // Follow actions
           followAircraft: (callsign) => {
-            const { activeViewportId, viewports } = get()
+            const state = get()
             set({
-              viewports: updateViewportCameraState(viewports, activeViewportId, (state) => {
-                const preFollowState = state.followingCallsign
-                  ? state.preFollowState
-                  : {
-                      heading: state.heading,
-                      pitch: state.pitch,
-                      fov: state.fov,
-                      viewMode: state.viewMode,
-                    }
-                // In topdown mode, use orbit follow (tower follow is incompatible with topdown)
-                // Orbit settings persist across aircraft switches - only resetView() resets them
-                // Preserve current zoom level: followZoom = baseFov / currentFov
-                // If already following, keep current followZoom; otherwise calculate from FOV
-                const preservedFollowZoom = state.followingCallsign
-                  ? state.followZoom
-                  : Math.max(0.5, Math.min(5.0, FOV_DEFAULT / state.fov))
-                return {
-                  followingCallsign: callsign,
-                  followMode: state.viewMode === 'topdown' ? ('orbit' as FollowMode) : state.followMode,
-                  followZoom: preservedFollowZoom,
-                  preFollowState,
-                }
-              }),
+              viewports: updateViewportCameraState(state.viewports, state.activeViewportId, (camera) =>
+                // Tower follow is incompatible with topdown
+                followStart(state, camera, callsign, camera.viewMode === 'topdown' ? 'orbit' : camera.followMode),
+              ),
             })
-
-            // Immediately update reference position to trigger VATSIM re-filter
-            // Use allPilots (unfiltered) since the aircraft might not be in aircraftStates yet
-            const vatsimStore = useVatsimStore.getState()
-            const pilot = vatsimStore.allPilots.find((p) => p.callsign === callsign)
-            if (pilot) {
-              vatsimStore.setReferencePosition(pilot.latitude, pilot.longitude)
-            }
+            centreTrafficOn(callsign)
           },
 
           followAircraftInOrbit: (callsign) => {
-            const { activeViewportId, viewports } = get()
+            const state = get()
             set({
-              viewports: updateViewportCameraState(viewports, activeViewportId, (state) => {
-                const preFollowState = state.followingCallsign
-                  ? state.preFollowState
-                  : {
-                      heading: state.heading,
-                      pitch: state.pitch,
-                      fov: state.fov,
-                      viewMode: state.viewMode,
-                    }
-                // Orbit settings persist across aircraft switches - only resetView() resets them
-                // Preserve current zoom level: followZoom = baseFov / currentFov
-                // If already following, keep current followZoom; otherwise calculate from FOV
-                const preservedFollowZoom = state.followingCallsign
-                  ? state.followZoom
-                  : Math.max(0.5, Math.min(5.0, FOV_DEFAULT / state.fov))
-                return {
-                  followingCallsign: callsign,
-                  followMode: 'orbit' as FollowMode,
-                  followZoom: preservedFollowZoom,
-                  preFollowState,
-                }
-              }),
+              viewports: updateViewportCameraState(state.viewports, state.activeViewportId, (camera) =>
+                followStart(state, camera, callsign, 'orbit'),
+              ),
             })
-
-            // Immediately update reference position to trigger VATSIM re-filter
-            // Use allPilots (unfiltered) since the aircraft might not be in aircraftStates yet
-            const vatsimStore = useVatsimStore.getState()
-            const pilot = vatsimStore.allPilots.find((p) => p.callsign === callsign)
-            if (pilot) {
-              vatsimStore.setReferencePosition(pilot.latitude, pilot.longitude)
-            }
+            centreTrafficOn(callsign)
           },
 
           stopFollowing: (restoreCamera = true) => {

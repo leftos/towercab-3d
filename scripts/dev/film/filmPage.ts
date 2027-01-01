@@ -151,7 +151,7 @@ export function filmRestoreSettings(film: any): void {
   film.rt.settings.setState({ ...settings, camera: { ...settings.camera, enableAutoAirportSwitch: false } })
 }
 
-/** Picks the kept airport, or none, once a flight has landed: the app takes no notice of a change during one. */
+/** Picks the kept airport, or none, once a flight has landed. */
 export async function filmRestoreAirport(film: any): Promise<void> {
   const { rt, kept } = film
   const store = rt.airports

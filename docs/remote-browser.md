@@ -87,6 +87,8 @@ A remote browser keeps the airport on screen in its address (`?airport=KJFK`, an
 
 Under an address with a bookmark, `App.tsx` stores the active view's camera in `localStorage` (`tc3d-url-cam:{ICAO}:{slot}`). The write waits until the camera has been still for two seconds, and leaving the page flushes it.
 
+The address's airport is placed at once, not flown to, and so is the first airport a browser takes over from its host.
+
 When a page loads on an address with a bookmark, that stored camera wins, and without one the bookmark is loaded. Without a bookmark the airport opens with the view the browser keeps of it in `viewport-store`, else its saved default view ([camera-and-viewports.md](architecture/camera-and-viewports.md), "Views Each Device Keeps").
 
 ## Touch Input Handling

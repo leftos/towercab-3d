@@ -22,6 +22,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - RealTraffic's real-world aircraft stop while you are in a vNAS session, and come back when you leave it.
 - After a shower, wet runways and aprons now take on a little of the clearing sky's blue instead of a flat grey haze.
 - Puddles on wet ground now grow with the rain of the last hours; after long or heavy rain they stand as large, shining pools.
+- An airport picked from the main menu is now flown to, as from one airport to another; before, the view jumped there.
 
 ### Fixed
 - A browser on another device now gets your converted aircraft models without a cache folder being chosen, and sees no other file in that folder.
@@ -54,6 +55,9 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Insets no longer keep old aircraft when you change the traffic source or open or close a replay file.
 - A crafted link opened on your network can no longer run a stranger's web page as the app and read its settings.
 - A scenery model that fails to load only in an inset is now listed under **Errors** on the **Mods and Scenery** screen.
+- An airport picked while the camera is still flying is now the one you end at, in the view you left it in.
+- Switching between 3D and the top-down view during a flight now takes effect at the landing.
+- An aircraft followed during a flight no longer changes the view you come back to.
 
 ## [0.4.0-alpha] - 2026-12-30
 

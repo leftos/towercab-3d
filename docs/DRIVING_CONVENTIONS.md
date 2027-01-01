@@ -394,6 +394,8 @@ Source: `AgentHarness` in src/renderer/types/harness.ts; CLAUDE.md@10da63e "E2E 
 
 An airport switch stalls page timers for about 10 s; wait before reading state, or the reads describe the old scene or a half-loaded one. The number is a measured stall from the Wave 1 run, not a settle time the app guarantees.
 
+A pick from the globe flies to the airport too, for `AIRPORT_FLYTO_DURATION` (5 s): wait for `stores.viewport.getState().mainFlight === null` before setting or reading the camera. A run that needs no flight calls `stores.airport.getState().selectAirport(icao, { atOnce: true })`.
+
 After a resize of the window or a viewport, let about 20 frames render before taking a still: the buffers are remade and the first frames after it show the old size or a half-built picture.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a. Seen: Wave 1 run.
 
@@ -581,6 +583,8 @@ Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit 66062dd. Seen
 <!-- rule: camera-reset-paths scope: project -->
 
 Shift+Home resets the camera to the app default; the "Defaults" button restores the user's saved default. A run that wants a known pose uses Shift+Home (or `camera.set`), never "Defaults".
+
+A test view is set with `camera.set` or the viewport store's `setHeading` and `setPitch`, not with drags: they add up, and a pitch that ends at -90 looks like the globe's.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a. Seen: Wave 1 run.
 
 ### A second headless server needs `pnpm exec vite`, because `pnpm run` swallows the port
@@ -619,6 +623,8 @@ Source: the yaat-client-driver MCP (`yaat-server/docs/client-driver-mcp.md`); do
 A live check of the display delay (a parked aircraft, a vNAS silence) needs each observation's latitude, longitude, observed and received timestamps and source, plus the delay state (intervals, target and current delay) at every sample, or the rounds cannot be compared with a replay.
 
 The sampler writes that log to a file under `.tmp/` as it runs and flushes it before the app or its window closes; samples held only in the page were lost with the window in the TC3D-373 round-3 run.
+
+To name who writes a store, log `new Error().stack` in a zustand `subscribe` listener: it runs inside the write, so no code needs an edit.
 Source: the TC3D-373 root-cause note (`.tmp/tc3d-373-371-rootcause.md`, "Lessons for the project's docs"). Seen: 1 here.
 
 ### Read `globe.getHeight` only near the camera

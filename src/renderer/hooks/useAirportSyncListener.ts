@@ -29,6 +29,12 @@ export function useAirportSyncListener(): void {
 
   // Track if this is the initial sync (avoid changing on first load)
   const initialSyncRef = useRef(true)
+  // Whether this page has shown an airport; its first one is placed at once, as the one in an address is
+  const hasShownAirportRef = useRef(false)
+
+  useEffect(() => {
+    if (currentAirport) hasShownAirportRef.current = true
+  }, [currentAirport])
 
   useEffect(() => {
     // Only relevant in remote mode
@@ -49,7 +55,7 @@ export function useAirportSyncListener(): void {
       // If we don't have an airport yet but host does, select it
       if (!currentAirport && syncedAirport) {
         console.log('[AirportSyncListener] Initial sync to host airport:', syncedAirport)
-        selectAirport(syncedAirport)
+        selectAirport(syncedAirport, { atOnce: !hasShownAirportRef.current })
       }
       return
     }

@@ -73,4 +73,18 @@ describe('airportStore.selectAirport with RealTraffic as the data source', () =>
     expect(broadcasts.map(([, args]) => args)).toEqual([{ icao: 'KSFO', realtrafficActive: true }])
     expect(useAirportStore.getState().currentAirport?.icao).toBe('KSFO')
   })
+
+  it('has an airport shown at once only for the selection that asks for it', () => {
+    const placedAtOnce = () => useAirportStore.getState().placeAtOnce
+    expect(placedAtOnce()).toBe(false)
+
+    useAirportStore.getState().selectAirport('KOAK', { atOnce: true })
+    expect(placedAtOnce()).toBe(true)
+    useAirportStore.getState().selectAirport('KSFO')
+    expect(placedAtOnce()).toBe(false)
+
+    useAirportStore.getState().selectAirport('KOAK', { atOnce: true })
+    useAirportStore.getState().deselectAirport()
+    expect(placedAtOnce()).toBe(false)
+  })
 })

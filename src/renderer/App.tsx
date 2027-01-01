@@ -402,7 +402,7 @@ function App() {
 
     // Restore the view of the address's airport, when it names one the database knows
     if (airport && airports.has(airport)) {
-      selectAirport(airport)
+      selectAirport(airport, { atOnce: true })
 
       // An address without a bookmark shows the view the selection restored. Apply a bookmark's view after a frame
       // delay so the airport camera is set up first

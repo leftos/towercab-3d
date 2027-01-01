@@ -1,13 +1,11 @@
 import * as Cesium from 'cesium'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { resolveCameraPoint, type TowerView } from '@/utils/towerHeight'
-import { AIRPORT_FLYTO_DURATION, CAMERA_MIN_AGL, GLOBE_FLYTO_DURATION, GLOBE_VIEW_HEIGHT } from '../constants/camera'
+import { AIRPORT_FLYTO_DURATION, CAMERA_MIN_AGL } from '../constants/camera'
 import { useAirportStore } from '../stores/airportStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { withFlightWritten } from '../stores/viewport/deviceViews'
-import { MAIN_VIEWPORT_ID } from '../stores/viewport/viewportHelpers'
 import { useViewportStore } from '../stores/viewportStore'
-import type { ViewMode } from '../types'
 import type { InterpolatedAircraftState } from '../types/vatsim'
 import {
   applyPositionOffsets,
@@ -20,6 +18,21 @@ import {
 import { type CameraGround, createCameraGround } from '../utils/cameraGround'
 import { type OrbitLagState, orbitLag } from '../utils/orbitLag'
 import { fineGroundHeight } from '../utils/terrainCache'
+import {
+  abortFlight,
+  airportFovAnimation,
+  changesFovOnTheWay,
+  checkFlight,
+  type FovAnimation,
+  flyToGlobe,
+  fovAnimationTo,
+  isFlightKept,
+  isFlownTo,
+  isTurned,
+  land,
+  lookDownHeight,
+  takeOff,
+} from './cameraFlights'
 import { interpolationFrameMs } from './interpolation/interpolationClock'
 import { useCameraInput } from './useCameraInput'
 
@@ -27,45 +40,6 @@ interface CameraControls {
   resetView: () => void
   followAircraft: (callsign: string) => void
   stopFollowing: () => void
-}
-
-/** Where a flight leaves its view's own camera: at an airport, or back after a follow */
-interface Landing {
-  viewportId: string
-  icao: string | null
-  viewMode: ViewMode
-  heading: number
-  pitch: number
-}
-
-/** Writes the flight's exact target, unless the view has since left the airport, the mode or the free camera */
-function holdTarget({ viewportId, icao, viewMode, heading, pitch }: Landing): void {
-  if ((useAirportStore.getState().currentAirport?.icao ?? null) !== icao) return
-  useViewportStore.setState((prev) => {
-    const camera = prev.viewports.find((v) => v.id === viewportId)?.cameraState
-    if (camera?.viewMode !== viewMode || camera.followingCallsign) return prev
-    return withFlightWritten(prev, viewportId, { heading, pitch })
-  })
-}
-
-/** A first scenery install waits for the main view's flight, so the store hears of its start and end */
-function takeOff(viewportId: string, kind: 'airport' | 'followEnd'): void {
-  if (viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().beginMainFlight(kind)
-}
-
-/** Lets the store see the flying view as it is, before the flight writes `written` over it */
-function checkFlight(viewportId: string, written: { heading?: number; pitch?: number }): void {
-  if (viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().checkMainFlight(written)
-}
-
-function land(landing: Landing): void {
-  checkFlight(landing.viewportId, {})
-  holdTarget(landing)
-  if (landing.viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().landMainFlight()
-}
-
-function abortFlight(viewportId: string): void {
-  if (viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().cancelMainFlight()
 }
 
 /**
@@ -219,12 +193,7 @@ export function useCesiumCamera(
   const prevPitchRef = useRef(pitch)
 
   // FOV animation state (Cesium flyTo doesn't animate FOV, so we do it manually)
-  const fovAnimationRef = useRef<{
-    startFov: number
-    targetFov: number
-    startTime: number
-    duration: number
-  } | null>(null)
+  const fovAnimationRef = useRef<FovAnimation | null>(null)
 
   // Orbit camera lag state for cinematic effect
   // Tracks smoothed absolute orbit angle (camera's position around the aircraft)
@@ -731,31 +700,36 @@ export function useCesiumCamera(
 
     const currentIcao = currentAirport?.icao ?? null
 
-    // Detect airport switch
-    const isAirportSwitch =
-      currentIcao !== null && previousAirportRef.current !== null && previousAirportRef.current !== currentIcao
+    const airportChanged = previousAirportRef.current !== currentIcao
+    const isAirportSwitch = isFlownTo(viewportId, previousAirportRef.current, currentIcao)
+    const isFovOnTheWay = changesFovOnTheWay(
+      previousAirportRef.current,
+      isFlyingToAirportRef.current,
+      fovAnimationRef.current,
+    )
 
     // Detect exiting to globe (main menu)
-    const isExitingToGlobe = currentIcao === null && previousAirportRef.current !== null
+    const isExitingToGlobe = airportChanged && currentIcao === null
 
     // Update the ref for next comparison
     previousAirportRef.current = currentIcao
 
-    // Skip camera updates while flying to new airport or animating to follow target
+    // Skip camera updates during a flight, which another airport ends first
     // (preRender event handler syncs the store during animations)
-    if (isFlyingToAirportRef.current || isAnimatingToFollowRef.current) {
-      return
-    }
+    const isFlying = isFlyingToAirportRef.current || isAnimatingToFollowRef.current
+    if (isFlightKept(viewer, isFlying, airportChanged)) return
 
     // Detect start of following (transition from not following to following)
     const isStartingToFollow =
       followingCallsign !== null && previousFollowingRef.current === null && followMode === 'tower'
 
-    // Detect end of following with camera restoration (heading/pitch changed significantly)
+    // Detect end of following with camera restoration (heading/pitch changed significantly); a flight to another
+    // airport goes before it
     const isEndingFollow =
+      !isAirportSwitch &&
       followingCallsign === null &&
       previousFollowingRef.current !== null &&
-      (Math.abs(heading - prevHeadingRef.current) > 1 || Math.abs(pitch - prevPitchRef.current) > 1)
+      isTurned({ heading: prevHeadingRef.current, pitch: prevPitchRef.current }, { heading, pitch })
 
     previousFollowingRef.current = followingCallsign
     prevHeadingRef.current = heading
@@ -770,31 +744,7 @@ export function useCesiumCamera(
 
     // Handle exiting to globe (main menu) - fly out to show Earth
     if (isExitingToGlobe) {
-      isFlyingToAirportRef.current = true
-
-      // Get current camera position to fly out from there
-      const currentCartographic = viewer.camera.positionCartographic
-      const globePosition = Cesium.Cartesian3.fromRadians(
-        currentCartographic.longitude,
-        currentCartographic.latitude,
-        GLOBE_VIEW_HEIGHT,
-      )
-
-      viewer.camera.flyTo({
-        destination: globePosition,
-        orientation: {
-          heading: 0,
-          pitch: Cesium.Math.toRadians(-90), // Look straight down at Earth
-          roll: 0,
-        },
-        duration: GLOBE_FLYTO_DURATION,
-        complete: () => {
-          isFlyingToAirportRef.current = false
-        },
-        cancel: () => {
-          isFlyingToAirportRef.current = false
-        },
-      })
+      flyToGlobe(viewer, isFlyingToAirportRef)
       return
     }
 
@@ -815,16 +765,7 @@ export function useCesiumCamera(
       const animDuration = 0.5
 
       // Start FOV animation (Cesium flyTo doesn't animate FOV)
-      const currentFov =
-        viewer.camera.frustum instanceof Cesium.PerspectiveFrustum && viewer.camera.frustum.fov !== undefined
-          ? Cesium.Math.toDegrees(viewer.camera.frustum.fov)
-          : 60
-      fovAnimationRef.current = {
-        startFov: currentFov,
-        targetFov: fov,
-        startTime: Date.now(),
-        duration: animDuration,
-      }
+      fovAnimationRef.current = fovAnimationTo(viewer, fov, animDuration)
 
       viewer.camera.flyTo({
         destination: cameraPosition,
@@ -905,6 +846,7 @@ export function useCesiumCamera(
       if (isAirportSwitch) {
         isFlyingToAirportRef.current = true
         takeOff(viewportId, 'airport')
+        fovAnimationRef.current = airportFovAnimation(viewer, isFovOnTheWay, 60)
         viewer.camera.flyTo({
           destination: cameraPosition,
           orientation: {
@@ -915,6 +857,7 @@ export function useCesiumCamera(
           duration: AIRPORT_FLYTO_DURATION,
           complete: () => {
             isFlyingToAirportRef.current = false
+            fovAnimationRef.current = null
             if (viewer.camera.frustum instanceof Cesium.PerspectiveFrustum) {
               viewer.camera.frustum.fov = Cesium.Math.toRadians(60)
             }
@@ -922,6 +865,7 @@ export function useCesiumCamera(
           },
           cancel: () => {
             isFlyingToAirportRef.current = false
+            fovAnimationRef.current = null
             abortFlight(viewportId)
           },
         })
@@ -985,16 +929,7 @@ export function useCesiumCamera(
           const animDuration = 0.5
 
           // Start FOV animation (Cesium flyTo doesn't animate FOV)
-          const currentFov =
-            viewer.camera.frustum instanceof Cesium.PerspectiveFrustum && viewer.camera.frustum.fov !== undefined
-              ? Cesium.Math.toDegrees(viewer.camera.frustum.fov)
-              : 60
-          fovAnimationRef.current = {
-            startFov: currentFov,
-            targetFov: targetFov,
-            startTime: Date.now(),
-            duration: animDuration,
-          }
+          fovAnimationRef.current = fovAnimationTo(viewer, targetFov, animDuration)
 
           viewer.camera.flyTo({
             destination: cameraPosition,
@@ -1037,6 +972,7 @@ export function useCesiumCamera(
     if (isAirportSwitch) {
       isFlyingToAirportRef.current = true
       takeOff(viewportId, 'airport')
+      fovAnimationRef.current = airportFovAnimation(viewer, isFovOnTheWay, targetFov)
       viewer.camera.flyTo({
         destination: cameraPosition,
         orientation: {
@@ -1044,9 +980,11 @@ export function useCesiumCamera(
           pitch: Cesium.Math.toRadians(targetPitch),
           roll: 0,
         },
+        pitchAdjustHeight: lookDownHeight(viewer),
         duration: AIRPORT_FLYTO_DURATION,
         complete: () => {
           isFlyingToAirportRef.current = false
+          fovAnimationRef.current = null
           // Set FOV after flight completes
           if (viewer.camera.frustum instanceof Cesium.PerspectiveFrustum) {
             viewer.camera.frustum.fov = Cesium.Math.toRadians(targetFov)
@@ -1055,6 +993,7 @@ export function useCesiumCamera(
         },
         cancel: () => {
           isFlyingToAirportRef.current = false
+          fovAnimationRef.current = null
           abortFlight(viewportId)
         },
       })
