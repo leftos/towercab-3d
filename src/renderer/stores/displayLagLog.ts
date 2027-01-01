@@ -135,18 +135,52 @@ export function interruptLags(): void {
   for (const log of logs.values()) log.isInterrupted = true
 }
 
+/** A span of frames, from a time up to but not including another (ms). */
+export interface FrameSpan {
+  from: number
+  until: number
+}
+
+/** Cuts the line that goes over a time in two there, so that either part can be moved alone: two points share the time then. */
+function cutLineAt(points: LoggedPoint[], at: number): void {
+  const next = points.findIndex((point) => point.at >= at)
+  if (next < 1 || points[next].isAfterGap || points[next + 1]?.at === at) return
+  const cut = { at, lagMs: lagBetween(points[next - 1], points[next], at), isAfterGap: false }
+  points.splice(next, 0, cut)
+  if (points[next + 1].at > at) points.splice(next, 0, { ...cut })
+}
+
+/** Whether a point is of a frame in one of the spans. The first of two points at one time is of the frames before it. */
+function isInSpans(points: LoggedPoint[], index: number, spans: FrameSpan[]): boolean {
+  const { at } = points[index]
+  const isBefore = points[index + 1]?.at === at
+  return spans.some(({ from, until }) => (isBefore ? at > from && at <= until : at >= from && at < until))
+}
+
 /**
- * Moves every display time written down of an aircraft by a step of the clock it is on.
+ * Moves the display times written down of an aircraft by a step of the clock they are on.
  *
  * Args:
  *   callsign: The aircraft.
  *   stepMs: By how much its samples' observed time was moved.
+ *   kept: The frames whose display times were on another clock, which stay; none for an aircraft of one clock.
  */
-export function moveLoggedDisplayTimes(callsign: string, stepMs: number): void {
+export function moveLoggedDisplayTimes(callsign: string, stepMs: number, kept: FrameSpan[]): void {
   const log = logs.get(callsign)
   if (!log) return
-  for (const point of log.points) point.lagMs -= stepMs
-  log.lastLagMs -= stepMs
+  if (kept.length === 0) {
+    for (const point of log.points) point.lagMs -= stepMs
+    log.lastLagMs -= stepMs
+    return
+  }
+  endLine(log)
+  for (const { from, until } of kept) for (const at of [from, until]) cutLineAt(log.points, at)
+  log.points = log.points.map((point, i, points) =>
+    isInSpans(points, i, kept) ? point : { ...point, lagMs: point.lagMs - stepMs },
+  )
+  log.lastLagMs = log.points[log.points.length - 1].lagMs
+  log.leastSlope = Number.NEGATIVE_INFINITY
+  log.mostSlope = Number.POSITIVE_INFINITY
 }
 
 /**

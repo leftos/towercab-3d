@@ -12,7 +12,9 @@ import type {
   AircraftDataSource,
   AircraftMetadata,
   AircraftObservation,
+  DrawnPoint,
   DynamicDelayState,
+  LagPoint,
   MetadataBySource,
 } from './aircraft-timeline'
 
@@ -29,6 +31,9 @@ export interface SerializedTimeline {
   lastSource: AircraftDataSource
   lastReceivedAt: number
   dynamicDelay?: DynamicDelayState
+  /** What live wrote down of an aircraft ADS-B has samples of (`stores/timeline/savedTracks.ts`): both or neither */
+  lagTrack?: LagPoint[]
+  drawnTrack?: DrawnPoint[]
   /** Set when the timeline was removed from active tracking (ms since epoch). */
   removedAt?: number
 }

@@ -4,7 +4,8 @@ import { sharedInterpolatedStates } from '@/hooks/interpolation/frameState'
 import { handlePlaybackModeChange, removeStaleEntries, restartWhenRedrawn } from '@/hooks/interpolation/playbackMode'
 import { setTimelineFrameTime, timelineToInterpolatedState } from '@/hooks/interpolation/timelineState'
 import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
-import { isLoneMovingReport } from '@/stores/recordedObservations'
+import { noteDrawnCallsigns } from '@/stores/timeline/loneReport'
+import { leavesOut } from '@/stores/timeline/recordedTimelines'
 import type { DrawRange, TimelineInterpolationResult } from '@/types/aircraft-timeline'
 import { noteInterpolationWork } from '@/utils/interpolationWork'
 import { useReplayStore } from '../stores/replayStore'
@@ -73,19 +74,10 @@ function isOutsideDrawRadius(state: TimelineInterpolationResult, range: DrawRang
   return calculateDistanceNM(range.latitude, range.longitude, state.latitude, state.longitude) > range.radiusNM
 }
 
-/** Whether the frame draws an aircraft the timeline store worked out. */
-function isDrawnThisFrame(callsign: string, timeline: TimelineInterpolationResult, range: DrawRange | null): boolean {
-  // Skip aircraft with fewer than 2 observations - we need at least 2 data points
-  // to interpolate smoothly. Aircraft will "spawn in" once they have enough data.
-  // Exception: Allow stopped aircraft (groundspeed < STOPPED_SPEED_KTS) with only
-  // 1 observation. vNAS doesn't send updates for stationary aircraft, so they would
-  // otherwise never appear. Since they're not moving, interpolation isn't needed -
-  // their VATSIM position is valid as-is. The reported speed decides, not the held groundspeed of 0, so an
-  // aircraft first seen moving is not drawn held and then hidden when display time passes its first report. An
-  // aircraft a vNAS drop holds is drawn at the hold's point, the only sample in its drawn list until a newer arrives.
-  // One the previous frame drew stays drawn with the single report a vNAS drop leaves it: the store eases it there.
-  const isLone = isLoneMovingReport(timeline.observationCount, timeline.reportedGroundspeed)
-  if (isLone && !timeline.heldAtDrop && !sharedInterpolatedStates.has(callsign)) return false
+/** Whether the frame at `now` draws an aircraft the timeline store worked out. */
+function isDrawnThisFrame(timeline: TimelineInterpolationResult, range: DrawRange | null, now: number): boolean {
+  // A single report that moves waits for the second one
+  if (leavesOut(useAircraftTimelineStore.getState().timelines, timeline, now)) return false
 
   // Still require at least 1 observation
   if (timeline.observationCount < 1) return false
@@ -152,7 +144,7 @@ function collectTimelineStates(
     : new Map()
 
   for (const [callsign, timeline] of timelineStates) {
-    if (!isDrawnThisFrame(callsign, timeline, range)) continue
+    if (!isDrawnThisFrame(timeline, range, now)) continue
 
     activeCallsigns.add(callsign)
     restartWhenRedrawn(timeline)
@@ -219,6 +211,7 @@ function runInterpolationFrame() {
   }
 
   removeStaleEntries(activeCallsigns)
+  noteDrawnCallsigns(sharedInterpolatedStates)
   notifyCountChange()
 
   performanceMonitor.endTimer('interpolation')

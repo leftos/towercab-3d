@@ -15,8 +15,9 @@ import type {
   AircraftTimeline,
   DynamicDelayState,
 } from '@/types/aircraft-timeline'
+import { isTrackedLive } from './drawnTrackLog'
 import type { HeldUpdate } from './heldUpdates'
-import { pruneObservations } from './pruneObservations'
+import { type PruneResult, pruneObservations } from './pruneObservations'
 import { byObservedAt } from './recordedObservations'
 
 /** What the timeline store has of an aircraft, each undefined while it has none. */
@@ -49,7 +50,9 @@ export interface AdmissionRules {
     now: number,
     aircraft: { callsign: string; aircraftType: string | null },
   ) => DynamicDelayState
-  keepPruned: (callsign: string, removed: AircraftObservation[], timeline: AircraftTimeline) => void
+  keepPruned: (callsign: string, result: PruneResult, timeline: AircraftTimeline) => void
+  /** Writes down which aircraft of the callsign live would draw the timeline as from a time on (ms) */
+  noteDrawn: (timeline: AircraftTimeline, now: number, delay: DynamicDelayState | undefined) => void
 }
 
 /** An aircraft on the way through its older updates. */
@@ -61,6 +64,15 @@ interface Passage {
   waiting: AircraftObservation[]
   /** The newest of `waiting` from each source */
   newestWaiting: Partial<Record<AircraftDataSource, AircraftObservation>>
+}
+
+/**
+ * A timeline that live would draw as the one on its way: samples that wait are of the aircraft it already is, and tell only
+ * that it has more than one report.
+ */
+function drawnFrom({ timeline, waiting }: Passage): AircraftTimeline {
+  if (timeline.observations.length > 1 || waiting.length === 0) return timeline
+  return { ...timeline, observations: [...timeline.observations, ...waiting] }
 }
 
 /** How many of an aircraft's updates come before the first one its timeline still holds after the last. */
@@ -127,9 +139,9 @@ function withWaiting(passage: Passage, rules: AdmissionRules): Passage {
   if (waiting.length === 0) return passage
   const dynamicDelay = delayAfterWaiting(passage, rules)
   const now = waiting[waiting.length - 1].receivedAt
-  const { pruned, removed } = pruneObservations([...timeline.observations, ...waiting], now)
-  rules.keepPruned(timeline.callsign, removed, timeline)
-  const left = { ...timeline, observations: pruned, ...metadataOfSamples(timeline, pruned) }
+  const result = pruneObservations([...timeline.observations, ...waiting], now)
+  rules.keepPruned(timeline.callsign, result, timeline)
+  const left = { ...timeline, observations: result.pruned, ...metadataOfSamples(timeline, result.pruned) }
   return { timeline: left, dynamicDelay, waiting: [], newestWaiting: {} }
 }
 
@@ -195,6 +207,13 @@ export function takeOlderUpdates(
       current = rules.admit(passage ? withWaiting(passage, rules) : current, update)
       passage = passageOf(current)
     }
+    const after = passage?.timeline ?? current.timeline
+    if (!after || !isTrackedLive(after)) continue
+    rules.noteDrawn(
+      passage ? drawnFrom(passage) : after,
+      update.observation.receivedAt,
+      (passage ?? current).dynamicDelay,
+    )
   }
   const { timeline, dynamicDelay } = passage ? withWaiting(passage, rules) : current
   return { timeline, dynamicDelay, newer: updates.slice(olderCount) }

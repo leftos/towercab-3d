@@ -121,13 +121,13 @@ function towards(lagMs: number, later: LagPoint, at: number): number {
  * received is of, and on to the one after the stretch, by MAX_CHANGE at most.
  *
  * Args:
- *   track: The points so far. The last one is the last live drew before the stretch, if any.
+ *   track: The points so far, at least one. The last one is the last live drew before the stretch, or the start of the
+ *     presence.
  *   after: The first point live drew after it, or null when it drew none.
  *   runs: The lags of the runs.
  *   last: When the last sample was received (ms), where the stretch ends without `after`.
  */
 function addUndrawn(track: LagPoint[], after: LagPoint | null, runs: RunLag[], last: number): void {
-  if (track.length === 0) track.push({ at: runs[0].from, lagMs: runs[0].lagMs })
   let { at, lagMs } = track[track.length - 1]
   let run = runAt(runs, at)
   while (after ? at + MODEL_STEP_MS < after.at : at < last || lagMs !== run.lagMs) {
@@ -185,6 +185,8 @@ function stretchTrack({ samples, startAt }: Stretch, logged: LoggedPoint[], meas
   const last = samples.reduce((latest, { receivedAt }) => Math.max(latest, receivedAt), Number.NEGATIVE_INFINITY)
   const addModel = (after: LagPoint | null) => {
     runs ??= runLagsOf(samples, measure)
+    // The run observed first need not be the one received first
+    if (track.length === 0) track.push({ at: startAt, lagMs: runs[0].lagMs })
     addUndrawn(track, after, runs, last)
   }
   for (const drawn of drawnStretches(logged)) {

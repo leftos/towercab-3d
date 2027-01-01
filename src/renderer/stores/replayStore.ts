@@ -14,8 +14,8 @@ import { serializeAircraftStates } from '../types/replay'
 import type { AircraftState } from '../types/vatsim'
 import { useAircraftTimelineStore } from './aircraftTimelineStore'
 import { useAirportStore } from './airportStore'
-import { samplesFrom } from './recordedObservations'
 import { useSettingsStore } from './settingsStore'
+import { playedRange, recordingFrom, tracksOfFile } from './timeline/savedTracks'
 
 /**
  * Replay store state interface
@@ -375,7 +375,7 @@ export const useReplayStore = create<ReplayStore>((set, get) => ({
       const dynamicDelay = dynamicDelays.get(callsign)
       serialized.push({
         callsign,
-        observations: samplesFrom(timeline.observations, startAt),
+        ...recordingFrom(timeline, startAt),
         metadata: { ...timeline.metadata },
         metadataBySource: timeline.metadataBySource,
         lastSource: timeline.lastSource,
@@ -552,10 +552,18 @@ function isDiagnosticPackage(data: unknown): data is DiagnosticPackage {
   )
 }
 
+/** The times a file is played over (ms): those its samples were observed at, and those live drew an aircraft with tracks at. */
 function calculateTimeRange(timelines: SerializedTimeline[]): { start: number; end: number } | null {
   let minTime = Infinity
   let maxTime = -Infinity
   for (const timeline of timelines) {
+    const tracks = tracksOfFile(timeline)
+    if (tracks) {
+      const { start, end } = playedRange(tracks)
+      minTime = Math.min(minTime, start)
+      maxTime = Math.max(maxTime, end)
+      continue
+    }
     for (const obs of timeline.observations) {
       if (obs.observedAt < minTime) minTime = obs.observedAt
       if (obs.observedAt > maxTime) maxTime = obs.observedAt

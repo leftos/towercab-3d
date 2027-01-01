@@ -40,7 +40,7 @@ await import('@/stores/vnasStore')
 const { useAircraftTimelineStore } = await import('@/stores/aircraftTimelineStore')
 const { useReplayStore } = await import('@/stores/replayStore')
 const { useVatsimStore } = await import('@/stores/vatsimStore')
-const { samplesFrom } = await import('@/stores/recordedObservations')
+const { recordingFrom } = await import('@/stores/timeline/savedTracks')
 const { useAircraftInterpolation } = await import('@/hooks/useAircraftInterpolation')
 const { setInterpolationTerrainData } = await import('@/hooks/interpolation/terrainHeight')
 const { geoidService } = await import('@/services/GeoidService')
@@ -224,9 +224,10 @@ function openReplay(): void {
 /** Opens what is recorded as a file saved with its start at a second, or with all of it */
 function openFile(startS = Number.NEGATIVE_INFINITY): void {
   const store = useAircraftTimelineStore.getState()
-  const saved = [...store.getRecordedTimelines().values()].map(({ lagTrack: _, drawnWhole: __, ...timeline }) => ({
+  const saved = [...store.getRecordedTimelines().values()].map(({ drawnWhole: _, ...timeline }) => ({
     ...timeline,
-    observations: samplesFrom(timeline.observations, T0 + startS * 1000),
+    lagTrack: undefined,
+    ...recordingFrom(timeline, T0 + startS * 1000),
   }))
   useReplayStore.setState({ playbackMode: 'imported' })
   store.loadImportedTimelines(JSON.parse(JSON.stringify(saved)))
@@ -451,11 +452,11 @@ describe('a position older than the moment drawn, after a silence', () => {
   it('is told in an opened file too', () => {
     draw([...stopped, ...back({ kts: 150, heading: 180, heightM: 100 }).slice(0, 1)], 0, 76)
     openFile()
-    const shown = draw([], 40, 62)
+    const shown = draw([], 40, 72)
     expect(redrawnAt(shown).length).toBe(1)
     const [at] = redrawnAt(shown)
     expectAll(shown, 40, at - 0.05, ({ eastM, heading }) => Math.abs(eastM) < 0.05 && Math.abs(heading - 90) < 1e-6)
-    expectAll(shown, at, 62, ({ eastM, heading }) => eastM > 699 && Math.abs(heading - 180) < 1e-6)
+    expectAll(shown, at, 72, ({ eastM, heading }) => eastM > 699 && Math.abs(heading - 180) < 1e-6)
   })
 
   it('is told in a buffer replay too, and near is not', () => {

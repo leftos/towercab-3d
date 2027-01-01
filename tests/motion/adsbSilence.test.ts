@@ -398,7 +398,7 @@ describe('how long it stays', () => {
     fly([plane()], { toS: 60 })
     store.dropSourceObservations('adsb', ['SILENT1'])
     const recorded = store.getRecordedTimelines().get('SILENT1')?.observations.filter(({ source }) => source === 'adsb')
-    expect(recorded?.at(-1)?.sourceEnd).toEqual({ at: T0 + endS * 1000, gone: false, over: T0 + 60_000 })
+    expect(recorded?.at(-1)?.sourceEnd).toEqual({ at: T0 + endS * 1000, gone: false })
   })
 
   it('a stall takes the moving aircraft and leaves the stopped', () => {
@@ -423,22 +423,27 @@ describe('how long it stays', () => {
     expect(isKeptAt(200_000)).toBe(true)
   })
 
-  it('a replay stands a stopped adsb aircraft to its end', () => {
-    fly([stopped()], { toS: 300 })
-    expectGoesAfter(300)
-    useReplayStore.setState({ playbackMode: 'replay' })
+  it('a replay stands a stopped adsb aircraft until the prune took it from live', () => {
+    const live = fly([stopped()], { toS: 300 })
     const drawnAt = (t: number) =>
       useAircraftTimelineStore
         .getState()
         .getInterpolatedStates(T0 + t * 1000, null)
         .get('SILENT1')
-    for (const t of [10, 100, 200, 300, 300 + DELAY_S]) {
+    expectGoesAfter(300)
+    const afterPruneS = 300.001
+    expect(drawnAt(afterPruneS)).toBeUndefined()
+    useReplayStore.setState({ playbackMode: 'replay' })
+    for (const t of [10, 100, 200, 300]) {
       const state = drawnAt(t)
       if (!state) throw new Error(`not drawn at ${t} s`)
-      expect(state.displayTime).toBeCloseTo(T0 + (t - DELAY_S) * 1000, 3)
+      const shownLive = stateAt(live, t)
+      expect(state.displayTime).toBeCloseTo(shownLive.displayTime, 3)
+      expect(shownLive.displayTime).toBeCloseTo(T0 + (t - DELAY_S) * 1000, 3)
+      expectAt(shownLive, 0, 0)
       expectAt(state, 0, 0)
     }
-    expect(drawnAt(300.01 + DELAY_S)).toBeUndefined()
+    expect(drawnAt(afterPruneS)).toBeUndefined()
   })
 })
 

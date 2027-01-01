@@ -110,27 +110,8 @@ export interface AircraftObservation {
    * Set in a recording on the last sample of a run that a source drop or the aircraft's removal ended; no live timeline
    * holds it. `at` is the instant the run ended, on the clock of `observedAt`: past the sample for an aircraft that stood when it ended.
    * `gone` says that the aircraft was removed with it.
-   *
-   * Where ADS-B and another source both have samples, whose turn it is (`stores/timeline/sourceTurn.ts`) reads two more,
-   * on the same clock. `over` is when the run no longer counted: at a source drop, or for ADS-B when its silence had ended
-   * and the other source was drawn again. `removedAt` is when the aircraft was removed, on the last sample of both.
-   * `seed` tells of the VATSIM report that a drop left the aircraft with: when it was received, and whether it `isNew` to the
-   * timeline, and so counts from the drop on.
    */
-  sourceEnd?: {
-    at: number
-    gone: boolean
-    over?: number
-    removedAt?: number
-    seed?: { receivedAt: number; isNew: boolean }
-  }
-
-  /**
-   * Set where ADS-B and another source both have samples: in an opened file, where `receivedAt` is the observed time, and in
-   * a saved one on the copies at its start of samples from before it. It is when the sample was received, so
-   * that whose turn it is counts from then.
-   */
-  heardAt?: number
+  sourceEnd?: { at: number; gone: boolean }
 
   // Source
   source: AircraftDataSource
@@ -310,17 +291,40 @@ export interface AircraftTimeline {
 
   /**
    * Set on a recorded timeline that is drawn from all its samples, without the preference for recent vNAS: each one of an
-   * instant replay, and an imported one with a `sourceEnd` in it or with vNAS and another source in it. Never written to
-   * a file; no live timeline has it.
+   * instant replay, and an imported one with tracks, with a `sourceEnd` in it or with vNAS and another source in it. Never
+   * written to a file; no live timeline has it.
    */
   drawnWhole?: true
 
   /**
    * Set on a recorded timeline of an instant replay: how far its display time lies behind now, by time, in place of the
-   * lag of the oldest on-time sample of its long list and of the display delay live has now. Never written to a file; no
-   * live or imported timeline has it.
+   * lag of the oldest on-time sample of its long list and of the display delay live has now. Written to a file, and read
+   * from it, only together with `drawnTrack`; no live timeline has it.
    */
   lagTrack?: LagPoint[]
+
+  /**
+   * Set on a recorded timeline with ADS-B samples, in an instant replay and in a file: which aircraft of the callsign live
+   * drew when, in place of working that out from the samples. No live timeline has it.
+   */
+  drawnTrack?: DrawnPoint[]
+}
+
+/** Of two aircraft of one callsign, the one of ADS-B's samples or the one of the other sources' */
+export type DrawnAircraft = 'adsb' | 'other'
+
+/**
+ * Which aircraft of a callsign live drew from a moment on, until the next such point. The first is of the first ADS-B sample:
+ * before it live had none, and a recording is played there as one without ADS-B samples is.
+ */
+export interface DrawnPoint {
+  /** The frame's now (ms) */
+  at: number
+  /**
+   * Null while the callsign was not there: the end of a presence. `undrawn` while it was there but left out, with a single
+   * report that moves (`stores/timeline/loneReport.ts`)
+   */
+  source: DrawnAircraft | 'undrawn' | null
 }
 
 /** How far display time lies behind now at one moment, on a straight line to the next such point */

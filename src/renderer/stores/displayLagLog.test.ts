@@ -128,9 +128,40 @@ describe('what is written down of the lag live draws with', () => {
 
   it('moves with the clock its display times are on, and goes on along its line', () => {
     noteFrames(0, 5000, () => 1000)
-    moveLoggedDisplayTimes(CS, -60_000)
+    moveLoggedDisplayTimes(CS, -60_000, [])
     noteFrames(5010, 10_000, () => 61_000)
     expect(written().map(([, lagMs]) => lagMs)).toEqual([61_000, 61_000])
+  })
+
+  it('stays over the frames that were on another clock, and moves on both sides of them', () => {
+    noteFrames(0, 5000, () => 1000)
+    moveLoggedDisplayTimes(CS, -60_000, [{ from: 1000, until: 3000 }])
+    noteFrames(5010, 6000, () => 61_000)
+    expect(written().slice(0, 6)).toEqual([
+      [0, 61_000, 'gap'],
+      [1000, 61_000],
+      [1000, 1000],
+      [3000, 1000],
+      [3000, 61_000],
+      [5000, 61_000],
+    ])
+    expect(written().at(-1)?.[1]).toBe(61_000)
+  })
+
+  it('stays over the same frames at a second step, and where they end at a point or at a gap', () => {
+    noteLag(CS, 0, 1000)
+    noteLag(CS, 1000, 1000)
+    noteLag(CS, 9000, 2000)
+    const kept = [{ from: 500, until: 9000 }]
+    moveLoggedDisplayTimes(CS, -60_000, kept)
+    moveLoggedDisplayTimes(CS, -60_000, kept)
+    expect(written()).toEqual([
+      [0, 121_000, 'gap'],
+      [500, 121_000],
+      [500, 1000],
+      [1000, 1000],
+      [9000, 122_000, 'gap'],
+    ])
   })
 
   it('keeps the point before the limit, and nothing of an aircraft last drawn before it', () => {

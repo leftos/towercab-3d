@@ -14,13 +14,12 @@ import {
   oncePerList,
   playedAnchors,
   playedFrom,
-  playedStretch,
-  playedTurns,
+  playedSamplesOfOneAircraft,
   samplesOfOneAircraft,
 } from '@/stores/timeline/drawnSamples'
+import { type TrackedFrame, trackedFrame } from '@/stores/timeline/drawnTrack'
 import { lerp, lerpHeading } from '@/stores/timeline/motionMath'
 import { offsetAt } from '@/stores/timeline/sourceClock'
-import { isLastTurn, type PlayedTurns } from '@/stores/timeline/sourceTurn'
 import { heldBracketMs, holdsUntilLastCadence, isLastBeforeGone } from '@/stores/timeline/vnasStillness'
 import type { AircraftObservation, AircraftTimeline, DrawRange, DynamicDelayState } from '@/types/aircraft-timeline'
 import { calculateBearing, haversineDistanceFt } from '@/utils/aircraft/geoMath'
@@ -274,20 +273,17 @@ function isPastRemoval({ stored, displayTime }: PlayedFrame): boolean {
 }
 
 /**
- * `isPastRemoval` for a stretch with ADS-B and another source: after the removal, whichever is drawn, or after the end of
- * the run it is drawn from when that was the last turn.
+ * Whether a replay frame comes at a time live did not draw the aircraft, by what live wrote down. Nor is it there when the
+ * samples it was drawn from are gone.
  */
-function isPastLastTurn(turns: PlayedTurns, { stored, displayTime }: PlayedFrame, now: number): boolean {
-  if (now >= turns.removedAt) return true
-  if (turns.removedAt === Number.POSITIVE_INFINITY) return false
-  const last = stored[stored.length - 1]
-  if ((last.heardAt ?? last.receivedAt) > now || lastObservedBy(stored, displayTime) !== last) return false
-  if (displayTime <= (last.sourceEnd?.at ?? displayTime)) return false
-  return isLastTurn(turns, now)
+function isAbsentFromTrack(timeline: AircraftTimeline, now: number, { isDrawn, stretch }: TrackedFrame): boolean {
+  if (!isDrawn) return true
+  return playedSamplesOfOneAircraft(timeline, stretch.samples, now).length === 0
 }
 
 /**
- * Whether a frame outside live playback comes at a time live did not draw the aircraft: before its first sample was
+ * Whether a frame outside live playback comes at a time live did not draw the aircraft: as live wrote down
+ * (`isAbsentFromTrack`), else before its first sample was
  * received, in an instant replay before live could draw its stretch (`Stretch`), or with a display time past the end of a
  * run it was removed with (`sourceEnd`), as long as that run's last sample, of any source, is the last one at or before
  * display time.
@@ -298,12 +294,12 @@ export function isAbsentFromRecording(
   dynamicDelay: DynamicDelayState | undefined,
 ): boolean {
   if (isLivePlayback()) return false
+  const tracked = trackedFrame(timeline, now)
+  if (tracked) return isAbsentFromTrack(timeline, now, tracked)
   if (now < playedFrom(timeline, now)) return true
   if (!timeline.drawnWhole) return false
   const frame = replayFrameOf(timeline, now, dynamicDelay)
-  if (!frame) return false
-  const turns = playedTurns(playedStretch(timeline, now))
-  return turns ? isPastLastTurn(turns, frame, now) : isPastRemoval(frame)
+  return frame !== null && isPastRemoval(frame)
 }
 
 /**

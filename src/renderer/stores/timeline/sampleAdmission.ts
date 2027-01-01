@@ -15,6 +15,7 @@ import { type AdmissionRules, type AircraftState, takeOlderUpdates } from '@/sto
 import { pruneObservations } from '@/stores/pruneObservations'
 import { byObservedAt } from '@/stores/recordedObservations'
 import { delayOnSteppedClock, updateDynamicDelayState } from '@/stores/timeline/displayDelay'
+import { noteDrawnAircraft } from '@/stores/timeline/drawnSamples'
 import { stepSpeedKts } from '@/stores/timeline/motionMath'
 import { keepPruned } from '@/stores/timeline/recordedTimelines'
 import {
@@ -340,7 +341,7 @@ function admitUpdate(state: AircraftState, update: HeldUpdate): AircraftState {
     const pruneResult = pruneObservations(insertByObservedAt(admitted.stored, observation), observation.receivedAt)
     observations = pruneResult.pruned
     pruned = pruneResult.removed.length > 0
-    keepPruned(callsign, pruneResult.removed, latest)
+    keepPruned(callsign, pruneResult, latest)
   }
   recordObservationRest(callsign, observation, drawnMetadata(mergedMetadata, observation.source).aircraftType)
 
@@ -364,7 +365,10 @@ export function admitUpdates(batch: HeldUpdate[], { timelines, dynamicDelays }: 
     const { callsign } = update
     const state = { timeline: timelines.get(callsign), dynamicDelay: dynamicDelays.get(callsign) }
     const { timeline, dynamicDelay } = admitUpdate(state, update)
-    if (timeline) timelines.set(callsign, timeline)
+    if (timeline) {
+      timelines.set(callsign, timeline)
+      noteDrawnAircraft(timeline, update.observation.receivedAt, dynamicDelay ?? state.dynamicDelay)
+    }
     if (dynamicDelay) dynamicDelays.set(callsign, dynamicDelay)
   }
 }
@@ -384,6 +388,7 @@ const ADMISSION_RULES: AdmissionRules = {
   movesOn,
   delayAfter: updateDynamicDelayState,
   keepPruned,
+  noteDrawn: noteDrawnAircraft,
 }
 
 /**

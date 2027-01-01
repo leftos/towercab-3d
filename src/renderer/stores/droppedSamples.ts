@@ -7,10 +7,10 @@
  * is, which holds outside live playback.
  */
 import { joinedMetadata } from '@/stores/timeline/sourceMetadata'
-import { withNotedTurnEnds } from '@/stores/timeline/sourceTurn'
-import type { AircraftObservation, AircraftTimeline } from '@/types/aircraft-timeline'
-import { clearLags, moveLoggedDisplayTimes, trimLags } from './displayLagLog'
-import { byObservedAt, stretchesOf } from './recordedObservations'
+import type { AircraftDataSource, AircraftObservation, AircraftTimeline } from '@/types/aircraft-timeline'
+import { clearLags, type FrameSpan, moveLoggedDisplayTimes, trimLags } from './displayLagLog'
+import { clearDrawnTracks, drawnTrackOf, trimDrawnTracks } from './drawnTrackLog'
+import { inStretchOrder, stretchesOf } from './recordedObservations'
 
 /** How long samples are kept, by receive time. */
 export interface KeptLimit {
@@ -57,8 +57,25 @@ function isGoneTooLong({ observations }: DroppedAircraft, limit: KeptLimit): boo
 }
 
 /**
- * Takes the samples past the limit from the front of an aircraft's, up to the newest two of them of one stretch: they
- * say where the aircraft was as the time kept begins, and that it had more than one report (`isLoneMovingReport`). An
+ * Of the samples past the limit, the ones to keep: the newest two of one stretch. Where ADS-B has samples of the aircraft,
+ * the newest two of each source in that stretch, since each of its two aircraft can be drawn as the time kept begins.
+ */
+function oldToKeep(observations: AircraftObservation[], newestOld: number): AircraftObservation[] {
+  const goneIndex = observations.findLastIndex(({ sourceEnd }, i) => i < newestOld && sourceEnd?.gone === true)
+  const old = observations.slice(goneIndex + 1, newestOld + 1)
+  if (!observations.some(({ source }) => source === 'adsb')) return old.slice(-2)
+  const counts = new Map<AircraftDataSource, number>()
+  const isOfNewestTwo = ({ source }: AircraftObservation) => {
+    const count = (counts.get(source) ?? 0) + 1
+    counts.set(source, count)
+    return count <= 2
+  }
+  return old.toReversed().filter(isOfNewestTwo).reverse()
+}
+
+/**
+ * Takes the samples past the limit from the front of an aircraft's but for the newest of them (`oldToKeep`): they say
+ * where the aircraft was as the time kept begins, and that it had more than one report (`isLoneMovingReport`). An
  * aircraft gone longer than the limit is forgotten.
  */
 function trimAircraft(callsign: string, aircraft: DroppedAircraft, limit: KeptLimit): void {
@@ -71,10 +88,9 @@ function trimAircraft(callsign: string, aircraft: DroppedAircraft, limit: KeptLi
   if (!isTooOld(observations[0].receivedAt, limit)) return
   let newestOld = 0
   while (newestOld + 1 < observations.length && isTooOld(observations[newestOld + 1].receivedAt, limit)) newestOld++
-  const hadOneBefore = newestOld > 0 && !observations[newestOld - 1].sourceEnd?.gone
-  const first = hadOneBefore ? newestOld - 1 : newestOld
-  if (first === 0) return
-  observations.splice(0, first)
+  const left = oldToKeep(observations, newestOld)
+  if (left.length > newestOld) return
+  observations.splice(0, newestOld + 1, ...left)
   revision++
 }
 
@@ -87,7 +103,7 @@ function trimAircraft(callsign: string, aircraft: DroppedAircraft, limit: KeptLi
  *   limit: The limit that applies, or null for none.
  */
 export function keepDropped(callsign: string, aircraft: DroppedAircraft, limit: KeptLimit | null): void {
-  const observations = stretchesOf(aircraft.observations).flatMap((stretch) => [...stretch].sort(byObservedAt))
+  const observations = stretchesOf(aircraft.observations).flatMap(inStretchOrder)
   const sorted = { ...aircraft, observations }
   dropped.set(callsign, sorted)
   revision++
@@ -145,34 +161,39 @@ export function hadSourceDropWithin(callsign: string, now: number, maxAgeMs: num
 /** By how much the host's clock stepped since a report still in a live timeline came, which keeps its time there (ms) */
 const stepsOfReports = new WeakMap<AircraftObservation, number>()
 
-/** A copy of a sample with its observed time, and the end of its run, moved. */
+/** A copy of a sample with its observed time, and the end of its run on that clock, moved. Its receipt stays. */
 function movedBy(obs: AircraftObservation, stepMs: number): AircraftObservation {
   const moved = { ...obs, observedAt: obs.observedAt + stepMs }
   if (!obs.sourceEnd) return moved
-  const { at, over, removedAt } = obs.sourceEnd
-  const sourceEnd = { ...obs.sourceEnd, at: at + stepMs }
-  if (over !== undefined) sourceEnd.over = over + stepMs
-  if (removedAt !== undefined) sourceEnd.removedAt = removedAt + stepMs
-  return { ...moved, sourceEnd }
+  return { ...moved, sourceEnd: { ...obs.sourceEnd, at: obs.sourceEnd.at + stepMs } }
 }
 
 /**
  * The samples of a live timeline as a recording has them: a report from before a step of the host's clock is moved with
- * the samples around it (`moveRecordOnSteppedClock`), in a copy, and the end of each turn of ADS-B's is marked
- * (`withNotedTurnEnds`).
+ * the samples around it (`moveRecordOnSteppedClock`), in a copy.
  */
 export function asRecorded(samples: AircraftObservation[]): AircraftObservation[] {
-  return withNotedTurnEnds(samples).map((obs, i) => {
-    const stepMs = stepsOfReports.get(samples[i])
+  return samples.map((obs) => {
+    const stepMs = stepsOfReports.get(obs)
     return stepMs === undefined ? obs : movedBy(obs, stepMs)
   })
 }
 
+/** The frames in which live drew a callsign's ADS-B aircraft, by what it wrote down. */
+function adsbFrames(callsign: string): FrameSpan[] {
+  const track = drawnTrackOf(callsign)
+  return track.flatMap(({ at, source }, i) =>
+    source === 'adsb' ? [{ from: at, until: track[i + 1]?.at ?? Number.POSITIVE_INFINITY }] : [],
+  )
+}
+
 /**
  * Moves all that is recorded of an aircraft up to now onto the clock its live vNAS samples were moved to, as the host's
- * clock was set back: every kept sample, whatever its source, and each display time live drew with. So the samples stay
- * in the order they were flown, none among those of a later run, and each frame still names the same place. The samples
- * moved are copies, since other lists can hold them too.
+ * clock was set back: every kept sample but those of ADS-B, whatever its source, and each display time live drew with but
+ * those of its ADS-B aircraft, which are on the feed's clock. So the samples of each of the two aircraft stay in the order
+ * they were flown, and each frame still names the same place. Between the two the order by observed time can change, so the
+ * sample a presence ended with is kept last in it by its mark (`inStretchOrder`). The samples moved are copies, since other
+ * lists can hold them too.
  *
  * Args:
  *   callsign: The aircraft.
@@ -180,24 +201,27 @@ export function asRecorded(samples: AircraftObservation[]): AircraftObservation[
  *   stepMs: By how much the observed time of its live vNAS samples was moved.
  */
 export function moveRecordOnSteppedClock(callsign: string, live: AircraftObservation[], stepMs: number): void {
-  moveLoggedDisplayTimes(callsign, stepMs)
+  moveLoggedDisplayTimes(callsign, stepMs, adsbFrames(callsign))
   for (const obs of live) {
-    if (obs.source !== 'vnas') stepsOfReports.set(obs, (stepsOfReports.get(obs) ?? 0) + stepMs)
+    if (obs.source !== 'vnas' && obs.source !== 'adsb') stepsOfReports.set(obs, (stepsOfReports.get(obs) ?? 0) + stepMs)
   }
   const kept = dropped.get(callsign)
   if (!kept) return
-  dropped.set(callsign, { ...kept, observations: kept.observations.map((obs) => movedBy(obs, stepMs)) })
+  const moved = (obs: AircraftObservation) => (obs.source === 'adsb' ? obs : movedBy(obs, stepMs))
+  dropped.set(callsign, { ...kept, observations: kept.observations.map(moved) })
   revision++
 }
 
-/** Applies a limit to every aircraft, and to what live wrote down of its lag. */
+/** Applies a limit to every aircraft, and to what live wrote down of its lag and of which aircraft it drew. */
 export function trimDropped(limit: KeptLimit): void {
   for (const [callsign, aircraft] of dropped) trimAircraft(callsign, aircraft, limit)
   trimLags(limit)
+  trimDrawnTracks(limit)
 }
 
 export function clearDropped(): void {
   dropped.clear()
   clearLags()
+  clearDrawnTracks()
   revision++
 }

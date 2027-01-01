@@ -157,6 +157,8 @@ A take without a `ground` block holds the snow and water the app had when the fi
 
 A take with `replay` (`{"file": "<path from the repo's root>", "fromSeconds": <0 or more>}`) shows that replay through the app's own import and moves it frame by frame like the clock. The run refuses before it starts an absolute path, an unreadable file, a version other than 2, no timed samples, and a take that runs past the replay's end.
 
+A replay starts and ends where the app plays it: for an aircraft with `lagTrack` and `drawnTrack`, at the times of their points, else at its samples' observed times.
+
 **`--render` makes the clip itself, frame by frame,** at 30 or 60 frames a second on any machine, however slow. The page gets a clock of its own (`filmClock.ts`: `performance.now`, `Date`, frames, timers, CSS animations), held and stepped once a frame; a frame counts only once terrain, tiles, models and their textures have loaded. The result is an H.264 `<take>.mp4` beside `takes.json`.
 
 `--render` can draw one frame several times at one clock time, until what it shows has loaded, so whatever advances per draw and not by time jumps in the clip.

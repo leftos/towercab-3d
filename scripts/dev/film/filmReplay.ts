@@ -6,7 +6,7 @@
 
 import type { TakePlan } from './filmPlan.ts'
 
-/** The first and last sample of a replay, as epoch milliseconds */
+/** The times a replay is played over, as epoch milliseconds */
 export interface ReplayRange {
   start: number
   end: number
@@ -15,19 +15,39 @@ export interface ReplayRange {
 /** A replay file as the app exports it, as far as the script reads it; the app's import checks the rest. */
 export interface ReplayFile {
   version: 2
-  timelines: { observations: { observedAt: number }[] }[]
+  timelines: { observations: { observedAt: number }[]; lagTrack?: { at: number }[]; drawnTrack?: { at: number }[] }[]
 }
 
-/** The span of a replay's samples, or null when it has none or is no list of timelines with times. */
+/** The times of a track's points, or null when it has none or one without a time. */
+function trackTimes(track: unknown): number[] | null {
+  if (!Array.isArray(track) || track.length === 0) return null
+  const times = track.map((point) => point?.at)
+  return times.every(Number.isFinite) ? times : null
+}
+
+/**
+ * The times an aircraft of a replay is played over, as the app counts them: those of the points of its two tracks where it
+ * has both, else those its samples were observed at; null when a sample has none.
+ */
+function playedTimes({ observations, lagTrack, drawnTrack }: any): number[] | null {
+  const lagTimes = trackTimes(lagTrack)
+  const drawnTimes = trackTimes(drawnTrack)
+  if (lagTimes && drawnTimes) return [...lagTimes, ...drawnTimes]
+  const times = observations.map((sample: any) => sample?.observedAt)
+  return times.every(Number.isFinite) ? times : null
+}
+
+/** The span a replay is played over, or null when it has no samples or is no list of timelines with times. */
 function replayRange(timelines: unknown): ReplayRange | null {
   if (!Array.isArray(timelines)) return null
   const range = { start: Infinity, end: -Infinity }
   for (const timeline of timelines) {
     if (!Array.isArray(timeline?.observations)) return null
-    for (const sample of timeline.observations) {
-      if (!Number.isFinite(sample?.observedAt)) return null
-      range.start = Math.min(range.start, sample.observedAt)
-      range.end = Math.max(range.end, sample.observedAt)
+    const times = playedTimes(timeline)
+    if (!times) return null
+    for (const time of times) {
+      range.start = Math.min(range.start, time)
+      range.end = Math.max(range.end, time)
     }
   }
   return range.end >= range.start ? range : null
@@ -78,7 +98,7 @@ export function readReplays(
 
 /**
  * Where an imported replay stands at a moment of a take. The app keeps this as `segmentProgress`: for an imported
- * replay one share, 0 to 1, of the whole span from its first to its last sample, whatever lies between.
+ * replay one share, 0 to 1, of the whole span it is played over, whatever lies between.
  */
 export function filmReplayProgress(range: ReplayRange, fromSeconds: number, elapsedSeconds: number): number {
   const spanMs = range.end - range.start

@@ -531,14 +531,14 @@ describe('recorded', () => {
   it('an opened file draws a redrawn aircraft with no glide', () => {
     fly([...stopped(), ...back(120, 200, 0, { true_heading: 180 })], { toS: 135 })
     importRecording()
-    const shown = replayed(100, 129)
-    const heardM = eastOf(frameAt(shown, 116.1))
-    expectSpeed(shown, 100, 115.9, 0)
+    const shown = replayed(100, 134)
+    const heardM = eastOf(frameAt(shown, 121.1))
+    expectSpeed(shown, 100, 120.9, 0)
     expect(heardM).toBeGreaterThan(193)
-    expect(frameAt(shown, 115.9).state.heading).toBeCloseTo(90, 6)
-    expect(within(shown, 116.1, 129).filter(({ state }) => Math.abs(state.heading - 180) > 1e-6)).toEqual([])
-    expectSpeed(shown, 116.1, 120, 200 / 120 / MPS_PER_KT)
-    expectSpeed(shown, 120, 129, 0)
+    expect(frameAt(shown, 120.9).state.heading).toBeCloseTo(90, 6)
+    expect(within(shown, 121.1, 134).filter(({ state }) => Math.abs(state.heading - 180) > 1e-6)).toEqual([])
+    expectSpeed(shown, 121.1, 125, 200 / 120 / MPS_PER_KT)
+    expectSpeed(shown, 125, 134, 0)
   })
 
   it.each([

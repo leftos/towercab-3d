@@ -17,11 +17,13 @@ function lastTwoReceived(observations: AircraftObservation[]): AircraftObservati
   return byReceivedAt.slice(-2).sort(byObservedAt)
 }
 
-/** A list split into the samples that stay and the others, oldest first. */
-function splitBy(
-  observations: AircraftObservation[],
-  staying: AircraftObservation[],
-): { pruned: AircraftObservation[]; removed: AircraftObservation[] } {
+/** A list split into the samples that stay and the others, each oldest first. */
+export interface PruneResult {
+  pruned: AircraftObservation[]
+  removed: AircraftObservation[]
+}
+
+function splitBy(observations: AircraftObservation[], staying: AircraftObservation[]): PruneResult {
   const stays = new Set(staying)
   return { pruned: staying, removed: observations.filter((obs) => !stays.has(obs)) }
 }
@@ -50,10 +52,7 @@ function isDrawnFrom(old: AircraftObservation, recent: AircraftObservation[]): b
  * @param now - Current time in ms (for age calculation)
  * @returns Pruned array and what was taken out of it, oldest first
  */
-export function pruneObservations(
-  observations: AircraftObservation[],
-  now: number,
-): { pruned: AircraftObservation[]; removed: AircraftObservation[] } {
+export function pruneObservations(observations: AircraftObservation[], now: number): PruneResult {
   const cutoffTime = now - MAX_OBSERVATION_AGE_MS
   const recent: AircraftObservation[] = []
   const removed: AircraftObservation[] = []

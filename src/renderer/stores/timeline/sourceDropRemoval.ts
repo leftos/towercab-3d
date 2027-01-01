@@ -7,6 +7,7 @@ import type { StoreApi } from 'zustand'
 import { AIRCRAFT_TIMEOUT } from '@/constants'
 import { type HeldRemoval, type HeldUpdate, heldCallsigns, type SourceDrop } from '@/stores/heldUpdates'
 import { updateDynamicDelayState } from '@/stores/timeline/displayDelay'
+import { noteDrawnAircraft } from '@/stores/timeline/drawnSamples'
 import type { PriorFrameState } from '@/stores/timeline/drawState'
 import { keepDroppedRun, keepRemoved } from '@/stores/timeline/recordedTimelines'
 import {
@@ -212,9 +213,11 @@ export function applyDrops(store: TimelineStore, drops: SourceDrop[]): string[] 
 
     const stripped = withoutSource(timeline, source, seed)
     if (stripped) {
-      keepDroppedRun(timeline, source, at, stripped.observations)
+      keepDroppedRun(timeline, source, at)
       timelines.set(callsign, stripped)
-      updatedDelays.set(callsign, delayAfterDrop(timeline, stripped, drop, dynamicDelays.get(callsign)))
+      const delay = delayAfterDrop(timeline, stripped, drop, dynamicDelays.get(callsign))
+      updatedDelays.set(callsign, delay)
+      noteDrawnAircraft(stripped, at, delay)
       continue
     }
 

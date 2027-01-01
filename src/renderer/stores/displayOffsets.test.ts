@@ -77,6 +77,26 @@ describe('the lag of a recorded list', () => {
     expect(lagTrackOf([], [], measure)).toEqual([])
   })
 
+  it.each([
+    {
+      name: 'a first position of ADS-B older than the vNAS sample received before it',
+      samples: [sample('adsb', -5, 10), sample('vnas', 0, 0)],
+      logged: drawn([3, 2], [20, 2]),
+      startS: 0,
+    },
+    {
+      name: 'a VATSIM report received on a clock set back since the vNAS sample observed before it',
+      samples: [sample('vnas', 20, 80), sample('vatsim', 30, 21)],
+      logged: drawn([55, 20], [90, 20]),
+      startS: 51,
+    },
+  ])('starts with the first receipt and never goes back in time: $name', ({ samples, logged, startS }) => {
+    const times = lagTrackOf(samples, logged, measure).map(({ at }) => at)
+    expect(times[0]).toBe(startS * 1000)
+    expect(times[0]).toBeLessThanOrEqual(logged[0].at)
+    expect(times.filter((at, i) => i > 0 && at < times[i - 1])).toEqual([])
+  })
+
   it('changes with the source where live drew nothing, by half a second a second', () => {
     // VATSIM from 121 s, vNAS from 171 s, and VATSIM from 226 s
     const samples = [...vatsim(100, 145), ...vnas(170, 200), ...vatsim(205, 400)]

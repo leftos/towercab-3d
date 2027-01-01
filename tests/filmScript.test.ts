@@ -510,6 +510,30 @@ describe('film replay file', () => {
     expect(readReplays(takes, () => JSON.stringify(replay))).toEqual({ replays: new Map([['push', replay]]) })
   })
 
+  describe('of an aircraft with what live wrote down of it', () => {
+    const at = (second: number) => REPLAY_START + second * 1000
+    /** Samples from 0 to 30 s, drawn live from 5 s (lag) or 4 s (aircraft) to 20 s (lag) or 24 s (aircraft) */
+    const tracks = {
+      lagTrack: [{ at: at(5), lagMs: 5000 }, { at: at(20), lagMs: 5000 }],
+      drawnTrack: [{ at: at(4), source: 'adsb' }, { at: at(24), source: null }],
+    }
+    const drawnFile = (added: object) => {
+      const replay = replayOf(0, 30)
+      return JSON.stringify({ ...replay, timelines: replay.timelines.map((timeline) => ({ ...timeline, ...added })) })
+    }
+
+    it.each<[string, number, object, number | null]>([
+      ['is as long as live drew it', 16, tracks, null],
+      ['is no longer than that', 16.1, tracks, 20],
+      ['goes by its samples with one of the two alone', 26.1, { lagTrack: tracks.lagTrack }, 30],
+      ['goes by its samples with a track that has a point without a time', 26.1, { ...tracks, drawnTrack: [{ at: null }] }, 30],
+    ])('%s', (_, fromSeconds, added, length) => {
+      const result = readReplays([withReplay(fromSeconds)], () => drawnFile(added))
+      if (length === null) expect(result).toHaveProperty('replays')
+      else expect(result).toEqual({ errors: [expect.stringContaining(`is ${length} s long`)] })
+    })
+  })
+
   it('reads nothing for takes without one', () => {
     const read = (): string => {
       throw new Error('read')

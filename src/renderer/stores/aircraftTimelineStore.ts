@@ -34,9 +34,16 @@ import {
   settledDelay,
   updateDynamicDelayState,
 } from '@/stores/timeline/displayDelay'
-import { drawnList, isLivePlayback, playedSamplesOfOneAircraft } from '@/stores/timeline/drawnSamples'
+import {
+  drawnList,
+  isLivePlayback,
+  noteDrawnAircraft,
+  noteDrawnFrame,
+  playedSamplesOfOneAircraft,
+} from '@/stores/timeline/drawnSamples'
 import { isAbsentFromRecording, isBeyondDrawRange } from '@/stores/timeline/frameClock'
 import { interpolateTimeline } from '@/stores/timeline/interpolateTimeline'
+import { forgetReplayOnly } from '@/stores/timeline/loneReport'
 import {
   bufferDurationMs,
   drawnTimelines,
@@ -59,6 +66,7 @@ import {
   recordObservationRest,
   type TimelineMaps,
 } from '@/stores/timeline/sampleAdmission'
+import { tracksOfFile } from '@/stores/timeline/savedTracks'
 import { clearSourceClock, noteAnswers } from '@/stores/timeline/sourceClock'
 import { applyDrops, findDrops, removeTimelines } from '@/stores/timeline/sourceDropRemoval'
 import { drawnMetadata, metadataOfSamples } from '@/stores/timeline/sourceMetadata'
@@ -258,6 +266,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       if (isStaleVatsimReport(existing.observations, observation)) {
         const updated = new Map(timelines)
         updated.set(callsign, { ...existing, ...mergedMetadata })
+        noteDrawnAircraft(existing, observation.receivedAt, dynamicDelays.get(callsign))
         set({ timelines: updated })
         return
       }
@@ -271,6 +280,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
         // the batch path's behavior at the equivalent skip site.
         const updated = new Map(timelines)
         updated.set(callsign, { ...existing, ...mergedMetadata, lastReceivedAt: observation.receivedAt })
+        noteDrawnAircraft(existing, observation.receivedAt, dynamicDelays.get(callsign))
         set({ timelines: updated })
         return
       }
@@ -284,7 +294,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       const pruneResult = pruneObservations(observations, observation.receivedAt)
       observations = pruneResult.pruned
       pruned = pruneResult.removed.length > 0
-      keepPruned(callsign, pruneResult.removed, {
+      keepPruned(callsign, pruneResult, {
         ...mergedMetadata,
         lastSource: observation.source,
         lastReceivedAt: observation.receivedAt,
@@ -309,15 +319,16 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
 
     logAdded({ callsign, observation, metadata }, existing, { observations, pruned, dynamicDelay })
 
-    const updated = new Map(timelines)
-    updated.set(callsign, {
+    const added: AircraftTimeline = {
       callsign,
       observations,
       ...metadataOfSamples(mergedMetadata, observations),
       lastSource: observation.source,
       lastReceivedAt: observation.receivedAt,
       lastListedAt: carriedListedAt(existing),
-    })
+    }
+    const updated = new Map(timelines).set(callsign, added)
+    noteDrawnAircraft(added, observation.receivedAt, dynamicDelay)
     const updatedDelays = new Map(dynamicDelays)
     updatedDelays.set(callsign, dynamicDelay)
 
@@ -350,6 +361,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
 
   releaseHeldUpdates: () => {
     forgetKeptRecording()
+    forgetReplayOnly(get().timelines)
     interruptLags()
     const removed = new Set<string>()
     const rounds = takeHeldRounds()
@@ -439,7 +451,9 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
 
     // Move timed-out aircraft to graveyard
     for (const [callsign, timeline] of timelines) {
-      if (!survivesPrune(timeline, now)) {
+      if (survivesPrune(timeline, now)) {
+        noteDrawnAircraft(timeline, now, dynamicDelays.get(callsign))
+      } else {
         const recorded = keepRemoved(timeline, now, false)
         forgetAircraftRest(callsign)
         updatedTimelines.delete(callsign)
@@ -567,7 +581,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
    *
    * An aircraft beyond the range (`isBeyondDrawRange`), or gone from a recording (`isAbsentFromRecording`), costs only
    * the test. Its timeline, last known heading and learned resting height stay; what a later frame would glide from
-   * does not (`skipAircraft`).
+   * does not (`skipAircraft`). One with a single report that moves is given: the window leaves it out (`leavesOut`).
    */
   getInterpolatedStates: (now, range) => {
     const { timelines, lastKnownHeadings, lastRenderedPositions, dynamicDelays, reconciliationStates } = get()
@@ -583,6 +597,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     }
     let headingsChanged = false
     const isRecordingLag = isLivePlayback() && !isInsetContext()
+    if (isRecordingLag) noteDrawnFrame(timelines, dynamicDelays, now)
 
     for (const [callsign, timeline] of drawnTimelines(timelines)) {
       const dynamicDelay = dynamicDelays.get(callsign)
@@ -677,7 +692,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     if (!timeline) return undefined
     const { timestamp, playbackMode } = getAircraftDataSource()
     if (playbackMode !== 'live') {
-      return playedSamplesOfOneAircraft(stretchAt(timeline.observations, timestamp).samples, timestamp)
+      return playedSamplesOfOneAircraft(timeline, stretchAt(timeline.observations, timestamp).samples, timestamp)
     }
     return drawnList(timeline, Date.now(), get().dynamicDelays.get(callsign) ?? null).observations
   },
@@ -788,18 +803,20 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     const timelines = new Map<string, AircraftTimeline>()
 
     for (const entry of serialized) {
-      // Normalize observations for imported playback:
+      const tracks = tracksOfFile(entry)
+      // Normalize observations for imported playback, but for an aircraft played by what live wrote down of it, whose
+      // samples stand as an instant replay has them:
       // - Set receivedAt = observedAt so the interpolation anchor math works
       //   (interpolateTimeline computes: displayTime = oldest.observedAt + (now - oldest.receivedAt) - delay)
       //   With receivedAt = observedAt and delay = 0, displayTime = now, which is what we want.
       // - Set displayDelay = 0 (no delay for scrubbing historical data)
       // - Order by observed time (`byPlayedTime`): older builds recorded a late sample where it arrived
-      const normalizedObs = playedOnObservedTime(byPlayedTime(entry.observations))
+      const normalizedObs = tracks ? entry.observations : playedOnObservedTime(byPlayedTime(entry.observations))
       for (const obs of normalizedObs) recordObservationRest(entry.callsign, obs, entry.metadata.aircraftType)
 
       timelines.set(entry.callsign, {
         callsign: entry.callsign,
-        ...importedPlayback(normalizedObs),
+        ...(tracks ? { observations: normalizedObs, drawnWhole: true, ...tracks } : importedPlayback(normalizedObs)),
         metadata: { ...entry.metadata },
         metadataBySource: entry.metadataBySource,
         lastSource: entry.lastSource,

@@ -17,7 +17,7 @@ import { useAircraftTimelineStore } from '../stores/aircraftTimelineStore'
 import { useAirportStore } from '../stores/airportStore'
 import { hadSourceDropWithin } from '../stores/droppedSamples'
 import { useRealTrafficStore } from '../stores/realTrafficStore'
-import { withNotedTurnEnds, withOpenTurnEnd } from '../stores/timeline/sourceTurn'
+import { recordingFrom } from '../stores/timeline/savedTracks'
 import { useVatsimStore } from '../stores/vatsimStore'
 import { useViewportStore } from '../stores/viewportStore'
 import { useVnasStore } from '../stores/vnasStore'
@@ -32,14 +32,15 @@ function recentObservations(observations: AircraftObservation[]): AircraftObserv
   return observations.filter((obs) => newestAt - obs.receivedAt <= MAX_OBSERVATION_AGE_MS)
 }
 
-/** A recorded timeline with its recent samples only. */
+/**
+ * A recorded timeline with its recent samples only. One live wrote down the drawn aircraft of has that since then, and every
+ * sample of the presences since, however old (`recordingFrom`).
+ */
 function recentTimeline(timeline: AircraftTimeline): AircraftTimeline {
-  return { ...timeline, observations: recentObservations(timeline.observations) }
-}
-
-/** A timeline with the ends of ADS-B's turns marked, which tell a file which of two aircraft of a callsign to draw. */
-function withTurnEnds(timeline: AircraftTimeline, now: number): AircraftTimeline {
-  return { ...timeline, observations: withOpenTurnEnd(withNotedTurnEnds(timeline.observations), timeline, now) }
+  const { observations, drawnTrack } = timeline
+  if (!drawnTrack) return { ...timeline, observations: recentObservations(observations) }
+  const newestAt = observations.reduce((newest, obs) => Math.max(newest, obs.receivedAt), Number.NEGATIVE_INFINITY)
+  return { ...timeline, ...recordingFrom(timeline, newestAt - MAX_OBSERVATION_AGE_MS) }
 }
 
 function serializeTimeline(
@@ -54,6 +55,7 @@ function serializeTimeline(
     metadataBySource: timeline.metadataBySource,
     lastSource: timeline.lastSource,
     lastReceivedAt: timeline.lastReceivedAt,
+    ...(timeline.drawnTrack && { lagTrack: timeline.lagTrack, drawnTrack: timeline.drawnTrack }),
     // The live-only drop hold, carried anchor offset, last display time and last drawn position stay out, as in a
     // replay export
     dynamicDelay: dynamicDelay
@@ -125,25 +127,25 @@ export function exportDiagnostic(): DiagnosticPackage {
   const { getRecordedTimelines, timelines, dynamicDelays, recentlyRemoved } = useAircraftTimelineStore.getState()
   const serialized: SerializedTimeline[] = []
 
-  // Raw, late reports included; a source drop's samples are only in the recording
+  // Raw, late reports included; a source drop's samples, and which aircraft live drew, are only in the recording
   const recorded = getRecordedTimelines()
   for (const [callsign, timeline] of timelines) {
     // Written below, with its removal time
     if (recentlyRemoved.has(callsign)) continue
     // Counted from the aircraft's own newest data: while a replay is open its timeline stands still
     const hadDrop = hadSourceDropWithin(callsign, timeline.lastReceivedAt, MAX_OBSERVATION_AGE_MS)
-    const withDropped = hadDrop ? recorded.get(callsign) : undefined
-    const saved = withDropped ? recentTimeline(withDropped) : withTurnEnds(timeline, Date.now())
+    const own = recorded.get(callsign)
+    const saved = own && (hadDrop || own.drawnTrack) ? recentTimeline(own) : timeline
     serialized.push(serializeTimeline(callsign, saved, dynamicDelays.get(callsign)))
   }
 
   // Include recently removed aircraft so diagnostics capture aircraft
   // that timed out before the export was triggered
   for (const [callsign, entry] of recentlyRemoved) {
-    // Its recorded timeline when a source drop took samples from it, else its own
-    const timeline = entry.timeline.drawnWhole
-      ? recentTimeline(entry.timeline)
-      : withTurnEnds(entry.timeline, entry.removedAt)
+    // Its recorded timeline when live wrote down which aircraft it drew, or a source drop took samples from it, else its own
+    const own = recorded.get(callsign)
+    const kept = own?.drawnTrack ? own : entry.timeline
+    const timeline = kept.drawnWhole ? recentTimeline(kept) : entry.timeline
     serialized.push({
       ...serializeTimeline(callsign, timeline, entry.dynamicDelay),
       removedAt: entry.removedAt,
