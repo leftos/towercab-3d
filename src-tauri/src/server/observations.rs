@@ -63,6 +63,14 @@ pub struct ObservationData {
     pub observed_at: u64,
     /// When the observation was received locally (Unix timestamp in ms)
     pub received_at: u64,
+    /// How long a round of the source's poller takes (ms), so remote screens keep and delay its aircraft as the host
+    /// does; absent on the wire for sources without one
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round_ms: Option<u64>,
+    /// How far behind the source's clock the host draws its ADS-B aircraft (ms), so remote screens draw them at the same
+    /// moment; absent on the wire for the other sources
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawn_delay_ms: Option<f64>,
     // Metadata
     pub type_code: Option<String>,
     pub origin: Option<String>,
@@ -542,6 +550,8 @@ mod tests {
             source: "vnas".to_string(),
             observed_at: 1,
             received_at: 2,
+            round_ms: None,
+            drawn_delay_ms: None,
             type_code: None,
             origin: None,
             destination: None,
@@ -617,6 +627,43 @@ mod tests {
         let json = serde_json::to_value(observation(None)).unwrap();
         let parsed: ObservationData = serde_json::from_value(json).unwrap();
         assert_eq!(parsed.heading_is_true, None);
+    }
+
+    #[test]
+    fn observation_round_ms_is_camel_case_when_present_and_read_back() {
+        let mut obs = observation(None);
+        obs.round_ms = Some(16_100);
+        let json = serde_json::to_value(obs).unwrap();
+        assert_eq!(json["roundMs"], serde_json::json!(16_100));
+        let parsed: ObservationData = serde_json::from_value(json).unwrap();
+        assert_eq!(parsed.round_ms, Some(16_100));
+    }
+
+    #[test]
+    fn observation_without_round_ms_omits_the_key_and_reads_none() {
+        let json = serde_json::to_value(observation(None)).unwrap();
+        assert!(json.get("roundMs").is_none(), "{json}");
+        assert!(json.get("round_ms").is_none(), "{json}");
+        let parsed: ObservationData = serde_json::from_value(json).unwrap();
+        assert_eq!(parsed.round_ms, None);
+    }
+
+    #[test]
+    fn observation_drawn_delay_ms_keeps_its_fraction_and_is_read_back() {
+        let mut obs = observation(None);
+        obs.drawn_delay_ms = Some(5597.25);
+        let json = serde_json::to_value(obs).unwrap();
+        assert_eq!(json["drawnDelayMs"], serde_json::json!(5597.25));
+        let parsed: ObservationData = serde_json::from_value(json).unwrap();
+        assert_eq!(parsed.drawn_delay_ms, Some(5597.25));
+    }
+
+    #[test]
+    fn observation_without_drawn_delay_ms_omits_the_key_and_reads_none() {
+        let json = serde_json::to_value(observation(None)).unwrap();
+        assert!(json.get("drawnDelayMs").is_none(), "{json}");
+        let parsed: ObservationData = serde_json::from_value(json).unwrap();
+        assert_eq!(parsed.drawn_delay_ms, None);
     }
 
     fn unknown_ground_observation() -> ObservationData {

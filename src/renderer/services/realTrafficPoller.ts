@@ -48,6 +48,15 @@ interface Turn {
 /** The number of the last traffic turn of each wanted airport, by its code */
 const lastTurns = new Map<string, number>()
 let turnCount = 0
+/**
+ * When the last traffic request of each wanted airport started, by `performance.now()`, and how long after the one before
+ * (ms; null without one), by the airport's code. Empty after every pause, so that none is taken for a round
+ */
+const turnStarts = new Map<string, { at: number; sinceLastMs: number | null }>()
+/** When the armed timer is due, by `performance.now()`; null without one */
+let armedFor: number | null = null
+/** A turn this much later than it was armed for (ms) shows that the computer slept: a timer alone is never so late */
+const SLEPT_MS = 5000
 /** The airport whose parked aircraft the next turn asks for */
 let parkedNext: string | null = null
 /** The airport whose request for parked aircraft is in flight */
@@ -74,16 +83,21 @@ function canAsk(): boolean {
 
 /** Takes the next turn now if it may start, else arms the timer for it; with nothing to ask for, there is no timer */
 export function armNextTurn(): void {
+  if (armedFor !== null && performance.now() - armedFor > SLEPT_MS) turnStarts.clear()
   disarm()
   const wanted = canAsk() ? wantedAirports() : []
   if (wanted.length === 0) return
   const wait = msUntilNextRequest()
   if (wait === 0) void takeTurn(nextTurn(wanted))
-  else useRealTrafficStore.setState({ pollingTimeout: setTimeout(armNextTurn, wait) })
+  else {
+    armedFor = performance.now() + wait
+    useRealTrafficStore.setState({ pollingTimeout: setTimeout(armNextTurn, wait) })
+  }
 }
 
 /** Stops the timer of the next turn */
 export function disarm(): void {
+  armedFor = null
   const { pollingTimeout } = useRealTrafficStore.getState()
   if (pollingTimeout === null) return
   clearTimeout(pollingTimeout)
@@ -99,9 +113,29 @@ async function takeTurn(turn: Turn): Promise<void> {
     console.error('[RealTraffic] Could not take an answer:', error)
   } finally {
     useRealTrafficStore.setState({ isLoading: false })
-    if (isSessionLost) await replaceLostSession()
-    else armNextTurn()
+    if (isSessionLost) {
+      turnStarts.clear()
+      await replaceLostSession()
+    } else armNextTurn()
   }
+}
+
+/** Notes that a traffic request for the airport starts now */
+function noteTrafficTurn(icao: string): void {
+  turnCount += 1
+  lastTurns.set(icao, turnCount)
+  const at = performance.now()
+  const last = turnStarts.get(icao)
+  turnStarts.set(icao, { at, sinceLastMs: last ? at - last.at : null })
+}
+
+/**
+ * How long a round takes now (whole ms): the time from one traffic request for an airport to the next for the same one, of
+ * several airports the longest; undefined before one has had two
+ */
+function roundMs(): number | undefined {
+  const times = [...turnStarts.values()].flatMap(({ sinceLastMs }) => sinceLastMs ?? [])
+  return times.length > 0 ? Math.round(Math.max(...times)) : undefined
 }
 
 /** Makes the turn's request; however it ends, the wait for the next one starts then */
@@ -114,8 +148,7 @@ async function ask({ airport, isParked }: Turn): Promise<TrafficResult> {
       noteParkedAsked(airport.icao)
       result = await realTrafficService.fetchParkedTraffic(airport.lat, airport.lon, radiusNm)
     } else {
-      turnCount += 1
-      lastTurns.set(airport.icao, turnCount)
+      noteTrafficTurn(airport.icao)
       result = await realTrafficService.fetchTraffic(airport.lat, airport.lon, radiusNm)
     }
   } catch (error) {
@@ -169,7 +202,7 @@ function takeTraffic(airport: WantedAirport, active: TrafficAircraft[]): void {
   if (max > 0) noteActive(active)
   else resetParked()
   const aircraft = [...active, ...parkedAround(wantedAirports(), max)].filter(isAroundWanted)
-  addToTimeline(aircraft, now)
+  addToTimeline(aircraft, now, roundMs())
   useRealTrafficStore.setState({ lastUpdate: now, totalAircraftFromApi: aircraft.length, error: null })
   if (max > 0 && isWanted(airport) && isParkedDue(airport.icao)) parkedNext = airport.icao
 }
@@ -177,7 +210,7 @@ function takeTraffic(airport: WantedAirport, active: TrafficAircraft[]): void {
 function takeParked(airport: WantedAirport, parked: TrafficAircraft[]): void {
   if (!isWanted(airport)) return
   recordParked(airport, parked)
-  addToTimeline(parkedAround([airport], maxParked()).filter(isAroundWanted), Date.now())
+  addToTimeline(parkedAround([airport], maxParked()).filter(isAroundWanted), Date.now(), roundMs())
 }
 
 function wantedChanged(): void {
@@ -186,6 +219,9 @@ function wantedChanged(): void {
   const isGone = (code: string) => !wanted.some(({ icao }) => icao === code)
   for (const icao of lastTurns.keys()) {
     if (isGone(icao)) lastTurns.delete(icao)
+  }
+  for (const icao of turnStarts.keys()) {
+    if (isGone(icao)) turnStarts.delete(icao)
   }
   if (parkedNext !== null && isGone(parkedNext)) parkedNext = null
   if (wanted.length === 0) useRealTrafficStore.setState({ totalAircraftFromApi: 0 })
@@ -204,11 +240,12 @@ function sourceLeft(): void {
 }
 
 /**
- * Drops what was meant for the poller before it was off: the parked turn that was due, and the parked aircraft known
- * from then, which can be gone. A request still in flight keeps the time it was asked for.
+ * Drops what was meant for the poller before it was off: the parked turn that was due, the parked aircraft known
+ * from then, which can be gone, and the times of the turns. A request still in flight keeps the time it was asked for.
  */
 export function forgetBeforeRestart(): void {
   parkedNext = null
+  turnStarts.clear()
   forgetParkedBut(parkedInFlight)
 }
 
@@ -225,6 +262,7 @@ export function resetRealTrafficPoller(): void {
   resetPace()
   resetParked()
   lastTurns.clear()
+  turnStarts.clear()
   parkedNext = null
   parkedInFlight = null
 }

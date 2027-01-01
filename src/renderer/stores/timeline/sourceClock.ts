@@ -1,25 +1,54 @@
 /**
  * The clock of the source whose aircraft are all drawn at one moment (FIXED_DELAY_SOURCES): how far the feed's own time
  * lies from this PC's, taken from the answers as they come in. It is one for the whole source, so no aircraft's display
- * time hangs on its own samples, and an error of this PC's clock cancels out.
+ * time hangs on its own samples, and an error of this PC's clock cancels out. With it goes how far behind that clock they are
+ * drawn: the source's display delay, longer while several airports take turns in a long round. The window that polls works it
+ * out; an inset or a browser takes it over from the samples it is sent.
  *
  * The module imports no store.
  */
 import {
   CLOCK_STEP_OFFSET_TOLERANCE_MS,
+  DYNAMIC_DELAY_MAX_MS,
   FIXED_DELAY_SOURCES,
   SOURCE_CLOCK_RATE_MS_PER_S,
   SOURCE_CLOCK_START_MS,
   SOURCE_CLOCK_STEP_MS,
   SOURCE_CLOCK_WINDOW_MS,
+  SOURCE_DISPLAY_DELAYS,
 } from '@/constants'
 import type { AircraftObservation } from '@/types/aircraft-timeline'
+
+/** The round the source's own delay (SOURCE_DISPLAY_DELAYS) covers (ms): that of one airport */
+const ROUND_IN_DELAY_MS = 2000
+
+/**
+ * How far this window's delay may lie from the polling window's before it is taken over at once (ms): more than their samples'
+ * different ways here make of a slide, too little to see between two windows
+ */
+const DELAY_APART_MAX_MS = 100
 
 /** One answer of the feed */
 interface Answer {
   receivedAt: number
   /** The feed's time less this PC's as it came (ms). Lateness only ever makes it smaller */
   offsetMs: number
+  /** How long a round of the poller took then (ms), when the answer tells */
+  roundMs?: number
+  /** The delay of the window that polls as it came there (ms), in a window that was sent it */
+  sentDelayMs?: number
+}
+
+/** A value on its way to its target, which it had `fromMs` of at `since`; it moves by SOURCE_CLOCK_RATE_MS_PER_S */
+interface Slide {
+  fromMs: number
+  since: number
+  targetMs: number
+}
+
+/** The delay, and whether its target is that of a round: until an answer tells one, there is none to slide from */
+interface Delay extends Slide {
+  hasRound: boolean
 }
 
 interface SourceClock {
@@ -27,10 +56,9 @@ interface SourceClock {
   answers: Answer[]
   /** When the source's first answer was received; null once its start is over */
   startedAt: number | null
-  /** The offset at `since`, from which it moves to `targetMs` */
-  offsetMs: number
-  since: number
-  targetMs: number
+  offset: Slide
+  /** How far behind the clock the source's aircraft are drawn */
+  delay: Delay
 }
 
 let clock: SourceClock | null = null
@@ -43,10 +71,42 @@ export function answerOffsetMs({ answeredAt, observedAt, receivedAt }: AircraftO
   return (answeredAt ?? observedAt) - receivedAt
 }
 
-/** The clock's offset at `now`, on its way to the target. */
-function movedOffset({ offsetMs, since, targetMs }: SourceClock, now: number): number {
+/** What a slide has come to at `now`. */
+function movedValue({ fromMs, since, targetMs }: Slide, now: number): number {
   const reachMs = (Math.max(0, now - since) / 1000) * SOURCE_CLOCK_RATE_MS_PER_S
-  return Math.max(offsetMs - reachMs, Math.min(offsetMs + reachMs, targetMs))
+  return Math.max(fromMs - reachMs, Math.min(fromMs + reachMs, targetMs))
+}
+
+/** The delay for a round so long (ms): the source's own and what the round takes beyond ROUND_IN_DELAY_MS, up to a limit. */
+function delayForRound(roundMs: number): number {
+  return Math.min(DYNAMIC_DELAY_MAX_MS, SOURCE_DISPLAY_DELAYS.adsb + Math.max(0, roundMs - ROUND_IN_DELAY_MS))
+}
+
+/**
+ * The delay after an answer in the window that polls. The first one that tells its round takes the delay to its target at
+ * once; from then on the delay slides, and one without a round leaves it on its way.
+ */
+function delayWorkedOut(before: Delay | undefined, { receivedAt: now, roundMs }: Answer): Delay {
+  if (roundMs === undefined) {
+    if (before) return { ...before, fromMs: movedValue(before, now), since: now }
+    return { fromMs: SOURCE_DISPLAY_DELAYS.adsb, since: now, targetMs: SOURCE_DISPLAY_DELAYS.adsb, hasRound: false }
+  }
+  const targetMs = delayForRound(roundMs)
+  return { fromMs: before?.hasRound ? movedValue(before, now) : targetMs, since: now, targetMs, hasRound: true }
+}
+
+/**
+ * The delay after an answer that came with the one of the window that polls. It is taken over at once when this window has
+ * none or another (DELAY_APART_MAX_MS). Between answers it goes where the other goes: to the target of its round, or while no
+ * round was told, to what was sent last.
+ */
+function delayTakenOver(before: Delay | undefined, { receivedAt: now, roundMs }: Answer, sentMs: number): Delay {
+  const ownMs = before ? movedValue(before, now) : Number.NaN
+  const isSame = Math.abs(ownMs - sentMs) <= DELAY_APART_MAX_MS
+  const fromMs = isSame ? ownMs : sentMs
+  if (roundMs !== undefined) return { fromMs, since: now, targetMs: delayForRound(roundMs), hasRound: true }
+  if (isSame && before?.hasRound) return { ...before, fromMs, since: now }
+  return { fromMs, since: now, targetMs: sentMs, hasRound: false }
 }
 
 /**
@@ -72,23 +132,42 @@ function startWithin(startedAt: number | null, now: number): number | null {
 
 /** The clock after one more answer. */
 function afterAnswer(before: SourceClock | null, answer: Answer): SourceClock {
-  const { receivedAt: now, offsetMs } = answer
-  if (!before) return { answers: [answer], startedAt: now, offsetMs, since: now, targetMs: offsetMs }
-  const current = movedOffset(before, now)
+  const { receivedAt: now, offsetMs, sentDelayMs } = answer
+  const delay =
+    sentDelayMs === undefined
+      ? delayWorkedOut(before?.delay, answer)
+      : delayTakenOver(before?.delay, answer, sentDelayMs)
+  if (!before) {
+    return { answers: [answer], startedAt: now, offset: { fromMs: offsetMs, since: now, targetMs: offsetMs }, delay }
+  }
+  const current = movedValue(before.offset, now)
   const previous = before.answers[before.answers.length - 1]
   const isSetForward = wasSetForward(previous, answer, current)
   const answers = isSetForward ? [previous, answer] : [...answersWithinWindow(before.answers, now), answer]
   const targetMs = Math.max(...answers.map((one) => one.offsetMs))
   const startedAt = startWithin(before.startedAt, now)
   const snaps = isSetForward || startedAt !== null || targetMs - current > SOURCE_CLOCK_STEP_MS
-  return { answers, startedAt, offsetMs: snaps ? targetMs : current, since: now, targetMs }
+  return { answers, startedAt, offset: { fromMs: snaps ? targetMs : current, since: now, targetMs }, delay }
 }
 
-/** Takes one sample's answer into the clock. Samples received together are of one answer, which has their largest offset. */
+/** The longer of two rounds (ms), either of which may be missing. */
+function longerRound(a: number | undefined, b: number | undefined): number | undefined {
+  return a === undefined || b === undefined ? (a ?? b) : Math.max(a, b)
+}
+
+/**
+ * Takes one sample's answer into the clock. Samples received together are of one answer, which has their largest offset,
+ * their longest round and the delay sent with the newest.
+ */
 function noteAnswer(answer: Answer): void {
   const last = clock?.answers[clock.answers.length - 1]
   if (last?.receivedAt === answer.receivedAt) {
-    if (answer.offsetMs > last.offsetMs) clock = afterAnswer(beforeLastAnswer, answer)
+    const offsetMs = Math.max(answer.offsetMs, last.offsetMs)
+    const roundMs = longerRound(answer.roundMs, last.roundMs)
+    const sentDelayMs = answer.sentDelayMs ?? last.sentDelayMs
+    if (offsetMs !== last.offsetMs || roundMs !== last.roundMs || sentDelayMs !== last.sentDelayMs) {
+      clock = afterAnswer(beforeLastAnswer, { receivedAt: answer.receivedAt, offsetMs, roundMs, sentDelayMs })
+    }
     return
   }
   beforeLastAnswer = clock
@@ -98,12 +177,18 @@ function noteAnswer(answer: Answer): void {
 /**
  * Takes the answers that updates came in into the source's clock, in the order the feed gave them; those of other
  * sources are left out. The order holds also for updates grouped by aircraft, and when this PC's clock was set between.
+ * Each sample is given the delay the source had as it was received (`drawnDelayMs`), which a replay and the windows it is
+ * sent to go by. One that was sent here has it already, and the clock goes by that.
  */
 export function noteAnswers(updates: { observation: AircraftObservation }[]): void {
   const samples = updates.map(({ observation }) => observation).filter(({ source }) => FIXED_DELAY_SOURCES.has(source))
   const givenAt = ({ answeredAt, receivedAt }: AircraftObservation) => answeredAt ?? receivedAt
   samples.sort((a, b) => givenAt(a) - givenAt(b) || a.receivedAt - b.receivedAt)
-  for (const sample of samples) noteAnswer({ receivedAt: sample.receivedAt, offsetMs: answerOffsetMs(sample) })
+  for (const sample of samples) {
+    const { receivedAt, roundMs, drawnDelayMs } = sample
+    noteAnswer({ receivedAt, offsetMs: answerOffsetMs(sample), roundMs, sentDelayMs: drawnDelayMs })
+    sample.drawnDelayMs ??= delayAt(receivedAt)
+  }
 }
 
 /**
@@ -111,7 +196,17 @@ export function noteAnswers(updates: { observation: AircraftObservation }[]): vo
  * last offset never expires.
  */
 export function offsetAt(now: number): number | null {
-  return clock && movedOffset(clock, now)
+  return clock && movedValue(clock.offset, now)
+}
+
+/** How far behind the source's clock its aircraft are drawn at `now` (ms), all alike; its own delay before the first answer. */
+export function delayAt(now: number): number {
+  return clock ? movedValue(clock.delay, now) : SOURCE_DISPLAY_DELAYS.adsb
+}
+
+/** The same as a sample was received, read from the sample alone: its source's own delay in a file that does not tell. */
+export function delayAtReceipt({ drawnDelayMs }: AircraftObservation): number {
+  return drawnDelayMs ?? SOURCE_DISPLAY_DELAYS.adsb
 }
 
 /** Forgets every answer, as when the timelines are cleared. */

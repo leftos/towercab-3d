@@ -5,8 +5,9 @@
  * The module imports no store.
  */
 import { ADSB_HELD_BRACKET_MS, ADSB_REDRAW_BEHIND_M, ADSB_REDRAW_MIN_M } from '@/constants/adsb'
-import { REPORT_EASE_MAX_CLIMB_MPS, SOURCE_DISPLAY_DELAYS } from '@/constants/aircraft-timeline'
+import { REPORT_EASE_MAX_CLIMB_MPS } from '@/constants/aircraft-timeline'
 import { stepMeters } from '@/stores/timeline/motionMath'
+import { delayAtReceipt } from '@/stores/timeline/sourceClock'
 import type { AircraftObservation } from '@/types/aircraft-timeline'
 import { calculateBearing } from '@/utils/aircraft/geoMath'
 import { knotsToMps } from '@/utils/coordinates'
@@ -53,9 +54,9 @@ export function isFarReturn(
   return ramps && Math.abs(report.altitude - drawn.altitude) > REPORT_EASE_MAX_CLIMB_MPS * climbS
 }
 
-/** Display time (ms) as an ADS-B sample was received: its source's fixed delay behind the time of its answer. */
-export function displayTimeAtReceipt({ answeredAt, receivedAt }: AircraftObservation): number {
-  return (answeredAt ?? receivedAt) - SOURCE_DISPLAY_DELAYS.adsb
+/** Display time (ms) as an ADS-B sample was received: the delay its source had then behind the time of its answer. */
+export function displayTimeAtReceipt(sample: AircraftObservation): number {
+  return (sample.answeredAt ?? sample.receivedAt) - delayAtReceipt(sample)
 }
 
 /**

@@ -390,6 +390,78 @@ describe('a vNAS session', () => {
   })
 })
 
+describe('the round its reports carry', () => {
+  /** The round of each batch the timeline is given from now on */
+  function watchRounds(): (number | undefined)[] {
+    const rounds: (number | undefined)[] = []
+    watchTimeline((batch) => rounds.push(batch[0].observation.roundMs))
+    return rounds
+  }
+
+  it('is the time between two turns of an airport, and none before its second', async () => {
+    const rounds = watchRounds()
+    await signIn()
+    pick('KAAA')
+    await advance(2 * WAIT)
+    expect(rounds).toEqual([undefined, WAIT, WAIT])
+  })
+
+  it('has the time of a turn for parked aircraft in it', async () => {
+    stopRig()
+    server = startRig(50)
+    server.moving = [{ callsign: 'DAL1', lat: 40, lon: -74 }]
+    const rounds = watchRounds()
+    await signIn()
+    pick('KAAA')
+    await advance(3 * WAIT)
+    expect(server.of('parked_traffic')).toHaveLength(1)
+    expect(rounds).toEqual([undefined, 2 * WAIT, WAIT])
+  })
+
+  it('starts anew for an airport that left and came back', async () => {
+    const rounds = watchRounds()
+    await signIn()
+    pick('KAAA')
+    await advance(WAIT)
+    pick('KNEA')
+    await advance(2 * WAIT)
+    pick('KAAA')
+    await advance(2 * WAIT)
+    expect(rounds).toEqual([undefined, WAIT, undefined, WAIT, undefined, WAIT])
+  })
+
+  it.each([
+    [
+      'the poller was off',
+      async () => {
+        realTraffic().stopPolling()
+        await advance(60_000)
+        realTraffic().startPolling()
+      },
+    ],
+    [
+      'a session held it',
+      async () => {
+        join()
+        await advance(60_000)
+        leave()
+      },
+    ],
+    ['the computer slept until the sign-in was gone', async () => sleepPc(600_000)],
+  ])('does not count the time in which %s', async (_name, pause) => {
+    const rounds = watchRounds()
+    await signIn()
+    pick('KAAA')
+    await advance(WAIT)
+    await pause()
+    await advance(4 * WAIT)
+    const [first, second, afterPause, ...later] = rounds
+    expect([first, second, afterPause]).toEqual([undefined, WAIT, undefined])
+    expect(later.length).toBeGreaterThan(0)
+    expect(new Set(later)).toEqual(new Set([WAIT]))
+  })
+})
+
 describe('the VATSIM pilots of before', () => {
   it.each([
     ['realtraffic', false],

@@ -3,11 +3,8 @@
  *
  * The module imports no store.
  */
-import {
-  MAX_OBSERVATION_AGE_MS,
-  MAX_OBSERVATIONS_PER_AIRCRAFT,
-  SOURCE_DISPLAY_DELAYS,
-} from '@/constants/aircraft-timeline'
+import { MAX_OBSERVATION_AGE_MS, MAX_OBSERVATIONS_PER_AIRCRAFT } from '@/constants/aircraft-timeline'
+import { delayAt } from '@/stores/timeline/sourceClock'
 import type { AircraftObservation } from '@/types/aircraft-timeline'
 import { byObservedAt } from './recordedObservations'
 
@@ -29,14 +26,14 @@ function splitBy(observations: AircraftObservation[], staying: AircraftObservati
 }
 
 /**
- * Whether an ADS-B sample past the age limit may still be drawn from: display time, the source's fixed delay behind the
+ * Whether an ADS-B sample past the age limit may still be drawn from: display time, the source's delay behind the
  * feed, may not have reached the first of the `recent` samples yet. A stopped aircraft is held about as long as the limit,
  * so heard again it would otherwise lose the place it moves from.
  */
-function isDrawnFrom(old: AircraftObservation, recent: AircraftObservation[]): boolean {
+function isDrawnFrom(old: AircraftObservation, recent: AircraftObservation[], now: number): boolean {
   const newest = recent.at(-1)
   if (old.source !== 'adsb' || newest?.source !== 'adsb') return false
-  return newest.observedAt - recent[0].observedAt < SOURCE_DISPLAY_DELAYS.adsb
+  return newest.observedAt - recent[0].observedAt < delayAt(now)
 }
 
 /**
@@ -62,7 +59,7 @@ export function pruneObservations(observations: AircraftObservation[], now: numb
   }
 
   const last = removed.at(-1)
-  if (last && isDrawnFrom(last, recent)) {
+  if (last && isDrawnFrom(last, recent, now)) {
     removed.pop()
     recent.unshift(last)
   }

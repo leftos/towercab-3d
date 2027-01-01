@@ -69,6 +69,8 @@ export interface AdsbFeedContext {
   /** Field elevation above sea level (m) */
   fieldElevationM: number | null
   altimeterHpa: number | null
+  /** How long a round of the poller takes (ms), once that is known */
+  roundMs?: number
   /** Keyed by hex; the adapter updates it */
   memory: Map<string, AdsbAircraftMemory>
 }

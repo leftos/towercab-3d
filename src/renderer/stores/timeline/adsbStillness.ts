@@ -12,14 +12,14 @@ import {
   ADSB_ROLLOUT_SLOWING_KTS_PER_S,
   ADSB_SPEED_LOOKBACK_MAX_MS,
   ADSB_SPEED_LOOKBACK_MIN_MS,
-  ADSB_STOPPED_TIMEOUT_MS,
   ADSB_TAKEOFF_MIN_GAIN_KTS,
   ADSB_TAKEOFF_MIN_GAIN_KTS_PER_S,
   ADSB_TAXI_GRACE_MS,
   ADSB_TAXI_RAMP_MS,
 } from '@/constants/adsb'
-import { AIRCRAFT_TIMEOUT, SAMPLES_END_MAX_SPEED_KTS } from '@/constants/aircraft-timeline'
+import { SAMPLES_END_MAX_SPEED_KTS } from '@/constants/aircraft-timeline'
 import { indexOfObservation } from '@/stores/observationSearch'
+import { silenceLimitMs } from '@/stores/timeline/silenceLimit'
 import { offsetAt } from '@/stores/timeline/sourceClock'
 import type { AircraftObservation } from '@/types/aircraft-timeline'
 import { isHoveringType } from '@/utils/aircraft/restingHeight'
@@ -42,7 +42,7 @@ export function adsbSilenceMs(newest: AircraftObservation, now: number): number 
 
 /** How much longer an aircraft with this newest ADS-B sample is kept in a silence so long (ms): a stopped one longer. */
 export function adsbTimeLeftMs(newest: AircraftObservation, silenceMs: number): number {
-  return (isStoppedAdsb(newest) ? ADSB_STOPPED_TIMEOUT_MS : AIRCRAFT_TIMEOUT) - silenceMs
+  return silenceLimitMs(newest, isStoppedAdsb(newest)) - silenceMs
 }
 
 /** Whether an aircraft is kept through the silence after its newest ADS-B sample at `now`. */

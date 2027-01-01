@@ -7,6 +7,7 @@ import { useAirportStore } from '@/stores/airportStore'
 import { displayLagAt } from '@/stores/displayOffsets'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import { useReplayStore } from '@/stores/replayStore'
+import { fixedDelayOf } from '@/stores/timeline/displayDelay'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import type { AircraftDataSource, AircraftObservation } from '@/types/aircraft-timeline'
 import { calculateDistanceNM } from '@/utils/geoMath'
@@ -351,7 +352,8 @@ function AircraftTimelineModal({ onClose }: AircraftTimelineModalProps) {
 
         // Draw per-aircraft display delay indicator (where this aircraft is currently rendered)
         // Get dynamic delay if available, otherwise use source default
-        const aircraftDelay = currentDelay ?? SOURCE_DISPLAY_DELAYS[timeline.lastSource]
+        const { lastSource } = timeline
+        const aircraftDelay = currentDelay ?? fixedDelayOf(lastSource, now) ?? SOURCE_DISPLAY_DELAYS[lastSource]
         const displayTime = replayTime !== null ? replayTime : now - aircraftDelay
         const delayX = LABEL_WIDTH + ((displayTime - startTime) / 1000) * config.timeScale
 

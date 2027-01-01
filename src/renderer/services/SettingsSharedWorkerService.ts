@@ -80,6 +80,8 @@ export function toRemoteObservation({
     source: observation.source,
     observedAt: observation.observedAt,
     receivedAt: observation.receivedAt,
+    roundMs: observation.roundMs,
+    drawnDelayMs: observation.drawnDelayMs,
     typeCode: metadata.aircraftType,
     origin: metadata.departure,
     destination: metadata.arrival,

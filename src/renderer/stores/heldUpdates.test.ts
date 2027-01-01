@@ -93,6 +93,15 @@ describe('the updates held during a buffer replay', () => {
     ])
   })
 
+  it('are not split at a silence that two rounds of their poller explain', () => {
+    const every16s = (receivedAt: number): HeldUpdate => {
+      const { observation, ...rest } = update('ONE', receivedAt)
+      return { ...rest, observation: { ...observation, source: 'realtraffic', roundMs: 16_100 } }
+    }
+    holdUpdates([0, 32_200, 32_200 + 37_200, 32_200 + 2 * 37_200 + 1].map(every16s))
+    expect(takenRounds().map(({ updates }) => updates)).toEqual([['ONE 0', 'ONE 32200', 'ONE 69400'], ['ONE 106601']])
+  })
+
   it('tell the newest one the age limit took out, once', () => {
     holdUpdates([0, 1, 2, MAX_AGE_MS + 2].map((at) => update('ONE', at)))
     expect(takeHeldRounds()[0].trimmed.get('ONE')?.receivedAt).toBe(1)

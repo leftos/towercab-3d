@@ -37,6 +37,12 @@ pub struct ObservationData {
     pub source: String,       // "vatsim" | "vnas" | "realtraffic"
     pub observed_at: u64,     // Unix timestamp (ms)
     pub received_at: u64,
+    // How long a round of the source's poller takes (ms); "roundMs" on the wire, absent when None
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round_ms: Option<u64>,
+    // The host's delay as it received this (ms, ADS-B only); "drawnDelayMs" on the wire, absent when None
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawn_delay_ms: Option<f64>,
     pub type_code: Option<String>,
     pub origin: Option<String>,
     pub destination: Option<String>,
@@ -51,6 +57,8 @@ pub struct ObservationData {
 `groundspeedIsSeed` is `true` when the groundspeed is a seed (`docs/architecture/aircraft-timeline.md`, "vNAS groundspeed") and absent when it is measured. A remote screen learns no resting height from such a sample, as the host does. An older host sends no key, which reads as measured. It travels the same path as `heightAboveGround`.
 
 `headingIsTrue` says whether the heading is the aircraft's own; it is `false` where the data had none and the heading is the track. A remote screen then draws the heading, or works it out from the positions, as the host does. An older host sends no key, which reads as true for vNAS and VATSIM and as not true for any other source. It travels the same path as `heightAboveGround`.
+
+`roundMs` is how long a round of the source's poller takes, which RealTraffic and ADS-B reports carry once it is known. A remote screen keeps a silent aircraft by it as the host does. It delays ADS-B aircraft not by the round but by `drawnDelayMs`, the host's delay, which may have a fraction (`docs/architecture/aircraft-timeline.md`, "The ADS-B clock"). It travels the same path as `heightAboveGround`.
 
 ### WebSocket Message Types
 

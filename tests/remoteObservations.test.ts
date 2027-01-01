@@ -272,6 +272,24 @@ describe('headingIsTrue through the relay', () => {
   })
 })
 
+describe('the round through the relay', () => {
+  it.each([16_100, undefined])('keeps a round of %s, also in the seed of a source drop', (roundMs) => {
+    const sent = JSON.parse(JSON.stringify(relay(hostObservation('realtraffic', { roundMs }))))
+    expect('roundMs' in sent).toBe(roundMs !== undefined)
+    expect(toTimelineObservation(sent, NOW).observation.roundMs).toBe(roundMs)
+    const drops = [{ callsign: 'DAL123', source: 'vnas', seed: sent, at: NOW }]
+    expect(toSourceDrops({ drops, sent_at: NOW }, NOW)[0].seed?.observation.roundMs).toBe(roundMs)
+  })
+})
+
+describe('the drawn delay of the host through the relay', () => {
+  it.each([5597.25, undefined])('keeps a delay of %s', (drawnDelayMs) => {
+    const sent = JSON.parse(JSON.stringify(relay(hostObservation('adsb', { drawnDelayMs }))))
+    expect('drawnDelayMs' in sent).toBe(drawnDelayMs !== undefined)
+    expect(toTimelineObservation(sent, NOW).observation.drawnDelayMs).toBe(drawnDelayMs)
+  })
+})
+
 describe('host to remote round trip', () => {
   const cases: Array<{ name: string; observation: AircraftObservation }> = [
     { name: 'VATSIM', observation: hostObservation('vatsim') },

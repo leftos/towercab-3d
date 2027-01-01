@@ -291,6 +291,7 @@ function observe(record: AdsbRecord, nowSeconds: number, context: AdsbFeedContex
     observedAt,
     answeredAt: Math.round(nowSeconds * 1000),
     receivedAt: context.receivedAtMs,
+    roundMs: context.roundMs,
     source: 'adsb',
     displayDelay: SOURCE_DISPLAY_DELAYS.adsb,
   }

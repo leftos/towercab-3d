@@ -5,7 +5,7 @@
  *
  * The module imports no store.
  */
-import { AIRCRAFT_TIMEOUT } from '@/constants/aircraft-timeline'
+import { silenceLimitMs } from '@/stores/timeline/silenceLimit'
 import type { AircraftDataSource, AircraftMetadata, AircraftObservation } from '@/types/aircraft-timeline'
 
 /** One live update, as `addObservationBatch` takes it. */
@@ -34,7 +34,7 @@ export interface HeldRemoval {
 
 /** What to admit, then what to drop and remove, before the next round. No aircraft is both dropped and removed in one. */
 export interface HeldRound {
-  /** Of one aircraft, with no silence longer than AIRCRAFT_TIMEOUT between them */
+  /** Of one aircraft, with no silence longer than its limit (`silenceLimitMs`) between them */
   updates: HeldUpdate[]
   /** By callsign, the newest sample the age limit took out of what was held, older than all updates of every round */
   trimmed: ReadonlyMap<string, AircraftObservation>
@@ -127,15 +127,18 @@ export function heldCallsigns(source: AircraftDataSource): string[] {
   return [...held].filter(([, runs]) => runs.some(hasUpdate)).map(([callsign]) => callsign)
 }
 
-/** A run in parts, cut at each silence longer than AIRCRAFT_TIMEOUT; its drop or removal ends the last one. */
+/**
+ * A run in parts, cut at each silence longer than a moving aircraft's limit (`silenceLimitMs`); its drop or removal ends the
+ * last one. Whether the aircraft had left by a cut is judged there (`lapsesBefore`): a stopped one may have stayed.
+ */
 function cutAtSilences({ updates, drop, removal }: HeldRun): HeldRun[] {
   const parts: HeldRun[] = [{ updates: [], drop: null, removal: null }]
-  let heardAt = Number.POSITIVE_INFINITY
+  let keptUntil = Number.POSITIVE_INFINITY
   for (const update of updates) {
     const { receivedAt } = update.observation
-    if (receivedAt - heardAt > AIRCRAFT_TIMEOUT) parts.push({ updates: [], drop: null, removal: null })
+    if (receivedAt > keptUntil) parts.push({ updates: [], drop: null, removal: null })
     parts[parts.length - 1].updates.push(update)
-    heardAt = receivedAt
+    keptUntil = receivedAt + silenceLimitMs(update.observation, false)
   }
   Object.assign(parts[parts.length - 1], { drop, removal })
   return parts
@@ -144,7 +147,7 @@ function cutAtSilences({ updates, drop, removal }: HeldRun): HeldRun[] {
 /**
  * Returns:
  *   Everything held, to be applied round by round: round k has each aircraft's k-th run of updates, in the order
- *   received, and the drop or removal that ended it. A silence longer than AIRCRAFT_TIMEOUT ends a run too. One round
+ *   received, and the drop or removal that ended it. A silence longer than the limit ends a run too. One round
  *   without any of these, none with nothing held. Nothing is held afterwards.
  */
 export function takeHeldRounds(): HeldRound[] {

@@ -21,7 +21,7 @@ import {
 } from '@/constants'
 import { oldestOnTimeSample } from '@/stores/observationSearch'
 import { filterObservationsForSource } from '@/stores/timeline/drawnSamples'
-import { offsetAt } from '@/stores/timeline/sourceClock'
+import { delayAt, delayAtReceipt, offsetAt } from '@/stores/timeline/sourceClock'
 import {
   type CadenceIntervals,
   calculateObservationIntervals,
@@ -46,29 +46,31 @@ export function delayOnSteppedClock(
   }
 }
 
-/** The delay every aircraft of a source is drawn with (ms), or null for a source whose samples set each aircraft's. */
-export function fixedDelayOf(source: AircraftDataSource): number | null {
-  return FIXED_DELAY_SOURCES.has(source) ? SOURCE_DISPLAY_DELAYS[source] : null
+/** The delay every aircraft of a source is drawn with at `now` (ms), or null for a source whose samples set each aircraft's. */
+export function fixedDelayOf(source: AircraftDataSource, now: number): number | null {
+  return FIXED_DELAY_SOURCES.has(source) ? delayAt(now) : null
 }
 
 /** The offset of the clock a source's aircraft are drawn by (ms), or undefined for a source without one. */
 function clockOffsetOf(source: AircraftDataSource, now: number): number | undefined {
-  return fixedDelayOf(source) === null ? undefined : (offsetAt(now) ?? undefined)
+  return FIXED_DELAY_SOURCES.has(source) ? (offsetAt(now) ?? undefined) : undefined
 }
 
-/** How much further than its slide the source's clock may lie from the last frame's before it counts as a snap (ms) */
+/** How much further than its slide the source's clock, or its delay, may lie from the last frame's before it counts as a snap (ms) */
 const CLOCK_SNAP_TOLERANCE_MS = 1
 
 /**
  * Whether the source's clock snapped since the last live frame: that frame and this one, whose newest sample is of
- * `source`, both draw by it, and it moved by more than it slides in the time between (SOURCE_CLOCK_RATE_MS_PER_S).
+ * `source`, both draw by it, and its offset or its delay moved by more than it slides in the time between
+ * (SOURCE_CLOCK_RATE_MS_PER_S).
  */
 export function clockSnapped(liveState: DynamicDelayState | null, source: AircraftDataSource, now: number): boolean {
   const last = liveState?.lastClockOffsetMs
   const offsetMs = clockOffsetOf(source, now)
   if (!liveState || last === undefined || offsetMs === undefined) return false
   const slideMs = (Math.abs(now - liveState.lastUpdateTime) / 1000) * SOURCE_CLOCK_RATE_MS_PER_S
-  return Math.abs(offsetMs - last) > slideMs + CLOCK_SNAP_TOLERANCE_MS
+  const isSnap = (changeMs: number) => Math.abs(changeMs) > slideMs + CLOCK_SNAP_TOLERANCE_MS
+  return isSnap(offsetMs - last) || isSnap(delayAt(now) - (liveState.lastClockDelayMs ?? delayAt(now)))
 }
 
 /**
@@ -131,8 +133,8 @@ function calculateTargetDelay(
 }
 
 /**
- * The target delay a drawn list gives, its newest sample's fixed one (`fixedDelayOf`) or a measured one
- * (`calculateTargetDelay`), and the intervals of the list.
+ * The target delay a drawn list gives, for a source with a fixed one that of its newest sample's receipt
+ * (`delayAtReceipt`), else a measured one (`calculateTargetDelay`), and the intervals of the list.
  */
 export function measuredDelay(
   drawn: AircraftObservation[],
@@ -142,8 +144,10 @@ export function measuredDelay(
   const newestStopped = isNewestStill(drawn, callsign, aircraftType)
   const hovers = isHoveringType(aircraftType)
   const cadence = calculateObservationIntervals(drawn, DYNAMIC_DELAY_INTERVAL_WINDOW, newestStopped, hovers)
-  const fixedMs = fixedDelayOf(drawn[drawn.length - 1].source)
-  const targetDelayMs = fixedMs ?? calculateTargetDelay(drawn, cadence.intervals, currentTarget, newestStopped)
+  const newest = drawn[drawn.length - 1]
+  const targetDelayMs = FIXED_DELAY_SOURCES.has(newest.source)
+    ? delayAtReceipt(newest)
+    : calculateTargetDelay(drawn, cadence.intervals, currentTarget, newestStopped)
   return { ...cadence, targetDelayMs }
 }
 
@@ -173,11 +177,13 @@ export function updateDynamicDelayState(
   // Filter observations to prefer vNAS when active (same logic as interpolation)
   const filteredObs = filterObservationsForSource(observations, now)
   const hovers = isHoveringType(aircraft.aircraftType)
-  const { intervals, allStill, targetDelayMs } = measuredDelay(
+  const { intervals, allStill, ...measured } = measuredDelay(
     filteredObs,
     existingState?.targetDelayMs ?? null,
     aircraft,
   )
+  const fixedMs = fixedDelayOf(filteredObs[filteredObs.length - 1].source, now)
+  const targetDelayMs = fixedMs ?? measured.targetDelayMs
 
   if (!existingState) {
     // New aircraft - start at the target (the source's display delay until intervals can be measured),
@@ -191,7 +197,6 @@ export function updateDynamicDelayState(
     }
   }
 
-  const fixedMs = fixedDelayOf(filteredObs[filteredObs.length - 1].source)
   if (fixedMs !== null) return { ...onFixedDelay(existingState, fixedMs), intervalHistory: intervals }
 
   // Return updated state (currentDelayMs and extrapolationBumpMs will be smoothed at interpolation time)
@@ -208,6 +213,7 @@ export function updateDynamicDelayState(
     dropHold: existingState.dropHold,
     lastAnchorOffsetMs: existingState.lastAnchorOffsetMs,
     lastClockOffsetMs: existingState.lastClockOffsetMs,
+    lastClockDelayMs: existingState.lastClockDelayMs,
     lastDisplayTime: existingState.lastDisplayTime,
     lastDrawnPosition: existingState.lastDrawnPosition,
     lastDrawnHeightM: existingState.lastDrawnHeightM,
@@ -303,7 +309,7 @@ interface DrawnFrame {
 
 /** The delay state with its delay moved by a live frame: kept at the source's fixed delay, or eased toward its target. */
 function delayMovedBy(state: DynamicDelayState, frame: DrawnFrame): DynamicDelayState {
-  const fixedMs = fixedDelayOf(frame.source)
+  const fixedMs = fixedDelayOf(frame.source, frame.now)
   if (fixedMs !== null) return { ...onFixedDelay(state, fixedMs), lastUpdateTime: frame.now }
   return applyDelayTransition(state, frame.now, frame.isExtrapolating, frame.newestStopped).updatedState
 }
@@ -326,6 +332,7 @@ export function delayAfterFrame(
     dropHold: frame.hold ?? undefined,
     lastAnchorOffsetMs: frame.displayTime - frame.now + updatedState.currentDelayMs,
     lastClockOffsetMs: clockOffsetOf(frame.source, frame.now),
+    lastClockDelayMs: fixedDelayOf(frame.source, frame.now) ?? undefined,
     lastDisplayTime: frame.displayTime,
     lastDrawnPosition: frame.position,
     lastDrawnHeightM: frame.heightAboveGround ?? undefined,
@@ -383,6 +390,7 @@ export function settledDelay(state: DynamicDelayState): DynamicDelayState {
     dropHold: undefined,
     lastAnchorOffsetMs: undefined,
     lastClockOffsetMs: undefined,
+    lastClockDelayMs: undefined,
     lastDisplayTime: undefined,
     lastDrawnPosition: undefined,
     lastDrawnHeightM: undefined,

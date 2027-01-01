@@ -15,7 +15,8 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 
 ## How long traffic is kept
 
-**Pruning.** `pruneStaleAircraft` removes an aircraft 30 s (`AIRCRAFT_TIMEOUT`) after its last stored data. An aircraft VATSIM still lists is kept longer: a VATSIM report observed no later than the newest stored sample is not stored (`isStaleVatsimReport`), but sets `lastListedAt`. While that is under 30 s old, a stopped aircraft (`isNewestStopped`) stays, and any other stays up to `LISTED_AIRCRAFT_TIMEOUT_MS` (60 s), long enough for VATSIM's next newer report (`survivesPrune`).
+**Pruning.** `pruneStaleAircraft` removes an aircraft 30 s (`AIRCRAFT_TIMEOUT`) after its last stored data, or two rounds + 5 s where that is longer and the data carries its poller's round (`silenceLimitMs` in `stores/timeline/silenceLimit.ts`).
+An aircraft VATSIM still lists is kept longer: a VATSIM report observed no later than the newest stored sample is not stored (`isStaleVatsimReport`), but sets `lastListedAt`. While that is under 30 s old, a stopped aircraft (`isNewestStopped`) stays, and any other stays up to `LISTED_AIRCRAFT_TIMEOUT_MS` (60 s), long enough for VATSIM's next newer report (`survivesPrune`).
 ADS-B samples keep a timeline through their own silence ("Silent ADS-B aircraft" in [aircraft-timeline.md](aircraft-timeline.md)), and other sources' samples beside them by the rules above.
 
 Within a timeline, adding a sample drops those observed more than 5 minutes (`MAX_OBSERVATION_AGE_MS`) before it was received; where that leaves fewer than two, the two received last stay (`pruneObservations` in `stores/pruneObservations.ts`). An ADS-B sample also stays while it may still be drawn from (`isDrawnFrom`). What is pruned goes to the kept samples ("What a saved file or a buffer replay holds of a dropped aircraft", below), except in an inset.
@@ -30,12 +31,16 @@ When `goLive` leaves a buffer replay, `releaseHeldUpdates` applies what is held,
 
 **A source drop during a buffer replay.** `dropSourceObservations` settles at once whom it takes and their VATSIM seeds (`findDrops`). `applySourceDrops` sends the drops on to insets (`docs/inset-architecture.md`, "Source Drops") and remote browsers (`docs/remote-sockets.md`, "Source Drops"), and holds them among the updates in the order they came (`holdDrops`).
 
-On the return to live, `releaseHeldUpdates` works in rounds (`takeHeldRounds`): each aircraft's updates up to its next drop, removal or silence longer than `AIRCRAFT_TIMEOUT`, then those drops (`applyDrops`) and removals (`removeTimelines`). Updates the live limits would take out again by the end go straight to the kept samples (`takeOlderUpdates` in `stores/olderUpdates.ts`).
+On the return to live, `releaseHeldUpdates` works in rounds (`takeHeldRounds`): each aircraft's updates up to its next drop, removal or silence longer than a moving aircraft's limit (`silenceLimitMs`), then those drops (`applyDrops`) and removals (`removeTimelines`). Updates the live limits would take out again by the end go straight to the kept samples (`takeOlderUpdates` in `stores/olderUpdates.ts`).
 
 Each drop counts from its own time, so a drop hold still ends 30 s after the drop, and a recorded run ends at it. Removals are announced once, at the end, only for aircraft that did not come back. With an imported file open a drop is ignored.
 
 **An aircraft that left during a buffer replay.** Nothing is pruned while one is open. On the return to live, `releaseHeldUpdates` removes each aircraft the prune would have taken (`survivesPrune`) by the first of its updates in a round, or by the return itself (`lapsesBefore` and `lapsesBy` in `stores/timeline/heldLapses.ts`).
-Its run ends when live would have let it go (`keptUntil` in `stores/timeline/timelineSurvival.ts`: 30 s after it was last heard, longer for a listed or a stopped ADS-B aircraft), also when its drop or removal came later. A recording has it absent from then, and one that came back starts a new presence. A sample the age limit took out of the held updates (`HeldRound.trimmed`) counts as heard.
+Its run ends when live would have let it go (`keptUntil` in `stores/timeline/timelineSurvival.ts`: its silence limit after it was last heard (30 s or more), longer for a listed or a stopped ADS-B aircraft), also when its drop or removal came later. A recording has it absent from then, and one that came back starts a new presence. A sample the age limit took out of the held updates (`HeldRound.trimmed`) counts as heard.
+
+**The delay state around a replay.** Buffer replay draws with the live delay state untouched (frozen delay, carried offset, hold, last drawn position and height above ground). An instant replay goes by its lag track instead ("Saved files and instant replays" below), each frame from the bracket (`bracketPriorFrame`). The first live frame after it is a seek for every aircraft (`resumesLive`): each is drawn at its live position and heading, or a drop hold's point, at once.
+
+The LIVE button (`goLive`) clears drawn positions and reconciliation, as a replay seek or step does; pressed in live it changes nothing. Of the delay state, exports carry only delay, target, interval history and bump.
 
 ## Saved files and instant replays
 

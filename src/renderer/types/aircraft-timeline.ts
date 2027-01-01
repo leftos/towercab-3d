@@ -105,6 +105,17 @@ export interface AircraftObservation {
   answeredAt?: number
   /** When we received this data (Date.now()) in ms since epoch */
   receivedAt: number
+  /**
+   * How long one round of the source's poller took when it gave this (ms): the time in which each of its airports has its
+   * turn. Only RealTraffic and ADS-B reports carry it, once it is known.
+   */
+  roundMs?: number
+  /**
+   * How far behind the source's clock its aircraft were drawn when the window that polls received this (ms). Set by that
+   * window's clock (`stores/timeline/sourceClock.ts`) on ADS-B samples, for the windows they are sent to and for what a
+   * replay works out from a sample alone.
+   */
+  drawnDelayMs?: number
 
   /**
    * Set in a recording on the last sample of a run that a source drop or the aircraft's removal ended; no live timeline
@@ -227,6 +238,8 @@ export interface DynamicDelayState {
    * an export.
    */
   lastClockOffsetMs?: number
+  /** The delay that frame drew the aircraft with behind that clock, set and absent as `lastClockOffsetMs` is */
+  lastClockDelayMs?: number
   /**
    * The display time the last live frame drew with, where a drop freezes it. Live only, absent until a live frame sets
    * it; a frame outside live playback leaves it untouched. Never written to an export.

@@ -110,7 +110,7 @@ The greatest risk is the socket's life, not the merging. Build that first.
 | I5 | `SR/services/RealTrafficService.ts:trafficRateLimit` and the store's copy | A wait raised by the parked answer never reaches the store's timer | One home |
 | I7 | `realTrafficStore.ts:addToTimeline` | An answer after a switch to VATSIM still lands | Source and sign-in check, then the box check |
 | I7 | `SR/stores/vatsimStore.ts:refilterPilots` | In RealTraffic mode, old VATSIM pilots can be added at an airport change | Nothing while VATSIM is not the source |
-| I8 | `SR/stores/timeline/sampleAdmission.ts:survivesPrune` | Fixed 30 s, run separately by the host and each browser | Use the sample's round, for `realtraffic` and `adsb` only |
+| I8 | `SR/stores/timeline/timelineSurvival.ts:survivesPrune` | Fixed 30 s, run separately by the host and each browser | Use the sample's round, for `realtraffic` and `adsb` only |
 | I8 | `SR/types/aircraft-timeline.ts:AircraftObservation`; `SettingsSharedWorkerService.ts:toRemoteObservation`; `observations.rs:ObservationData`; `useRemoteObservations.ts:toTimelineObservation` | No round | Optional `roundMs`, the whole way |
 | I9 | `realTrafficStore.ts:addParkedAircraft` | First 50 of the box, compared within one answer | List per airport, nearest first, dropped once seen active anywhere |
 | I10 | `SR/hooks/useAirportSyncListener.ts`; `airportStore.ts:broadcastRealTrafficAirport` | Pulls browsers along | Delete; shared mode follows versions |
@@ -177,6 +177,7 @@ The greatest risk is the socket's life, not the merging. Build that first.
 | F. Live traffic beside a replay | The host relays live reports to browsers while it plays a saved file itself | Browsers go on live | A fake source, a host in a replay, one browser |
 
 - Part B is in the code, for the host's one airport: [realtraffic.md](../architecture/realtraffic.md).
+- Part C is in the code: "The ADS-B clock" in [aircraft-timeline.md](../architecture/aircraft-timeline.md), "Pruning" in [aircraft-replay.md](../architecture/aircraft-replay.md).
 - Order is A, B, C, D, E, F. A and B are independent and each cures faults that exist now.
 - **D must delete the old sync in the same change.** A half-removed one starts the known loop.
 - TC3D-898 (ADS-B stage 3) then reuses the poller with a 250 NM reach and adds the per-aircraft field height.

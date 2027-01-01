@@ -67,6 +67,8 @@ export function toTimelineObservation(
     source: obs.source as 'vatsim' | 'vnas' | 'realtraffic',
     observedAt: obs.observedAt,
     receivedAt: now, // Use local time for reconciliation
+    roundMs: obs.roundMs ?? undefined,
+    drawnDelayMs: obs.drawnDelayMs ?? undefined,
     displayDelay:
       SOURCE_DISPLAY_DELAYS[obs.source as keyof typeof SOURCE_DISPLAY_DELAYS] ?? SOURCE_DISPLAY_DELAYS.vatsim,
   }

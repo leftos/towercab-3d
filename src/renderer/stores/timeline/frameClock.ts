@@ -195,7 +195,7 @@ interface FrameTiming {
 
 /** The timing of a live frame whose newest sample is of a source with a fixed delay, else null. */
 function sourceClockTiming(newest: AircraftObservation, now: number): FrameTiming | null {
-  const delayMs = fixedDelayOf(newest.source)
+  const delayMs = fixedDelayOf(newest.source, now)
   if (delayMs === null || !isLivePlayback()) return null
   const offsetMs = offsetAt(now)
   if (offsetMs === null) return null

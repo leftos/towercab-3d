@@ -35,6 +35,10 @@ export interface RemoteObservationData {
   source: string
   observedAt: number
   receivedAt: number
+  /** How long a round of the source's poller takes (ms); absent for sources without one and from hosts that predate the field */
+  roundMs?: number | null
+  /** How far behind the source's clock the host draws its ADS-B aircraft (ms); absent for the others and from older hosts */
+  drawnDelayMs?: number | null
   typeCode: string | null
   origin: string | null
   destination: string | null

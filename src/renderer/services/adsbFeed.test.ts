@@ -157,6 +157,11 @@ describe('an observation', () => {
     ])
   })
 
+  it('has the round of the poller that asked for it', () => {
+    context.roundMs = 16_100
+    expect(one(airborne()).observation.roundMs).toBe(16_100)
+  })
+
   it('takes empty values for what the record does not give', () => {
     const item = one(airborne({ gs: undefined, track: undefined }))
     expect(item.observation).toMatchObject({

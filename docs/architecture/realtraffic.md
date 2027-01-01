@@ -21,6 +21,8 @@ So while the poller is on, signed in, not held by a vNAS session and some airpor
 
 **One wait.** `realTrafficPace` holds the one time before which no request for aircraft starts: the server's last named wait, at least `REALTRAFFIC_MIN_POLL_INTERVAL`, after the last request ended. A stop, a start, an airport change and a new sign-in keep it. A sign-in does not wait; its answer starts the wait for the next traffic request.
 
+**The round** is the time from one traffic request for an airport to the next for the same one, the longest among the airports (`roundMs` in `realTrafficPoller.ts`). Reports of traffic and parked answers carry it once some airport has had two requests. The times start over when the poller starts again, loses its session, or starts a turn more than 5 s late, as after a sleep. It lengthens how long a silent aircraft is kept (`stores/timeline/silenceLimit.ts`).
+
 **An answer counts** only while its sign-in is still the current one, RealTraffic is the source and no vNAS session holds it (`heldBySession` in `realTrafficConditions.ts`). Of its aircraft, only those in the box of an airport wanted when it arrives enter the timeline (`isAroundWanted`).
 
 A failed request leaves the poller running: a failed traffic request sets the store's `error`, a failed parked one is only logged. `realtraffic.rs` gives every request 5 s to connect and 10 s in all.
