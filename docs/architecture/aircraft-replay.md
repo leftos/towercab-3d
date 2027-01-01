@@ -35,7 +35,7 @@ On the return to live, `releaseHeldUpdates` works in rounds (`takeHeldRounds`): 
 Each drop counts from its own time, so a drop hold still ends 30 s after the drop, and a recorded run ends at it. Removals are announced once, at the end, only for aircraft that did not come back. With an imported file open a drop is ignored.
 
 **An aircraft that left during a buffer replay.** Nothing is pruned while one is open. On the return to live, `releaseHeldUpdates` removes each aircraft the prune would have taken (`survivesPrune`) by the first of its updates in a round, or by the return itself (`lapsesBefore` and `lapsesBy` in `stores/timeline/heldLapses.ts`).
-Its run ends 30 s after it was last heard or listed, so a recording has it absent from then, and one that came back starts a new presence. A sample the age limit took out of the held updates (`HeldRound.trimmed`) counts as heard.
+Its run ends when live would have let it go (`keptUntil` in `stores/timeline/timelineSurvival.ts`: 30 s after it was last heard, longer for a listed or a stopped ADS-B aircraft), also when its drop or removal came later. A recording has it absent from then, and one that came back starts a new presence. A sample the age limit took out of the held updates (`HeldRound.trimmed`) counts as heard.
 
 ## Saved files and instant replays
 
