@@ -11,6 +11,10 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 
    Official scenery is measured only on free sources: NAIP aerial photos (public domain), public laser scans, FAA records and the measured drawings of the Historic American Buildings Survey (public domain). Where none of them shows a building yet, Copernicus Sentinel-2 pictures may place it and give its outline; a pixel is 10 m, so check it again on the next NAIP photo, and give the credit "Contains modified Copernicus Sentinel data" with its year. Sizes and colours may be read off ground photos; the picture itself is never used, neither as a texture nor as traced artwork. Esri, Google and Bing imagery is never measured, since their terms do not allow publishing data taken from it.
 2. **Block out** the whole silhouette from the dossier's sizes, with no detail, and render it from the view of a dated photo. The silhouette is right before any detail goes on. Solve that photo's camera from the model's own corners by least squares, and the photo can then be measured; leave out points on ground at another height if they do not fit. For low, flat-roofed buildings, `scripts/scenery/common/shell.py` has walls with flush windows, blocks, drawn sections, and roofs with their walls.
+
+   Solve several photos together where there are several, with points on the ground and on a neighbour already modelled: at [KJFK](kjfk.md#constellation) one camera alone fitted heights up to 1 m wrong. Lay the massing beside the photo before any detail even when every figure is given.
+
+   Take the plan from above and let a camera only confirm it, since a camera solved on a wrong plan takes the error up. Leave a doubtful part free and solve again, and when a camera changes, read again whatever was read off it.
 3. **Detail** from large to small, stopping where the art direction says a distance no longer shows it.
 4. **Materials and night lights.** Paint in a pass of its own after the shapes are built: it reads each shape by name and moves no corner, so a change of paint is quick and the shape's proofs stand.
 
@@ -58,7 +62,10 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 - **The app's 4x anti-aliasing draws a hidden edge that touches a wall as 1-pixel dashes through it.** Turn the hidden edge away from the viewer, or set it back from the wall. With anti-aliasing off the dashes are gone, so a still with `msaaSamples` at 1 tells them from other lines; [KSMF](ksmf.md#seen-in-the-app) has the measurements.
 - **Glass is opaque.** Cesium draws both sides of a see-through face, so a transparent cab window would tint the controller's view. The look guide's glass section says how opaque glass still reads as glass. The exceptions are a tower's `cab_glass_clear` pane, hidden whenever the camera is in the cab, and the pushback tugs' cab panes.
 - **Glass that lies open to the sky, such as a skylight, turns blue** under the app's tone curve. Give it a neutral dark base and a slightly warm reflection, and lower `specularFactor`: a weaker colour factor alone leaves it light. The Flight Center's: base `#3A3935`, roughness 0.5, `specularFactor` 0.2, `specularColorFactor` 5, 4.5, 4.
-- **Upright coated glass mirrors more sky than a leaning pane,** and a reflection of 5.5 alone turns pale along a curve. Give it `specularFactor` near 0.3 with a high `specularColorFactor`: [KJFK](kjfk.md#hotel-wings) has the measurements.
+- **Upright coated glass mirrors more sky than a leaning pane,** and a reflection of 5.5 alone turns pale along a curve. Give it `specularFactor` near 0.3 with a high `specularColorFactor`: [KJFK](kjfk.md#hotel-wings) has the measurements. Panes that lie back, as a cockpit's do, want the same.
+- **Bare metal takes the sky's colour,** so a neutral grey came out at C\* 7 to 14 at noon. Give it a warm base, such as `#D0CABF`, and measure it in the app.
+- **One curved body of metal, one roughness.** A change of roughness draws a band along it, however wide the blend.
+- **Look at level metal toward the sun** before settling its roughness: at [KJFK](kjfk.md#constellation) 0.70 passed in every other view and gave L\* 92 there, and 0.88 gave 65 to 66.
 - **A dark accent colour wants a weak reflection,** such as `specularFactor` 0.3, or the sky greys it.
 - **A landmark's white shells may reach L\* 83 where they lean to the sun.** Level roofs stay at 80 at most.
 - **A picture laid there and back needs its mirror image round it,** not its edge colour. With the edge carried on, the Flight Center's skylight bars looked three times as wide from the cab.
@@ -66,6 +73,7 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 
   Faces shaded against their own direction fail it: give them one spot of the tile, and only where they lie hidden inside other shapes.
 - **Emissive means lit at night.** The app fades it out by day, so a surface that should glow only after dusk needs nothing else, and one that is merely bright in daylight must not use it.
+- **Bare metal is black at night,** since it mirrors a black sky. Where lamps light the real thing, a plain `emissiveFactor` with no picture lifts it: 0.066, worked back through the tone curve, gave L\* 19 to 22.
 - **A cab's bytes can differ between the two builders** (three vertex colours one count apart), so compare builds only from the same one, pinned with the gate's `--builder`.
 - **The OSM id is hidden whole.** When the dossier says one id covers more than this building, the model covers that footprint too, or a hole is left. Where the tiles draw the outline's buildings as separate features, `replacesParts` hides one alone ([MODDING.md](../../MODDING.md#how-scenery-draws)).
 
@@ -73,6 +81,8 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 
 - **A store of finished parts goes stale when a picture's layout moves,** and then a sound model fails its gates. Rebuild the store.
 - **Judge mirrored halves apart in every gate.** One lowest value over both let a whole half without its contact shade pass.
+- **Gate every copy of a part at its own place,** and prove it by leaving one out: a count alone passes with one in the wrong spot.
+- **After a part moves, look at what its fairing now covers.** No gate saw two windows whose feet a wing's fillet had covered; a close-up did.
 - **Look at a still before counting on its distance.** A neighbour can hide the whole building from one bearing at one distance.
 - **An outline alone does not check a base building.** At KDEN the yard wall, the roof hatches and the open deck all lay inside the outline and were wrong while the outline fitted. Lay the edges of the shaded still over the photo as well.
 - **Compare the two GLBs triangle by triangle to show that nothing else moved.** Compare the images' bytes too. Stills before and after, drawn on one builder, then only confirm it.

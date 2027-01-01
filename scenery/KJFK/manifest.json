@@ -21,6 +21,17 @@
       ]
     },
     {
+      "id": "constellation",
+      "modelFile": "constellation.glb",
+      "scale": 1,
+      "position": {
+        "lat": 40.645644,
+        "lon": -73.777085,
+        "height": 0,
+        "rotation": 344.8
+      }
+    },
+    {
       "id": "flight-center",
       "modelFile": "flight-center.glb",
       "scale": 1,

@@ -1,6 +1,6 @@
 # KJFK: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/kjfk.md), the sizes in the briefs of the [tower](briefs/kjfk-tower.md), the [Flight Center](briefs/kjfk-flight-center.md) and the [hotel wings](briefs/kjfk-hotel-wings.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/kjfk.md), the sizes in the briefs of the [tower](briefs/kjfk-tower.md), the [Flight Center](briefs/kjfk-flight-center.md), the [hotel wings](briefs/kjfk-hotel-wings.md) and the [Constellation](briefs/kjfk-constellation.md); what holds for every model is in [the guide](README.md).
 
 ## Control tower
 
@@ -199,3 +199,70 @@ The script is split by job, as `hotel_wings_...` beside it: `plan` (every place 
 - **A row of faint dark dashes on the Hughes Wing's west end wall,** seen from close by on the ground where the eye looks along the outer front. There the glass stands edge-on, 0.8 m behind the wall, and no slope can turn it away.
 - **The red keeps C\* 24 at night,** over the guide's 20 for a small accent. A greyer paint would miss the daylight range.
 - **From 3 km on bearing 215 Terminal 4 hides all but the upper rows.**
+
+## Constellation
+
+Built by `scripts/scenery/kjfk/constellation.py`: the Lockheed L-1649A Starliner on the apron between the Flight Center and the Hughes Wing, in plain metal. It has an entry of its own in the manifest, hides nothing and can be taken out alone.
+
+The script is split by job, as `constellation_...` beside it: `plan` (every place and size), `forms` (skins drawn over a formula), `body`, `wings`, `engines` (with propellers and gear), `pictures`, and the gates in `checks` and `checks_look`.
+
+### Sources
+
+| Part | From |
+|---|---|
+| Length, span, height, propellers | Published figures ([Wikipedia](https://en.wikipedia.org/wiki/Lockheed_L-1649_Starliner), after Francillon) |
+| Place, bearing, outline of wing and tail from above, engine fronts | The NAIP photos of 2022 and 2024, with the datum shift |
+| Heights of body, engines, tail and fins, window places, mast, black edges, the blunt end of the body | Three photos with solved cameras: May 2019, April 2023, December 2025 |
+| Thickness of the wing, shape of its fillet, what is left out | The brief, and the look of the photos |
+
+### Measuring the real aircraft
+
+- **Solve several photos together.** One camera alone fitted the brief's first heights and hid that they were up to 1 m too high. Three cameras, solved with the wheels on the ground and points of the Flight Center's model, agreed on a lower engine and tail within about 0.4 m.
+- **The body arches.** Its middle is highest at the wing's front, falls toward the tail and turns up again at the very end. With a rising tail it read as another aircraft.
+- **The plan comes from above, never from a solved camera.** The first cameras were solved with a tail 1.1 m too far forward and a swept wing. They took both up: every point of the photo lay right, and the fault showed only beside the NAIP photos, turned until the body stood upright.
+- **Free the doubtful part and solve again.** With the fins' place left open, the three photos put them at 33.6 to 34.2 m behind the nose tip; the aerial photos give 33.9.
+- **Places read off a camera move with it.** The cabin windows stand where the first camera had them. The one solved again puts those behind the wing's middle 0.5 to 0.75 m farther back, and those ahead of it 0.2 to 0.3 m.
+- **The wing's front edge is straight and square to the body;** all the taper is at the rear. The body ends blunt under the rear edge of the middle fin.
+- **The nose wheels' place is weak.** One photo gives 2.5 m behind the nose tip, another 3.8; they stand at 3.0.
+- **Seventeen windows are on the starboard side and thirteen to port,** where the door takes the place of the first four. No photo shows the last two on the port side.
+
+### Building it
+
+- **Every part is one skin over a formula with two numbers,** as on the Short Solent at [KOAK](koak.md). Windows are flush cells cut into that plane, so no pane needs air under it.
+- **Lay windows by curves that are whole at every bar.** With straight lines between the bars' ends the cockpit's band had corners in its foot and head.
+- **A fillet is a flare of the wing's own section** near the body: edges run out, the top lifts. No second shape is needed, and no joint shows. Look again where it meets the windows when the wing moves: it covered the feet of two, so its top is 0.15 m lower now.
+- **A thin edge at a root** needs the lowered underside to come up again before the rear edge, and the edge to sink into the body. Without the first it ends in a wedge.
+- **A paint that runs out to a point** is a line cut aslant through the skin's plane, `cuts` in `constellation_forms.py`. The shape keeps its rows.
+- **Look for each blade, wheel and window at its own place.** A count alone passes with one in the wrong spot.
+
+### Seen in the app
+
+- **Bare metal takes the sky's colour.** A neutral grey metal came out at C\* 7 to 14. Its own colour is now the warm `#D0CABF`.
+- **Two roughnesses on one body draw a band.** With 0.50 at the sides and 0.88 on the crown the sides parted by 13 to 15 L\*, though the change was spread over 0.5 m. The whole body has 0.70.
+- **Level metal wants 0.88.** With 0.70 the tops of wing and tail plane stood at L\* 92 seen toward the sun, though they read 55 to 64 in every other view. Look at level metal toward the sun before settling its roughness.
+- **Bare metal is black at night,** since it mirrors a black sky: L\* 6 to 10 on an apron of 34. A plain light of 0.066 on the two metals, without a picture, lifts it as the lamps on the apron do in April 2023.
+- **Panes that lie back mirror the whole sky.** The cockpit's glass has `specularFactor` 0.3 and `specularColorFactor` 6.67.
+
+| Part | L\* and C\* measured | Brief |
+|---|---|---|
+| Body, noon: sides; belly in shade; crown | 45 to 58, C\* 2 to 5; 41 to 42; 53 to 75 | 45 to 72, C\* under 6 |
+| Wing and tail tops, noon; toward the sun; low sun | 53 to 60, C\* 1; 65 to 66; 55 to 63 | 45 to 75; never over 80 |
+| Nose cone, black edges | 5 to 10 | Under 12 |
+| Cabin windows; cockpit, noon | 14 to 16, C\* 12; 15 to 22 | 4 to 25 |
+| Blades, sun; shade | 50 to 55; 22 to 25 | 34 to 48 |
+| Wheel hubs, shade | 33 to 45 | 55 to 70 |
+| Night: metal; the tube beside it; apron; black parts | 19 to 22, C\* under 2; 23 to 27; 29 to 35; 2 to 3 | 19 to 24, C\* under 5, never lighter than the tube |
+
+### What differs from the real aircraft
+
+- **No paint of the airline:** no name, letter, number, stripe or flag, by the owner's choice. So the white crown of the real one is metal too.
+- **Left out:** stairs, carts, doors, the belly opening, hoses, props, panel lines, exhaust pipes, cowl flaps and all aerials but one mast.
+- **The inner propellers are both turned by 40 degrees.** In December 2025 they stood at about 16 and 54. At 40 their lowest tips clear the apron by 0.73 m.
+- **The front panes of the cockpit lie flatter and look lower** than in the photo of December 2025.
+
+### Still open
+
+- **The metal reads closer to grey paint than to bare metal** in flat light. A roughness of 0.55 to 0.60 on the whole body would give it more sheen; look for the band again after that.
+- **The real aircraft shows beside the model from above,** since the satellite picture holds it: a wing with red letters behind the model's wing, and its shadow. From straight above, a pale strip shows before the tail plane's front edge.
+- **The windows behind the wing** may belong 0.5 to 0.75 m farther back, by the camera of May 2019 solved again.
+- **Whether it still stands there** is known up to August 2026.
