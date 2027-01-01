@@ -42,6 +42,7 @@ import {
   playedSamplesOfOneAircraft,
 } from '@/stores/timeline/drawnSamples'
 import { isAbsentFromRecording, isBeyondDrawRange } from '@/stores/timeline/frameClock'
+import { lapsesBefore, lapsesBeforeEnds, lapsesBy } from '@/stores/timeline/heldLapses'
 import { interpolateTimeline } from '@/stores/timeline/interpolateTimeline'
 import { forgetReplayOnly } from '@/stores/timeline/loneReport'
 import {
@@ -86,6 +87,7 @@ import { interruptLag, interruptLags, noteLag } from './displayLagLog'
 import { clearDropped, trimDropped } from './droppedSamples'
 import {
   clearHeldUpdates,
+  type HeldRemoval,
   type HeldUpdate,
   holdDrops,
   holdRemoval,
@@ -364,18 +366,22 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     forgetReplayOnly(get().timelines)
     interruptLags()
     const removed = new Set<string>()
+    const remove = (removals: HeldRemoval[]) => {
+      for (const callsign of removeTimelines(useAircraftTimelineStore, removals)) removed.add(callsign)
+    }
     const rounds = takeHeldRounds()
-    // All before the first round: an aircraft's updates stand together in one, and later rounds hold earlier answers
+    // All before the first round: later rounds hold earlier answers
     noteAnswers(rounds.flatMap(({ updates }) => updates))
     // The updates were broadcast when they arrived
-    for (const { updates, drops, removals } of rounds) {
-      if (updates.length > 0) storeUpdates(updates, admitHeldUpdates)
-      for (const callsign of [
-        ...applyDrops(useAircraftTimelineStore, drops),
-        ...removeTimelines(useAircraftTimelineStore, removals),
-      ])
-        removed.add(callsign)
+    for (const round of rounds) {
+      // Nothing was pruned while the replay was open, so what left then goes now
+      remove(lapsesBefore(get().timelines, round))
+      if (round.updates.length > 0) storeUpdates(round.updates, admitHeldUpdates)
+      remove(lapsesBeforeEnds(get().timelines, round))
+      for (const callsign of applyDrops(useAircraftTimelineStore, round.drops)) removed.add(callsign)
+      remove(round.removals)
     }
+    remove(lapsesBy(get().timelines, Date.now()))
     // One that came back is not announced: other screens would remove it, and vnasStore would forget its speeds
     const { timelines } = get()
     announceRemovals([...removed].filter((callsign) => !timelines.has(callsign)))

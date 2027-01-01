@@ -3,7 +3,7 @@
  * another source seldom have the same aircraft.
  */
 import { AIRCRAFT_TIMEOUT, LISTED_AIRCRAFT_TIMEOUT_MS } from '@/constants'
-import { outlastsAdsbSilence } from '@/stores/timeline/adsbStillness'
+import { adsbSilenceMs, adsbTimeLeftMs } from '@/stores/timeline/adsbStillness'
 import { isNewestStopped } from '@/stores/timeline/vnasStillness'
 import type { AircraftTimeline } from '@/types/aircraft-timeline'
 
@@ -41,11 +41,18 @@ export function othersKeptMs(timeline: AircraftTimeline, now: number): number {
 }
 
 /**
- * Whether the prune keeps a timeline. Its ADS-B samples keep it through their own silence (`outlastsAdsbSilence`), and
- * those of the other sources by their own rule (`timeLeftWithoutAdsbMs`).
+ * The time until which the prune keeps a timeline, as judged at `now` (ms), earlier than `now` once it no longer is. Its
+ * ADS-B samples keep it through their own silence (`adsbTimeLeftMs`), and those of the other sources by their own rule
+ * (`timeLeftWithoutAdsbMs`), whichever is longer.
  */
-export function survivesPrune(timeline: AircraftTimeline, now: number): boolean {
+export function keptUntil(timeline: AircraftTimeline, now: number): number {
   const newestAdsb = timeline.observations.findLast(({ source }) => source === 'adsb')
-  if (newestAdsb && outlastsAdsbSilence(newestAdsb, now)) return true
-  return (newestAdsb ? othersKeptMs(timeline, now) : timeLeftWithoutAdsbMs(timeline, now)) >= 0
+  if (!newestAdsb) return now + timeLeftWithoutAdsbMs(timeline, now)
+  const adsbLeftMs = adsbTimeLeftMs(newestAdsb, adsbSilenceMs(newestAdsb, now))
+  return now + Math.max(adsbLeftMs, othersKeptMs(timeline, now))
+}
+
+/** Whether the prune keeps a timeline (`keptUntil`). */
+export function survivesPrune(timeline: AircraftTimeline, now: number): boolean {
+  return keptUntil(timeline, now) >= now
 }

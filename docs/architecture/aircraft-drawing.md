@@ -53,6 +53,8 @@ The name belongs to the phase shown (`updateRunway`, `phaseStabilization.ts`), s
 
 The phase clock holds through the small backward steps of live display time; a step back larger than `DISPLAY_TIME_REGRESSION_TOLERANCE_MS` (a replay scrubbed back), or a jump forward of more than 30 s, drops the aircraft's phase state and history. An airport change drops every aircraft's in `calculateSmartSort`, before the first detection against the new runways, and so does deselecting the airport (`resetPhases` in `airportStore.ts`).
 
+Opening a file drops every aircraft's too ("Opening a file" in [aircraft-replay.md](aircraft-replay.md)).
+
 Touchdown is read from the source: vNAS ground contact (`inContact`, when it reports a height above ground) or the ground flag (RealTraffic, ADS-B). Over the runway after an approach an aircraft at `ROLL_MIN_SPEED_KTS` or more reads Short final until then, naming the runway under it and the end its track runs along; a slower one, as in a hover, gets a runway surface label.
 
 Once shown Rollout, it reads Short final again only at `SHORT_FINAL_AGAIN_MIN_SPEED_KTS` or more, or leaves the runway labels by climbing away.

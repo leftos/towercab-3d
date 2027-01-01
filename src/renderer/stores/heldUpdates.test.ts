@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { AIRCRAFT_TIMEOUT } from '@/constants/aircraft-timeline'
 import {
   clearHeldUpdates,
   type HeldUpdate,
@@ -82,6 +83,23 @@ describe('the updates held during a buffer replay', () => {
     expect(takenTimes()).toHaveLength(401)
   })
 
+  it('are split into runs at a silence longer than the timeout', () => {
+    const silentUntil = 1000 + AIRCRAFT_TIMEOUT
+    holdUpdates([0, 1000, silentUntil, 2 * silentUntil].map((at) => update('ONE', at)))
+    holdDrops([drop('ONE', 2 * silentUntil)])
+    expect(takenRounds()).toEqual([
+      { updates: ['ONE 0', 'ONE 1000', `ONE ${silentUntil}`], drops: [] },
+      { updates: [`ONE ${2 * silentUntil}`], drops: [`ONE vnas ${2 * silentUntil}`] },
+    ])
+  })
+
+  it('tell the newest one the age limit took out, once', () => {
+    holdUpdates([0, 1, 2, MAX_AGE_MS + 2].map((at) => update('ONE', at)))
+    expect(takeHeldRounds()[0].trimmed.get('ONE')?.receivedAt).toBe(1)
+    holdUpdates([update('ONE', 3)])
+    expect(takeHeldRounds()[0].trimmed.size).toBe(0)
+  })
+
   it('are forgotten all at once', () => {
     holdUpdates([update('ONE', 1), update('TWO', 2)])
     clearHeldUpdates()
@@ -135,7 +153,8 @@ describe('the drops held during a buffer replay', () => {
     holdUpdates([3, 4].map((times) => update('ONE', times * MAX_AGE_MS)))
     expect(takenRounds()).toEqual([
       { updates: [], drops: ['ONE vnas 2'] },
-      { updates: [3, 4].map((times) => `ONE ${times * MAX_AGE_MS}`), drops: [] },
+      { updates: [`ONE ${3 * MAX_AGE_MS}`], drops: [] },
+      { updates: [`ONE ${4 * MAX_AGE_MS}`], drops: [] },
     ])
   })
 

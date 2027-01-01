@@ -717,6 +717,7 @@ TowerCab 3D continuously records VATSIM traffic data, allowing you to scrub back
 - Traffic snapshots are captured every 15 seconds automatically
 - The replay buffer keeps 15 minutes of history by default (5 on an iPad, 3 on a phone); set 1 to 60 minutes with **Replay length** in Settings > Storage & replay
 - Replaying the buffer reaches all of it, and each aircraft is where its reports put it at the time the live view showed. Where live had to guess ahead of the next report, the replay already has that report, so the two can differ a little
+- Where the live view's delay suddenly fell, as after a change between VATSIM and vNAS, replaying the buffer makes it up at a second per second: an aircraft flies on faster instead of jumping, and is off the live view's place for that long (up to about 20 seconds), even where the live view itself jumped. Aircraft with ADS-B reports play as they were seen live
 - An aircraft that left is there until it left, and one that arrived later is not there before. One first seen moving appears at its second report, as it does live
 - Lowering **Replay length** shortens the replay bar at the next traffic update, and changing the traffic source empties the recording and returns to live
 - The aircraft panel shows no display delay dot while you replay the buffer
@@ -731,7 +732,7 @@ TowerCab 3D continuously records VATSIM traffic data, allowing you to scrub back
    - **Play/Pause**: Start or pause automatic playback
    - **Timeline Scrubber**: Drag to seek to any point
    - **Speed Selector**: Choose 0.5x, 1x, 2x, or 4x speed
-3. Click **LIVE** to return to real-time data. Traffic updates that arrived while you watched the replay are applied at once, and aircraft that have left in the meantime are removed
+3. Click **LIVE** to return to real-time data. Traffic updates that arrived while you watched the replay are applied at once, and aircraft that have left in the meantime are removed. In your next replay and in saved files, an aircraft that left while you watched is absent for that time; one that never came back ends about 30 seconds after it was last heard
 
 ### Keyboard shortcuts (Replay mode)
 
@@ -745,7 +746,7 @@ TowerCab 3D continuously records VATSIM traffic data, allowing you to scrub back
 
 In Settings > Storage & replay, under **Replay file**, you can:
 - **Export replay**: Save the whole buffer, aircraft that have left included, to a JSON file (unavailable while nothing is recorded)
-- **Import replay**: Load a replay or diagnostic file exported by TowerCab 3D; a file that cannot be used is explained in a red line under the buttons
+- **Import replay**: Load a replay or diagnostic file exported by TowerCab 3D; a file that cannot be used is explained in a red line under the buttons. Opening a file, over another one, over live traffic or over a replay, starts every aircraft afresh (gear, spoilers, flight phase and the like); labels stay where you put them
 - **Close imported replay**: Return to live traffic after importing
 
 The row also shows how many snapshots are recorded and about how much memory a full buffer uses with the aircraft present now.

@@ -7,6 +7,7 @@ import { droppedCallsigns, droppedOf } from '@/stores/droppedSamples'
 import { type HeldUpdate, type SourceDrop, takeHeldRounds } from '@/stores/heldUpdates'
 import { useReplayStore } from '@/stores/replayStore'
 import { useSettingsStore } from '@/stores/settingsStore'
+import { survivesPrune } from '@/stores/timeline/timelineSurvival'
 import type { AircraftDataSource, AircraftObservation } from '@/types/aircraft-timeline'
 import { resetRestingHeightsForTests, restingHeightSourceFor } from '@/utils/aircraft/restingHeight'
 
@@ -85,17 +86,39 @@ function dropOf({ callsign, source, seed, at }: Extract<SceneEvent, { kind: 'dro
   return { callsign, source, seed, at }
 }
 
+/** Takes out an aircraft the prune would no longer have at `now`, as of the last millisecond it would have had it. */
+function pruneSilent(callsign: string, now: number): void {
+  const timeline = store().timelines.get(callsign)
+  if (!timeline || survivesPrune(timeline, now)) return
+  let kept = timeline.lastReceivedAt
+  let gone = Math.ceil(now)
+  while (gone - kept > 1) {
+    const middle = Math.floor((kept + gone) / 2)
+    if (survivesPrune(timeline, middle)) kept = middle
+    else gone = middle
+  }
+  vi.setSystemTime(kept)
+  store().removeAircraft(callsign)
+}
+
 /** Puts everything held through admission, as LIVE did before it was shortened. */
 export function admitAllHeld(): void {
   const now = Date.now()
   for (const { updates, drops, removals } of takeHeldRounds()) {
+    for (const [i, { callsign, observation }] of updates.entries()) {
+      if (updates.findIndex((update) => update.callsign === callsign) === i) pruneSilent(callsign, observation.receivedAt)
+    }
+    vi.setSystemTime(now)
     if (updates.length > 0) store().addObservationBatch(updates)
+    for (const { callsign, at } of [...drops, ...removals]) pruneSilent(callsign, at)
+    vi.setSystemTime(now)
     store().applySourceDrops(drops)
     for (const { callsign, at } of removals) {
       vi.setSystemTime(at)
       store().removeAircraft(callsign)
     }
   }
+  for (const callsign of store().timelines.keys()) pruneSilent(callsign, now)
   vi.setSystemTime(now)
   store().pruneStaleAircraft()
 }

@@ -5,6 +5,7 @@
  *
  * The module imports no store.
  */
+import { AIRCRAFT_TIMEOUT } from '@/constants/aircraft-timeline'
 import type { AircraftDataSource, AircraftMetadata, AircraftObservation } from '@/types/aircraft-timeline'
 
 /** One live update, as `addObservationBatch` takes it. */
@@ -33,7 +34,10 @@ export interface HeldRemoval {
 
 /** What to admit, then what to drop and remove, before the next round. No aircraft is both dropped and removed in one. */
 export interface HeldRound {
+  /** Of one aircraft, with no silence longer than AIRCRAFT_TIMEOUT between them */
   updates: HeldUpdate[]
+  /** By callsign, the newest sample the age limit took out of what was held, older than all updates of every round */
+  trimmed: ReadonlyMap<string, AircraftObservation>
   drops: SourceDrop[]
   removals: HeldRemoval[]
 }
@@ -46,6 +50,9 @@ interface HeldRun {
 }
 
 const held = new Map<string, HeldRun[]>()
+
+/** By callsign, the newest sample the age limit took out */
+const trimmed = new Map<string, AircraftObservation>()
 
 /** The aircraft's last run while more updates can come to it. */
 function openRun(runs: HeldRun[]): HeldRun | undefined {
@@ -80,7 +87,8 @@ export function holdUpdates(batch: HeldUpdate[], maxAgeMs: number): void {
     if (open) open.updates.push(update)
     else runs.push({ updates: [update], drop: null, removal: null })
     for (let run = runWithTooOld(runs, update, maxAgeMs); run; run = runWithTooOld(runs, update, maxAgeMs)) {
-      run.updates.shift()
+      const oldest = run.updates.shift()
+      if (oldest) trimmed.set(update.callsign, oldest.observation)
     }
     held.set(update.callsign, runs)
   }
@@ -119,27 +127,43 @@ export function heldCallsigns(source: AircraftDataSource): string[] {
   return [...held].filter(([, runs]) => runs.some(hasUpdate)).map(([callsign]) => callsign)
 }
 
+/** A run in parts, cut at each silence longer than AIRCRAFT_TIMEOUT; its drop or removal ends the last one. */
+function cutAtSilences({ updates, drop, removal }: HeldRun): HeldRun[] {
+  const parts: HeldRun[] = [{ updates: [], drop: null, removal: null }]
+  let heardAt = Number.POSITIVE_INFINITY
+  for (const update of updates) {
+    const { receivedAt } = update.observation
+    if (receivedAt - heardAt > AIRCRAFT_TIMEOUT) parts.push({ updates: [], drop: null, removal: null })
+    parts[parts.length - 1].updates.push(update)
+    heardAt = receivedAt
+  }
+  Object.assign(parts[parts.length - 1], { drop, removal })
+  return parts
+}
+
 /**
  * Returns:
  *   Everything held, to be applied round by round: round k has each aircraft's k-th run of updates, in the order
- *   received, and the drop or removal that ended it. One round without either, none with nothing held. Nothing is held
- *   afterwards.
+ *   received, and the drop or removal that ended it. A silence longer than AIRCRAFT_TIMEOUT ends a run too. One round
+ *   without any of these, none with nothing held. Nothing is held afterwards.
  */
 export function takeHeldRounds(): HeldRound[] {
   const rounds: HeldRound[] = []
+  const trimmedBefore = new Map(trimmed)
   for (const runs of held.values()) {
-    for (const [k, { updates, drop, removal }] of runs.entries()) {
-      rounds[k] ??= { updates: [], drops: [], removals: [] }
+    for (const [k, { updates, drop, removal }] of runs.flatMap(cutAtSilences).entries()) {
+      rounds[k] ??= { updates: [], trimmed: trimmedBefore, drops: [], removals: [] }
       for (const update of updates) rounds[k].updates.push(update)
       if (drop) rounds[k].drops.push(drop)
       if (removal) rounds[k].removals.push(removal)
     }
   }
-  held.clear()
+  clearHeldUpdates()
   return rounds
 }
 
 /** Forgets every held update, drop and removal. */
 export function clearHeldUpdates(): void {
   held.clear()
+  trimmed.clear()
 }
