@@ -13,6 +13,7 @@ import { builtinNoseWheelsSource } from '../scripts/dev/builtin-nose-wheels'
 
 const PUBLIC = resolve(import.meta.dirname, '../src/renderer/public')
 const WITHOUT_ROW = ['ask21.glb', 'citation.glb', 'heli.glb', 'pa28.glb']
+const NO_AIRCRAFT = ['tug-towbar.glb', 'tug-towbarless.glb']
 
 function partsOf(file: string): { parts: ModelPart[]; document: ReturnType<typeof documentOf> } {
   const document = documentOf(new Uint8Array(readFileSync(join(PUBLIC, file))).buffer)
@@ -24,7 +25,7 @@ describe('the built-in models', () => {
   const rows = Object.keys(BUILTIN_NOSE_WHEELS)
 
   it('all have a row but the four without a figure', () => {
-    const files = readdirSync(PUBLIC).filter((file) => file.endsWith('.glb'))
+    const files = readdirSync(PUBLIC).filter((file) => file.endsWith('.glb') && !NO_AIRCRAFT.includes(file))
     expect(files.filter((file) => !rows.includes(file)).sort()).toEqual(WITHOUT_ROW)
     expect(rows.filter((file) => !files.includes(file))).toEqual([])
   })
