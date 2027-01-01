@@ -59,6 +59,10 @@ async function serveTree(tree: string, firstPort: number): Promise<number> {
       devApi.devApiPlugin((logger) => devApi.devApiOptionsFromEnv(tree, logger)),
       {
         name: 'serve-tag-entry-hook',
+        // A merge drops a null of `today`, so the watcher is turned off once the config is resolved.
+        configResolved(config) {
+          config.server.watch = null
+        },
         enforce: 'pre',
         transform(code, id) {
           const hooked = hookEntry(code, id)
@@ -66,7 +70,7 @@ async function serveTree(tree: string, firstPort: number): Promise<number> {
         },
       },
     ],
-    server: { port: firstPort, strictPort: false, host: 'localhost', watch: null, hmr: false },
+    server: { port: firstPort, strictPort: false, host: 'localhost', hmr: false },
   }
   const server = await vite.createServer(vite.mergeConfig({ ...loaded.config, plugins: own }, today))
   await server.listen()
