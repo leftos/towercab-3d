@@ -1345,7 +1345,7 @@ export interface GlobalInsetViewport {
  * Contains camera defaults and bookmarks shared across all devices
  */
 export interface GlobalAirportViewportConfig {
-  /** Main viewport camera state */
+  /** Main viewport camera state of an older version; the desktop reads it once, nothing writes it */
   mainCamera?: GlobalInsetCameraState
   /** Camera defaults for 3D view mode */
   default3d?: GlobalViewModeDefaults
@@ -1355,7 +1355,7 @@ export interface GlobalAirportViewportConfig {
   bookmarks?: Record<number, GlobalCameraBookmark>
   /** Global datablock position for this airport */
   datablockPosition?: GlobalDatablockPosition
-  /** Inset viewport configurations (excluding main viewport) */
+  /** Insets (without the main viewport) of an older version; the desktop reads them once, nothing writes them */
   insets?: GlobalInsetViewport[]
 }
 

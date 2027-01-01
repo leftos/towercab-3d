@@ -156,12 +156,14 @@ Airport codes are case-insensitive (`kjfk` and `KJFK` both work). Invalid airpor
 The following settings are synchronized across all connected devices (stored on the host PC):
 - Cesium Ion token
 - Camera bookmarks (100 slots per airport)
+- Default views (the view you save for an airport)
+- Orbit follow distance and angle
 - Datablock positions (per-aircraft datablock positions)
-- View layouts
 - Recent airports list
 - Traffic filters and datablock settings (all but the datablock font size and Hide datablocks behind buildings); a remote browser shows these read-only
 
 The following settings remain local to each device (stored in browser):
+- Your view of each airport: the camera and the insets. A device that has none starts at the airport's default view, and moving the camera on one device does not move it on another. Tabs of one browser share these views
 - Graphics quality (terrain, shadows, MSAA)
 - Display preferences (datablock font size, Hide datablocks behind buildings)
 - Performance settings (tile cache, aircraft count and data radius)
@@ -689,7 +691,7 @@ Each view maintains its own:
 
 ### View Layout Persistence
 
-Inset positions and sizes are saved per-airport. **Leave airport** closes the insets; when you return to an airport, your view layout is restored.
+Each device saves its own view of each airport: the camera, and the insets with their positions and sizes. **Leave airport** closes the insets; when you return to an airport, your view is restored. An airport you opened and did not move or change saves no view, so it opens at its default view again.
 
 ---
 

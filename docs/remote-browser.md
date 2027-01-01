@@ -85,9 +85,9 @@ if (isInsetContext()) {
 
 A remote browser keeps the airport on screen in its address (`?airport=KJFK`, and `&bookmark=3` once a bookmark is loaded): `airportStore.selectAirport` and `viewportStore.loadBookmark` write it through `utils/urlParams.ts`. Closing the airport clears it. The desktop app and inset iframes leave the address alone.
 
-`App.tsx` stores the main view's camera in `localStorage` under that address (`tc3d-url-cam:{ICAO}`, or `tc3d-url-cam:{ICAO}:{slot}`), for an airport opened by a link or picked from the menu. The write waits until the camera has been still for two seconds, and leaving the page flushes it.
+Under an address with a bookmark, `App.tsx` stores the active view's camera in `localStorage` (`tc3d-url-cam:{ICAO}:{slot}`). The write waits until the camera has been still for two seconds, and leaving the page flushes it.
 
-When a page loads on an address that names a known airport, the stored camera wins; without one the address's bookmark is loaded, and without a bookmark the airport's saved default view.
+When a page loads on an address with a bookmark, that stored camera wins, and without one the bookmark is loaded. Without a bookmark the airport opens with the view the browser keeps of it in `viewport-store`, else its saved default view ([camera-and-viewports.md](architecture/camera-and-viewports.md), "Views Each Device Keeps").
 
 ## Touch Input Handling
 

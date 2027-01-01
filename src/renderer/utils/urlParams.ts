@@ -5,9 +5,10 @@
  * browser users can save and share direct links to specific airports
  * and camera bookmarks.
  *
- * Each unique URL (airport+bookmark combo) persists its own camera state
- * in the browser's localStorage, so reopening the same URL restores
- * exactly where the user left off (heading, pitch, FOV, position).
+ * A URL with a bookmark persists its own camera in the browser's localStorage,
+ * so reopening it shows where that link was left (heading, pitch, FOV, position).
+ * A URL without one shows the view this browser keeps of the airport, which
+ * viewportStore stores.
  *
  * Only active in remote/browser mode - skips Tauri desktop and inset iframes.
  */
@@ -85,13 +86,13 @@ export function updateUrlParams(airport: string | null, bookmark?: number): void
 }
 
 // =============================================================================
-// Per-URL Camera State Persistence
+// Camera State of Bookmark URLs
 // =============================================================================
 
 const URL_CAMERA_PREFIX = 'tc3d-url-cam:'
 const URL_CAMERA_SAVE_DELAY = 2000 // 2s debounce
 
-/** Camera properties persisted per URL in localStorage. */
+/** Camera properties persisted per bookmark URL in localStorage. */
 export interface UrlCameraState {
   viewMode: string
   heading: number
@@ -103,20 +104,13 @@ export interface UrlCameraState {
   topdownAltitude: number
 }
 
-function getUrlCameraKey(airport: string, bookmark?: number | null): string {
-  return bookmark !== null && bookmark !== undefined
-    ? `${URL_CAMERA_PREFIX}${airport}:${bookmark}`
-    : `${URL_CAMERA_PREFIX}${airport}`
+function getUrlCameraKey(airport: string, bookmark: number): string {
+  return `${URL_CAMERA_PREFIX}${airport}:${bookmark}`
 }
 
-/**
- * Load the saved camera state for a specific airport+bookmark URL combo.
- * Returns null if no saved state or if not in remote browser mode.
- */
-export function loadUrlCameraState(airport: string, bookmark?: number | null): UrlCameraState | null {
-  if (!isUrlParamsActive()) return null
+function readUrlCamera(key: string): UrlCameraState | null {
   try {
-    const raw = localStorage.getItem(getUrlCameraKey(airport, bookmark))
+    const raw = localStorage.getItem(key)
     if (!raw) return null
     const parsed = JSON.parse(raw)
     if (typeof parsed.heading !== 'number' || typeof parsed.fov !== 'number') return null
@@ -126,47 +120,64 @@ export function loadUrlCameraState(airport: string, bookmark?: number | null): U
   }
 }
 
-let urlCameraSaveTimer: ReturnType<typeof setTimeout> | null = null
-let pendingUrlCameraSave: (() => void) | null = null
+/**
+ * Load the saved camera state of an airport's bookmark URL.
+ * Returns null if no saved state or if not in remote browser mode.
+ */
+export function loadUrlCameraState(airport: string, bookmark: number): UrlCameraState | null {
+  return isUrlParamsActive() ? readUrlCamera(getUrlCameraKey(airport, bookmark)) : null
+}
 
 /**
- * Debounced save of camera state for the current URL params.
- * Reads the URL at save-time so it tracks airport/bookmark switches.
+ * The cameras stored for URLs without a bookmark; camera is null when it cannot be read.
+ * Empty when not in remote browser mode.
+ */
+export function loadPlainUrlCameras(): { airport: string; camera: UrlCameraState | null }[] {
+  if (!isUrlParamsActive()) return []
+  const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index) ?? '')
+  return keys
+    .filter((key) => key.startsWith(URL_CAMERA_PREFIX))
+    .map((key) => ({ airport: key.slice(URL_CAMERA_PREFIX.length), camera: readUrlCamera(key) }))
+    .filter(({ airport }) => !airport.includes(':'))
+}
+
+/** Remove the camera stored for an airport's URL without a bookmark. */
+export function removePlainUrlCamera(airport: string): void {
+  localStorage.removeItem(`${URL_CAMERA_PREFIX}${airport}`)
+}
+
+let urlCameraSaveTimer: ReturnType<typeof setTimeout> | null = null
+let waitingUrlCamera: { key: string; state: UrlCameraState } | null = null
+
+/**
+ * Debounced save of camera state for the current URL, when it has a bookmark.
+ * The save keeps the URL of this moment; one that waits for another URL is written first.
  */
 export function scheduleSaveUrlCameraState(state: UrlCameraState): void {
   if (!isUrlParamsActive()) return
 
-  const doSave = () => {
-    const { airport, bookmark } = getUrlAirportParams()
-    if (!airport) return
-    try {
-      localStorage.setItem(getUrlCameraKey(airport, bookmark), JSON.stringify(state))
-    } catch {
-      // localStorage full or unavailable
-    }
-  }
+  const { airport, bookmark } = getUrlAirportParams()
+  const key = airport && bookmark !== null ? getUrlCameraKey(airport, bookmark) : null
+  if (waitingUrlCamera?.key !== key) flushUrlCameraSave()
+  if (!key) return
 
-  pendingUrlCameraSave = doSave
+  waitingUrlCamera = { key, state }
   if (urlCameraSaveTimer) clearTimeout(urlCameraSaveTimer)
-  urlCameraSaveTimer = setTimeout(() => {
-    urlCameraSaveTimer = null
-    if (pendingUrlCameraSave) {
-      pendingUrlCameraSave()
-      pendingUrlCameraSave = null
-    }
-  }, URL_CAMERA_SAVE_DELAY)
+  urlCameraSaveTimer = setTimeout(flushUrlCameraSave, URL_CAMERA_SAVE_DELAY)
 }
 
 /**
  * Immediately flush any pending camera save (call before page unload).
  */
 export function flushUrlCameraSave(): void {
-  if (urlCameraSaveTimer) {
-    clearTimeout(urlCameraSaveTimer)
-    urlCameraSaveTimer = null
-  }
-  if (pendingUrlCameraSave) {
-    pendingUrlCameraSave()
-    pendingUrlCameraSave = null
+  if (urlCameraSaveTimer) clearTimeout(urlCameraSaveTimer)
+  urlCameraSaveTimer = null
+  if (!waitingUrlCamera) return
+  const { key, state } = waitingUrlCamera
+  waitingUrlCamera = null
+  try {
+    localStorage.setItem(key, JSON.stringify(state))
+  } catch (error) {
+    console.error('[UrlParams] Failed to store the camera of a bookmark address:', error)
   }
 }

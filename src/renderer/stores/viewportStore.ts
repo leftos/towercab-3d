@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist, subscribeWithSelector } from 'zustand/middleware'
+import { persist, subscribeWithSelector } from 'zustand/middleware'
 import type { View3dPosition } from '@/types/mod'
 import type { PositionOffset } from '@/utils/cameraGeometry'
 import {
@@ -43,12 +43,26 @@ import type {
 } from '../types'
 import { DEFAULT_GLOBAL_VIEWPORT_SETTINGS } from '../types'
 import { calculateBearing, haversineDistanceNm } from '../utils/aircraft/geoMath'
-import { isInsetContext, pageStorage } from '../utils/tauriApi'
+import { isInsetContext } from '../utils/tauriApi'
 import { updateUrlParams } from '../utils/urlParams'
 import { defaultEye, defaultHeadingOf, useAirportStore } from './airportStore'
 import { type DatablockPosition, useDatablockPositionStore } from './datablockPositionStore'
 import { useGlobalSettingsStore } from './globalSettingsStore'
 import { useVatsimStore } from './vatsimStore'
+import {
+  cameraBeforeFlight,
+  configOnScreen,
+  createSharedFormReader,
+  type FlownView,
+  isSameConfig,
+  lookAtTakeOff,
+  lookOf,
+  type OpenedLook,
+  pictureOf,
+  savedDefaultOf,
+  viewsToOpen,
+  withScreenStored,
+} from './viewport/deviceViews'
 import {
   mergeGlobalAirportConfig,
   scheduleGlobalSync,
@@ -70,7 +84,8 @@ import {
   updateViewportCameraState,
   type ViewModeDefaults,
 } from './viewport/viewportHelpers'
-import { migrateToGlobalSettings } from './viewport/viewportMigrations'
+import { migrateToGlobalSettings, takePlainUrlCameras, takeSharedViews } from './viewport/viewportMigrations'
+import { createViewStorage } from './viewport/viewStorage'
 import { tellViewReset } from './viewResets'
 
 // Re-export types for consumers
@@ -183,8 +198,9 @@ function seenAtEye(flight: MainFlight | null): MainFlight | null {
 function marksAfterSelection(
   state: Pick<ViewportStore, 'viewports' | 'cameraAtSelection' | 'mainFlight'>,
   isNewAirport: boolean,
-): Pick<ViewportStore, 'cameraAtSelection' | 'mainFlight'> {
+): Pick<ViewportStore, 'cameraAtSelection' | 'mainFlight' | 'openedLook'> {
   return {
+    openedLook: lookOf(state.viewports[0].cameraState),
     mainFlight: seenFrom(withoutWaitingTurn(state.mainFlight), state.viewports[0].cameraState),
     cameraAtSelection: isNewAirport ? camera3dOf(state.viewports[0].cameraState) : state.cameraAtSelection,
   }
@@ -200,6 +216,14 @@ function withHeading(camera: ViewportCameraState, heading: number): ViewportCame
   if (camera.viewMode === '3d') return { ...camera, heading }
   if (!camera.savedMode3dState) return camera
   return { ...camera, savedMode3dState: { ...camera.savedMode3dState, heading } }
+}
+
+/** The viewports with the main view's camera changed */
+function withMainCamera(
+  [main, ...insets]: Viewport[],
+  change: (camera: ViewportCameraState) => ViewportCameraState,
+): Viewport[] {
+  return [{ ...main, cameraState: change(main.cameraState) }, ...insets]
 }
 
 // =============================================================================
@@ -250,6 +274,12 @@ interface ViewportStore {
   cameraAtSelection: View3dCamera | null
   /** The main view's flight under way, or null; not saved */
   mainFlight: MainFlight | null
+  /** What the airport on screen showed when it opened without a view of this device, else null; not saved */
+  openedView: Viewport[] | null
+  /** The heading and pitch a flight last wrote into the main view since the airport's selection; not saved */
+  flownView: FlownView | null
+  /** The main view's heading and pitch to store while a flight's are on screen; null once the user turned it in flight */
+  openedLook: OpenedLook | null
 
   // Viewport management
   addViewport: (layout?: Partial<ViewportLayout>, copyFromViewportId?: string) => string
@@ -390,14 +420,15 @@ const syncToGlobalSettings = () => {
     })
 }
 
-/** Loaded configs can pair a saved active id with merged global viewports that no longer contain it */
+/** Stored views can pair an active id with viewports that do not contain it; no view stays no view */
 const normalizeConfigViewports = (config: AirportViewportConfig): AirportViewportConfig => {
+  if (config.viewports.length === 0) return config
   const normalized = normalizeLoadedViewports(config.viewports, config.activeViewportId)
   return { ...config, viewports: normalized.viewports, activeViewportId: normalized.activeViewportId }
 }
 
 /**
- * Load viewport settings from globalSettingsStore and merge into viewportStore
+ * Load the shared viewport settings from globalSettingsStore into viewportStore; the views stay the device's own
  */
 const loadFromGlobalSettings = () => {
   const globalState = useGlobalSettingsStore.getState()
@@ -426,27 +457,12 @@ const loadFromGlobalSettings = () => {
         continue
       }
 
-      const localConfig = updatedConfigs[icao]
-
-      if (localConfig) {
-        // Have local config - merge global updates into it
-        const mergedUpdates = mergeGlobalAirportConfig(localConfig, globalConfig)
-        updatedConfigs[icao] = normalizeConfigViewports({ ...localConfig, ...mergedUpdates })
-      } else {
-        // No local config - need to create one and pass fallback viewport
-        // so mergeGlobalAirportConfig can restore insets from global
-        const orbitSettings =
-          globalViewports.orbitSettings && typeof globalViewports.orbitSettings === 'object'
-            ? globalViewports.orbitSettings
-            : undefined
-        const mainViewport = createMainViewport(undefined, orbitSettings)
-        const mergedUpdates = mergeGlobalAirportConfig(undefined, globalConfig, mainViewport)
-        updatedConfigs[icao] = normalizeConfigViewports({
-          viewports: mergedUpdates.viewports || [mainViewport],
-          activeViewportId: mainViewport.id,
-          ...mergedUpdates,
-        })
-      }
+      const own = updatedConfigs[icao]
+      const merged = normalizeConfigViewports({
+        ...(own ?? { viewports: [], activeViewportId: MAIN_VIEWPORT_ID }),
+        ...mergeGlobalAirportConfig(globalConfig),
+      })
+      if (!isSameConfig(merged, own)) updatedConfigs[icao] = merged
     }
 
     const orbitSettings =
@@ -468,14 +484,16 @@ const loadFromGlobalSettings = () => {
 }
 
 /**
- * Migrate the saved views to the global settings, then load from them, once those are initialized.
- * An inset only loads, since the migration writes localStorage directly.
+ * Once the global settings are initialized, migrate to them, load from them, and take the views of older versions.
+ * An inset only loads, since the rest writes localStorage directly.
  *
  * Persist calls this while useViewportStore is still being created, so nothing here may use the store
  * before the microtask or the subscription runs.
  */
 const loadGlobalSettingsWhenReady = () => {
   const migrateAndLoad = () => {
+    // Held before the migration's sync, which strips the views from them
+    const sharedConfigs = useGlobalSettingsStore.getState().viewports?.airportConfigs
     try {
       if (!isInsetContext()) {
         migrateToGlobalSettings(
@@ -488,6 +506,13 @@ const loadGlobalSettingsWhenReady = () => {
       console.error('[ViewportStore] Failed to migrate the saved views:', error)
     }
     loadFromGlobalSettings()
+    if (isInsetContext()) return
+    try {
+      takeSharedViews(useViewportStore, sharedConfigs)
+      takePlainUrlCameras(useViewportStore)
+    } catch (error) {
+      console.error('[ViewportStore] Failed to take the views of an older version:', error)
+    }
   }
 
   if (useGlobalSettingsStore.getState().initialized) {
@@ -502,6 +527,8 @@ const loadGlobalSettingsWhenReady = () => {
     }
   })
 }
+
+const viewStorage = createViewStorage()
 
 export const useViewportStore = create<ViewportStore>()(
   subscribeWithSelector(
@@ -518,6 +545,9 @@ export const useViewportStore = create<ViewportStore>()(
           airportViewportConfigs: {},
           cameraAtSelection: null,
           mainFlight: null,
+          openedView: null,
+          flownView: null,
+          openedLook: null,
           globalOrbitSettings: {
             distance: ORBIT_DISTANCE_DEFAULT,
             heading: ORBIT_HEADING_DEFAULT,
@@ -626,7 +656,7 @@ export const useViewportStore = create<ViewportStore>()(
                 const updates: Partial<ViewportCameraState> = { viewMode: mode }
 
                 // Save current state for the mode we're leaving
-                const currentModeState = modeStateOf(state)
+                const currentModeState = modeStateOf(cameraBeforeFlight(get(), activeViewportId, state))
 
                 if (currentViewMode === '3d') {
                   updates.savedMode3dState = currentModeState
@@ -700,7 +730,7 @@ export const useViewportStore = create<ViewportStore>()(
                 const updates: Partial<ViewportCameraState> = { viewMode: newMode }
 
                 // Save current state for the mode we're leaving
-                const currentModeState = modeStateOf(state)
+                const currentModeState = modeStateOf(cameraBeforeFlight(get(), activeViewportId, state))
 
                 if (currentViewMode === '3d') {
                   updates.savedMode3dState = currentModeState
@@ -894,9 +924,8 @@ export const useViewportStore = create<ViewportStore>()(
                 state.mainFlight !== null,
               ),
               mainFlight: seenAtEye(state.mainFlight),
-              viewports: state.viewports.map((viewport, index) =>
-                index === 0 ? { ...viewport, cameraState: withoutEyeOffsets(viewport.cameraState) } : viewport,
-              ),
+              viewports: withMainCamera(state.viewports, withoutEyeOffsets),
+              openedView: state.openedView && withMainCamera(state.openedView, withoutEyeOffsets),
             }))
           },
 
@@ -904,6 +933,8 @@ export const useViewportStore = create<ViewportStore>()(
             set((state) => ({
               cameraAtSelection: camera3dOf(state.viewports[0].cameraState),
               mainFlight: seenFrom(state.mainFlight, state.viewports[0].cameraState),
+              openedView: state.openedView && pictureOf(state.viewports),
+              openedLook: lookOf(state.viewports[0].cameraState),
             }))
           },
 
@@ -913,15 +944,20 @@ export const useViewportStore = create<ViewportStore>()(
               set({ mainFlight: { ...flight, turnWaits: true } })
               return
             }
-            const [main, ...insets] = get().viewports
-            if (!isCameraUnmoved(main.cameraState, get().cameraAtSelection)) return
-            set({ viewports: [{ ...main, cameraState: withHeading(main.cameraState, heading) }, ...insets] })
+            const { viewports, openedView, cameraAtSelection } = get()
+            if (!isCameraUnmoved(viewports[0].cameraState, cameraAtSelection)) return
+            const turned = (camera: ViewportCameraState) => withHeading(camera, heading)
+            set({
+              viewports: withMainCamera(viewports, turned),
+              openedView: openedView && withMainCamera(openedView, turned),
+            })
             get().markCameraUnmoved()
           },
 
           beginMainFlight: (kind) => {
             set((state) => ({
               mainFlight: { kind, turnWaits: false, seen: flyingCameraOf(state.viewports[0].cameraState) },
+              openedLook: lookAtTakeOff(state),
             }))
           },
 
@@ -1288,27 +1324,9 @@ export const useViewportStore = create<ViewportStore>()(
             // Handle null - deselecting airport (returning to main menu)
             if (icao === null) {
               set((current) => ({ cameraAtSelection: null, mainFlight: withoutWaitingTurn(current.mainFlight) }))
-              // Save current viewport config before deselecting
-              if (state.currentAirportIcao) {
-                const airportViewportConfigs = { ...state.airportViewportConfigs }
-                const existingConfig = airportViewportConfigs[state.currentAirportIcao]
-                airportViewportConfigs[state.currentAirportIcao] = {
-                  viewports: state.viewports.map((v) => ({
-                    ...v,
-                    cameraState: { ...v.cameraState, followingCallsign: null, preFollowState: null },
-                  })),
-                  activeViewportId: state.activeViewportId,
-                  // Preserve all saved settings from the existing config
-                  defaultConfig: existingConfig?.defaultConfig,
-                  default3d: existingConfig?.default3d,
-                  default2d: existingConfig?.default2d,
-                  bookmarks: existingConfig?.bookmarks,
-                  datablockPosition: existingConfig?.datablockPosition,
-                }
-                set({ airportViewportConfigs, currentAirportIcao: null })
-              }
+              set({ airportViewportConfigs: withScreenStored(state), currentAirportIcao: null, openedView: null })
               // The insets were saved with the airport above, and open again with it
-              set((current) => mainViewOnly(current.viewports))
+              set((current) => ({ ...mainViewOnly(current.viewports), openedLook: null }))
               return
             }
 
@@ -1316,49 +1334,27 @@ export const useViewportStore = create<ViewportStore>()(
 
             // Save current viewport config before switching (if we have an airport)
             if (state.currentAirportIcao && state.currentAirportIcao !== normalizedIcao) {
-              const airportViewportConfigs = { ...state.airportViewportConfigs }
-              const existingConfig = airportViewportConfigs[state.currentAirportIcao]
-              airportViewportConfigs[state.currentAirportIcao] = {
-                viewports: state.viewports.map((v) => ({
-                  ...v,
-                  cameraState: { ...v.cameraState, followingCallsign: null, preFollowState: null },
-                })),
-                activeViewportId: state.activeViewportId,
-                // Preserve all saved settings from the existing config
-                defaultConfig: existingConfig?.defaultConfig,
-                default3d: existingConfig?.default3d,
-                default2d: existingConfig?.default2d,
-                bookmarks: existingConfig?.bookmarks,
-                datablockPosition: existingConfig?.datablockPosition,
-              }
-              set({ airportViewportConfigs })
+              set({ airportViewportConfigs: withScreenStored(state) })
             }
 
-            // Load saved config for new airport, or create default
-            const savedConfig = state.airportViewportConfigs[normalizedIcao]
-            if (savedConfig) {
-              // Normalize to ensure main viewport has fixed ID (migration from old configs)
-              const normalized = normalizeLoadedViewports(savedConfig.viewports, savedConfig.activeViewportId)
-              set({
-                currentAirportIcao: normalizedIcao,
-                viewports: normalized.viewports,
-                activeViewportId: normalized.activeViewportId,
-              })
-            } else {
-              // Create fresh main viewport for new airport
-              // Apply custom heading from scenery or tower-positions.json if available
-              // Also apply 2D altitude from tower-positions if available
-              // Use global orbit settings for consistency across airports
+            // Without a view of this device the airport starts at its default: the heading of the scenery or
+            // tower-positions.json, the 2D altitude of the latter and the last used orbit settings
+            const freshMain = () => {
               const customHeading = useAirportStore.getState().customHeading ?? undefined
-              const position2d = modService.get2dPosition(normalizedIcao)
-              const topdownAltitude = position2d?.altitude
-              const mainViewport = createMainViewport(customHeading, state.globalOrbitSettings, topdownAltitude)
-              set({
-                currentAirportIcao: normalizedIcao,
-                viewports: [mainViewport],
-                activeViewportId: mainViewport.id,
-              })
+              const topdownAltitude = modService.get2dPosition(normalizedIcao)?.altitude
+              return createMainViewport(customHeading, state.globalOrbitSettings, topdownAltitude)
             }
+            // Another page of this device may have stored the airport since this one read it
+            const config = viewStorage.latestOf(normalizedIcao, state.airportViewportConfigs[normalizedIcao])
+            const { airportViewportConfigs } = get()
+            set({
+              currentAirportIcao: normalizedIcao,
+              airportViewportConfigs: config
+                ? { ...airportViewportConfigs, [normalizedIcao]: config }
+                : airportViewportConfigs,
+              flownView: null,
+              ...viewsToOpen(config, freshMain),
+            })
             set((current) => marksAfterSelection(current, state.currentAirportIcao !== normalizedIcao))
           },
 
@@ -1371,10 +1367,7 @@ export const useViewportStore = create<ViewportStore>()(
             const activeViewport = state.viewports.find((v) => v.id === state.activeViewportId)
             if (!activeViewport) return
 
-            const existingConfig = state.airportViewportConfigs[icao] ?? {
-              viewports: state.viewports,
-              activeViewportId: state.activeViewportId,
-            }
+            const existingConfig = configOnScreen(state, icao)
 
             const cam = activeViewport.cameraState
             const defaults: ViewModeDefaults = {
@@ -1408,26 +1401,13 @@ export const useViewportStore = create<ViewportStore>()(
 
             const config = state.airportViewportConfigs[icao]
             const currentViewMode = activeViewport.cameraState.viewMode
-            const savedDefaults = currentViewMode === 'topdown' ? config?.default2d : config?.default3d
+            const savedDefaults = savedDefaultOf(config, currentViewMode)
 
             if (savedDefaults) {
               // Apply saved defaults for the current view mode (doesn't change view mode)
-              const updatedViewports = updateViewportCameraState(state.viewports, state.activeViewportId, () => {
-                const updates: Partial<ViewportCameraState> = {
-                  heading: savedDefaults.heading,
-                  pitch: savedDefaults.pitch,
-                  fov: savedDefaults.fov,
-                  positionOffsetX: savedDefaults.positionOffsetX,
-                  positionOffsetY: savedDefaults.positionOffsetY,
-                  positionOffsetZ: savedDefaults.positionOffsetZ,
-                }
-                // Include topdown altitude for 2D mode
-                if (currentViewMode === 'topdown' && savedDefaults.topdownAltitude !== undefined) {
-                  updates.topdownAltitude = savedDefaults.topdownAltitude
-                }
-                return updates
+              set({
+                viewports: updateViewportCameraState(state.viewports, state.activeViewportId, () => savedDefaults),
               })
-              set({ viewports: updatedViewports })
             } else {
               // No user-saved default for this view mode, fall back to app default
               get().resetToAppDefault()
@@ -1547,10 +1527,7 @@ export const useViewportStore = create<ViewportStore>()(
             }
 
             // New config and bookmark objects, or the sync to the global settings sees no change
-            const existingConfig = state.airportViewportConfigs[icao] ?? {
-              viewports: state.viewports,
-              activeViewportId: state.activeViewportId,
-            }
+            const existingConfig = configOnScreen(state, icao)
             set({
               airportViewportConfigs: {
                 ...state.airportViewportConfigs,
@@ -1570,6 +1547,10 @@ export const useViewportStore = create<ViewportStore>()(
             const bookmark = state.airportViewportConfigs[icao]?.bookmarks?.[slot]
             if (!bookmark) return false
 
+            // Update URL params with bookmark in remote browser mode, before the view changes, whose camera is saved
+            // under the address
+            updateUrlParams(icao, slot)
+
             // Apply bookmark to active viewport
             set({
               viewports: updateViewportCameraState(state.viewports, state.activeViewportId, () => ({
@@ -1585,9 +1566,6 @@ export const useViewportStore = create<ViewportStore>()(
                 preFollowState: null,
               })),
             })
-
-            // Update URL params with bookmark in remote browser mode
-            updateUrlParams(icao, slot)
 
             return true
           },
@@ -1650,10 +1628,7 @@ export const useViewportStore = create<ViewportStore>()(
             useDatablockPositionStore.getState().clearAllOverrides()
 
             // Create immutable update for proper state change detection
-            const existingConfig = state.airportViewportConfigs[icao] ?? {
-              viewports: state.viewports,
-              activeViewportId: state.activeViewportId,
-            }
+            const existingConfig = configOnScreen(state, icao)
             const airportViewportConfigs = {
               ...state.airportViewportConfigs,
               [icao]: {
@@ -1745,8 +1720,8 @@ export const useViewportStore = create<ViewportStore>()(
         }
       },
       {
-        name: 'viewport-store',
-        storage: createJSONStorage(pageStorage),
+        name: viewStorage.name,
+        storage: viewStorage.storage,
         partialize: (state) => ({
           airportViewportConfigs: state.airportViewportConfigs,
           currentAirportIcao: state.currentAirportIcao,
@@ -1778,30 +1753,21 @@ useViewportStore.subscribe(
 
     scheduleAutoSave(() => {
       const state = useViewportStore.getState()
-      const icao = state.currentAirportIcao
-      if (!icao) return
-
-      const airportViewportConfigs = { ...state.airportViewportConfigs }
-      airportViewportConfigs[icao] = {
-        ...airportViewportConfigs[icao],
-        viewports: state.viewports.map((v) => ({
-          ...v,
-          cameraState: { ...v.cameraState, followingCallsign: null, preFollowState: null },
-        })),
-        activeViewportId: state.activeViewportId,
-      }
-
-      useViewportStore.setState({ airportViewportConfigs })
+      const airportViewportConfigs = withScreenStored(state)
+      if (airportViewportConfigs !== state.airportViewportConfigs) useViewportStore.setState({ airportViewportConfigs })
     })
   },
   { equalityFn: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
 )
 
+const sharedFormOf = createSharedFormReader()
+
 // Subscribe to global-relevant changes and sync to globalSettingsStore
-// This syncs: airportViewportConfigs (defaults, bookmarks, datablockPosition), globalOrbitSettings
+// This syncs the shared form of airportViewportConfigs (defaults, bookmarks, datablockPosition), globalOrbitSettings
+// and the last airport. A camera move changes none of them
 useViewportStore.subscribe(
   (state) => ({
-    airportViewportConfigs: state.airportViewportConfigs,
+    shared: sharedFormOf(state.airportViewportConfigs),
     globalOrbitSettings: state.globalOrbitSettings,
     currentAirportIcao: state.currentAirportIcao,
   }),

@@ -19,6 +19,7 @@ import { useInsetBinoculars } from '@/hooks/useInsetBinoculars'
 import { useBinocularStore } from '@/stores/binocularStore'
 import { insetAreaShare, insetIframeUrl } from '@/utils/insetAreaShare'
 import { useInsetLabelClickGuard } from '../../hooks/useInsetLabelClickGuard'
+import { withScreenStored } from '../../stores/viewport/deviceViews'
 import { useViewportStore } from '../../stores/viewportStore'
 import type { CameraStateUpdate } from '../../types/shared-worker'
 import { applyInsetCamera } from '../../utils/insetCamera'
@@ -146,23 +147,9 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
               }
 
               if (isFinal) {
-                // Manipulation ended - persist to airportViewportConfigs for global-settings.json sync
-                const icao = store.currentAirportIcao
-                if (icao) {
-                  const airportViewportConfigs = { ...store.airportViewportConfigs }
-                  const existingConfig = airportViewportConfigs[icao]
-                  airportViewportConfigs[icao] = {
-                    ...existingConfig,
-                    viewports: updatedViewports.map((v) => ({
-                      ...v,
-                      cameraState: { ...v.cameraState, followingCallsign: null, preFollowState: null },
-                    })),
-                    activeViewportId: store.activeViewportId,
-                  }
-                  useViewportStore.setState({ viewports: updatedViewports, airportViewportConfigs })
-                } else {
-                  useViewportStore.setState({ viewports: updatedViewports })
-                }
+                // Manipulation ended - persist to airportViewportConfigs, this device's views
+                const airportViewportConfigs = withScreenStored({ ...store, viewports: updatedViewports })
+                useViewportStore.setState({ viewports: updatedViewports, airportViewportConfigs })
               } else {
                 // Still manipulating - only update live state, don't persist yet
                 useViewportStore.setState({ viewports: updatedViewports })

@@ -263,6 +263,8 @@ describe('a settings read that fails', () => {
     const written = api.write.mock.calls[0][0]
     expect(written.cesiumIonToken).toBe('FILE-ion')
     expect(Object.keys(written.viewports.airportConfigs)).toEqual(['KOAK'])
+    const pageEntry = JSON.parse(localStorage.getItem('viewport-store') ?? '')
+    expect(pageEntry.state.airportViewportConfigs.KOAK.viewports[0].cameraState.heading).toBe(123)
   })
 
   it('holds the start-up until a retry succeeds', async () => {
@@ -620,7 +622,7 @@ describe('the load path rules', () => {
 describe('saved views when the page storage refuses to record the migration', () => {
   const refusesViewportMigration = (key: string): boolean => key === VIEWPORT_MIGRATION_KEY
 
-  it('loads the saved views from the file and keeps them when the store syncs', async () => {
+  it("takes the file's views once and keeps them on the device when the store syncs", async () => {
     useStorage({}, refusesViewportMigration)
     usePage()
     api.read.mockResolvedValue(savedViews())
@@ -639,8 +641,10 @@ describe('saved views when the page storage refuses to record the migration', ()
     await settle()
 
     expect(api.write).toHaveBeenCalled()
-    const written = api.write.mock.calls.at(-1)?.[0]
-    expect(Object.keys(written?.viewports.airportConfigs ?? {})).toEqual(['KSFO', 'KJFK'])
+    expect(api.write.mock.calls.at(-1)?.[0].viewports.airportConfigs).toEqual({})
+    const pageEntry = JSON.parse(localStorage.getItem('viewport-store') ?? '')
+    const heading = (icao: string) => pageEntry.state.airportViewportConfigs[icao].viewports[0].cameraState.heading
+    expect([heading('KSFO'), heading('KJFK')]).toEqual([90, 180])
   })
 
   it('leaves the old page views in place and loads the file views when the key is refused', async () => {

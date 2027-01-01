@@ -9,13 +9,14 @@ import type {
   CameraBookmark,
   GlobalAirportViewportConfig,
   GlobalCameraBookmark,
+  GlobalInsetCameraState,
   GlobalInsetViewport,
   GlobalViewModeDefaults,
   GlobalViewportSettings,
   ViewMode,
   Viewport,
+  ViewportCameraState,
 } from '../../types'
-import { DEFAULT_GLOBAL_VIEWPORT_SETTINGS } from '../../types'
 import type { DatablockPosition } from '../datablockPositionStore'
 import type { AirportViewportConfig, GlobalOrbitSettings, ViewModeDefaults } from './viewportHelpers'
 import { createMainViewport } from './viewportHelpers'
@@ -97,66 +98,12 @@ export const toGlobalCameraBookmark = (local: CameraBookmark): GlobalCameraBookm
 })
 
 /**
- * Convert local Viewport to global inset format
- * Only includes essential fields for persistence
- */
-export const toGlobalInsetViewport = (local: Viewport): GlobalInsetViewport => ({
-  id: local.id,
-  label: local.label,
-  layout: {
-    x: local.layout.x,
-    y: local.layout.y,
-    width: local.layout.width,
-    height: local.layout.height,
-    zIndex: local.layout.zIndex,
-  },
-  cameraState: {
-    viewMode: local.cameraState.viewMode,
-    heading: local.cameraState.heading,
-    pitch: local.cameraState.pitch,
-    fov: local.cameraState.fov,
-    positionOffsetX: local.cameraState.positionOffsetX,
-    positionOffsetY: local.cameraState.positionOffsetY,
-    positionOffsetZ: local.cameraState.positionOffsetZ,
-    topdownAltitude: local.cameraState.topdownAltitude,
-    followMode: local.cameraState.followMode,
-    followZoom: local.cameraState.followZoom,
-    orbitDistance: local.cameraState.orbitDistance,
-    orbitHeading: local.cameraState.orbitHeading,
-    orbitPitch: local.cameraState.orbitPitch,
-  },
-})
-
-/**
- * Convert a viewport's camera state to global format
- */
-const toGlobalCameraState = (cameraState: Viewport['cameraState']) => ({
-  viewMode: cameraState.viewMode,
-  heading: cameraState.heading,
-  pitch: cameraState.pitch,
-  fov: cameraState.fov,
-  positionOffsetX: cameraState.positionOffsetX,
-  positionOffsetY: cameraState.positionOffsetY,
-  positionOffsetZ: cameraState.positionOffsetZ,
-  topdownAltitude: cameraState.topdownAltitude,
-  followMode: cameraState.followMode,
-  followZoom: cameraState.followZoom,
-  orbitDistance: cameraState.orbitDistance,
-  orbitHeading: cameraState.orbitHeading,
-  orbitPitch: cameraState.orbitPitch,
-})
-
-/**
  * Convert local AirportViewportConfig to global format
- * Exports main viewport camera, defaults, bookmarks, datablockPosition, and inset viewport configs
+ * Exports what devices share: defaults, bookmarks and datablockPosition. The views stay on the device
  */
 export const toGlobalAirportConfig = (local: AirportViewportConfig): GlobalAirportViewportConfig => {
   const global: GlobalAirportViewportConfig = {}
 
-  // Export main viewport camera state
-  if (local.viewports && local.viewports.length > 0) {
-    global.mainCamera = toGlobalCameraState(local.viewports[0].cameraState)
-  }
   if (local.default3d) {
     global.default3d = toGlobalViewModeDefaults(local.default3d)
   }
@@ -175,27 +122,31 @@ export const toGlobalAirportConfig = (local: AirportViewportConfig): GlobalAirpo
   if (local.datablockPosition !== undefined) {
     global.datablockPosition = local.datablockPosition
   }
-  // Export inset viewports (all viewports except the first one which is main)
-  if (local.viewports && local.viewports.length > 1) {
-    global.insets = local.viewports.slice(1).map(toGlobalInsetViewport)
-  }
 
   return global
 }
 
 /**
- * Convert all local airport configs to global format
+ * Convert all local airport configs to global format, leaving out airports with nothing to share
+ */
+export const toGlobalAirportConfigs = (
+  airportConfigs: Record<string, AirportViewportConfig>,
+): Record<string, GlobalAirportViewportConfig> =>
+  Object.fromEntries(
+    Object.entries(airportConfigs)
+      .map(([icao, config]): [string, GlobalAirportViewportConfig] => [icao, toGlobalAirportConfig(config)])
+      .filter(([, config]) => Object.keys(config).length > 0),
+  )
+
+/**
+ * Convert the local viewport settings to global format
  */
 export const toGlobalViewportSettings = (
   airportConfigs: Record<string, AirportViewportConfig>,
   orbitSettings: GlobalOrbitSettings,
   currentAirportIcao: string | null,
 ): GlobalViewportSettings => ({
-  airportConfigs: Object.fromEntries(
-    Object.entries(airportConfigs)
-      .map(([icao, config]) => [icao, toGlobalAirportConfig(config)])
-      .filter(([, config]) => Object.keys(config as object).length > 0),
-  ),
+  airportConfigs: toGlobalAirportConfigs(airportConfigs),
   orbitSettings,
   lastAirportIcao: currentAirportIcao,
 })
@@ -254,85 +205,55 @@ const validateFollowMode = (followMode: string): 'tower' | 'orbit' => {
 }
 
 /**
- * Convert global inset viewport to local Viewport format
+ * Convert global camera state to local ViewportCameraState
  */
-export const fromGlobalInsetViewport = (global: GlobalInsetViewport): Viewport => ({
-  id: global.id,
-  label: global.label,
-  layout: {
-    x: global.layout.x,
-    y: global.layout.y,
-    width: global.layout.width,
-    height: global.layout.height,
-    zIndex: global.layout.zIndex,
-  },
-  cameraState: {
-    viewMode: validateViewMode(global.cameraState.viewMode),
-    heading: global.cameraState.heading,
-    pitch: global.cameraState.pitch,
-    fov: global.cameraState.fov,
-    positionOffsetX: global.cameraState.positionOffsetX,
-    positionOffsetY: global.cameraState.positionOffsetY,
-    positionOffsetZ: global.cameraState.positionOffsetZ,
-    topdownAltitude: global.cameraState.topdownAltitude,
-    followingCallsign: null,
-    followMode: validateFollowMode(global.cameraState.followMode),
-    followZoom: global.cameraState.followZoom,
-    preFollowState: null,
-    orbitDistance: global.cameraState.orbitDistance,
-    orbitHeading: global.cameraState.orbitHeading,
-    orbitPitch: global.cameraState.orbitPitch,
-    lookAtTarget: null,
-    pendingLookAtPosition: null,
-    cameraVersion: 0,
-    savedMode3dState: null,
-    savedMode2dState: null,
-  },
+const fromGlobalCameraState = (global: GlobalInsetCameraState): ViewportCameraState => ({
+  viewMode: validateViewMode(global.viewMode),
+  heading: global.heading,
+  pitch: global.pitch,
+  fov: global.fov,
+  positionOffsetX: global.positionOffsetX,
+  positionOffsetY: global.positionOffsetY,
+  positionOffsetZ: global.positionOffsetZ,
+  topdownAltitude: global.topdownAltitude,
+  followingCallsign: null,
+  followMode: validateFollowMode(global.followMode),
+  followZoom: global.followZoom,
+  preFollowState: null,
+  orbitDistance: global.orbitDistance,
+  orbitHeading: global.orbitHeading,
+  orbitPitch: global.orbitPitch,
+  lookAtTarget: null,
+  pendingLookAtPosition: null,
+  cameraVersion: 0,
+  savedMode3dState: null,
+  savedMode2dState: null,
 })
 
 /**
- * Convert global camera state to local ViewportCameraState
+ * Convert global inset viewport to local Viewport format
  */
-const fromGlobalCameraState = (global: GlobalAirportViewportConfig['mainCamera']): Viewport['cameraState'] | null => {
-  if (!global) return null
-  return {
-    viewMode: validateViewMode(global.viewMode),
-    heading: global.heading,
-    pitch: global.pitch,
-    fov: global.fov,
-    positionOffsetX: global.positionOffsetX,
-    positionOffsetY: global.positionOffsetY,
-    positionOffsetZ: global.positionOffsetZ,
-    topdownAltitude: global.topdownAltitude,
-    followingCallsign: null,
-    followMode: validateFollowMode(global.followMode),
-    followZoom: global.followZoom,
-    preFollowState: null,
-    orbitDistance: global.orbitDistance,
-    orbitHeading: global.orbitHeading,
-    orbitPitch: global.orbitPitch,
-    lookAtTarget: null,
-    pendingLookAtPosition: null,
-    cameraVersion: 0,
-    savedMode3dState: null,
-    savedMode2dState: null,
-  }
+const fromGlobalInsetViewport = ({ id, label, layout, cameraState }: GlobalInsetViewport): Viewport => ({
+  id,
+  label,
+  layout: { x: layout.x, y: layout.y, width: layout.width, height: layout.height, zIndex: layout.zIndex },
+  cameraState: fromGlobalCameraState(cameraState),
+})
+
+/**
+ * The main view and insets a global config holds, or an empty list when it holds none
+ */
+export const viewsFromGlobal = ({ mainCamera, insets }: GlobalAirportViewportConfig): Viewport[] => {
+  if (!mainCamera && !insets?.length) return []
+  const main = createMainViewport()
+  const cameraState = mainCamera ? fromGlobalCameraState(mainCamera) : main.cameraState
+  return [{ ...main, cameraState }, ...(insets ?? []).map(fromGlobalInsetViewport)]
 }
 
 /**
- * Merge global AirportViewportConfig into local config
- * Preserves local viewport state while updating persisted fields
- *
- * @param local - The local config (may be undefined if no local state exists)
- * @param global - The global config to merge from
- * @param fallbackMainViewport - Optional main viewport to use when local is undefined
- *                               (used when restoring from global settings only)
+ * The fields of a local config that the global one sets. The views are the device's own and never among them
  */
-export const mergeGlobalAirportConfig = (
-  local: AirportViewportConfig | undefined,
-  global: GlobalAirportViewportConfig,
-  fallbackMainViewport?: Viewport,
-): Partial<AirportViewportConfig> => {
+export const mergeGlobalAirportConfig = (global: GlobalAirportViewportConfig): Partial<AirportViewportConfig> => {
   const updates: Partial<AirportViewportConfig> = {}
 
   if (global.default3d) {
@@ -352,28 +273,6 @@ export const mergeGlobalAirportConfig = (
   }
   if (global.datablockPosition !== undefined) {
     updates.datablockPosition = global.datablockPosition as DatablockPosition
-  }
-
-  // Build viewports array with main camera and insets from global
-  const insetViewports = global.insets?.map(fromGlobalInsetViewport) ?? []
-  const mainCameraState = fromGlobalCameraState(global.mainCamera)
-
-  if (local?.viewports && local.viewports.length > 0) {
-    // Have local viewports - update main viewport camera from global, replace insets
-    const mainViewport = {
-      ...local.viewports[0],
-      cameraState: mainCameraState ?? local.viewports[0].cameraState,
-    }
-    updates.viewports = [mainViewport, ...insetViewports]
-  } else if (fallbackMainViewport) {
-    // No local viewports - use fallback main with global camera state + global insets
-    const mainViewport = mainCameraState
-      ? { ...fallbackMainViewport, cameraState: mainCameraState }
-      : fallbackMainViewport
-    updates.viewports = [mainViewport, ...insetViewports]
-  } else if (mainCameraState || insetViewports.length > 0) {
-    // No local or fallback - can't create viewports without a main viewport base
-    // This case shouldn't happen in practice
   }
 
   return updates
@@ -402,132 +301,4 @@ export const scheduleGlobalSync = (syncFunc: () => void) => {
     globalSyncTimer = null
     pendingSyncFunc = null
   }, GLOBAL_SYNC_DELAY)
-}
-
-/**
- * Sync viewportStore state to globalSettingsStore
- * This is called by the main store and requires the store getter
- */
-export const createSyncToGlobalSettings = (
-  getState: () => {
-    airportViewportConfigs: Record<string, AirportViewportConfig>
-    globalOrbitSettings: GlobalOrbitSettings
-    currentAirportIcao: string | null
-  },
-  getGlobalSettingsStore: () => {
-    setViewports: (settings: GlobalViewportSettings) => Promise<void>
-  },
-) => {
-  return () => {
-    const state = getState()
-    const globalSettings = toGlobalViewportSettings(
-      state.airportViewportConfigs,
-      state.globalOrbitSettings,
-      state.currentAirportIcao,
-    )
-
-    getGlobalSettingsStore()
-      .setViewports(globalSettings)
-      .catch((err) => {
-        console.error('[GlobalSettingsSync] Failed to sync to global settings:', err)
-      })
-  }
-}
-
-/**
- * Load viewport settings from globalSettingsStore and merge into viewportStore
- */
-export const createLoadFromGlobalSettings = (
-  getGlobalSettingsStore: () => {
-    initialized: boolean
-    viewports: GlobalViewportSettings | null
-  },
-  getViewportState: () => {
-    airportViewportConfigs: Record<string, AirportViewportConfig>
-    globalOrbitSettings: GlobalOrbitSettings
-  },
-  setViewportState: (state: {
-    airportViewportConfigs: Record<string, AirportViewportConfig>
-    globalOrbitSettings: GlobalOrbitSettings
-  }) => void,
-) => {
-  return () => {
-    const globalState = getGlobalSettingsStore()
-
-    // Only proceed if global settings are initialized
-    if (!globalState.initialized) {
-      console.log('[GlobalSettingsSync] Global settings not initialized yet, skipping load')
-      return
-    }
-
-    try {
-      // Set flag to prevent sync loop
-      isLoadingFromGlobal = true
-
-      const globalViewports = globalState.viewports || DEFAULT_GLOBAL_VIEWPORT_SETTINGS
-
-      // Validate that airportConfigs is an object
-      if (!globalViewports.airportConfigs || typeof globalViewports.airportConfigs !== 'object') {
-        console.warn('[GlobalSettingsSync] Global settings has invalid airportConfigs, skipping load')
-        return
-      }
-
-      const state = getViewportState()
-      const updatedConfigs = { ...state.airportViewportConfigs }
-
-      // Merge global configs into local configs
-      for (const [icao, globalConfig] of Object.entries(globalViewports.airportConfigs)) {
-        // Validate that globalConfig is an object
-        if (!globalConfig || typeof globalConfig !== 'object') {
-          console.warn(`[GlobalSettingsSync] Invalid config for ${icao}, skipping`)
-          continue
-        }
-
-        const localConfig = updatedConfigs[icao]
-
-        if (localConfig) {
-          // Merge into existing config
-          const mergedUpdates = mergeGlobalAirportConfig(localConfig, globalConfig)
-          updatedConfigs[icao] = { ...localConfig, ...mergedUpdates }
-        } else {
-          // No local config - create new config and restore from global
-          // Create a main viewport first so we can restore insets from global
-          const orbitSettings =
-            globalViewports.orbitSettings && typeof globalViewports.orbitSettings === 'object'
-              ? globalViewports.orbitSettings
-              : undefined
-          const mainViewport = createMainViewport(undefined, orbitSettings)
-
-          // Pass the main viewport as fallback so insets can be restored from global
-          const mergedUpdates = mergeGlobalAirportConfig(undefined, globalConfig, mainViewport)
-
-          // Start with main viewport, then apply merged updates (which may include restored insets)
-          updatedConfigs[icao] = {
-            viewports: mergedUpdates.viewports || [mainViewport],
-            activeViewportId: mainViewport.id,
-            ...mergedUpdates,
-          }
-        }
-      }
-
-      // Validate orbitSettings before using
-      const orbitSettings =
-        globalViewports.orbitSettings && typeof globalViewports.orbitSettings === 'object'
-          ? globalViewports.orbitSettings
-          : state.globalOrbitSettings
-
-      // Update state
-      setViewportState({
-        airportViewportConfigs: updatedConfigs,
-        globalOrbitSettings: orbitSettings,
-      })
-
-      console.log('[GlobalSettingsSync] Loaded from global settings')
-    } catch (error) {
-      console.error('[GlobalSettingsSync] Failed to load from global settings:', error)
-    } finally {
-      // Always clear the flag, even if an error occurred
-      isLoadingFromGlobal = false
-    }
-  }
 }

@@ -3,11 +3,17 @@
  * Handles one-time migrations from legacy data formats
  */
 
+import type { GlobalAirportViewportConfig } from '@/types'
 import { isTauri } from '@/utils/tauriApi'
+import { loadPlainUrlCameras, removePlainUrlCamera } from '@/utils/urlParams'
+import { type AirportConfigs, withSharedViews, withUrlCameraStored } from './deviceViews'
 import type { AirportViewportConfig, GlobalOrbitSettings } from './viewportHelpers'
 
 // v2 includes mainCamera which wasn't synced in v1
 export const VIEWPORT_MIGRATION_KEY = 'viewport-store-global-migration-v2'
+
+/** Set once the desktop has taken the views it once shared through the settings file */
+const DEVICE_VIEWS_KEY = 'viewport-store-device-views'
 
 // =============================================================================
 // Migration: localStorage → globalSettingsStore
@@ -15,8 +21,7 @@ export const VIEWPORT_MIGRATION_KEY = 'viewport-store-global-migration-v2'
 
 /**
  * Migrate viewport data from localStorage to global settings (one-time migration)
- * After migration, clears airportViewportConfigs from localStorage since all
- * viewport data should now be stored globally.
+ * localStorage keeps its airportViewportConfigs, the home of the device's own views.
  */
 export const migrateToGlobalSettings = (
   getGlobalSettingsState: () => {
@@ -64,22 +69,53 @@ export const migrateToGlobalSettings = (
     syncToGlobalSettings()
   }
 
-  // Clear airportViewportConfigs from localStorage after migration
-  // The data is now in global-settings.json and should be the source of truth
+  console.log('[ViewportMigrations] Migration to global settings complete')
+}
+
+// =============================================================================
+// Views each device keeps itself
+// =============================================================================
+
+/** The part of the viewport store that holds the saved views */
+interface ConfigsStore {
+  getState: () => { airportViewportConfigs: AirportConfigs; globalOrbitSettings: GlobalOrbitSettings }
+  setState: (state: { airportViewportConfigs: AirportConfigs }) => void
+}
+
+/**
+ * Gives the desktop, once, the views the settings file still holds, where it has no view of its own
+ *
+ * @param store - The viewport store
+ * @param shared - The file's airports as read, before any sync strips their views
+ */
+export const takeSharedViews = (
+  store: ConfigsStore,
+  shared: Record<string, GlobalAirportViewportConfig> | undefined,
+): void => {
+  if (!isTauri() || localStorage.getItem(DEVICE_VIEWS_KEY)) return
+
+  // Taken again at every start, the file's views would come back after the user cleared the device's own
   try {
-    const viewportStoreRaw = localStorage.getItem('viewport-store')
-    if (viewportStoreRaw) {
-      const viewportStoreData = JSON.parse(viewportStoreRaw)
-      if (viewportStoreData?.state?.airportViewportConfigs) {
-        // Keep only essential state, clear the per-airport configs
-        viewportStoreData.state.airportViewportConfigs = {}
-        localStorage.setItem('viewport-store', JSON.stringify(viewportStoreData))
-        console.log('[ViewportMigrations] Cleared airportViewportConfigs from localStorage')
-      }
-    }
-  } catch (e) {
-    console.error('[ViewportMigrations] Failed to clear localStorage:', e)
+    localStorage.setItem(DEVICE_VIEWS_KEY, 'done')
+  } catch (error) {
+    console.error('[ViewportMigrations] Shared views not taken: that could not be recorded:', error)
+    return
   }
 
-  console.log('[ViewportMigrations] Migration to global settings complete')
+  store.setState({ airportViewportConfigs: withSharedViews(store.getState().airportViewportConfigs, shared ?? {}) })
+}
+
+/**
+ * Lays each camera a browser stored for an address without a bookmark over the airport's stored view, and removes
+ * it; that it is gone is the record. One that cannot be read is only removed
+ */
+export const takePlainUrlCameras = (store: ConfigsStore): void => {
+  for (const { airport, camera } of loadPlainUrlCameras()) {
+    if (camera) {
+      const { airportViewportConfigs: configs, globalOrbitSettings } = store.getState()
+      const config = withUrlCameraStored(configs[airport], camera, globalOrbitSettings)
+      store.setState({ airportViewportConfigs: { ...configs, [airport]: config } })
+    }
+    removePlainUrlCamera(airport)
+  }
 }

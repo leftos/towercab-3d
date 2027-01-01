@@ -59,7 +59,8 @@ import { useRunwayStore } from './stores/runwayStore'
 import { useSceneryStore } from './stores/sceneryStore'
 import { useSettingsStore } from './stores/settingsStore'
 import { useUIFeedbackStore } from './stores/uiFeedbackStore'
-import { flushPendingGlobalSync } from './stores/viewport'
+import { flushPendingGlobalSync, updateViewportCameraState } from './stores/viewport'
+import { withUrlCamera } from './stores/viewport/deviceViews'
 import { useViewportStore } from './stores/viewportStore'
 import { useVnasStore } from './stores/vnasStore'
 import { useWeatherStore } from './stores/weatherStore'
@@ -73,8 +74,25 @@ import {
   getUrlAirportParams,
   loadUrlCameraState,
   scheduleSaveUrlCameraState,
+  updateUrlParams,
 } from './utils/urlParams'
 import { isOrbitWithoutAirport } from './utils/viewingContext'
+
+/** Shows the camera stored for a bookmark's address, else the bookmark; the address names the bookmark again */
+function showBookmarkAddress(airport: string, bookmark: number): void {
+  const stored = loadUrlCameraState(airport, bookmark)
+  const { viewports, activeViewportId, loadBookmark, markCameraUnmoved } = useViewportStore.getState()
+  if (stored) {
+    updateUrlParams(airport, bookmark)
+    useViewportStore.setState({
+      viewports: updateViewportCameraState(viewports, activeViewportId, (camera) => withUrlCamera(camera, stored)),
+    })
+  } else if (!loadBookmark(bookmark)) {
+    return
+  }
+  // The restored view is where this page starts; the user has moved nothing yet
+  markCameraUnmoved()
+}
 
 /** What the loading screen shows while the global settings cannot be read, undefined when they can */
 function useSettingsFailure(): SettingsFailure | undefined {
@@ -386,49 +404,12 @@ function App() {
     if (airport && airports.has(airport)) {
       selectAirport(airport)
 
-      // Apply view after a frame delay so the airport camera is set up first
-      requestAnimationFrame(() => {
-        // Each URL (airport+bookmark combo) has its own saved camera in localStorage.
-        // Restore it so reopening the same tab/bookmark picks up where the user left off.
-        const savedCamera = loadUrlCameraState(airport, bookmark)
-        if (savedCamera) {
-          const store = useViewportStore.getState()
-          useViewportStore.setState({
-            viewports: store.viewports.map((v) =>
-              v.id === store.activeViewportId
-                ? {
-                    ...v,
-                    cameraState: {
-                      ...v.cameraState,
-                      viewMode: savedCamera.viewMode === 'topdown' ? 'topdown' : '3d',
-                      heading: savedCamera.heading,
-                      pitch: savedCamera.pitch,
-                      fov: savedCamera.fov,
-                      positionOffsetX: savedCamera.positionOffsetX,
-                      positionOffsetY: savedCamera.positionOffsetY,
-                      positionOffsetZ: savedCamera.positionOffsetZ,
-                      topdownAltitude: savedCamera.topdownAltitude,
-                      followingCallsign: null,
-                      preFollowState: null,
-                    },
-                  }
-                : v,
-            ),
-          })
-        } else if (bookmark !== null) {
-          useViewportStore.getState().loadBookmark(bookmark)
-        } else {
-          // Apply user's saved default view for this airport (synced from host via global settings).
-          // Without this, remote browsers that have no local camera history would show a bare default.
-          useViewportStore.getState().resetToDefault()
-        }
-        // The restored view is where this page starts; the user has moved nothing yet
-        useViewportStore.getState().markCameraUnmoved()
-      })
+      // An address without a bookmark shows the view the selection restored. Apply a bookmark's view after a frame
+      // delay so the airport camera is set up first
+      if (bookmark !== null) requestAnimationFrame(() => showBookmarkAddress(airport, bookmark))
     }
 
-    // Persist camera state changes under the address (debounced, 2s hysteresis), which names the airport only once
-    // one is on screen
+    // Persist camera state changes under an address with a bookmark (debounced, 2s hysteresis)
     const unsubscribe = useViewportStore.subscribe(
       (state) => {
         const active = state.viewports.find((v) => v.id === state.activeViewportId)

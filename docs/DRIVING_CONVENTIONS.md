@@ -69,7 +69,7 @@ The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, 
 
 The page points Cesium's ion server at the dev server's `/api/ion/` route (dev builds only), which forwards `GET /v1/assets/<id>/endpoint` to ion with the real token added server-side, so the browser holds only the per-asset tokens ion returns. With a fake or missing token the forwarder answers 401 (an ion token in the dev settings is required for terrain and imagery).
 
-The headless page counts as a remote browser, so a reload of its address brings back the airport and the camera stored for it (`tc3d-url-cam:{ICAO}`), which beats the airport's saved default view. A check that reloads says whether the page was first opened by a link (`?airport=`) or the airport was picked from the menu.
+The headless page counts as a remote browser, so a reload of its address brings back the airport and the view its `localStorage` keeps of it (`viewport-store`), which beats the airport's saved default view. Under an address with a bookmark, the camera stored for that address (`tc3d-url-cam:{ICAO}:{slot}`) wins.
 
 Only same-origin script calls are served: a request marked `Sec-Fetch-Mode: navigate` or `Sec-Fetch-Site: cross-site` gets 403 JSON (so opening an API URL with `browser_navigate` fails), a request without fetch metadata (curl, Node) is served, and the dev API answers loopback sockets only and checks `Host` and `Origin` itself.
 

@@ -117,11 +117,23 @@ viewportStore.loadBookmark(slot=42)
 useCesiumCamera detects the change and moves the camera
 ```
 
-A saved default view (`saveCurrentAsDefault`) takes the same path. A page reads the views in `global-settings.json` when it loads (`loadFromGlobalSettings`), so another device sees a new bookmark on its next load.
+A saved default view (`saveCurrentAsDefault`) takes the same path. A page reads the default views, bookmarks and label positions in `global-settings.json` when it loads (`loadFromGlobalSettings`), so another device sees a new bookmark on its next load.
 
 The sync works by comparing configs, so an action that changes a saved view builds new config objects rather than editing the stored ones. An inset never syncs, and `globalSettingsApi.write` blocks a write from one.
 
-A remote browser also keeps the main view's camera on its own device, per address, and that one wins over the saved views when the page loads ([remote-browser.md](../remote-browser.md), "Airport Links and the View After a Reload").
+A remote browser also keeps a camera for each address with a bookmark, and that one wins over the bookmark when the page loads ([remote-browser.md](../remote-browser.md), "Airport Links and the View After a Reload").
+
+### Views Each Device Keeps
+
+An airport's view (`viewports` and `activeViewportId` in `airportViewportConfigs`) stays in the device's `viewport-store`. `toGlobalAirportConfig` shares only default views, bookmarks and the label position, and the store syncs only when that shared form, the orbit settings or the last airport change, so a camera move posts nothing to the host.
+
+An empty `viewports` list means the device has no view. `viewsToOpen` (`stores/viewport/deviceViews.ts`) then lays the airport's saved default view over a fresh main view, which holds the app's default.
+
+Such a view is stored only once it differs from what opened (`openedView`, `isUntouched`), and the heading and pitch a flight writes do not count (`withFlightWritten`).
+
+Every page of a device shares the one entry. `stores/viewport/viewStorage.ts` writes only the airports its page changed, judged by content, and a selection takes what another page stored since (`latestOf`).
+
+`mainCamera` and `insets` in `global-settings.json` are never written. The desktop reads them once, for airports it has no view of (`takeSharedViews`, mark `viewport-store-device-views`). A browser lays each `tc3d-url-cam:{ICAO}` camera over that airport's view and removes the key (`takePlainUrlCameras`).
 
 ## Binoculars
 
@@ -174,7 +186,7 @@ Performance Optimizations for Insets:
 - Tile cache: the inset cache setting (50, 200 or match main), trimmed at exactly that size (the main view trims at ten times its size)
 ```
 
-Leaving the airport for the main menu saves its views, then closes the insets (`mainViewOnly`, `stores/viewport/mainViewOnly.ts`); they open again when the airport is picked.
+Leaving the airport for the main menu saves its views (an untouched one excepted), then closes the insets (`mainViewOnly`, `stores/viewport/mainViewOnly.ts`); they open again when the airport is picked.
 
 ### Viewport Activation
 
@@ -228,8 +240,8 @@ airportStore
 viewportStore (PRIMARY CAMERA STORE)
 ├─ viewports: Viewport[]
 ├─ activeViewportId: string
-├─ airportViewportConfigs: bookmarks, default views, insets, label position
-├─ Saved in: localStorage, and synced to globalSettingsStore (shared across devices)
+├─ airportViewportConfigs: per airport the views (main and insets), activeViewportId, default views, bookmarks, label position
+├─ Saved in: localStorage; default views, bookmarks, label positions and orbit settings also sync to globalSettingsStore (shared)
 └─ Used by:
      ├─ useCesiumCamera (read/write camera state)
      ├─ useCameraInput (write camera deltas, touch controls in remote mode)
@@ -293,6 +305,7 @@ useInsetTurns(viewer, { isInset, maxFps })
 - `hooks/`: Frame hook (useFrameListeners: performance phase marks, the GPU timer, camera-position tracking)
 - `stores/airportStore.ts`
 - `stores/viewportStore.ts`: PRIMARY CAMERA STORE
+- `stores/viewport/deviceViews.ts`, `stores/viewport/viewStorage.ts`: the views a device keeps, and the storage entry its pages share
 - `stores/binocularStore.ts`, `stores/binocularPress.ts`: the zoom's state, not saved, and what a press of the key or button does
 - `stores/viewResets.ts`: tells of a view about to be put back to a default; imports no store
 - `hooks/useBinocularCamera.ts`, `hooks/useBinocularKeys.ts`, `hooks/useInsetBinoculars.ts`, `hooks/useBinocularFrame.ts`: the binoculars' hooks
@@ -314,6 +327,7 @@ useInsetTurns(viewer, { isInset, maxFps })
 
 ## Footguns
 
+- **A flight's heading and pitch** are written through `withFlightWritten`, or the flight counts as the user's move and the airport gets a stored view.
 - **A new per-viewport camera field** goes into `CameraStateUpdate` (`types/shared-worker.ts`) and both ways between the main window and an inset, or insets silently drop it.
 
   To the inset (`camera-update`): `buildCameraPayload` in `components/Viewport/InsetCesiumViewer.tsx` and `applyInsetCameraMessage` in `utils/insetCamera.ts`. From the inset (`camera-change`): the field lists in `utils/insetCameraReporter.ts`.
@@ -323,3 +337,4 @@ useInsetTurns(viewer, { isInset, maxFps })
 - `tests/viewportStore.defaultCamera.test.ts`, `tests/useCesiumCamera.test.ts`, `tests/useTowerGround.test.ts` and `tests/orbitDefaults.test.ts`: where the camera stands.
 - `hooks/useBinocularCamera.test.ts`, `hooks/useBinocularKeys.test.ts`, `hooks/useCameraInput.binoculars.test.ts` and the other `*inocular*.test.ts` files: the binoculars.
 - `stores/viewportStore.insetPersistence.test.ts` and `hooks/useInsetStoreSync.test.ts`: insets.
+- `tests/viewportDeviceViews.test.ts` and `stores/viewport/deviceViews.test.ts`: what a device stores and what it shares.

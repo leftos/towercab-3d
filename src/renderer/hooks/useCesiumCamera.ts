@@ -4,6 +4,7 @@ import { resolveCameraPoint, type TowerView } from '@/utils/towerHeight'
 import { AIRPORT_FLYTO_DURATION, CAMERA_MIN_AGL, GLOBE_FLYTO_DURATION, GLOBE_VIEW_HEIGHT } from '../constants/camera'
 import { useAirportStore } from '../stores/airportStore'
 import { useSettingsStore } from '../stores/settingsStore'
+import { withFlightWritten } from '../stores/viewport/deviceViews'
 import { MAIN_VIEWPORT_ID } from '../stores/viewport/viewportHelpers'
 import { useViewportStore } from '../stores/viewportStore'
 import type { ViewMode } from '../types'
@@ -40,13 +41,11 @@ interface Landing {
 /** Writes the flight's exact target, unless the view has since left the airport, the mode or the free camera */
 function holdTarget({ viewportId, icao, viewMode, heading, pitch }: Landing): void {
   if ((useAirportStore.getState().currentAirport?.icao ?? null) !== icao) return
-  useViewportStore.setState((prev) => ({
-    viewports: prev.viewports.map((v) =>
-      v.id === viewportId && v.cameraState.viewMode === viewMode && !v.cameraState.followingCallsign
-        ? { ...v, cameraState: { ...v.cameraState, heading, pitch } }
-        : v,
-    ),
-  }))
+  useViewportStore.setState((prev) => {
+    const camera = prev.viewports.find((v) => v.id === viewportId)?.cameraState
+    if (camera?.viewMode !== viewMode || camera.followingCallsign) return prev
+    return withFlightWritten(prev, viewportId, { heading, pitch })
+  })
 }
 
 /** A first scenery install waits for the main view's flight, so the store hears of its start and end */
@@ -501,9 +500,9 @@ export function useCesiumCamera(
         const cameraPitch = Cesium.Math.toDegrees(viewer.camera.pitch)
         const normalizedHeading = ((cameraHeading % 360) + 360) % 360
         const moved = Math.abs(normalizedHeading - state.heading) > 0.5 || Math.abs(cameraPitch - state.pitch) > 0.5
-        const written = moved ? { heading: normalizedHeading, pitch: cameraPitch } : {}
-        checkFlight(viewportId, written)
-        if (moved) updateCameraState(written)
+        const written = { heading: normalizedHeading, pitch: cameraPitch }
+        checkFlight(viewportId, moved ? written : {})
+        if (moved) useViewportStore.setState((prev) => withFlightWritten(prev, viewportId, written))
         return
       }
 

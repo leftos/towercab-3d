@@ -5,8 +5,6 @@
 
 // Global settings sync
 export {
-  createLoadFromGlobalSettings,
-  createSyncToGlobalSettings,
   flushPendingGlobalSync,
   fromGlobalCameraBookmark,
   fromGlobalViewModeDefaults,

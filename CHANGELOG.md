@@ -16,6 +16,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - A livery you have installed for an aircraft's registration, or its exact type and airline, now wins over a VMR rule; rules fill the gaps.
 - Weather now loads with that of the stations around the airport, so an airport close by shows its own at once.
 - Converted FSLTL and AIG models take up over a quarter less disk space, and their paint looks smoother from afar.
+- Each device now keeps its own last view of every airport, insets included; a browser no longer takes over or replaces the desktop's.
+- An airport you have no view of on this device now opens at its saved default view, also from the menu.
 - Going back to the main menu now closes the insets; they come back when you choose the airport again.
 - RealTraffic's real-world aircraft stop while you are in a vNAS session, and come back when you leave it.
 - After a shower, wet runways and aprons now take on a little of the clearing sky's blue instead of a flat grey haze.

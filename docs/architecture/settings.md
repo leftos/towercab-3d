@@ -15,7 +15,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | A setting that needs a restart, or how the app restarts | `components/UI/settings/restartWait.ts` → `components/UI/settings/changedHooks.ts` (`useWaitingIds`) → `components/UI/SettingsDrawer.tsx` and `settings/SettingRow.tsx` (the buttons) → `services/UpdateService.ts` → `stores/realTrafficStore.ts` (`signOut`) → `stores/globalSettingsStore.ts` (`msfsUpdatesSaved`) → `src-tauri/src/lib.rs` (`restart_app`, `wait_for_previous_app`, `joined_webview2_args`) → `components/UI/settings/restartWait.test.ts` | "Settings waiting for a restart" below |
 | Rename or remove a per-device setting | `types/settings.ts` → `stores/settingsStore.ts` (the clamp, `migrateOldSettings`, `importSettings`, `MIGRATIONS` and the persist `version`) → `stores/nightSettingsMigration.ts` (a removal's migration step) → `components/UI/settings/registry/` → `services/unregisteredSettings.ts` → `services/flatFileKeys.ts` → `services/settingsFileContents.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | Change what settings export or import writes | `components/UI/settings/registry/` (`fileKeys`, `registry/fileKeys.test.ts`) → `services/unregisteredSettings.ts` → `services/settingsFileLeaves.ts` → `services/SettingsTreeBuilder.ts` → `services/ExportImportService.ts` → `stores/settingsStore.ts` (`importSettings`, the Electron settings) → `services/settingsFileContents.ts` → `services/settingsImport.ts` → `services/airportParts.ts` → `services/airportChecks.ts` → `components/UI/ExportWizardModal.tsx` → `components/UI/ImportModal.tsx` → `tests/exportImportService.test.ts` | "Settings Persistence Flow" below |
-| What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](../inset-architecture.md), "Persistence" |
+| What is saved, where and by which window, and what is shared between devices or stays on one | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `App.tsx` (bookmark address) → `utils/urlParams.ts` → `stores/viewportStore.ts` → `stores/viewport/deviceViews.ts` → `stores/viewport/viewStorage.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `src-tauri/src/settings.rs` (`GlobalAirportViewportConfig`, `FIELD_CLASSES`, `merge_remote_write`) → `services/airportParts.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](../inset-architecture.md), "Persistence" |
 
 ## Settings Persistence Flow
 
@@ -38,7 +38,9 @@ Apply settings to Cesium
 
 **Which page writes:** `settingsStore` (`settings-store`), `viewportStore` (`viewport-store`) and `aircraftFilterStore` (`aircraft-filter-store`) persist through `pageStorage` (`utils/tauriApi.ts`). An inset shares `localStorage` with the main window, so there `pageStorage` reads and never writes.
 
-`viewport-store` holds each airport's views, insets, defaults, bookmarks and label position, the orbit settings and the current airport. The main page starts with no current airport (`currentAirportIcao` is null until one is picked), so picking one saves nothing over the last airport's views; an inset keeps the stored airport, which it reads its label position by.
+`viewport-store` holds each airport's views, insets, defaults, bookmarks and label position, the orbit settings and the current airport. The views and insets stay on the device, and the rest is shared ([camera-and-viewports.md](camera-and-viewports.md), "Views Each Device Keeps").
+
+The main page starts with no current airport (`currentAirportIcao` is null until one is picked), so picking one saves nothing over the last airport's views; an inset keeps the stored airport, which it reads its label position by.
 
 **Quality levels:** `QUALITY_LEVELS` (`constants/qualityLevels.ts`) holds every value the Low, Medium, High and Ultra levels set, the 3D buildings setting (`cesium.buildings3D`) included; the maximum frame rates, the replay length, the inset buildings switch and the cab-from-outside switch belong to no level. No level sets `buildings3D` to `cab`, so that value reads as `custom`.
 
@@ -77,6 +79,8 @@ Settings marked `'machine'` (the rendering backend, the YAAT Local address, the 
 An import never writes `server.allowNonLocalClients`: a file must not be able to open the server to devices outside the local network.
 
 `importTickedSettings` (`settingsImport.ts`) writes only the ticked values the file holds, each checked first; an invalid one is left out and counted, and a shared one that cannot be saved is put back. The traffic source stays as it is when the file asks for RealTraffic and there is no license key.
+
+An airport's "View layout" part is this device's own views.
 
 `airportParts.ts` imports the ticked parts of every airport in the file, each checked by `airportChecks.ts`. Nothing is imported until the shared settings have loaded.
 
@@ -216,7 +220,7 @@ globalSettingsStore (shared across devices)
 ├─ Synced via: HTTP API in remote mode
 └─ Used by:
      ├─ CesiumViewer (Ion token)
-     ├─ viewportStore (bookmarks, viewport layouts)
+     ├─ viewportStore (bookmarks, default views)
      ├─ datablockPositionStore (datablock positions)
      ├─ MSFSModelConversionService (MSFS paths, cache settings)
      └─ ModelMatchingPanel (model settings UI)

@@ -206,10 +206,10 @@ export const useAirportStore = create<AirportStore>()((set, get) => ({
     })
     // The phases detected here mean nothing at the next airport, nor here after a while
     resetPhases()
+    // Clear URL params in remote browser mode, before the views change, whose camera is saved under the address
+    updateUrlParams(null)
     // Clear current airport in viewport store too
     useViewportStore.getState().setCurrentAirport(null)
-    // Clear URL params in remote browser mode
-    updateUrlParams(null)
   },
 
   followDefaultCamera: (icao, { turnIfUnmoved }) => {
@@ -250,6 +250,10 @@ export const useAirportStore = create<AirportStore>()((set, get) => ({
       })
       addToRecent(icao)
 
+      // Update URL params in remote browser mode (clears any bookmark param), before the views change, whose camera
+      // is saved under the address
+      updateUrlParams(icao)
+
       // Update viewport store (saves/loads viewport configurations per airport)
       useViewportStore.getState().setCurrentAirport(icao)
 
@@ -285,9 +289,6 @@ export const useAirportStore = create<AirportStore>()((set, get) => ({
       if (isRemoteMode() && dataSource === 'realtraffic') {
         requestRemoteAirportChange(icao.toUpperCase())
       }
-
-      // Update URL params in remote browser mode (clears any bookmark param)
-      updateUrlParams(icao)
     }
   },
 
