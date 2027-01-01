@@ -116,7 +116,7 @@ Then run the full test suites. GitHub's check does not run the Rust tests, so th
 
 2. The Rust tests:
 
-   `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/release-cargo-test.log --timeout 900 --slot heavy --env TC3D_CHECK_BUILD=1 -- cargo test --manifest-path src-tauri/Cargo.toml --release`
+   `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/release-cargo-test.log --timeout 900 --slot heavy --env TC3D_CHECK_BUILD=1 -- cargo nextest run --manifest-path src-tauri/Cargo.toml --cargo-profile test-release`
 
 3. The converter and scenery checker tests, in Python:
 

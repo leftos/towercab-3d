@@ -1,0 +1,7 @@
+# cargo-nextest configuration (https://nexte.st/docs/configuration/). The cargo build profile is chosen on the
+# command line (`--cargo-profile test-release`); `[profile.*]` here are nextest's own profiles.
+[profile.default]
+fail-fast = false
+retries = 0
+# A hang guard, not a speed bound: a test still running after 5 periods is killed and fails as TIMEOUT.
+slow-timeout = { period = "60s", terminate-after = 5 }
