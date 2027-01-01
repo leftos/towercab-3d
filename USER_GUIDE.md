@@ -843,10 +843,11 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Needs Rain and snow on, and is not drawn with the Logarithmic depth buffer graphics setting off
 
 **Wet Ground:**
-- In rain (drizzle and hail included) the ground gets darker, with a sheen of the sky, puddles, and mirrored buildings, aircraft and lit windows; the effect follows the light of the hour. Snow and ice pellets do not wet it
+- In rain (drizzle and hail included) the ground gets darker, with a sheen of the sky, puddles, and mirrored buildings, aircraft and lit windows; the effect follows the light of the hour. Falling snow and ice pellets do not wet it
+- At an airport, long or heavy rain, as the last day's reports tell it, grows the puddles into larger, shinier pools, over at most about half of the level ground. They fade as the ground dries and are gone once it is dry. With nearest-station or interpolated weather the puddles do not grow
 - While rain, drizzle or hail falls, the sheen has the fog's colour. Once it stops, wet ground seen at a low angle takes on part of the clear sky's colour under a few clouds or none, less of it as the clouds gather, and none under a broken, overcast or obscured sky
 - Raindrops splash on the wet ground only close to the camera: the splashes fade from 15 m away and end at 25 m, so a camera high above the ground, as in a tall tower cab, shows none. Drizzle and hail make no splashes
-- Heavy rain soaks dry ground in 1 minute, and soaked ground is dry 10 minutes after the rain stops. At an airport where it already rains, the ground is wet at once
+- Heavy rain soaks dry ground in 1 minute, and soaked ground is dry 10 minutes after the rain stops. At an airport where it already rains, or where the reports still have the ground wet from earlier rain or melting snow, it is wet at once
 - Reflections show only what is on screen, and the tower cab stays dry
 - Needs Rain and snow on and [Weather quality](#weather-settings) at Medium or High
 - Not drawn in insets or the top-down view, or with the Logarithmic depth buffer graphics setting off

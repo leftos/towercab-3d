@@ -281,6 +281,15 @@ export interface WetGroundLook {
 export const WET_GROUND_LOOK: WetGroundLook = { darken: 0.35, sheen: 0.6, mirror: 1, puddles: 0.4 }
 
 /**
+ * The puddles of a film of water, where a noise from 0 to 1 is high: the noise at which one starts, how much higher
+ * it is in full, and the share of the ground they cover.
+ */
+export const FILM_PUDDLES = { noiseFrom: 0.54, noiseSoft: 0.2, share: 0.22 } as const
+
+/** Share of the ground under pools of standing water at most */
+export const POOL_TOP_SHARE = 0.5
+
+/**
  * Splashes of rain on wet ground, at their real size. The sizes and times follow a drop's splash; the
  * strengths and the rate scale are set by eye.
  */

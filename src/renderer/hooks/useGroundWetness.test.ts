@@ -1,5 +1,6 @@
 import type * as Cesium from 'cesium'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { StationGroundState } from '@/stores/weather/groundState'
 
 /** React's hooks for one mounted component: state by call order, layout effects on every render, effects on the first */
 const hooks = vi.hoisted(() => {
@@ -41,12 +42,22 @@ const weather = vi.hoisted(() => ({
   currentMetar: {} as unknown,
   interpolatedWeather: null,
   cameraPosition: null as { lat: number; lon: number } | null,
+  groundState: null as StationGroundState | null,
+  heldGroundState: null as StationGroundState | null,
 }))
 vi.mock('@/stores/weatherStore', () => ({
   useWeatherStore: (select: (state: typeof weather) => unknown) => select(weather),
 }))
 
-import { drawnSplashRate, useGroundWetness, type WetGround, wetGroundHandle } from '@/hooks/useGroundWetness'
+import {
+  drawnPools,
+  drawnSplashRate,
+  drawnWetness,
+  useGroundWetness,
+  type WetGround,
+  wetGroundHandle,
+} from '@/hooks/useGroundWetness'
+import { poolShare } from '@/utils/groundWetness'
 import { DROP_BUILD_UP_S, DROP_FRAME_MAX_S, DROP_THIN_OUT_S } from '@/utils/precipitationDrops'
 
 describe('useGroundWetness', () => {
@@ -94,6 +105,7 @@ describe('useGroundWetness', () => {
     vi.spyOn(performance, 'now').mockImplementation(() => nowMs)
     weather.cameraPosition = { lat: 37.62, lon: -122.38 }
     weather.currentMetar = {}
+    Object.assign(weather, { groundState: null, heldGroundState: null })
     write(HEAVY_RAIN)
     return () => vi.restoreAllMocks()
   })
@@ -299,6 +311,138 @@ describe('useGroundWetness', () => {
     frame()
     expect(DROP_FRAME_MAX_S).toBe(0.25)
     expect(drawnSplashRate(wetGround)).toBeCloseTo((12 * DROP_FRAME_MAX_S) / DROP_BUILD_UP_S, 9)
+  })
+
+  const lying = (stationIcao: string, wetnessNow: number, standingMm: number): StationGroundState => ({
+    stationIcao,
+    waterMm: 0,
+    depthMm: 0,
+    isLoose: false,
+    wetness: wetnessNow,
+    standingMm,
+  })
+  const standing = () => wetGroundHandle(viewer).state().standingMm.weather
+
+  it('has the standing water and the wetness of the reports at once when the app starts after the rain', () => {
+    write(DRY)
+    weather.groundState = lying('KSFO', 0.7, 4)
+    viewAfterFirstFrame('KSFO')
+    expect(standing()).toBe(4)
+    expect(wetness()).toBe(0.7)
+    nowMs += 60_000
+    frame()
+    expect(wetness()).toBeCloseTo(0.6, 9)
+  })
+
+  it('has them at once when the history comes after the weather, and the wetness that once', () => {
+    write(DRY)
+    viewAfterFirstFrame('KSFO')
+    expect(standing()).toBeNull()
+    weather.groundState = lying('KSFO', 0.7, 4)
+    step('KSFO')
+    expect([wetness(), standing()]).toEqual([0.7, 4])
+    weather.groundState = lying('KSFO', 0.9, 4)
+    step('KSFO')
+    expect(wetness()).toBeLessThan(0.7)
+  })
+
+  it('keeps the film of the rain where the reports have the ground drier', () => {
+    weather.groundState = lying('KSFO', 0.2, 1)
+    viewAfterFirstFrame('KSFO')
+    expect(wetness()).toBeCloseTo(1, 3)
+  })
+
+  it('keeps the share of the pools while the film dries, which takes them with it, and lets them rise over 60 s', () => {
+    weather.groundState = lying('KSFO', 1, 4)
+    const { wetGround } = viewAfterFirstFrame('KSFO')
+    wetGround.enabled = true
+    const share = drawnPools(wetGround).share
+    write(DRY)
+    render('KSFO')
+    nowMs += 300_000
+    frame()
+    expect(drawnWetness(wetGround)).toBeCloseTo(0.5, 3)
+    expect(drawnPools(wetGround).share).toBe(share)
+    nowMs += 400_000
+    frame()
+    expect(drawnWetness(wetGround)).toBe(0)
+    weather.groundState = lying('KSFO', 1, 10)
+    render('KSFO')
+    nowMs += 30_000
+    frame()
+    expect(standing()).toBeCloseTo(7, 9)
+  })
+
+  it.each([
+    ["another station's", () => lying('KOAK', 1, 4)],
+    ['no', () => null],
+  ])('has no pools with %s state, as with nearest and blended weather, and the film of the rain', (_case, state) => {
+    weather.groundState = state()
+    const { wetGround } = viewAfterFirstFrame('KSFO')
+    wetGround.enabled = true
+    expect(standing()).toBeNull()
+    expect(drawnPools(wetGround).share).toBe(0)
+    expect(wetness()).toBeCloseTo(1, 3)
+  })
+
+  it('has no pools without an airport on screen', () => {
+    weather.groundState = lying('KSFO', 1, 4)
+    viewAfterFirstFrame(null)
+    expect(standing()).toBeNull()
+  })
+
+  it('drops the pools at once at another airport, and has its own at once', () => {
+    weather.groundState = lying('KSFO', 1, 4)
+    viewAfterFirstFrame('KSFO')
+    step('KOAK')
+    expect([wetness(), standing()]).toEqual([0, null])
+    weather.groundState = lying('KOAK', 0.5, 9)
+    write(DRY)
+    step('KOAK')
+    expect([wetness(), standing()]).toEqual([0.5, 9])
+  })
+
+  it("takes another airport's pools and wetness at once when they come with the switch", () => {
+    weather.groundState = lying('KSFO', 1, 1)
+    viewAfterFirstFrame('KSFO')
+    weather.groundState = lying('KOAK', 0.5, 9)
+    write(DRY)
+    step('KOAK')
+    expect([wetness(), standing()]).toEqual([0.5, 9])
+  })
+
+  it('drops the pools at once with a cleared store, though a state is held', () => {
+    weather.heldGroundState = lying('KSFO', 1, 4)
+    viewAfterFirstFrame('KSFO')
+    expect(standing()).toBe(4)
+    Object.assign(weather, { currentMetar: null, lastFetchTime: 0, precipitation: DRY })
+    step('KSFO')
+    expect(standing()).toBeNull()
+  })
+
+  it('leaves the pools of the reports while the debug panel blanks the rain', () => {
+    weather.groundState = lying('KSFO', 1, 4)
+    viewAfterFirstFrame('KSFO')
+    write(DRY)
+    step('KSFO')
+    expect(standing()).toBe(4)
+  })
+
+  it('has the film but no pools in freezing rain', () => {
+    weather.groundState = lying('KSFO', 1, 0)
+    const { wetGround } = viewAfterFirstFrame('KSFO')
+    wetGround.enabled = true
+    expect(drawnPools(wetGround).share).toBe(0)
+    expect(wetness()).toBeCloseTo(1, 3)
+  })
+
+  it('has pools by what is left on a field still wet in drizzle, hours after heavy rain', () => {
+    write({ active: true, types: [{ type: 'drizzle', intensity: 'light', code: '-DZ' }], hasThunderstorm: false })
+    weather.groundState = lying('KSFO', 1, 1.4)
+    const { wetGround } = viewAfterFirstFrame('KSFO')
+    wetGround.enabled = true
+    expect(wetness()).toBe(1)
+    expect(drawnPools(wetGround).share).toBe(poolShare(1.4))
   })
 
   it('takes the camera position from the store: a jump holds the ground until the next weather', () => {

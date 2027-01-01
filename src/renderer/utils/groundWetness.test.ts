@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { FILM_PUDDLES, WET_GROUND_LOOK } from '@/constants/weather'
 import type { PrecipitationState } from '@/types'
 import {
   type GroundWetness,
   groundRainRate,
   nextGroundWetness,
+  nextStandingWater,
+  poolNoiseFrom,
+  poolShare,
+  poolShine,
+  type StandingWater,
   steadyWetness,
   stepGroundWetness,
   type WetnessWeather,
@@ -92,6 +98,124 @@ describe('stepGroundWetness', () => {
     expect(stepGroundWetness(1, 0, 300)).toBeCloseTo(0.5, 9)
     expect(stepGroundWetness(0.5, HEAVY, -30)).toBe(0.5)
     expect(stepGroundWetness(0.5, 0, -30)).toBe(0.5)
+  })
+})
+
+describe('poolShare', () => {
+  it.each([
+    [0, 0, 0.4],
+    [0.25, 0.11, 0.4],
+    [0.5, 0.22, 0.4],
+    [4, 0.4032, 0.7926],
+    [12, 0.5, 1],
+    [40, 0.5, 1],
+  ])('covers and shines with %s mm of water by %s and %s', (mm, share, shine) => {
+    expect(poolShare(mm)).toBeCloseTo(share, 4)
+    expect(poolShine(mm)).toBeCloseTo(shine, 4)
+  })
+
+  it('has the share of a film to the digit with 0.5 mm, and its shine', () => {
+    expect([poolShare(0.5), poolShine(0.5)]).toEqual([FILM_PUDDLES.share, WET_GROUND_LOOK.puddles])
+  })
+
+  it('rises by as much for every doubling of the water', () => {
+    const steps = [1, 2, 4, 8].map((mm) => poolShare(mm) - poolShare(mm / 2))
+    for (const step of steps) expect(step).toBeCloseTo(steps[0], 9)
+    expect(steps[0]).toBeGreaterThan(0.05)
+  })
+
+  it.each([
+    ['15 min, 1 h and 3 h of light rain', [0.22, 0.63, 0.95]],
+    ['the same of moderate rain', [0.88, 2.53, 3.8]],
+    ['the same of heavy rain', [2.65, 7.59, 11.4]],
+    ['a shower, moderate rain and heavy rain', [0.88, 3.8, 11.4]],
+  ])('covers more ground with each of %s', (_case, standing) => {
+    const shares = standing.map(poolShare)
+    expect(shares).toEqual([...new Set(shares)].sort((a, b) => a - b))
+  })
+})
+
+/** The shader's `hash13` and `valueNoise`, and the noise its `puddles` takes at a place, in meters */
+const fract = (x: number) => x - Math.floor(x)
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+const smooth = (t: number) => t * t * (3 - 2 * t)
+
+function hash13(x: number, y: number, z: number): number {
+  const [a, b, c] = [x, y, z].map((value) => fract(value * 0.1031))
+  const shift = a * (c + 31.32) + b * (b + 31.32) + c * (a + 31.32)
+  return fract((a + b + 2 * shift) * (c + shift))
+}
+
+/** At a whole z, where the noise has one plane only */
+function valueNoise(x: number, y: number, z: number): number {
+  const [i, j] = [Math.floor(x), Math.floor(y)]
+  const along = smooth(fract(x))
+  const row = (at: number) => mix(hash13(i, at, z), hash13(i + 1, at, z), along)
+  return mix(row(j), row(j + 1), smooth(fract(y)))
+}
+
+const puddleNoise = (x: number, y: number) => 0.7 * valueNoise(x / 9, y / 9, 0) + 0.3 * valueNoise(x / 2.6, y / 2.6, 9)
+
+const FIELD = Array.from({ length: 90_000 }, (_, i) =>
+  puddleNoise(13.7 + (i % 300) * 4.37, 71.3 + Math.floor(i / 300) * 4.41),
+)
+
+describe('poolNoiseFrom', () => {
+  const deepness = (noise: number, share: number) => {
+    const from = poolNoiseFrom(share)
+    return smooth(Math.min(Math.max((noise - from) / FILM_PUDDLES.noiseSoft, 0), 1))
+  }
+
+  it.each([0.03, 0.11, 0.22, 0.35, 0.5, 0.65])('puts a share of %s of a field of the noise under pools', (share) => {
+    const mean = FIELD.reduce((sum, noise) => sum + deepness(noise, share), 0) / FIELD.length
+    expect(Math.abs(mean - share), `mean ${mean}`).toBeLessThan(0.03)
+  })
+
+  it('has the pools of a film at its share', () => {
+    expect(poolNoiseFrom(0.22)).toBe(0.54)
+  })
+
+  it('only ever lowers the noise as the share rises, so no pool goes while others grow', () => {
+    const edges = Array.from({ length: 66 }, (_, i) => poolNoiseFrom(i / 100))
+    expect(edges).toEqual([...new Set(edges)].sort((a, b) => b - a))
+  })
+})
+
+describe('nextStandingWater', () => {
+  /** Steps towards a target for some seconds in frames of half a second */
+  function rise(from: StandingWater | null, targetMm: number, seconds: number): StandingWater | null {
+    let water = from
+    for (let i = 0; i < seconds * 2; i++) water = nextStandingWater(water, targetMm, 0.5)
+    return water
+  }
+
+  it('has the first value at once, and none without a report', () => {
+    const first = nextStandingWater(null, 4, 0)
+    expect(first?.mm).toBe(4)
+    expect(nextStandingWater(first, null, 1)).toBeNull()
+  })
+
+  it('takes 60 s for a rise, large or small, and stops there', () => {
+    const first = nextStandingWater(null, 2, 0)
+    expect(rise(first, 12, 30)?.mm).toBeCloseTo(7, 6)
+    expect(rise(first, 12, 61)?.mm).toBe(12)
+    expect(rise(first, 2.2, 30)?.mm).toBeCloseTo(2.1, 6)
+  })
+
+  it('goes on from the water drawn when the target moves half way', () => {
+    const half = rise(nextStandingWater(null, 2, 0), 12, 30)
+    expect(nextStandingWater(half, 13, 0)?.mm).toBeCloseTo(7, 6)
+    expect(rise(half, 13, 30)?.mm).toBeCloseTo(10, 6)
+  })
+
+  it('follows a fall at once', () => {
+    expect(nextStandingWater(nextStandingWater(null, 4, 0), 3.7, 0.016)?.mm).toBe(3.7)
+  })
+
+  it('counts all the time since the last frame, and none when it runs backwards', () => {
+    const first = nextStandingWater(null, 2, 0)
+    expect(nextStandingWater(first, 12, 1800)?.mm).toBe(12)
+    expect(nextStandingWater(first, 12, -5)?.mm).toBe(2)
   })
 })
 

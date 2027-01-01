@@ -24,6 +24,7 @@ By the owner:
 - **On cleared runways and when taxiing** the clouds are made stronger than in the mock, until they read from the cab at a normal zoom, though the research figures give less.
 - **Mist on a wet runway:** as in the mock; the separate tufts on a landing are smoothed.
 - **Water thrown by the wheels** gets a shape of its own, sheets to both sides and not soft puffs, in the first build.
+- **Pools** shine fully after long rain, and are gone once the film of water has dried. Pools that outlast the rain are TC3D-993.
 
 By the orchestrator, open to the owner:
 
@@ -31,6 +32,8 @@ By the orchestrator, open to the owner:
 - **The state belongs to a station.** Another airport starts from its own reports, never from the last one's.
 - **A failed history request** leaves the state to today's report alone, and it is asked for again with the next refresh.
 - **Snow is a second state beside wetness.** Melt feeds the wetness; rain on snow makes slush, then wetness.
+- **Pools** are the film's puddles grown by the standing water: as a film's at 0.5 mm, at most half of level ground at 12 mm, their shine rising to full there. The airport on screen alone has them; insets, Low and top-down have none, as with wet ground.
+- **The film starts no drier than the reports' wetness,** so ground wet from melt, or from rain before the start, is drawn wet at once.
 - **A replay** shows the ground of the live weather, as it shows the live weather today.
 - **Weather quality:** cover is drawn at every level, Low included, and in insets, since a white field in one view and a green one in the next reads as a fault. What aircraft throw up is off at Low and in insets, as wet ground is.
 - **No new setting.** The cover follows **Show Precipitation** and the clouds of spray follow **Weather quality**. One is added only if the mock or a tester shows a need.
@@ -48,7 +51,7 @@ By the orchestrator, open to the owner:
 - **Melt** by degree-hours above freezing, faster in rain.
 - **Measured depth** (`4/sss`, `SNINCR`) replaces the sum from that report on, at the density of the sum (a fixed one where the sum is bare). A missing group never means bare ground.
 - **Loose** when the snow fell dry, below freezing, and since then the air has not been above freezing and neither rain nor ice pellets have fallen. Only loose snow is blown about.
-- **Wetness and standing water** come from rain and melt. Standing water drains away within hours; below freezing there is none, and the ground is not wet unless rain is falling.
+- **Wetness and standing water** come from rain and melt. Standing water drains with a time of 1 hour, which leaves about 1, 4 and 12 mm in steady light, moderate and heavy rain; below freezing there is none, and the ground is not wet unless rain is falling.
 - **Ground covered** follows depth softly, so a few millimetres show grass through them and about 30 mm close the cover.
 
 The rates, densities and times are the constants of `utils/groundSnow.ts`; their sources are in the research note, section 3.

@@ -344,15 +344,19 @@ export interface LightningHandle {
 
 /** Dev handle on the wet ground of the main viewport */
 export interface WetGroundHandle {
-  /** Holds the wetness at a value from 0 to 1; null returns it to the weather's, which went on meanwhile */
-  hold: (wetness: number | null) => void
-  /** Replaces the look; null returns to `WET_GROUND_LOOK` */
+  /**
+   * Holds the wetness at a value from 0 to 1 and the standing water at millimetres; null returns either to the
+   * weather's, which went on meanwhile, and so does leaving the water out
+   */
+  hold: (wetness: number | null, standingMm?: number | null) => void
+  /** Replaces the look; null returns to `WET_GROUND_LOOK`, whose puddle shine rises with the standing water */
   setLook: (look: WetGroundLook | null) => void
   /** Turns the rain splashes on wet ground on or off; on by default */
   setSplashes: (on: boolean) => void
   /**
    * The wetness drawn this frame (0 while wet ground is gated off), the weather's own, the one held, the look,
-   * and whether the splashes are turned on
+   * whether the splashes are turned on, and the standing water in millimetres (the weather's null where no report
+   * tells it)
    */
   state: () => {
     drawn: number
@@ -360,6 +364,7 @@ export interface WetGroundHandle {
     held: number | null
     look: WetGroundLook
     splashes: boolean
+    standingMm: { drawn: number; weather: number | null; held: number | null }
   }
 }
 

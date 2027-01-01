@@ -1,4 +1,4 @@
-import { WET_GROUND_SPLASHES } from '@/constants/weather'
+import { FILM_PUDDLES, WET_GROUND_SPLASHES } from '@/constants/weather'
 import { COMMON, glslFloat, HASH } from '@/hooks/weather/cloudStage.glsl'
 import { SNOW_COVER } from '@/hooks/weather/snowCover.glsl'
 import { VALUE_NOISE } from '@/hooks/weather/valueNoise.glsl'
@@ -7,9 +7,9 @@ import { VALUE_NOISE } from '@/hooks/weather/valueNoise.glsl'
  * GLSL for the composite pass of the weather stage (`cloudStage.glsl.ts` has the clouds): the ground's weather, a
  * flash's light and the fog over the scene.
  *
- * Rain darkens the ground and gives it a sheen, only while `u_wetness` is above 0, and splashes on it near the terrain
- * the camera looks at, only while `u_splashRate` is above 0 too. A flash of lightning lights the scene and the open sky,
- * only while `u_flash` is above 0.
+ * Rain darkens the ground and gives it a sheen, only while `u_wetness` is above 0, with puddles that standing water
+ * grows into pools, and splashes on it near the terrain the camera looks at, only while `u_splashRate` is above 0 too. A
+ * flash of lightning lights the scene and the open sky, only while `u_flash` is above 0.
  */
 
 /**
@@ -98,6 +98,9 @@ const COMPOSITE_HEAD = /* glsl */ `${COMMON}
 uniform float u_skyGlowPeak;
 // Wet ground: 0 (dry) to 1 (soaked), and its look: x darkening, y sky sheen, z mirrored light, w puddles.
 uniform float u_wetness;
+// Pools of standing water: x the share of the ground they cover, 0 for none, y and z the puddle noise at which a
+// pool starts and from which it is there in full.
+uniform vec3 u_pools;
 uniform vec4 u_wetLook;
 // The sky's colours that wet ground mirrors toward the sun and away from it.
 uniform vec3 u_sheenToward, u_sheenAway;
@@ -210,12 +213,19 @@ float wetWeight(vec3 n, float known, float dist) {
   return u_wetness * known * smoothstep(0.85, 0.97, n.z) * (1.0 - smoothstep(4000.0, 8000.0, dist));
 }
 
-// Puddles, 0 to 1, fixed in the world. Far away, where a pixel covers several of them, their mean.
+const float PUDDLE_FROM = ${glslFloat(FILM_PUDDLES.noiseFrom)};
+const float PUDDLE_TO = ${glslFloat(FILM_PUDDLES.noiseFrom + FILM_PUDDLES.noiseSoft)};
+const float PUDDLE_SHARE = ${glslFloat(FILM_PUDDLES.share)};
+
+// Puddles, 0 to 1, fixed in the world: those of the film, and the pools of standing water, which grow out of the same
+// places. Far away, where a pixel covers several of them, their mean.
 float puddles(vec3 p, float dist, float down) {
   vec2 world = p.xy + u_noiseOffset.xy;
   float n = 0.7 * valueNoise(vec3(world / 9.0, 0.0)) + 0.3 * valueNoise(vec3(world / 2.6, 9.0));
   float footprintM = 2.0 * dist / (czm_projection[1][1] * czm_viewport.w * max(down, 0.02));
-  return mix(smoothstep(0.54, 0.74, n), 0.22, smoothstep(2.0, 9.0, footprintM));
+  float far = smoothstep(2.0, 9.0, footprintM);
+  float film = mix(smoothstep(PUDDLE_FROM, PUDDLE_TO, n), PUDDLE_SHARE, far);
+  return max(film, mix(smoothstep(u_pools.y, u_pools.z, n), u_pools.x, far));
 }
 
 // Screen position of a point in the stage's frame (xy, 0 to 1) and its depth along the view (z, negative behind).

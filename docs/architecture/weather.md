@@ -15,7 +15,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Change when the weather API is asked, or which station answers | `services/MetarService.ts` → `services/metarBoxCache.ts` → `utils/metarBox.ts` → `constants/weather.ts` (`METAR_BOX_*`) → `stores/weatherStore.ts` → `App.tsx` → `components/CesiumViewer/CesiumViewer.tsx` → `services/metarBoxCache.test.ts`, `utils/metarBox.test.ts`, `stores/weatherStore.test.ts` | "Which requests are made" below |
 | Ask the weather API for something new, or hold weather for tests and stills | `services/MetarService.ts` → `services/metarBoxCache.ts` → `scripts/dev/upstream.ts` → `src-tauri/src/server/proxy.rs` → `tests/devApi.test.ts` → `hooks/useAgentHarness.ts` → `types/harness.ts` → `scripts/dev/stills/plan.ts` → `scripts/dev/stills/page.ts` → `scripts/dev/film/filmPage.ts` | "Weather Data Flow" below |
 | Rain, snow, lightning and wet ground | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumPrecipitation.ts` → `hooks/weather/rainShare.ts` → `utils/rainCeiling.ts` → `utils/cloudForm.ts` → `utils/weatherStage.ts` → `utils/weatherLight.ts` (`weatherLevel`) → `utils/naturalSkyColours.ts` → `utils/precipitationDrops.ts` → `hooks/weather/precipitation.glsl.ts` (rain and snow) → `hooks/useLightning.ts` (insets read the main window's flashes through `window.__mainLightning`) → `utils/lightning.ts` → `utils/cloudNoise.ts` (`stormsWithin`) → `hooks/useGroundWetness.ts` → `utils/groundWetness.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `hooks/weather/compositeStage.glsl.ts` → `constants/weather.ts` (lightning, `WET_GROUND_LOOK`) | "Weather Data Flow", "Step 4" and "Step 4b" below |
-| Change the snow and water lying on the ground (its reports, reckoning or hold) | `services/MetarService.ts` (`fetchHistory`) → `utils/groundSnow.ts` → `stores/weather/groundHistory.ts` → `stores/weather/groundState.ts` → `stores/weatherStore.ts` → `utils/serializedWeather.ts` → `hooks/useInsetStoreSync.ts` → `hooks/weather/groundSnowHandle.ts` → `components/UI/GroundStateLine.tsx` → `stores/weatherStore.groundState.test.ts` | "Snow and water on the ground" below |
+| Change the snow and water lying on the ground (its reports, reckoning or hold), or draw standing water as puddles | `services/MetarService.ts` (`fetchHistory`) → `utils/groundSnow.ts` → `stores/weather/groundHistory.ts` → `stores/weather/groundState.ts` → `stores/weatherStore.ts` → `utils/serializedWeather.ts` → `hooks/useInsetStoreSync.ts` → `hooks/weather/groundSnowHandle.ts` → `components/UI/GroundStateLine.tsx` → `stores/weatherStore.groundState.test.ts`; drawing puddles, after `groundSnow.ts` and `groundState.ts`: `utils/groundWetness.ts` → `hooks/useGroundWetness.ts` → `utils/weatherStageGates.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/createWeatherStage.ts` → `hooks/weather/compositeStage.glsl.ts` → `constants/weather.ts` (`WET_GROUND_LOOK`, `FILM_PUDDLES`) → `scripts/dev/stills/page.ts` → `scripts/dev/stills/plan.ts` | "Snow and water on the ground" and "Step 4" below |
 | Change how lying snow is drawn, or what it leaves clean | `hooks/weather/snowCover.glsl.ts` → `hooks/weather/compositeStage.glsl.ts` → `hooks/weather/createWeatherStage.ts` → `hooks/useSnowCover.ts` → `utils/snowLook.ts` → `utils/weatherStageGates.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/waterMark.ts` → `utils/seaMirror.glsl.ts` → `utils/groundLine.ts` → `hooks/useSceneryModels.ts` (`inSceneDepth`) → `utils/groundedModel.ts` → `utils/sceneryLight.ts` (`COVERED_LINES`, `TOWER_SNOW_LINES`) → `utils/towerSnow.ts` → `hooks/weather/snowCover.glsl.test.ts`, `hooks/useSceneryModels.snow.test.ts` | "Drawing the snow" below |
 | Give an inset what the main view's weather holds (lightning, cloud drift) | `hooks/useLightning.ts` → `hooks/weather/mainDrift.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/cloudDrift.ts` → `hooks/useCesiumWeatherStages.test.ts` | "Step 4" below; [insets](../inset-architecture.md) |
 | The cost of rain and snow, its quality preset, or a new rain effect (wet ground, glass) | `hooks/useCesiumPrecipitation.ts` → `hooks/weather/precipitation.glsl.ts` → `utils/precipitationDrops.ts` → `hooks/useGroundWetness.ts` → `utils/groundWetness.ts` → `constants/qualityLevels.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`, `WET_GROUND_LOOK`) → `utils/weatherStage.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/compositeStage.glsl.ts` → `utils/towerHeight.ts` → `hooks/useInsetStoreSync.ts` | "Weather Data Flow", "Step 4" and "Step 4b" below |
@@ -45,15 +45,15 @@ weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchI
     └─ wind (between stations interpolated; variable only when every station with wind reports variable)
          ↓
          ├──→ useCesiumWeather
-         │      └─ Applies fog density to Cesium scene (tuned from METAR visibility only while the stage draws no fog; otherwise held at Cesium's clear-weather values so terrain is not fogged twice)
+         │      └─ Applies fog density to Cesium scene ("Step 4b" below)
          │
          ├──→ useCesiumWeatherStages
-         │      ├─ Post-process stage drawing clouds and fog against scene depth at the Low/Medium/High quality preset, the clouds drifting with the wind (also in insets, which pick a preset by size; in top-down no clouds or fog, and nothing at all in a view with no logarithmic depth buffer, which shows only the globe's distance fog), and a thunderstorm's lightning (an inset draws the main window's flashes, and starts from the main view's cloud drift)
-         │      └─ Also draws the ground wet in and after rain (useGroundWetness; not in insets, top-down or at Low quality)
+         │      ├─ Post-process stage drawing clouds, fog and a thunderstorm's lightning against scene depth, the clouds drifting with the wind ("Step 4" below; no clouds or fog in top-down)
+         │      └─ Also draws the ground wet in and after rain, with pools of standing water (useGroundWetness; not in insets, top-down or at Low quality)
          │      └─ Also draws the snow lying on the ground (useSnowCover; every view and quality, top-down included)
          │
          ├──→ useCesiumPrecipitation
-         │      └─ Rain and snow, with the wind, hidden behind the scene depth, as many drops and flakes as the weather quality preset draws, fewer in a smaller inset (not top-down), and none above the clouds they fall from
+         │      └─ Rain and snow with the wind (not top-down; "After step 4c" below)
          │      └─ Also draws rain droplets on the tower cab glass while the camera is in the cab (hooks/weather/cabGlass.ts; not in insets or at Low quality)
          │
          └──→ useDatablockWeather
@@ -88,15 +88,19 @@ A weather step eases the tint and cover with the density and height over `WEATHE
 
 Rain wets the ground; snow and ice pellets do not. `nextGroundWetness` (utils/groundWetness.ts) ramps the wetness by real elapsed time, a minimised window's included, towards what the rain rate keeps up (`WETTING_S`, `DRYING_S`); the first weather of a place applies at once.
 
+The wetness of the reports ("Snow and water on the ground") is the least the film starts with, taken once at each place, when its weather and reports are both in.
+
 Another airport's ground is dry until its weather comes, and leaving an airport keeps the ground. A camera jump without an airport holds it until the next weather, and a cleared weather store dries it by the ramp.
 
 ### Snow and water on the ground
 
-The weather stage draws its snow ("Drawing the snow" below), not its water. The weather debug panel shows it (`GroundStateLine`), and the inset's weather payload carries it as `groundState`.
+The weather stage draws its snow ("Drawing the snow" below) and its standing water, as pools on wet ground ("Step 4", wet ground). The debug panel shows it, and the inset's weather payload carries it as `groundState`.
 
 In airport mode each weather request also asks for the last day's reports of the airport (`fetchHistory`), at each refresh too, and each report that comes joins them (`stores/weather/groundHistory.ts`, 24 hours at most). A history takes the place of the reports kept, but for those newer than its newest; a failed or empty reply keeps them.
 
-`groundStateFrom` reckons the state from them, once a history request for the station has ended, if only by failing. `weatherStore.groundState` goes with the airport's weather: another station starts from its own reports, and nearest-station and blended weather have none. A debug override leaves it to the reports.
+`groundStateFrom` reckons the state from them, once a history request for the station has ended, if only by failing. `weatherStore.groundState` goes with the airport's weather, and nearest-station and blended weather have none.
+
+After a switch the last station's state stays until the new report or a failure: wet ground compares its `stationIcao`, lying snow does not. A debug override keeps the reports'.
 
 Readers take `groundStateInForce` (`stores/weather/groundState.ts`): `heldGroundState` while `holdGroundState` holds one, else `groundState`. Clearing the weather keeps the held one. A failed history request, or reports the state cannot be worked out from, log a console warning.
 
@@ -135,14 +139,7 @@ weatherStore
 ├─ groundState: StationGroundState | null (the airport's; see "Snow and water on the ground")
 ├─ heldGroundState: StationGroundState | null (read in its place; holdGroundState)
 ├─ cameraPosition: { lat, lon } | null (written each frame through updateCameraPosition, which skips the write, and so the subscribers' re-render, when the position equals the stored one)
-└─ Used by:
-     ├─ useCesiumWeather (fog effects)
-     ├─ useDatablockWeather (label culling)
-     ├─ CesiumViewer (cloud cover for the light outside)
-     ├─ useCesiumWeatherStages (clouds, METAR fog and cloud drift)
-     ├─ useGroundWetness (wetness of the ground)
-     ├─ useSnowCover (depth of the lying snow)
-     └─ useCesiumPrecipitation (rain and snow)
+└─ Used by the hooks in "Weather Data Flow" above, and CesiumViewer (cloud cover for the light outside)
 ```
 
 ### Hook steps
@@ -201,6 +198,8 @@ useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset,
 
 - Wet ground: useGroundWetness (hooks/useGroundWetness.ts, pure model in utils/groundWetness.ts) steps the wetness in `preRender` with no timers, ahead of the stage's own listeners, whether or not it is drawn; the stage's uniforms only read it
 
+  Pools come from `standingMm` of the state in force, for the airport on screen while weather is held; `nextStandingWater` eases a rise over `WETTING_S`. `poolShare`, `poolNoiseFrom` and `poolShine` size and shine them (`setLook` overrides the shine), and they fade with the film
+
   The composite pass (`wetGround`, `mirroredLight`, `puddles`; strengths in `WET_GROUND_LOOK`) darkens level surfaces, roofs included, and adds a sheen (below), puddles and mirrored light, which shows only what is on screen
 
   It also draws rain splashes (`splashLight`; `WET_GROUND_SPLASHES`) on the wet ground, from rain alone (not drizzle or hail), only near the camera (gone at `endM`) and near the terrain height sampled along the view line (`splashGround`), so roofs and high wings get none
@@ -234,8 +233,6 @@ useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset,
 
   The velocity eases over `CLOUD_DRIFT_EASE_S` to the wind, to rest with none; a deck's speed rises evenly from the reported one at the ground to twice it at `CLOUD_DRIFT_SHEAR_TOP_M` above the ground and holds above; variable wind keeps the last known direction (none known: rest); gusts are unused. When the layers change, a slot takes over the offset of the nearest deck of its kind (CB or TCU, or neither), so a storm and the deck beside it never swap
 
-  A wind change or a layer appearing moves no cloud at once: when layers change, each takes the offset of the previous deck with the nearest base
-
   The stepping and the noise origin are in `hooks/weather/mainDrift.ts`. `runDrift` steps every view's drift all the time, also in top-down and with weather effects off, from the weather store's wind and clouds (`driftLayersOf`)
 
   It also publishes the main view's drift and noise origin as `window.__mainCloudDrift(layers)`, the drift stepped on to now with the caller's layers. An inset copies both once, in one read, at its first step with a layer (`copyMainDrift`), and goes on by its own clock. It leaves the origin when the reset rule would not keep it at its own anchor, as at another airport
@@ -252,7 +249,7 @@ useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDra
 
 #### After step 4c: useCesiumPrecipitation
 
-useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView, cloudCover }) (rain, snow and droplets on the cab glass; insets draw no droplets; hidden in top-down)
+useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView, cloudCover })
 
 - Instanced drops in boxes round the camera, one draw command each for rain and snow in Cesium's overlay pass, after every post-process stage (GLSL in hooks/weather/precipitation.glsl.ts; counts, sizes, ramps and wind in utils/precipitationDrops.ts)
 - The shader discards drops behind the scene depth, and, while the camera is inside the dry cylinder, drops inside it (`placeCab`); the cylinder stands round the middle of the scenery's cab (`cabMiddle` in utils/cabBounds.ts, fed each frame by useSceneryModels), and round the tower viewpoint without a cab or when that middle is too far off to be the room's; lightning lights them (lightningStrength)

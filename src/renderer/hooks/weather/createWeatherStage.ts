@@ -2,7 +2,7 @@ import * as Cesium from 'cesium'
 import { WEATHER_STAGE_PRESETS, type WeatherStageQuality } from '@/constants'
 import { CLOUD_NOISE, WET_GROUND_SPLASHES } from '@/constants/weather'
 import { DropAxes, placeCab } from '@/hooks/useCesiumPrecipitation'
-import { drawnSplashRate, drawnWetness, type WetGround } from '@/hooks/useGroundWetness'
+import { drawnPools, drawnShine, drawnSplashRate, drawnWetness, type WetGround } from '@/hooks/useGroundWetness'
 import { type Lightning, lightningNow } from '@/hooks/useLightning'
 import { type SnowCover, snowUniforms } from '@/hooks/useSnowCover'
 import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS } from '@/hooks/weather/cloudStage.glsl'
@@ -191,6 +191,7 @@ function compositeUniforms(
   const scratchSplashCam = new Cesium.Cartesian3()
   const scratchSplashOffset = new Cesium.Cartesian2()
   const scratchLook = new Cesium.Cartesian4()
+  const scratchPools = new Cesium.Cartesian3()
   const cabAxes = new DropAxes()
   const camFromTower = new Cesium.Cartesian3()
   const cab = new Cesium.Cartesian4()
@@ -198,9 +199,13 @@ function compositeUniforms(
   return {
     u_skyGlowPeak: () => inputs.current.skyGlowPeak,
     u_wetness: () => drawnWetness(wetGround),
+    u_pools: () => {
+      const { share, noiseFrom, noiseTo } = drawnPools(wetGround)
+      return Cesium.Cartesian3.fromElements(share, noiseFrom, noiseTo, scratchPools)
+    },
     u_wetLook: () => {
-      const { darken, sheen, mirror, puddles } = wetGround.look
-      return Cesium.Cartesian4.fromElements(darken, sheen, mirror, puddles, scratchLook)
+      const { darken, sheen, mirror } = wetGround.look
+      return Cesium.Cartesian4.fromElements(darken, sheen, mirror, drawnShine(wetGround), scratchLook)
     },
     u_sheenToward: () => light.current().sheenToward,
     u_sheenAway: () => light.current().sheenAway,

@@ -53,7 +53,7 @@ describe('groundStateFrom: snow and melt', () => {
   })
 
   it('snow then thaw', () => {
-    expectGround(stateAt([...base(), ...hourly(8, 13, '', PLUS_3)], 14), [2.82, 25.2, false, 0.26, 0.16])
+    expectGround(stateAt([...base(), ...hourly(8, 13, '', PLUS_3)], 14), [2.82, 25.2, false, 0.26, 0.33])
   })
 
   it('full thaw', () => {
@@ -61,11 +61,11 @@ describe('groundStateFrom: snow and melt', () => {
   })
 
   it('rain on snow', () => {
-    expectGround(stateAt([...base(), ...hourly(8, 9, 'RA', PLUS_2)], 10), [3.45, 32.2, false, 0.99, 2.3])
+    expectGround(stateAt([...base(), ...hourly(8, 9, 'RA', PLUS_2)], 10), [3.45, 32.2, false, 0.99, 4.04])
   })
 
   it('heavy rain clears it', () => {
-    expectGround(stateAt([...base(), ...hourly(8, 11, '+RA', PLUS_3)], 12), [0, 0, false, 1, 6.51])
+    expectGround(stateAt([...base(), ...hourly(8, 11, '+RA', PLUS_3)], 12), [0, 0, false, 1, 12.85])
   })
 
   it('goes on melting when the history ended five hours ago above freezing', () => {
@@ -73,6 +73,35 @@ describe('groundStateFrom: snow and melt', () => {
 
     expect(state.waterMm).toBeCloseTo(0.75, 2)
     expect(state.isLoose).toBe(false)
+  })
+})
+
+describe('groundStateFrom: standing water', () => {
+  /** Standing water after moderate rain that ended some hours ago */
+  function afterRain(rainHours: number, dryHours: number): number {
+    const reports = [...hourly(0, Math.ceil(rainHours) - 1, 'RA', PLUS_8), report(rainHours, '', PLUS_8)]
+    return stateAt(reports, rainHours + dryHours).standingMm
+  }
+
+  it.each([
+    [0.5, 0, 1.574],
+    [1, 0, 2.528],
+    [3, 0, 3.801],
+    [3, 1, 1.398],
+    [3, 2, 0.514],
+  ])('holds after %s h of moderate rain and %s h without', (rainHours, dryHours, standing) => {
+    expect(afterRain(rainHours, dryHours)).toBeCloseTo(standing, 3)
+  })
+
+  it('leaves more after 3 h of rain than after 30 min, and under 15% of it two hours later', () => {
+    expect(afterRain(3, 0)).toBeGreaterThan(2 * afterRain(0.5, 0))
+    expect(afterRain(3, 2)).toBeLessThan(0.15 * afterRain(3, 0))
+  })
+
+  it('has none in freezing rain, though the ground is wet', () => {
+    const state = stateAt(hourly(0, 2, 'FZRA', MINUS_2), 3)
+    expect(state.standingMm).toBe(0)
+    expect(state.wetness).toBeGreaterThan(0.9)
   })
 })
 
@@ -170,7 +199,7 @@ describe('groundStateFrom: what a measured amount covers', () => {
     const state = stateAt(threeInSix('-RA'), 18)
 
     expect(state.waterMm).toBeCloseTo(2.54, 3)
-    expect(state.standingMm).toBeCloseTo((5.08 / 3) * 0.5 * (1 - Math.exp(-6)), 3)
+    expect(state.standingMm).toBeCloseTo((5.08 / 3) * (1 - Math.exp(-3)), 3)
   })
 
   it.each([
@@ -179,7 +208,7 @@ describe('groundStateFrom: what a measured amount covers', () => {
   ])('counts a %s amount only for the share the reports cover', (_case, first, start, remarks, water, hours) => {
     const reports = [report(first, '-RA', PLUS_5, '', start), report(clock(17, 53), '-RA', PLUS_5, remarks)]
 
-    const standing = (water / hours) * 0.5 * (1 - Math.exp(-hours / 0.5))
+    const standing = (water / hours) * (1 - Math.exp(-hours))
     expect(stateAt(reports, clock(17, 53)).standingMm).toBeCloseTo(standing, 3)
   })
 })
@@ -283,15 +312,15 @@ describe('groundStateFrom: types of precipitation and temperature', () => {
   })
 
   it('day of light rain', () => {
-    expectGround(stateAt(hourly(0, 23, '-RA', PLUS_8), 24), [0, 0, false, 0.6, 0.5])
+    expectGround(stateAt(hourly(0, 23, '-RA', PLUS_8), 24), [0, 0, false, 0.6, 1])
   })
 
   it('rain ended an hour ago', () => {
-    expectGround(stateAt([...hourly(0, 22, '-RA', PLUS_8), report(23, '', PLUS_8)], 24), [0, 0, false, 0, 0.07])
+    expectGround(stateAt([...hourly(0, 22, '-RA', PLUS_8), report(23, '', PLUS_8)], 24), [0, 0, false, 0, 0.37])
   })
 
   it('sleet mix', () => {
-    expectGround(stateAt(hourly(0, 2, '-RASN', PLUS_1), 3), [0, 0, false, 0.52, 0.4])
+    expectGround(stateAt(hourly(0, 2, '-RASN', PLUS_1), 3), [0, 0, false, 0.52, 0.76])
   })
 
   it('takes half of each of a mix', () => {
@@ -299,7 +328,7 @@ describe('groundStateFrom: types of precipitation and temperature', () => {
   })
 
   it('wets the ground with drizzle', () => {
-    expectGround(stateAt([report(0, '-DZ', PLUS_5)], 1), [0, 0, false, 0.09, 0.04])
+    expectGround(stateAt([report(0, '-DZ', PLUS_5)], 1), [0, 0, false, 0.09, 0.06])
   })
 
   it('adds ice pellets at a density of 0.4, not loose', () => {

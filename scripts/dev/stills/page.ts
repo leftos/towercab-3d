@@ -306,7 +306,7 @@ export async function pageHoldGround(rt: any, view: any): Promise<void> {
     const { steadyWetness, groundRainRate } = rt.helpers
     held = steadyWetness(groundRainRate(rt.weather.getState().precipitation))
   }
-  handle.hold(held)
+  handle.hold(held, view.ground?.standingMm)
   rt.state.wetnessTarget = held
 }
 

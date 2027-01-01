@@ -25,7 +25,7 @@ const MEASURED_DENSITY_WITHOUT_SNOW = 0.2
 const DRY_MELT_MM_PER_DEGREE_H = 0.11
 
 /** Time in which standing water drains to 1/e, hours */
-const DRAIN_H = 0.5
+const DRAIN_H = 1
 
 /** What a measured amount has over the measured hours below this is rounding, millimetres */
 const LEAST_LEFTOVER_MM = 0.001
