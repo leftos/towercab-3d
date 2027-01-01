@@ -31,7 +31,7 @@ use windows_sys::Win32::System::JobObjects::{
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
 
-use crate::model_cache::staging;
+use crate::model_cache::{index::ModelCacheIndex, staging};
 use crate::msfs::SourceModelInfo;
 use crate::{to_extended_length_path, CONVERTER_BIN};
 
@@ -438,6 +438,8 @@ struct Inner {
     state: Mutex<OwnerState>,
     /// Where each run's job folder is made
     job_root: PathBuf,
+    /// Takes in each file a job publishes
+    index: Arc<ModelCacheIndex>,
 }
 
 #[derive(Default)]
@@ -489,13 +491,17 @@ impl Inner {
 
 impl ConversionOwner {
     /// An owner starting its converters through `runner`, with job folders in the system temp
-    /// folder.
-    pub fn new(runner: Arc<dyn ConverterRunner>) -> Self {
-        Self::with_job_root(runner, std::env::temp_dir())
+    /// folder, and adding each converted model to `index`.
+    pub fn new(runner: Arc<dyn ConverterRunner>, index: Arc<ModelCacheIndex>) -> Self {
+        Self::with_job_root(runner, index, std::env::temp_dir())
     }
 
     /// An owner making its job folders under `job_root`, first removing the stale ones there.
-    fn with_job_root(runner: Arc<dyn ConverterRunner>, job_root: PathBuf) -> Self {
+    fn with_job_root(
+        runner: Arc<dyn ConverterRunner>,
+        index: Arc<ModelCacheIndex>,
+        job_root: PathBuf,
+    ) -> Self {
         sweep_stale_job_dirs(&job_root, STALE_JOB_DIR_AGE);
         ConversionOwner {
             inner: Arc::new(Inner {
@@ -504,6 +510,7 @@ impl ConversionOwner {
                 remote: Arc::new(Semaphore::new(MAX_REMOTE_CONVERTERS)),
                 state: Mutex::new(OwnerState::default()),
                 job_root,
+                index,
             }),
         }
     }
@@ -808,7 +815,11 @@ async fn run_job(
             let convert = |staged| execute(&inner, &request, staged);
             let result = staging::produce(&entry.key, convert).await;
             drop(permits);
-            result.map(|()| converted)
+            result.map(|()| {
+                let index = &inner.index;
+                index.add(&request.output_dir, &converted.file_name);
+                converted
+            })
         }
         Err(NotStarted::Cancelled) => {
             tracing::info!(
@@ -1481,7 +1492,7 @@ mod tests {
 
     fn owner() -> (ConversionOwner, FakeControl) {
         let (runner, control) = FakeRunner::new();
-        (ConversionOwner::new(runner), control)
+        (ConversionOwner::new(runner, Arc::default()), control)
     }
 
     #[tokio::test(start_paused = true)]
@@ -1575,7 +1586,7 @@ mod tests {
     async fn a_kill_that_never_ends_frees_the_permits() {
         let dir = TempDir::new("endless-kill");
         let (runner, mut control) = FakeRunner::with_kills_that_end(false);
-        let owner = ConversionOwner::new(runner);
+        let owner = ConversionOwner::new(runner, Arc::default());
         let stuck = start(&owner, request(&dir.0, "Stuck"), Caller::Host);
         let spawned = control.next_spawn().await;
 
@@ -2097,7 +2108,7 @@ mod tests {
     fn owner_in(job_root: &Path) -> (ConversionOwner, FakeControl) {
         let (runner, control) = FakeRunner::new();
         (
-            ConversionOwner::with_job_root(runner, job_root.to_path_buf()),
+            ConversionOwner::with_job_root(runner, Arc::default(), job_root.to_path_buf()),
             control,
         )
     }

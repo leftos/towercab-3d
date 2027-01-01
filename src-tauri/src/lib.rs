@@ -922,10 +922,16 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(window_state_plugin())
         .setup(|app| {
+            // The converted models in the cache folder, for the host window and the HTTP server
+            let model_cache_index =
+                std::sync::Arc::<model_cache::index::ModelCacheIndex>::default();
+            app.manage(std::sync::Arc::clone(&model_cache_index));
+
             // The one owner of every model conversion, for the host window and the HTTP server
-            app.manage(conversion::ConversionOwner::new(std::sync::Arc::new(
-                conversion::BundledConverter::new(app.handle().clone()),
-            )));
+            app.manage(conversion::ConversionOwner::new(
+                std::sync::Arc::new(conversion::BundledConverter::new(app.handle().clone())),
+                model_cache_index,
+            ));
 
             // The MSFS model index, held before any window or HTTP request can ask for it
             app.manage(msfs::ModelIndexStore::new(app.path().app_data_dir()?));

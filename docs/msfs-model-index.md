@@ -69,6 +69,13 @@ When loading cached models on startup, the frontend deletes the converter's GLBs
 
   A file of converter version 8 or lower needs only the extras, its name following an older scheme. The start, the size limit and Clear Cache leave every other file, since a user may pick a folder that holds other models.
 - **Damaged GLBs**: `model_cache.rs` compares the length in each own GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no key or converter version (and logs a warning), so the app deletes it at start and converts the model again. One too damaged for its JSON to be read cannot be told from a foreign file and stays, and converting its livery fails until the file is moved out of the cache folder.
+- **Converted-model index**: `ModelCacheIndex` in `src-tauri/src/model_cache/index.rs`, held in Tauri managed state, remembers each own file of one folder with its size and modified time. The first list, find or serve of a folder scans it.
+
+  A list, find or serve does not read a file again while its size and time are the same. A changed or missing file is proved on disk again, and so is one unknown to the index when it is found or served; a delete always proves the file.
+
+  A list goes by the names in the folder and proves the files the index does not know, so a file copied in by hand is listed too.
+
+  The conversion owner adds each model it publishes. A missing folder holds nothing and is scanned again at the next request; one that cannot be read at its scan is an error for list, find and serve.
 - **Index path form**: every path in the index is joined by name, as the `model.cfg` or `base_container` spells it, never resolved through junctions. Canonical paths serve only comparisons and the package rule. `normalize_path_string` turns `\\?\UNC\server\share` into `\\server\share`, so a Community folder on a network share works.
 - **Index cache version**: `MODEL_CACHE_VERSION` in `src-tauri/src/msfs/cache.rs` names the cache format. The listing does not use a cache of another version and rebuilds it once with a full scan.
 

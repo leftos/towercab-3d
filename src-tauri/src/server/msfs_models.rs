@@ -14,7 +14,7 @@ use axum::{
 use tauri::Manager;
 
 use crate::conversion::{Caller, ConversionError, ConversionOwner};
-use crate::model_cache;
+use crate::model_cache::{self, index::ModelCacheIndex};
 use crate::msfs::{
     find_index_entry, remote_index, IndexLookup, ModelIndexStore, RemoteCachedModel,
     RemoteModelIndex, SourceModelInfo,
@@ -29,7 +29,7 @@ use super::{run_blocking, ServerState};
 pub(super) async fn list_msfs_converted_models(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Json<Vec<RemoteCachedModel>>, (StatusCode, String)> {
-    let models = model_cache::with_folder(&state.app_handle, model_cache::list_current)
+    let models = model_cache::with_index(&state.app_handle, ModelCacheIndex::list_current)
         .await
         .map_err(|e| {
             // The detail names host paths, so it stays in the host log.
@@ -47,16 +47,16 @@ pub(super) async fn serve_msfs_model(
     State(state): State<Arc<ServerState>>,
     Path(name): Path<String>,
 ) -> Result<Response<Body>, (StatusCode, String)> {
-    let found = model_cache::with_folder(&state.app_handle, move |folder| {
-        Ok(model_cache::current_file(folder, &name))
+    let found = model_cache::with_index(&state.app_handle, move |index, folder| {
+        index.current_file(folder, &name)
     })
     .await
     .map_err(|e| {
         // The detail names host paths, so it stays in the host log.
-        tracing::error!("[Server] Finding the MSFS model cache folder failed: {}", e);
+        tracing::error!("[Server] Finding a converted MSFS model failed: {}", e);
         (
             StatusCode::INTERNAL_SERVER_ERROR,
-            "Failed to read the MSFS model settings".to_string(),
+            "Failed to read the converted models".to_string(),
         )
     })?;
     serve_found(found).await
@@ -170,14 +170,13 @@ pub(super) async fn request_msfs_conversion(
     };
 
     let owner = state.app_handle.state::<ConversionOwner>();
-    let result = convert_for_remote(
-        &owner,
+    let index = state.app_handle.state::<Arc<ModelCacheIndex>>();
+    let request = crate::conversion::ConversionRequest::from_index_entry(
         &entry,
         cache_dir,
         &settings.texture_scale,
-        addr.ip(),
-    )
-    .await;
+    );
+    let result = convert_for_remote(&owner, &index, request, addr.ip()).await;
     Ok(conversion_response(model_name, result))
 }
 
@@ -203,21 +202,23 @@ fn entry_or_reply(
     }
 }
 
-/// Converts `entry` into `cache_dir` for the remote client at `ip`, answering at once with the
-/// converted model already there when a browser may fetch it; any other file is converted again. Returns the GLB's file name.
+/// Converts `request` for the remote client at `ip`, answering at once with the converted model
+/// already there when a browser may fetch it; any other file is converted again. Returns the GLB's
+/// file name.
 async fn convert_for_remote(
     owner: &ConversionOwner,
-    entry: &SourceModelInfo,
-    cache_dir: PathBuf,
-    texture_scale: &str,
+    index: &Arc<ModelCacheIndex>,
+    request: crate::conversion::ConversionRequest,
     ip: IpAddr,
 ) -> Result<String, ConversionError> {
-    let cached = model_cache::find_own(&cache_dir, &entry.source, &entry.model_name);
+    let (index, wanted) = (Arc::clone(index), request.clone());
+    let cached =
+        run_blocking(move || index.find(&wanted.output_dir, &wanted.source, &wanted.livery_title))
+            .await
+            .map_err(ConversionError::Failed)?;
     if let Some(model) = cached.filter(model_cache::is_current) {
         return Ok(model.file_name);
     }
-    let request =
-        crate::conversion::ConversionRequest::from_index_entry(entry, cache_dir, texture_scale);
     owner
         .convert(request, Caller::Remote(ip))
         .await
@@ -296,19 +297,25 @@ mod tests {
         }
     }
 
+    /// The request converting livery `title` into `folder`.
+    fn wanted(title: &str, folder: &std::path::Path) -> crate::conversion::ConversionRequest {
+        let folder = folder.to_path_buf();
+        crate::conversion::ConversionRequest::from_index_entry(&index_entry(title), folder, "1k")
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_refused_remote_conversion_answers_503_with_retry_after() {
         use crate::conversion::test_support::{remote, request, start, FakeRunner, TempDir};
 
         let dir = TempDir::new("server-refused");
         let (runner, mut control) = FakeRunner::new();
-        let owner = ConversionOwner::new(runner);
+        let owner = ConversionOwner::new(runner, Arc::default());
         let _running = start(&owner, request(&dir.0, "Running"), remote(7));
         control.next_spawn().await;
 
         let ip = IpAddr::from([192, 168, 1, 7]);
         let refused =
-            convert_for_remote(&owner, &index_entry("Second"), dir.0.clone(), "1k", ip).await;
+            convert_for_remote(&owner, &Arc::default(), wanted("Second", &dir.0), ip).await;
         let response = conversion_response("Second", refused);
 
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
@@ -373,11 +380,11 @@ mod tests {
         .output_file_name();
         write_livery_glb(&dir.0.join(&cached), "Cached");
         let (runner, control) = FakeRunner::new();
-        let owner = ConversionOwner::new(runner);
+        let owner = ConversionOwner::new(runner, Arc::default());
 
         let ip = IpAddr::from([192, 168, 1, 8]);
         let answer =
-            convert_for_remote(&owner, &index_entry("Cached"), dir.0.clone(), "1k", ip).await;
+            convert_for_remote(&owner, &Arc::default(), wanted("Cached", &dir.0), ip).await;
 
         assert_eq!(answer, Ok(cached));
         assert_eq!(control.spawn_count(), 0, "the converter was started");
@@ -389,13 +396,10 @@ mod tests {
         use crate::conversion::test_support::{write_versioned_glb, FakeExit, FakeRunner, TempDir};
 
         let dir = TempDir::new("server-outdated");
-        let entry = index_entry("Cached");
-        let name =
-            crate::conversion::ConversionRequest::from_index_entry(&entry, dir.0.clone(), "1k")
-                .output_file_name();
+        let name = wanted("Cached", &dir.0).output_file_name();
         write_versioned_glb(&dir.0.join(&name), "Cached", version);
         let (runner, mut control) = FakeRunner::new();
-        let owner = ConversionOwner::new(runner);
+        let owner = ConversionOwner::new(runner, Arc::default());
 
         let ip = IpAddr::from([192, 168, 1, 8]);
         let convert = async {
@@ -410,8 +414,9 @@ mod tests {
                 .send(exit)
                 .expect("waiting");
         };
+        let index = Arc::default();
         let (answer, ()) = tokio::join!(
-            convert_for_remote(&owner, &entry, dir.0.clone(), "1k", ip),
+            convert_for_remote(&owner, &index, wanted("Cached", &dir.0), ip),
             convert
         );
 
@@ -438,7 +443,8 @@ mod tests {
         folder: &std::path::Path,
         name: &str,
     ) -> (StatusCode, header::HeaderMap, axum::body::Bytes) {
-        let response = serve_found(model_cache::current_file(folder, name))
+        let found = ModelCacheIndex::default().current_file(folder, name);
+        let response = serve_found(found.expect("the folder can be read"))
             .await
             .into_response();
         let (parts, body) = response.into_parts();
@@ -520,7 +526,9 @@ mod tests {
         .output_file_name();
         write_livery_glb(&dir.0.join(&name), title);
 
-        let shown = model_cache::list_current(&dir.0).expect("list the cache");
+        let shown = ModelCacheIndex::default()
+            .list_current(&dir.0)
+            .expect("list the cache");
         let listed = serde_json::to_value(crate::msfs::remote_cached_models(shown))
             .expect("serialise models");
 

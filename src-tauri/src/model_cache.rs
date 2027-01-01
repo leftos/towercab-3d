@@ -3,13 +3,17 @@
 //! The host alone resolves the folder: no command or route takes it, or a file's path, from its
 //! caller. `own_file` is the one proof that a file may be deleted or shown to a browser.
 
+pub(crate) mod index;
 pub(crate) mod staging;
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::SystemTime;
 
 use tauri::{AppHandle, Manager};
 
+use self::index::ModelCacheIndex;
 use crate::conversion::{output_file_name, CONVERTER_VERSION};
 use crate::msfs::{check_glb_length, read_glb_extras, CachedGlbInfo, GlbDefect, GlbExtras};
 use crate::normalize_path_string;
@@ -56,9 +60,50 @@ pub(crate) async fn with_folder<T: Send + 'static>(
     .map_err(|e| format!("Task join error: {e}"))?
 }
 
+/// Runs `work` on the index and the cache folder in use, off the async workers.
+pub(crate) async fn with_index<T: Send + 'static>(
+    app: &AppHandle,
+    work: impl FnOnce(&ModelCacheIndex, &Path) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let index = Arc::clone(&app.state::<Arc<ModelCacheIndex>>());
+    with_folder(app, move |folder| work(&index, folder)).await
+}
+
 // =============================================================================
 // OWN FILES
 // =============================================================================
+
+/// The size and modified time a file had when it was looked at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Stamp {
+    size: u64,
+    modified: SystemTime,
+}
+
+impl Stamp {
+    /// The stamp of the regular file at `path`; None when nothing is there, or no such file.
+    fn of(path: &Path) -> std::io::Result<Option<Self>> {
+        let metadata = match fs::symlink_metadata(path) {
+            Ok(metadata) => metadata,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        // A link or a junction is no file here; a file on a deduplicated volume is one.
+        if !metadata.is_file() {
+            return Ok(None);
+        }
+        Ok(Some(Stamp {
+            size: metadata.len(),
+            modified: metadata.modified()?,
+        }))
+    }
+}
+
+/// An own file and the stamp it had just before its extras were read.
+struct OwnFile {
+    model: CachedGlbInfo,
+    stamp: Stamp,
+}
 
 /// The file `file_name` directly in `folder` when it is TowerCab's own, else None.
 ///
@@ -66,25 +111,27 @@ pub(crate) async fn with_folder<T: Send + 'static>(
 /// converter's extras and bears the name the host derives from them. Nothing in the folder may be
 /// deleted or shown to a browser without passing here first.
 pub(crate) fn own_file(folder: &Path, file_name: &str) -> Option<CachedGlbInfo> {
+    stamped_own_file(folder, file_name).map(|file| file.model)
+}
+
+/// What `own_file` proves, with the stamp of the file it proved.
+fn stamped_own_file(folder: &Path, file_name: &str) -> Option<OwnFile> {
     if !is_plain_name(file_name) || !has_glb_extension(file_name) {
         return None;
     }
     let path = folder.join(file_name);
-    let metadata = match fs::symlink_metadata(&path) {
-        Ok(metadata) => metadata,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
+    let stamp = match Stamp::of(&path) {
+        Ok(stamp) => stamp?,
         Err(e) => {
             tracing::warn!("[ModelCache] Could not look at {}: {e}", path.display());
             return None;
         }
     };
-    // A link or a junction is no file here; a file on a deduplicated volume is one.
-    if !metadata.is_file() {
-        return None;
-    }
     let extras = read_glb_extras(&path)?;
-    bears_derived_name(file_name, &extras)
-        .then(|| model_info(&path, file_name, metadata.len(), extras))
+    bears_derived_name(file_name, &extras).then(|| OwnFile {
+        model: model_info(&path, file_name, stamp.size, extras),
+        stamp,
+    })
 }
 
 /// Whether `name` names an entry of a folder itself: no separator, drive or stream, and no
@@ -154,6 +201,11 @@ fn defect(path: &Path, file_size: u64) -> Option<String> {
 
 /// The names of the `.glb` entries directly in `folder`; none when the folder does not exist.
 fn glb_names(folder: &Path) -> Result<Vec<String>, String> {
+    Ok(glb_names_if_there(folder)?.unwrap_or_default())
+}
+
+/// As `glb_names`, but None when the folder does not exist.
+fn glb_names_if_there(folder: &Path) -> Result<Option<Vec<String>>, String> {
     let failed = |e: std::io::Error| {
         format!(
             "Failed to read the model cache folder {}: {e}",
@@ -162,7 +214,7 @@ fn glb_names(folder: &Path) -> Result<Vec<String>, String> {
     };
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(failed(e)),
     };
     let mut names = Vec::new();
@@ -173,34 +225,7 @@ fn glb_names(folder: &Path) -> Result<Vec<String>, String> {
             names.push(name.to_string());
         }
     }
-    Ok(names)
-}
-
-/// Every own file in `folder`, outdated and damaged ones included.
-pub(crate) fn list_own(folder: &Path) -> Result<Vec<CachedGlbInfo>, String> {
-    let names = glb_names(folder)?;
-    let own: Vec<_> = names
-        .iter()
-        .filter_map(|name| own_file(folder, name))
-        .collect();
-    if own.len() < names.len() {
-        tracing::info!(
-            "[ModelCache] Left alone {} GLB file(s) that TowerCab did not write",
-            names.len() - own.len()
-        );
-    }
-    Ok(own)
-}
-
-/// The own file in `folder` holding `source` livery `livery_title`, of any converter version.
-/// None when `source` is not `fsltl` or `aig`, or the file is missing or damaged.
-pub(crate) fn find_own(folder: &Path, source: &str, livery_title: &str) -> Option<CachedGlbInfo> {
-    if !matches!(source, "fsltl" | "aig") {
-        return None;
-    }
-    let wanted = format!("{source}_{livery_title}");
-    own_file(folder, &output_file_name(source, livery_title))
-        .filter(|model| model.model_key.as_deref() == Some(wanted.as_str()))
+    Ok(Some(names))
 }
 
 /// Whether browsers may be shown `model`: an undamaged file of the current converter version.
@@ -208,51 +233,10 @@ pub(crate) fn is_current(model: &CachedGlbInfo) -> bool {
     model.model_key.is_some() && model.converter_version == Some(CONVERTER_VERSION)
 }
 
-/// The own files in `folder` a browser may be shown.
-pub(crate) fn list_current(folder: &Path) -> Result<Vec<CachedGlbInfo>, String> {
-    let mut models = list_own(folder)?;
-    models.retain(is_current);
-    Ok(models)
-}
-
-/// The path of `file_name` in `folder` when a browser may fetch it, else None.
-pub(crate) fn current_file(folder: &Path, file_name: &str) -> Option<PathBuf> {
-    own_file(folder, file_name)
-        .filter(is_current)
-        .map(|_| folder.join(file_name))
-}
-
 /// Deletes `file_name` from `folder`, or returns None and leaves it when it is no own file.
 fn remove_own(folder: &Path, file_name: &str) -> Option<std::io::Result<()>> {
     own_file(folder, file_name)?;
     Some(fs::remove_file(folder.join(file_name)))
-}
-
-/// Deletes the own file `file_name` from `folder`; anything else is refused and left.
-pub(crate) fn delete_own(folder: &Path, file_name: &str) -> Result<(), String> {
-    match remove_own(folder, file_name) {
-        Some(removed) => removed.map_err(|e| format!("Failed to delete {file_name}: {e}")),
-        None => Err(format!(
-            "Not a model TowerCab converted, left alone: {file_name}"
-        )),
-    }
-}
-
-/// Deletes every own file in `folder`; one that cannot be deleted is logged and left.
-pub(crate) fn clear_own(folder: &Path) -> Result<(), String> {
-    let mut left = 0;
-    for name in glb_names(folder)? {
-        match remove_own(folder, &name) {
-            None => left += 1,
-            Some(Ok(())) => {}
-            Some(Err(e)) => tracing::warn!("[ModelCache] Failed to delete {name}: {e}"),
-        }
-    }
-    tracing::info!(
-        "[ModelCache] Cleared {}, left {left} GLB file(s) that TowerCab did not write",
-        folder.display()
-    );
-    Ok(())
 }
 
 // =============================================================================
@@ -262,7 +246,7 @@ pub(crate) fn clear_own(folder: &Path) -> Result<(), String> {
 /// Lists the converted models in the cache folder, outdated and damaged ones included
 #[tauri::command]
 pub async fn list_converted_models(app: AppHandle) -> Result<Vec<CachedGlbInfo>, String> {
-    with_folder(&app, list_own).await
+    with_index(&app, ModelCacheIndex::list).await
 }
 
 /// Finds the converted model of `source` livery `livery_title`, of any converter version
@@ -272,8 +256,8 @@ pub async fn find_converted_model(
     source: String,
     livery_title: String,
 ) -> Result<Option<CachedGlbInfo>, String> {
-    with_folder(&app, move |folder| {
-        Ok(find_own(folder, &source, &livery_title))
+    with_index(&app, move |index, folder| {
+        index.find(folder, &source, &livery_title)
     })
     .await
 }
@@ -281,13 +265,13 @@ pub async fn find_converted_model(
 /// Deletes every converted model in the cache folder, leaving every other file
 #[tauri::command]
 pub async fn clear_converted_models(app: AppHandle) -> Result<(), String> {
-    with_folder(&app, clear_own).await
+    with_index(&app, ModelCacheIndex::clear).await
 }
 
 /// Deletes one converted model from the cache folder by its file name
 #[tauri::command]
 pub async fn delete_converted_model(app: AppHandle, file_name: String) -> Result<(), String> {
-    with_folder(&app, move |folder| delete_own(folder, &file_name)).await
+    with_index(&app, move |index, folder| index.delete(folder, &file_name)).await
 }
 
 #[cfg(test)]
@@ -302,8 +286,9 @@ mod tests {
         name
     }
 
-    fn listed(folder: &Path) -> Vec<String> {
-        let mut names: Vec<_> = list_own(folder)
+    fn listed(index: &ModelCacheIndex, folder: &Path) -> Vec<String> {
+        let mut names: Vec<_> = index
+            .list(folder)
             .expect("list the folder")
             .into_iter()
             .map(|model| model.file_name)
@@ -314,10 +299,22 @@ mod tests {
 
     /// Asserts `name` is neither listed, served nor deletable, and survives a clear.
     fn assert_left_alone(folder: &Path, name: &str) {
-        assert!(!listed(folder).contains(&name.to_string()), "{name} listed");
-        assert_eq!(current_file(folder, name), None, "{name} served");
-        delete_own(folder, name).expect_err("a file that is not ours is refused");
-        clear_own(folder).expect("clear the folder");
+        let index = ModelCacheIndex::default();
+        assert!(
+            !listed(&index, folder).contains(&name.to_string()),
+            "{name} listed"
+        );
+        assert_eq!(
+            index
+                .current_file(folder, name)
+                .expect("the folder can be read"),
+            None,
+            "{name} served"
+        );
+        index
+            .delete(folder, name)
+            .expect_err("a file that is not ours is refused");
+        index.clear(folder).expect("clear the folder");
         fs::symlink_metadata(folder.join(name)).expect("the file is still there");
     }
 
@@ -341,36 +338,54 @@ mod tests {
 
     #[test]
     fn a_missing_folder_is_an_empty_cache_and_is_not_created() {
+        let index = ModelCacheIndex::default();
         let dir = TempDir::new("cache-missing");
         let missing = dir.0.join("msfs_cache");
-        assert_eq!(listed(&missing), Vec::<String>::new());
-        assert!(find_own(&missing, "fsltl", "A").is_none());
-        clear_own(&missing).expect("nothing to clear");
+        assert_eq!(listed(&index, &missing), Vec::<String>::new());
+        assert!(index
+            .find(&missing, "fsltl", "A")
+            .expect("the folder can be read")
+            .is_none());
+        index.clear(&missing).expect("nothing to clear");
         assert!(!missing.exists());
     }
 
     #[test]
     fn a_file_in_the_folders_place_is_an_error_and_stays() {
+        let index = ModelCacheIndex::default();
         let dir = TempDir::new("cache-file");
         let file = dir.0.join("msfs_cache");
         write_livery_glb(&file, "A");
-        list_own(&file).expect_err("listing a file");
-        list_current(&file).expect_err("listing a file for a browser");
-        clear_own(&file).expect_err("clearing a file");
-        delete_own(&file, "a.glb").expect_err("deleting inside a file");
+        index.list(&file).expect_err("listing a file");
+        index
+            .list_current(&file)
+            .expect_err("listing a file for a browser");
+        index.clear(&file).expect_err("clearing a file");
+        index
+            .delete(&file, "a.glb")
+            .expect_err("deleting inside a file");
         assert!(file.is_file());
     }
 
     #[test]
     fn an_own_file_is_listed_found_served_and_deleted() {
+        let index = ModelCacheIndex::default();
         let dir = TempDir::new("cache-own");
         let name = write_own(&dir.0, "Own: A320");
-        assert_eq!(listed(&dir.0), [name.as_str()]);
-        let found = find_own(&dir.0, "fsltl", "Own: A320").expect("find the model");
+        assert_eq!(listed(&index, &dir.0), [name.as_str()]);
+        let found = index
+            .find(&dir.0, "fsltl", "Own: A320")
+            .expect("the folder can be read")
+            .expect("find the model");
         assert!(is_current(&found));
         assert_eq!(found.model_key.as_deref(), Some("fsltl_Own: A320"));
-        assert_eq!(current_file(&dir.0, &name), Some(dir.0.join(&name)));
-        delete_own(&dir.0, &name).expect("delete the model");
+        assert_eq!(
+            index
+                .current_file(&dir.0, &name)
+                .expect("the folder can be read"),
+            Some(dir.0.join(&name))
+        );
+        index.delete(&dir.0, &name).expect("delete the model");
         assert!(!dir.0.join(&name).exists());
     }
 
@@ -409,11 +424,12 @@ mod tests {
 
     #[test]
     fn own_files_in_a_subfolder_are_left_alone() {
+        let index = ModelCacheIndex::default();
         let dir = TempDir::new("cache-sub");
         let sub = dir.0.join("sub");
         fs::create_dir(&sub).expect("create the subfolder");
         let name = write_own(&sub, "A");
-        assert_eq!(listed(&dir.0), Vec::<String>::new());
+        assert_eq!(listed(&index, &dir.0), Vec::<String>::new());
         assert_left_alone(&dir.0, &format!("sub/{name}"));
         assert_left_alone(&dir.0, &format!("sub\\{name}"));
     }
@@ -428,38 +444,55 @@ mod tests {
 
     #[test]
     fn a_path_is_never_deleted_or_served() {
+        let index = ModelCacheIndex::default();
         let dir = TempDir::new("cache-path");
         let inner = dir.0.join("cache");
         fs::create_dir(&inner).expect("create the cache folder");
         let name = write_own(&dir.0, "A");
         let absolute = dir.0.join(&name);
         for path in [format!("../{name}"), absolute.display().to_string()] {
-            delete_own(&inner, &path).expect_err("a path is refused");
-            assert_eq!(current_file(&inner, &path), None, "{path} served");
+            index.delete(&inner, &path).expect_err("a path is refused");
+            assert_eq!(
+                index
+                    .current_file(&inner, &path)
+                    .expect("the folder can be read"),
+                None,
+                "{path} served"
+            );
         }
         assert!(absolute.is_file());
     }
 
     #[test]
     fn an_own_file_in_capitals_is_listed_served_and_cleared() {
+        let index = ModelCacheIndex::default();
         let dir = TempDir::new("cache-capitals");
         let name = output_file_name("fsltl", "A").to_ascii_uppercase();
         assert!(name.ends_with(".GLB"));
         write_livery_glb(&dir.0.join(&name), "A");
-        assert_eq!(listed(&dir.0), [name.as_str()]);
-        assert!(current_file(&dir.0, &name).is_some());
-        clear_own(&dir.0).expect("clear the folder");
+        assert_eq!(listed(&index, &dir.0), [name.as_str()]);
+        assert!(index
+            .current_file(&dir.0, &name)
+            .expect("the folder can be read")
+            .is_some());
+        index.clear(&dir.0).expect("clear the folder");
         assert!(!dir.0.join(&name).exists());
     }
 
     #[test]
     fn a_version_8_file_under_an_old_name_can_be_swept_and_is_not_served() {
+        let index = ModelCacheIndex::default();
         let dir = TempDir::new("cache-v8");
         let name = "fsltl_Old Title.glb";
         write_versioned_glb(&dir.0.join(name), "Old Title", Some(8));
-        assert_eq!(listed(&dir.0), [name]);
-        assert_eq!(current_file(&dir.0, name), None);
-        delete_own(&dir.0, name).expect("sweep the old file");
+        assert_eq!(listed(&index, &dir.0), [name]);
+        assert_eq!(
+            index
+                .current_file(&dir.0, name)
+                .expect("the folder can be read"),
+            None
+        );
+        index.delete(&dir.0, name).expect("sweep the old file");
         assert!(!dir.0.join(name).exists());
     }
 
@@ -475,6 +508,7 @@ mod tests {
 
     #[test]
     fn a_current_file_of_a_damaged_length_can_be_swept_and_is_not_served() {
+        let index = ModelCacheIndex::default();
         let dir = TempDir::new("cache-damaged");
         let name = write_own(&dir.0, "A");
         let path = dir.0.join(&name);
@@ -482,28 +516,48 @@ mod tests {
         glb.extend_from_slice(b"more");
         fs::write(&path, glb).expect("write the damaged GLB");
 
-        let models = list_own(&dir.0).expect("list the folder");
+        let models = index.list(&dir.0).expect("list the folder");
         assert_eq!(models.len(), 1);
         assert_eq!(
             (&models[0].model_key, models[0].converter_version),
             (&None, None)
         );
-        assert!(find_own(&dir.0, "fsltl", "A").is_none());
-        assert_eq!(current_file(&dir.0, &name), None);
-        assert_eq!(list_current(&dir.0).expect("list for a browser").len(), 0);
-        delete_own(&dir.0, &name).expect("sweep the damaged file");
+        assert!(index
+            .find(&dir.0, "fsltl", "A")
+            .expect("the folder can be read")
+            .is_none());
+        assert_eq!(
+            index
+                .current_file(&dir.0, &name)
+                .expect("the folder can be read"),
+            None
+        );
+        assert_eq!(
+            index
+                .list_current(&dir.0)
+                .expect("list for a browser")
+                .len(),
+            0
+        );
+        index.delete(&dir.0, &name).expect("sweep the damaged file");
         assert!(!path.exists());
     }
 
     #[test]
     fn a_browser_is_shown_only_files_of_the_current_version() {
+        let index = ModelCacheIndex::default();
         let dir = TempDir::new("cache-browser");
         let current = write_own(&dir.0, "A");
         let outdated = output_file_name("fsltl", "B");
         write_versioned_glb(&dir.0.join(&outdated), "B", Some(CONVERTER_VERSION - 1));
-        let shown = list_current(&dir.0).expect("list for a browser");
+        let shown = index.list_current(&dir.0).expect("list for a browser");
         assert_eq!(shown.len(), 1);
         assert_eq!(shown[0].file_name, current);
-        assert_eq!(current_file(&dir.0, &outdated), None);
+        assert_eq!(
+            index
+                .current_file(&dir.0, &outdated)
+                .expect("the folder can be read"),
+            None
+        );
     }
 }

@@ -211,7 +211,7 @@ mod tests {
         TempDir,
     };
     use crate::conversion::{output_file_name, Caller, ConversionOwner, CONVERTER_VERSION};
-    use crate::model_cache::{clear_own, current_file, glb_names, list_own};
+    use crate::model_cache::{glb_names, index::ModelCacheIndex};
 
     /// The names directly in `folder`, sorted.
     fn entries(folder: &Path) -> Vec<String> {
@@ -354,11 +354,13 @@ mod tests {
         let name = split(&staged.path).expect("a file name").1;
 
         assert_eq!(glb_names(&dir.0), Ok(Vec::new()));
-        assert_eq!(list_own(&dir.0).expect("list the folder").len(), 0);
+        let index = ModelCacheIndex::default();
+        assert_eq!(index.list(&dir.0).expect("list the folder").len(), 0);
         for asked in [name.to_string(), format!("{FOLDER_NAME}/{name}")] {
-            assert_eq!(current_file(&dir.0, &asked), None, "{asked} served");
+            let served = index.current_file(&dir.0, &asked);
+            assert_eq!(served, Ok(None), "{asked} served");
         }
-        clear_own(&dir.0).expect("clear the folder");
+        index.clear(&dir.0).expect("clear the folder");
         assert!(staged.path.is_file(), "cleared");
     }
 
@@ -484,7 +486,10 @@ mod tests {
 
     fn owner() -> (ConversionOwner, FakeControl) {
         let (runner, control) = FakeRunner::new();
-        (ConversionOwner::new(runner), control)
+        (
+            ConversionOwner::new(runner, std::sync::Arc::default()),
+            control,
+        )
     }
 
     #[tokio::test(start_paused = true)]

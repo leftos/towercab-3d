@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
-use crate::model_cache::{clear_own, delete_own, find_own, list_own};
+use crate::model_cache::index::ModelCacheIndex;
 use crate::msfs::glb::{glb_json_length, read_glb_extras, GlbExtras, MAX_GLB_JSON_BYTES};
 use crate::msfs::tests::{glb_with_extras, minimal_glb, write_converted, TempFolder};
 use crate::normalize_path_string;
@@ -16,7 +16,7 @@ fn scan_lists_truncated_glb_as_outdated() {
     let truncated = &glb[..glb.len() - 16];
     let path = folder.path().join("fsltl_truncated.glb");
     fs::write(&path, truncated).expect("write truncated GLB");
-    let scanned = list_own(folder.path()).expect("scan cache folder");
+    let scanned = ModelCacheIndex::default().list(folder.path()).expect("scan cache folder");
     assert_eq!(scanned.len(), 1, "the truncated GLB must stay in the list");
     assert_eq!(scanned[0].model_key, None);
     assert_eq!(scanned[0].file_name, "fsltl_truncated.glb");
@@ -27,7 +27,7 @@ fn scan_lists_truncated_glb_as_outdated() {
 fn scan_leaves_out_an_empty_glb() {
     let folder = TempFolder::new();
     fs::write(folder.path().join("fsltl_empty.glb"), b"").expect("write empty GLB");
-    let scanned = list_own(folder.path()).expect("scan cache folder");
+    let scanned = ModelCacheIndex::default().list(folder.path()).expect("scan cache folder");
     assert!(scanned.is_empty(), "nothing proves the file is ours");
 }
 
@@ -36,7 +36,7 @@ fn scan_lists_intact_glb() {
     let folder = TempFolder::new();
     let path = folder.path().join("fsltl_intact.glb");
     fs::write(&path, minimal_glb(8, 64)).expect("write GLB");
-    let scanned = list_own(folder.path()).expect("scan cache folder");
+    let scanned = ModelCacheIndex::default().list(folder.path()).expect("scan cache folder");
     assert_eq!(scanned.len(), 1);
     assert_eq!(scanned[0].model_key.as_deref(), Some("fsltl_T"));
     assert_eq!(scanned[0].converter_version, Some(8));
@@ -52,7 +52,7 @@ fn scan_keys_a_glb_by_its_embedded_source_and_title() {
     });
     let name = crate::conversion::output_file_name("fsltl", "Some Title");
     fs::write(folder.path().join(&name), glb_with_extras(&extras, 64)).expect("write GLB");
-    let scanned = list_own(folder.path()).expect("scan cache folder");
+    let scanned = ModelCacheIndex::default().list(folder.path()).expect("scan cache folder");
     assert_eq!(scanned.len(), 1);
     assert_eq!(scanned[0].model_key.as_deref(), Some("fsltl_Some Title"));
     assert_eq!(scanned[0].file_name, name);
@@ -74,7 +74,7 @@ fn scan_lists_a_glb_without_source_or_title_as_outdated() {
         glb_with_extras(&no_source, 64),
     )
     .expect("write GLB");
-    let scanned = list_own(folder.path()).expect("scan cache folder");
+    let scanned = ModelCacheIndex::default().list(folder.path()).expect("scan cache folder");
     assert_eq!(scanned.len(), 2);
     for model in &scanned {
         assert_eq!(model.model_key, None, "{}", model.file_name);
@@ -106,14 +106,15 @@ fn mixed_cache_folder() -> (TempFolder, [PathBuf; 4]) {
 fn clear_and_delete_leave_files_towercab_did_not_write() {
     let (folder, [ours, other, notes, cut]) = mixed_cache_folder();
 
-    let refusal = delete_own(folder.path(), "other.glb").expect_err("another tool's GLB");
+    let index = ModelCacheIndex::default();
+    let refusal = index.delete(folder.path(), "other.glb").expect_err("another tool's GLB");
     assert!(refusal.contains("other.glb"), "{refusal}");
     assert!(other.exists(), "the refused file must stay");
-    delete_own(folder.path(), "ours.glb").expect("delete our GLB");
+    index.delete(folder.path(), "ours.glb").expect("delete our GLB");
     assert!(!ours.exists());
 
     fs::write(&ours, minimal_glb(8, 64)).expect("write GLB");
-    clear_own(folder.path()).expect("clear the cache");
+    index.clear(folder.path()).expect("clear the cache");
     let left = [&ours, &other, &notes, &cut].map(|path| path.exists());
     assert_eq!(left, [false, true, true, false]);
 }
@@ -121,7 +122,8 @@ fn clear_and_delete_leave_files_towercab_did_not_write() {
 #[test]
 fn scan_lists_only_files_towercab_wrote() {
     let (folder, _) = mixed_cache_folder();
-    let mut listed: Vec<_> = list_own(folder.path())
+    let mut listed: Vec<_> = ModelCacheIndex::default()
+        .list(folder.path())
         .expect("scan cache folder")
         .into_iter()
         .map(|model| model.file_name)
@@ -136,7 +138,7 @@ async fn a_conversion_for_the_host_answers_the_path_and_size_of_its_file() {
 
     let dir = TempDir::new("host-size");
     let (runner, mut control) = FakeRunner::new();
-    let owner = crate::conversion::ConversionOwner::new(runner);
+    let owner = crate::conversion::ConversionOwner::new(runner, std::sync::Arc::default());
     let wanted = request(&dir.0, "Sized");
     let path = dir.0.join(wanted.output_file_name());
     let finish = async {
@@ -239,11 +241,18 @@ fn glb_json_length_refuses_u32_max_in_a_file_that_holds_it() {
     assert!(glb_json_length(u32::MAX, 20 + u64::from(u32::MAX)).is_err());
 }
 
+/// What a new index finds of `source` livery `title` in `folder`.
+fn find(folder: &TempFolder, source: &str, title: &str) -> Option<crate::msfs::CachedGlbInfo> {
+    ModelCacheIndex::default()
+        .find(folder.path(), source, title)
+        .expect("the folder can be read")
+}
+
 #[test]
 fn find_converted_model_returns_the_converted_glb_of_a_livery() {
     let folder = TempFolder::new();
     let path = write_converted(folder.path(), "aig", "Some Title", "Some Title");
-    let found = find_own(folder.path(), "aig", "Some Title").expect("the converted GLB is found");
+    let found = find(&folder, "aig", "Some Title").expect("the converted GLB is found");
     assert_eq!(found.path, normalize_path_string(&path));
     assert_eq!(found.model_key.as_deref(), Some("aig_Some Title"));
     assert_eq!(
@@ -256,7 +265,7 @@ fn find_converted_model_returns_the_converted_glb_of_a_livery() {
 #[test]
 fn find_converted_model_is_none_for_a_missing_file() {
     let folder = TempFolder::new();
-    assert!(find_own(folder.path(), "aig", "Some Title").is_none());
+    assert!(find(&folder, "aig", "Some Title").is_none());
 }
 
 #[test]
@@ -265,21 +274,21 @@ fn find_converted_model_is_none_for_a_glb_the_scan_refuses() {
     let path = write_converted(folder.path(), "aig", "Some Title", "Some Title");
     let glb = fs::read(&path).expect("read GLB");
     fs::write(&path, &glb[..glb.len() - 16]).expect("truncate GLB");
-    assert!(find_own(folder.path(), "aig", "Some Title").is_none());
+    assert!(find(&folder, "aig", "Some Title").is_none());
 }
 
 #[test]
 fn find_converted_model_is_none_when_the_embedded_title_differs() {
     let folder = TempFolder::new();
     write_converted(folder.path(), "aig", "Some Title", "Other Title");
-    assert!(find_own(folder.path(), "aig", "Some Title").is_none());
+    assert!(find(&folder, "aig", "Some Title").is_none());
 }
 
 #[test]
 fn find_converted_model_is_none_for_a_source_other_than_fsltl_or_aig() {
     let folder = TempFolder::new();
     write_converted(folder.path(), "other", "Some Title", "Some Title");
-    assert!(find_own(folder.path(), "other", "Some Title").is_none());
+    assert!(find(&folder, "other", "Some Title").is_none());
 }
 
 #[test]
@@ -298,7 +307,7 @@ fn scan_keeps_titles_sharing_their_first_80_characters_apart() {
         let name = crate::conversion::output_file_name("aig", title);
         fs::write(folder.path().join(name), glb_with_extras(&extras, 64)).expect("write GLB");
     }
-    let scanned = list_own(folder.path()).expect("scan cache folder");
+    let scanned = ModelCacheIndex::default().list(folder.path()).expect("scan cache folder");
     let keys: BTreeSet<String> = scanned.iter().filter_map(|m| m.model_key.clone()).collect();
     let expected: BTreeSet<String> = titles.iter().map(|t| format!("aig_{t}")).collect();
     assert_eq!(keys, expected);
