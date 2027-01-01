@@ -32,10 +32,15 @@ import type {
 } from '../types/shared-worker'
 
 /**
- * Precipitation a payload without the field counts as. The SharedWorker outlives a page reload
- * and can replay weather cached by an older build, whose payload predates the field.
+ * Precipitation a payload without it counts as, and the value of each member a payload's precipitation
+ * lacks. The SharedWorker outlives a page reload and can replay weather cached by an older build.
  */
-const DRY_PRECIPITATION: PrecipitationState = { active: false, types: [], hasThunderstorm: false }
+const DRY_PRECIPITATION: PrecipitationState = { active: false, types: [], hasThunderstorm: false, blowingSnow: null }
+
+/** The payload's precipitation, its own object unless a member is missing: readers take a new object as a new report */
+function readPrecipitation(sent: PrecipitationState | undefined): PrecipitationState {
+  return sent?.blowingSnow === undefined ? { ...DRY_PRECIPITATION, ...sent } : sent
+}
 
 // Re-export isInsetContext from tauriApi for backward compatibility
 export { isInsetContext } from '../utils/tauriApi'
@@ -75,7 +80,7 @@ function useWeatherSync(weather: SerializedWeather | null): void {
     if (!weather) return
 
     // Update fog density, cloud layers, wind, precipitation, ground state and minimal METAR carrying visibility
-    const receivedPrecipitation = weather.precipitation ?? DRY_PRECIPITATION
+    const receivedPrecipitation = readPrecipitation(weather.precipitation)
     const { precipitation: ownPrecipitation, groundState: ownGroundState } = useWeatherStore.getState()
     const receivedGroundState = weather.groundState ?? null
     useWeatherStore.setState({
@@ -105,6 +110,7 @@ function useWeatherSync(weather: SerializedWeather | null): void {
         rawOb: '',
         precipitation: [],
         hasThunderstorm: false,
+        blowingSnow: null,
         wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false },
       },
     })

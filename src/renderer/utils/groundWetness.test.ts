@@ -29,6 +29,7 @@ const falling = (type: PrecipitationState['types'][number]['type'], active = tru
   active,
   types: [{ type, intensity: 'heavy', code: 'X' }],
   hasThunderstorm: false,
+  blowingSnow: null,
 })
 
 describe('steadyWetness', () => {

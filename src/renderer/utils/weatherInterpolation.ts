@@ -112,8 +112,11 @@ export function interpolateWeather(
   // Interpolate cloud layers
   const cloudLayers = interpolateCloudLayers(significantStations, normalizedWeights)
 
-  // Select precipitation (from nearest station with active precip)
-  const precipitation = selectPrecipitation(significantStations)
+  // Select precipitation (from nearest station with active precip) and blowing snow (from nearest station)
+  const precipitation = {
+    ...selectPrecipitation(significantStations),
+    blowingSnow: selectBlowingSnow(significantStations),
+  }
 
   // Interpolate wind (vector average for direction)
   const wind = interpolateWind(significantStations, normalizedWeights)
@@ -243,6 +246,7 @@ function selectPrecipitation(metars: DistancedMetar[]): PrecipitationState {
     active: false,
     types: [],
     hasThunderstorm: false,
+    blowingSnow: null,
   }
 }
 
@@ -267,6 +271,13 @@ function selectSkyObscured(metars: DistancedMetar[]): boolean {
  */
 function selectObscuration(metars: DistancedMetar[]): Obscuration | null {
   return nearestStation(metars)?.obscuration ?? null
+}
+
+/**
+ * The blowing snow the nearest station reports, or null when it reports none.
+ */
+function selectBlowingSnow(metars: DistancedMetar[]): PrecipitationState['blowingSnow'] {
+  return nearestStation(metars)?.precipitation.blowingSnow ?? null
 }
 
 /**

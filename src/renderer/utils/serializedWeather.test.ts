@@ -5,12 +5,13 @@ import { serializedWeather } from '@/utils/serializedWeather'
 
 const WIND: WindState = { direction: 270, speed: 25, gustSpeed: null, isVariable: false }
 
-const DRY: PrecipitationState = { active: false, types: [], hasThunderstorm: false }
+const DRY: PrecipitationState = { active: false, types: [], hasThunderstorm: false, blowingSnow: null }
 
 const HEAVY_RAIN_WITH_STORM: PrecipitationState = {
   active: true,
   types: [{ type: 'rain', intensity: 'heavy', code: '+RA' }],
   hasThunderstorm: true,
+  blowingSnow: null,
 }
 
 const CLOUD_LAYERS: CloudLayer[] = [

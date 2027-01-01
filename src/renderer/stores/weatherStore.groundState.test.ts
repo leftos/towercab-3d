@@ -54,6 +54,7 @@ function todays(icao: string): MetarData {
     rawOb: `METAR ${icao} 151130Z 27010KT 5SM SN BKN010 M05/M07`,
     precipitation: [{ type: 'snow', intensity: 'moderate', code: 'SN' }],
     hasThunderstorm: false,
+    blowingSnow: null,
     wind: { direction: 270, speed: 10, gustSpeed: null, isVariable: false },
   }
 }
@@ -484,7 +485,7 @@ describe('weatherStore ground state of another place', () => {
     const { histories, answer } = await landed('KOAK', snowfall('KOAK', 8))
     void state().fetchWeather('KOAK')
     const { visib: visibility, skyObscured, obscuration, wind, rawOb: rawMetar, obsTime } = todays('KSFO')
-    const precipitation = { active: false, types: [], hasThunderstorm: false }
+    const precipitation = { active: false, types: [], hasThunderstorm: false, blowingSnow: null }
     const place = { icao: 'KSFO', lat: 37.62, lon: -122.37, distanceNM: 5, fogDensity: 0, cloudLayers: [] }
     const station = { ...place, visibility, skyObscured, obscuration, precipitation, wind, rawMetar, obsTime }
     vi.spyOn(metarService, 'fetchNearestMetar').mockResolvedValue(todays('KSFO'))
@@ -517,7 +518,7 @@ describe('weatherStore ground state cleared, overridden and held', () => {
     const { histories, reports, answer } = await landed('KOAK', snowfall('KOAK', 2))
     const before = state().groundState
     state().setDebugOverriding(true)
-    state().setPrecipitation({ active: false, types: [], hasThunderstorm: false })
+    state().setPrecipitation({ active: false, types: [], hasThunderstorm: false, blowingSnow: null })
     expect(state().groundState).toBe(before)
 
     void state().fetchWeather('KOAK')

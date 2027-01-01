@@ -241,7 +241,8 @@ export interface Precipitation {
  * const state: PrecipitationState = {
  *   active: true,
  *   types: [{ type: 'rain', intensity: 'heavy', code: '+RA' }],
- *   hasThunderstorm: true
+ *   hasThunderstorm: true,
+ *   blowingSnow: null
  * }
  */
 export interface PrecipitationState {
@@ -251,6 +252,8 @@ export interface PrecipitationState {
   types: Precipitation[]
   /** Whether thunderstorm (TS) code is present - triggers lightning */
   hasThunderstorm: boolean
+  /** Snow the wind has lifted: drifting (DRSN) or blowing (BLSN), or null for none; it does not make `active` true */
+  blowingSnow: 'drifting' | 'blowing' | null
 }
 
 // ============================================================================
@@ -319,7 +322,7 @@ export type Obscuration = 'fog' | 'mist' | 'haze' | 'smoke'
  *   obscuration: null,
  *   fogDensity: 0.002,
  *   cloudLayers: [{ altitude: 914, coverage: 0.6875, type: 'BKN', convective: null }],
- *   precipitation: { active: false, types: [], hasThunderstorm: false },
+ *   precipitation: { active: false, types: [], hasThunderstorm: false, blowingSnow: null },
  *   wind: { direction: 270, speed: 15, gustSpeed: null, isVariable: false },
  *   rawMetar: 'KBOS 221854Z 27015KT 6SM BKN030 ...',
  *   obsTime: 1703266440000
@@ -407,7 +410,7 @@ export interface InterpolatedWeather {
   fogDensity: number
   /** Blended cloud layers (altitudes and coverages averaged) */
   cloudLayers: CloudLayer[]
-  /** Precipitation state (from nearest station with active precipitation) */
+  /** Precipitation state (from nearest station with active precipitation; blowingSnow from the nearest station) */
   precipitation: PrecipitationState
   /** Blended wind (vector-averaged direction, scalar-averaged speed) */
   wind: WindState

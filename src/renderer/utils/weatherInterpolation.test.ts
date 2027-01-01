@@ -13,7 +13,7 @@ function station(overrides: Partial<DistancedMetar> = {}): DistancedMetar {
     skyObscured: false,
     obscuration: null,
     cloudLayers: [],
-    precipitation: { active: false, types: [], hasThunderstorm: false },
+    precipitation: { active: false, types: [], hasThunderstorm: false, blowingSnow: null },
     wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false },
     rawMetar: 'KAAA 121200Z 00000KT 10SM SKC',
     obsTime: 0,
@@ -25,18 +25,21 @@ const LIGHT_RAIN: PrecipitationState = {
   active: true,
   types: [{ type: 'rain', intensity: 'light', code: '-RA' }],
   hasThunderstorm: false,
+  blowingSnow: null,
 }
 
 const THUNDERSTORM_RAIN: PrecipitationState = {
   active: true,
   types: [{ type: 'rain', intensity: 'heavy', code: '+TSRA' }],
   hasThunderstorm: true,
+  blowingSnow: null,
 }
 
 const THUNDERSTORM: PrecipitationState = {
   active: false,
   types: [],
   hasThunderstorm: true,
+  blowingSnow: null,
 }
 
 describe('interpolateWeather precipitation', () => {
@@ -69,7 +72,24 @@ describe('interpolateWeather precipitation', () => {
       active: false,
       types: [],
       hasThunderstorm: false,
+      blowingSnow: null,
     })
+  })
+})
+
+describe('interpolateWeather blowing snow', () => {
+  it('takes blowing snow from the nearest station and what falls from a farther one', () => {
+    const blowing: PrecipitationState = { active: false, types: [], hasThunderstorm: false, blowingSnow: 'blowing' }
+    const snowing: PrecipitationState = {
+      active: true,
+      types: [{ type: 'snow', intensity: 'moderate', code: 'SN' }],
+      hasThunderstorm: false,
+      blowingSnow: 'drifting',
+    }
+    const nearest = station({ icao: 'KNEAR', distanceNM: 5, precipitation: blowing })
+    const farther = station({ icao: 'KFAR', distanceNM: 20, precipitation: snowing })
+
+    expect(interpolateWeather([farther, nearest])?.precipitation).toEqual({ ...snowing, blowingSnow: 'blowing' })
   })
 })
 

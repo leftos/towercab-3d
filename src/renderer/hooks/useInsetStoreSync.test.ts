@@ -86,24 +86,26 @@ const WEATHER = {
   obscuration: 'haze' as const,
   cloudLayers: [{ altitude: 1000, coverage: 0.6875, type: 'BKN', convective: 'CB' as const }],
   wind: WIND,
-  precipitation: { active: false, types: [], hasThunderstorm: false },
+  precipitation: { active: false, types: [], hasThunderstorm: false, blowingSnow: null },
   groundState: null,
 }
 
 const SNOW = { stationIcao: 'KJFK', waterMm: 4.8, depthMm: 45.7, isLoose: true, wetness: 0, standingMm: 0 }
 
-const DRY_PRECIPITATION: PrecipitationState = { active: false, types: [], hasThunderstorm: false }
+const DRY_PRECIPITATION: PrecipitationState = { active: false, types: [], hasThunderstorm: false, blowingSnow: null }
 
 const LIGHT_RAIN: PrecipitationState = {
   active: true,
   types: [{ type: 'rain', intensity: 'light', code: '-RA' }],
   hasThunderstorm: false,
+  blowingSnow: null,
 }
 
 const HEAVY_RAIN: PrecipitationState = {
   active: true,
   types: [{ type: 'rain', intensity: 'heavy', code: '+RA' }],
   hasThunderstorm: false,
+  blowingSnow: null,
 }
 
 const SERIALIZED_AIRPORT = {
@@ -136,6 +138,32 @@ function syncWeather(weather: SerializedWeather): void {
   useInsetStoreSync({ settings: null, weather, cesiumToken: null, imagery: null, airport: null })
   hookState.runEffects()
 }
+
+describe('the blowing snow an inset gets', () => {
+  it('is what the main window serialises, when nothing else of the precipitation differs', () => {
+    const payload = serializedWeather({
+      fogDensity: 0.001,
+      currentMetar: null,
+      cloudLayers: [],
+      wind: WIND,
+      precipitation: { ...DRY_PRECIPITATION, blowingSnow: 'blowing' },
+      groundState: null,
+      heldGroundState: null,
+    })
+
+    syncWeather(payload)
+
+    expect(useWeatherStore.getState().precipitation.blowingSnow).toBe('blowing')
+  })
+
+  it('is null for a payload whose precipitation lacks the field', () => {
+    const { blowingSnow: _blowingSnow, ...legacy } = DRY_PRECIPITATION
+
+    syncWeather({ ...WEATHER, precipitation: legacy } as unknown as SerializedWeather)
+
+    expect(useWeatherStore.getState().precipitation.blowingSnow).toBeNull()
+  })
+})
 
 describe('the ground state an inset gets', () => {
   const groundState = () => useWeatherStore.getState().groundState
@@ -383,6 +411,7 @@ describe('useInsetStoreSync', () => {
         rawOb: '',
         precipitation: [],
         hasThunderstorm: false,
+        blowingSnow: null,
         wind: WIND,
       },
     })

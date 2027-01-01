@@ -3,7 +3,7 @@
 
 import { INTERPOLATION_RADIUS_NM, INTERPOLATION_STATION_COUNT, METAR_FALLBACK_MAX_AGE_MS } from '@/constants'
 import { MetarBoxCache, type StationReport } from '@/services/metarBoxCache'
-import type { Convective, DistancedMetar, Obscuration, Precipitation, WindState } from '@/types'
+import type { Convective, DistancedMetar, Obscuration, Precipitation, PrecipitationState, WindState } from '@/types'
 import { calculateDistanceNM } from '@/utils/geoMath'
 import type { WeatherReport } from '@/utils/groundSnow'
 import { toDistancedMetar } from '@/utils/metarReport'
@@ -28,6 +28,7 @@ export interface MetarData {
   rawOb: string // Raw METAR string
   precipitation: Precipitation[] // Parsed precipitation types
   hasThunderstorm: boolean // Whether TS code is present
+  blowingSnow: PrecipitationState['blowingSnow'] // Snow the wind has lifted (DRSN or BLSN), or null for none
   wind: WindState // Parsed wind data
 }
 

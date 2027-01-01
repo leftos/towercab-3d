@@ -7,6 +7,7 @@ import type {
   Obscuration,
   Precipitation,
   PrecipitationIntensity,
+  PrecipitationState,
   PrecipitationType,
   WindState,
 } from '@/types'
@@ -15,6 +16,7 @@ import type {
 interface PresentWeather {
   precipitation: Precipitation[]
   hasThunderstorm: boolean
+  blowingSnow: PrecipitationState['blowingSnow']
 }
 
 /** Mapping of METAR precipitation codes to precipitation types */
@@ -149,35 +151,47 @@ function precipitationOf(sign: string, codes: string): Precipitation[] {
   }))
 }
 
+/** Snow the wind has lifted, which one weather group of the station itself reports: "DRSN" or "BLSN" */
+function blowingSnowOf(descriptors: string, codes: string): PrecipitationState['blowingSnow'] {
+  if (!codes.includes('SN')) return null
+  if (descriptors.includes('BL')) return 'blowing'
+  return descriptors.includes('DR') ? 'drifting' : null
+}
+
 /** Read one token; anything but a whole weather group gives nothing */
 function parseWeatherToken(token: string): PresentWeather {
   const match = WEATHER_TOKEN.exec(token)
-  if (!match || match[1]) return { precipitation: [], hasThunderstorm: false }
+  if (!match || match[1]) return { precipitation: [], hasThunderstorm: false, blowingSnow: null }
 
   const [, , sign = '', vicinity, descriptors, codes = ''] = match
   const isFalling = !vicinity && !/BL|DR/.test(descriptors)
   return {
     precipitation: isFalling ? precipitationOf(sign, codes) : [],
     hasThunderstorm: descriptors.includes('TS'),
+    blowingSnow: vicinity ? null : blowingSnowOf(descriptors, codes),
   }
 }
 
 /**
- * Parse the precipitation and thunderstorm a raw METAR reports for the station now
+ * Parse the precipitation, thunderstorm and blowing snow a raw METAR reports for the station now
  *
  * Reads whole weather groups in the observation, such as "-RA", "RASN", "TSFZRA" or "-RABR". Each precipitation's `code` is
  * the sign and the two letters ("-RA"); shower and freezing qualifiers are read but not kept.
  *
  * Refuses the station identifier, remarks, trend forecasts and recent weather ("RERA"). Weather in the vicinity gives
  * no precipitation, but "VCTS" sets the thunderstorm flag. Blowing and drifting snow give none: it is not falling.
+ * They give `blowingSnow` instead: "DRSN" 'drifting', "BLSN" 'blowing', which wins when a report has both.
+ * "VCBLSN" and blown or drifting dust, sand or spray give null.
  *
  * @param rawOb Raw METAR string
  */
 export function parsePresentWeather(rawOb: string): PresentWeather {
   const groups = bodyTokens(rawOb).map(parseWeatherToken)
+  const blown = groups.map((group) => group.blowingSnow)
   return {
     precipitation: groups.flatMap((group) => group.precipitation),
     hasThunderstorm: groups.some((group) => group.hasThunderstorm),
+    blowingSnow: blown.includes('blowing') ? 'blowing' : (blown.find((kind) => kind !== null) ?? null),
   }
 }
 

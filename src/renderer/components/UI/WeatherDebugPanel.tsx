@@ -71,6 +71,7 @@ export function WeatherDebugPanel() {
       active: precipIntensity !== 'none',
       types,
       hasThunderstorm,
+      blowingSnow: null,
     }
     setPrecipitation(precipState)
 

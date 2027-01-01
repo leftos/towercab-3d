@@ -27,6 +27,7 @@ function report(...types: Array<[Precipitation['type'], Precipitation['intensity
     active: types.length > 0,
     types: types.map(([type, intensity]) => ({ type, intensity, code: '' })),
     hasThunderstorm: false,
+    blowingSnow: null,
   }
 }
 

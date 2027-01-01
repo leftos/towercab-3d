@@ -36,7 +36,7 @@ By the orchestrator, open to the owner:
 - **The film starts no drier than the reports' wetness,** so ground wet from melt, or from rain before the start, is drawn wet at once.
 - **A replay** shows the ground of the live weather, as it shows the live weather today.
 - **Weather quality:** cover is drawn at every level, Low included, and in insets, since a white field in one view and a green one in the next reads as a fault. What aircraft throw up is off at Low and in insets, as wet ground is.
-- **No new setting.** The cover follows **Show Precipitation** and the clouds of spray follow **Weather quality**. One is added only if the mock or a tester shows a need.
+- **No new setting.** The cover follows **Rain and snow** and the clouds of spray follow **Weather quality**. One is added only if the mock or a tester shows a need.
 
 ## 1. How much lies
 
@@ -103,7 +103,7 @@ No source measures the height or life of these clouds, so the figures below are 
 
 ## 4. Cost
 
-The bound is the wet ground's: well under 0.2 ms of graphics time for the cover at 1080p on the dev PC, and 0.5 ms for the clouds at a busy field. The iPad runs at Medium, with half the puffs. On the build machine neither the cover nor one aircraft's clouds cost more than the noise (0.1 to 0.4 ms for the clouds); a reading on a quiet PC is still owed for both. Clouds of large soft sprites cost by the area they cover, so the case to measure is a takeoff filling the zoomed-in view.
+The bounds, in graphics time a frame at 1080p on the dev PC, are 0.5 ms for the cover (the owner's ruling) and 0.5 ms for the clouds at a busy field. The iPad runs at Medium, with half the puffs. On the build machine neither the cover nor one aircraft's clouds cost more than the noise (0.1 to 0.4 ms for the clouds); a reading on a quiet PC is still owed for both. Clouds of large soft sprites cost by the area they cover, so the case to measure is a takeoff filling the zoomed-in view.
 
 ## 5. Stages
 

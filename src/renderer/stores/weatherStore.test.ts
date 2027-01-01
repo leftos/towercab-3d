@@ -37,6 +37,7 @@ function makeMetar(icaoId: string, storm: boolean): MetarData {
     rawOb: storm ? `${icaoId} 121200Z 27010KT 2SM +TSRA BKN010` : `${icaoId} 121200Z 27010KT 10SM SKC`,
     precipitation: storm ? [{ type: 'rain', intensity: 'heavy', code: '+TSRA' }] : [],
     hasThunderstorm: storm,
+    blowingSnow: null,
     wind: { direction: 270, speed: 10, gustSpeed: null, isVariable: false },
   }
 }
@@ -51,7 +52,7 @@ const CLEAR_STATION: DistancedMetar = {
   skyObscured: false,
   obscuration: null,
   cloudLayers: [],
-  precipitation: { active: false, types: [], hasThunderstorm: false },
+  precipitation: { active: false, types: [], hasThunderstorm: false, blowingSnow: null },
   wind: { direction: 270, speed: 10, gustSpeed: null, isVariable: false },
   rawMetar: 'KSFO 121200Z 27010KT 10SM SKC',
   obsTime: 0,
@@ -67,6 +68,7 @@ const STORM_STATION: DistancedMetar = {
     active: true,
     types: [{ type: 'rain', intensity: 'heavy', code: '+TSRA' }],
     hasThunderstorm: true,
+    blowingSnow: null,
   },
   rawMetar: 'KOAK 121200Z 27010KT 2SM +TSRA BKN010',
 }
@@ -342,6 +344,25 @@ describe('weatherStore request ordering', () => {
     expect(useWeatherStore.getState().interpolatedWeather?.skyObscured).toBe(true)
   })
 
+  it('tells a subscriber of a stored interpolation that differs only in blowingSnow', async () => {
+    const blowing: DistancedMetar = {
+      ...CLEAR_STATION,
+      precipitation: { ...CLEAR_STATION.precipitation, blowingSnow: 'blowing' },
+    }
+    vi.spyOn(metarService, 'fetchNearestMetars').mockResolvedValueOnce([CLEAR_STATION]).mockResolvedValueOnce([blowing])
+    const store = useWeatherStore.getState()
+    store.setUseInterpolation(true)
+    await store.fetchInterpolatedWeather(37.62, -122.37)
+    const heard: unknown[] = []
+    const unsubscribe = useWeatherStore.subscribe((state) => heard.push(state.precipitation.blowingSnow))
+
+    await store.fetchInterpolatedWeather(37.82, -122.37)
+    unsubscribe()
+
+    expect(heard).toContain('blowing')
+    expect(useWeatherStore.getState().interpolatedWeather?.precipitation.blowingSnow).toBe('blowing')
+  })
+
   it('replaces a stored interpolation that differs only in obscuration', async () => {
     const clear: DistancedMetar = { ...CLEAR_STATION, obscuration: null }
     const hazy: DistancedMetar = { ...CLEAR_STATION, obscuration: 'haze' }
@@ -485,7 +506,7 @@ describe('weatherStore weather of another place', () => {
 
   function expectDropped() {
     expect(held()).toMatchObject({ currentMetar: null, fogDensity: 0, cloudLayers: [], lastFetchTime: 0 })
-    expect(state().precipitation).toEqual({ active: false, types: [], hasThunderstorm: false })
+    expect(state().precipitation).toEqual({ active: false, types: [], hasThunderstorm: false, blowingSnow: null })
     expect(state().wind).toEqual({ direction: 0, speed: 0, gustSpeed: null, isVariable: false })
   }
 
@@ -555,7 +576,7 @@ describe('weatherStore weather of another place', () => {
 
     expect(state().lastFetchTime).toBe(0)
     expect(state().cloudLayers).toEqual([])
-    expect(state().precipitation).toEqual({ active: false, types: [], hasThunderstorm: false })
+    expect(state().precipitation).toEqual({ active: false, types: [], hasThunderstorm: false, blowingSnow: null })
     expect(state().wind).toEqual({ direction: 0, speed: 0, gustSpeed: null, isVariable: false })
   })
 

@@ -35,7 +35,7 @@ export interface RawReport {
  */
 export function readReport(raw: RawReport, fallbackIcao: string, now: number): MetarData {
   const rawOb = raw.rawOb || ''
-  const { precipitation, hasThunderstorm } = parsePresentWeather(rawOb)
+  const { precipitation, hasThunderstorm, blowingSnow } = parsePresentWeather(rawOb)
   return {
     icaoId: raw.icaoId || fallbackIcao,
     visib: parseVisibilitySM(raw.visib),
@@ -47,6 +47,7 @@ export function readReport(raw: RawReport, fallbackIcao: string, now: number): M
     rawOb,
     precipitation,
     hasThunderstorm,
+    blowingSnow,
     wind: parseWind(rawOb),
   }
 }
@@ -67,6 +68,7 @@ export function toDistancedMetar(metar: MetarData, lat: number, lon: number, dis
       active: metar.precipitation.length > 0,
       types: metar.precipitation,
       hasThunderstorm: metar.hasThunderstorm,
+      blowingSnow: metar.blowingSnow,
     },
     wind: metar.wind,
     rawMetar: metar.rawOb,

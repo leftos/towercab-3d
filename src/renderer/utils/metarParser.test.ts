@@ -64,6 +64,7 @@ describe('parsePresentWeather', () => {
     expect(parsePresentWeather(withWeather(code))).toEqual({
       precipitation: [{ type, intensity, code }],
       hasThunderstorm: false,
+      blowingSnow: null,
     })
   })
 
@@ -110,6 +111,22 @@ describe('parsePresentWeather', () => {
     ...['TSNO', 'FZRANO', 'BLU', 'WHT', '-LIRA', '+LIRA', 'NIL', '$'],
   ])('reads nothing falling and no thunderstorm from the group %s', (group) => {
     expect(summary(withWeather(group))).toBe('')
+  })
+
+  it.each([
+    ['DRSN', '', 'drifting'],
+    ['BLSN', '', 'blowing'],
+    ['-BLSN', '', 'blowing'],
+    ['+BLSN', '', 'blowing'],
+    ['VCBLSN', '', null],
+    ['SN BLSN', 'SN', 'blowing'],
+    ['DRSN BLSN', '', 'blowing'],
+    ['BLDU', '', null],
+    ['SHSN', 'SN', null],
+    ['', '', null],
+  ])('reads the group "%s" as falling "%s" with blowing snow %s', (group, falling, blowingSnow) => {
+    expect(summary(withWeather(group))).toBe(falling)
+    expect(parsePresentWeather(withWeather(group)).blowingSnow).toBe(blowingSnow)
   })
 
   it.each([

@@ -80,6 +80,7 @@ function parsePrecipitationState(metar: MetarData): PrecipitationState {
     active: metar.precipitation.length > 0,
     types: metar.precipitation,
     hasThunderstorm: metar.hasThunderstorm,
+    blowingSnow: metar.blowingSnow,
   }
 }
 
@@ -88,6 +89,7 @@ const DEFAULT_PRECIPITATION: PrecipitationState = {
   active: false,
   types: [],
   hasThunderstorm: false,
+  blowingSnow: null,
 }
 
 /** Default wind state (calm) */
@@ -162,6 +164,7 @@ function windEqual(a: WindState, b: WindState): boolean {
 export function precipitationEqual(a: PrecipitationState, b: PrecipitationState): boolean {
   if (a.active !== b.active) return false
   if (a.hasThunderstorm !== b.hasThunderstorm) return false
+  if (a.blowingSnow !== b.blowingSnow) return false
   if (a.types.length !== b.types.length) return false
   return a.types.every((t, i) => t.code === b.types[i].code)
 }

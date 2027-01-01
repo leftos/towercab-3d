@@ -27,7 +27,9 @@ import { DROP_FRAME_MAX_S, dropFrameSeconds, dropTargets } from '@/utils/precipi
 const TURN = 2 * Math.PI
 
 function densityOf(types: Precipitation[], slider = 1): number {
-  return glassDensity(dropTargets({ active: types.length > 0, types, hasThunderstorm: false }, slider, 1).rain.rateMmH)
+  return glassDensity(
+    dropTargets({ active: types.length > 0, types, hasThunderstorm: false, blowingSnow: null }, slider, 1).rain.rateMmH,
+  )
 }
 
 const report = (type: PrecipitationType, intensity: Precipitation['intensity'] = 'heavy'): Precipitation => ({
