@@ -31,6 +31,7 @@ import {
 import type { AircraftObservation } from '@/types/aircraft-timeline'
 import { headingDifference } from '@/utils/aircraft/geoMath'
 import { type Push, sampleSteps, type TugKind, type TugSide, type TugState } from '@/utils/aircraft/pushbackTug'
+import type { NoseWheelRule } from '@/utils/gltf/types'
 
 const METERS_PER_DEGREE = 111_320
 const RADIANS = Math.PI / 180
@@ -49,6 +50,8 @@ export interface TugPose {
 
 /** The nose wheel's axle from the pose's reference point, and the nose tip ahead of the axle */
 export interface TugNose {
+  /** What the nose wheel's place in the model comes from */
+  rule: NoseWheelRule
   aheadM: number
   rightM: number
   tipAheadM: number

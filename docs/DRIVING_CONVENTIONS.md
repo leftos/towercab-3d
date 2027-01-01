@@ -512,6 +512,8 @@ A CPU profile of the page merges every window: the main view and each inset shar
 
 Time a view aimed at traffic. With four insets at Heathrow the same build ran at 55 to 58 fps facing away from the aircraft and 34 to 37 fps facing them. Compare two builds with the same views, the same traffic and the same number of insets. A check of pooled models needs an aircraft that wants `b738.glb` and enough turns to use every slot, and an inset check says whether the inset was opened before or after the traffic came.
 
+For pushback tugs, `node scripts/dev/tugs/pushReplay.ts <flights|twenty> <out.json>` writes made-up pushes as a replay file, and `__tc3d.tugs` and `perf().window.tugUpdate` read them. An imported replay never reaches insets: to give one this traffic, post the file's samples, stamped with the present time as each falls due, through `__tc3d.stores.aircraftTimeline.getState().addObservationBatch` in the main window.
+
 With three or more insets, read `window.__tc3d.insetTurns()` in the main window beside every frame rate: while `on` is true the insets draw by turns, so their rates and the main view's are not those of insets that all draw. It gives `on`, `active` (insets drawing), `fullMs` (the work of a main frame in which all draw, a lower bound on a screen faster than the cap), `mainIntervalMs` and `switches`; it is null in an inset's frame.
 
 `docs/plans/canvases/tc3d-498-measure/measure.mjs` measures the branch with turns against a tree in which every inset always draws; `prepare.mjs` beside it writes the two trees' revisions. Both run from that folder or from a copy under `.tmp/routed/`.

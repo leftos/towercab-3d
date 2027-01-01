@@ -390,11 +390,31 @@ export function tugStateAt(samples: AircraftObservation[], displayTime: number, 
   return phaseOf(findPush(samples, displayTime + PUSH_LOOKAHEAD_MS, facts), displayTime)
 }
 
+/** Why an aircraft type gets no tug */
+export type NoTugTypeReason = 'unknownType' | 'noTugForType' | 'tooShort'
+
+/**
+ * The tug an aircraft type gets, or why it gets none; needs the aircraft dimensions loaded.
+ *
+ * Args:
+ *   typeCode: The ICAO type, as the source gives it.
+ *
+ * Returns:
+ *   The kind of tug; 'unknownType' without a type, 'noTugForType' for a rotorcraft or a tailwheel type, 'unknownType'
+ *   without a length for any other, 'tooShort' under the shortest aircraft that gets one.
+ */
+export function tugKindOrReason(typeCode: string | null | undefined): TugKind | NoTugTypeReason {
+  const code = typeCode?.trim().toUpperCase()
+  if (!code) return 'unknownType'
+  if (isRotorcraftType(code) || TUG_TAILWHEEL_TYPES.has(code)) return 'noTugForType'
+  const length = aircraftDimensionsService.getDimensions(code)?.length
+  if (length === undefined) return 'unknownType'
+  if (length < TUG_MIN_AIRCRAFT_LENGTH_M) return 'tooShort'
+  return length < TUG_TOWBARLESS_MIN_LENGTH_M ? 'towBar' : 'towbarless'
+}
+
 /** The tug an aircraft type gets, or null for none; needs the aircraft dimensions loaded */
 export function tugKindFor(typeCode: string | null | undefined): TugKind | null {
-  const code = typeCode?.trim().toUpperCase()
-  if (!code || isRotorcraftType(code) || TUG_TAILWHEEL_TYPES.has(code)) return null
-  const length = aircraftDimensionsService.getDimensions(code)?.length
-  if (length === undefined || length < TUG_MIN_AIRCRAFT_LENGTH_M) return null
-  return length < TUG_TOWBARLESS_MIN_LENGTH_M ? 'towBar' : 'towbarless'
+  const kind = tugKindOrReason(typeCode)
+  return kind === 'towBar' || kind === 'towbarless' ? kind : null
 }

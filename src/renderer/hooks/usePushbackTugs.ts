@@ -17,18 +17,21 @@ import { drawnTimelines } from '@/stores/timeline/recordedTimelines'
 import type { ViewMode } from '@/types'
 import type { AircraftObservation, AircraftTimeline } from '@/types/aircraft-timeline'
 import type { Runway } from '@/types/airport'
+import type { TugsHandle } from '@/types/harness'
 import type { DrawnAircraft } from '@/utils/aircraft/drawnAircraft'
 import { isOnRunway } from '@/utils/aircraft/flightPhaseDetector'
 import { hasBackwardStep, tugKindFor } from '@/utils/aircraft/pushbackTug'
-import { calculateHorizontalDistance, metersToDegreesLat, metersToDegreesLon } from '@/utils/cameraGeometry'
+import { calculateHorizontalDistance } from '@/utils/cameraGeometry'
 import type { NoseWheelData } from '@/utils/gltf/types'
 import { getModelGroundData } from '@/utils/gltfAnimationParser'
 import type { OutsideLight } from '@/utils/naturalLight'
+import { performanceMonitor } from '@/utils/performanceMonitor'
 import { aircraftLight, applyAircraftLight, sceneryNightGlow } from '@/utils/sceneryLight'
 import { aircraftColorShare } from '@/utils/surfaceLight'
 import { createNodePoses, nodePoses, noseOf, tugModelMatrix } from '@/utils/tugModel'
 import type { TugNose } from '@/utils/tugPlacement'
 import { poseTugNodes, TUG_POOL_SIZE, TugPool } from '@/utils/tugPool'
+import { pinPlace, type TugReport, tugReport, type WhyNoTug, whyNoTug } from '@/utils/tugReport'
 import { createTugTracker, type TrackedTug, type TugTrackerInput } from '@/utils/tugTracker'
 
 /** How far a tug or its aircraft moves before the ground under them is asked for again */
@@ -82,6 +85,8 @@ interface TugRecord {
   aircraft: DrawnAircraft | null
   tug: TrackedTug | null
   cameraDistance: number
+  /** Whether the tug's model showed in this frame */
+  isDrawn: boolean
 }
 
 const newRecord = (callsign: string): TugRecord => ({
@@ -90,7 +95,7 @@ const newRecord = (callsign: string): TugRecord => ({
   isTracked: false,
   typeCode: null,
   isTugType: false,
-  nose: { aheadM: 0, rightM: 0, tipAheadM: 0 },
+  nose: { aheadM: 0, rightM: 0, tipAheadM: 0, rule: 'table' },
   noseWheel: null,
   rotationOffset: 0,
   scaleX: 1,
@@ -103,6 +108,7 @@ const newRecord = (callsign: string): TugRecord => ({
   aircraft: null,
   tug: null,
   cameraDistance: 0,
+  isDrawn: false,
 })
 
 const scratchCartographic = new Cesium.Cartographic()
@@ -138,6 +144,13 @@ function hasMoved(from: Place, { latitude, longitude }: Place): boolean {
   return calculateHorizontalDistance(from.latitude, from.longitude, latitude, longitude) > GROUND_STEP_M
 }
 
+/** The sample of an aircraft observed at a time: a stored one, or one that a drop of its feed took */
+function sampleAt(callsign: string, samples: AircraftObservation[], time: number): AircraftObservation | undefined {
+  const stored = lastObservedBy(samples, time)
+  if (stored?.observedAt === time) return stored
+  return droppedOf(callsign, null)?.observations.find(({ observedAt }) => observedAt === time)
+}
+
 function copyPlace({ latitude, longitude }: Place, result: Place): void {
   result.latitude = latitude
   result.longitude = longitude
@@ -160,6 +173,10 @@ class TugDrawing {
   private loadingFrames = 0
   /** This frame's tugs, and their callsigns */
   private readonly shown: TugRecord[] = []
+  /** This frame's tracked tugs, with those too far from the camera to be shown */
+  private readonly tracked: TugRecord[] = []
+  /** The aircraft this frame shows, or null before the first frame */
+  private drawn: ReadonlyMap<string, DrawnAircraft> | null = null
   private readonly shownCallsigns = new Set<string>()
   /** The aircraft being asked about, and the tracker's input, filled anew for each */
   private asked: TugRecord | null = null
@@ -179,7 +196,9 @@ class TugDrawing {
     if (!this.runways && runwayService.isLoaded()) this.runways = this.readRunways()
     this.watchGround()
 
+    this.drawn = look.drawnRef.current
     this.shown.length = 0
+    this.tracked.length = 0
     for (const [callsign, aircraft] of look.drawnRef.current) {
       const timeline = timelines.get(callsign)
       if (timeline) this.findTug(this.recordOf(callsign), aircraft, timeline)
@@ -194,6 +213,8 @@ class TugDrawing {
 
   /** Forgets every aircraft and hides its tug; the models stay for the next ones */
   forgetAll(): void {
+    this.tracked.length = 0
+    this.timelines = null
     this.forgetAllBut(new Map())
     this.pool.keepOnly(this.records)
   }
@@ -201,6 +222,31 @@ class TugDrawing {
   destroy(): void {
     this.forgetAll()
     this.pool.destroy()
+  }
+
+  /** The tugs tracked in the last frame */
+  report(): TugReport[] {
+    return this.tracked.map((record) => {
+      const { callsign, aircraft, tug, isDrawn } = record
+      if (!aircraft || !tug) throw new Error(`[Tugs] Too little is known of the tug of ${callsign}`)
+      return tugReport({ callsign, tug, aircraftHeading: aircraft.heading, isDrawn })
+    })
+  }
+
+  /** Whether an aircraft has a tug, and why not; loads nothing and leaves the tracker's memory as it is */
+  why(callsign: string): WhyNoTug {
+    const timeline = this.timelines?.get(callsign) ?? null
+    const observations = timeline?.observations ?? []
+    return whyNoTug({
+      isSettingOn: true,
+      timeline,
+      isTracked: this.tracked.some((record) => record.callsign === callsign),
+      aircraft: this.drawn?.get(callsign) ?? null,
+      areDimensionsLoaded: aircraftDimensionsService.isLoaded(),
+      areRunwaysLoaded: this.runways !== null,
+      isOnRunwayAt: (time) => this.wasOnRunway(callsign, observations, time),
+      heldSamples: this.tracker.heldSamples(callsign),
+    })
   }
 
   private forgetAllBut(timelines: Map<string, AircraftTimeline>): void {
@@ -227,8 +273,13 @@ class TugDrawing {
       record.aircraft = aircraft
       record.isTracked = true
       record.tug = this.tracker.update(this.inputFor(record, aircraft, timeline))
-      if (record.tug) this.shown.push(record)
-      else this.pool.endPush(record.callsign)
+      if (!record.tug) {
+        this.pool.endPush(record.callsign)
+        return
+      }
+      record.isDrawn = false
+      this.shown.push(record)
+      this.tracked.push(record)
     } catch (error) {
       this.logOnce(record, error)
     }
@@ -271,17 +322,14 @@ class TugDrawing {
    */
   private isOnRunwayAt(time: number): boolean {
     this.askForData()
-    if (!this.runways) return true
-    const sample = this.sampleAt(time)
-    return sample !== undefined && this.runways.some((runway) => isOnRunway(sample.latitude, sample.longitude, runway))
+    return this.wasOnRunway(this.asked?.callsign ?? '', this.asked?.samples ?? [], time)
   }
 
-  /** The asked aircraft's sample observed at a time: a stored one, or one that a drop of its feed took */
-  private sampleAt(time: number): AircraftObservation | undefined {
-    if (!this.asked?.samples) return undefined
-    const stored = lastObservedBy(this.asked.samples, time)
-    if (stored?.observedAt === time) return stored
-    return droppedOf(this.asked.callsign, null)?.observations.find(({ observedAt }) => observedAt === time)
+  /** Whether an aircraft's sample of a time is on a runway; every one counts as on one while they are not loaded */
+  private wasOnRunway(callsign: string, samples: AircraftObservation[], time: number): boolean {
+    if (!this.runways) return true
+    const sample = sampleAt(callsign, samples, time)
+    return sample !== undefined && this.runways.some((runway) => isOnRunway(sample.latitude, sample.longitude, runway))
   }
 
   /** Loads what an inset has not: the services do nothing where it is there */
@@ -343,6 +391,7 @@ class TugDrawing {
         model.colorBlendAmount = blendAmount
         applyAircraftLight(model, light, glow)
         model.show = true
+        record.isDrawn = true
       } catch (error) {
         this.pool.release(record.callsign)
         this.logOnce(record, error)
@@ -365,10 +414,8 @@ class TugDrawing {
 
   /** How much higher the globe is under the tug's body than under the aircraft, 0 while that is unknown */
   private groundDifference(record: TugRecord, aircraft: DrawnAircraft, { placement, pose }: TrackedTug): number {
-    const { eastM, northM } = placement.pin
     const tugPlace = scratchPlace
-    tugPlace.latitude = pose.latitude + metersToDegreesLat(northM)
-    tugPlace.longitude = pose.longitude + metersToDegreesLon(eastM, pose.latitude)
+    pinPlace({ placement, pose }, tugPlace)
     const isStill = !hasMoved(record.tugAskedAt, tugPlace) && !hasMoved(record.aircraftAskedAt, aircraft)
     if (record.groundRevision === this.groundRevision && isStill) return record.groundDifferenceM
     record.groundRevision = this.groundRevision
@@ -399,6 +446,23 @@ class TugDrawing {
 interface PushbackTugsOptions extends Omit<TugLook, 'brightness'> {
   viewer: Cesium.Viewer | null
   airportIcao: string | null
+}
+
+/** The drawing of each viewer whose tugs are drawn */
+const drawings = new WeakMap<Cesium.Viewer, TugDrawing>()
+
+/**
+ * The dev harness's handle on a viewer's tugs. It answers for the drawing there is at each call: with none, which is
+ * while the setting is off, there are no tugs.
+ *
+ * Args:
+ *   viewer: The viewer.
+ */
+export function tugHandle(viewer: Cesium.Viewer): TugsHandle {
+  return {
+    state: () => drawings.get(viewer)?.report() ?? [],
+    why: (callsign) => drawings.get(viewer)?.why(callsign) ?? whyNoTug({ isSettingOn: false }),
+  }
 }
 
 /**
@@ -444,11 +508,20 @@ export function usePushbackTugs({ viewer, airportIcao, ...view }: PushbackTugsOp
   useEffect(() => {
     if (!isOn || !viewer || viewer.isDestroyed()) return
     const tugs = new TugDrawing(viewer, airportIcao)
-    const stopDrawing = viewer.scene.preRender.addEventListener(() => tugs.draw(lookRef.current))
+    drawings.set(viewer, tugs)
+    const stopDrawing = viewer.scene.preRender.addEventListener(() => {
+      performanceMonitor.startTimer('tugUpdate')
+      try {
+        tugs.draw(lookRef.current)
+      } finally {
+        performanceMonitor.endTimer('tugUpdate')
+      }
+    })
     const stopWatching = watchRecording(() => tugs.forgetAll())
     return () => {
       stopWatching()
       stopDrawing()
+      drawings.delete(viewer)
       tugs.destroy()
     }
   }, [viewer, isOn, airportIcao])

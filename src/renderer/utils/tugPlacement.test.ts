@@ -30,7 +30,7 @@ const LON = -122.22
 const M_PER_DEG_LAT = 111320
 const M_PER_DEG_LON = 111320 * Math.cos((LAT * Math.PI) / 180)
 const RAD = Math.PI / 180
-const NOSE = { aheadM: 15.6, rightM: 0, tipAheadM: 4.1 }
+const NOSE: TugNose = { aheadM: 15.6, rightM: 0, tipAheadM: 4.1, rule: 1 }
 const SPEED = 1.39
 
 const at = (s: number) => T0 + s * 1000

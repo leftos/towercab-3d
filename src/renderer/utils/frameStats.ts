@@ -79,6 +79,7 @@ export class FrameWindow {
       totalFrame: summarizeSeries(samples.map((s) => s.totalFrame)),
       cesiumUpdate: summarizeSeries(samples.map((s) => s.cesiumUpdate)),
       cesiumDraw: summarizeSeries(samples.map((s) => s.cesiumDraw)),
+      tugUpdate: summarizeSeries(samples.map((s) => s.tugUpdate)),
     }
   }
 }

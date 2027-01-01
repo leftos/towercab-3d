@@ -214,7 +214,7 @@ vNAS often goes quiet for an aircraft that stands still, so silence after a push
 - **Pool:** 24 tugs per window, loaded at the first push rather than at the start, hidden and reused like the aircraft pool. Past 24, the nearest to the camera are drawn.
 - **Working it out:** the push is searched again only when an aircraft gets a new sample, about once a second. Per frame only aircraft with a tug do any work.
 - A window with no push loads no tug and does only the once-a-second search.
-- **Unmeasured:** the frame time. The drawing part reads it with twenty test pushes, through the harness's `perf`. The target is still under 0.5 ms of page time in the main view.
+- **Frame time:** twenty hitched tugs (the scene `twenty`) took 0.2 ms median and 0.4 ms at the 95th percentile of page time a frame on the Windows builder, within the target of under 0.5 ms in the main view. The whole frame took about 2 ms more than with the tugs off; that difference was not traced.
 
 ## The model
 
@@ -251,9 +251,16 @@ No free towbarless tug that the app may ship was found, and the towbarless kind 
 
 ## How an agent checks it
 
-- `window.__tc3d.tugs.state()` lists each tug: callsign, phase and seconds into it, kind, position, heading, angle to the aircraft, bar length, fade, how the nose wheel was found, and the source.
-- `tugs.why(callsign)` says why an aircraft has no tug: too short, unknown type, VATSIM only, heading not true, on a runway, not moving back, or setting off.
-- **Traffic to look at:** an imported replay file with vNAS samples, made from the motion suite's synthetic flights: a straight push, a 90 degree push each way, a push with a pause, a push cut short by a taxi. It needs no login or live feed.
+- `window.__tc3d.tugs.state()` lists each tracked tug: callsign, phase and seconds into it, kind, source, the position and heading of its pin, angle to the aircraft, bar length (null for the low tug), opacity, how the nose wheel was found, and whether it is drawn.
+- `tugs.why(callsign)` says whether an aircraft has a tug, and when it has none the first reason that holds: `settingOff`, `unknownCallsign`, `notDrawnInView`, `noPushFeed`, `dimensionsLoading`, `unknownType`, `noTugForType`, `tooShort`, `notMovingBack`, `headingNotTrue`, `notOnGround`, `onRunway`, `runwaysLoading`, `movedTooLittle`, `notNow`, `modelLoading` or `noseUnknown`.
+
+  `TugsHandle` (`types/harness.ts`) says what each means.
+- `perf().current.tugUpdate` and `perf().window.tugUpdate` give the tugs' own time a frame.
+- The setting has no row in the drawer yet: `window.__tc3d.stores.settings.getState().updateGraphicsSettings({ pushbackTugs: true })` turns it on.
+- **Traffic to look at:** `node scripts/dev/tugs/pushReplay.ts <scene> <out.json>` writes a replay file of made-up vNAS pushes at KSFO, which needs no login or live feed.
+
+  The scene `flights` has five aircraft: a straight push, a 90 degree push each way, a push with a pause and a push cut short by a taxi. The scene `twenty` has twenty pushes at once.
+- **An inset:** an imported replay never reaches it. Post the file's samples, stamped with the present time as each falls due, through `window.__tc3d.stores.aircraftTimeline.getState().addObservationBatch` in the main window.
 - **Live:** a YAAT room pushes and pulls aircraft on command, at 5 kt.
 - **Pictures:** `scripts/dev/stills/shoot.ts` gets a plan with a B738, an A320, a CRJ7 and a B77W, hitched straight and at 30 degrees, by day and at night.
 
@@ -276,7 +283,8 @@ One issue a part, under TC3D-363; what waits on what is on the issues.
 | The push rule and phases, with their tests | TC3D-928 | `utils/aircraft/pushbackTug.ts`, `constants/pushbackTug.ts`, `aircraftTimelineStore.ts` (reading a callsign's drawn samples), `tests/motion/pushbackTug.test.ts` |
 | The nose wheel: three rules, the built-in table and its script, and which models can steer | TC3D-929 | `utils/gltf/groundDataComputation.ts`, `utils/gltf/types.ts`, `utils/gltfAnimationParser.ts`, `constants/builtinNoseWheels.ts`, `scripts/dev/` |
 | Placement: where the tug stands, hitched and driving off, with its tests (part of TC3D-932) | TC3D-955 | `utils/tugPlacement.ts`, `utils/tugPlacement.test.ts`, `utils/aircraft/pushbackTug.ts`, `constants/pushbackTug.ts` |
-| Drawing, switched off: pool, fades, the harness; the cost reading (part of TC3D-932) | TC3D-956 | `hooks/usePushbackTugs.ts`, `utils/tugPool.ts`, `utils/aircraft/pushbackTug.ts` (`hasBackwardStep`), `CesiumViewer.tsx`, `useAircraftModels.ts` (says which aircraft it drew), `useAgentHarness.ts`, `types/harness.ts` |
+| Drawing, switched off: pool, fades (part of TC3D-932) | TC3D-956 | `hooks/usePushbackTugs.ts`, `utils/tugPool.ts`, `utils/aircraft/pushbackTug.ts` (`hasBackwardStep`), `CesiumViewer.tsx`, `useAircraftModels.ts` (says which aircraft it drew) |
+| The harness handle and its reasons, the tugs' timer, made-up pushes, the cost reading and first stills | TC3D-977 | `hooks/usePushbackTugs.ts`, `utils/tugReport.ts`, `utils/tugTracker.ts`, `utils/aircraft/pushbackTug.ts`, `useAgentHarness.ts`, `types/harness.ts`, `utils/performanceMonitor.ts`, `utils/frameStats.ts`, `types/performance.ts`, `scripts/dev/tugs/pushReplay.ts` |
 | The nose wheels turn with the tug (part of TC3D-932) | TC3D-957 | `hooks/usePushbackTugs.ts`, `useAircraftModels.ts` |
 | The relay carries `headingIsTrue` | TC3D-930 | `src-tauri/src/server/observations.rs`, `types/remote.ts`, `SettingsSharedWorkerService.ts`, `useRemoteObservations.ts`, their tests |
 | The two tug models, by the modeller, then an art review | TC3D-931 | `scripts/ground-vehicles/`, `src/renderer/public/`, `CREDITS.md` |

@@ -422,6 +422,8 @@ export type {
   SettingEntry,
   SettingsHandle,
   SettingView,
+  // Pushback tugs drive aids
+  TugsHandle,
   // Cloud and fog stage drive aids
   WeatherStageCameraOverride,
   WeatherStageHandle,

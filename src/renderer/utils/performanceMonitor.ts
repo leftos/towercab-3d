@@ -27,6 +27,7 @@ class PerformanceMonitor {
     gpuSupported: false,
     blockedJsMs: 0,
     gpuRenderer: '',
+    tugUpdate: 0,
   }
 
   // Cesium phase timestamps for detailed timing
@@ -104,6 +105,9 @@ class PerformanceMonitor {
       case 'cesiumRender':
         this.metrics.cesiumRender = duration
         break
+      case 'tugUpdate':
+        this.metrics.tugUpdate = duration
+        break
     }
 
     return duration
@@ -161,6 +165,8 @@ class PerformanceMonitor {
     const now = performance.now()
     this.frameStartTime = now
     this.lastFrameInterval = 0
+    // The tugs are not run in every frame, and one without them took no time for them
+    this.metrics.tugUpdate = 0
 
     // Calculate frame interval (start-to-start) - the true frame rate
     if (this.previousFrameStartTime > 0) {
@@ -256,6 +262,7 @@ class PerformanceMonitor {
         totalFrame: this.metrics.totalFrame,
         cesiumUpdate: this.metrics.cesiumUpdate,
         cesiumDraw: this.metrics.cesiumDraw,
+        tugUpdate: this.metrics.tugUpdate,
       })
     }
   }
@@ -297,6 +304,7 @@ class PerformanceMonitor {
       gpuSupported: false,
       blockedJsMs: 0,
       gpuRenderer: '',
+      tugUpdate: 0,
     }
     this.frameWindow.clear()
     this.gpuCesiumWindow.clear()

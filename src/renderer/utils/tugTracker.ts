@@ -29,6 +29,7 @@ import {
   type TugState,
   tugKindFor,
 } from '@/utils/aircraft/pushbackTug'
+import type { NoseWheelRule } from '@/utils/gltf/types'
 import { placeTug, type TugNose, type TugPlacement, type TugPose, type TugWay, tugWay } from '@/utils/tugPlacement'
 
 const TUG_SOURCES = Object.keys(PUSH_START) as TugSource[]
@@ -56,6 +57,12 @@ export interface TugTrackerInput extends TugFacts {
 export interface TrackedTug {
   kind: TugKind
   phase: TugPhase
+  /** How long it has been in its phase */
+  secondsIn: number
+  /** The feed that showed the push */
+  source: TugSource
+  /** That of the nose the tug is placed by */
+  noseWheelRule: NoseWheelRule
   placement: TugPlacement
   /** What the placement's metres are measured from */
   pose: TugPose
@@ -100,6 +107,8 @@ export interface TugTracker {
    *   The tug, or null when none is to be drawn.
    */
   update: (input: TugTrackerInput) => TrackedTug | null
+  /** The samples held of an aircraft, with those a drop took from its list, or null when none are */
+  heldSamples: (callsign: string) => AircraftObservation[] | null
   forget: (callsign: string) => void
   /** Forgets every aircraft but those the collection has */
   keepOnly: (callsigns: { has: (callsign: string) => boolean }) => void
@@ -188,7 +197,24 @@ function withOwnEnds(samples: AircraftObservation[], facts: TugFacts): AircraftO
 }
 
 /** What the push search is told: a drop is in the samples' marks alone, since its time does not say which feed it was */
-const factsOf = ({ isOnRunwayAt }: TugTrackerInput): TugFacts => ({ isOnRunwayAt, droppedAt: null })
+const factsOf = ({ isOnRunwayAt }: Pick<TugFacts, 'isOnRunwayAt'>): TugFacts => ({ isOnRunwayAt, droppedAt: null })
+
+/**
+ * The last push the tracker finds in the samples it holds of an aircraft, searched as it searches them.
+ *
+ * Args:
+ *   held: The samples as `heldSamples` gives them.
+ *   upTo: The newest observedAt that is read.
+ *   isOnRunwayAt: Whether the sample of a time counts as on a runway.
+ */
+export function searchPush(
+  held: AircraftObservation[],
+  upTo: number,
+  isOnRunwayAt: TugFacts['isOnRunwayAt'],
+): Push | null {
+  const facts = factsOf({ isOnRunwayAt })
+  return findPush(withOwnEnds(held, facts), upTo, facts)
+}
 
 /** Whether the samples are a file's, each received when it was observed; one live sample alone can be so by chance */
 const isOfFile = (samples: AircraftObservation[]) =>
@@ -243,7 +269,7 @@ function noseFor(tug: PushTug, state: TugState, { aircraft, nose }: TugTrackerIn
 }
 
 const isSameNose = (a: TugNose, b: TugNose) =>
-  a.aheadM === b.aheadM && a.rightM === b.rightM && a.tipAheadM === b.tipAheadM
+  a.aheadM === b.aheadM && a.rightM === b.rightM && a.tipAheadM === b.tipAheadM && a.rule === b.rule
 
 /** The tug's way for its push as last found, made anew only after another search or for another nose */
 function wayOf(tug: PushTug, samples: AircraftObservation[], nose: TugNose): TugWay {
@@ -295,7 +321,9 @@ function drawnTug(memory: Memory, input: TugTrackerInput): TrackedTug | null {
   if (!tug.kind || !nose) return null
   const way = wayOf(tug, samples, nose)
   const pose = poseFor(tug, state, samples, input.aircraft)
-  return { kind: tug.kind, phase: state.phase, placement: placeTug({ kind: tug.kind, state, way, pose, time }), pose }
+  const { phase, secondsIn, source } = state
+  const placement = placeTug({ kind: tug.kind, state, way, pose, time })
+  return { kind: tug.kind, phase, secondsIn, source, noseWheelRule: way.nose.rule, placement, pose }
 }
 
 /**
@@ -311,6 +339,7 @@ export function createTugTracker(): TugTracker {
       findAgain(memory, input)
       return drawnTug(memory, input)
     },
+    heldSamples: (callsign) => memories.get(callsign)?.merged ?? null,
     forget: (callsign) => {
       memories.delete(callsign)
     },

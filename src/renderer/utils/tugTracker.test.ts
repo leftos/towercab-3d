@@ -19,8 +19,8 @@ const M_PER_DEG_LON = 111320 * Math.cos((LAT * Math.PI) / 180)
 const RAD = Math.PI / 180
 const SPEED = 1.39
 const CS = 'AAL1'
-const NOSE: TugNose = { aheadM: 15.6, rightM: 0, tipAheadM: 4.1 }
-const OTHER_NOSE: TugNose = { aheadM: 12, rightM: 0.1, tipAheadM: 2.5 }
+const NOSE: TugNose = { aheadM: 15.6, rightM: 0, tipAheadM: 4.1, rule: 1 }
+const OTHER_NOSE: TugNose = { aheadM: 12, rightM: 0.1, tipAheadM: 2.5, rule: 1 }
 
 const at = (s: number) => T0 + s * 1000
 

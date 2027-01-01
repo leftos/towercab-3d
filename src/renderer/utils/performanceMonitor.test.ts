@@ -82,6 +82,30 @@ describe('performanceMonitor frame window', () => {
     expect(summary.gpuCesiumMs).toEqual({ median: 6, p95: 6 })
   })
 
+  it('records the time of the tugs, and 0 in a frame that has none', () => {
+    performanceMonitor.startFrame()
+    performanceMonitor.startTimer('tugUpdate')
+    now += 4
+    performanceMonitor.endTimer('tugUpdate')
+    performanceMonitor.endFrame()
+    expect(performanceMonitor.getMetrics().tugUpdate).toBe(4)
+
+    runFrame()
+    expect(performanceMonitor.getMetrics().tugUpdate).toBe(0)
+  })
+
+  it('gives the median and p95 of the tugs over the frames held', () => {
+    for (const tugMs of [1, 2, 9]) {
+      performanceMonitor.startFrame()
+      performanceMonitor.startTimer('tugUpdate')
+      now += tugMs
+      performanceMonitor.endTimer('tugUpdate')
+      performanceMonitor.endFrame()
+    }
+
+    expect(performanceMonitor.getFrameWindow().tugUpdate).toEqual({ median: 2, p95: 9 })
+  })
+
   it('leaves the HUD metrics exactly as the caller reports them', () => {
     performanceMonitor.setGpuTimings(-1, false)
     expect(performanceMonitor.getMetrics().gpuCesiumMs).toBe(-1)

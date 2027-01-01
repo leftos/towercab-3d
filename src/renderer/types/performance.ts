@@ -33,4 +33,6 @@ export interface PerformanceMetrics {
   blockedJsMs: number
   /** Unmasked GPU/driver string for the main Cesium context (empty until known). */
   gpuRenderer: string
+  /** Time the pushback tugs took in this frame (ms), 0 in a frame that runs none of them */
+  tugUpdate: number
 }

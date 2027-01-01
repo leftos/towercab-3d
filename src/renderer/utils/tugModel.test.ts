@@ -12,7 +12,7 @@ import { noseWheelAt } from '@/utils/gltf/noseWheel'
 import type { FuselagePoint, NoseWheelData } from '@/utils/gltf/types'
 import { aircraftModelHeading } from '@/utils/modelOrientation'
 import { createNodePoses, nodePoses, noseOf, TUG_MOVING_NODES, type TugNode, tugModelMatrix } from '@/utils/tugModel'
-import type { TugPlacement, TugPose } from '@/utils/tugPlacement'
+import type { TugNose, TugPlacement, TugPose } from '@/utils/tugPlacement'
 
 const fs = (await import(`node:${'fs'}`)) as { readFileSync(path: URL): Uint8Array }
 
@@ -63,7 +63,7 @@ const B738 = noseData(
   [17.133, { along: 12.963, across: 0.052, up: -1.924 }],
 )
 
-const blankNose = () => ({ aheadM: 0, rightM: 0, tipAheadM: 0 })
+const blankNose = (): TugNose => ({ aheadM: 0, rightM: 0, tipAheadM: 0, rule: 'table' })
 
 describe('the nose wheel in metres', () => {
   it('is 12.96 m ahead on a converted B738, 4.17 m behind the tip, and left of the middle by its offset', () => {
@@ -90,9 +90,9 @@ describe('the nose wheel in metres', () => {
       [20, { along: 16, across: 0.5, up: 0 }],
     ]
     const onZ = noseOf(noseData('z', ends[1], ends[2]), { rotationOffset: 180, scale }, blankNose())
-    expect(onZ).toEqual({ aheadM: 32, rightM: -1.5, tipAheadM: 8 })
+    expect(onZ).toEqual({ aheadM: 32, rightM: -1.5, tipAheadM: 8, rule: 1 })
     const onX = noseOf(noseData(...ends), { rotationOffset: 270, scale }, blankNose())
-    expect(onX).toEqual({ aheadM: 48, rightM: 1, tipAheadM: 12 })
+    expect(onX).toEqual({ aheadM: 48, rightM: 1, tipAheadM: 12, rule: 1 })
   })
 
   it.each([0, 90, 180, 270])(

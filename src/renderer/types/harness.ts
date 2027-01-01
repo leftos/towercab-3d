@@ -27,6 +27,7 @@ import type { groundRainRate, steadyWetness } from '@/utils/groundWetness'
 import type { InsetTurnsState } from '@/utils/insetTurns'
 import type { cloudCoverage, visibilityToFogDensity } from '@/utils/metarDerived'
 import type { getTowerPosition } from '@/utils/towerHeight'
+import type { TugReport, WhyNoTug } from '@/utils/tugReport'
 import type { FollowMode } from './camera'
 import type { PerformanceMetrics } from './performance'
 import type { AxisInvertSettings } from './settings'
@@ -47,6 +48,8 @@ export interface FrameSample {
   cesiumUpdate: number
   /** Cesium render phase */
   cesiumDraw: number
+  /** The pushback tugs' own work, 0 in a frame that runs none of them */
+  tugUpdate: number
 }
 
 /** Median and p95 of the CPU-side series of the frames held. */
@@ -55,6 +58,7 @@ export interface FrameTimingSummary {
   totalFrame: PercentileStat | null
   cesiumUpdate: PercentileStat | null
   cesiumDraw: PercentileStat | null
+  tugUpdate: PercentileStat | null
 }
 
 /** The frame window's summary: every CPU-side series, plus how many rows it holds. */
@@ -125,6 +129,34 @@ export interface HarnessAircraft {
   phase: FlightPhase | null
   /** The instant drawn, in epoch milliseconds */
   displayTime: number
+}
+
+/** Dev handle on the pushback tugs of the main viewport */
+export interface TugsHandle {
+  /** The tugs tracked in the last frame, those past the number a window draws among them; none while the setting is off */
+  state: () => TugReport[]
+  /**
+   * Whether an aircraft has a tug, and when it has none the first of these that holds:
+   * - settingOff: the pushback tugs are switched off
+   * - unknownCallsign: no feed has the callsign
+   * - notDrawnInView: the view does not show the aircraft
+   * - noPushFeed: neither vNAS nor RealTraffic has a sample of it up to the drawn instant and its lookahead
+   * - dimensionsLoading: the aircraft dimensions are not loaded yet
+   * - unknownType: it has no type, or no length is known for its type
+   * - noTugForType: it is a rotorcraft or a tailwheel type
+   * - tooShort: it is shorter than the shortest aircraft that gets a tug
+   * - notMovingBack: no feed shows it moving backward up to the drawn instant and its lookahead
+   * - headingNotTrue: a push would be found if its headings counted as true ones
+   * - notOnGround: a push would be found if no sample's ground flag said it was airborne
+   * - onRunway: a push would be found if it were not on a runway
+   * - runwaysLoading: a push would be found, but the runways are not loaded yet
+   * - movedTooLittle: it has moved backward too little for a push. A step too fast or a gap too long in the feed breaks
+   *   the run of steps and reads so too; where no other backward step is left, it reads notMovingBack
+   * - notNow: a push is found, but its tug is not there at the drawn instant
+   * - modelLoading: the model shown stands in for the aircraft's own
+   * - noseUnknown: the nose wheel of the model shown has not been read
+   */
+  why: (callsign: string) => WhyNoTug
 }
 
 /**
@@ -246,6 +278,9 @@ export interface AgentHarness {
 
   /** The scenery models of the main viewport, read live on each access */
   readonly scenery: SceneryHandle
+
+  /** The main viewport's pushback tugs, read live on each access */
+  readonly tugs: TugsHandle
 }
 
 /** State of the airport scenery drawn by `useSceneryModels` */

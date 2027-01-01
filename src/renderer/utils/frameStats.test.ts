@@ -8,6 +8,7 @@ function sample(frameInterval: number): FrameSample {
     totalFrame: frameInterval * 0.5,
     cesiumUpdate: 1,
     cesiumDraw: 2,
+    tugUpdate: 0,
   }
 }
 
@@ -38,6 +39,7 @@ describe('FrameWindow', () => {
       totalFrame: null,
       cesiumUpdate: null,
       cesiumDraw: null,
+      tugUpdate: null,
     })
   })
 

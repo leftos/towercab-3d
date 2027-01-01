@@ -12,7 +12,7 @@ const data = vi.hoisted(() => ({
   runways: {} as Record<string, unknown[]>,
 }))
 /** How far ahead every model's nose wheel stands; a model at './broken.glb' cannot be read */
-const nose = vi.hoisted(() => ({ wheelM: 15 }))
+const nose = vi.hoisted(() => ({ wheelM: 15, rule: 1 }))
 
 vi.mock('@/utils/aircraft/pushbackTug', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/utils/aircraft/pushbackTug')>()
@@ -52,23 +52,24 @@ vi.mock('@/services/AircraftDimensionsService', () => {
   }
 })
 vi.mock('@/utils/gltfAnimationParser', () => {
-  const end = (tip: number, along: number) => ({ tip, wheel: { along, across: 0, up: 0 }, rule: 1 })
-  const reads = new Map<number, object>()
+  const end = (tip: number, along: number) => ({ tip, wheel: { along, across: 0, up: 0 }, rule: nose.rule })
+  const reads = new Map<string, object>()
   const read = (wheelM: number) => {
     const ends = { negative: end(-wheelM - 4, -wheelM), positive: end(20, 16) }
     return { noseWheel: { x: ends, z: ends, steering: null } }
   }
   const getModelGroundData = (url: string) => {
     if (url === './broken.glb') throw new Error('broken model')
-    if (!reads.has(nose.wheelM)) reads.set(nose.wheelM, read(nose.wheelM))
-    return reads.get(nose.wheelM)
+    const key = `${nose.wheelM} ${nose.rule}`
+    if (!reads.has(key)) reads.set(key, read(nose.wheelM))
+    return reads.get(key)
   }
   return { getModelGroundData }
 })
 
 import { TUG_DROP_FADE_MS } from '@/constants/pushbackTug'
 import { hookState } from '@/hooks/hookRenderer.testing'
-import { usePushbackTugs } from '@/hooks/usePushbackTugs'
+import { tugHandle, usePushbackTugs } from '@/hooks/usePushbackTugs'
 import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import { keepDropped } from '@/stores/droppedSamples'
 import { useReplayStore } from '@/stores/replayStore'
@@ -77,6 +78,7 @@ import type { ViewMode } from '@/types'
 import type { AircraftObservation, AircraftTimeline } from '@/types/aircraft-timeline'
 import type { DrawnAircraft } from '@/utils/aircraft/drawnAircraft'
 import { findPush, hasBackwardStep } from '@/utils/aircraft/pushbackTug'
+import { performanceMonitor } from '@/utils/performanceMonitor'
 import { TUG_MOVING_NODES } from '@/utils/tugModel'
 import { TUG_POOL_SIZE } from '@/utils/tugPool'
 
@@ -301,7 +303,7 @@ beforeEach(() => {
   Object.assign(settings, { isOn: true, brightness: 1 })
   Object.assign(data, { isLoaded: true, runways: {} })
   Object.assign(view, { viewer: fakeViewer(), viewMode: '3d', airportIcao: 'KSFO' })
-  nose.wheelM = 15
+  Object.assign(nose, { wheelM: 15, rule: 1 })
   loads.length = 0
   vi.mocked(findPush).mockClear()
   useReplayStore.setState({ playbackMode: 'live' })
@@ -393,6 +395,21 @@ describe('when tugs are loaded', () => {
   })
 })
 
+describe('what the tugs cost', () => {
+  it('ends its timer when a frame of the tugs throws', () => {
+    const end = vi.spyOn(performanceMonitor, 'endTimer')
+    fly({ callsign: 'AAL1' })
+    render()
+    Object.defineProperty(view.viewer.scene.globe, 'tilesLoaded', {
+      get: () => {
+        throw new Error('no globe')
+      },
+    })
+    expect(() => frame(HITCHED)).toThrow('no globe')
+    expect(end).toHaveBeenCalledWith('tugUpdate')
+  })
+})
+
 describe('which aircraft has a tug drawn', () => {
   it('leaves out the farthest from the camera past the size of the pool, and draws it once another ends', async () => {
     const pushed = Array.from({ length: TUG_POOL_SIZE + 1 }, (_, i) => ({ callsign: `AAL${i}`, northM: i * 100 }))
@@ -437,6 +454,107 @@ describe('which aircraft has a tug drawn', () => {
     expect(view.viewer.shown()).toHaveLength(1)
     expect(northOf(view.viewer.shown()[0])).toBeGreaterThan(190)
     expect(error).toHaveBeenCalledOnce()
+  })
+})
+
+describe('what is said of the tugs', () => {
+  const tugs = () => tugHandle(view.viewer as unknown as Cesium.Viewer)
+
+  it('lists a hitched tug with its kind, its source and the length of its bar', async () => {
+    fly({ callsign: 'AAL1' })
+    render()
+    await loadedFrame(HITCHED)
+    expect(tugs().state()).toMatchObject([
+      { callsign: 'AAL1', phase: 'hitched', kind: 'towBar', source: 'vnas', isDrawn: true, noseWheelRule: 1 },
+    ])
+    expect(tugs().state()[0].barLengthM).toBeGreaterThan(0)
+    expect(tugs().why('AAL1')).toEqual({ hasTug: true, reason: null })
+  })
+
+  it('has nothing to list while the setting is off', () => {
+    settings.isOn = false
+    fly({ callsign: 'AAL1' })
+    render()
+    frame(HITCHED)
+    expect(tugs().state()).toEqual([])
+    expect(tugs().why('AAL1')).toEqual({ hasTug: false, reason: 'settingOff' })
+  })
+
+  it('lists the push past the number of tugs drawn, as not drawn', async () => {
+    const count = TUG_POOL_SIZE + 1
+    fly(...Array.from({ length: count }, (_, i) => ({ callsign: `AAL${i}`, northM: i * 100 })))
+    render()
+    await loadedFrame(HITCHED)
+    const listed = tugs().state()
+    expect(listed).toHaveLength(count)
+    expect(listed.filter(({ isDrawn }) => !isDrawn).map(({ callsign }) => callsign)).toEqual([`AAL${TUG_POOL_SIZE}`])
+  })
+
+  it('says a push waits for its model while a stand-in shows the aircraft', () => {
+    fly({ callsign: 'AAL1' })
+    render()
+    frame(HITCHED, { isStandIn: true })
+    expect(tugs().state()).toEqual([])
+    expect(tugs().why('AAL1')).toEqual({ hasTug: false, reason: 'modelLoading' })
+  })
+
+  it('keeps the rule of the nose that a tug which has let go is placed by', async () => {
+    fly({ callsign: 'AAL1' })
+    render()
+    await loadedFrame(HITCHED)
+    frame(LEAVING)
+    Object.assign(nose, { wheelM: 12, rule: 2 })
+    frame(LEAVING)
+    expect(tugs().state()).toMatchObject([{ phase: 'leaving', noseWheelRule: 1 }])
+  })
+
+  it('judges a push as its tug is tracked: the drop of a feed that gave none does not end it', () => {
+    const timeline = timelineOf({ callsign: 'AAL1' })
+    const { observations } = timeline
+    // After the last backward step but one, so that no later step starts a push anew
+    const droppedAt = T0 + 29_500
+    const other = { ...observations[29], observedAt: droppedAt, receivedAt: droppedAt, source: 'vatsim' as const }
+    const mixed = [
+      ...observations.slice(0, 30),
+      { ...other, sourceEnd: { at: droppedAt + 100, gone: false } },
+      ...observations.slice(30),
+    ]
+    planes = [{ callsign: 'AAL1' }]
+    useAircraftTimelineStore.setState({ timelines: new Map([['AAL1', { ...timeline, observations: mixed }]]) })
+    render()
+    frame(40, { isStandIn: true })
+    expect(tugs().why('AAL1')).toEqual({ hasTug: false, reason: 'modelLoading' })
+  })
+
+  it('says the tug of a dropped feed is over, not that no feed shows pushes', async () => {
+    const whole = timelineOf({ callsign: 'AAL1' })
+    const before = { ...whole, observations: whole.observations.slice(0, HITCHED + 1) }
+    planes = [{ callsign: 'AAL1' }]
+    useAircraftTimelineStore.setState({ timelines: new Map([['AAL1', before]]) })
+    render()
+    await loadedFrame(HITCHED)
+    const droppedAt = T0 + HITCHED * 1000
+    keepDroppedRun(before, 'vnas', droppedAt)
+    const stoodAt = before.observations[HITCHED]
+    const observations = whole.observations.map((sample) => ({
+      ...sample,
+      latitude: stoodAt.latitude,
+      source: 'vatsim' as const,
+    }))
+    useAircraftTimelineStore.setState({
+      timelines: new Map([['AAL1', { ...before, observations, lastSource: 'vatsim' }]]),
+    })
+    frame(HITCHED, { displayMs: droppedAt + TUG_DROP_FADE_MS * 2 })
+    expect(tugs().why('AAL1')).toEqual({ hasTug: false, reason: 'notNow' })
+  })
+
+  it('answers that the setting is off once the drawing of the viewer is gone', async () => {
+    fly({ callsign: 'AAL1' })
+    render()
+    await loadedFrame(HITCHED)
+    hookState.unmount()
+    expect(tugs().state()).toEqual([])
+    expect(tugs().why('AAL1')).toEqual({ hasTug: false, reason: 'settingOff' })
   })
 })
 

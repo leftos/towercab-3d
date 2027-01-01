@@ -73,7 +73,7 @@ const scratchMatrix = new Cesium.Matrix4()
  *   The result: the axle ahead of and to the right of the aircraft's reference point, and the nose tip ahead of it.
  */
 export function noseOf(noseWheel: NoseWheelData, placement: ModelPlacement, result: TugNose): TugNose {
-  const { axis, direction, tip, wheel } = noseWheelAt(noseWheel, placement.rotationOffset)
+  const { axis, direction, tip, wheel, rule } = noseWheelAt(noseWheel, placement.rotationOffset)
   const { x, y } = placement.scale
   const [alongScale, acrossScale] = axis === 'z' ? [x, y] : [y, x]
   // Right of a nose on +Z is -X, and right of one on +X is +Z
@@ -81,6 +81,7 @@ export function noseOf(noseWheel: NoseWheelData, placement: ModelPlacement, resu
   result.aheadM = wheel.along * direction * alongScale
   result.rightM = wheel.across * rightSign * acrossScale
   result.tipAheadM = (tip - wheel.along) * direction * alongScale
+  result.rule = rule
   return result
 }
 
