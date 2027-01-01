@@ -32,6 +32,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - A browser on another device now gets your converted aircraft models without a cache folder being chosen, and sees no other file in that folder.
 - Clear cache now puts aircraft back to their built-in models at once, until their own liveries are converted again.
 - After Clear cache or a new cache folder, browsers on other devices now drop the old models too, with no reload.
+- The model cache's count and size in Settings now match what is on the disk, and Clear cache says when a model in use could not be deleted.
 - Choosing another model cache folder now takes effect at once; aircraft used to keep models from the old one until a restart.
 - A private aircraft whose own livery is not installed is now drawn as its own type, no longer in an airline's paint or as another type.
 - The Fokker 50, 70 and 100, the CRJ1000, the Islander and the Beluga are now drawn by their real size.

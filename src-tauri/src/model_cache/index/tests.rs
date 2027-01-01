@@ -155,7 +155,6 @@ fn a_file_replaced_by_hand_is_proved_again() {
     assert!(find(&index, &dir.0, "A").is_none());
     assert_eq!(served(&index, &dir.0, &name), None);
     assert_eq!(listed(&index, &dir.0), Vec::<String>::new());
-    index.delete(&dir.0, &name).expect_err("it is not ours");
     index.clear(&dir.0, || ()).expect("clear the folder");
     assert!(path.is_file(), "the foreign file was deleted");
 }
@@ -295,11 +294,12 @@ fn a_name_in_capitals_is_one_entry_under_either_case() {
 #[test]
 fn entries_are_kept_by_file_name() {
     let dir = TempDir::new("index-names");
+    let index = ModelCacheIndex::default();
+    assert_eq!(listed(&index, &dir.0), Vec::<String>::new());
     let current = write_own(&dir.0, "A");
     let outdated = output_file_name("fsltl", "B");
     let version = Some(CONVERTER_VERSION - 1);
     write_versioned_glb(&dir.0.join(&outdated), "B", version);
-    let index = ModelCacheIndex::default();
     assert_eq!(listed(&index, &dir.0).len(), 2);
     let keys: Vec<_> = index.state().entries.keys().cloned().collect();
     assert_eq!(keys, [key_of(&current), key_of(&outdated)]);
@@ -321,7 +321,7 @@ fn a_clear_calls_back_under_the_gate_while_every_file_is_there() {
                 .filter(|name| dir.0.join(name).is_file())
                 .count()
         });
-        assert_eq!(there, Ok(names.len()));
+        assert_eq!(there, Ok((names.len(), 0)));
         assert_eq!(listed(&index, &dir.0), Vec::<String>::new());
     }
 }
@@ -367,9 +367,9 @@ fn a_file_that_cannot_be_deleted_stays_listed() {
         .open(dir.0.join(&name))
         .expect("hold the file open");
 
-    index.delete(&dir.0, &name).expect_err("the file is held");
+    let cleared = index.clear(&dir.0, || ()).expect("clear the folder");
+    assert_eq!(cleared.1, 1, "the file is held");
     assert_eq!(index.state().listed_names(), [name.as_str()]);
-    index.clear(&dir.0, || ()).expect("clear the folder");
     assert_eq!(listed(&index, &dir.0), [name]);
     drop(held);
 }

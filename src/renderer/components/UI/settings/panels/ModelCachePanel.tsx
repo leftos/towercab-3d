@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { runPanelAction, trackPanelLoad } from '@/components/UI/settings/panels/panelAction'
 import * as fsltlApi from '@/services/fsltlApi'
+import { readCacheFigures } from '@/services/hostModelCache'
 import { useGlobalSettingsStore, useMsfsModelSettings } from '@/stores/globalSettingsStore'
 import { isTauri } from '@/utils/tauriApi'
 import '@/components/UI/FSLTLImportPanel.css'
@@ -12,17 +13,29 @@ export interface ModelCacheStats {
 }
 
 export interface ModelCacheOutcome {
+  /** Null while the figures are unknown */
   stats: ModelCacheStats | null
   error: string | null
 }
 
+const BYTES_PER_MB = 1024 * 1024
+
+/** What `error` says; a Tauri command rejects with a plain string */
 function messageOf(error: unknown, fallback: string): string {
+  if (typeof error === 'string') return error
   return error instanceof Error ? error.message : fallback
+}
+
+/** The line for the models a clear left behind, or null when it left none */
+function keptModelsLine(notDeleted: number): string | null {
+  if (notDeleted <= 0) return null
+  const models = notDeleted === 1 ? '1 model is' : `${notDeleted} models are`
+  return `${models} in use and could not be deleted. Try again after a restart.`
 }
 
 export interface ModelCachePanelViewProps {
   cacheDirectory: string | null
-  stats: ModelCacheStats
+  stats: ModelCacheStats | null
   limitMB: number | null
   error: string | null
   onBrowse: () => void
@@ -63,8 +76,8 @@ export function ModelCachePanelView(props: ModelCachePanelViewProps) {
         <span className="drawer-label">Model cache</span>
         <div className="drawer-control">
           <div className="msfs-cache-stats">
-            <span>Models: {stats.entryCount}</span>
-            <span>{stats.totalSizeMB} MB used</span>
+            <span>Models: {stats?.entryCount ?? '–'}</span>
+            <span>{stats?.totalSizeMB ?? '–'} MB used</span>
             {limitMB !== null && <span>/ {limitMB} MB limit</span>}
           </div>
           <button type="button" className="drawer-button" onClick={onClear}>
@@ -102,38 +115,56 @@ export async function resetCacheDirectory(): Promise<string | null> {
   }
 }
 
-/** Empties the converted-model cache and zeroes its stats */
-export async function clearModelCache(): Promise<ModelCacheOutcome> {
+/** The host's count and size of its converted models, the size in MB to two places */
+export async function readCacheStats(): Promise<ModelCacheStats> {
+  const { count, bytes } = await readCacheFigures()
+  return { entryCount: count, totalSizeMB: Math.round((bytes / BYTES_PER_MB) * 100) / 100 }
+}
+
+/** The host's figures, or unknown with why they could not be read */
+export async function readModelCache(): Promise<ModelCacheOutcome> {
   try {
-    const { MSFSModelConversionService } = await import('@/services/MSFSModelConversionService')
-    await MSFSModelConversionService.clearCache()
-    return { stats: { entryCount: 0, totalSizeMB: 0 }, error: null }
+    return { stats: await readCacheStats(), error: null }
   } catch (err) {
-    return { stats: null, error: messageOf(err, 'Could not clear the model cache') }
+    console.error('[ModelCachePanel] Could not read the model cache figures:', err)
+    return { stats: null, error: messageOf(err, 'Could not read the model cache') }
   }
 }
 
-async function loadCacheStats(setStats: (stats: ModelCacheStats) => void): Promise<void> {
-  const { MSFSModelConversionService } = await import('@/services/MSFSModelConversionService')
-  const loaded = MSFSModelConversionService.getCacheStats()
-  setStats({ entryCount: loaded.entryCount, totalSizeMB: loaded.totalSizeMB })
+/** Has the converted-model cache emptied; the line to show for what is left of it, or null */
+async function clearAndExplain(): Promise<string | null> {
+  try {
+    const { MSFSModelConversionService } = await import('@/services/MSFSModelConversionService')
+    return keptModelsLine(await MSFSModelConversionService.clearCache())
+  } catch (err) {
+    console.error('[ModelCachePanel] Could not clear the model cache:', err)
+    return 'Could not clear the model cache.'
+  }
+}
+
+/** Empties the converted-model cache, then reads what the host still holds */
+export async function clearModelCache(): Promise<ModelCacheOutcome> {
+  const problem = await clearAndExplain()
+  if (!isTauri()) return { stats: null, error: problem }
+  const read = await readModelCache()
+  return { stats: read.stats, error: [problem, read.error].filter(Boolean).join(' ') || null }
 }
 
 /** Reads the MSFS cache settings and cache stats for its view */
 export function ModelCachePanel() {
   const settings = useMsfsModelSettings()
-  const [stats, setStats] = useState<ModelCacheStats>({ entryCount: 0, totalSizeMB: 0 })
+  const [stats, setStats] = useState<ModelCacheStats | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!isTauri()) return
     let active = true
-    void trackPanelLoad(
-      'ModelCachePanel',
-      loadCacheStats((loaded) => {
-        if (active) setStats(loaded)
-      }),
-    )
+    const load = readModelCache().then((read) => {
+      if (!active) return
+      setStats(read.stats)
+      if (read.error) setError(read.error)
+    })
+    void trackPanelLoad('ModelCachePanel', load)
     return () => {
       active = false
     }
@@ -144,7 +175,7 @@ export function ModelCachePanel() {
   const clear = () =>
     runPanelAction(setError, async () => {
       const outcome = await clearModelCache()
-      if (outcome.stats) setStats(outcome.stats)
+      setStats(outcome.stats)
       return outcome.error
     })
 

@@ -4,6 +4,8 @@
 //! What is on screen and what was used or written anew since the trim began are spared, also when the
 //! folder then stays over the limit. Each file is chosen and deleted in one hold of the index's state, so a use between two
 //! deletions counts. Pages are told nothing: one that asks for a file that is gone asks the host again.
+//!
+//! The sweep of a scan deletes every outdated or damaged file the same way, whatever the limit.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -66,26 +68,48 @@ enum Turn {
     Changed(String),
 }
 
-/// One trim of `folder`.
+/// Which files a pass over the folder deletes.
+#[derive(Clone, Copy)]
+enum Goal {
+    /// Every outdated or damaged one
+    Outdated,
+    /// Those used longest ago until the rest is within `limit`; one with the time of use `threshold` or
+    /// a later one is spared, as is one on screen
+    Within { limit: u64, threshold: u64 },
+}
+
+/// One pass of deletions over `folder`.
 struct Trim<'a> {
     folder: &'a Path,
-    limit: u64,
-    /// A file with this time of use or a later one is spared
-    threshold: u64,
-    /// The keys of the files that could not be deleted
+    goal: Goal,
+    /// The keys of the files that are not looked at again
     passed_over: BTreeSet<String>,
     deleted: usize,
     freed: u64,
 }
 
-impl Trim<'_> {
-    /// The file to go first of those not spared: an outdated or damaged one, then the one used longest
-    /// ago, then by name.
+impl<'a> Trim<'a> {
+    fn new(folder: &'a Path, goal: Goal) -> Self {
+        Trim {
+            folder,
+            goal,
+            passed_over: BTreeSet::new(),
+            deleted: 0,
+            freed: 0,
+        }
+    }
+
+    /// The file to go first of those the goal takes: an outdated or damaged one, then the one used
+    /// longest ago, then by name.
     fn victim(&self, state: &Indexed) -> Option<Victim> {
         let goes = state.entries.iter().filter(|(key, entry)| {
-            entry.used < self.threshold
-                && !state.on_screen.contains(*key)
-                && !self.passed_over.contains(*key)
+            !self.passed_over.contains(*key)
+                && match self.goal {
+                    Goal::Outdated => !is_current(&entry.file.model),
+                    Goal::Within { threshold, .. } => {
+                        entry.used < threshold && !state.on_screen.contains(*key)
+                    }
+                }
         });
         let first = goes.min_by_key(|&(key, entry)| {
             let current = is_current(&entry.file.model);
@@ -98,14 +122,13 @@ impl Trim<'_> {
         })
     }
 
-    /// Deletes one file when the folder is over the limit. `state` is held all through it, so nobody
+    /// Deletes one file when the goal is not reached yet. `state` is held all through it, so nobody
     /// can be answered with the file once it was chosen.
     fn turn(&mut self, state: &mut Indexed) -> Turn {
         if !state.is_scanned(self.folder) {
             return Turn::Ended;
         }
-        let sizes = state.entries.values().map(|entry| entry.file.stamp.size);
-        if sizes.sum::<u64>() <= self.limit {
+        if matches!(self.goal, Goal::Within { limit, .. } if state.bytes() <= limit) {
             return Turn::Ended;
         }
         let Some(victim) = self.victim(state) else {
@@ -115,6 +138,10 @@ impl Trim<'_> {
             Ok(None) => self.forget(state, &victim),
             Ok(Some(stamp)) if stamp != victim.stamp => {
                 state.drop_entry(self.folder, &victim.key);
+                // A sweep has no time of use to spare it by, so it is left to the next scan.
+                if matches!(self.goal, Goal::Outdated) {
+                    self.passed_over.insert(victim.key);
+                }
                 return Turn::Changed(victim.file_name);
             }
             Ok(Some(_)) => self.delete(state, victim),
@@ -153,34 +180,45 @@ impl ModelCacheIndex {
         self.trim_by(folder, threshold, || (), || ());
     }
 
+    /// Deletes every outdated or damaged file of `folder`; one that cannot be deleted is logged and
+    /// stays an entry. Does nothing when `folder` is not the folder scanned last.
+    pub(super) fn sweep_outdated(&self, folder: &Path) {
+        let pass = Trim::new(folder, Goal::Outdated);
+        self.delete_by(self.gate(), pass, || (), || ());
+    }
+
     /// As `trim_to_limit`, calling `in_turn` at the end of each turn while the state is still held, and
     /// `after_turn` with the state released after each file dealt with.
     fn trim_by(
         &self,
         folder: &Path,
         threshold: Option<u64>,
-        mut in_turn: impl FnMut(),
-        mut after_turn: impl FnMut(),
+        in_turn: impl FnMut(),
+        after_turn: impl FnMut(),
     ) {
         let Some(limit) = (self.limit)() else {
             return;
         };
         let gate = self.gate();
         let threshold = threshold.unwrap_or_else(|| self.state().uses.after_last());
-        let mut trim = Trim {
-            folder,
-            limit,
-            threshold,
-            passed_over: BTreeSet::new(),
-            deleted: 0,
-            freed: 0,
-        };
+        let pass = Trim::new(folder, Goal::Within { limit, threshold });
+        self.delete_by(gate, pass, in_turn, after_turn);
+    }
+
+    /// Runs `pass` to its end under `gate`, then saves the times of use.
+    fn delete_by(
+        &self,
+        gate: std::sync::MutexGuard<'_, ()>,
+        mut pass: Trim<'_>,
+        mut in_turn: impl FnMut(),
+        mut after_turn: impl FnMut(),
+    ) {
         loop {
             let mut state = self.state();
-            let turn = trim.turn(&mut state);
+            let turn = pass.turn(&mut state);
             in_turn();
             // Hands the state to a thread that waits for it. Dropped, this loop could take it again first,
-            // and a lookup would wait for the whole trim.
+            // and a lookup would wait for the whole pass.
             MutexGuard::unlock_fair(state);
             match turn {
                 Turn::Ended => break,
@@ -188,18 +226,22 @@ impl ModelCacheIndex {
                 Turn::Changed(file_name) => {
                     // Somebody wrote it since, such as a conversion yet to take it in. As a use it is
                     // spared, so a trim looks at it only once.
-                    self.prove_and_add(folder, &file_name, |_| true);
+                    self.prove_and_add(pass.folder, &file_name, |_| true);
                 }
             }
             after_turn();
         }
         drop(gate);
         self.save();
-        if trim.deleted > 0 {
+        if pass.deleted > 0 {
+            let reason = match pass.goal {
+                Goal::Outdated => "they were outdated or damaged",
+                Goal::Within { .. } => "to keep the size limit",
+            };
             tracing::info!(
-                "[ModelCache] Trimmed {} model(s), {} MB, to keep the size limit",
-                trim.deleted,
-                trim.freed / MB
+                "[ModelCache] Deleted {} model(s), {} MB, {reason}",
+                pass.deleted,
+                pass.freed / MB
             );
         }
     }
@@ -433,7 +475,8 @@ mod tests {
 
     #[test]
     fn outdated_and_damaged_files_go_before_a_current_one_used_longer_ago() {
-        let host = Host::new("trim-outdated", &[("A", 1000), ("Damaged", 3000)]);
+        let host = Host::scanned("trim-outdated", &[("A", 1000)]);
+        write_own(host.folder(), "Damaged", 3000);
         let mut glb = fs::read(host.path("Damaged")).expect("read the GLB");
         glb.extend_from_slice(b"more");
         fs::write(host.path("Damaged"), glb).expect("write the damaged GLB");
@@ -721,5 +764,111 @@ mod tests {
             let is = is_lowered(&with_limit(old), &with_limit(new));
             assert_eq!(is, lowered, "{old:?} to {new:?}");
         }
+    }
+
+    /// Writes the model `title` of the converter version before this one.
+    fn write_outdated(folder: &Path, title: &str) {
+        let path = folder.join(name_of(title));
+        write_versioned_glb(&path, title, Some(CONVERTER_VERSION - 1));
+    }
+
+    fn write_damaged(folder: &Path, title: &str) {
+        write_own(folder, title, 1000);
+        let path = folder.join(name_of(title));
+        let mut glb = fs::read(&path).expect("read the GLB");
+        glb.extend_from_slice(b"more");
+        fs::write(path, glb).expect("write the damaged GLB");
+    }
+
+    /// Asserts the figures of `host` are those of the models `titles`.
+    fn assert_figures(host: &Host, titles: &[&str]) {
+        let figures = host.index.figures(host.folder()).expect("the figures");
+        let bytes = titles.iter().map(|title| host.size(title)).sum::<u64>();
+        assert_eq!((figures.count, figures.bytes), (titles.len(), bytes));
+    }
+
+    #[tokio::test]
+    async fn the_figures_are_those_of_the_entries_after_a_publish_a_trim_a_deletion_and_a_clear() {
+        let host = Host::new("figures-sum", &[("A", 1000), ("B", 2000)]);
+        let foreign = host.folder().join("foreign.glb");
+        let staging = host.folder().join(".tc3d-staging");
+        fs::write(&foreign, [0; 4096]).expect("write the foreign file");
+        fs::create_dir(&staging).expect("create the staging folder");
+        write_livery_glb(&staging.join(name_of("Staged")), "Staged");
+        assert_figures(&host, &["A", "B"]);
+        publish(&host, "New").await;
+        assert_figures(&host, &["A", "B", "New"]);
+        host.allow(&["B", "New"]);
+        host.trim();
+        assert_figures(&host, &["B", "New"]);
+        fs::remove_file(host.path("B")).expect("delete by hand");
+        assert_figures(&host, &["New"]);
+        host.index.clear(host.folder(), || ()).expect("clear");
+        assert_figures(&host, &[]);
+        assert!(foreign.is_file());
+    }
+
+    #[test]
+    fn the_figures_of_a_missing_folder_are_zero_and_of_a_file_in_its_place_an_error() {
+        let host = Host::new("figures-missing", &[]);
+        let missing = host.folder().join("missing");
+        let figures = host.index.figures(&missing).expect("the figures");
+        assert_eq!((figures.count, figures.bytes), (0, 0));
+        let file = host.folder().join("a file");
+        fs::write(&file, b"x").expect("write the file");
+        host.index
+            .figures(&file)
+            .expect_err("the folder cannot be read");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_held_outdated_file_stays_an_entry_is_not_listed_and_is_counted_by_a_clear() {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+
+        let host = Host::new("sweep-held", &[("A", 1000)]);
+        write_outdated(host.folder(), "Old");
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(host.path("Old"))
+            .expect("hold the file open");
+        let shown = host.index.list_current(host.folder()).expect("list");
+        let shown: Vec<_> = shown.into_iter().map(|model| model.file_name).collect();
+        assert_eq!(shown, names(["A"]));
+        assert_figures(&host, &["A", "Old"]);
+        let cleared = host.index.clear(host.folder(), || ()).expect("clear");
+        assert_eq!(cleared.1, 1);
+        assert_figures(&host, &["Old"]);
+        drop(held);
+    }
+
+    #[test]
+    fn the_first_scan_of_each_folder_deletes_its_outdated_and_damaged_own_files() {
+        let host = Host::new("sweep-first", &[("A", 1000)]);
+        let other = TempDir::new("sweep-other");
+        for folder in [host.folder(), &other.0] {
+            write_outdated(folder, "Old");
+            write_damaged(folder, "Damaged");
+            fs::write(folder.join("foreign.glb"), b"foreign").expect("write the foreign file");
+        }
+        assert_eq!(host.list(), names(["A"]));
+        let mut left = names(["A"]);
+        left.push("foreign.glb".to_string());
+        left.sort();
+        assert_eq!(host.left(), left);
+        host.index.list(&other.0).expect("list the other folder");
+        assert_eq!(glb_names(&other.0).expect("read"), ["foreign.glb"]);
+    }
+
+    #[test]
+    fn the_sweep_comes_before_the_trim_so_that_no_current_file_makes_room_for_an_outdated_one() {
+        let host = Host::new("sweep-order", &[("A", 1000)]);
+        write_outdated(host.folder(), "Old");
+        host.report("Old");
+        host.allow(&["A"]);
+        assert_eq!(host.list(), names(["A"]));
+        assert_eq!(host.left(), names(["A"]));
     }
 }

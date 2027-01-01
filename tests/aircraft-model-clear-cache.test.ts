@@ -42,7 +42,8 @@ function carryOut(command: string, title: string): unknown {
   switch (command) {
     case CLEAR:
       if (broken.has(CLEAR)) throw new Error('the folder is in use')
-      return files.clear()
+      files.clear()
+      return { notDeleted: 0 }
     case 'find_converted_model':
       if (!files.has(title)) return null
       return { path: pathOf(title), file_size: 1, converter_version: CONVERTER_VERSION }
@@ -207,7 +208,7 @@ describe('a converted aircraft on screen after Clear Cache', () => {
     seed(livery('OWN'))
     await drawConverted()
     broken.add(CLEAR)
-    await msfs.clearCache()
+    await expect(msfs.clearCache()).rejects.toThrow()
 
     expect(draw()).toMatchObject(STAND_IN)
     await settle()
@@ -299,8 +300,8 @@ describe('a converted model that does not load and may not be converted', () => 
   /** Gives the host a converted file that the service has found */
   function keepFile(title: string): void {
     files.add(title)
-    const cache = msfs as unknown as { addToCacheEntry(key: string, path: string, size: number): void }
-    cache.addToCacheEntry(`fsltl_${title}`, pathOf(title), 1)
+    const service = msfs as unknown as { memoryCache: Map<string, string> }
+    service.memoryCache.set(`fsltl_${title}`, pathOf(title))
   }
 
   /** An aircraft drawn by a rule's model that no source lists, with a livery of another airline next in line */
@@ -395,7 +396,7 @@ describe('a converted model that does not load and may not be converted', () => 
     await settle()
     expect(lookups('KEPT')).toHaveLength(1)
 
-    await msfs.clearCache()
+    await expect(msfs.clearCache()).rejects.toThrow()
     release()
     await settle()
 

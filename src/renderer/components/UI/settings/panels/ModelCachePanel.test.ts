@@ -7,6 +7,8 @@ import {
   ModelCachePanel,
   ModelCachePanelView,
   type ModelCachePanelViewProps,
+  readCacheStats,
+  readModelCache,
   resetCacheDirectory,
 } from '@/components/UI/settings/panels/ModelCachePanel'
 import * as fsltlApi from '@/services/fsltlApi'
@@ -22,8 +24,11 @@ vi.mock('@/utils/tauriApi', async (importOriginal) => ({
 
 vi.mock('@/services/fsltlApi', () => ({ pickFolder: vi.fn() }))
 
+const host = vi.hoisted(() => ({ invoke: vi.fn<(command: string) => Promise<unknown>>() }))
+vi.mock('@tauri-apps/api/core', () => ({ invoke: host.invoke }))
+
 vi.mock('@/services/MSFSModelConversionService', () => ({
-  MSFSModelConversionService: { clearCache: vi.fn(), getCacheStats: vi.fn() },
+  MSFSModelConversionService: { clearCache: vi.fn() },
 }))
 
 const VIEW_DEFAULTS: ModelCachePanelViewProps = {
@@ -77,6 +82,11 @@ describe('the model cache panel', () => {
     expect(markup).toContain('12.5 MB used')
   })
 
+  it('shows a dash for the count and the size while they are unknown', () => {
+    const markup = html({ stats: null })
+    expect(markup).toMatch(/<span>[^<]*–<\/span><span>– MB/)
+  })
+
   it('shows a changed limit', () => {
     expect(html({ limitMB: 2048 })).toContain('/ 2048 MB limit')
   })
@@ -124,7 +134,9 @@ describe('the model cache handlers', () => {
     vi.mocked(fsltlApi.pickFolder).mockRejectedValue(new Error('dialog failed'))
     expect(await browseCacheDirectory()).toBe('dialog failed')
     vi.mocked(fsltlApi.pickFolder).mockRejectedValue('gone')
-    expect(await browseCacheDirectory()).toMatch(/^(?!gone$)./)
+    expect(await browseCacheDirectory()).toBe('gone')
+    vi.mocked(fsltlApi.pickFolder).mockRejectedValue({ code: 5 })
+    expect(await browseCacheDirectory()).toEqual(expect.stringMatching(/folder/i))
     vi.mocked(fsltlApi.pickFolder).mockResolvedValue('C:/cache')
     vi.spyOn(useGlobalSettingsStore.getState(), 'updateMsfsModels').mockRejectedValue(new Error('disk full'))
     expect(await browseCacheDirectory()).toBe('disk full')
@@ -138,15 +150,61 @@ describe('the model cache handlers', () => {
     expect(await resetCacheDirectory()).toBe('disk full')
   })
 
-  it('clears the model cache and zeroes the stats', async () => {
-    vi.mocked(MSFSModelConversionService.clearCache).mockResolvedValue(undefined)
-    expect(await clearModelCache()).toEqual({ stats: { entryCount: 0, totalSizeMB: 0 }, error: null })
+  it('shows the figures the host answers, in MB of 1024 x 1024 bytes to two places', async () => {
+    host.invoke.mockResolvedValue({ count: 2, bytes: 1.5 * 1024 * 1024 + 4000 })
+    expect(await readCacheStats()).toEqual({ entryCount: 2, totalSizeMB: 1.5 })
+    expect(host.invoke).toHaveBeenCalledWith('model_cache_figures')
   })
 
-  it('shows why clearing the model cache failed, with a plain reason for a non-Error', async () => {
-    vi.mocked(MSFSModelConversionService.clearCache).mockRejectedValue(new Error('cache locked'))
-    expect(await clearModelCache()).toEqual({ stats: null, error: 'cache locked' })
-    vi.mocked(MSFSModelConversionService.clearCache).mockRejectedValue('boom')
-    expect(await clearModelCache()).toEqual({ stats: null, error: expect.stringMatching(/^(?!boom$)./) })
+  it('reads the figures again after clearing the model cache', async () => {
+    vi.mocked(MSFSModelConversionService.clearCache).mockResolvedValue(0)
+    host.invoke.mockResolvedValue({ count: 4, bytes: 3 * 1024 * 1024 })
+    expect(await clearModelCache()).toEqual({ stats: { entryCount: 4, totalSizeMB: 3 }, error: null })
+  })
+
+  it.each([
+    [1, /^1 model\b/],
+    [3, /^3 models\b/],
+  ])('says as an error that %i files could not be deleted', async (notDeleted, line) => {
+    vi.mocked(MSFSModelConversionService.clearCache).mockResolvedValue(notDeleted)
+    host.invoke.mockResolvedValue({ count: notDeleted, bytes: 1024 * 1024 })
+    expect(await clearModelCache()).toEqual({
+      stats: { entryCount: notDeleted, totalSizeMB: 1 },
+      error: expect.stringMatching(line),
+    })
+  })
+
+  it('shows the figures as unknown, with the reason, when they cannot be read at opening', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    host.invoke.mockRejectedValue('folder unreadable')
+    expect(await readModelCache()).toEqual({ stats: null, error: 'folder unreadable' })
+    expect(log).toHaveBeenCalledWith(expect.any(String), 'folder unreadable')
+  })
+
+  it('shows the figures as unknown, with the reason, when they cannot be read after a clear', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(MSFSModelConversionService.clearCache).mockResolvedValue(0)
+    host.invoke.mockRejectedValue('folder unreadable')
+    expect(await clearModelCache()).toEqual({ stats: null, error: 'folder unreadable' })
+  })
+
+  it('shows both the kept files and why the figures cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(MSFSModelConversionService.clearCache).mockResolvedValue(3)
+    host.invoke.mockRejectedValue('folder unreadable')
+    const { stats, error } = await clearModelCache()
+    expect(stats).toBeNull()
+    expect(error).toMatch(/^3 models\b.*folder unreadable/)
+  })
+
+  it('says that the clear failed, logs why, and shows what the host still holds', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(MSFSModelConversionService.clearCache).mockRejectedValue('folder locked')
+    host.invoke.mockResolvedValue({ count: 4, bytes: 1024 * 1024 })
+    const { stats, error } = await clearModelCache()
+    expect(stats).toEqual({ entryCount: 4, totalSizeMB: 1 })
+    expect(error).toMatch(/\bclear\b/i)
+    expect(error).not.toContain('folder locked')
+    expect(log).toHaveBeenCalledWith(expect.any(String), 'folder locked')
   })
 })

@@ -13,6 +13,30 @@ export interface CachedGlbInfo {
   converter_version: number | null
 }
 
+/** How many converted models the host's cache folder holds and what they come to */
+export interface ModelCacheFigures {
+  count: number
+  bytes: number
+}
+
+/** How the host's clear of its cache folder ended */
+export interface ClearedModelCache {
+  /** The cache's new number */
+  generation: number
+  /** The converted models that could not be deleted */
+  notDeleted: number
+}
+
+/**
+ * Ask the host what its cache folder holds (desktop app only)
+ *
+ * @returns The figures; rejects when the host cannot read the folder
+ */
+export async function readCacheFigures(): Promise<ModelCacheFigures> {
+  const { invoke } = await import('@tauri-apps/api/core')
+  return invoke<ModelCacheFigures>('model_cache_figures')
+}
+
 /** The event that tells the desktop window the cache's new number */
 const GENERATION_EVENT = 'model-cache-generation'
 

@@ -73,10 +73,10 @@ async function takeRequest(request: string, title = ''): Promise<void> {
 
 /** The host: it lists and converts as of the moment it was asked */
 const ask = {
-  async clear(): Promise<number> {
+  async clear(): Promise<{ generation: number; notDeleted: number }> {
     await takeRequest(CLEAR)
     files.clear()
-    return FIRST + 1
+    return { generation: FIRST + 1, notDeleted: 0 }
   },
   async list() {
     const listed = [...files].map((title) => fileOf(title))
@@ -358,7 +358,7 @@ describe('the desktop window', () => {
     release()
     await settle()
 
-    expect(msfs.getCacheStats()).toMatchObject({ entryCount: 1, totalSizeMB: 1 })
+    expect(msfs.getStats().cacheCount).toBe(1)
   })
 })
 

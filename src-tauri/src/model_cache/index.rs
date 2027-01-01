@@ -7,8 +7,8 @@
 //! own file.
 //!
 //! Each entry also holds when its file was last used. A lookup, a browser's download, a publish and the
-//! report of what is on screen are uses; a list is none. A scan that finds the folder over the size limit
-//! is followed by a trim (`trim`).
+//! report of what is on screen are uses; a list is none. A scan is followed by a sweep of the outdated
+//! and damaged files, then by a trim when the folder is over the size limit (`trim`).
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
@@ -36,6 +36,13 @@ pub struct ModelCacheIndex {
     writing: Mutex<()>,
     write: Writer,
     pub(super) limit: Limit,
+}
+
+/// How many own files there are and what their recorded sizes come to.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct Figures {
+    pub count: usize,
+    pub bytes: u64,
 }
 
 /// An own file and when it was last used.
@@ -75,6 +82,12 @@ impl Indexed {
     /// Whether the scan of `folder` has ended.
     pub(super) fn is_scanned(&self, folder: &Path) -> bool {
         self.complete && self.is_of(folder)
+    }
+
+    /// The recorded sizes of the entries together, which the size limit is compared with.
+    pub(super) fn bytes(&self) -> u64 {
+        let entries = self.entries.values();
+        entries.map(|entry| entry.file.stamp.size).sum()
     }
 
     fn listed_names(&self) -> Vec<String> {
@@ -237,6 +250,20 @@ impl ModelCacheIndex {
             .collect())
     }
 
+    /// The figures of the own files of `folder`; zeroes when there is no folder. Files deleted by hand
+    /// are dropped first.
+    pub(crate) fn figures(&self, folder: &Path) -> Result<Figures, String> {
+        self.list(folder)?;
+        let state = self.state();
+        if !state.is_scanned(folder) {
+            return Ok(Figures::default());
+        }
+        Ok(Figures {
+            count: state.entries.len(),
+            bytes: state.bytes(),
+        })
+    }
+
     /// The own files in `folder` a browser may be shown.
     pub(crate) fn list_current(&self, folder: &Path) -> Result<Vec<CachedGlbInfo>, String> {
         let mut models = self.list(folder)?;
@@ -274,36 +301,26 @@ impl ModelCacheIndex {
             .map(|_| folder.join(file_name)))
     }
 
-    /// Deletes the own file `file_name` from `folder`; anything else is refused and left.
-    pub(crate) fn delete(&self, folder: &Path, file_name: &str) -> Result<(), String> {
-        let gate = self.gate();
-        let removed = self.remove(folder, file_name);
-        drop(gate);
-        self.save();
-        match removed {
-            Some(removed) => removed.map_err(|e| format!("Failed to delete {file_name}: {e}")),
-            None => Err(format!(
-                "Not a model TowerCab converted, left alone: {file_name}"
-            )),
-        }
-    }
-
     /// Deletes every own file in `folder`; one that cannot be deleted is logged and left. Answers with
-    /// what `before_deletion` gives, called once the folder was read and before the first file goes.
+    /// what `before_deletion` gives, called once the folder was read and before the first file goes, and
+    /// with the number of own files that could not be deleted.
     pub(crate) fn clear<T>(
         &self,
         folder: &Path,
         before_deletion: impl FnOnce() -> T,
-    ) -> Result<T, String> {
+    ) -> Result<(T, usize), String> {
         let gate = self.gate();
         let names = glb_names(folder)?;
         let answer = before_deletion();
-        let mut left = 0;
+        let (mut left, mut not_deleted) = (0, 0);
         for name in names {
             match self.remove(folder, &name) {
                 None => left += 1,
                 Some(Ok(())) => {}
-                Some(Err(e)) => tracing::warn!("[ModelCache] Failed to delete {name}: {e}"),
+                Some(Err(e)) => {
+                    not_deleted += 1;
+                    tracing::warn!("[ModelCache] Failed to delete {name}: {e}");
+                }
             }
         }
         drop(gate);
@@ -312,7 +329,7 @@ impl ModelCacheIndex {
             "[ModelCache] Cleared {}, left {left} GLB file(s) that TowerCab did not write",
             folder.display()
         );
-        Ok(answer)
+        Ok((answer, not_deleted))
     }
 
     /// Takes in the file just published as `file_name` and answers with its time of use; None when it is
@@ -372,9 +389,10 @@ impl ModelCacheIndex {
         entries
     }
 
-    /// Scans `folder` unless it was scanned already, and trims it after a scan.
+    /// Scans `folder` unless it was scanned already. After a scan it sweeps and then trims it.
     fn scanned(&self, folder: &Path) -> Result<(), String> {
         if self.scanned_by(folder, scan_folder)? {
+            self.sweep_outdated(folder);
             self.trim_to_limit(folder, None);
         }
         Ok(())

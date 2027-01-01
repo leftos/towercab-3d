@@ -1153,7 +1153,7 @@ pub fn run() {
             model_cache::list_converted_models,
             model_cache::find_converted_model,
             model_cache::clear_converted_models,
-            model_cache::delete_converted_model,
+            model_cache::model_cache_figures,
             model_cache::report_models_on_screen,
             // vNAS commands
             vnas::vnas_get_status,

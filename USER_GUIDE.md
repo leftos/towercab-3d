@@ -1087,7 +1087,7 @@ In a remote browser, the settings that all devices share are shown read-only, ma
 | **Texture quality** | Resolution for converted textures | 1K |
 | **Cache size limit** | Max disk space for the converted models in the model cache folder, the default one or your own | 5 GB |
 | **Skip generic VMR matches** | Ignores rules that map to generic white models, so an airline-liveried model is found and scaled instead | Off |
-| **Model cache** | The **Model cache folder**, how much it holds (a figure that can include models since deleted for the size limit) and **Clear cache** | App data folder |
+| **Model cache** | The **Model cache folder**, how many converted models it holds and their size, and **Clear cache** | App data folder |
 
 In a remote browser, Model sources, VMR files and Model cache are hidden, and Texture quality, Cache size limit and Skip generic VMR matches are read-only, marked "Set on the host PC".
 
@@ -1276,7 +1276,9 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 1. **Automatic Detection**: TowerCab 3D scans your MSFS Community folder for FSLTL and AIG installations. If the folder cannot be reached (gone, such as a network drive that is away, or not readable), the models already converted are still drawn for the sources that are on; other liveries are left out
 2. **On-Demand Conversion**: Models are converted automatically when an aircraft with that livery first has to be drawn; a datablock alone does not start a conversion
 3. **Smart Matching**: Aircraft are matched by type code and airline ICAO (e.g., UAL123 → United B738)
-4. **Caching**: Converted models are cached to disk for instant loading on subsequent uses, and are still there after a restart. **Clear cache** deletes the models TowerCab 3D converted, leaving any other files in the folder. Aircraft drawn with a converted model go back to the built-in one at once, in the main view, insets and remote browsers, and get their livery again once it is converted anew. Liveries that failed to convert are tried again. After an update that changes the conversion, each one is converted again, once, when it is next needed
+4. **Caching**: Converted models are cached to disk for instant loading on subsequent uses, and are still there after a restart. **Clear cache** deletes the models TowerCab 3D converted, leaving any other files in the folder. If some are in use and cannot be deleted, a line says how many.
+
+   Aircraft drawn with a converted model go back to the built-in one at once, in the main view, insets and remote browsers, and get their livery again once it is converted anew. Liveries that failed to convert are tried again. After an update that changes the conversion, each one is converted again, once, when it is next needed
 
 ### Setup
 
@@ -1313,7 +1315,7 @@ If a livery fails to convert, another livery or the next best match is drawn in 
 - **Multiple Engine Variants**: Supports aircraft with GE, PW, or RR engine variants
 - **Missing Textures**: A solid part whose texture file is missing is drawn grey; a see-through part is not drawn
 - **Texture Scaling**: Choose texture resolution (Full 4K, 2K, 1K, or 512) to balance quality and storage
-- **LRU Cache**: When the converted models take more than the cache size limit, outdated and damaged ones are deleted first, then those unused for longest. Models on screen in the desktop app and those just converted or used stay, even if that leaves the folder over the limit
+- **LRU Cache**: Outdated and damaged converted models are deleted when TowerCab 3D first reads the model cache folder. When the converted models take more than the cache size limit, those unused for longest are deleted. Models on screen in the desktop app and those just converted or used stay, even if that leaves the folder over the limit
 - **3D Preview**: Press F3 to open the Model matching window and preview any aircraft's 3D model
 
 ### Custom VMR Rules

@@ -9,11 +9,22 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 use super::{folder_of, index::ModelCacheIndex, same_folder};
 use crate::server::ObservationMessage;
 use crate::settings::MsfsModelSettings;
+
+/// How a clear ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cleared {
+    /// The cache's new generation
+    pub generation: u64,
+    /// The own files that could not be deleted
+    pub not_deleted: usize,
+}
 
 /// The number itself, one for the whole run of the app.
 ///
@@ -67,15 +78,15 @@ impl CacheGeneration {
         announce(generation);
     }
 
-    /// Clears `folder` through `index` and answers with the new number, raised before the first
-    /// deletion. `announce` gets it once the index is free again. A folder that cannot be read raises
+    /// Clears `folder` through `index` and answers with how it ended; the new number is raised before
+    /// the first deletion. `announce` gets it once the index is free again. A folder that cannot be read raises
     /// and announces nothing.
     pub(crate) fn clear(
         &self,
         index: &ModelCacheIndex,
         folder: &Path,
         announce: impl FnOnce(u64),
-    ) -> Result<u64, String> {
+    ) -> Result<Cleared, String> {
         self.clear_by(|raise| index.clear(folder, raise), announce)
     }
 
@@ -83,12 +94,15 @@ impl CacheGeneration {
     /// deletion and answers with its number.
     fn clear_by(
         &self,
-        delete: impl FnOnce(&dyn Fn() -> u64) -> Result<u64, String>,
+        delete: impl FnOnce(&dyn Fn() -> u64) -> Result<(u64, usize), String>,
         announce: impl FnOnce(u64),
-    ) -> Result<u64, String> {
-        let generation = delete(&|| self.raise())?;
+    ) -> Result<Cleared, String> {
+        let (generation, not_deleted) = delete(&|| self.raise())?;
         self.announce_by(generation, announce);
-        Ok(generation)
+        Ok(Cleared {
+            generation,
+            not_deleted,
+        })
     }
 
     /// Runs `write`, which stores new settings and, before it does, shows the function it is given
@@ -145,6 +159,13 @@ mod tests {
 
     const START: u64 = 1_000;
 
+    fn cleared(generation: u64, not_deleted: usize) -> Cleared {
+        Cleared {
+            generation,
+            not_deleted,
+        }
+    }
+
     /// Writes the current FSLTL model `title` under its derived name and returns that name.
     fn write_own(folder: &Path, title: &str) -> String {
         let name = output_file_name("fsltl", title);
@@ -179,7 +200,7 @@ mod tests {
             |_| announcing = Some(generation.announced()),
         );
 
-        assert_eq!(answer, Ok(START + 1));
+        assert_eq!(answer, Ok(cleared(START + 1, 0)));
         assert_eq!(during, Some(START));
         assert_eq!(announcing, Some(START + 1));
     }
@@ -255,7 +276,7 @@ mod tests {
                 announced.push(n);
             });
 
-            assert_eq!(answer, Ok(START + 1), "{titles:?}");
+            assert_eq!(answer, Ok(cleared(START + 1, 0)), "{titles:?}");
             assert_eq!(announced, [START + 1], "{titles:?}");
             assert_eq!(generation.raised(), START + 1, "{titles:?}");
             assert_eq!(fs::read_dir(&dir.0).expect("list the folder").count(), 0);
@@ -296,7 +317,7 @@ mod tests {
 
         let answer = generation.clear(&ModelCacheIndex::default(), &dir.0, |n| announced.push(n));
 
-        assert_eq!(answer, Ok(START + 1));
+        assert_eq!(answer, Ok(cleared(START + 1, 1)));
         assert_eq!(announced, [START + 1]);
         assert!(dir.0.join(&held_name).is_file(), "the held file went");
         assert!(!dir.0.join(&free_name).exists(), "the free file stayed");
@@ -313,11 +334,11 @@ mod tests {
             index.add(&dir.0, &write_own(&dir.0, title));
         }
         let name = output_file_name("fsltl", "A");
-        index.delete(&dir.0, &name).expect("delete a model");
+        fs::remove_file(dir.0.join(&name)).expect("delete a model by hand");
         assert_eq!(index.list(&dir.0).expect("list the folder").len(), 1);
         assert_eq!(generation.raised(), START);
 
         let answer = generation.clear(&index, &dir.0, |_| {});
-        assert_eq!(answer, Ok(START + 1));
+        assert_eq!(answer, Ok(cleared(START + 1, 0)));
     }
 }

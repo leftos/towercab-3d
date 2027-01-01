@@ -18,8 +18,8 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 use tokio::task::JoinHandle;
 
-use self::generation::{announce, CacheGeneration};
-use self::index::ModelCacheIndex;
+use self::generation::{announce, CacheGeneration, Cleared};
+use self::index::{Figures, ModelCacheIndex};
 use crate::conversion::{output_file_name, BundledConverter, ConversionOwner, CONVERTER_VERSION};
 use crate::msfs::{check_glb_length, read_glb_extras, CachedGlbInfo, GlbDefect, GlbExtras};
 use crate::normalize_path_string;
@@ -353,10 +353,16 @@ fn remove_own(folder: &Path, file_name: &str) -> Option<std::io::Result<()>> {
 // TAURI COMMANDS
 // =============================================================================
 
-/// Lists the converted models in the cache folder, outdated and damaged ones included
+/// Lists the converted models of the current converter version in the cache folder
 #[tauri::command]
 pub async fn list_converted_models(app: AppHandle) -> Result<Vec<CachedGlbInfo>, String> {
-    with_index(&app, ModelCacheIndex::list).await
+    with_index(&app, ModelCacheIndex::list_current).await
+}
+
+/// Answers how many converted models the cache folder holds and what they come to in bytes
+#[tauri::command]
+pub async fn model_cache_figures(app: AppHandle) -> Result<Figures, String> {
+    with_index(&app, ModelCacheIndex::figures).await
 }
 
 /// Finds the converted model of `source` livery `livery_title`, of any converter version
@@ -373,21 +379,15 @@ pub async fn find_converted_model(
 }
 
 /// Deletes every converted model in the cache folder, leaving every other file, and answers with the
-/// cache's new generation
+/// cache's new generation and the number of models that could not be deleted
 #[tauri::command]
-pub async fn clear_converted_models(app: AppHandle) -> Result<u64, String> {
+pub async fn clear_converted_models(app: AppHandle) -> Result<Cleared, String> {
     let told = app.clone();
     with_index(&app, move |index, folder| {
         let generation = told.state::<CacheGeneration>();
         generation.clear(index, folder, |number| announce(&told, number))
     })
     .await
-}
-
-/// Deletes one converted model from the cache folder by its file name
-#[tauri::command]
-pub async fn delete_converted_model(app: AppHandle, file_name: String) -> Result<(), String> {
-    with_index(&app, move |index, folder| index.delete(folder, &file_name)).await
 }
 
 /// A converted model the desktop window has on screen.
@@ -447,9 +447,10 @@ mod tests {
             None,
             "{name} served"
         );
-        index
-            .delete(folder, name)
-            .expect_err("a file that is not ours is refused");
+        assert!(
+            remove_own(folder, name).is_none(),
+            "a file that is not ours is refused"
+        );
         index.clear(folder, || ()).expect("clear the folder");
         fs::symlink_metadata(folder.join(name)).expect("the file is still there");
     }
@@ -519,9 +520,6 @@ mod tests {
             .list_current(&file)
             .expect_err("listing a file for a browser");
         index.clear(&file, || ()).expect_err("clearing a file");
-        index
-            .delete(&file, "a.glb")
-            .expect_err("deleting inside a file");
         assert!(file.is_file());
     }
 
@@ -543,7 +541,7 @@ mod tests {
                 .expect("the folder can be read"),
             Some(dir.0.join(&name))
         );
-        index.delete(&dir.0, &name).expect("delete the model");
+        index.clear(&dir.0, || ()).expect("delete the model");
         assert!(!dir.0.join(&name).exists());
     }
 
@@ -609,7 +607,7 @@ mod tests {
         let name = write_own(&dir.0, "A");
         let absolute = dir.0.join(&name);
         for path in [format!("../{name}"), absolute.display().to_string()] {
-            index.delete(&inner, &path).expect_err("a path is refused");
+            assert!(remove_own(&inner, &path).is_none(), "a path is refused");
             assert_eq!(
                 index
                     .current_file(&inner, &path)
@@ -638,19 +636,17 @@ mod tests {
     }
 
     #[test]
-    fn a_version_8_file_under_an_old_name_can_be_swept_and_is_not_served() {
+    fn a_version_8_file_under_an_old_name_is_swept_and_is_not_served() {
         let index = ModelCacheIndex::default();
         let dir = TempDir::new("cache-v8");
         let name = "fsltl_Old Title.glb";
         write_versioned_glb(&dir.0.join(name), "Old Title", Some(8));
-        assert_eq!(listed(&index, &dir.0), [name]);
         assert_eq!(
             index
                 .current_file(&dir.0, name)
                 .expect("the folder can be read"),
             None
         );
-        index.delete(&dir.0, name).expect("sweep the old file");
         assert!(!dir.0.join(name).exists());
     }
 
@@ -665,9 +661,10 @@ mod tests {
     }
 
     #[test]
-    fn a_current_file_of_a_damaged_length_can_be_swept_and_is_not_served() {
+    fn a_current_file_of_a_damaged_length_is_swept_and_is_not_served() {
         let index = ModelCacheIndex::default();
         let dir = TempDir::new("cache-damaged");
+        index.list(&dir.0).expect("scan the empty folder");
         let name = write_own(&dir.0, "A");
         let path = dir.0.join(&name);
         let mut glb = fs::read(&path).expect("read the GLB");
@@ -697,7 +694,7 @@ mod tests {
                 .len(),
             0
         );
-        index.delete(&dir.0, &name).expect("sweep the damaged file");
+        index.sweep_outdated(&dir.0);
         assert!(!path.exists());
     }
 

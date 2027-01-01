@@ -745,8 +745,8 @@ describe('AircraftModelService and liveries that do not convert', () => {
   })
 
   it.each([
-    ['worked', async () => []],
-    ['failed part way', async () => Promise.reject(new Error('one file is locked'))],
+    ['worked', async () => ({ notDeleted: 0 })],
+    ['failed part way', async () => Promise.reject('one file is locked')],
   ])('converts a drawn model again after a cache clear that %s', async (label, clear) => {
     const name = `CLEARED_${label.slice(0, 6)}`
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -758,9 +758,13 @@ describe('AircraftModelService and liveries that do not convert', () => {
 
     invoke.mockImplementation(clear)
     ;(globalThis.window as unknown as { __TAURI__?: unknown }).__TAURI__ = {}
-    await msfs.clearCache()
+    const refusal = await msfs.clearCache().then(
+      () => null,
+      (reason: unknown) => reason,
+    )
     delete (globalThis.window as unknown as { __TAURI__?: unknown }).__TAURI__
 
+    expect(refusal).toBe(label === 'worked' ? null : 'one file is locked')
     expect(invoke).toHaveBeenCalledWith('clear_converted_models')
     expect(draw()).toMatchObject({ matchedModel: name, matchType: 'pending', modelUrl: './b738.glb' })
     await vi.advanceTimersByTimeAsync(0)

@@ -514,7 +514,7 @@ describe('MSFSModelConversionService host cache', () => {
   const sent = (command: string) => host.invoke.mock.calls.filter(([name]) => name === command)
 
   it.each([null, ''])(
-    'loads, counts and sweeps the default folder at start when the chosen folder is %o',
+    'loads the default folder at start and deletes nothing when the chosen folder is %o',
     async (folder) => {
       settings.cacheDirectory = folder
       const service = await freshService()
@@ -527,8 +527,8 @@ describe('MSFSModelConversionService host cache', () => {
       await service.initialize()
 
       expect(service.getCachedModel('Kept', 'fsltl')).toBe(current.path)
-      expect(service.getCacheStats().entryCount).toBe(1)
-      expect(sent('delete_converted_model')).toEqual([['delete_converted_model', { fileName: old.file_name }]])
+      expect(service.getCachedModel('Old', 'fsltl')).toBeNull()
+      expect(sent('delete_converted_model')).toEqual([])
     },
   )
 
@@ -544,7 +544,7 @@ describe('MSFSModelConversionService host cache', () => {
     expect(sent('convert_msfs_model')).toEqual([])
   })
 
-  it('converts without naming a folder and takes the file size from the answer', async () => {
+  it('converts without naming a folder', async () => {
     const service = await freshService()
     const outputPath = 'C:/cache/fsltl_New-00000003.glb'
     host.invoke.mockImplementation(async (command) =>
@@ -553,8 +553,8 @@ describe('MSFSModelConversionService host cache', () => {
 
     const result = await service.convertModel(model('New'))
 
-    expect(result).toEqual({ success: true, glbPath: outputPath, fileSize: 1024 * 1024 })
-    expect(service.getCacheStats()).toMatchObject({ entryCount: 1, totalSizeMB: 1 })
+    expect(result).toEqual({ success: true, glbPath: outputPath })
+    expect(service.getStats().cacheCount).toBe(1)
     expect(sent('convert_msfs_model')[0]?.[1]).not.toHaveProperty('outputDir')
     expect(host.invoke.mock.calls.map(([command]) => command)).toEqual(['find_converted_model', 'convert_msfs_model'])
   })
@@ -563,7 +563,9 @@ describe('MSFSModelConversionService host cache', () => {
     settings.cacheDirectory = folder
     const service = await freshService()
     host.invoke.mockImplementation(async (command) =>
-      command === 'list_converted_models' ? [scanned('fsltl_A-00000001.glb', 'fsltl_A', CURRENT_VERSION)] : undefined,
+      command === 'list_converted_models'
+        ? [scanned('fsltl_A-00000001.glb', 'fsltl_A', CURRENT_VERSION)]
+        : { notDeleted: 0 },
     )
     const clearMatches = stubMatchCache(service)
     await loaders(service).loadCachedModels()
@@ -572,7 +574,32 @@ describe('MSFSModelConversionService host cache', () => {
 
     expect(sent('clear_converted_models')).toEqual([['clear_converted_models']])
     expect(clearMatches).toHaveBeenCalledTimes(1)
-    expect(service.getCacheStats()).toMatchObject({ entryCount: 0, totalSizeMB: 0 })
+    expect(service.getStats().cacheCount).toBe(0)
+  })
+
+  it('answers a clear with the number of files the host could not delete', async () => {
+    const service = await freshService()
+    stubMatchCache(service)
+    host.invoke.mockImplementation(async (command) =>
+      command === 'clear_converted_models' ? { notDeleted: 3 } : undefined,
+    )
+
+    expect(await service.clearCache()).toBe(3)
+  })
+
+  it('drops its own models and then passes on why the host could not clear', async () => {
+    const service = await freshService()
+    const clearMatches = stubMatchCache(service)
+    host.invoke.mockImplementation(async (command) => {
+      if (command === 'clear_converted_models') return Promise.reject('folder locked')
+      return [scanned('fsltl_A-00000001.glb', 'fsltl_A', CURRENT_VERSION)]
+    })
+    await loaders(service).loadCachedModels()
+
+    await expect(service.clearCache()).rejects.toBe('folder locked')
+
+    expect(service.getStats().cacheCount).toBe(0)
+    expect(clearMatches).toHaveBeenCalledTimes(1)
   })
 
   it('leaves a cache over its limit to the host', async () => {
@@ -609,7 +636,7 @@ describe('MSFSModelConversionService host cache', () => {
     expect(host.invoke).not.toHaveBeenCalledWith('delete_converted_model', expect.anything())
   })
 
-  it('deletes a scanned model of an old converter version or without a key', async () => {
+  it('gives no address for a scanned model of an old converter version or without a key, and deletes nothing', async () => {
     const service = await freshService()
     const old = scanned('fsltl_Old-00000001.glb', 'fsltl_Old', CURRENT_VERSION - 1)
     const unkeyed = scanned('fsltl_Raw Title.glb', null, null)
@@ -619,8 +646,7 @@ describe('MSFSModelConversionService host cache', () => {
 
     await loaders(service).loadCachedModels()
 
-    expect(host.invoke).toHaveBeenCalledWith('delete_converted_model', { fileName: old.file_name })
-    expect(host.invoke).toHaveBeenCalledWith('delete_converted_model', { fileName: unkeyed.file_name })
+    expect(host.invoke).not.toHaveBeenCalledWith('delete_converted_model', expect.anything())
     expect(service.getCachedModel('Old', 'fsltl')).toBeNull()
   })
 
@@ -733,6 +759,7 @@ describe('MSFSModelConversionService and Clear Cache', () => {
   }
 
   const CLEAR = 'clear_converted_models'
+  const CLEARED = { notDeleted: 0 }
   const find = (name: string) => `find_converted_model ${name}`
   const convert = (name: string) => `convert_msfs_model ${name}`
   const onDisk = (name: string) => scanned(`fsltl_${name}.glb`, `fsltl_${name}`, CURRENT_VERSION)
@@ -768,7 +795,7 @@ describe('MSFSModelConversionService and Clear Cache', () => {
     await settle()
     expect(service.isConverting('A', 'fsltl')).toBe(true)
     expect(held.log).toEqual([CLEAR])
-    await held.answer(CLEAR, undefined)
+    await held.answer(CLEAR, CLEARED)
     await clearing
     await held.answer(find('A'), onDisk('A'))
     await held.answer('list_converted_models', [])
@@ -784,7 +811,7 @@ describe('MSFSModelConversionService and Clear Cache', () => {
   ])('looks a model up anew whose conversion ended after a clear, and %s', async (_label, onHost, conversions) => {
     const { service, held, result } = await convertingService('A')
     const clearing = service.clearCache()
-    await held.answer(CLEAR, undefined)
+    await held.answer(CLEAR, CLEARED)
     await clearing
 
     await held.answer(convert('A'), made('A'))
@@ -805,7 +832,7 @@ describe('MSFSModelConversionService and Clear Cache', () => {
     const result = service.convertModel(model('A'))
     await settle()
     const clearing = service.clearCache()
-    await held.answer(CLEAR, undefined)
+    await held.answer(CLEAR, CLEARED)
     await clearing
 
     await held.answer(find('A'), onDisk('A'))
@@ -822,7 +849,7 @@ describe('MSFSModelConversionService and Clear Cache', () => {
   ])('blocks nothing for a conversion that failed after a clear, when the host %s', async (_label, fail) => {
     const { service, held, result } = await convertingService('A')
     const clearing = service.clearCache()
-    await held.answer(CLEAR, undefined)
+    await held.answer(CLEAR, CLEARED)
     await clearing
 
     await fail(held)
@@ -842,7 +869,7 @@ describe('MSFSModelConversionService and Clear Cache', () => {
     for (const name of ['A', 'B']) await held.answer(convert(name), made(name))
     expect(held.log).not.toContain(convert('Queued'))
 
-    await held.answer(CLEAR, undefined)
+    await held.answer(CLEAR, CLEARED)
     await clearing
     await held.answer(convert('Queued'), made('Queued'))
     for (const name of ['A', 'B']) await held.answer(find(name), onDisk(name))
@@ -856,9 +883,9 @@ describe('MSFSModelConversionService and Clear Cache', () => {
     const clearing = [service.clearCache(), service.clearCache()]
     expect(service.cacheGeneration).toBe(2)
     await held.answer(convert('A'), made('A'))
-    await held.answer(CLEAR, undefined)
+    await held.answer(CLEAR, CLEARED)
     expect(held.log.filter((entry) => entry === find('A'))).toHaveLength(1)
-    await held.answer(CLEAR, undefined)
+    await held.answer(CLEAR, CLEARED)
     await Promise.all(clearing)
     await held.answer(find('A'), onDisk('A'))
 
@@ -872,8 +899,9 @@ describe('MSFSModelConversionService and Clear Cache', () => {
     const held = holdHost()
     const clearing = service.clearCache()
     const result = service.convertModel(model('A'))
+    const refused = expect(clearing).rejects.toThrow()
     await held.fail(CLEAR)
-    await clearing
+    await refused
     await held.answer(find('A'), onDisk('A'))
 
     expect(await result).toEqual({ success: true, glbPath: 'C:/cache/fsltl_A.glb' })

@@ -54,7 +54,7 @@ The `converterVersion` field tracks which version of the conversion logic was us
 
 All three must match; the Rust test `conversion::tests::converter_versions_match` checks it.
 
-When loading cached models on startup, the frontend deletes the converter's GLBs that have an old or missing converter version, that have no `source` or `liveryTitle` in their extras, or that are damaged, so the model is converted again once when it is next requested. Only files that are TowerCab's own are ever deleted (see [Cache Integrity](#cache-integrity)).
+When the host first reads a cache folder, it deletes the converter's GLBs that have an old or missing converter version, that have no `source` or `liveryTitle` in their extras, or that are damaged, so the model is converted again once when it is next requested. Only files that are TowerCab's own are ever deleted (see [Cache Integrity](#cache-integrity)).
 
 ### Cache Integrity
 
@@ -68,7 +68,7 @@ When loading cached models on startup, the frontend deletes the converter's GLBs
 - **The cache folder**: `src-tauri/src/model_cache.rs` alone knows the folder in use: `msfsModels.cacheDirectory` when set, else `msfs_cache` in the app data folder. No command or route takes the folder, or a file's path, from its caller.
 - **Cache generation**: `CacheGeneration` in `src-tauri/src/model_cache/generation.rs` is one number for the run of the app, starting at the start time in ms. It rises when the cache is cleared and when a settings write changes its folder, and for nothing else.
 
-  The new number goes to the desktop window as the Tauri event `model-cache-generation` (`{ generation }`) and to remote browsers over the [observations socket](remote-sockets.md#model-cache-generation). `clear_converted_models` also answers with it. It is compared by "is another", never by "is higher".
+  The new number goes to the desktop window as the Tauri event `model-cache-generation` (`{ generation }`) and to remote browsers over the [observations socket](remote-sockets.md#model-cache-generation). `clear_converted_models` also answers with it, as `generation`, beside `notDeleted`, the number of own files it could not delete. It is compared by "is another", never by "is higher".
 
   On another number a page drops the converted models it knows and the blocks of failed conversions, then lists the converted models anew (`hostGeneration` in `services/MSFSModelConversionService.ts`). A list that does not come is asked for again after 5, 30 and 120 s (`loadListPatiently` in `services/hostModelCache.ts`).
 
@@ -76,14 +76,14 @@ When loading cached models on startup, the frontend deletes the converter's GLBs
 - **Own files**: `own_file` in `model_cache.rs` is the one proof that a file may be deleted or shown to a browser. The file is a regular file (no link) directly in the folder, ends `.glb` in any case, embeds `asset.extras.towercab3d` and bears the name `output_file_name` derives from its source and title (compared without case).
 
   A file of converter version 8 or lower needs only the extras, its name following an older scheme. The start, the size limit and Clear Cache leave every other file, since a user may pick a folder that holds other models.
-- **Damaged GLBs**: `model_cache.rs` compares the length in each own GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no key or converter version (and logs a warning), so the app deletes it at start and converts the model again. One too damaged for its JSON to be read cannot be told from a foreign file and stays, and converting its livery fails until the file is moved out of the cache folder.
-- **Converted-model index**: `ModelCacheIndex` in `src-tauri/src/model_cache/index.rs`, held in Tauri managed state, remembers each own file of one folder with its size and modified time. The first list, find or serve of a folder scans it.
+- **Damaged GLBs**: `model_cache.rs` compares the length in each own GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no key or converter version (and logs a warning), so the host's sweep deletes it and the model is converted again. One too damaged for its JSON to be read cannot be told from a foreign file and stays, and converting its livery fails until the file is moved out of the cache folder.
+- **Converted-model index**: `ModelCacheIndex` in `src-tauri/src/model_cache/index.rs`, held in Tauri managed state, remembers each own file of one folder with its size and modified time. The first list, find, serve or count of a folder scans it.
 
   A list, find or serve does not read a file again while its size and time are the same. A changed or missing file is proved on disk again, and so is one unknown to the index when it is found or served; a delete always proves the file.
 
   A list goes by the names in the folder and proves the files the index does not know, so a file copied in by hand is listed too.
 
-  The conversion owner adds each model it publishes. A missing folder holds nothing and is scanned again at the next request; one that cannot be read at its scan is an error for list, find and serve.
+  The conversion owner adds each model it publishes. A missing folder holds nothing and is scanned again at the next request; one that cannot be read at its scan is an error for list, find, serve and count.
 - **Time of last use**: the index holds when each own file was last used. A use is a find that answers with it, a browser's download, a publish, and the desktop page's report of what is on screen; a list is none. A file with no saved time takes its modified time.
 
   The desktop page (`reportOnScreen` in `services/onScreenModels.ts`, never a remote browser) sends `report_models_on_screen` with the converted models its aircraft have, when that set changes; after a failed call it sends nothing for 5 s, then the set again. A report stamps the models in it and those that just left it.
@@ -91,13 +91,14 @@ When loading cached models on startup, the frontend deletes the converter's GLBs
   The times are saved in `model-cache-use.json` in the app data folder, by lower-case file name, never a path (`src-tauri/src/model_cache/stamps.rs`), so they survive a restart. Deleting a file or clearing the cache drops its time, and a scan of another folder drops the times of the one before.
 
   A saved file that is unreadable or of another layout version is ignored with a warning, and a failed save is written again by the next one.
+- **Sweep**: after a scan of a folder the host deletes every outdated or damaged own file, whatever the size limit, then trims. One that cannot be deleted is logged and stays in the index.
 - **Size limit**: the host alone keeps the own files of the folder in use within `msfsModels.cacheLimitMB`, in the default folder as in a chosen one (`src-tauri/src/model_cache/trim.rs`). It trims after a scan of a folder, after a conversion is published and when a settings write lowers the limit. A limit under 500 MB in the settings file counts as 500, and settings that cannot be read delete nothing.
 
   Outdated and damaged files go first, then the least recently used. What the desktop page last reported on screen, what was used since the trim began, the model just converted and a file rewritten since its proof stay, also when the folder then stays over the limit. A file that cannot be deleted is logged and passed over.
 
   Each file is chosen and deleted in one hold of the index's state, a `parking_lot` mutex released fairly between two deletions, so that a waiting lookup gets in and its use counts.
 
-  Pages are told nothing of a trim: a converted model whose load fails is looked up on the host again ([Model Matching Flow](#model-matching-flow)). The frontend enforces no limit, and the size `ModelCachePanel.tsx` shows sums the models the page knows, which can count files already trimmed.
+  Pages are told nothing of a trim: a converted model whose load fails is looked up on the host again ([Model Matching Flow](#model-matching-flow)). The frontend enforces no limit. `ModelCachePanel.tsx` shows the host's figures, read when it opens and after Clear cache: `model_cache_figures` answers `{count, bytes}` for the own files of the folder.
 - **Index path form**: every path in the index is joined by name, as the `model.cfg` or `base_container` spells it, never resolved through junctions. Canonical paths serve only comparisons and the package rule. `normalize_path_string` turns `\\?\UNC\server\share` into `\\server\share`, so a Community folder on a network share works.
 - **Index cache version**: `MODEL_CACHE_VERSION` in `src-tauri/src/msfs/cache.rs` names the cache format. The listing does not use a cache of another version and rebuilds it once with a full scan.
 
@@ -140,7 +141,7 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 - **Folder changes**: the owner publishes only into the cache folder in use. It checks the request's folder when asked, before the converter starts and once it has ended; a folder out of use ends the job in `ConversionError::FolderChanged`, publishing nothing.
 
   `convert_msfs_model` then converts into the folder now in use, trying three folders at most before it fails. A remote request gets a 503.
-- **Finding a cached GLB**: the file name cannot be read back as the title, so the app reads each GLB's embedded `source` and `liveryTitle`: `list_converted_models` lists the own files with the key `{source}_{liveryTitle}` from them, and `find_converted_model` (Tauri command; `source` must be `fsltl` or `aig`, else null) returns the undamaged own file under the name `output_file_name` gives, of any converter version, or null.
+- **Finding a cached GLB**: the file name cannot be read back as the title, so the app reads each GLB's embedded `source` and `liveryTitle`: `list_converted_models` lists the own files of the current converter version with the key `{source}_{liveryTitle}` from them, and `find_converted_model` (Tauri command; `source` must be `fsltl` or `aig`, else null) returns the undamaged own file under the name `output_file_name` gives, of any converter version, or null.
 
   `read_glb_extras` in `src-tauri/src/msfs/glb.rs` reads the JSON chunk at the length its header declares, and reads no extras from a chunk declaring more than 64 MiB or running past the end of the file.
 

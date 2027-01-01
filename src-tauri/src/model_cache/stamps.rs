@@ -377,9 +377,11 @@ mod tests {
         let host = Host::new("use-unanswered", 10_000);
         let folder = host.cache();
         let path = folder.join(name_of("A"));
+        let index = host.start();
+        fs::create_dir_all(&folder).expect("create the folder");
+        list(&index, &folder);
         write_versioned_glb(&path, "A", Some(CONVERTER_VERSION - 1));
         set_modified(&path, 1000);
-        let index = host.start();
         for _ in 0..2 {
             let served = index.current_file(&folder, &name_of("A"));
             assert_eq!(served, Ok(None), "an outdated file");
@@ -478,7 +480,7 @@ mod tests {
     }
 
     #[test]
-    fn a_delete_and_a_clear_drop_the_saved_times() {
+    fn a_clear_drops_the_saved_times() {
         let host = Host::new("use-delete", 10_000);
         let folder = host.cache();
         for title in ["A", "B"] {
@@ -488,9 +490,6 @@ mod tests {
         for title in ["A", "B"] {
             assert!(find(&index, &folder, title));
         }
-        index.delete(&folder, &name_of("A")).expect("delete A");
-        let saved: Vec<_> = read(&host.saved_file()).into_keys().collect();
-        assert_eq!(saved, keys(["B"]));
         index.clear(&folder, || ()).expect("clear the folder");
         assert!(host.saved_file().is_file());
         assert_eq!(read(&host.saved_file()), UseTimes::new());
@@ -522,9 +521,8 @@ mod tests {
             .share_mode(FILE_SHARE_READ)
             .open(folder.join(name_of("A")))
             .expect("hold the file open");
-        index
-            .delete(&folder, &name_of("A"))
-            .expect_err("the file is held");
+        let cleared = index.clear(&folder, || ()).expect("clear the folder");
+        assert_eq!(cleared.1, 1, "the file is held");
         assert_eq!(used(&index, "A"), 10_000);
         drop(held);
     }
