@@ -840,11 +840,11 @@ async fn run_job(
         Ok(permits) => {
             let result = produce_in_use(&inner, &request, &entry.key).await;
             drop(permits);
-            result.map(|()| {
-                let index = &inner.index;
-                index.add(&request.output_dir, &converted.file_name);
-                converted
-            })
+            if result.is_ok() {
+                let (folder, name) = (&request.output_dir, &converted.file_name);
+                crate::model_cache::take_in_published(&inner.index, folder, name).await;
+            }
+            result.map(|()| converted)
         }
         Err(NotStarted::Cancelled) => {
             tracing::info!(

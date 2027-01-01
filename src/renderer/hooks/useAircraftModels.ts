@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium'
 import { useCallback, useEffect, useRef } from 'react'
 import { aircraftDimensionsService } from '@/services/AircraftDimensionsService'
+import { reportOnScreen } from '@/services/onScreenModels'
 import { createDrawnRecords, fillDrawnAircraft } from '@/utils/aircraft/drawnAircraft'
 import {
   beginSlotLoad,
@@ -270,6 +271,7 @@ export function useAircraftModels(
 
       // The service sends insets only what changed
       settingsSharedWorkerService.broadcastModelInfo(resolvedModels)
+      reportOnScreen(resolvedModels.values())
     }
 
     // ========================================================================

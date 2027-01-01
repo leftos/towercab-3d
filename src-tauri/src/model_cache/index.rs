@@ -5,41 +5,65 @@
 //! and time, and the file is read again only when they changed. A list goes by the names in the
 //! folder, so it also finds what was put there by hand. `stamped_own_file` alone decides what is an
 //! own file.
+//!
+//! Each entry also holds when its file was last used. A lookup, a browser's download, a publish and the
+//! report of what is on screen are uses; a list is none.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use super::stamps::{Clock, UseTimes, Uses, Writer};
 use super::{
-    glb_names, glb_names_if_there, is_current, remove_own, stamped_own_file, OwnFile, Stamp,
+    converted_name, glb_names, glb_names_if_there, is_current, remove_own, stamped_own_file,
+    OnScreenModel, OwnFile, Stamp,
 };
-use crate::conversion::output_file_name;
 use crate::msfs::CachedGlbInfo;
 use crate::normalize_path_string;
 
 /// The own files of the cache folder in use.
 ///
-/// The gate is always taken before the state, never while the state is held.
-#[derive(Default)]
+/// The gate is always taken before `writing`, and that before the state, never the other way round.
 pub struct ModelCacheIndex {
     /// Held by a scan, a clear or a delete, one at a time
     gate: Mutex<()>,
     /// Held across at most one look at a file's size and time, never while a folder or file is read
     state: Mutex<Indexed>,
+    /// Held by a save, one at a time, so that the later state is the one that stays on disk
+    writing: Mutex<()>,
+    write: Writer,
+}
+
+/// An own file and when it was last used.
+struct Entry {
+    file: OwnFile,
+    used: u64,
 }
 
 /// One folder's own files.
-#[derive(Default)]
 struct Indexed {
     /// The folder scanned, or being scanned
     folder: Option<PathBuf>,
     /// Whether the scan of `folder` has ended
     complete: bool,
     /// The own files by `key_of` their names
-    entries: BTreeMap<String, OwnFile>,
+    entries: BTreeMap<String, Entry>,
+    /// What the desktop window last reported to be on screen, by key; a name may have no entry yet
+    on_screen: BTreeSet<String>,
+    uses: Uses,
 }
 
 impl Indexed {
+    fn new(uses: Uses) -> Self {
+        Indexed {
+            folder: None,
+            complete: false,
+            entries: BTreeMap::new(),
+            on_screen: BTreeSet::new(),
+            uses,
+        }
+    }
+
     fn is_of(&self, folder: &Path) -> bool {
         self.folder.as_deref() == Some(folder)
     }
@@ -50,8 +74,87 @@ impl Indexed {
     }
 
     fn listed_names(&self) -> Vec<String> {
-        let files = self.entries.values();
-        files.map(|file| file.model.file_name.clone()).collect()
+        let entries = self.entries.values();
+        entries
+            .map(|entry| entry.file.model.file_name.clone())
+            .collect()
+    }
+
+    fn begin_scan(&mut self, folder: &Path) {
+        self.leave();
+        self.folder = Some(folder.to_path_buf());
+    }
+
+    /// Takes in what the scan of `folder` found; None when there is no folder.
+    fn end_scan(&mut self, folder: &Path, found: Option<Vec<OwnFile>>) {
+        let Some(files) = found else {
+            self.leave();
+            return;
+        };
+        for file in files {
+            let key = key_of(&file.model.file_name);
+            // One published during the scan is newer than what the scan saw.
+            if !self.entries.contains_key(&key) {
+                self.take_in(folder, key, file, false);
+            }
+        }
+        self.uses.end_scan(folder);
+        self.complete = true;
+    }
+
+    /// Forgets the folder and its entries, but not when they were used.
+    fn leave(&mut self) {
+        let entries = std::mem::take(&mut self.entries);
+        if let Some(folder) = self.folder.take() {
+            let times = entries.into_iter().map(|(key, entry)| (key, entry.used));
+            self.uses.keep(&folder, times);
+        }
+        self.complete = false;
+    }
+
+    /// Makes `file`, in the indexed `folder`, the entry of `key`. Without a use it keeps the time known.
+    fn take_in(&mut self, folder: &Path, key: String, file: OwnFile, is_use: bool) {
+        let before = self.entries.remove(&key).map(|entry| entry.used);
+        let known = before.unwrap_or_else(|| self.uses.take(folder, &key, file.stamp.modified));
+        let used = if is_use { self.uses.next() } else { known };
+        self.entries.insert(key, Entry { file, used });
+    }
+
+    /// Drops the entry of `key`, if `folder` is the indexed one, and keeps its time.
+    fn drop_entry(&mut self, folder: &Path, key: &str) {
+        if !self.is_of(folder) {
+            return;
+        }
+        if let Some((key, entry)) = self.entries.remove_entry(key) {
+            self.uses.keep(folder, [(key, entry.used)]);
+        }
+    }
+
+    /// Makes `now` the names on screen. Those that left are stamped with those that are there, since
+    /// they were in use until now.
+    fn show(&mut self, folder: &Path, now: BTreeSet<String>) {
+        let left = self.on_screen.difference(&now);
+        let used: Vec<String> = left.chain(&now).cloned().collect();
+        self.on_screen = now;
+        if !self.is_of(folder) {
+            return;
+        }
+        for key in used {
+            if let Some(entry) = self.entries.get_mut(&key) {
+                entry.used = self.uses.next();
+            }
+        }
+    }
+
+    /// The times to save, when any changed. None during a scan, which has yet to tell whose times they
+    /// are; it saves when it ends.
+    fn times_to_save(&mut self) -> Option<UseTimes> {
+        if self.folder.is_some() && !self.complete {
+            return None;
+        }
+        let entries = self.entries.iter();
+        self.uses
+            .take_unsaved(entries.map(|(key, entry)| (key.clone(), entry.used)))
     }
 }
 
@@ -100,6 +203,16 @@ fn scan_folder(folder: &Path) -> Result<Option<Vec<OwnFile>>, String> {
 }
 
 impl ModelCacheIndex {
+    /// An index that starts with the times `saved`, takes the time from `clock` and saves with `write`.
+    pub(super) fn new(clock: Clock, saved: UseTimes, write: Writer) -> Self {
+        ModelCacheIndex {
+            gate: Mutex::default(),
+            state: Mutex::new(Indexed::new(Uses::new(clock, saved))),
+            writing: Mutex::default(),
+            write,
+        }
+    }
+
     /// Every own file in `folder` now, outdated and damaged ones included.
     pub(crate) fn list(&self, folder: &Path) -> Result<Vec<CachedGlbInfo>, String> {
         self.scanned(folder)?;
@@ -112,7 +225,7 @@ impl ModelCacheIndex {
         names.extend(self.entries_beyond(folder, &names));
         Ok(names
             .iter()
-            .filter_map(|name| self.look_up(folder, name))
+            .filter_map(|name| self.look_up(folder, name, |_| false))
             .collect())
     }
 
@@ -132,13 +245,13 @@ impl ModelCacheIndex {
         livery_title: &str,
     ) -> Result<Option<CachedGlbInfo>, String> {
         self.scanned(folder)?;
-        if !matches!(source, "fsltl" | "aig") {
+        let Some(file_name) = converted_name(source, livery_title) else {
             return Ok(None);
-        }
+        };
         let wanted = format!("{source}_{livery_title}");
-        Ok(self
-            .look_up(folder, &output_file_name(source, livery_title))
-            .filter(|model| model.model_key.as_deref() == Some(wanted.as_str())))
+        Ok(self.use_if(folder, &file_name, |model| {
+            model.model_key.as_deref() == Some(wanted.as_str())
+        }))
     }
 
     /// The path of `file_name` in `folder` when a browser may fetch it, else None.
@@ -149,15 +262,17 @@ impl ModelCacheIndex {
     ) -> Result<Option<PathBuf>, String> {
         self.scanned(folder)?;
         Ok(self
-            .look_up(folder, file_name)
-            .filter(is_current)
+            .use_if(folder, file_name, is_current)
             .map(|_| folder.join(file_name)))
     }
 
     /// Deletes the own file `file_name` from `folder`; anything else is refused and left.
     pub(crate) fn delete(&self, folder: &Path, file_name: &str) -> Result<(), String> {
-        let _gate = self.gate();
-        match self.remove(folder, file_name) {
+        let gate = self.gate();
+        let removed = self.remove(folder, file_name);
+        drop(gate);
+        self.save();
+        match removed {
             Some(removed) => removed.map_err(|e| format!("Failed to delete {file_name}: {e}")),
             None => Err(format!(
                 "Not a model TowerCab converted, left alone: {file_name}"
@@ -172,7 +287,7 @@ impl ModelCacheIndex {
         folder: &Path,
         before_deletion: impl FnOnce() -> T,
     ) -> Result<T, String> {
-        let _gate = self.gate();
+        let gate = self.gate();
         let names = glb_names(folder)?;
         let answer = before_deletion();
         let mut left = 0;
@@ -183,6 +298,8 @@ impl ModelCacheIndex {
                 Some(Err(e)) => tracing::warn!("[ModelCache] Failed to delete {name}: {e}"),
             }
         }
+        drop(gate);
+        self.save();
         tracing::info!(
             "[ModelCache] Cleared {}, left {left} GLB file(s) that TowerCab did not write",
             folder.display()
@@ -194,7 +311,33 @@ impl ModelCacheIndex {
     pub(crate) fn add(&self, folder: &Path, file_name: &str) {
         let indexed = self.state().is_of(folder);
         if indexed {
-            self.prove_and_add(folder, file_name);
+            self.prove_and_add(folder, file_name, |_| true);
+            self.save();
+        }
+    }
+
+    /// Takes in which models the desktop window has on screen, in place of its last report. A model no
+    /// file is there for is kept too, since its file may be published a moment later.
+    pub(crate) fn report_on_screen(&self, folder: &Path, models: &[OnScreenModel]) {
+        let names = models
+            .iter()
+            .filter_map(|model| converted_name(&model.source, &model.title));
+        let now = names.map(|name| key_of(&name)).collect();
+        self.state().show(folder, now);
+        self.save();
+    }
+
+    /// Writes the times of use down when any changed. Neither the state nor the gate is needed for it,
+    /// and the state must not be held.
+    fn save(&self) {
+        let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+        let times = self.state().times_to_save();
+        let Some(times) = times else {
+            return;
+        };
+        if let Err(e) = (self.write)(&times) {
+            tracing::warn!("[ModelCache] The times of use will be saved after the next use: {e}");
+            self.state().uses.save_failed();
         }
     }
 
@@ -237,39 +380,48 @@ impl ModelCacheIndex {
         if self.state().is_scanned(folder) {
             return Ok(());
         }
-        // Set before the folder is read, so a file published from here on is taken in by `add`.
-        *self.state() = Indexed {
-            folder: Some(folder.to_path_buf()),
-            ..Indexed::default()
-        };
-        let found = scan(folder);
-        let mut state = self.state();
-        match found {
-            Ok(Some(files)) => {
-                for file in files {
-                    let key = key_of(&file.model.file_name);
-                    state.entries.entry(key).or_insert(file);
-                }
-                state.complete = true;
-                Ok(())
-            }
-            Ok(None) => {
-                *state = Indexed::default();
+        self.save();
+        // Begun before the folder is read, so a file published from here on is taken in by `add`.
+        self.state().begin_scan(folder);
+        let scanned = match scan(folder) {
+            Ok(found) => {
+                self.state().end_scan(folder, found);
                 Ok(())
             }
             Err(e) => {
-                *state = Indexed::default();
+                self.state().leave();
                 Err(e)
             }
-        }
+        };
+        self.save();
+        scanned
+    }
+
+    /// The own file `file_name` in `folder` as it is now, used, when it `is_wanted`.
+    fn use_if(
+        &self,
+        folder: &Path,
+        file_name: &str,
+        is_wanted: impl Fn(&CachedGlbInfo) -> bool,
+    ) -> Option<CachedGlbInfo> {
+        let model = self
+            .look_up(folder, file_name, &is_wanted)
+            .filter(is_wanted);
+        self.save();
+        model
     }
 
     /// The own file `file_name` in `folder` as it is now, read only when the index does not know it
-    /// as it is.
-    fn look_up(&self, folder: &Path, file_name: &str) -> Option<CachedGlbInfo> {
-        match self.recall(folder, file_name) {
+    /// as it is. It counts as used when `is_use` says so of it.
+    fn look_up(
+        &self,
+        folder: &Path,
+        file_name: &str,
+        is_use: impl Fn(&CachedGlbInfo) -> bool,
+    ) -> Option<CachedGlbInfo> {
+        match self.recall(folder, file_name, &is_use) {
             Recalled::Same(model) => Some(model),
-            Recalled::Unknown => self.prove_and_add(folder, file_name),
+            Recalled::Unknown => self.prove_and_add(folder, file_name, is_use),
             Recalled::Unreadable(e) => {
                 let path = folder.join(file_name);
                 tracing::warn!("[ModelCache] Could not look at {}: {e}", path.display());
@@ -278,24 +430,35 @@ impl ModelCacheIndex {
         }
     }
 
-    /// Compares the file with its entry and drops the entry when they differ, in one hold.
-    fn recall(&self, folder: &Path, file_name: &str) -> Recalled {
+    /// Compares the file with its entry and stamps the entry of a use, or drops it when they differ, in
+    /// one hold.
+    fn recall(
+        &self,
+        folder: &Path,
+        file_name: &str,
+        is_use: impl Fn(&CachedGlbInfo) -> bool,
+    ) -> Recalled {
         let mut state = self.state();
+        let state = &mut *state;
         if !state.is_of(folder) {
             return Recalled::Unknown;
         }
         let key = key_of(file_name);
-        let Some(entry) = state.entries.get(&key) else {
+        let Some(entry) = state.entries.get_mut(&key) else {
             return Recalled::Unknown;
         };
         match Stamp::of(&folder.join(file_name)) {
-            Ok(Some(stamp)) if stamp == entry.stamp => {
-                Recalled::Same(spelled(&entry.model, folder, file_name))
+            Ok(Some(stamp)) if stamp == entry.file.stamp => {
+                let model = spelled(&entry.file.model, folder, file_name);
+                if is_use(&model) {
+                    entry.used = state.uses.next();
+                }
+                Recalled::Same(model)
             }
             // A disk that tells cases apart may still hold the file under the entry's spelling.
-            Ok(None) if entry.model.file_name != file_name => Recalled::Unknown,
+            Ok(None) if entry.file.model.file_name != file_name => Recalled::Unknown,
             Ok(_) => {
-                state.entries.remove(&key);
+                state.drop_entry(folder, &key);
                 Recalled::Unknown
             }
             Err(e) => Recalled::Unreadable(e),
@@ -303,12 +466,18 @@ impl ModelCacheIndex {
     }
 
     /// Proves `file_name` on disk and, when it is an own file, takes it in and answers with it.
-    fn prove_and_add(&self, folder: &Path, file_name: &str) -> Option<CachedGlbInfo> {
+    /// It counts as used when `is_use` says so of it.
+    fn prove_and_add(
+        &self,
+        folder: &Path,
+        file_name: &str,
+        is_use: impl Fn(&CachedGlbInfo) -> bool,
+    ) -> Option<CachedGlbInfo> {
         let file = stamped_own_file(folder, file_name)?;
         let model = spelled(&file.model, folder, file_name);
         let mut state = self.state();
         if state.is_of(folder) {
-            state.entries.insert(key_of(file_name), file);
+            state.take_in(folder, key_of(file_name), file, is_use(&model));
         }
         Some(model)
     }
@@ -316,30 +485,66 @@ impl ModelCacheIndex {
     /// Forgets the scan of `folder`, so that the next request scans again. A scan still running
     /// keeps what was published meanwhile.
     fn forget(&self, folder: &Path) {
+        self.save();
         let mut state = self.state();
         if state.is_scanned(folder) {
-            *state = Indexed::default();
+            state.leave();
         }
     }
 
     /// Deletes `file_name` from `folder`, or returns None and leaves it when it is no own file.
     /// The gate must be held.
     fn remove(&self, folder: &Path, file_name: &str) -> Option<std::io::Result<()>> {
-        self.drop_entry(folder, file_name);
-        let removed = remove_own(folder, file_name)?;
+        self.remove_by(folder, file_name, remove_own)
+    }
+
+    /// As `remove`, deleting the file with `unlink`.
+    fn remove_by(
+        &self,
+        folder: &Path,
+        file_name: &str,
+        unlink: impl FnOnce(&Path, &str) -> Option<std::io::Result<()>>,
+    ) -> Option<std::io::Result<()>> {
+        let key = key_of(file_name);
+        self.state().drop_entry(folder, &key);
+        let removed = unlink(folder, file_name)?;
         if removed.is_err() {
-            self.prove_and_add(folder, file_name);
+            self.prove_and_add(folder, file_name, |_| false);
+        } else {
+            let mut state = self.state();
+            // A lookup may have taken the file in again just before it went. A file there now was
+            // published since, and keeps its entry and time.
+            if matches!(Stamp::of(&folder.join(file_name)), Ok(None)) {
+                state.drop_entry(folder, &key);
+                state.uses.drop_time(folder, &key);
+            }
         }
         Some(removed)
     }
+}
 
-    fn drop_entry(&self, folder: &Path, file_name: &str) {
-        let mut state = self.state();
-        if state.is_of(folder) {
-            state.entries.remove(&key_of(file_name));
-        }
+#[cfg(test)]
+impl ModelCacheIndex {
+    /// The entries' times of use, by key.
+    pub(super) fn use_times(&self) -> UseTimes {
+        let state = self.state();
+        let entries = state.entries.iter();
+        entries
+            .map(|(key, entry)| (key.clone(), entry.used))
+            .collect()
+    }
+
+    pub(super) fn names_on_screen(&self) -> Vec<String> {
+        self.state().on_screen.iter().cloned().collect()
+    }
+
+    pub(super) fn is_state_free(&self) -> bool {
+        self.state.try_lock().is_ok()
     }
 }
+
+#[cfg(test)]
+mod race_tests;
 
 #[cfg(test)]
 mod tests {
@@ -352,7 +557,7 @@ mod tests {
         any_folder, remote, request, settle, start, write_livery_glb, write_versioned_glb,
         FakeExit, FakeRunner, TempDir,
     };
-    use crate::conversion::{Caller, ConversionOwner, CONVERTER_VERSION};
+    use crate::conversion::{output_file_name, Caller, ConversionOwner, CONVERTER_VERSION};
     use crate::model_cache::generation::CacheGeneration;
 
     /// How long a thread waits for another before the test fails as hung.
@@ -460,24 +665,6 @@ mod tests {
             assert_eq!(second.join().expect("the second request"), Ok(()));
             assert_eq!(index.state().listed_names(), [name]);
         });
-    }
-
-    #[test]
-    fn a_file_published_during_a_scan_is_in_the_index_after_it() {
-        let dir = TempDir::new("index-publish");
-        let early = write_own(&dir.0, "A");
-        let index = ModelCacheIndex::default();
-        let mut late = String::new();
-        index
-            .scanned_by(&dir.0, |folder| {
-                let found = scan_folder(folder);
-                assert!(index.state.try_lock().is_ok(), "the index is locked");
-                late = write_own(folder, "B");
-                index.add(folder, &late);
-                found
-            })
-            .expect("scan the folder");
-        assert_eq!(index.state().listed_names(), [early, late]);
     }
 
     #[test]

@@ -6,17 +6,19 @@
 pub(crate) mod generation;
 pub(crate) mod index;
 pub(crate) mod staging;
+mod stamps;
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
 use self::generation::{announce, CacheGeneration};
 use self::index::ModelCacheIndex;
-use crate::conversion::{output_file_name, CONVERTER_VERSION};
+use crate::conversion::{output_file_name, BundledConverter, ConversionOwner, CONVERTER_VERSION};
 use crate::msfs::{check_glb_length, read_glb_extras, CachedGlbInfo, GlbDefect, GlbExtras};
 use crate::normalize_path_string;
 use crate::settings::{get_global_settings_file, read_settings_file, MsfsModelSettings};
@@ -72,6 +74,20 @@ pub(crate) fn same_folder(a: &Path, b: &Path) -> bool {
     a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
+/// Has `app` hold the converted models in the cache folder and the one owner of every model conversion,
+/// both for the host window and the HTTP server. `app_data` is the app's data folder.
+pub(crate) fn manage(app: &AppHandle, app_data: &Path) {
+    let index = Arc::new(ModelCacheIndex::saved_in(app_data));
+    app.manage(Arc::clone(&index));
+    app.manage(CacheGeneration::starting_now());
+    let folder_app = app.clone();
+    app.manage(ConversionOwner::new(
+        Arc::new(BundledConverter::new(app.clone())),
+        index,
+        Arc::new(move |folder: &Path| is_in_use(&folder_app, folder)),
+    ));
+}
+
 /// Runs `work` on the cache folder in use, off the async workers.
 pub(crate) async fn with_folder<T: Send + 'static>(
     app: &AppHandle,
@@ -90,6 +106,20 @@ pub(crate) async fn with_index<T: Send + 'static>(
 ) -> Result<T, String> {
     let index = Arc::clone(&app.state::<Arc<ModelCacheIndex>>());
     with_folder(app, move |folder| work(&index, folder)).await
+}
+
+/// Takes the file just published as `file_name` in `folder` into the index, off the async workers.
+pub(crate) async fn take_in_published(
+    index: &Arc<ModelCacheIndex>,
+    folder: &Path,
+    file_name: &str,
+) {
+    let index = Arc::clone(index);
+    let (folder, name) = (folder.to_path_buf(), file_name.to_string());
+    let added = tokio::task::spawn_blocking(move || index.add(&folder, &name)).await;
+    if let Err(e) = added {
+        tracing::error!("[ModelCache] Taking in {file_name} failed: {e}");
+    }
 }
 
 // =============================================================================
@@ -155,6 +185,11 @@ fn stamped_own_file(folder: &Path, file_name: &str) -> Option<OwnFile> {
         model: model_info(&path, file_name, stamp.size, extras),
         stamp,
     })
+}
+
+/// The name of the file holding `source` livery `livery_title`; None for a source that is not converted.
+fn converted_name(source: &str, livery_title: &str) -> Option<String> {
+    matches!(source, "fsltl" | "aig").then(|| output_file_name(source, livery_title))
 }
 
 /// Whether `name` names an entry of a folder itself: no separator, drive or stream, and no
@@ -301,6 +336,26 @@ pub async fn clear_converted_models(app: AppHandle) -> Result<u64, String> {
 #[tauri::command]
 pub async fn delete_converted_model(app: AppHandle, file_name: String) -> Result<(), String> {
     with_index(&app, move |index, folder| index.delete(folder, &file_name)).await
+}
+
+/// A converted model the desktop window has on screen.
+#[derive(Deserialize)]
+pub struct OnScreenModel {
+    source: String,
+    title: String,
+}
+
+/// Takes in which converted models the desktop window has on screen, in place of its last report
+#[tauri::command]
+pub async fn report_models_on_screen(
+    app: AppHandle,
+    models: Vec<OnScreenModel>,
+) -> Result<(), String> {
+    with_index(&app, move |index, folder| {
+        index.report_on_screen(folder, &models);
+        Ok(())
+    })
+    .await
 }
 
 #[cfg(test)]

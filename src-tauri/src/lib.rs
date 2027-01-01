@@ -922,19 +922,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(window_state_plugin())
         .setup(|app| {
-            // The converted models in the cache folder, for the host window and the HTTP server
-            let model_cache_index =
-                std::sync::Arc::<model_cache::index::ModelCacheIndex>::default();
-            app.manage(std::sync::Arc::clone(&model_cache_index));
-            app.manage(model_cache::generation::CacheGeneration::starting_now());
-
-            // The one owner of every model conversion, for the host window and the HTTP server
-            let folder_app = app.handle().clone();
-            app.manage(conversion::ConversionOwner::new(
-                std::sync::Arc::new(conversion::BundledConverter::new(app.handle().clone())),
-                model_cache_index,
-                std::sync::Arc::new(move |folder: &Path| model_cache::is_in_use(&folder_app, folder)),
-            ));
+            model_cache::manage(app.handle(), &app.path().app_data_dir()?);
 
             // The MSFS model index, held before any window or HTTP request can ask for it
             app.manage(msfs::ModelIndexStore::new(app.path().app_data_dir()?));
@@ -1166,6 +1154,7 @@ pub fn run() {
             model_cache::find_converted_model,
             model_cache::clear_converted_models,
             model_cache::delete_converted_model,
+            model_cache::report_models_on_screen,
             // vNAS commands
             vnas::vnas_get_status,
             vnas::vnas_is_available,

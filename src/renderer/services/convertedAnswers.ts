@@ -28,6 +28,9 @@ export function noteConverted(info: ModelInfo, { modelName, source }: ConvertedM
 
 export const drawsConverted = (info: ModelInfo): boolean => drawnFrom.has(info)
 
+/** The converted model an answer draws, or null when it draws a built-in or custom-rule one or is still pending */
+export const convertedOf = (info: ModelInfo): ConvertedModel | null => drawnFrom.get(info) ?? null
+
 /** Whether an answer's model can still be loaded: a converted one only while its file is known at the same address */
 export function isStillLoadable(info: ModelInfo): boolean {
   const from = drawnFrom.get(info)

@@ -83,6 +83,13 @@ When loading cached models on startup, the frontend deletes the converter's GLBs
   A list goes by the names in the folder and proves the files the index does not know, so a file copied in by hand is listed too.
 
   The conversion owner adds each model it publishes. A missing folder holds nothing and is scanned again at the next request; one that cannot be read at its scan is an error for list, find and serve.
+- **Time of last use**: the index holds when each own file was last used. A use is a find that answers with it, a browser's download, a publish, and the desktop page's report of what is on screen; a list is none. A file with no saved time takes its modified time.
+
+  The desktop page (`reportOnScreen` in `services/onScreenModels.ts`, never a remote browser) sends `report_models_on_screen` with the converted models its aircraft have, when that set changes; after a failed call it sends nothing for 5 s, then the set again. A report stamps the models in it and those that just left it.
+
+  The times are saved in `model-cache-use.json` in the app data folder, by lower-case file name, never a path (`src-tauri/src/model_cache/stamps.rs`), so they survive a restart. Deleting a file or clearing the cache drops its time, and a scan of another folder drops the times of the one before.
+
+  A saved file that is unreadable or of another layout version is ignored with a warning, and a failed save is written again by the next one. The size limit does not read these times: the frontend enforces it (`enforceLimit` in `services/MSFSModelConversionService.ts`).
 - **Index path form**: every path in the index is joined by name, as the `model.cfg` or `base_container` spells it, never resolved through junctions. Canonical paths serve only comparisons and the package rule. `normalize_path_string` turns `\\?\UNC\server\share` into `\\server\share`, so a Community folder on a network share works.
 - **Index cache version**: `MODEL_CACHE_VERSION` in `src-tauri/src/msfs/cache.rs` names the cache format. The listing does not use a cache of another version and rebuilds it once with a full scan.
 
