@@ -1,6 +1,6 @@
-# Showcase video of the next release: draft shot list
+# Showcase video of the next release: shot list
 
-A reel of the release's new features, one shot each: 90 seconds, wide, for YouTube and the release notes. The release is cut once the video is final. Draft for the owner: nothing has been filmed or tried in the app, and the camera paths come with the test pictures.
+A reel of the release's new features, one shot each: 90 seconds, wide, for YouTube and the release notes. The release is cut once the video is final. The owner approved this list; nothing has been filmed or tried in the app, and the camera paths come with the test pictures.
 
 ## Rules that carry over from the last video
 
@@ -40,14 +40,12 @@ A shot whose feature does not ship leaves, and its seconds go first to shots 12 
 
 ## Open, for the owner
 
-- This list, as a whole.
 - The music: another track by the same composer, or a new search; asked with a page to listen to.
 - Shot 11 shows a CRC display. Whether CRC's picture may be shown in a published video is looked up first, as for the imagery and FSLTL last time.
 
 ## Steps
 
-1. The owner approves the list.
-2. Terms of anything new that is shown, the YAAT scenarios for the traffic, and the shot list as a film plan, with a test picture of each shot's start and end as soon as its feature is on main.
-3. The owner approves the test pictures and the music.
-4. At the code lock: a rough cut, the owner's review, the final takes, the final cut.
-5. The release, with the video on YouTube and linked at the top of its notes.
+1. Terms of anything new that is shown, the YAAT scenarios for the traffic, and the shot list as a film plan, with a test picture of each shot's start and end as soon as its feature is on main.
+2. The owner approves the test pictures and the music.
+3. At the code lock: a rough cut, the owner's review, the final takes, the final cut.
+4. The release, with the video on YouTube and linked at the top of its notes.
