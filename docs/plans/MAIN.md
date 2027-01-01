@@ -11,8 +11,6 @@
   - [ ] TC3D-644 Build the remaining US towered airports as generated scenery · release vNext+1
 - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
-- [ ] TC3D-470 Model KJFK scenery: current control tower and the TWA Flight Center · release vNext
-  - [/] TC3D-981 Model the Lockheed Constellation beside the TWA Hotel at KJFK · release vNext
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
 - [ ] TC3D-595 Remove the faint lines on KOAK's base building seen from 1 km · release vNext+1
 - [ ] TC3D-631 KOAK's cab window bars end in mid-air · release vNext+1
@@ -360,6 +358,7 @@
 - [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext
   - [ ] TC3D-932 Draw the tug at the nose, and turn the nose wheels with it · release vNext
     - [ ] TC3D-957 Turn the nose wheels with the pushback tug · release vNext
+    - [ ] TC3D-1004 Draw the pushback tugs in their own colours from straight above · release vNext
   - [ ] TC3D-945 Send a new inset or browser the recent reports of each aircraft, so that it shows the tugs already there · release vNext
   - [ ] TC3D-933 Light the tugs' lamps and beacon at night · release vNext
   - [ ] TC3D-934 Record real pushbacks and set the tug's thresholds from them · release vNext+1
@@ -459,7 +458,7 @@
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [canvases/tc3d-787-ground-snow/RECIPE.md](canvases/tc3d-787-ground-snow/RECIPE.md) — TC3D-797, TC3D-799, TC3D-800
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, Cinematic camera
-- [custom-scenery.md](custom-scenery.md) — TC3D-470, TC3D-515, TC3D-634, TC3D-882, Custom scenery
+- [custom-scenery.md](custom-scenery.md) — TC3D-515, TC3D-634, TC3D-882, Custom scenery
 - [ground-snow-and-water.md](ground-snow-and-water.md) — TC3D-786, TC3D-797, TC3D-799, TC3D-800, TC3D-995
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
