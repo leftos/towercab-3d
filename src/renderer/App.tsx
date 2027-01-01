@@ -1,5 +1,7 @@
 import type { Viewer } from 'cesium'
 import { useCallback, useEffect, useState } from 'react'
+import { useMeasureStore } from '@/stores/measureStore'
+import { isMeasureToggleKey } from '@/utils/measureKey'
 import CesiumViewer from './components/CesiumViewer/CesiumViewer'
 import AircraftPanel from './components/UI/AircraftPanel'
 import AircraftPanelDock from './components/UI/AircraftPanelDock'
@@ -620,6 +622,9 @@ function App() {
       } else if (e.ctrlKey && e.key.toLowerCase() === 'm') {
         e.preventDefault()
         updateUISettings({ showMetarOverlay: !showMetarOverlay })
+      } else if (isMeasureToggleKey(e)) {
+        e.preventDefault()
+        useMeasureStore.getState().toggleMeasuring()
       } else if (e.ctrlKey && e.key >= '0' && e.key <= '9') {
         // Ctrl+0-9: Quick load bookmarks 0-9
         e.preventDefault()
