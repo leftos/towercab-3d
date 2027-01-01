@@ -1,5 +1,6 @@
 import { create, type StoreApi } from 'zustand'
 import { REPEAT_DELIVERY_MAX_MS, SOURCE_DISPLAY_DELAYS, SPEED_GAP_MS } from '@/constants/aircraft-timeline'
+import { FOREIGN_SIGN_IN_LINK, isSignInLink, NOT_A_SIGN_IN_LINK, refuseCallback } from '@/stores/vnasCallbackLink'
 import { geoidService } from '../services/GeoidService'
 import type { AircraftMetadata, AircraftObservation } from '../types/aircraft-timeline'
 import type { AircraftState } from '../types/vatsim'
@@ -490,9 +491,6 @@ export function sessionEnvironment(store: EnvironmentSource): VnasEnvironment | 
   return isInSession(store.status) && isEnvironmentRead(store) ? store.status.environment : null
 }
 
-/** The error for a callback link the host refused, since it belongs to another sign-in */
-export const FOREIGN_SIGN_IN_LINK = 'That link is from an older sign-in. Finish the sign-in in the newest browser tab.'
-
 /**
  * The status after a failed sign-in: `disconnected` with `error`, except that a live session
  * the store holds stays, since only the host's state events end one.
@@ -689,16 +687,13 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
     processedOAuthCallbacks.clear()
 
     // Clear any previous error when starting a new auth flow
-    set((state) => ({
-      status: {
-        ...state.status,
-        error: null,
-      },
-    }))
+    get().setError(null)
 
     try {
       const { invoke } = await import('@tauri-apps/api/core')
       const authUrl = await invoke<string>('vnas_start_auth', { environment })
+      // The host forgot how the last session ended; a kick kept here would hide this sign-in's errors
+      set((state) => ({ status: { ...state.status, lastSessionEnd: null } }))
       return authUrl
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -710,14 +705,16 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
 
   /**
    * Handle OAuth callback from deep link (tc3d://oauth/callback?code=...&state=...).
-   * This is called when the app receives the OAuth redirect from the browser. Throws for a
-   * link of another sign-in, and the sign-in in progress stays pending.
+   * This is called when the app receives the OAuth redirect from the browser. Throws for text
+   * that is no sign-in link and for a link of another sign-in; one in progress stays pending.
    */
   handleOAuthCallback: async (callbackUrl: string) => {
     if (isRemoteMode()) {
       // Remote clients don't authenticate - host handles vNAS connection
       return
     }
+
+    if (!isSignInLink(callbackUrl)) refuseCallback(NOT_A_SIGN_IN_LINK, get().setError)
 
     // Frontend-side deduplication (complements backend deduplication)
     // This catches duplicates from React Strict Mode double-effect or duplicate events
@@ -756,8 +753,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
     if (refused) {
       processedOAuthCallbacks.delete(callbackUrl)
       console.warn('[vNAS] OAuth callback refused: not of the sign-in in progress')
-      set((state) => ({ status: { ...state.status, error: FOREIGN_SIGN_IN_LINK } }))
-      throw new Error(FOREIGN_SIGN_IN_LINK)
+      refuseCallback(FOREIGN_SIGN_IN_LINK, get().setError)
     }
     await subscribeAirportInView(get)
   },

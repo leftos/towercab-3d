@@ -2,6 +2,7 @@ mod browser_news;
 mod cells;
 mod model;
 mod resync;
+mod sign_in;
 mod status_rules;
 mod subscribe;
 

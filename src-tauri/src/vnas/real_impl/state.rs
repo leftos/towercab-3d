@@ -1,8 +1,8 @@
 //! The managed vNAS state, its caches for synchronous readers, and the events that announce its changes.
 
 use crate::vnas::cells::StatusCell;
-use crate::vnas::status_rules::StatusEvent;
-use crate::vnas::types::{SessionState, VnasAircraft, VnasStatus};
+use crate::vnas::status_rules::{is_session_live, StatusEvent};
+use crate::vnas::types::{Environment, SessionState, VnasAircraft, VnasStatus};
 use parking_lot::{Mutex, RwLock};
 use std::sync::{Arc, Mutex as StdMutex};
 use tauri::{AppHandle, Emitter, Manager};
@@ -125,7 +125,7 @@ impl VnasState {
         f(&mut self.status.write().status);
     }
 
-    /// Apply `f` to the status unless a newer connect or a disconnect's reset has
+    /// Apply `f` to the status unless a sign-in, a newer connect or a disconnect's reset has
     /// bumped the connect epoch since `epoch` was read. The compare and `f` run under
     /// one status write lock, the lock every bump happens under. Returns whether `f`
     /// ran.
@@ -150,6 +150,37 @@ impl VnasState {
         self.status.write().if_epoch(epoch, f)
     }
 
+    /// The connect epoch now, for a writer that later checks it is still the current one.
+    pub(super) fn connect_epoch(&self) -> u64 {
+        self.status.read().connect_epoch
+    }
+
+    /// Start a sign-in (`StatusCell::begin_sign_in`) and announce the end of a session still
+    /// held. The caller holds the service lock it stored the sign-in's service under, so a
+    /// pending sign-in and its service are always seen together.
+    pub(super) fn begin_sign_in(&self, app: &AppHandle, environment: Environment) {
+        let mut cell = self.status.write();
+        let events = cell.begin_sign_in(environment);
+        announce(app, &cell, &events);
+    }
+
+    /// Whether the sign-in begun under `epoch` still waits for its callback link.
+    pub(super) fn is_sign_in_pending(&self, epoch: u64) -> bool {
+        self.status.read().pending_sign_in() == Some(epoch)
+    }
+
+    /// Whether a session is live now: the answer to the link of a sign-in that a newer one or
+    /// a disconnect overtook.
+    pub(super) fn has_live_session(&self) -> bool {
+        is_session_live(self.status.read().status.state)
+    }
+
+    /// Write a failed sign-in's error and `Disconnected` (`StatusCell::fail_sign_in`), unless
+    /// the connect epoch moved since `epoch` was read. Returns whether it wrote.
+    pub(super) fn fail_sign_in(&self, epoch: u64, error: String) -> bool {
+        self.status.write().fail_sign_in(epoch, error)
+    }
+
     /// Reset the status after a disconnect (`StatusCell::reset_for_disconnect`) and
     /// announce it, so a connect's or a forwarder's status write lands before this reset
     /// or not at all.
@@ -160,7 +191,8 @@ impl VnasState {
     }
 
     /// Forget the previous service's sessions (`StatusCell::forget_service`) and announce
-    /// the end of one still held. Called whenever a new service replaces the stored one.
+    /// the end of one still held. Called when a restored login's or a YAAT Local sign-in's
+    /// service replaces the stored one.
     pub(super) fn forget_session(&self, app: &AppHandle) {
         let mut cell = self.status.write();
         let events = cell.forget_service();
@@ -206,11 +238,8 @@ impl VnasState {
         true
     }
 
-    pub fn update_state(&self, state: SessionState) {
-        self.status.write().status.state = state;
-    }
-
-    pub fn set_error(&self, error: Option<String>) {
+    #[cfg(test)]
+    pub(super) fn set_error(&self, error: Option<String>) {
         self.status.write().status.error = error;
     }
 

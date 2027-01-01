@@ -45,6 +45,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - When the weather service is too busy to answer, the app now asks again after a minute instead of five.
 - A browser on another device now gets the smooth vNAS positions also when you join or change a session after it connected.
 - Phase labels such as Rolling and Roll Out now name the runway the aircraft is on, and its right end.
+- Connecting to vNAS a second time now works also while an earlier sign-in is still open: when that one fails, the new one goes on.
 - RealTraffic's aircraft now come back by themselves after a failed request, a lost session or a server that could not be reached.
 - Closing an airport now stops loading RealTraffic's aircraft around it.
 - A browser on another device can no longer change the desktop app's traffic source, radius and parked aircraft limit.

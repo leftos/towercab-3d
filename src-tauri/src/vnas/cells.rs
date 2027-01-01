@@ -1,11 +1,11 @@
 //! What the host knows of the vNAS session and status, behind one lock.
 
 use super::status_rules::{
-    apply_connect_state, apply_forced_end_error, apply_session_change, session_change_events,
-    settle_subscribe_failure, Resync, ResyncChange, StatusEvent, SubscribeFailure,
-    SubscribeOutcome,
+    apply_connect_state, apply_forced_end_error, apply_session_change, is_session_live,
+    session_change_events, settle_subscribe_failure, Resync, ResyncChange, StatusEvent,
+    SubscribeFailure, SubscribeOutcome,
 };
-use super::types::{SessionEndInfo, SessionKind, SessionState, VnasStatus};
+use super::types::{Environment, SessionEndInfo, SessionKind, SessionState, VnasStatus};
 #[cfg(any(feature = "vnas", test))]
 use crate::server::ObservationMessage;
 use parking_lot::RwLock;
@@ -163,9 +163,10 @@ pub(super) struct StatusCell<T> {
     /// The joined session's token for `subscribe_towercab` (never leaves the host), its
     /// kind (reported as the status's `session_kind`) and its airports.
     pub(super) session: SessionCell<T>,
-    /// Bumped by every connect's start (`begin_connect`) and every disconnect's reset; a
-    /// writer holding an older value (a connect a newer one or a disconnect overtook, or
-    /// its event forwarder) writes nothing.
+    /// Bumped by every sign-in's start (`begin_sign_in`), every connect's start
+    /// (`begin_connect`) and every disconnect's reset; a writer holding an older value (a
+    /// sign-in or a connect that a newer one or a disconnect overtook, or a connect's event
+    /// forwarder) writes nothing.
     pub(super) connect_epoch: u64,
 }
 
@@ -287,21 +288,43 @@ impl<T: Copy + Eq> StatusCell<T> {
         Some(AppliedJoin { generation, events })
     }
 
+    /// Start a sign-in to `environment`: end a session still held, write `Authenticating`
+    /// with no error and no session end, and bump the connect epoch, so an older sign-in,
+    /// connect or event forwarder writes nothing from here on. Returns the events announcing
+    /// the end of a session still held; `Authenticating` itself is not announced.
+    pub(super) fn begin_sign_in(&mut self, environment: Environment) -> Vec<StatusEvent> {
+        let events = self.end_held_session();
+        self.status.state = SessionState::Authenticating;
+        self.status.environment = environment;
+        self.status.error = None;
+        self.status.last_session_end = None;
+        self.connect_epoch += 1;
+        events
+    }
+
+    /// The epoch of the sign-in waiting for its callback link, `None` while none is.
+    pub(super) fn pending_sign_in(&self) -> Option<u64> {
+        (self.status.state == SessionState::Authenticating).then_some(self.connect_epoch)
+    }
+
+    /// Write a failed sign-in's `error` and `Disconnected`, unless the connect epoch moved
+    /// since `epoch` was read: a newer sign-in, a connect or a disconnect owns the status
+    /// then. Returns whether it wrote.
+    pub(super) fn fail_sign_in(&mut self, epoch: u64, error: String) -> bool {
+        self.if_epoch(epoch, |cell| {
+            cell.status.state = SessionState::Disconnected;
+            cell.status.error = Some(error);
+        })
+        .is_some()
+    }
+
     /// Start a connect: refused (`None`) while a session is connecting or active,
     /// otherwise writes `Connecting` (`apply_connect_state`), bumps the connect epoch and
     /// returns it. Every later write of that connect and of its event forwarder goes
     /// through `if_epoch` with it, so a connect or a forwarder a newer connect or a
     /// disconnect overtook writes nothing.
     pub(super) fn begin_connect(&mut self) -> Option<StartedConnect> {
-        let active = matches!(
-            self.status.state,
-            SessionState::Connecting
-                | SessionState::JoiningSession
-                | SessionState::WaitingForSession
-                | SessionState::Subscribing
-                | SessionState::Connected
-        );
-        if active {
+        if is_session_live(self.status.state) {
             return None;
         }
         let events = self.apply_connect_state(SessionState::Connecting, None);

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { FOREIGN_SIGN_IN_LINK, NOT_A_SIGN_IN_LINK } from '@/stores/vnasCallbackLink'
 
 /** A Tauri-shaped window before the store modules load; see vnasStore.subscribe.test.ts. */
 const { invokeMock } = vi.hoisted(() => {
@@ -16,7 +17,7 @@ vi.mock('../src/renderer/stores/airportStore', () => ({
 }))
 
 import { useAircraftTimelineStore } from '../src/renderer/stores/aircraftTimelineStore'
-import { FOREIGN_SIGN_IN_LINK, useVnasStore } from '../src/renderer/stores/vnasStore'
+import { useVnasStore } from '../src/renderer/stores/vnasStore'
 import type { VnasStatus } from '../src/renderer/types/vnas'
 import { getVnasErrorLine, getVnasSessionEndNote } from '../src/renderer/utils/vnasStatusText'
 
@@ -493,6 +494,25 @@ describe('vnasStore.followSessionState', () => {
 
       expect(useVnasStore.getState().status).toEqual({ ...authenticating, error: FOREIGN_SIGN_IN_LINK })
       expect(connectCalls()).toBe(0)
+    })
+
+    it('pasted text that is no sign-in link is refused each time and never reaches the host', async () => {
+      for (const text of ['p1', 'https://auth.vatsim.net/?code=p1&state=right', 'p1']) {
+        await expect(useVnasStore.getState().handleOAuthCallback(text)).rejects.toThrow(NOT_A_SIGN_IN_LINK)
+        expect(useVnasStore.getState().status).toEqual({ ...authenticating, error: NOT_A_SIGN_IN_LINK })
+        expect(handledCalls(text)).toBe(0)
+      }
+      expect(connectCalls()).toBe(0)
+    })
+
+    it('pasted text that is no sign-in link shows its refusal after a kick, once a new sign-in started', async () => {
+      const kicked = { reason: 'Removed from the room', forcible: true }
+      useVnasStore.setState({ status: { ...authenticating, state: 'disconnected', lastSessionEnd: kicked } })
+
+      await useVnasStore.getState().startAuth('yaat1')
+      await expect(useVnasStore.getState().handleOAuthCallback('p1')).rejects.toThrow(NOT_A_SIGN_IN_LINK)
+
+      expect(getVnasErrorLine(useVnasStore.getState().status)).toBe(NOT_A_SIGN_IN_LINK)
     })
 
     it('does not let a right link still in flight through again', async () => {

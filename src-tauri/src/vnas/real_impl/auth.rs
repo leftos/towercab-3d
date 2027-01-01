@@ -2,7 +2,8 @@
 
 use super::state::VnasState;
 use crate::settings::{read_vnas_tokens, write_vnas_tokens};
-use crate::vnas::types::{Environment, SessionState};
+use crate::vnas::status_rules::is_session_live;
+use crate::vnas::types::Environment;
 use crate::vnas::yaat_probe::url_without_query;
 use std::sync::Arc;
 use tauri::{AppHandle, State};
@@ -163,28 +164,20 @@ pub async fn vnas_start_auth(
         }
     }
 
-    // Update status
-    state.update_status(|status| {
-        status.state = SessionState::Authenticating;
-        status.environment = environment;
-        status.error = None;
-    });
+    // Built before anything is written, so a failure here changes nothing
+    let service = VnasService::new(service_config(environment, None));
+    let auth_url = service.start_oauth().await.map_err(|e| e.to_string())?;
 
     // Store app handle for later event emission
     *state.app_handle.write() = Some(app.clone());
 
-    let service = VnasService::new(service_config(environment, None));
-
-    // Start OAuth flow
-    let auth_url = service.start_oauth().await.map_err(|e| {
-        state.set_error(Some(e.to_string()));
-        state.update_state(SessionState::Disconnected);
-        e.to_string()
-    })?;
-
-    // Store service for later use
-    *state.service.write().await = Some(Arc::new(service));
-    state.forget_session(&app);
+    // One hold of the service lock for both writes, with no await between them: a
+    // disconnect or another sign-in comes before both or after both
+    {
+        let mut stored = state.service.write().await;
+        *stored = Some(Arc::new(service));
+        state.begin_sign_in(&app, environment);
+    }
 
     tracing::info!("vNAS OAuth flow started for {:?}", environment);
     Ok(auth_url)
@@ -235,12 +228,16 @@ pub async fn vnas_yaat_local_sign_in(
         }
     }
 
+    // Read before the first network call: a sign-in, a connect or a disconnect that starts
+    // during one owns the status from then on
+    let epoch = state.connect_epoch();
     let cid = resolve_yaat_local_cid(&app, cid).await?;
 
     let service = VnasService::new(service_config(Environment::YaatLocal, Some(yaat_local_url)));
     if let Err(e) = service.dev_login(&cid).await {
-        state.set_error(Some(e.to_string()));
-        state.update_state(SessionState::Disconnected);
+        if !state.fail_sign_in(epoch, e.to_string()) {
+            tracing::debug!("YAAT Local sign-in failed after it was overtaken; status kept");
+        }
         return Err(e.to_string());
     }
 
@@ -264,30 +261,58 @@ fn query_value(url: &url::Url, name: &str) -> Option<String> {
         .map(|(_, value)| value.to_string())
 }
 
-/// Complete the pending sign-in with the code of the callback link `url`, whose state is
-/// `link_state`. Returns `Ok(false)`, with nothing changed, when the link belongs to
-/// another sign-in.
+/// Complete the sign-in begun under `epoch` with the code of its callback link `url`.
+/// Returns `Ok(false)`, with no status written, when the link belongs to another sign-in. An
+/// exchange that failed after a newer sign-in or a disconnect overtook this one writes
+/// nothing either, and returns whether a session is live.
 async fn redeem_callback(
     state: &VnasState,
     service: &VnasService,
     url: &url::Url,
-    link_state: Option<&str>,
+    epoch: u64,
 ) -> Result<bool, String> {
     let code = query_value(url, "code").ok_or("No authorization code in callback URL")?;
-    match service.complete_oauth_with_code(&code, link_state).await {
+    let link_state = query_value(url, "state");
+    let redeemed = service
+        .complete_oauth_with_code(&code, link_state.as_deref())
+        .await;
+    match redeemed {
         Ok(()) => Ok(true),
         Err(VnasError::OAuthStateMismatch) => Ok(false),
+        Err(e) if state.fail_sign_in(epoch, e.to_string()) => Err(e.to_string()),
         Err(e) => {
-            state.set_error(Some(e.to_string()));
-            state.update_state(SessionState::Disconnected);
-            Err(e.to_string())
+            tracing::info!("vNAS sign-in failed after it was overtaken; status kept: {e}");
+            Ok(state.has_live_session())
         }
     }
 }
 
+/// Save the tokens of the sign-in begun under `epoch`, which `service` has just redeemed,
+/// for future sessions. When a newer sign-in or a disconnect overtook it during the exchange,
+/// saves nothing and returns whether a session is live.
+async fn save_redeemed_tokens(
+    app: &AppHandle,
+    state: &VnasState,
+    service: &VnasService,
+    epoch: u64,
+) -> Result<bool, String> {
+    let tokens = service.get_stored_tokens().await;
+    if !state.is_sign_in_pending(epoch) {
+        tracing::info!("vNAS sign-in completed after it was overtaken; discarded");
+        return Ok(state.has_live_session());
+    }
+    tracing::info!("vNAS OAuth completed via deep link");
+    match tokens {
+        Some(tokens) => save_tokens(app, &tokens)?,
+        None => tracing::warn!("vNAS tokens not available after OAuth"),
+    }
+    Ok(true)
+}
+
 /// Handle OAuth callback from deep link (tc3d://oauth/callback?code=...&state=...).
-/// This is called when the app receives the OAuth redirect. Returns `false` for a link
-/// that does not belong to the sign-in in progress, which stays pending.
+/// This is called when the app receives the OAuth redirect. Returns `true` when the link
+/// completed the sign-in that is still the pending one, or when a session is live already.
+/// Returns `false` for any other link, and a sign-in in progress then stays pending.
 #[tauri::command]
 pub async fn vnas_handle_oauth_callback(
     app: AppHandle,
@@ -299,23 +324,23 @@ pub async fn vnas_handle_oauth_callback(
         url_without_query(&callback_url)
     );
 
-    // Guard: Only process callback if we're in authenticating state.
-    let current_state = state.status().state;
-    if current_state != SessionState::Authenticating {
-        tracing::debug!(
-            "OAuth callback skipped - not in authenticating state (current: {:?})",
-            current_state
-        );
-        return Ok(true);
-    }
+    // Read before the service: if another sign-in replaces this one in between, the older
+    // epoch writes nothing over it
+    let (pending, current_state) = {
+        let cell = state.status.read();
+        (cell.pending_sign_in(), cell.status.state)
+    };
+    let Some(epoch) = pending else {
+        tracing::info!("vNAS OAuth callback with no sign-in pending (state: {current_state:?})");
+        return Ok(is_session_live(current_state));
+    };
 
     let url = url::Url::parse(&callback_url).map_err(|e| format!("Invalid callback URL: {}", e))?;
 
-    // Get service reference
-    let service = state
-        .current_service()
-        .await
-        .ok_or("OAuth not started - call vnas_start_auth first")?;
+    let Some(service) = state.current_service().await else {
+        tracing::info!("vNAS OAuth callback refused: a disconnect ended its sign-in");
+        return Ok(false);
+    };
 
     // Looked at before the duplicate check and the code: a link of another sign-in
     // neither fails this one nor counts as its last link.
@@ -338,21 +363,12 @@ pub async fn vnas_handle_oauth_callback(
         *last_callback = Some(callback_url);
     }
 
-    if !redeem_callback(&state, &service, &url, link_state.as_deref()).await? {
+    if !redeem_callback(&state, &service, &url, epoch).await? {
         return Ok(false);
-    }
-
-    tracing::info!("vNAS OAuth completed via deep link");
-
-    // Save tokens for future sessions
-    if let Some(tokens) = service.get_stored_tokens().await {
-        save_tokens(&app, &tokens)?;
-    } else {
-        tracing::warn!("vNAS tokens not available after OAuth");
     }
 
     // Note: We don't set state to Connecting here - that's connect()'s job.
     // The state remains Authenticating until connect() is explicitly called.
     // This ensures the connect() guard doesn't skip the actual connection.
-    Ok(true)
+    save_redeemed_tokens(&app, &state, &service, epoch).await
 }

@@ -57,6 +57,21 @@ pub(super) fn apply_session_change(status: &mut VnasStatus, new_state: SessionSt
     dropped
 }
 
+/// Whether `state` is a session connecting or active. A connect then does nothing, so a
+/// callback link that comes with no sign-in pending is accepted only then: with no session
+/// either, it belongs to a sign-in that is over.
+#[cfg_attr(not(feature = "vnas"), allow(dead_code))] // the vNAS sign-in's and connect's rule, tested in both builds
+pub(super) fn is_session_live(state: SessionState) -> bool {
+    matches!(
+        state,
+        SessionState::Connecting
+            | SessionState::JoiningSession
+            | SessionState::WaitingForSession
+            | SessionState::Subscribing
+            | SessionState::Connected
+    )
+}
+
 /// What `vnas-state-changed` carries: the state, and the serial of the session it belongs to.
 #[cfg_attr(not(feature = "vnas"), allow(dead_code))] // the vNAS forwarder's events, tested in both builds
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

@@ -24,26 +24,32 @@ pub fn vnas_is_available() -> bool {
 /// Disconnect from vNAS.
 #[tauri::command]
 pub async fn vnas_disconnect(app: AppHandle, state: State<'_, VnasState>) -> Result<(), String> {
-    // Disconnect service if connected. The write guard is released before the
-    // disconnect awaits, so no command queues behind it meanwhile. A failure is only
-    // logged: the reset and the emits below run regardless.
-    let service = state.service.write().await.take();
+    // Take the service, stop its forwarder and reset the status in one hold of the
+    // service lock: a sign-in that starts meanwhile stores its service after the reset,
+    // so this ends only what it found.
+    let service = {
+        let mut stored = state.service.write().await;
+        let service = stored.take();
+
+        // The forwarder may still be draining queued events. Stop it before the reset, so
+        // no late event follows the end of the session the reset announces. It never takes
+        // the service lock, so waiting for it here cannot deadlock.
+        stop_event_forwarder(&state).await;
+
+        // Drops subscriptions and subscribes in flight; a sign-in or a connect still in
+        // flight writes no status after this.
+        state.reset_for_disconnect(&app);
+        service
+    };
+
+    // Torn down with the lock released, so no command queues behind it. With its
+    // forwarder stopped, the service's own `Disconnected` reaches nobody. A failure is
+    // only logged: the session has ended for the host already.
     if let Some(service) = service {
         if let Err(e) = service.disconnect().await {
             tracing::warn!("[vNAS] Disconnect failed: {e}");
         }
     }
-
-    // The forwarder may not have emitted the service's final `Disconnected` yet, and
-    // may still be draining queued events. Stop it before the reset, so no late state
-    // lands after it, and announce the end of the session here instead.
-    stop_event_forwarder(&state).await;
-
-    // Reset status, dropping subscriptions and subscribes in flight; a connect still
-    // in flight writes no status after this. The forwarder may already have emitted the
-    // service's own `Disconnected`, so the frontend can see it twice; the events are
-    // idempotent there.
-    state.reset_for_disconnect(&app);
 
     tracing::debug!("vNAS disconnected");
     Ok(())
