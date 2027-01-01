@@ -86,6 +86,7 @@ Main App                    SharedWorker                 Inset
 - `aircraft-cleared`: The main window cleared all its aircraft (no payload; a change of traffic source, entering or leaving an imported replay); the worker drops its cached model info and each inset empties its timelines and models; never sent to remote browsers
 - `model-info-update`: The models the main window picked, by callsign, sent when they change
 - `inset-log`: Log lines from an inset to the main window
+- `inset-scenery-error`: A scenery model error of an inset (`SceneryErrorReport`), for the main window to list; not cached
 
 ## Aircraft Data Flow
 
@@ -169,6 +170,8 @@ Every view steps its drift all the time (`runDrift`), also in top-down and with 
 Inset windows load no mods, so the main window sends them the airport's scenery inside `airport-update`. `modService.getInsetScenery` returns a copy whose model URLs load in any window. It leaves out the scenery's cab, whose replaced buildings join the removed ones.
 
 `useInsetStoreSync` puts it in `insetSceneryStore`, dropping a copy equal to the one held so the models do not reload. The inset draws it while **Buildings in insets** is on and **3D buildings** is **All**; an inset never draws the tower and cab alone.
+
+A scenery model that fails to load in an inset, or has no glowing material of the name that should flash, is listed by the main window. `useSharedWorkerConsumer` has the inset's `modService` send each such error as `inset-scenery-error` (`forwardSceneryErrors`), and the main window adds it under **Errors** (`listSceneryError`), once for each mod, model and kind of error.
 
 ## Iframe Communication (postMessage)
 

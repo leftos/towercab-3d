@@ -8,10 +8,15 @@ const getInsetScenery = vi.hoisted(() => vi.fn<(icao: string) => LoadedScenery |
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
 const posted: SharedWorkerInboundMessage[] = []
+const workerPort = {
+  onmessage: null as ((event: { data: SharedWorkerInboundMessage }) => void) | null,
+  start: () => {},
+  postMessage: (message: SharedWorkerInboundMessage) => posted.push(message),
+}
 vi.stubGlobal(
   'SharedWorker',
   class {
-    port = { start: () => {}, postMessage: (message: SharedWorkerInboundMessage) => posted.push(message) }
+    port = workerPort
   },
 )
 vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -221,5 +226,17 @@ describe('the airport sent when the registry changes', () => {
     postedAirports()
     registryChanged()
     expect(postedAirports()).toEqual([])
+  })
+})
+
+describe('a scenery error from an inset', () => {
+  it('is listed by the main window, without a viewport id', () => {
+    const list = vi.spyOn(modService, 'listSceneryError').mockImplementation(() => {})
+    const report = { modId: 'mods/scenery/ksfo', kind: 'load' as const, modelId: 'tower', error: 'e', fix: 'f' }
+
+    workerPort.onmessage?.({ data: { type: 'inset-scenery-error', payload: report, source: 'inset' } })
+
+    expect(list.mock.calls).toEqual([[report]])
+    list.mockRestore()
   })
 })

@@ -33,6 +33,7 @@ import { useWeatherStore } from '../stores/weatherStore'
 import type { AircraftMetadata, AircraftObservation } from '../types/aircraft-timeline'
 import type { RemoteObservationData } from '../types/remote'
 import type {
+  SceneryErrorReport,
   SerializedAirport,
   SerializedImagery,
   SerializedModelInfo,
@@ -152,6 +153,9 @@ class SettingsSharedWorkerService {
             if (viewportId && payload) {
               this.handleInsetLog(viewportId, payload as string)
             }
+            break
+          case 'inset-scenery-error':
+            modService.listSceneryError(payload as SceneryErrorReport)
             break
           // Camera updates from insets could be handled here if needed
         }

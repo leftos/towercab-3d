@@ -43,6 +43,20 @@ export type SharedWorkerMessageType =
   | 'register-inset'
   | 'unregister-inset'
   | 'inset-log' // Log forwarding from inset to main
+  | 'inset-scenery-error' // A scenery model error of an inset, for the main window to list (SceneryErrorReport)
+
+/** A scenery model error, as the window it happened in hands it to the window that lists the mods */
+export interface SceneryErrorReport {
+  /** The scenery's mod id (`LoadedScenery.modId`) */
+  modId: string
+  kind: 'load' | 'flashing'
+  /** The model's id in the manifest */
+  modelId: string
+  /** What went wrong, as the Errors page says it */
+  error: string
+  /** What the user can do about it; official scenery is listed with its own fix instead */
+  fix: string
+}
 
 /**
  * Inbound message from main app or inset

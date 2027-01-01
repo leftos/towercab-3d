@@ -24,6 +24,7 @@ import {
   isSupportedModelFormat,
   SUPPORTED_MODEL_FORMATS,
 } from '../types/mod'
+import type { SceneryErrorReport } from '../types/shared-worker'
 import { parseSceneryManifest } from '../utils/sceneryManifest'
 import { convertToAssetUrlSync, type DiscoveredMod, joinPath, modApi } from '../utils/tauriApi'
 import { customVMRService } from './CustomVMRService'
@@ -210,6 +211,8 @@ class ModService {
 
   // Scenery model errors listed under Errors, by mod id, kind and model id
   private reportedSceneryModels: Set<string> = new Set()
+  // Where an inset's scenery model errors go instead of being listed; null in the window that lists them
+  private sendSceneryError: ((report: SceneryErrorReport) => void) | null = null
 
   /**
    * Initialize mod loading
@@ -930,7 +933,10 @@ class ModService {
    * @param error - What the load failed with
    */
   reportSceneryModelError(modId: string, modelId: string, error: unknown): void {
-    this.reportSceneryError(modId, 'load', modelId, {
+    this.reportSceneryError({
+      modId,
+      kind: 'load',
+      modelId,
       error: `Model "${modelId}" failed to load: ${errorText(error)}`,
       fix: `Check the model file of "${modelId}": it may be missing or damaged.`,
     })
@@ -944,7 +950,10 @@ class ModService {
    * @param material - Name of the material no material in the model gives light for
    */
   reportSceneryFlashingLightMissing(modId: string, modelId: string, material: string): void {
-    this.reportSceneryError(modId, 'flashing', modelId, {
+    this.reportSceneryError({
+      modId,
+      kind: 'flashing',
+      modelId,
       error: `Model "${modelId}": no glowing material is named "${material}", so nothing flashes`,
       fix:
         `Name the glowing material "${material}" in the model file, ` +
@@ -952,13 +961,24 @@ class ModService {
     })
   }
 
-  /** Lists one scenery model error once, apart from errors of other kinds and other models. */
-  private reportSceneryError(
-    modId: string,
-    kind: 'load' | 'flashing',
-    modelId: string,
-    { error, fix }: Pick<ModError, 'error' | 'fix'>,
-  ): void {
+  /**
+   * Hands every later scenery model error of this window to `send`, and lists none of them here
+   * @param send - Takes the error to the window that lists the mods
+   */
+  forwardSceneryErrors(send: (report: SceneryErrorReport) => void): void {
+    this.sendSceneryError = send
+  }
+
+  private reportSceneryError(report: SceneryErrorReport): void {
+    if (this.sendSceneryError) this.sendSceneryError(report)
+    else this.listSceneryError(report)
+  }
+
+  /**
+   * List a scenery model error under Errors, once, apart from errors of other kinds and other models
+   * @param report - The error, of this window or of an inset
+   */
+  listSceneryError({ modId, kind, modelId, error, fix }: SceneryErrorReport): void {
     const key = JSON.stringify([modId, kind, modelId])
     if (this.reportedSceneryModels.has(key)) return
     this.reportedSceneryModels.add(key)

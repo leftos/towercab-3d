@@ -53,6 +53,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - An inset opened once traffic has loaded now draws each aircraft as its own type, not nearly all as Boeing 737s.
 - Insets no longer keep old aircraft when you change the traffic source or open or close a replay file.
 - A crafted link opened on your network can no longer run a stranger's web page as the app and read its settings.
+- A scenery model that fails to load only in an inset is now listed under **Errors** on the **Mods and Scenery** screen.
 
 ## [0.4.0-alpha] - 2026-12-30
 

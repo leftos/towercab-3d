@@ -17,6 +17,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import { modService } from '@/services/ModService'
 import { useAircraftTimelineStore } from '../stores/aircraftTimelineStore'
 import type { SourceDrop } from '../stores/heldUpdates'
 import type { AircraftMetadata, AircraftObservation } from '../types/aircraft-timeline'
@@ -379,6 +380,9 @@ export function useSharedWorkerConsumer(viewportId: string): SharedWorkerConsume
         viewportId,
         source: 'inset',
       })
+      modService.forwardSceneryErrors((payload) =>
+        postToWorker({ type: 'inset-scenery-error', payload, source: 'inset' }),
+      )
       registeredRef.current = true
     }
 

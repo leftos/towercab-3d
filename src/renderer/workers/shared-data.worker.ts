@@ -29,6 +29,9 @@ interface SharedWorkerGlobalScopeType {
   close(): void
 }
 
+// Makes this file a module, which a test needs to import it
+export {}
+
 // Cast self to SharedWorkerGlobalScope
 const workerSelf = self as unknown as SharedWorkerGlobalScopeType
 
@@ -53,6 +56,7 @@ type SharedWorkerMessageType =
   | 'register-inset'
   | 'unregister-inset'
   | 'inset-log'
+  | 'inset-scenery-error'
 
 interface SharedWorkerInboundMessage {
   type: SharedWorkerMessageType
@@ -144,6 +148,12 @@ function handleAircraftCleared(port: MessagePort, source: SharedWorkerInboundMes
   if (source !== 'main' && port !== mainAppPort) return
   dataCache.modelInfo.clear()
   broadcastToInsets({ type: 'aircraft-cleared', payload: null, timestamp: Date.now() })
+}
+
+/** An inset's scenery model error (inset → main): not cached */
+function handleInsetSceneryError(payload: unknown, source: SharedWorkerInboundMessage['source']) {
+  if (source !== 'inset') return
+  mainAppPort?.postMessage({ type: 'inset-scenery-error', payload, timestamp: Date.now() })
 }
 
 /**
@@ -281,6 +291,10 @@ function handleMessage(port: MessagePort, event: MessageEvent<SharedWorkerInboun
         }
         broadcastToInsets({ type, payload, timestamp: Date.now() })
       }
+      break
+
+    case 'inset-scenery-error':
+      handleInsetSceneryError(payload, source)
       break
 
     case 'inset-log':
