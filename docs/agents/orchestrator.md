@@ -13,7 +13,7 @@ Read by the user-level `orchestrator` skill before the first brief in this repo.
 
 Each runs as `pwsh -NoProfile -File tools/gate.ps1 run --log <log> --timeout <n> --slot <slot> -- <command>`. From a worktree add `--cd <worktree root>` and give `--log` as an absolute path under that root, since a relative `--log` resolves against the shell's folder, not `--cd`.
 
-- Frontend: `pnpm biome check src/ tests/` (`light`, 300), `pnpm run typecheck` (`heavy`, 300), `pnpm vitest run` (`heavy`, 300; the item's test file during a step, the whole suite once at the end).
+- Frontend: `pnpm biome check src/ tests/` (`light`, 300), `pnpm run typecheck` (`heavy`, 300), `pnpm vitest run` (`heavy`, 300; the item's test file during a step, the whole suite once at the end). The tests load Cesium's one-file build; `--env TC3D_TEST_CESIUM=source` makes them load its source files, as the app and the full run before a release do.
 - Rust: `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` and `cargo nextest run --manifest-path src-tauri/Cargo.toml --cargo-profile test-release` (`heavy`, 900; a filter goes after it), each with `--env TC3D_CHECK_BUILD=1` (`.claude/rules/src-tauri.md`). The gate routes both to its builder, taking a frontend build's `dist/` and the converter exe along as inputs when present.
 - Converter Python: `uv run --no-project --python 3.12 --with "numpy>=1.24,<2.0" --with "pillow>=11.3" python -m unittest discover -s scripts/shipping/conversion -p "test_*.py" -v` (`light`, 600; `.claude/rules/msfs-conversion.md`).
 - Scenery checker Python: `uv run --no-project --python 3.12 python -m unittest discover -s scripts/scenery -p "test_check_scenery.py"` (`light`, 600).

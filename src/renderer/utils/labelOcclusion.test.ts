@@ -108,7 +108,7 @@ describe('nearestOccluderM', () => {
     ['a small cab round the camera', new Cesium.BoundingSphere(new Cesium.Cartesian3(2, 0, 0), 8), 40],
     ['a large cab round the camera', new Cesium.BoundingSphere(new Cesium.Cartesian3(10, 0, 0), 50), 60],
     ['a cab far from the camera', new Cesium.BoundingSphere(new Cesium.Cartesian3(3000, 0, 0), 8), 40],
-  ])('with %s: %s', (_name, cab, expected) => {
+  ])('with %s', (_name, cab, expected) => {
     expect(nearestOccluderM(eye, cab)).toBe(expected)
   })
 })

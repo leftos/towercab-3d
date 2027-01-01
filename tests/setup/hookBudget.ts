@@ -2,7 +2,7 @@
  * Fails a test file that puts load-sized work under a hook or a test. Three things are counted, over the suite hooks
  * preceding a test (a `beforeAll` of any enclosing suite, an `afterAll` of one just left) and over each test: project
  * modules evaluated for the first time, files Node reads from packages, and, for suite hooks only, steps of the fake
- * clock. The limits are in budgetVerdict.ts.
+ * clock. The limits are in budgetVerdict.ts. The one-file build of Cesium counts as many files as its sources.
  *
  * Vitest wraps every hook in a wall-clock timeout (`hookTimeout`) and runs a file's top level with no timeout at
  * all, so seconds of work under a hook are a bound a passing run must beat on a busy machine, while the same work

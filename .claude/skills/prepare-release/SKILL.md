@@ -112,7 +112,9 @@ Then run the full test suites. GitHub's check does not run the Rust tests, so th
 
 1. The frontend tests:
 
-   `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/release-vitest.log --timeout 900 --slot heavy -- pnpm vitest run`
+   `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/release-vitest.log --timeout 900 --slot heavy --env TC3D_TEST_CESIUM=source -- pnpm vitest run`
+
+   `TC3D_TEST_CESIUM=source` makes the tests load Cesium's source files, as the app does; without it they load the package's one-file build, which is faster.
 
 2. The Rust tests:
 

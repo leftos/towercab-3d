@@ -1,4 +1,5 @@
 import { registerHooks } from 'node:module'
+import { isCesiumBundle } from './cesiumBundle'
 
 /** The part of a Vite module runner node that tells whether the module has been evaluated. */
 export interface EvaluatedModule {
@@ -42,12 +43,24 @@ export function createLoadCounter(modules: ModuleMap, seen: Set<EvaluatedModule>
   return { start, settle, total: () => loads }
 }
 
-/** Counts from now on the files Node's loader reads, those inside a package included; returns the running total. */
+/** About the number of source files the `cesium` package holds */
+const CESIUM_BUNDLE_FILES = 1600
+
+/** How many package files a load of `url` stands for. */
+export function packageFilesRead(url: string): number {
+  if (!url.startsWith('file:')) return 0
+  return isCesiumBundle(url) ? CESIUM_BUNDLE_FILES : 1
+}
+
+/**
+ * Counts from now on the files Node's loader reads, those inside a package included; returns the running total.
+ * Cesium's one-file build counts as its sources, so loading it is still load-sized work.
+ */
 export function countPackageFiles(): () => number {
   let files = 0
   registerHooks({
     load(url, context, nextLoad) {
-      if (url.startsWith('file:')) files++
+      files += packageFilesRead(url)
       return nextLoad(url, context)
     },
   })
