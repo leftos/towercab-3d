@@ -1,7 +1,9 @@
 """What is measured on the finished GLB of the KJFK control tower, read back from disk."""
 
+import json
 import math
 from itertools import pairwise
+from pathlib import Path
 
 import numpy as np
 from mathutils.bvhtree import BVHTree
@@ -11,6 +13,7 @@ from common.mesh import normalised
 from kjfk.tower_head import level_line
 from kjfk.tower_sizes import (
     ANNEXE,
+    AXIS,
     BARRED,
     BRIDGE_EAVES,
     BRIDGE_ROOF,
@@ -26,6 +29,8 @@ from kjfk.tower_sizes import (
     GLAZED,
     HEAD,
     LAMP_APART,
+    LATITUDE,
+    LONGITUDE,
     LAMP_U,
     LAMP_V,
     LAMP_Z,
@@ -52,6 +57,9 @@ from kjfk.tower_sizes import (
     WING_ROOF,
     WING_V,
 )
+
+AIRPORT = Path(__file__).resolve().parents[3] / "scenery" / "KJFK"
+ABOVE_GROUND = 0.05  # what of a neighbouring model lies higher than this is more than its ground
 
 
 def paint_at(hit):
@@ -200,7 +208,7 @@ def rays_round(probe, eye, up_from, up_to, wide=2.0):
 
 def measure_view(report, model, probe):
     """What stands before the controller's eye."""
-    for eye, low, high in ((EYE, -9.5, 15), (OTHER_EYES[0], -1.5, 20), (OTHER_EYES[1], -9.5, 3.5)):
+    for eye, low, high in ((EYE, -13.5, 12), (OTHER_EYES[0], -1.5, 20), (OTHER_EYES[1], -9.5, 3.5)):
         wrong = set()
         for _, _, (point, paint, _) in rays_round(probe, eye, low, high):
             far = np.hypot(*point[:2])
@@ -220,6 +228,38 @@ def measure_view(report, model, probe):
         # Beyond the shaft's faces lie the decks and the far sides of bars, which are to be seen.
         found = near & ~left & ~whips & turned & (np.abs(p[:, :, :2]).max((1, 2)) < SHAFT + 0.045)
         report.near(f"faces inside the shaft's walls turned to an eye at {eye} m", int(found.sum()), 0, 0)
+
+
+def metres_from_tower(lat, lon):
+    """East and north of a place from the tower's axis, by the WGS84 lengths of a degree there."""
+    phi = math.radians(LATITUDE)
+    north = 111132.92 - 559.82 * math.cos(2 * phi) + 1.175 * math.cos(4 * phi)
+    east = 111412.84 * math.cos(phi) - 93.5 * math.cos(3 * phi)
+    return np.array([(lon - LONGITUDE) * east, (lat - LATITUDE) * north])
+
+
+def axes_of(turn):
+    """A model's +X and +Y as (east, north), where the manifest turns it so."""
+    a = math.radians(turn)
+    return np.array([[math.sin(a), math.cos(a)], [-math.cos(a), math.sin(a)]])
+
+
+def measure_flight_center_view(report, probe):
+    """How much of what the eye sees of the Flight Center lies behind the tower's own coping."""
+    entry = next(m for m in json.loads((AIRPORT / "manifest.json").read_text(encoding="utf-8"))["models"] if m["id"] == "flight-center")
+    place = entry["position"]
+    other, own_axes, axes = measure.Probe(glb.Glb(AIRPORT / entry["modelFile"])), axes_of(AXIS), axes_of(place["rotation"])
+    start = np.append(axes @ -metres_from_tower(place["lat"], place["lon"]), EYE - place["height"])
+    seen = hidden = 0
+    for bearing in np.radians(np.arange(29.5, 53.51, 0.1)):
+        for down in np.radians(np.arange(8, 13.51, 0.1)):
+            flat, rise = math.cos(down) * np.array([math.sin(bearing), math.cos(bearing)]), -math.sin(down)
+            met_there = other.hit(start, np.append(axes @ flat, rise))
+            if met_there and met_there[0][2] > ABOVE_GROUND:
+                seen += 1
+                hidden += paint_at(probe.hit((0, 0, EYE), np.append(own_axes @ flat, rise), 20)) == "matt_top"
+    report.note("rays from the eye that meet the Flight Center above its ground", seen)
+    report.at_most("part of the Flight Center the tower hides from the eye", hidden / seen, 0.01)
 
 
 def bowl_light(probe, look, turn, z=96.8):
@@ -310,6 +350,7 @@ def measure_tower(path, out):
     measure_cab(report, model, probe)
     measure_base(report, probe)
     measure_view(report, model, probe)
+    measure_flight_center_view(report, probe)
     measure_night(report, model, probe)
     measure_glass(report, model)
     measure_joined(report, model)

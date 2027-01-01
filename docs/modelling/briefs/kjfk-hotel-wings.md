@@ -137,7 +137,7 @@ Aim for 12,000, limit 30,000: fronts 4,000, end walls 200, roofs 7,000. GLB unde
 | 3. North wing's east end, from the apron | Eye 44, 8, 1.7; target 30, 50, 14; 60 degrees | 13 December 2025, `d25_62.jpg` for caps and end wall |
 | 4. Hughes Wing's west end at night | Eye -75, -110, 1.7; target -10, -92, 14; 60 degrees | 20 April 2023, `nt11full.jpg`: flutes, lit rooms, bar |
 | 5. Plan | Straight down, 230 m wide | The tables |
-| 6. From the cab | Eye -346.5, -336.7, 89.8; target 0, -40, 15; 60 and 15 degrees, day and night | The Hughes Wing's outer front, south roof, north wing behind the shells |
+| 6. From the cab | Eye -346.5, -336.7, 90.1; target 0, -40, 15; 60 and 15 degrees, day and night | The Hughes Wing's outer front, south roof, north wing behind the shells |
 
 Cameras are estimates: judge shape, not overlay. **In the app:** views 1, 2, 4 and 6, 40 m, 300 m, 1 km and 3 km on bearing 215, straight down with the model on and off; noon, sun under 10 degrees, night; OSM buildings in frame.
 

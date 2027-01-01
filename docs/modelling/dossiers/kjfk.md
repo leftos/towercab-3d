@@ -136,12 +136,13 @@ Corners in the local frame, from the OSM outline (O); the NAIP photo of 2024 agr
 
 ### Eye height
 
-**Use 89.9 m above the tower's ground, about 93.6 m elevation. No floor height is published, so it is good to about 0.5 m.**
+**Use 90.2 m above the tower's ground, about 93.9 m elevation. The figure is chosen: no floor height is published, so it is good to about 0.5 m.**
 
-- The architect gives 320 ft with a "30-foot-high radar-domed control cab": the cab begins at 290 ft (88.4 m), taken as its floor (P, I). The scans put the walk outside it 0.4 m lower, at 88.0 m, one step down.
-- The FAA sets observer height at 5 ft (1.52 m) above the cab floor for siting, in [Order 6480.4C](https://www.faa.gov/documentLibrary/media/Order/Order_6480.4C.pdf). 88.4 + 1.5 = 89.9 m.
+- The architect gives 320 ft with a "30-foot-high radar-domed control cab" (P). Counted down from the crown the scans give, 97.80 m, those 30 ft (9.14 m) put the floor at 88.66 m, taken as the cab's floor (I). The scans put the walk outside it at 88.0 m, one step down.
+- The FAA sets observer height at 5 ft (1.52 m) above the cab floor for siting, in [Order 6480.4C](https://www.faa.gov/documentLibrary/media/Order/Order_6480.4C.pdf). 88.66 + 1.52 = 90.18, so 90.2 m.
+- The same sum from the published total, a cab that begins at 290 ft (88.4 m), gives 89.9 m, which fits as well. 90.2 m is taken because from it the shaft's coping does not hide the Flight Center.
 - It lies in the glass, which runs from 88.95 (L) to 91.3 m (M). The first figure, 89.0 m, was only 0.05 m over the coping and would have looked at concrete.
-- **For the manifest:** `heightAboveGround` 89.9; `height` over the field elevation 89.6 (3.71 + 89.9 - 3.96).
+- **For the manifest:** `heightAboveGround` 90.2; `height` over the field elevation 90.2, set from the ground the app draws under the tower ([what was measured](../kjfk.md#seen-in-the-app)).
 - **The bundled 98.5 m is wrong:** it is the whips' tips.
 - **The repo's own 94.5 m in fields.csv is wrong too.** That table takes 3.0 m off the highest roof it found, and here that "roof" is the radome. 94.5 m lies above the glass and the eave.
 - No published cab floor or eye height was found.
@@ -196,7 +197,7 @@ From the [night photo posted on 6 October 2026](https://www.joepriesaviation.net
 2. The white, flattened radome, seen against the sky from everywhere.
 3. The second, single glass floor a third of the way up.
 4. The sharp, straight concrete shaft, bright in the sun.
-5. From inside the cab, the decks lie 4 m below the eye and are hidden by the shaft's own coping, which cuts the view 10 degrees down. The Flight Center lies 483 m off on bearing 41, seen from about 7 m up.
+5. From inside the cab, the decks lie 4 m below the eye and are hidden by the shaft's own coping, which cuts the view 14 degrees down on the main sides and 10 toward the shaft's corners. The Flight Center lies 483 m off on bearing 41, all of it over the coping.
 
 ## TWA Flight Center and hotel
 
@@ -393,7 +394,7 @@ The north one is the Saarinen Wing, the south one the Hughes Wing.
 2. The dark joints that cut the roof into four.
 3. The pale end walls of the hotel, like bookends.
 4. The red bar roof and the pool on the south wing: the tower sees that side.
-5. From the cab the Flight Center lies 485 m off, 73 m below the eye. It sees the forecourt side, the south shell with its leaning window and the roofs. The Hughes Wing stands to the right and hides the apron and the south tube (I, from the plan).
+5. From the cab the Flight Center lies 485 m off, 74 m below the eye. It sees the forecourt side, the south shell with its leaning window and the roofs. The Hughes Wing stands to the right and hides the apron and the south tube (I, from the plan).
 
 ## Lidar and NAIP to cut from
 
@@ -426,7 +427,7 @@ The north one is the Saarinen Wing, the south one the Hughes Wing.
 |---|---|---|---|
 | Tower height | 320 ft (97.5 m), architect; 321 ft, [3D Warehouse](https://3dwarehouse.sketchup.com/model/24b0630531606d35c8d6725d8c103d3f); 322 ft, SkyscraperPage; 97.8 m, Structurae; 323 ft (98.5 m), FAA; 84.9 m, OSM and the city | 97.8 m to the radome's top, 98.5 m to the whips | lidar and architect agree within 0.3 m; the FAA counts the whips; 84.9 m matches no part of the top |
 | Tower's ground | 3.71 m, lidar; 15 ft (4.6 m), FAA file, 338 less 323; 13 ft (4.0 m), city | 3.71 m | measured on the spot |
-| Eye height | 98.5 m bundled; 94.5 m in fields.csv; 89.0 m first here | 89.9 m | the scans show the coping at 88.95 m, so 89.0 m sees only concrete |
+| Eye height | 98.5 m bundled; 94.5 m in fields.csv; 89.0 m first here; 89.9 m from the published total | 90.2 m | the scans show the coping at 88.95 m, so 89.0 m sees only concrete, and from 89.9 m the coping hides part of the Flight Center |
 | Tower built | 1992, architect and Skyscraper Center; 1992 to 1995, Structurae; full FAA use in October 1994, Wikipedia | 1989 to 1992 | the architect's own page |
 | Shell crest | 15.8 m, 1962 fact sheet; 16.4 m, HABS elevation; 23 m, Wikipedia; 24 ft, city; 13.6 m, OSM | 16.4 m | both scans and the drawings; 23 m is an overhang misread as a height |
 | Shell span | 309 ft, HABS; 310 ft, thesis; 315 ft, Wikipedia; 322 ft, [Metropolis](https://metropolismag.com/projects/eero-saarinen-twa-flight-center-restoration/) | 309 ft (94.2 m) | written on the measured drawing; NAIP gives about 92 m |

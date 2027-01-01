@@ -106,7 +106,7 @@ def bearing(b):
 
 NOON, MORNING, AFTERNOON = (bearing(180), 35), (bearing(110), 35), (bearing(235), 30)
 WIDE = (1600, 900)
-CAB = (-346.5, -336.7, 89.8)
+CAB = (-346.5, -336.7, 90.1)
 VIEWS = {  # the brief's list of stills, by its numbers
     "1_forecourt": {"at": (264.8, 120, 2), "target": (0, 0, 7), "view": 60, "size": WIDE, "light": AFTERNOON},
     "2_apron": {"at": (84.8, 90, 2), "target": (0, 0, 7), "view": 60, "size": WIDE, "light": MORNING},

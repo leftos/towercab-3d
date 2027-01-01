@@ -5,8 +5,8 @@ import numpy as np
 # ---------------------------------------------------------------- where it stands
 AXIS = 150.7  # bearing of +X (O, A)
 LATITUDE, LONGITUDE = 40.642518, -73.781309  # shaft axis (L), moved into WGS84 (dossier, "Datum")
-EYE, OTHER_EYES = 89.9, (89.1, 90.9)  # above the model's ground (brief)
-CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 89.6, "heightAboveGround": EYE, "heading": 75}  # brief
+EYE, OTHER_EYES = 90.2, (89.1, 90.9)  # above the model's ground (brief)
+CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 90.2, "heightAboveGround": EYE, "heading": 75}  # brief
 REPLACES = ["way/284907735"]
 SKIRT = -3.0  # brief
 INTO = 0.04  # how far one closed shape runs into the next (chosen)

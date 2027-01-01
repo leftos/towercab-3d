@@ -335,7 +335,7 @@ The limit is 150,000, plaster 45,000 at most and the four piers 20,000 together 
 | 6. Tube and pier | Eye 4, 44, 1.7; target 20, 33, 4; 65 degrees | 13 December 2025, `d25_61.jpg`, `d25_62.jpg` |
 | 7. Side wing at night | Eye -62, 46, 1.7; target -25, 38, 6; 75 degrees | 20 April 2023, `n8.jpg`, `nt58.jpg` |
 | 8. Plan | Straight down, 190 m wide | The tables |
-| 9. From the cab | Eye -346.5, -336.7, 89.8; target 0, 0, 8; 60 and 15 degrees, day and night | What the controller sees: roofs, the south shell and its window |
+| 9. From the cab | Eye -346.5, -336.7, 90.1; target 0, 0, 8; 60 and 15 degrees, day and night | What the controller sees: roofs, the south shell and its window |
 | 10. Across the field | 3 km on bearings 264.8 and 84.8, 20 m high, 15 degrees, as a silhouette | Two peaks and a low middle |
 
 Views 3 to 7 are estimates of the photographer's place: judge shape, not overlay. **In the app:** views 3, 5, 7, 9 and 10, 40 m on bearing 240, 300 m and 1 km on bearing 215, straight down with the model on and off, each at noon, with the sun under 10 degrees and at night, OSM buildings in frame, hotel wings installed or their two ids hidden for the still.

@@ -181,17 +181,19 @@ The same build with one storey (L for the plan, M for the levels).
 
 ## View from inside the cab
 
-The eye is on the axis at **89.9 m**. The model is closed, single-sided shells with outward normals.
+The eye is on the axis at **90.2 m**. The model is closed, single-sided shells with outward normals.
+
+90.2 m is chosen and good to 0.5 m: it is the scan's crown, 97.80 m, less the 30 ft of the control cab, which gives a floor of 88.66 m, and 5 ft over that. Counted from the published 320 ft the eye comes to 89.9 m, which fits as well; 90.2 m is taken because from it the coping does not hide the Flight Center.
 
 | Angle from the horizon | Main sides | Corner sides |
 |---|---|---|
-| Glass head | 15 up | 15 up |
-| Glass foot | 12 down | 11 down |
-| Outer edge of the coping, the nearest thing outside | 10 down | 8 down at the shaft's corner |
+| Glass head | 12 up | 11 up |
+| Glass foot | 16 down | 15 down |
+| Outer edge of the coping, the nearest thing outside | 14 down | 10 down at the shaft's corner |
 
-- **Between 10 degrees down and 15 up** only mullions, whips' feet, and the rail of the rear deck just over the coping may be seen. The decks themselves lie under the coping's line.
+- **From the coping's edge to 12 degrees up** only mullions, whips' feet, and, just over the coping, the rail of the rear deck and a line of the front bulge's rail may be seen. The decks themselves lie under the coping's line.
 - **Never seen:** any wall, foot or fascia of the cab, the inside of the shaft or the bulge, a line at the glass foot.
-- **What a controller sees of the Flight Center:** it lies 483 m off on bearing 41. The coping hides everything there under about 7 m, so the roofs show and the forecourt does not. Real, and not to be mended.
+- **What a controller sees of the Flight Center:** it lies 483 m off on bearing 41, where the coping's edge is 13 degrees down, so the whole building stands over it, foot included.
 - **Second eyes** at 89.1 and 90.9 m must be as clear.
 
 ## Manifest
@@ -207,8 +209,9 @@ The eye is on the axis at **89.9 m**. The model is closed, single-sided shells w
 }
 ```
 
-- `cameraPosition`, written by this script alone: `{ "lat": 40.642518, "lon": -73.781309, "height": 89.6, "heightAboveGround": 89.9, "heading": 75 }`. The heading looks through a pane, between two posts, at the runways to the east (S).
-- **`height` serves only until the app knows the ground:** 3.71 + 89.9 - 3.96. Measure the model's ground in the app (its `modelMatrix`) with flattening on and off. If the default differs from 3.71 m by more than 0.3 m, set `height` to that ground + 89.9 - 3.96. The eye must stay between 89.1 and 91.1 m either way.
+- `cameraPosition`, written by this script alone: `{ "lat": 40.642518, "lon": -73.781309, "height": 90.2, "heightAboveGround": 90.2, "heading": 75 }`. The heading looks through a pane, between two posts, at the runways to the east (S).
+- **`height` serves only until the app knows the ground.** It is set from the ground the app draws, and `height` alone stands the eye within 0.1 m of 90.2 m with flattening on and off. The sum 3.71 + 90.2 - 3.96 would stand it about 0.25 m lower, and the coping would then hide part of the Flight Center.
+- Measure the model's ground in the app (its `modelMatrix`) with flattening on and off. The eye must stay between 89.1 and 91.1 m either way.
 - Use `install` in `scripts/scenery/common/manifest.py`. No `removes`, no `flashingLight`: nothing shows the lamps flashing.
 - **The id covers base, plant block and bridge as one block 84.9 m high.** It has no building tag, so the app may not draw it at all. Take the straight-down still with the model off to see. Hide it in both cases.
 - **Stays drawn:** relation/22764807, Terminal 4.
@@ -271,7 +274,7 @@ Photos are local copies in `.tmp/refs/photos/` of the worktree, swept after a we
 | 3. Front quarter **[C2]** | Solved: eye 91.4, 113.3, 7.9; yaw -127.24, pitch 15.27, roll -0.24 (the other sign puts the near corners 0.3 m off); focal 3750 px on 1686 by 3000. Error 0.3 m at the bulge | 16 July 2012, `tw12full.jpg`. Width of the bulge, level undersides, base building, colours |
 | 4. Plan | Straight down, 130 m wide | Figures above |
 | 5. Night | Bearing 230, 400 m, 2 m high, aimed at 85 m, 8 degrees (estimate) | October 2026, `pries.jpg`. Red bowl, lamps, one lit storey |
-| 6. From the cab | Eye 0, 0, 89.9, a full turn in six stills of 60 degrees, day and night; again at 89.1 and 90.9 | The table above |
+| 6. From the cab | Eye 0, 0, 90.2, a full turn in six stills of 60 degrees, day and night; again at 89.1 and 90.9 | The table above |
 | 7. Across the field | 3 km on bearings 60 and 150, 10 m high, 15 degrees, as a silhouette | Outline only |
 
 **In the app:** 40 m on bearing 105; 300 m and 1 km on bearings 60 and 240; 1 km at 15 degrees; 3 km on bearing 60; straight down with the model on and off; view 6. Each at noon, with the sun under 10 degrees and at night, OSM buildings in frame.
@@ -298,7 +301,8 @@ On the GLB read back from disk, beside `measure.standard` (60,000 triangles), `f
 | Roofs: upper; terrace; rear wings; plant; bridge, both parts | 13.8; 9.55; 6.2; 4.95; 13.3 and 13.7 |
 | Trough; annexe; both raised roofs; box; roof light, each by a ray down | 4.7; 3.8; 7.1; 15.35; 16.2 |
 | Edges of those parts and the bridge roof's step, by level rays | As in the table of the base, within 0.05 |
-| Rays every 2 degrees round from 89.9 m, 9.5 below to 15 above on the main sides | Only mullions, whips, rear rail, lamps' posts; nothing else within 20 m |
+| Rays every 2 degrees round from 90.2 m, from just over the coping's edge (13.5 below at most) to 12 above | Only mullions, whips, rails, lamps' posts; nothing else within 20 m |
+| Rays every 0.1 degree from the eye that meet the Flight Center, placed as in the manifest, above its ground | The tower's coping lies before 1% of them at most |
 | Faces turned to the eye within 6 m of the axis, 80 to 95 m, coping, ceiling and mullions apart | 0 |
 | `obstruction_light` balls | 8, centres at 96.9 m |
 | Glow over mullions; materials that give light by factor | 0; `obstruction_light` alone |
@@ -306,15 +310,15 @@ On the GLB read back from disk, beside `measure.standard` (60,000 triangles), `f
 | Ray down into the recess at u 15, v 14, from 3 m **[C6]** | `dark_gap` at 0.3 m |
 | Pieces that touch nothing | 0 |
 
-**In the app:** eye 89.9 m above the model's ground within 0.05, flattening on and off; colours as in the table; cab at night L* 5 to 13; lamps red at 1 km from four sides; nothing glows at noon; no level top over L* 80 in low sun; no gap or floating edge at the foot, and none where the bridge meets Terminal 4.
+**In the app:** eye 90.2 m above the model's ground within 0.05, flattening on and off; colours as in the table; cab at night L* 5 to 13; lamps red at 1 km from four sides; nothing glows at noon; no level top over L* 80 in low sun; no gap or floating edge at the foot, and none where the bridge meets Terminal 4.
 
-**Prove by breaking:** undersides sloped to 70 m; fins cut at u 0.8; one cab pane flipped; base left out. Each must fail its gate.
+**Prove by breaking:** undersides sloped to 70 m; fins cut at u 0.8; one cab pane flipped; base left out; the eye set to 89.9 m. Each must fail its gate.
 
 ## UNCONFIRMED, and what is built
 
 | Item | Build |
 |---|---|
-| Cab floor and eye | Eye 89.9 m, good to 0.5 m; no published figure |
+| Cab floor and eye | Eye 90.2 m, chosen, good to 0.5 m ("View from inside the cab"); no published figure |
 | Two main sides of the cab, the shaft's rear joints | As the sides that were seen |
 | Exact pane count of the front | 14 |
 | Bridge columns, base's v negative side | S as above |

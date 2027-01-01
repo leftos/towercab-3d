@@ -110,6 +110,7 @@ The controller's eye is inside the tower model, so everything facing inward can 
 - **Mullions** (the bars between panes) and corner posts are closed boxes at their real width. They show from inside, as real ones do.
 - The cab roof is a closed slab with a dark ceiling (`#3A3C3E`) no lower than the window heads. Without it, rooftop equipment shows through the roof when looking up.
 - **No ledge at the sill.** The wall under the glass and the lowest edge of the glass use the same points, so no face of any width lies between them. A ledge 4 cm wide draws a hair-thin line across the whole airfield. Round walls under flat panes change to the panes' own corners before they reach the sill.
+- **A real parapet outside the cab's glass counts as outside deck** (proposed): it may cross the view as a deck does, and the wall under the glass still meets the glass in the same points.
 - **Posts and masts that stand in the controller's view** take their real colour from a photo: they are the nearest things on the screen.
 - Model no cab floor, consoles, blinds or stairs.
 - **Test:** from the manifest's `cameraPosition`, turn a full circle. Between 25° below and 15° above the horizon, only frames, outside railings and the outside deck may cross the view.

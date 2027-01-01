@@ -33,7 +33,7 @@ The script is split by part: `tower_sizes.py` (every size and paint), `tower_sha
 ### Seen in the app
 
 - **OSM's outline is drawn although it has no building tag:** a block 85 m high over base and bridge. The model hides it.
-- **Ground at the origin:** 28.63 m below the ellipsoid with terrain flattening on. With it off the model stands 0.08 m higher. The eye is 89.90 m over the model either way. The manifest's `height` alone would put it at 89.62 and 89.54 m, still in the glass.
+- **Ground at the origin:** 28.63 m below the ellipsoid with terrain flattening on. With it off the model stands 0.08 m higher. The eye is 90.20 m over the model either way. The manifest's `height` alone would put it at about 90.22 and 90.14 m, still in the glass.
 - **Window posts carried on behind the fascia drew dots through it** when they stood 0.03 m behind. At 0.25 m, moved straight towards the eye, none are left at 40 m, and the controller still sees one post up to the ceiling.
 - **The stills' camera by place does not keep the field of view of the view before.** For a zoomed still set `viewer.camera.frustum.fov` in `prepare`. Its `heightM` counts from the ellipsoid.
 - **Dark glass under open sky wants a rough, weak reflection.** At roughness 0.15 and a reflection of 5.5 the bulge's glass was as light as the bands beside it (L\* 33 to 41), and one pane a floor turned white at noon (L\* 96 to 99).
@@ -133,5 +133,4 @@ The script is split by part, as `flight_center_...` beside it: `skin` and `shell
 ### Still open
 
 - **Six faint marks are left on the south fin's wall** in the zoomed view from the cab, 1 to 2 L\* darker than the wall. They come from the edge of the roof between the fin's walls, whose top faces the cab at 1 degree or less. Only another slope of that roof would take them away.
-- **From the real cab the control tower's own ledge hides the middle of the building.** That belongs to the tower's model.
 - **The forecourt's present state** is unconfirmed, and nothing is built there.
