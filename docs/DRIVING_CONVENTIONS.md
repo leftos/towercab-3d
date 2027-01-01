@@ -500,7 +500,7 @@ Where the app can avoid opening a native surface while an agent drives it, it do
 
 The hook's own gaps are named the same way, each with its route. A setting it cannot change within one run is saved in the settings and the app relaunched: `renderingBackend` and `disabledMods`. A field it does not report is read from a screenshot or the log.
 
-A surface the page's accessibility tree cannot see into (the Cesium canvas) is read with a screenshot and acted on by clicking at the point `window.__tc3d.project` returns.
+A surface the page's accessibility tree cannot see into (the Cesium canvas) is read with a screenshot and acted on by clicking at the point `window.__tc3d.project` returns. A hook that reads pixels, or gives the box of an aircraft's label, would be better still; `window.__tc3d` has neither yet.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `GlobalSettings` in src/renderer/types/settings.ts; `AgentHarness` in src/renderer/types/harness.ts. Seen: documented.
 
 ### Read the app's errors from the unified log, not the whole file
