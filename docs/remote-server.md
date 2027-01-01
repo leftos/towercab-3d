@@ -31,7 +31,7 @@ pub struct ServerState {
 | `/` | GET | Serve React app (index.html) |
 | `/assets/*` | GET | Static assets (JS, CSS, images) |
 | `/api/global-settings` | GET | Read the remote view of the global settings (see "Settings exposed to remote clients") |
-| `/api/global-settings` | POST | Write global settings through `merge_remote_write`; answers with the remote view of what was stored |
+| `/api/global-settings` | PATCH | Merge a remote browser's changes into the global settings, through `merge_remote_write`; answers with the remote view of what was stored. `POST` and other methods get 405 |
 | `/api/mods/discover` | GET | List every mod folder: `[{id, path, modType, isGitRepo, repoName, official}]`; `path` is relative to the mods root (case kept, e.g. `mods/scenery/KOAK`), `id` is that path lowercased and is how `disabledMods` names the mod. Scenery installed in the store (`official: true`) follows the user's mods: `path` is `mods/.official/{ICAO}/{version}`, `id` is `mods/.official/{icao}` without the version, so an update keeps it |
 | `/api/mods/aircraft` | GET | List aircraft mods: `[{name, manifest}]` (no `path`) |
 | `/api/mods/file/*path` | GET | Serve any file under the mods root by its relative path (GLB models, manifests). A path under `.official/` comes from the scenery store instead, only as `{ICAO}/{version}/{manifest.json or model}` of a completely downloaded version; the list, unfinished files and a `.official` folder in the mods root are never served |
@@ -52,13 +52,15 @@ pub struct ServerState {
 | `/api/log` | POST | Remote client logging endpoint |
 | `/api/diagnostic` | POST | Save a diagnostic file on the host; answers `{filename}` only. A remote browser's "Diagnostic file saved" dialog reads "Saved on the host PC as:" and the file name |
 
-Dev builds only: under `pnpm run vite:headless` (port 5174; never `pnpm run dev`, `vite preview` or a build) the Vite dev server answers a read-only subset of this table itself, for headless agent checks (`scripts/dev/devApi.ts`; recipe in `DRIVING_CONVENTIONS.md`, rule headless-first-render-checks).
+Dev builds only: under `pnpm run vite:headless` (port 5174; never `pnpm run dev`, `vite preview` or a build) the Vite dev server answers a subset of this table itself, writing nothing to disk, for headless agent checks (`scripts/dev/devApi.ts`; recipe in `DRIVING_CONVENTIONS.md`, rule headless-first-render-checks).
 
-It serves `/api/global-settings` GET, the mod routes, `/api/tower-positions` GET, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/proxy` and `/api/dev-health`.
+It serves `/api/global-settings` GET and PATCH, the mod routes, `/api/tower-positions` GET, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/proxy` and `/api/dev-health`.
 
 Official scenery comes from no store there: the mod routes list the airport folders of the serving tree's `scenery/` (or `TC3D_SCENERY_DIR`) under the version in each airport's `manifest.json`, and serve only `.official/{ICAO}/{version}/{manifest.json or model.glb}` of that version from it.
 
-It differs from the desktop server: loopback sockets only (no private LAN ranges) with its own `Host` and `Origin` check, a 403 for `Sec-Fetch-Mode: navigate` and cross-site requests, `/api/proxy` limited to the METAR URL, `POST /api/global-settings` and `/api/log` answered 204 and dropped, other writes 405, WebSocket upgrades under `/api/` closed, and the ion token replaced by a placeholder with `/api/ion/v1/assets/<id>/endpoint` forwarding to Cesium ion.
+It differs from the desktop server: loopback sockets only (no private LAN ranges) with its own `Host` and `Origin` check, a 403 for `Sec-Fetch-Mode: navigate` and cross-site requests.
+
+Further, `/api/proxy` is limited to the METAR URL, `PATCH /api/global-settings` merged into a copy held in memory until the server stops (the settings file is never written) and answered with the remote view, `POST /api/log` answered 204 and dropped, other writes 405, WebSocket upgrades under `/api/` closed, and the ion token replaced by a placeholder with `/api/ion/v1/assets/<id>/endpoint` forwarding to Cesium ion.
 
 The desktop server is unchanged.
 
@@ -131,11 +133,11 @@ The dev build keeps its own file in the `com.towercab.viewer.dev` app data folde
 
 **Remote (Browser):**
 - Reads via `GET /api/global-settings`
-- Writes via `POST /api/global-settings`
+- Writes via `PATCH /api/global-settings`, sending only what the page changed
 - Local per-browser settings in `localStorage` (not synced)
 - Loading sends no write: in remote mode `initializeGlobalSettings()` and the viewport and display migrations skip their writes, so an iPad opening the page never changes the host's settings
 
-A host save that finds `global-settings.json` unparseable first copies it to `global-settings.json.corrupt-{unix seconds}` beside it, then replaces the file with the settings being saved (the vNAS tokens it held are lost).
+A host save that finds `global-settings.json` unparseable first copies it to `global-settings.json.corrupt-{unix seconds}` beside it, then replaces the file with the whole settings the desktop page sent with its changes (the vNAS tokens it held are lost). A missing file takes the whole settings too; otherwise only the changes are merged.
 
 ### Settings Flow
 
@@ -154,27 +156,37 @@ Host (Tauri)                            Remote (Browser)
      │                                        │        ↓
      │                                        │ globalSettingsStore.update()
      │                                        │        ↓
-     │                                        │ POST /api/global-settings
+     │                                        │ PATCH /api/global-settings (changes)
      │                                        │        ↓
      │<─────────────────────────────────────────────────│
      │        ↓                               │
      │ Server merges, writes global-settings.json │
 ```
 
+### What a save carries
+
+A page sends the host only what it changed since the two last agreed (`stores/hostSettings.ts`, `stores/settingsChanges.ts`), so its save leaves alone what another page saved meanwhile. The desktop command is `write_global_settings { settings, changes }`, and a remote browser sends the changes as the `PATCH` body.
+
+The host merges them in `with_changes` (`settings/changes.rs`): an object merges key by key, and anything else, null and lists included, replaces what is there. Of an airport, each bookmark slot merges by itself (null deletes it, a name alone renames it) and every other part, such as a default view, is replaced whole. An unknown key is ignored, and a value of the wrong type fails the save.
+
+Other open pages see a saved change only when they reload.
+
 ### Settings exposed to remote clients
 
-Both directions go through `remote_view` and `merge_remote_write` in `settings.rs`, so a remote browser never reads a secret or changes what only the host should hold.
+Both directions go through `remote_view` (`settings.rs`) and `merge_remote_write` (`settings/changes.rs`), so a remote browser never reads a secret or changes what only the host should hold.
 
 Host paths are not treated as secret, and converted GLBs embed their MSFS source folders (`gltfPath`, `textureDirs`); these responses still carry none: the shared settings, the MSFS model routes (`/api/msfs/index`, `/api/msfs/models`, `/api/msfs/convert`), the mod routes (`/api/mods/*`), `/api/diagnostic`, `/api/airport-surfaces` or `/api/aerodromes`, nor any error body:
 
-- **Read** (`remote_view`, used by the GET and by the POST's response): the settings with `realtraffic.licenseKey` and `vnasTokens` blanked, and `imagery.googleMapsApiKey` blanked unless `imagery.provider` is `google`. The Cesium ion token is kept: the remote viewer cannot start without it.
+- **Read** (`remote_view`, used by the GET and by the PATCH's response): the settings with `realtraffic.licenseKey` and `vnasTokens` blanked, and `imagery.googleMapsApiKey` blanked unless `imagery.provider` is `google`. The Cesium ion token is kept: the remote viewer cannot start without it.
 
   The host-private paths are blanked too: `fsltl.sourcePath`/`outputPath` and `msfsModels.communityPath`/`cacheDirectory` are `null` and `msfsModels.vmrFiles` is `[]`, so the shared settings carry no folder or file path on the host. Fields are blanked, not removed, because several have no serde default.
-- **Write** (`merge_remote_write`): the incoming object with every host-owned, host-private and secret field copied back from the stored file: `server`, `renderingBackend`, `imagery.provider` and `imagery.googleMapsApiKey`, `fsltl.sourcePath`/`outputPath`, `msfsModels.communityPath`/`vmrFiles`/`cacheDirectory`, `msfsModels.enableFsltl`/`enableAig`/`cacheLimitMB`/`textureScale`, the whole `realtraffic` block (source, radius, parked limit and license key) and `vnasTokens`.
+- **Write** (`merge_remote_write`): the stored settings with the remote changes merged in, then every host-owned, host-private and secret field copied back from the stored file.
+
+  Those are `server`, `renderingBackend`, `imagery.provider` and `imagery.googleMapsApiKey`, `fsltl.sourcePath`/`outputPath`, `msfsModels.communityPath`/`vmrFiles`/`cacheDirectory`, `msfsModels.enableFsltl`/`enableAig`/`cacheLimitMB`/`textureScale`, the whole `realtraffic` block (source, radius, parked limit and license key) and `vnasTokens`.
 
   The Cesium ion token is the one exception: a remote client may set it only while the host's is empty, and never overwrites one.
 - Every field has a class in `FIELD_CLASSES`: **public** (remote clients see and change it), **host-owned** (they see it but never change it), **host-private** (a path on the host: they neither see nor change it) or **secret** (hidden unless they need it, never changed). A test in `settings.rs` walks every JSON path of a fully populated `GlobalSettings` and requires each to be classed, so a new field fails it until classified.
-- `GET /api/global-settings` answers a 500 with exactly `Could not read the settings`, and `POST` with exactly `Could not save the settings`; the host log gets `[Server] Could not read the settings: <detail>` (or `Could not save ...`) at error level, since the detail can name the settings file's path.
+- `GET /api/global-settings` answers a 500 with exactly `Could not read the settings`, and `PATCH` with exactly `Could not save the settings`; the host log gets `[Server] Could not read the settings: <detail>` (or `Could not save ...`) at error level, since the detail can name the settings file's path.
 - Every other remote-reachable 500 body is fixed text too, with the detail in the host log as `[Server] <message>: <detail>`. The texts: `/api/airport-surfaces` "Could not load airport surfaces"; `/api/aerodromes` "Could not load aerodromes"; the mod routes "Could not list mods"; `GET /api/tower-positions` "Could not read tower positions" and `PUT` "Could not save the tower position"; `/api/vmr-rules` "Could not read VMR rules".
 
   `/api/tower-position-overrides` answers "Could not list tower position overrides".

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { msfsUpdatesSaved, useGlobalSettingsStore } from '@/stores/globalSettingsStore'
+import { takeAsKnown } from '@/stores/hostSettings'
 import { DEFAULT_GLOBAL_SETTINGS } from '@/types/settings'
 import { globalSettingsApi } from '@/utils/tauriApi'
 
@@ -17,6 +18,7 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.stubGlobal('window', { dispatchEvent: vi.fn() })
   useGlobalSettingsStore.setState({ ...structuredClone(DEFAULT_GLOBAL_SETTINGS), initialized: true })
+  takeAsKnown(DEFAULT_GLOBAL_SETTINGS)
 })
 
 afterEach(() => {
@@ -95,7 +97,7 @@ describe('msfsUpdatesSaved', () => {
       saved = true
     })
     await settle()
-    const second = updateMsfsModels({ textureScale: '1k' })
+    const second = updateMsfsModels({ textureScale: '512' })
     await settle()
     expect(releases).toHaveLength(2)
     releases[0]?.()

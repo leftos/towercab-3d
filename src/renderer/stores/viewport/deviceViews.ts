@@ -72,21 +72,26 @@ function inFixedOrder(_key: string, value: unknown): unknown {
   return Object.fromEntries(fields.sort(([a], [b]) => (a < b ? -1 : 1)))
 }
 
-/** The text of each config, kept because the one on screen is compared in every frame of a camera move */
-const configTexts = new WeakMap<AirportViewportConfig, string>()
+/** The text of each object compared, kept because the view on screen is compared in every frame of a camera move */
+const texts = new WeakMap<object, string>()
 
-function textOf(config: AirportViewportConfig | undefined): string {
-  if (!config) return ''
-  const kept = configTexts.get(config)
+function textOf(saved: object | undefined): string {
+  if (!saved) return ''
+  const kept = texts.get(saved)
   if (kept !== undefined) return kept
-  const text = JSON.stringify(config, inFixedOrder)
-  configTexts.set(config, text)
+  const text = JSON.stringify(saved, inFixedOrder)
+  texts.set(saved, text)
   return text
 }
 
-/** Whether two configs of an airport hold the same, whatever the order of their keys and the fields that are no view */
-export function isSameConfig(a: AirportViewportConfig | undefined, b: AirportViewportConfig | undefined): boolean {
+/** Whether two parts of a config hold the same, whatever the order of their keys and the fields that are no view */
+export function isSamePart(a: object | undefined, b: object | undefined): boolean {
   return a === b || textOf(a) === textOf(b)
+}
+
+/** Whether two configs of an airport hold the same, by the rule for their parts */
+export function isSameConfig(a: AirportViewportConfig | undefined, b: AirportViewportConfig | undefined): boolean {
+  return isSamePart(a, b)
 }
 
 /** Stored viewports as they open: an older version stored a look-at with them. The camera's version stays as stored */

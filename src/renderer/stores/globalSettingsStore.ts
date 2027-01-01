@@ -18,6 +18,7 @@
 
 import { create } from 'zustand'
 import { listVmrFiles } from '@/services/fsltlApi'
+import { saveToHost, startOverOnHost, takeAsKnown } from '@/stores/hostSettings'
 import { VIEWPORT_MIGRATION_KEY } from '@/stores/viewport/viewportMigrations'
 import type {
   DatablockDirection,
@@ -351,9 +352,6 @@ interface GlobalSettingsState extends GlobalSettings {
   /** Update server configuration */
   updateServer: (updates: Partial<GlobalSettings['server']>) => Promise<void>
 
-  /** Update viewport settings (camera positions, bookmarks) */
-  updateViewports: (updates: Partial<GlobalViewportSettings>) => Promise<void>
-
   /** Set entire viewport settings (for bulk updates from viewportStore) */
   setViewports: (viewports: GlobalViewportSettings) => Promise<void>
 
@@ -369,14 +367,8 @@ interface GlobalSettingsState extends GlobalSettings {
   /** Update disabled mods list */
   updateDisabledMods: (disabledMods: string[]) => Promise<void>
 
-  /** Reset to default settings */
-  resetToDefaults: () => Promise<void>
-
   /** Get current settings (without actions) */
   getSettings: () => GlobalSettings
-
-  /** Refresh settings from disk/server (used for sync) */
-  refresh: () => Promise<void>
 }
 
 /** An error's name, or unknown error for anything else; a thrown value's text is never used */
@@ -385,11 +377,10 @@ function errorName(error: unknown): string {
 }
 
 /**
- * Save settings to disk via Tauri or HTTP API
- * In remote browser mode, saves via HTTP which updates the host settings
+ * Save what the page changed of the settings, via Tauri or the HTTP API
  *
- * Until a read has succeeded the store holds defaults, so nothing is saved: a save sends every
- * setting and would replace the user's.
+ * Until a read has succeeded the store holds defaults, so nothing is saved: what the host holds is
+ * not known, and the defaults would count as changes to it.
  */
 async function saveSettings(settings: GlobalSettings): Promise<void> {
   if (!useGlobalSettingsStore.getState().initialized) {
@@ -397,7 +388,7 @@ async function saveSettings(settings: GlobalSettings): Promise<void> {
     return
   }
   try {
-    await globalSettingsApi.write(settings)
+    await saveToHost(settings)
     completeRetryMark(DISPLAY_MIGRATION_KEY)
     completeRetryMark(MSFS_MIGRATION_KEY)
   } catch (error) {
@@ -533,7 +524,7 @@ async function readSettings(): Promise<SettingsRead> {
  */
 async function saveMigrated(settings: GlobalSettings, what: string): Promise<boolean> {
   try {
-    await globalSettingsApi.write(settings)
+    await saveToHost(settings)
     console.log(`[GlobalSettings] Migrated ${what}, saved to disk`)
     return true
   } catch (error) {
@@ -652,7 +643,9 @@ async function storeRead(read: SettingsRead): Promise<void> {
     setLoadState({ loading: false, loadFailure: read.failure, error: read.message })
     return
   }
-  const settings = await migrateSettings(mergeWithDefaults(read.settings))
+  const loaded = mergeWithDefaults(read.settings)
+  takeAsKnown(loaded)
+  const settings = await migrateSettings(loaded)
   setLoadState({
     ...settings,
     initialized: true,
@@ -680,7 +673,7 @@ async function startOver(): Promise<void> {
   }
   try {
     // The host copies the damaged file aside before it writes
-    await globalSettingsApi.write(DEFAULT_GLOBAL_SETTINGS)
+    await startOverOnHost(DEFAULT_GLOBAL_SETTINGS)
   } catch (error) {
     const message = errorMessage(error)
     console.error('[GlobalSettings] Failed to start over with defaults:', message)
@@ -891,24 +884,6 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
     await saveSettings(get().getSettings())
   },
 
-  updateViewports: async (updates: Partial<GlobalViewportSettings>) => {
-    const state = get()
-    const newViewports: GlobalViewportSettings = {
-      ...state.viewports,
-      ...updates,
-      // Deep merge airportConfigs if provided
-      airportConfigs: updates.airportConfigs
-        ? { ...state.viewports.airportConfigs, ...updates.airportConfigs }
-        : state.viewports.airportConfigs,
-      // Deep merge orbitSettings if provided
-      orbitSettings: updates.orbitSettings
-        ? { ...state.viewports.orbitSettings, ...updates.orbitSettings }
-        : state.viewports.orbitSettings,
-    }
-    set({ viewports: newViewports })
-    await saveSettings(get().getSettings())
-  },
-
   setViewports: async (viewports: GlobalViewportSettings) => {
     set({ viewports })
     await saveSettings(get().getSettings())
@@ -1010,12 +985,6 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
     await saveSettings(get().getSettings())
   },
 
-  resetToDefaults: async () => {
-    chooseCacheFolder()
-    set({ ...DEFAULT_GLOBAL_SETTINGS })
-    await saveSettings(DEFAULT_GLOBAL_SETTINGS)
-  },
-
   getSettings: (): GlobalSettings => {
     const state = get()
     return {
@@ -1030,16 +999,6 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
       viewports: state.viewports,
       display: state.display,
       disabledMods: state.disabledMods,
-    }
-  },
-
-  refresh: async () => {
-    try {
-      // Reload settings from disk/server
-      set(mergeWithDefaults(await globalSettingsApi.read()))
-      console.log('[GlobalSettings] Refreshed from server')
-    } catch (error) {
-      console.error('[GlobalSettings] Failed to refresh:', error)
     }
   },
 }))
@@ -1101,13 +1060,6 @@ export function useMsfsModelSettings(): MSFSModelSettings {
  */
 export function useGlobalSettingsInitialized(): boolean {
   return useGlobalSettingsStore((state) => state.initialized)
-}
-
-/**
- * Hook to get viewport settings
- */
-export function useViewportSettings(): GlobalViewportSettings {
-  return useGlobalSettingsStore((state) => state.viewports)
 }
 
 /**

@@ -18,6 +18,13 @@ use tauri::Manager;
 use crate::model_cache::generation::CacheGeneration;
 use crate::normalize_path_string;
 
+mod changes;
+
+use changes::write_host_settings;
+#[cfg(test)]
+pub use changes::write_host_settings_file;
+pub use changes::{apply_remote_write, merge_remote_write};
+
 // =============================================================================
 // FSLTL SETTINGS
 // =============================================================================
@@ -280,8 +287,9 @@ pub struct GlobalAirportViewportConfig {
     pub default_3d: Option<GlobalViewModeDefaults>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default_2d: Option<GlobalViewModeDefaults>,
-    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
-    pub bookmarks: std::collections::HashMap<String, GlobalCameraBookmark>,
+    /// The bookmarks by slot; `None` when nothing is known of them, an empty map when there are none
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bookmarks: Option<std::collections::HashMap<String, GlobalCameraBookmark>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub datablock_position: Option<u8>, // 1-9 numpad position
     /// Inset viewport configurations (geometry and camera state)
@@ -918,34 +926,6 @@ pub fn remote_view(settings: &GlobalSettings) -> GlobalSettings {
     view
 }
 
-/// The settings to store after a remote client posts `incoming`: its public fields, with
-/// every host-owned, host-private and secret field of `FIELD_CLASSES` kept from `existing`. The one
-/// exception is the Cesium ion token, taken from `incoming` while the host has none. The
-/// incoming `disabledMods` are stored as mod ids (`migrate_disabled_mods`).
-pub fn merge_remote_write(existing: &GlobalSettings, incoming: GlobalSettings) -> GlobalSettings {
-    let mut merged = incoming;
-    merged.disabled_mods = migrate_disabled_mods(std::mem::take(&mut merged.disabled_mods));
-    if !existing.cesium_ion_token.is_empty() {
-        merged.cesium_ion_token = existing.cesium_ion_token.clone();
-    }
-    merged.rendering_backend = existing.rendering_backend.clone();
-    merged.imagery.provider = existing.imagery.provider.clone();
-    merged.imagery.google_maps_api_key = existing.imagery.google_maps_api_key.clone();
-    merged.fsltl.source_path = existing.fsltl.source_path.clone();
-    merged.fsltl.output_path = existing.fsltl.output_path.clone();
-    merged.msfs_models.community_path = existing.msfs_models.community_path.clone();
-    merged.msfs_models.vmr_files = existing.msfs_models.vmr_files.clone();
-    merged.msfs_models.cache_directory = existing.msfs_models.cache_directory.clone();
-    merged.msfs_models.enable_fsltl = existing.msfs_models.enable_fsltl;
-    merged.msfs_models.enable_aig = existing.msfs_models.enable_aig;
-    merged.msfs_models.cache_limit_mb = existing.msfs_models.cache_limit_mb;
-    merged.msfs_models.texture_scale = existing.msfs_models.texture_scale.clone();
-    merged.server = existing.server.clone();
-    merged.realtraffic = existing.realtraffic.clone();
-    merged.vnas_tokens = existing.vnas_tokens.clone();
-    merged
-}
-
 // =============================================================================
 // PERSISTENCE FUNCTIONS
 // =============================================================================
@@ -1019,18 +999,6 @@ pub fn read_remote_view(settings_file: &Path) -> Result<GlobalSettings, String> 
     Ok(remote_view(&read_settings_file(settings_file)?))
 }
 
-/// Store a remote client's settings through `merge_remote_write` and return the remote view
-/// of what was stored
-pub fn apply_remote_write(
-    settings_file: &Path,
-    incoming: GlobalSettings,
-) -> Result<GlobalSettings, String> {
-    let stored = update_settings_file(settings_file, |existing| {
-        merge_remote_write(&existing, incoming)
-    })?;
-    Ok(remote_view(&stored))
-}
-
 /// Held across every read-modify-write of the settings file, so no write in this process
 /// lands between another's read and its write
 static SETTINGS_FILE_LOCK: Mutex<()> = Mutex::new(());
@@ -1046,20 +1014,25 @@ fn update_settings_file(
     settings_file: &Path,
     change: impl FnOnce(GlobalSettings) -> GlobalSettings,
 ) -> Result<GlobalSettings, String> {
-    update_settings_file_with(settings_file, |file| Ok(read_settings_file(file)?), change)
+    update_settings_file_with(
+        settings_file,
+        |file| Ok(read_settings_file(file)?),
+        |existing| Ok(change(existing)),
+    )
 }
 
-/// `update_settings_file`, reading the existing settings with `read`
-fn update_settings_file_with(
+/// `update_settings_file`, reading the existing settings with `read`; an error of `change`
+/// leaves the file as it was
+fn update_settings_file_with<T>(
     settings_file: &Path,
-    read: fn(&Path) -> Result<GlobalSettings, String>,
-    change: impl FnOnce(GlobalSettings) -> GlobalSettings,
+    read: fn(&Path) -> Result<T, String>,
+    change: impl FnOnce(T) -> Result<GlobalSettings, String>,
 ) -> Result<GlobalSettings, String> {
     // The lock guards no data, so a holder's panic leaves nothing inconsistent behind
     let _guard = SETTINGS_FILE_LOCK
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
-    let updated = change(read(settings_file)?);
+    let updated = change(read(settings_file)?)?;
     write_settings_file(settings_file, &updated)?;
     Ok(updated)
 }
@@ -1154,68 +1127,39 @@ fn disabled_mod_id(entry: String) -> Option<String> {
     Some(format!("mods/{}", rest.join("/")))
 }
 
-/// Write global settings from the host webview to disk
+/// Merge what the host webview changed into the settings file
 ///
-/// The stored vNAS tokens are kept whatever `settings` holds: only Rust writes them.
+/// The whole `settings` are stored only when there is no file to merge into, or a damaged one.
+/// The stored vNAS tokens are kept whatever either holds: only Rust writes them.
 #[tauri::command]
 pub fn write_global_settings(
     app: tauri::AppHandle,
     settings: GlobalSettings,
+    changes: serde_json::Value,
 ) -> Result<(), String> {
     let settings_file = get_global_settings_file(&app)?;
     crate::model_cache::follow_settings_write(&app, |compare| {
-        write_host_settings(&settings_file, settings, &ALLOW_NON_LOCAL_CLIENTS, compare)
+        write_host_settings(
+            &settings_file,
+            settings,
+            changes,
+            &ALLOW_NON_LOCAL_CLIENTS,
+            compare,
+        )
     })
 }
 
-/// `write_host_settings` with nobody to show the model settings to.
-#[cfg(test)]
-pub fn write_host_settings_file(
-    settings_file: &Path,
-    settings: GlobalSettings,
-    allow_non_local_clients: &AtomicBool,
-) -> Result<(), String> {
-    write_host_settings(settings_file, settings, allow_non_local_clients, |_, _| {})
-}
-
-/// Write the host's settings, keeping the vNAS tokens already in the file, and publish
-/// `server.allowNonLocalClients` to `allow_non_local_clients`. An empty incoming Cesium ion
-/// token keeps the stored one; an existing file that does not parse is set aside first.
-/// `before_write` is shown the old and the new model settings under the settings lock, before the
-/// new ones are in the file.
-fn write_host_settings(
-    settings_file: &Path,
-    settings: GlobalSettings,
-    allow_non_local_clients: &AtomicBool,
-    before_write: impl FnOnce(&MsfsModelSettings, &MsfsModelSettings),
-) -> Result<(), String> {
-    let stored = update_settings_file_with(settings_file, read_or_set_aside, |existing| {
-        before_write(&existing.msfs_models, &settings.msfs_models);
-        let mut stored = GlobalSettings {
-            vnas_tokens: existing.vnas_tokens,
-            ..settings
-        };
-        // An ion token a remote client set while the host had none survives a host webview
-        // that still holds the empty token it loaded
-        if stored.cesium_ion_token.is_empty() {
-            stored.cesium_ion_token = existing.cesium_ion_token;
-        }
-        stored
-    })?;
-    allow_non_local_clients.store(stored.server.allow_non_local_clients, Ordering::SeqCst);
-    Ok(())
-}
-
-/// Read the settings file for a host write. A file that does not parse is copied aside to
-/// `<name>.corrupt-<unix seconds>` and the defaults returned, so the host can save again;
-/// the vNAS tokens it held are lost. The original stays until the write replaces it. Writes
-/// go through a rename, so a file that does not parse is corrupt, not half-written.
-fn read_or_set_aside(settings_file: &Path) -> Result<GlobalSettings, String> {
+/// Read the settings file for a host write, or `None` when there is no such file. A file that
+/// does not parse is copied aside to `<name>.corrupt-<unix seconds>` and `None` returned, so the
+/// host can save again; the vNAS tokens it held are lost. The original stays until the write
+/// replaces it. Writes go through a rename, so a file that does not parse is corrupt, not
+/// half-written.
+fn read_or_set_aside(settings_file: &Path) -> Result<Option<GlobalSettings>, String> {
     let Some(content) = read_settings_bytes(settings_file)? else {
-        return Ok(GlobalSettings::default());
+        return Ok(None);
     };
     match serde_json::from_slice(&content) {
-        Ok(settings) => Ok(settings),
+        Ok(settings) => Ok(Some(settings)),
         Err(parse_error) => {
             let aside = set_aside(settings_file)?;
             tracing::warn!(
@@ -1223,7 +1167,7 @@ fn read_or_set_aside(settings_file: &Path) -> Result<GlobalSettings, String> {
                 aside,
                 parse_error
             );
-            Ok(GlobalSettings::default())
+            Ok(None)
         }
     }
 }
@@ -1352,10 +1296,13 @@ pub(crate) mod host_path_walk {
 }
 
 #[cfg(test)]
+mod changes_tests;
+#[cfg(test)]
 mod folder_change_tests;
 
 #[cfg(test)]
 mod tests {
+    use super::changes::every_setting_of;
     use super::host_path_walk::{assert_holds_no_host_path, HOST_PATHS};
     use super::*;
     use serde_json::Value;
@@ -1422,14 +1369,14 @@ mod tests {
             main_camera: Some(camera_state()),
             default_3d: Some(view_mode_defaults()),
             default_2d: Some(view_mode_defaults()),
-            bookmarks: HashMap::from([("1".to_string(), bookmark)]),
+            bookmarks: Some(HashMap::from([("1".to_string(), bookmark)])),
             datablock_position: Some(7),
             insets: vec![inset],
         }
     }
 
     /// Settings with every optional field and collection populated and a sentinel in every secret.
-    fn populated() -> GlobalSettings {
+    pub(super) fn populated() -> GlobalSettings {
         GlobalSettings {
             cesium_ion_token: "SECRET-ion".to_string(),
             rendering_backend: "vulkan".to_string(),
@@ -1477,7 +1424,7 @@ mod tests {
     }
 
     /// Collects every leaf path: object keys joined by `.`, `[]` after an array of objects.
-    fn collect_leaf_paths(value: &Value, path: &str, out: &mut Vec<String>) {
+    pub(super) fn collect_leaf_paths(value: &Value, path: &str, out: &mut Vec<String>) {
         let join = |key: &str| {
             if path.is_empty() {
                 key.to_string()
@@ -1511,7 +1458,7 @@ mod tests {
                 .all(|(want, got)| want == got || *want == "*")
     }
 
-    fn value_at<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
+    pub(super) fn value_at<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
         path.split('.').try_fold(value, |node, key| node.get(key))
     }
 
@@ -1807,7 +1754,7 @@ mod tests {
         let incoming: GlobalSettings =
             serde_json::from_value(populated_json_with_leader_distance(serde_json::json!(2.5)))
                 .expect("a half step is a valid leader distance");
-        apply_remote_write(&remote_file.0, incoming).expect("remote write");
+        apply_remote_write(&remote_file.0, every_setting_of(&incoming)).expect("remote write");
         let stored = read_settings_file(&remote_file.0).expect("read back");
         assert_eq!(
             serde_json::to_value(&stored).expect("serialise stored")["display"]["leaderDistance"],
@@ -1865,10 +1812,10 @@ mod tests {
 
     /// A settings file path in a fresh, empty folder under the system temp folder, removed
     /// when dropped.
-    struct TempSettingsFile(PathBuf);
+    pub(super) struct TempSettingsFile(pub(super) PathBuf);
 
     impl TempSettingsFile {
-        fn new(name: &str) -> Self {
+        pub(super) fn new(name: &str) -> Self {
             let dir =
                 std::env::temp_dir().join(format!("tc3d-settings-{}-{}", name, std::process::id()));
             if dir.exists() {
@@ -1962,7 +1909,8 @@ mod tests {
 
         let file = TempSettingsFile::new("remote-write-disabled-mods");
         write_settings_file(&file.0, &populated()).expect("seed settings file");
-        let echoed = apply_remote_write(&file.0, incoming).expect("remote write");
+        let echoed =
+            apply_remote_write(&file.0, every_setting_of(&incoming)).expect("remote write");
         assert_eq!(echoed.disabled_mods, ["mods/aircraft/b738"]);
         let text = fs::read_to_string(&file.0).expect("read stored file");
         assert!(
@@ -2096,10 +2044,10 @@ mod tests {
 
         let mut incoming = remote_view(&host);
         incoming.imagery.provider = "google".to_string();
-        let echo = apply_remote_write(&file.0, incoming).expect("remote write");
+        let echo = apply_remote_write(&file.0, every_setting_of(&incoming)).expect("remote write");
         let get = read_remote_view(&file.0).expect("remote read");
 
-        for (label, view) in [("POST echo", &echo), ("GET", &get)] {
+        for (label, view) in [("PATCH echo", &echo), ("GET", &get)] {
             assert_eq!(view.imagery.provider, "cesium", "{label} provider");
             assert_eq!(view.imagery.google_maps_api_key, "", "{label} Google key");
         }

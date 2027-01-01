@@ -187,10 +187,10 @@ aircraftFilterStore
 
 ```
 datablockPositionStore
-├─ globalPosition: number (1-9 numpad-style, default 9 = top-right)
-├─ perAircraftPositions: Map<callsign, number>
-├─ autoRearrange: boolean
-├─ Per-aircraft positions now in globalSettingsStore (shared across devices)
+├─ aircraftOverrides: Map<callsign, position> (1-9 numpad-style; session only)
+├─ pendingDirection: the typed direction waiting for Enter or a click
+├─ labelBounds: each frame's label boxes
+├─ The airport's own label position is in viewportStore (shared across devices)
 └─ Used by:
      ├─ useDatablockLayer (publishes each frame's label click areas)
      ├─ useCesiumLabels (label positioning)

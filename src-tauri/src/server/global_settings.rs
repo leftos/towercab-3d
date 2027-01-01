@@ -2,7 +2,13 @@
 
 use std::sync::Arc;
 
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{
+    extract::State,
+    handler::Handler,
+    http::StatusCode,
+    routing::{get, MethodRouter},
+    Json,
+};
 
 use crate::settings::{
     apply_remote_write, get_global_settings_file, read_remote_view, GlobalSettings,
@@ -10,7 +16,7 @@ use crate::settings::{
 
 use super::{remote_error, run_blocking, ServerState};
 
-/// Which settings route an error came from: `GET` reads the settings file, `POST` writes it.
+/// Which settings route an error came from: `GET` reads the settings file, `PATCH` writes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SettingsRoute {
     Read,
@@ -27,6 +33,23 @@ fn settings_error(route: SettingsRoute, detail: String) -> (StatusCode, String) 
     remote_error(message, detail)
 }
 
+/// The methods of `/api/global-settings`: `GET` runs `read`, `PATCH` runs `write`, and any other
+/// gets a 405. `POST` is none of them: a page that posts its whole settings would undo what others
+/// saved.
+pub(super) fn settings_methods<S, Read, ReadArgs, Write, WriteArgs>(
+    read: Read,
+    write: Write,
+) -> MethodRouter<S>
+where
+    S: Clone + Send + Sync + 'static,
+    Read: Handler<ReadArgs, S>,
+    ReadArgs: 'static,
+    Write: Handler<WriteArgs, S>,
+    WriteArgs: 'static,
+{
+    get(read).patch(write)
+}
+
 /// GET /api/global-settings - Return the remote view of the global settings
 pub(super) async fn get_global_settings(
     State(state): State<Arc<ServerState>>,
@@ -39,16 +62,16 @@ pub(super) async fn get_global_settings(
     Ok(Json(view))
 }
 
-/// POST /api/global-settings - Store a remote client's settings, keeping every host-owned
-/// and secret field, and return the remote view of the result
+/// PATCH /api/global-settings - Merge a remote client's changes into the settings, keeping every
+/// host-owned and secret field, and return the remote view of the result
 pub(super) async fn update_global_settings(
     State(state): State<Arc<ServerState>>,
-    Json(incoming): Json<GlobalSettings>,
+    Json(changes): Json<serde_json::Value>,
 ) -> Result<Json<GlobalSettings>, (StatusCode, String)> {
     let failed = |e: String| settings_error(SettingsRoute::Write, e);
     let settings_file = get_global_settings_file(&state.app_handle).map_err(failed)?;
 
-    let view = run_blocking(move || apply_remote_write(&settings_file, incoming))
+    let view = run_blocking(move || apply_remote_write(&settings_file, changes))
         .await
         .map_err(failed)?;
 
@@ -58,8 +81,43 @@ pub(super) async fn update_global_settings(
 
 #[cfg(test)]
 mod tests {
+    use axum::Router;
+
     use super::*;
+    use crate::server::test_support::serve_on_loopback;
     use crate::settings::host_path_walk::{assert_holds_no_host_path, HOST_PATHS};
+
+    #[tokio::test]
+    async fn a_whole_post_is_refused_and_changes_go_by_patch() {
+        let route = settings_methods(|| async { "read" }, || async { "written" });
+        let app = Router::new()
+            .route("/api/global-settings", route)
+            .fallback(|| async { "page" });
+        let (addr, server) = serve_on_loopback(app).await;
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .expect("build a client");
+
+        let mut answers = Vec::new();
+        for method in ["GET", "PATCH", "POST", "PUT"] {
+            let method = reqwest::Method::from_bytes(method.as_bytes()).expect("a method");
+            let response = client
+                .request(method, format!("http://{addr}/api/global-settings"))
+                .send()
+                .await
+                .expect("an answer");
+            let status = response.status().as_u16();
+            answers.push((status, response.text().await.expect("a body")));
+        }
+        server.abort();
+
+        let expected = [(200, "read"), (200, "written"), (405, ""), (405, "")];
+        assert_eq!(
+            answers,
+            expected.map(|(status, body)| (status, body.to_string()))
+        );
+    }
 
     #[test]
     fn settings_errors_send_fixed_text_holding_no_host_path() {

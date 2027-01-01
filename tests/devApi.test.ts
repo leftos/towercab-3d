@@ -307,12 +307,11 @@ describe('devApi', () => {
     const json = { 'content-type': 'application/json' }
 
     const save = await send(port, '/api/global-settings', {
-      method: 'POST',
+      method: 'PATCH',
       headers: { ...json, ...SAME_ORIGIN },
       body: posted,
     })
-    expect(save.status).toBe(204)
-    expect(save.body).toBe('')
+    expect(save.status).toBe(200)
     expect((await send(port, '/api/log', { method: 'POST', headers: json, body: '[{"msg":"SECRET-log"}]' })).status).toBe(
       204,
     )
@@ -321,6 +320,7 @@ describe('devApi', () => {
       ['PUT', '/api/tower-positions/KOAK'],
       ['POST', '/api/msfs/convert'],
       ['DELETE', '/api/global-settings'],
+      ['POST', '/api/global-settings'],
       ['POST', '/api/mods/discover'],
     ]) {
       const reply = await send(port, path, { method, headers: { ...json, ...SAME_ORIGIN }, body: posted })

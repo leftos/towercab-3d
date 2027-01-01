@@ -121,7 +121,7 @@ viewportStore.saveBookmark(slot=42, name?)
                   ↓
               globalSettingsStore.setViewports() → globalSettingsApi.write()
                   ├─ Desktop: write_global_settings → global-settings.json
-                  └─ Remote: POST /api/global-settings
+                  └─ Remote: PATCH /api/global-settings
 
 User types ".42" (no trailing dot)
     ↓
@@ -133,6 +133,8 @@ useCesiumCamera detects the change and moves the camera
 ```
 
 A saved default view (`saveCurrentAsDefault`) takes the same path. A page reads the default views, bookmarks and label positions in `global-settings.json` when it loads (`loadFromGlobalSettings`), so another device sees a new bookmark on its next load.
+
+A save carries only what the page changed, each bookmark slot by itself ([settings.md](settings.md), "Settings Persistence Flow"). An airport whose last bookmark was deleted keeps an empty `bookmarks` map, which a load takes as none left; without the key, a device keeps its own.
 
 The sync works by comparing configs, so an action that changes a saved view builds new config objects rather than editing the stored ones. An inset never syncs, and `globalSettingsApi.write` blocks a write from one.
 
@@ -146,7 +148,7 @@ An empty `viewports` list means the device has no view. `viewsToOpen` (`stores/v
 
 Such a view is stored only once it differs from what opened (`openedView`, `isUntouched`), and the heading and pitch a flight writes do not count (`withFlightWritten`). A turn by hand does nothing during a flight ("Flights" above), so it does not change the stored view.
 
-Every page of a device shares the one entry. `stores/viewport/viewStorage.ts` writes only the airports its page changed, judged by content, and a selection takes what another page stored since (`latestOf`).
+Every page of a device shares the one entry. `stores/viewport/viewStorage.ts` writes only what its page changed (each airport's view, each bookmark and each other shared value), judged by content, and a selection takes what another page stored since (`latestOf`).
 
 `mainCamera` and `insets` in `global-settings.json` are never written. The desktop reads them once, for airports it has no view of (`takeSharedViews`, mark `viewport-store-device-views`). A browser lays each `tc3d-url-cam:{ICAO}` camera over that airport's view and removes the key (`takePlainUrlCameras`).
 
@@ -326,6 +328,7 @@ useInsetTurns(viewer, { isInset, maxFps })
 - `stores/viewportStore.ts`: PRIMARY CAMERA STORE
 - `stores/viewport/deviceViews.ts`, `stores/viewport/viewStorage.ts`: the views a device keeps, and the storage entry its pages share
 - `stores/binocularStore.ts`, `stores/binocularPress.ts`: the zoom's state, not saved, and what a press of the key or button does
+- `stores/viewport/sharedAirports.ts`: what of the shared airport data a page changed, and what the host holds after it
 - `stores/viewport/followStart.ts`: what a view's camera becomes when a follow starts
 - `stores/viewport/mainFlight.ts`: the record of the main view's flight and `isMainFlying`
 - `stores/viewResets.ts`: tells of a view about to be put back to a default (`tellViewReset`) or given a new camera (`tellViewSet`); imports no store

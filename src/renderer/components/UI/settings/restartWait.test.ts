@@ -5,6 +5,7 @@ import type { SettingDef } from '@/components/UI/settings/registry/types'
 import { createRestartWait, restartNow, restartText } from '@/components/UI/settings/restartWait'
 import { type AuthResult, realTrafficService } from '@/services/RealTrafficService'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
+import { takeAsKnown } from '@/stores/hostSettings'
 import { useRealTrafficStore } from '@/stores/realTrafficStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
@@ -105,6 +106,7 @@ beforeEach(() => {
   useSettingsStore.getState().resetToDefaults()
   setMsaa(4)
   useGlobalSettingsStore.setState({ ...structuredClone(DEFAULT_GLOBAL_SETTINGS), initialized: false })
+  takeAsKnown(DEFAULT_GLOBAL_SETTINGS)
   useRealTrafficStore.setState({
     status: 'disconnected',
     isPro: false,
@@ -163,7 +165,7 @@ describe('the settings that wait for a restart', () => {
   it('count an import and a repair like any change', async () => {
     const wait = freshPage()
     load('gl')
-    await useGlobalSettingsStore.getState().resetToDefaults()
+    await useGlobalSettingsStore.getState().setRenderingBackend('d3d11')
     expect(wait.waitingIds()).toEqual([BACKEND])
   })
 
@@ -346,7 +348,10 @@ describe('restartNow', () => {
       order.push('restart')
     })
     await restartNow()
-    expect(globalSettingsApi.write).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ renderingBackend: 'gl' }))
+    expect(globalSettingsApi.write).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ renderingBackend: 'gl' }),
+      { renderingBackend: 'gl' },
+    )
     expect(order).toEqual(['saved', 'restart'])
     expect(feedback()).toBeNull()
   })
@@ -369,6 +374,7 @@ describe('restartNow', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(globalSettingsApi.write).mockRejectedValue(new Error('disk full'))
     load()
+    setBackend('gl')
     await restartNow()
     expect(restartHost).not.toHaveBeenCalled()
     expect(error).toHaveBeenCalledOnce()
@@ -383,17 +389,19 @@ describe('restartNow', () => {
       useGlobalSettingsStore.setState({ viewports: changed })
     })
     await restartNow()
-    expect(globalSettingsApi.write).toHaveBeenCalledWith(expect.objectContaining({ viewports: changed }))
+    expect(globalSettingsApi.write).toHaveBeenCalledWith(expect.objectContaining({ viewports: changed }), {
+      viewports: { orbitSettings: { distance: 4500 } },
+    })
   })
 
   it('waits for a model update that is still saving and writes its change', async () => {
     vi.stubGlobal('window', { dispatchEvent: vi.fn() })
     load()
-    setBackend('gl')
     const write = vi.mocked(globalSettingsApi.write)
     const release = holdNextSave()
     const updating = useGlobalSettingsStore.getState().updateMsfsModels({ textureScale: '2k' })
     for (let turn = 0; turn < 10; turn++) await Promise.resolve()
+    setBackend('gl')
     const restarting = restartNow()
     for (let turn = 0; turn < 10; turn++) await Promise.resolve()
     expect(restartHost).not.toHaveBeenCalled()
@@ -408,6 +416,10 @@ describe('restartNow', () => {
         msfsModels: expect.objectContaining({ textureScale: '2k' }),
       }),
     )
+    expect(write.mock.calls.map(([, changes]) => changes)).toEqual([
+      { msfsModels: { textureScale: '2k' } },
+      { renderingBackend: 'gl' },
+    ])
     expect(restartHost).toHaveBeenCalledOnce()
   })
 
@@ -567,8 +579,8 @@ describe('restartNow', () => {
 
   describe('when RealTraffic is connected while model settings are still saving', () => {
     const write = () => vi.mocked(globalSettingsApi.write)
-    const changeModels = () => {
-      void useGlobalSettingsStore.getState().updateMsfsModels({ textureScale: '2k' })
+    const changeModels = (textureScale: '2k' | '512' = '2k') => {
+      void useGlobalSettingsStore.getState().updateMsfsModels({ textureScale })
     }
 
     beforeEach(() => {
@@ -595,6 +607,7 @@ describe('restartNow', () => {
       const restarting = restartNow()
       await settle()
       useRealTrafficStore.setState({ status: 'connected' })
+      setBackend('gl')
       order.push('model save ends')
       endSave()
       await restarting
@@ -618,11 +631,12 @@ describe('restartNow', () => {
       endFirstSave()
       await settle()
       const endSecondSave = holdNextSave()
-      changeModels()
+      changeModels('512')
       endSignOut(true)
       await settle()
       expect(write()).toHaveBeenCalledTimes(2)
       expect(restartHost).not.toHaveBeenCalled()
+      setBackend('gl')
       endSecondSave()
       await restarting
       expect(write()).toHaveBeenCalledTimes(3)
@@ -653,7 +667,7 @@ describe('restartNow', () => {
       await vi.advanceTimersByTimeAsync(6000)
       deauthenticate.mockImplementationOnce(async () => {
         holdNextSave()
-        changeModels()
+        changeModels('512')
         return true
       })
       useRealTrafficStore.setState({ status: 'connected', isPolling: true })
@@ -717,6 +731,7 @@ describe('restartNow', () => {
   it('joins a second press to the one running and tries again after a failure', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     load()
+    setBackend('gl')
     const release = holdNextSave()
     restartHost.mockRejectedValueOnce(new Error('refused'))
     const first = restartNow()
@@ -729,6 +744,7 @@ describe('restartNow', () => {
     expect(restartHost).toHaveBeenCalledOnce()
     expect(feedback()).toEqual(FAILED)
     useUIFeedbackStore.getState().clearFeedback()
+    setBackend('d3d11')
     restartHost.mockResolvedValueOnce(undefined)
     await restartNow()
     expect(globalSettingsApi.write).toHaveBeenCalledTimes(2)

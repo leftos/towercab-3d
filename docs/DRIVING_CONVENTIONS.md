@@ -45,7 +45,7 @@ Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; the `playwright` and
 ### Run render-only checks headless against the dev server's `/api/*`, and keep the ion token out of the transcript
 <!-- rule: headless-first-render-checks scope: project -->
 
-A check that needs only the rendered scene runs in the `playwright-headless` server against `pnpm run vite:headless` (port 5174), which opens no window on the user's desktop and answers `/api/*` with the dev build's settings, mods and METAR. Use `tauri-app` only for what needs the real app: the Rust backend, host WebSockets, the tray, native dialogs. The headless page shows the host disconnected and drops writes.
+A check that needs only the rendered scene runs in the `playwright-headless` server against `pnpm run vite:headless` (port 5174), which opens no window on the user's desktop and answers `/api/*` with the dev build's settings, mods and METAR. Use `tauri-app` only for what needs the real app: the Rust backend, host WebSockets, the tray, native dialogs. The headless page shows the host disconnected and writes nothing to disk.
 
 The browser never holds the Cesium ion token (a placeholder plus a dev-server forwarder), and the agent never reads or prints the token, the Google Maps key or the settings file: no `/api/global-settings` read, no unfiltered network listing; `/api/dev-health` says whether a token is loaded. The recipe, defaults and the full list follow.
 
@@ -65,7 +65,9 @@ On a machine without the settings file (the Windows gate builder) the token come
 
 `/api/dev-health` answers only `{ settings: found|missing|unreadable, ionToken: boolean, modsRoot: found|missing, sceneryRoot: found|missing }`, and the start-up log prints `mods root: found|missing; scenery root: found|missing`, never the paths.
 
-The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once) and `/api/web-cache` (see web-download-cache); `POST /api/global-settings` and `/api/log` are accepted and dropped, and other writes get 405. The host WebSockets close at once.
+The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once) and `/api/web-cache` (see web-download-cache).
+
+`PATCH /api/global-settings` is merged into a copy the server holds in memory until it stops (the settings file is never written), so a later load sees it; `POST /api/log` is accepted and dropped, and other writes get 405. The host WebSockets close at once.
 
 The page points Cesium's ion server at the dev server's `/api/ion/` route (dev builds only), which forwards `GET /v1/assets/<id>/endpoint` to ion with the real token added server-side, so the browser holds only the per-asset tokens ion returns. With a fake or missing token the forwarder answers 401 (an ion token in the dev settings is required for terrain and imagery).
 

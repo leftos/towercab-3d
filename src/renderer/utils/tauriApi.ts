@@ -7,6 +7,7 @@ import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-shell'
 import type { StateStorage } from 'zustand/middleware'
+import type { SettingsChanges } from '@/stores/settingsChanges'
 import type { GlobalSettings } from '@/types'
 import { getApiBaseUrl } from './remoteMode'
 
@@ -371,7 +372,7 @@ function hasNoHostApi(response: Response): boolean {
 /**
  * Global Settings API
  * Settings stored on host file system, shared across all browsers/devices
- * In browser mode, reads from HTTP API (write operations are disabled)
+ * In browser mode, reads and writes go through the host's HTTP API
  */
 export const globalSettingsApi = {
   /**
@@ -406,11 +407,14 @@ export const globalSettingsApi = {
   },
 
   /**
-   * Write global settings to disk
-   * In browser mode, sends to HTTP API
+   * Has the host merge the page's changes into its settings file
+   * In browser mode, sends the changes to the HTTP API
    * IMPORTANT: Inset iframes are blocked from writing to prevent settings corruption
+   *
+   * @param settings - The page's whole settings, which the desktop stores only in place of a missing or damaged file
+   * @param changes - What the page changed
    */
-  write: async (settings: GlobalSettings): Promise<void> => {
+  write: async (settings: GlobalSettings, changes: SettingsChanges): Promise<void> => {
     // Insets must NOT write to global settings - they receive data via SharedWorker
     // and writing would overwrite the main app's settings
     if (isInsetContext()) {
@@ -419,13 +423,12 @@ export const globalSettingsApi = {
     }
 
     if (isTauri()) {
-      return invoke<void>('write_global_settings', { settings })
+      return invoke<void>('write_global_settings', { settings, changes })
     }
-    // In browser mode, POST to server API
     const response = await fetch('/api/global-settings', {
-      method: 'POST',
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(settings),
+      body: JSON.stringify(changes),
     })
     if (!response.ok) {
       throw new Error(`Failed to save global settings: ${response.status}`)

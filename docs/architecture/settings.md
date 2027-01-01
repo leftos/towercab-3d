@@ -15,7 +15,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | A setting that needs a restart, or how the app restarts | `components/UI/settings/restartWait.ts` → `components/UI/settings/changedHooks.ts` (`useWaitingIds`) → `components/UI/SettingsDrawer.tsx` and `settings/SettingRow.tsx` (the buttons) → `services/UpdateService.ts` → `stores/realTrafficStore.ts` (`signOut`) → `stores/globalSettingsStore.ts` (`msfsUpdatesSaved`) → `src-tauri/src/lib.rs` (`restart_app`, `wait_for_previous_app`, `joined_webview2_args`) → `components/UI/settings/restartWait.test.ts` | "Settings waiting for a restart" below |
 | Rename or remove a per-device setting | `types/settings.ts` → `stores/settingsStore.ts` (the clamp, `migrateOldSettings`, `importSettings`, `MIGRATIONS` and the persist `version`) → `stores/nightSettingsMigration.ts` (a removal's migration step) → `components/UI/settings/registry/` → `services/unregisteredSettings.ts` → `services/flatFileKeys.ts` → `services/settingsFileContents.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | Change what settings export or import writes | `components/UI/settings/registry/` (`fileKeys`, `registry/fileKeys.test.ts`) → `services/unregisteredSettings.ts` → `services/settingsFileLeaves.ts` → `services/SettingsTreeBuilder.ts` → `services/ExportImportService.ts` → `stores/settingsStore.ts` (`importSettings`, the Electron settings) → `services/settingsFileContents.ts` → `services/settingsImport.ts` → `services/airportParts.ts` → `services/airportChecks.ts` → `components/UI/ExportWizardModal.tsx` → `components/UI/ImportModal.tsx` → `tests/exportImportService.test.ts` | "Settings Persistence Flow" below |
-| What is saved, where and by which window, and what is shared between devices or stays on one | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `App.tsx` (bookmark address) → `utils/urlParams.ts` → `stores/viewportStore.ts` → `stores/viewport/deviceViews.ts` → `stores/viewport/viewStorage.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `src-tauri/src/settings.rs` (`GlobalAirportViewportConfig`, `FIELD_CLASSES`, `merge_remote_write`) → `services/airportParts.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](../inset-architecture.md), "Persistence" |
+| What is saved, what a save sends, where and by which window, and what is shared between devices or stays on one | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `App.tsx` (bookmark address) → `utils/urlParams.ts` → `stores/viewportStore.ts` → `stores/viewport/deviceViews.ts` → `stores/viewport/viewStorage.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `src-tauri/src/settings.rs` (`GlobalAirportViewportConfig`, `FIELD_CLASSES`) → `src-tauri/src/settings/changes.rs` (`with_changes`, `merge_remote_write`) → `services/airportParts.ts` → `stores/globalSettingsStore.ts` → `stores/hostSettings.ts` → `stores/settingsChanges.ts` → `stores/viewport/sharedAirports.ts` → `tests/settingsChanges.test.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](../inset-architecture.md), "Persistence" |
 
 ## Settings Persistence Flow
 
@@ -105,9 +105,9 @@ A page with the viewport migration's mark and no mark of a migration's own count
 Tauri Mode (Desktop):
   User changes Cesium token → globalSettingsStore.setCesiumIonToken()
       ↓
-  globalSettingsApi.write() → Tauri command: write_global_settings
+  saveToHost() → globalSettingsApi.write() → Tauri command: write_global_settings { settings, changes }
       ↓
-  File write: global-settings.json (app data dir)
+  Host merges the changes into global-settings.json (app data dir)
       ↓ [on next app start or remote client connect]
   File read: read_global_settings
       ↓
@@ -116,14 +116,18 @@ Tauri Mode (Desktop):
 Remote Mode (Browser):
   User changes Cesium token → globalSettingsStore.setCesiumIonToken()
       ↓
-  HTTP POST: /api/global-settings
+  HTTP PATCH: /api/global-settings (the changes)
       ↓
-  Host PC Tauri backend merges it (host-owned fields kept) into global-settings.json
-      ↓ [HTTP response]
-  Browser globalSettingsStore updates
+  Host PC Tauri backend merges them (host-owned fields kept) into global-settings.json
 ```
 
-The traffic source, RealTraffic radius and parked limit (`realtraffic.dataSource`, `radiusNm`, `maxParkedAircraft`) are the host's own: a remote write keeps the host's values (`merge_remote_write` in `settings.rs`), so a browser cannot change them.
+**What a save sends:** `stores/hostSettings.ts` keeps what the host holds as far as the page knows, from the last good read plus each acknowledged save, and `saveToHost` sends only what differs from it (`changesSince`). A failed save's changes go with the next one. A list goes whole, and null deletes only a bookmark slot.
+
+The page's store changes at once, before the save; the response does not update it, and other pages see the change when they reload. The desktop stores the whole `settings` only for a missing or damaged file.
+
+The merge rule exists twice, in `settings/changes.rs` and in `stores/settingsChanges.ts` with `viewport/sharedAirports.ts` (`withAcknowledged`, which the dev API uses too), and `tests/fixtures/settings-changes.json` holds both to it.
+
+The traffic source, RealTraffic radius and parked limit (`realtraffic.dataSource`, `radiusNm`, `maxParkedAircraft`) are the host's own: a remote write keeps the host's values (`merge_remote_write` in `settings/changes.rs`), so a browser cannot change them.
 
 ### Settings drawer shell
 
@@ -195,7 +199,7 @@ The start values are taken when the module loads, the shared ones once `globalSe
 `restartNow` runs these steps, and a press while it runs joins it:
 
 1. Sign RealTraffic out (`realTrafficStore.signOut`, waiting at most 3 s), then wait at most 10 s for running model-settings saves (`msfsUpdatesSaved`). Both repeat while a sign-out found a session, since the user can connect again during the wait. A late sign-out clears only the session it names (`RealTrafficService`).
-2. Flush the pending camera and inset sync (`flushPendingGlobalSync`) and write the shared settings.
+2. Flush the pending camera and inset sync (`flushPendingGlobalSync`) and save what the host does not have yet of the shared settings (`saveToHost`).
 3. Call the host command `restart_app` (`restartApp` in `UpdateService.ts`, which the update notification uses too).
 
 A save that does not finish, a failed write or a failed restart shows "Could not restart the app". RealTraffic is then signed in again in the background, only if it was signed out here, is still the chosen source and is still disconnected.
@@ -220,8 +224,7 @@ globalSettingsStore (shared across devices)
 ├─ Synced via: HTTP API in remote mode
 └─ Used by:
      ├─ CesiumViewer (Ion token)
-     ├─ viewportStore (bookmarks, default views)
-     ├─ datablockPositionStore (datablock positions)
+     ├─ viewportStore (bookmarks, default views, airport label positions)
      ├─ MSFSModelConversionService (MSFS paths, cache settings)
      └─ ModelMatchingPanel (model settings UI)
 ```
@@ -251,6 +254,7 @@ settingsStore
 - `components/UI/settings/registry/`: one file of settings per category
 - `components/UI/settings/panels/`: hand-written rows; AboutPanel.tsx is the version and map data credits
 - `stores/globalSettingsStore.ts`: shared across devices
+- `stores/hostSettings.ts`, `stores/settingsChanges.ts`: what the host holds, and what a save sends it
 - `stores/settingsStore.ts`: local per-browser settings
 - `services/ExportImportService.ts`, `services/SettingsTreeBuilder.ts`, `services/settingsFile*.ts`: settings files
 - `services/UpdateService.ts`: app update checking and the app restart

@@ -45,7 +45,7 @@ The `tauriApi.ts` module provides a unified interface that branches based on mod
 │                                                                     │
 │  globalSettingsApi                                                  │
 │  ├─ read()  → Tauri: invoke() | Browser: GET /api/global-settings  │
-│  └─ write() → Tauri: invoke() | Browser: POST /api/global-settings │
+│  └─ write() → Tauri: invoke() | Browser: PATCH /api/global-settings│
 │              (BLOCKED in inset iframes to prevent corruption)      │
 │                                                                     │
 │  httpServerApi (Tauri only)                                         │

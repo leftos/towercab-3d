@@ -5,7 +5,7 @@ import { join, resolve, sep } from 'node:path'
 import type { Duplex } from 'node:stream'
 import { pipeline } from 'node:stream'
 import { createGunzip } from 'node:zlib'
-import type { Plugin } from 'vite'
+import { type Plugin, runnerImport } from 'vite'
 import { parseSceneryVersion } from '../scenery/publish/version.ts'
 import {
   devModsRoot,
@@ -21,7 +21,14 @@ import {
 } from './mods'
 import { createMsfsAnswers } from './msfsModels'
 import { resolveUnderRoot } from './safePath'
-import { devSettingsFile, ION_PLACEHOLDER, loadSettings, type StoredSettings } from './settingsView'
+import {
+  devSettingsFile,
+  ION_PLACEHOLDER,
+  loadSettings,
+  remoteView,
+  SettingsShapeError,
+  type StoredSettings,
+} from './settingsView'
 import { fetchCapped, metarTarget } from './upstream'
 
 /**
@@ -59,6 +66,15 @@ export interface DevApiOptions {
   /** How upstream calls (METAR, Cesium ion) are made. */
   fetch: typeof fetch
   logger: DevApiLogger
+}
+
+type Json = Record<string, unknown>
+
+/** The settings as the pages see them, and the ion token in effect. */
+interface EffectiveSettings {
+  status: StoredSettings['status']
+  view: Json
+  token: string
 }
 
 /** A connect-style handler; the promise settles once the reply has been started. */
@@ -161,6 +177,46 @@ function discardBody(req: IncomingMessage): Promise<void> {
   })
 }
 
+/** The settings after a page's changes, as the page itself takes them in (`withAcknowledged`) */
+type MergeChanges = (known: Json, changes: Json) => Json
+
+const RENDERER = join(import.meta.dirname, '..', '..', 'src', 'renderer')
+
+/** Loads the page's own merge rule, which lies behind the renderer's `@/` imports. */
+async function loadMergeChanges(): Promise<MergeChanges> {
+  const config = { root: RENDERER, configFile: false as const, resolve: { alias: { '@': RENDERER } } }
+  const { module } = await runnerImport<{ withAcknowledged: MergeChanges }>(
+    join(RENDERER, 'stores', 'settingsChanges.ts'),
+    config,
+  )
+  return module.withAcknowledged
+}
+
+/** The changes a request's body holds, or null when it holds no JSON object. */
+async function readChanges(req: IncomingMessage): Promise<Json | null> {
+  const chunks: Buffer[] = []
+  for await (const chunk of req) chunks.push(chunk as Buffer)
+  let changes: unknown
+  try {
+    changes = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    return null
+  }
+  return typeof changes === 'object' && changes !== null && !Array.isArray(changes) ? (changes as Json) : null
+}
+
+/**
+ * The remote view with the pages' changes merged in by `merge`. The result is held to the remote view's rules
+ * again, so a change brings in no host path and no unknown block.
+ *
+ * Raises:
+ *     SettingsShapeError: A change has the wrong type.
+ */
+function viewWithChanges(view: Json, changes: readonly Json[], merge: MergeChanges): Json {
+  const known: Json = { ...view, viewports: { airportConfigs: {}, ...(view.viewports as Json | undefined) } }
+  return remoteView(changes.reduce(merge, known))
+}
+
 /** Answers 204 once the request body has been read and dropped. */
 async function drainAndAccept(req: IncomingMessage, res: ServerResponse): Promise<void> {
   await discardBody(req)
@@ -183,11 +239,15 @@ function streamFile(res: ServerResponse, path: string, contentType: string, logg
 
 /**
  * The dev API's request handler. It answers `/api/*` and hands every other path to `next`. Nothing
- * it does writes to disk, and no error it meets reaches Vite's error page, logger or HMR channel
- * with anything but a fixed message.
+ * it does writes to disk (what pages change of the settings is held in memory until the server ends),
+ * and no error it meets reaches Vite's error page, logger or HMR channel with anything but a fixed message.
  */
 export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
   const { logger } = options
+  /** What the pages changed of the settings, laid over the file at every read */
+  const pageChanges: Json[] = []
+  /** Loaded with the first change */
+  let mergeChanges: MergeChanges | null = null
   const msfsAnswer = createMsfsAnswers(options.msfsRoot, (message) => logger.warn(message))
 
   function serveMsfs(res: ServerResponse, rest: string): void {
@@ -199,21 +259,21 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
   /**
    * The settings as this server sees them: the file read fresh, with `options.ionToken` standing in
    * for its token when set. `view` is the remote view (the file's, or an empty one for a missing
-   * file) and `token` is the token in effect, '' when there is none.
+   * file) with `changes` merged in, and `token` is the token in effect, '' when there is none.
    */
-  function effectiveSettings(): { status: StoredSettings['status']; view: Record<string, unknown>; token: string } {
+  function effectiveSettings(changes: readonly Json[]): EffectiveSettings {
     const settings = loadSettings(options.settingsFile)
     const override = options.ionToken ? options.ionToken : null
     const fileToken = settings.status === 'found' ? settings.ionToken : ''
+    const view = settings.status === 'found' ? settings.view : { cesiumIonToken: '' }
     return {
       status: settings.status,
-      view: settings.status === 'found' ? settings.view : { cesiumIonToken: '' },
+      view: mergeChanges && changes.length > 0 ? viewWithChanges(view, changes, mergeChanges) : view,
       token: override ?? fileToken,
     }
   }
 
-  function serveSettings(res: ServerResponse): void {
-    const settings = effectiveSettings()
+  function serveSettings(res: ServerResponse, settings: EffectiveSettings): void {
     if (settings.status === 'unreadable') {
       logger.warn('[dev-api] the dev settings file could not be read')
       sendJson(res, 500, SETTINGS_UNREADABLE)
@@ -222,8 +282,24 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
     sendJson(res, 200, { ...settings.view, cesiumIonToken: settings.token ? ION_PLACEHOLDER : '' })
   }
 
+  /** Merges a page's changes into the settings this server holds and answers with the remote view of the result. */
+  async function takeChanges(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const changes = await readChanges(req)
+    if (!changes) return sendJson(res, 400, { error: 'The body holds no settings changes' })
+    mergeChanges ??= await loadMergeChanges()
+    let settings: EffectiveSettings
+    try {
+      settings = effectiveSettings([...pageChanges, changes])
+    } catch (error) {
+      if (!(error instanceof SettingsShapeError)) throw error
+      return sendJson(res, 400, { error: 'A settings change has the wrong type' })
+    }
+    if (settings.status !== 'unreadable') pageChanges.push(changes)
+    serveSettings(res, settings)
+  }
+
   function serveHealth(res: ServerResponse): void {
-    const settings = effectiveSettings()
+    const settings = effectiveSettings(pageChanges)
     sendJson(res, 200, {
       settings: settings.status,
       ionToken: settings.token !== '',
@@ -336,7 +412,7 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
   }
 
   async function forwardIonEndpoint(res: ServerResponse, assetId: string, query: URLSearchParams): Promise<void> {
-    const settings = effectiveSettings()
+    const settings = effectiveSettings(pageChanges)
     if (settings.status === 'unreadable') {
       logger.warn('[dev-api] the dev settings file could not be read')
       sendJson(res, 500, SETTINGS_UNREADABLE)
@@ -380,7 +456,7 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
     switch (path) {
       case '/api/global-settings':
         if (!isSameOriginCall(req)) return sendJson(res, 403, { error: 'Only the page itself may read the settings' })
-        return serveSettings(res)
+        return serveSettings(res, effectiveSettings(pageChanges))
       case '/api/dev-health':
         return serveHealth(res)
       case '/api/mods/discover':
@@ -402,14 +478,15 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
 
   async function route(req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams) {
     const method = req.method ?? 'GET'
-    if (path === '/api/global-settings' && method === 'POST' && isSameOriginCall(req)) return drainAndAccept(req, res)
+    const isSettingsWrite = path === '/api/global-settings' && method === 'PATCH'
+    if (isSettingsWrite && isSameOriginCall(req)) return takeChanges(req, res)
     if (path === '/api/log' && method === 'POST') return drainAndAccept(req, res)
     if (method !== 'GET') {
       await discardBody(req)
-      if (path === '/api/global-settings' && method === 'POST') {
+      if (isSettingsWrite) {
         return sendJson(res, 403, { error: 'Only the page itself may write the settings' })
       }
-      return sendJson(res, 405, { error: 'The dev API is read-only' })
+      return sendJson(res, 405, { error: 'The dev API does not take this method here' })
     }
     return serveRead(req, res, path, query)
   }

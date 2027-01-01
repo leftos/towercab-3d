@@ -85,8 +85,16 @@ async function startVite(
 }
 
 function get(port: number, path: string, headers: Record<string, string>): Promise<{ status: number; body: string }> {
+  return send(port, path, { headers })
+}
+
+function send(
+  port: number,
+  path: string,
+  { method = 'GET', headers, body: sent }: { method?: string; headers: Record<string, string>; body?: string },
+): Promise<{ status: number; body: string }> {
   return new Promise((done, fail) => {
-    const req = request({ host: '127.0.0.1', port, path, headers }, (res) => {
+    const req = request({ host: '127.0.0.1', port, path, method, headers }, (res) => {
       let body = ''
       res.setEncoding('utf8')
       res.on('data', (chunk: string) => {
@@ -95,7 +103,7 @@ function get(port: number, path: string, headers: Record<string, string>): Promi
       res.on('end', () => done({ status: res.statusCode ?? 0, body }))
     })
     req.on('error', fail)
-    req.end()
+    req.end(sent)
   })
 }
 
@@ -162,6 +170,14 @@ describe('devApi', () => {
       expect({ name, status: reply.status }).toEqual({ name, status })
       if (status !== 200) expect(reply.body).not.toMatch(/SECRET-|placeholder/)
     }
+  })
+
+  it('mergesAPagesChangesThroughVite', async () => {
+    const port = await startVite()
+    const headers = { host: `localhost:${port}`, 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors' }
+    const body = JSON.stringify({ display: { leaderDistance: 4 } })
+    expect((await send(port, '/api/global-settings', { method: 'PATCH', headers, body })).status).toBe(200)
+    expect(JSON.parse((await get(port, '/api/global-settings', headers)).body)).toMatchObject({ display: { leaderDistance: 4 } })
   })
 
   it('corruptSettingsNeverReachViteLoggerOrHmr', async () => {

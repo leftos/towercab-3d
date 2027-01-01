@@ -63,7 +63,7 @@ export const migrateToGlobalSettings = (
   const state = getViewportState()
   const localAirportCount = Object.keys(state.airportViewportConfigs).length
 
-  // Migrate if local has data (the sync replaces the existing global data)
+  // Migrate if local has data (the sync sends what the shared settings do not know)
   if (localAirportCount > 0) {
     console.log(`[ViewportMigrations] Migrating ${localAirportCount} airport configs to global settings...`)
     syncToGlobalSettings()

@@ -72,7 +72,7 @@ When the HTTP server is running (port 8765), it:
 - Serves the complete TowerCab interface to web browsers
 - Streams all aircraft data via WebSocket (VATSIM, vNAS, and RealTraffic)
 - Provides all aircraft models and mods from your PC
-- Shares global settings (Cesium Ion token, camera bookmarks, datablock positions); your RealTraffic license key, vNAS sign-in and Google Maps key (unless Google is the imagery provider) are never sent to remote devices, and remote devices cannot change host-only settings such as the server options, file paths, imagery provider, traffic source or RealTraffic radius and parked limit
+- Shares global settings (Cesium Ion token, camera bookmarks, each airport's datablock position); your RealTraffic license key, vNAS sign-in and Google Maps key (unless Google is the imagery provider) are never sent to remote devices, and remote devices cannot change host-only settings such as the server options, file paths, imagery provider, traffic source or RealTraffic radius and parked limit
 - Provides touch-optimized controls for mobile devices
 
 Remote browsers receive all data from the host PC rather than polling sources directly. This means:
@@ -158,9 +158,11 @@ The following settings are synchronized across all connected devices (stored on 
 - Camera bookmarks (100 slots per airport)
 - Default views (the view you save for an airport)
 - Orbit follow distance and angle
-- Datablock positions (per-aircraft datablock positions)
+- Each airport's datablock position (a position set for a single aircraft is not shared or saved)
 - Recent airports list
 - Traffic filters and datablock settings (all but the datablock font size and Hide datablocks behind buildings); a remote browser shows these read-only
+
+A device sends the host only what you changed, so a bookmark, default view or datablock position saved on one device stays when another open page saves something else. Other open pages show it after a reload. Lists, such as favorite and recent airports and switched-off mods, are saved whole, so of two pages that change the same list the later save wins.
 
 The following settings remain local to each device (stored in browser):
 - Your view of each airport: the camera and the insets. A device that has none starts at the airport's default view, and moving the camera on one device does not move it on another. Tabs of one browser share these views

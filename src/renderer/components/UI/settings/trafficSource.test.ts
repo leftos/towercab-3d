@@ -3,6 +3,7 @@ import { connectRealTraffic, switchTrafficSource } from '@/components/UI/setting
 import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import { useAirportStore } from '@/stores/airportStore'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
+import { takeAsKnown } from '@/stores/hostSettings'
 import { useRealTrafficStore } from '@/stores/realTrafficStore'
 import { useVatsimStore } from '@/stores/vatsimStore'
 import { useViewportStore } from '@/stores/viewportStore'
@@ -144,6 +145,8 @@ describe('saving the traffic source', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const write = vi.spyOn(globalSettingsApi, 'write').mockRejectedValueOnce(new Error('disk full'))
     useGlobalSettingsStore.setState({ initialized: true })
+    const { realtraffic } = DEFAULT_GLOBAL_SETTINGS
+    takeAsKnown({ ...DEFAULT_GLOBAL_SETTINGS, realtraffic: { ...realtraffic, dataSource: 'realtraffic' } })
     await expect(switchTo('vatsim')).rejects.toThrow('disk full')
     expect(write).toHaveBeenCalledOnce()
     write.mockResolvedValueOnce(undefined)

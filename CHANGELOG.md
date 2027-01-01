@@ -47,6 +47,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Opening a replay file now shows every aircraft as the file has it; some kept their wheels, gear or label from what was on screen before.
 - In an instant replay, aircraft no longer leap ahead where the data changed between VATSIM and vNAS; they catch up smoothly.
 - An aircraft that left while you watched an instant replay is no longer shown standing there, or flying on, in the next one.
+- Bookmarks and default views saved on one device no longer vanish when another device or tab saves later; reload tabs left open during the update.
 - When the weather service is too busy to answer, the app now asks again after a minute instead of five.
 - A browser on another device now gets the smooth vNAS positions also when you join or change a session after it connected.
 - Phase labels such as Rolling and Roll Out now name the runway the aircraft is on, and its right end.

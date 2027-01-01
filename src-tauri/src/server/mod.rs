@@ -37,7 +37,7 @@ use axum::{
 };
 use bundled::{get_aerodromes, get_airport_surfaces};
 use diagnostics::save_diagnostic_handler;
-use global_settings::{get_global_settings, update_global_settings};
+use global_settings::{get_global_settings, settings_methods, update_global_settings};
 use mods::{discover_mods, list_aircraft_mods, serve_aircraft_mod, serve_any_mod_file};
 use msfs_models::{
     get_msfs_model_index, list_msfs_converted_models, request_msfs_conversion, serve_msfs_model,
@@ -249,7 +249,7 @@ fn create_router(state: Arc<ServerState>) -> Router {
         .route("/api/aerodromes", get(get_aerodromes))
         .route(
             "/api/global-settings",
-            get(get_global_settings).post(update_global_settings),
+            settings_methods(get_global_settings, update_global_settings),
         )
         .route("/api/mods/discover", get(discover_mods))
         .route("/api/mods/aircraft", get(list_aircraft_mods))

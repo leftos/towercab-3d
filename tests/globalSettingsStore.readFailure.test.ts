@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SettingsChanges } from '../src/renderer/stores/settingsChanges'
 import type { GlobalSettings } from '../src/renderer/types'
 import { DEFAULT_GLOBAL_SETTINGS } from '../src/renderer/types'
 
 const api = vi.hoisted(() => ({
   desktop: true,
   read: vi.fn<() => Promise<GlobalSettings>>(),
-  write: vi.fn<(settings: GlobalSettings) => Promise<void>>(),
+  write: vi.fn<(settings: GlobalSettings, changes: SettingsChanges) => Promise<void>>(),
 }))
 
 vi.mock('@/utils/tauriApi', () => ({
@@ -343,7 +344,7 @@ describe('starting over with defaults', () => {
     await store.getState().startOverWithDefaults()
 
     expect(api.write).toHaveBeenCalledTimes(1)
-    expect(api.write).toHaveBeenCalledWith(DEFAULT_GLOBAL_SETTINGS)
+    expect(api.write).toHaveBeenCalledWith(DEFAULT_GLOBAL_SETTINGS, {})
     expect(store.getState()).toMatchObject({ initialized: true, loading: false, loadFailure: null, error: null })
   })
 

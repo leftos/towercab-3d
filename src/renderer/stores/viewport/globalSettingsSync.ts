@@ -99,7 +99,8 @@ export const toGlobalCameraBookmark = (local: CameraBookmark): GlobalCameraBookm
 
 /**
  * Convert local AirportViewportConfig to global format
- * Exports what devices share: defaults, bookmarks and datablockPosition. The views stay on the device
+ * Exports what devices share: defaults, bookmarks and datablockPosition. The views stay on the device.
+ * An empty bookmark list is exported too: it says that the last bookmark was deleted
  */
 export const toGlobalAirportConfig = (local: AirportViewportConfig): GlobalAirportViewportConfig => {
   const global: GlobalAirportViewportConfig = {}
@@ -110,7 +111,7 @@ export const toGlobalAirportConfig = (local: AirportViewportConfig): GlobalAirpo
   if (local.default2d) {
     global.default2d = toGlobalViewModeDefaults(local.default2d)
   }
-  if (local.bookmarks && Object.keys(local.bookmarks).length > 0) {
+  if (local.bookmarks) {
     global.bookmarks = {}
     for (const [slotStr, bookmark] of Object.entries(local.bookmarks)) {
       const slot = parseInt(slotStr, 10)
@@ -251,7 +252,8 @@ export const viewsFromGlobal = ({ mainCamera, insets }: GlobalAirportViewportCon
 }
 
 /**
- * The fields of a local config that the global one sets. The views are the device's own and never among them
+ * The fields of a local config that the global one sets. The views are the device's own and never among them.
+ * A bookmark list that is there is the truth, even an empty one; without one the device keeps its own
  */
 export const mergeGlobalAirportConfig = (global: GlobalAirportViewportConfig): Partial<AirportViewportConfig> => {
   const updates: Partial<AirportViewportConfig> = {}
@@ -262,7 +264,7 @@ export const mergeGlobalAirportConfig = (global: GlobalAirportViewportConfig): P
   if (global.default2d) {
     updates.default2d = fromGlobalViewModeDefaults(global.default2d)
   }
-  if (global.bookmarks && Object.keys(global.bookmarks).length > 0) {
+  if (global.bookmarks) {
     updates.bookmarks = {}
     for (const [slot, bookmark] of Object.entries(global.bookmarks)) {
       const slotNum = parseInt(slot, 10)

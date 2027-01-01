@@ -1,0 +1,1482 @@
+[
+  {
+    "name": "one value of a section",
+    "known": {
+      "display": {
+        "leaderDistance": 2,
+        "datablockMode": "full"
+      }
+    },
+    "current": {
+      "display": {
+        "leaderDistance": 2.5,
+        "datablockMode": "full"
+      }
+    },
+    "changes": {
+      "display": {
+        "leaderDistance": 2.5
+      }
+    },
+    "expected": {
+      "display": {
+        "leaderDistance": 2.5,
+        "datablockMode": "full"
+      }
+    }
+  },
+  {
+    "name": "one value of an object in a section",
+    "known": {
+      "display": {
+        "leaderDistance": 3,
+        "inset": {
+          "datablockMode": "callsign",
+          "visibilityMargin": 0.15
+        }
+      }
+    },
+    "current": {
+      "display": {
+        "leaderDistance": 3,
+        "inset": {
+          "datablockMode": "full",
+          "visibilityMargin": 0.15
+        }
+      }
+    },
+    "changes": {
+      "display": {
+        "inset": {
+          "datablockMode": "full"
+        }
+      }
+    },
+    "expected": {
+      "display": {
+        "leaderDistance": 3,
+        "inset": {
+          "datablockMode": "full",
+          "visibilityMargin": 0.15
+        }
+      }
+    }
+  },
+  {
+    "name": "null is a value outside bookmarks",
+    "known": {
+      "msfsModels": {
+        "cacheLimitMB": 5120,
+        "textureScale": "1k"
+      }
+    },
+    "current": {
+      "msfsModels": {
+        "cacheLimitMB": null,
+        "textureScale": "1k"
+      }
+    },
+    "changes": {
+      "msfsModels": {
+        "cacheLimitMB": null
+      }
+    },
+    "expected": {
+      "msfsModels": {
+        "cacheLimitMB": null,
+        "textureScale": "1k"
+      }
+    }
+  },
+  {
+    "name": "a list goes whole",
+    "known": {
+      "airports": {
+        "defaultIcao": "KSFO",
+        "recentAirports": [
+          "KSFO",
+          "KJFK"
+        ],
+        "vatsimFavorites": [
+          "KOAK"
+        ],
+        "realtrafficFavorites": []
+      }
+    },
+    "current": {
+      "airports": {
+        "defaultIcao": "KSFO",
+        "recentAirports": [
+          "KOAK",
+          "KSFO"
+        ],
+        "vatsimFavorites": [
+          "KOAK"
+        ],
+        "realtrafficFavorites": []
+      }
+    },
+    "changes": {
+      "airports": {
+        "recentAirports": [
+          "KOAK",
+          "KSFO"
+        ]
+      }
+    },
+    "expected": {
+      "airports": {
+        "defaultIcao": "KSFO",
+        "recentAirports": [
+          "KOAK",
+          "KSFO"
+        ],
+        "vatsimFavorites": [
+          "KOAK"
+        ],
+        "realtrafficFavorites": []
+      }
+    }
+  },
+  {
+    "name": "an emptied list",
+    "known": {
+      "disabledMods": [
+        "mods/aircraft/b738"
+      ]
+    },
+    "current": {
+      "disabledMods": []
+    },
+    "changes": {
+      "disabledMods": []
+    },
+    "expected": {
+      "disabledMods": []
+    }
+  },
+  {
+    "name": "the orbit and the last airport",
+    "known": {
+      "viewports": {
+        "airportConfigs": {},
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        },
+        "lastAirportIcao": "KSFO"
+      }
+    },
+    "current": {
+      "viewports": {
+        "airportConfigs": {},
+        "orbitSettings": {
+          "distance": 800,
+          "heading": 0,
+          "pitch": 20
+        },
+        "lastAirportIcao": "KOAK"
+      }
+    },
+    "changes": {
+      "viewports": {
+        "orbitSettings": {
+          "distance": 800
+        },
+        "lastAirportIcao": "KOAK"
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {},
+        "orbitSettings": {
+          "distance": 800,
+          "heading": 0,
+          "pitch": 20
+        },
+        "lastAirportIcao": "KOAK"
+      }
+    }
+  },
+  {
+    "name": "a setting and an airport together",
+    "known": {
+      "display": {
+        "leaderDistance": 2
+      },
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "datablockPosition": 7
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "current": {
+      "display": {
+        "leaderDistance": 3
+      },
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "datablockPosition": 9
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "display": {
+        "leaderDistance": 3
+      },
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "datablockPosition": 9
+          }
+        }
+      }
+    },
+    "expected": {
+      "display": {
+        "leaderDistance": 3
+      },
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "datablockPosition": 9
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "a new bookmark beside another",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "ramp",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "current": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "ramp",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              },
+              "6": {
+                "heading": 60,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "6": {
+                "name": null,
+                "heading": 60,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "ramp",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              },
+              "6": {
+                "heading": 60,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "the first bookmark of an airport",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KSFO": {
+            "datablockPosition": 7
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "current": {
+      "viewports": {
+        "airportConfigs": {
+          "KSFO": {
+            "datablockPosition": 7
+          },
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "ramp",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "ramp",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KSFO": {
+            "datablockPosition": 7
+          },
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "ramp",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "a new name alone",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "ramp",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              },
+              "6": {
+                "heading": 60,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "current": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "Final 30",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              },
+              "6": {
+                "heading": 60,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "Final 30"
+              }
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "Final 30",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              },
+              "6": {
+                "heading": 60,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "a name taken away",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "ramp",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "current": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "a bookmark saved again without a name",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "ramp",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "current": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "heading": 55,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": null,
+                "heading": 55,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "heading": 55,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "a deleted bookmark",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "ramp",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              },
+              "6": {
+                "heading": 60,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "current": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "6": {
+                "heading": 60,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": null
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "6": {
+                "heading": 60,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "the last bookmark deleted",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "ramp",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "current": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {}
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": null
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {}
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "an empty list where none was known",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "datablockPosition": 7
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "current": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "datablockPosition": 7,
+            "bookmarks": {}
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {},
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "datablockPosition": 7
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "an empty list a page sends where none was known",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "datablockPosition": 7
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {}
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "datablockPosition": 7,
+            "bookmarks": {}
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "a default view goes whole",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "default2d": {
+              "heading": 10,
+              "pitch": -5,
+              "fov": 60,
+              "positionOffsetX": 0,
+              "positionOffsetY": 0,
+              "positionOffsetZ": 0,
+              "topdownAltitude": 3000
+            },
+            "default3d": {
+              "heading": 30,
+              "pitch": -5,
+              "fov": 60,
+              "positionOffsetX": 0,
+              "positionOffsetY": 0,
+              "positionOffsetZ": 0
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "current": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "default2d": {
+              "heading": 20,
+              "pitch": -5,
+              "fov": 60,
+              "positionOffsetX": 0,
+              "positionOffsetY": 0,
+              "positionOffsetZ": 0
+            },
+            "default3d": {
+              "heading": 30,
+              "pitch": -5,
+              "fov": 60,
+              "positionOffsetX": 0,
+              "positionOffsetY": 0,
+              "positionOffsetZ": 0
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "default2d": {
+              "heading": 20,
+              "pitch": -5,
+              "fov": 60,
+              "positionOffsetX": 0,
+              "positionOffsetY": 0,
+              "positionOffsetZ": 0
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "default2d": {
+              "heading": 20,
+              "pitch": -5,
+              "fov": 60,
+              "positionOffsetX": 0,
+              "positionOffsetY": 0,
+              "positionOffsetZ": 0
+            },
+            "default3d": {
+              "heading": 30,
+              "pitch": -5,
+              "fov": 60,
+              "positionOffsetX": 0,
+              "positionOffsetY": 0,
+              "positionOffsetZ": 0
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "a name for a bookmark the host no longer has",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "6": {
+                "heading": 60,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "Final 30"
+              }
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "6": {
+                "heading": 60,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "a name where the host knows no bookmarks",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "datablockPosition": 7
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "Final 30"
+              }
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "datablockPosition": 7
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "a deletion where the host knows no bookmarks",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "datablockPosition": 7
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": null
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "datablockPosition": 7,
+            "bookmarks": {}
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "a deletion and a name together",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": {
+                "name": "ramp",
+                "heading": 50,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              },
+              "6": {
+                "heading": 60,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "5": null,
+              "6": {
+                "name": "gate"
+              },
+              "7": {
+                "name": "gone"
+              }
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "bookmarks": {
+              "6": {
+                "name": "gate",
+                "heading": 60,
+                "pitch": -5,
+                "fov": 60,
+                "positionOffsetX": 0,
+                "positionOffsetY": 0,
+                "positionOffsetZ": 0,
+                "viewMode": "3d",
+                "topdownAltitude": 3000
+              }
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "the views of an older version go whole",
+    "known": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "mainCamera": {
+              "heading": 10,
+              "pitch": -5,
+              "fov": 60,
+              "positionOffsetX": 0,
+              "positionOffsetY": 0,
+              "positionOffsetZ": 0,
+              "viewMode": "3d",
+              "topdownAltitude": 3000,
+              "followMode": "tower",
+              "followZoom": 1,
+              "orbitDistance": 500,
+              "orbitHeading": 0,
+              "orbitPitch": 20
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    },
+    "changes": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "mainCamera": {
+              "heading": 20,
+              "pitch": -5,
+              "fov": 60,
+              "positionOffsetX": 0,
+              "positionOffsetY": 0,
+              "positionOffsetZ": 0,
+              "viewMode": "topdown",
+              "topdownAltitude": 4000,
+              "followMode": "orbit",
+              "followZoom": 2,
+              "orbitDistance": 600,
+              "orbitHeading": 5,
+              "orbitPitch": 25
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "viewports": {
+        "airportConfigs": {
+          "KOAK": {
+            "mainCamera": {
+              "heading": 20,
+              "pitch": -5,
+              "fov": 60,
+              "positionOffsetX": 0,
+              "positionOffsetY": 0,
+              "positionOffsetZ": 0,
+              "viewMode": "topdown",
+              "topdownAltitude": 4000,
+              "followMode": "orbit",
+              "followZoom": 2,
+              "orbitDistance": 600,
+              "orbitHeading": 5,
+              "orbitPitch": 25
+            }
+          }
+        },
+        "orbitSettings": {
+          "distance": 500,
+          "heading": 0,
+          "pitch": 20
+        }
+      }
+    }
+  }
+]

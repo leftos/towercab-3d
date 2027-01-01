@@ -9,11 +9,12 @@ import type { SettingDef, SettingValue } from '@/components/UI/settings/registry
 import { currentSettings, isSecret, sameValue, settingParts } from '@/components/UI/settings/settingAccess'
 import { restartApp } from '@/services/UpdateService'
 import { msfsUpdatesSaved, useGlobalSettingsStore } from '@/stores/globalSettingsStore'
+import { saveToHost } from '@/stores/hostSettings'
 import { useRealTrafficStore } from '@/stores/realTrafficStore'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import { flushPendingGlobalSync } from '@/stores/viewport'
 import { isRemoteMode } from '@/utils/remoteMode'
-import { globalSettingsApi, isInsetContext } from '@/utils/tauriApi'
+import { isInsetContext } from '@/utils/tauriApi'
 
 /** Where the start values outlive a reload of the page: session storage ends with the app's window */
 const STORAGE_KEY = 'settings-at-app-start'
@@ -172,8 +173,8 @@ async function closeSessionsAndSaves(): Promise<{ ready: boolean; session: Close
 }
 
 /**
- * Writes the shared settings as they are now. A save that still runs may hold older values or be cut off
- * by the restart; this one holds them all and is waited for.
+ * Saves what the host does not have yet of the shared settings. What a save that still runs carries counts as that,
+ * since the restart may cut it off; this save is waited for.
  *
  * @returns Whether they are saved; true as well when none have been read, since the store then holds only defaults
  */
@@ -182,7 +183,7 @@ async function saveLatest(): Promise<boolean> {
   if (!initialized) return true
   try {
     flushPendingGlobalSync()
-    await globalSettingsApi.write(getSettings())
+    await saveToHost(getSettings())
     return true
   } catch (error) {
     console.error(`[Settings] Not saved before the restart: ${error instanceof Error ? error.name : 'unknown error'}`)

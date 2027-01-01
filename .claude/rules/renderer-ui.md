@@ -43,6 +43,6 @@ Component-specific one-off colours (such as the mod card background in `ModsModa
 - A persisted store takes `storage: createJSONStorage(pageStorage)` (`utils/tauriApi.ts`): an inset shares `localStorage` with the main window and must not write it.
 - `remoteStatusStore` holds observation freshness and health for remote-browser clients, updated by `useRemoteObservations`.
 - `towerPositioningStore` holds the state of the wizard that moves a scenery mod's cab (model and camera steps).
-- `datablockPositionStore` holds label positions (a global default plus per-aircraft overrides).
+- `datablockPositionStore` holds per-aircraft label position overrides (session only); the airport's label position is in `viewportStore`.
 - Types live in `types/`, one file per domain, re-exported by `types/index.ts`: `import type { ... } from '@/types'`. `types/settings.ts` holds both `Settings` (per-browser) and `GlobalSettings` (shared).
 - Constants live in `constants/`, grouped by domain and re-exported by `constants/index.ts` (`import { ... } from '@/constants'`), named in `SCREAMING_SNAKE_CASE` (`FOV_DEFAULT`, `ORBIT_DISTANCE_MAX`).

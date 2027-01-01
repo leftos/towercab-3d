@@ -3,6 +3,7 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
+use super::changes::every_setting_of;
 use super::*;
 use crate::conversion::test_support::TempDir;
 
@@ -52,7 +53,8 @@ impl Host {
             |number| announced.push(number),
             |compare| {
                 let flag = AtomicBool::new(false);
-                write_host_settings(&self.file(), settings, &flag, compare)
+                let changes = every_setting_of(&settings);
+                write_host_settings(&self.file(), settings, changes, &flag, compare)
             },
         );
         let now = self.generation.raised();
@@ -128,10 +130,13 @@ fn a_write_that_fails_after_the_raise_is_announced() {
 #[test]
 fn the_folders_are_compared_before_the_new_one_is_stored() {
     let host = Host::with(|dir| Some(dir.to_path_buf()));
+    let settings = with_folder(Some(&host.dir.0.join("new")));
+    let changes = every_setting_of(&settings);
     let mut compared = 0;
     write_host_settings(
         &host.file(),
-        with_folder(Some(&host.dir.0.join("new"))),
+        settings,
+        changes,
         &AtomicBool::new(false),
         |old, new| {
             let stored = read_settings_file(&host.file()).expect("read the settings");
@@ -150,6 +155,7 @@ fn a_change_is_announced_with_the_settings_lock_free() {
     let host = Host::with(|dir| Some(dir.to_path_buf()));
     let other = with_folder(Some(&host.dir.0.join("new")));
     let (file, settings) = (host.file(), other.clone());
+    let changes = every_setting_of(&other);
     let (wrote, written) = mpsc::channel();
     let saved = host.generation.raise_on_folder_change(
         &host.app_data(),
@@ -161,7 +167,10 @@ fn a_change_is_announced_with_the_settings_lock_free() {
             let saved = written.recv_timeout(HANG_GUARD);
             assert_eq!(saved.expect("hung: the lock is held"), Ok(()));
         },
-        |compare| write_host_settings(&host.file(), other, &AtomicBool::new(false), compare),
+        |compare| {
+            let flag = AtomicBool::new(false);
+            write_host_settings(&host.file(), other, changes, &flag, compare)
+        },
     );
     assert_eq!(saved, Ok(()));
 }

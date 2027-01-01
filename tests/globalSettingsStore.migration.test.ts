@@ -317,7 +317,7 @@ describe('global settings migrations', () => {
     api.vmrFiles.mockClear()
     api.write.mockClear()
 
-    await page.useGlobalSettingsStore.getState().updateMsfsModels({ cacheDirectory: 'C:/new' })
+    await page.useGlobalSettingsStore.getState().updateMsfsModels({ cacheDirectory: 'C:/new', enableAig: false })
 
     expect(api.vmrFiles).not.toHaveBeenCalled()
     expect(api.write).toHaveBeenCalledTimes(1)
@@ -473,7 +473,7 @@ describe('global settings migrations', () => {
   })
 
   it('lets a cleared cache folder win over one whose scan finishes later', async () => {
-    settingsFile.msfsModels = { ...settingsFile.msfsModels, vmrFiles: ['C:/old/a.vmr'] }
+    settingsFile.msfsModels = { ...settingsFile.msfsModels, cacheDirectory: 'C:/old', vmrFiles: ['C:/old/a.vmr'] }
     const page = await start()
     const scan = deferred<string[]>()
     api.vmrFiles.mockImplementationOnce(() => scan.promise)
@@ -497,7 +497,6 @@ describe('global settings migrations', () => {
     api.vmrFiles.mockResolvedValue(['C:/X/keep.vmr'])
     const page = await start()
     await page.useGlobalSettingsStore.getState().updateMsfsModels({ cacheDirectory: 'C:/X' })
-    api.write.mockClear()
     const scan = deferred<string[]>()
     api.vmrFiles.mockImplementationOnce(() => scan.promise)
 

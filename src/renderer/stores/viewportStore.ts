@@ -461,29 +461,25 @@ const loadFromGlobalSettings = () => {
 }
 
 /**
- * Once the global settings are initialized, migrate to them, load from them, and take the views of older versions.
+ * Once the global settings are initialized, load from them, migrate to them, and take the views of older versions.
+ * Loaded first, so that the migration sends only what the shared settings do not know.
  * An inset only loads, since the rest writes localStorage directly.
  *
  * Persist calls this while useViewportStore is still being created, so nothing here may use the store
  * before the microtask or the subscription runs.
  */
 const loadGlobalSettingsWhenReady = () => {
-  const migrateAndLoad = () => {
+  const loadAndMigrate = () => {
     // Held before the migration's sync, which strips the views from them
     const sharedConfigs = useGlobalSettingsStore.getState().viewports?.airportConfigs
+    const stored = useViewportStore.getState()
+    loadFromGlobalSettings()
+    if (isInsetContext()) return
     try {
-      if (!isInsetContext()) {
-        migrateToGlobalSettings(
-          () => useGlobalSettingsStore.getState(),
-          () => useViewportStore.getState(),
-          syncToGlobalSettings,
-        )
-      }
+      migrateToGlobalSettings(useGlobalSettingsStore.getState, () => stored, syncToGlobalSettings)
     } catch (error) {
       console.error('[ViewportStore] Failed to migrate the saved views:', error)
     }
-    loadFromGlobalSettings()
-    if (isInsetContext()) return
     try {
       takeSharedViews(useViewportStore, sharedConfigs)
       takePlainUrlCameras(useViewportStore)
@@ -493,14 +489,14 @@ const loadGlobalSettingsWhenReady = () => {
   }
 
   if (useGlobalSettingsStore.getState().initialized) {
-    queueMicrotask(migrateAndLoad)
+    queueMicrotask(loadAndMigrate)
     return
   }
 
   const unsubscribe = useGlobalSettingsStore.subscribe((globalState) => {
     if (globalState.initialized) {
       unsubscribe()
-      migrateAndLoad()
+      loadAndMigrate()
     }
   })
 }

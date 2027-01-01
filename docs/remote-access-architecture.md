@@ -92,7 +92,7 @@ Desktop App (Tauri + React)
 │        │    └─ GET /api/mods/file/* - Serve mod files, and installed official scenery under .official/
 │        ├─ Settings API (/api/global-settings)
 │        │    ├─ GET /api/global-settings - Get global settings (remote view, no host-only secrets)
-│        │    └─ POST /api/global-settings - Update global settings (host-owned fields kept)
+│        │    └─ PATCH /api/global-settings - Merge a browser's changes (host-owned fields kept)
 │        └─ Tower Positions API (/api/tower-positions/*)
 │             └─ PUT /api/tower-positions/{icao} - Update tower position
 │
@@ -244,7 +244,7 @@ Detection: remoteMode.ts
 ## Design Principles
 
 ### 1. Single Source of Truth
-Global settings live only on the host's file system. Remote browsers read via API (minus host-only secrets), never store locally, and cannot change host-owned fields.
+The shared copy of the global settings is the host's file. Remote browsers read it via API (minus host-only secrets), send back only what they changed, and cannot change host-owned fields. A browser also keeps each airport's default views, bookmarks and label position in its own `viewport-store`.
 
 ### 2. Unified Data Format
 All observation sources (VATSIM, vNAS, RealTraffic) convert to the same `ObservationData` struct before broadcast.
