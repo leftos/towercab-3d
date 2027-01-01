@@ -26,6 +26,8 @@ import {
   MAX_REFUSAL_RETRIES,
   refusalDelaySeconds,
 } from '@/services/conversionFailures'
+import { FailedModelLoads } from '@/services/failedModelLoads'
+import { CacheGeneration } from '@/services/modelCacheGeneration'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import type { MSFSModelSettings, MSFSModelSource } from '@/types'
 import {
@@ -158,13 +160,25 @@ interface RemoteIndexAnswer {
   askAgain: boolean
 }
 
+/** What names a converted model */
+type ConvertedName = Pick<SourceModelInfo, 'modelName' | 'source'>
+
+/** Whether a conversion has been answered, or is to be asked for again */
+type ConversionOutcome = 'done' | 'retry'
+
 /** A conversion waiting for a free slot */
 interface QueuedConversion {
   sourceInfo: SourceModelInfo
-  resolve: (result: ConversionResult) => void
+  resolve: (result: ConversionResult | Promise<ConversionResult>) => void
   aircraftPosition?: { lat: number; lon: number }
   /** Times the host has refused this conversion for load so far */
   refusals: number
+}
+
+/** A conversion the host was asked for */
+interface RunningConversion extends QueuedConversion {
+  /** The cache generation the host was asked in */
+  generation: number
 }
 
 // =============================================================================
@@ -236,8 +250,14 @@ class MSFSModelConversionServiceClass {
   /** Models not to convert for now */
   private failures = new ConversionFailures(() => Date.now())
 
+  /** Addresses of converted models that did not load when last tried */
+  private failedLoads = new FailedModelLoads()
+
   /** A remote browser's wait for a host that cannot be reached or stays busy */
   private hostPause = new HostPause(() => Date.now())
+
+  /** Which clearing of the files the models in memory belong to */
+  private generation = new CacheGeneration()
 
   /** Total size of cached models in bytes */
   private totalCacheSize = 0
@@ -348,9 +368,10 @@ class MSFSModelConversionServiceClass {
    *
    * Imported dynamically: AircraftModelService imports this module.
    */
-  private async clearModelMatchCache(): Promise<void> {
+  private async clearModelMatchCache(cause: 'index changed' | 'files cleared'): Promise<void> {
     const { aircraftModelService } = await import('./AircraftModelService')
-    aircraftModelService.clearCache()
+    if (cause === 'files cleared') aircraftModelService.convertedFilesCleared()
+    else aircraftModelService.clearCache()
   }
 
   /**
@@ -364,7 +385,7 @@ class MSFSModelConversionServiceClass {
 
     // After the converted-models fetch, so a frame resolved in that window sees the new
     // memory cache too. A cached match must not outlive the index it was computed from.
-    if (index) await this.clearModelMatchCache()
+    if (index) await this.clearModelMatchCache('index changed')
     if (askAgain) this.startRemoteIndexRefresh()
   }
 
@@ -431,7 +452,7 @@ class MSFSModelConversionServiceClass {
       await new Promise((resolve) => setTimeout(resolve, REMOTE_INDEX_RETRY_MS))
       const { index } = await this.readRemoteModelIndex()
       if (!index) continue
-      if (this.applyRemoteModelIndex(index)) await this.clearModelMatchCache()
+      if (this.applyRemoteModelIndex(index)) await this.clearModelMatchCache('index changed')
       if (index.complete) return
     }
     console.warn('[MSFSConversion] The host has not sent its complete model list; reload the page to ask again')
@@ -498,6 +519,8 @@ class MSFSModelConversionServiceClass {
 
     try {
       const { invoke } = await import('@tauri-apps/api/core')
+      await this.generation.deletionEnded()
+      const generation = this.generation.current
       const cachedModels = await invoke<CachedGlbInfo[]>('list_converted_models')
       if (cachedModels.length === 0) {
         console.log('[MSFSConversion] No cached models found')
@@ -507,6 +530,9 @@ class MSFSModelConversionServiceClass {
 
       let deletedCount = 0
       for (const cached of cachedModels) {
+        // The files were cleared since they were listed
+        if (generation !== this.generation.current) return this.loadCachedModels(onProgress)
+
         // Old or missing converter version, no embedded source and title, or damaged
         if (cached.model_key === null || cached.converter_version !== CONVERTER_VERSION) {
           await this.deleteOutdatedModel(cached)
@@ -782,7 +808,7 @@ class MSFSModelConversionServiceClass {
         this.setSourceModels('fsltl', new Map(models.map((model) => [model.modelName, model])))
 
         // A cached match computed from the previous index must not outlive it
-        await this.clearModelMatchCache()
+        await this.clearModelMatchCache('index changed')
 
         onProgress?.(`FSLTL models found: ${models.length.toLocaleString()}`, 100)
 
@@ -828,7 +854,7 @@ class MSFSModelConversionServiceClass {
         this.setSourceModels('aig', new Map(models.map((model) => [model.modelName, model])))
 
         // A cached match computed from the previous index must not outlive it
-        await this.clearModelMatchCache()
+        await this.clearModelMatchCache('index changed')
 
         onProgress?.(`AIG models found: ${models.length.toLocaleString()}`, 100)
 
@@ -977,18 +1003,24 @@ class MSFSModelConversionServiceClass {
   }
 
   /**
-   * Answer from the disk cache when the model is there, else queue its conversion
+   * Answer from the disk cache when the model is there, else queue its conversion. A lookup the files
+   * were cleared under is made again, and none is made while the host deletes them.
    */
   private async convertUncached(
     sourceInfo: SourceModelInfo,
     modelKey: string,
     aircraftPosition?: { lat: number; lon: number },
   ): Promise<ConversionResult> {
+    if (this.generation.isDeleting) await this.generation.deletionEnded()
+    const generation = this.generation.current
+
     // A remote browser has no lookup to wait for, so its conversion is queued at once
-    const diskPath = isTauri() ? await this.checkDiskCache(sourceInfo, modelKey) : null
-    if (diskPath) {
+    const onDisk = isTauri() ? await this.checkDiskCache(sourceInfo, modelKey) : null
+    if (generation !== this.generation.current) return this.convertUncached(sourceInfo, modelKey, aircraftPosition)
+    if (onDisk) {
+      this.addToCacheEntry(modelKey, onDisk.path, onDisk.file_size, 'found')
       this.conversionStatus.set(modelKey, { converting: false })
-      return { success: true, glbPath: diskPath }
+      return { success: true, glbPath: onDisk.path }
     }
 
     // Start new conversion (or queue if at max concurrent)
@@ -1028,27 +1060,25 @@ class MSFSModelConversionServiceClass {
   /**
    * Execute a model conversion
    */
-  private async executeConversion(item: QueuedConversion): Promise<void> {
+  private async executeConversion(queued: QueuedConversion): Promise<void> {
     this.activeConversions++
+    const item: RunningConversion = { ...queued, generation: this.generation.current }
     const modelKey = this.getModelKey(item.sourceInfo)
     // A conversion waiting to be asked for again is still in progress
-    let retrying = false
+    let outcome: ConversionOutcome = 'done'
 
     try {
       // In remote browser mode, use HTTP API
-      if (!isTauri()) {
-        retrying = (await this.executeRemoteConversion(item, modelKey)) === 'retry'
-        return
-      }
-
-      await this.executeHostConversion(item, modelKey)
+      outcome = isTauri()
+        ? await this.executeHostConversion(item, modelKey)
+        : await this.executeRemoteConversion(item, modelKey)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       console.error(`[MSFSConversion] Failed to convert ${modelKey}:`, message)
-      this.failConversion(item, modelKey, message)
+      outcome = this.failConversion(item, modelKey, message)
     } finally {
       this.activeConversions--
-      if (!retrying) {
+      if (outcome === 'done') {
         this.conversionStatus.set(modelKey, { converting: false })
       }
 
@@ -1060,7 +1090,7 @@ class MSFSModelConversionServiceClass {
   /**
    * Execute a model conversion on the host, which writes the GLB into its cache folder and names it
    */
-  private async executeHostConversion(item: QueuedConversion, modelKey: string): Promise<void> {
+  private async executeHostConversion(item: RunningConversion, modelKey: string): Promise<ConversionOutcome> {
     const { sourceInfo } = item
     const { invoke } = await import('@tauri-apps/api/core')
     const result = await invoke<HostConversion>('convert_msfs_model', {
@@ -1080,27 +1110,38 @@ class MSFSModelConversionServiceClass {
     if (!result.success) {
       console.warn(`[MSFSConversion] Conversion failed for ${modelKey} (${result.durationMs}ms): ${result.error}`)
       console.warn(`[MSFSConversion] Source: ${sourceInfo.source}, Folder: ${sourceInfo.folderName}`)
-      this.failConversion(item, modelKey, result.error)
-      return
+      return this.failConversion(item, modelKey, result.error)
     }
+    if (this.askAgainIfLate(item, modelKey)) return 'retry'
 
     console.log(`[MSFSConversion] Converted ${modelKey} in ${result.durationMs}ms`)
     this.addToCacheEntry(modelKey, result.outputPath, result.fileSize, 'converted')
     this.failures.succeeded(modelKey)
     item.resolve({ success: true, glbPath: result.outputPath, fileSize: result.fileSize })
+    return 'done'
   }
 
-  /** Block the model and answer the callers waiting for it */
-  private failConversion(item: QueuedConversion, modelKey: string, error: string): void {
+  /** Ask for a model anew, for the same callers, when the files were cleared since the host was asked */
+  private askAgainIfLate(item: RunningConversion, modelKey: string): boolean {
+    if (item.generation === this.generation.current) return false
+    console.log(`[MSFSConversion] Cache cleared during the conversion of ${modelKey}; asking for it again`)
+    item.resolve(this.convertUncached(item.sourceInfo, modelKey, item.aircraftPosition))
+    return true
+  }
+
+  /** Block the model and answer the callers waiting for it, unless the failure came too late to count */
+  private failConversion(item: RunningConversion, modelKey: string, error: string): ConversionOutcome {
+    if (this.askAgainIfLate(item, modelKey)) return 'retry'
     this.failures.record(modelKey)
     item.resolve({ success: false, error })
+    return 'done'
   }
 
   /**
    * Execute model conversion via remote HTTP API (for browser mode). Returns 'retry' when the
    * conversion is queued again; the caller frees the slot meanwhile. A paused host is sent nothing.
    */
-  private async executeRemoteConversion(item: QueuedConversion, modelKey: string): Promise<'done' | 'retry'> {
+  private async executeRemoteConversion(item: RunningConversion, modelKey: string): Promise<ConversionOutcome> {
     if (this.hostPause.endsAt() !== null) {
       item.resolve({ success: false, error: 'Host paused' })
       return 'done'
@@ -1118,10 +1159,10 @@ class MSFSModelConversionServiceClass {
       case 'failed':
         this.hostPause.answered()
         console.warn(`[MSFSConversion] Remote conversion failed for ${modelKey}: ${answer.error}`)
-        this.failConversion(item, modelKey, answer.error)
-        return 'done'
+        return this.failConversion(item, modelKey, answer.error)
       case 'converted':
         this.hostPause.answered()
+        if (this.askAgainIfLate(item, modelKey)) return 'retry'
         this.takeRemoteModel(item, modelKey, answer.outputPath)
         return 'done'
     }
@@ -1149,7 +1190,7 @@ class MSFSModelConversionServiceClass {
    * The host refused a conversion for load: queue it again after `Retry-After` seconds, up to
    * MAX_REFUSAL_RETRIES times, then pause the host. A refusal never counts as a failure.
    */
-  private handleRefusal(item: QueuedConversion, modelKey: string, retryAfter: string | null): 'done' | 'retry' {
+  private handleRefusal(item: QueuedConversion, modelKey: string, retryAfter: string | null): ConversionOutcome {
     if (item.refusals >= MAX_REFUSAL_RETRIES) {
       console.warn(`[MSFSConversion] Host stayed busy for ${modelKey}; giving up for now`)
       this.hostPause.busy()
@@ -1169,8 +1210,11 @@ class MSFSModelConversionServiceClass {
    * Process items in the conversion queue.
    * Prioritizes aircraft closest to the camera when position data is available.
    * Continues processing while there's capacity and items in queue.
+   * Starts nothing while the host deletes the converted files.
    */
   private processQueue(): void {
+    if (this.generation.isDeleting) return
+
     // Sort queue by distance before processing (closest first)
     if (this.cameraPosition && this.conversionQueue.length > 1) {
       this.conversionQueue.sort((a, b) => {
@@ -1227,10 +1271,17 @@ class MSFSModelConversionServiceClass {
       origin,
     }
 
+    this.forgetEntry(modelKey)
     this.memoryCache.set(modelKey, entry)
     this.totalCacheSize += fileSize
 
     this.enforceLimit()
+  }
+
+  /** Take a model out of memory and out of the size figure; its file stays */
+  private forgetEntry(modelKey: string): void {
+    this.totalCacheSize -= this.memoryCache.get(modelKey)?.fileSize ?? 0
+    this.memoryCache.delete(modelKey)
   }
 
   /**
@@ -1256,18 +1307,18 @@ class MSFSModelConversionServiceClass {
 
     for (const [key, entry] of diskEntries) {
       if (currentSize <= limitBytes) break
+      currentSize -= entry.fileSize
 
-      // Delete from disk
+      // Evicted, cleared or converted again while the host deleted an earlier file
+      if (this.memoryCache.get(key) !== entry) continue
+      this.memoryCache.delete(key)
+      this.totalCacheSize -= entry.fileSize
+
       try {
         await this.deleteConvertedModel(entry.path.slice(entry.path.search(/[^\\/]+$/)))
       } catch (e) {
         console.warn(`[MSFSConversion] Failed to delete cache file ${entry.path}:`, e)
       }
-
-      // Remove from memory cache
-      this.memoryCache.delete(key)
-      currentSize -= entry.fileSize
-      this.totalCacheSize -= entry.fileSize
 
       console.log(`[MSFSConversion] Evicted ${key} from cache (LRU)`)
     }
@@ -1278,17 +1329,14 @@ class MSFSModelConversionServiceClass {
    * browser): the host looks the GLB up by the name it gives it. An outdated GLB is a miss, so
    * the model is converted again over it.
    */
-  private async checkDiskCache(sourceInfo: SourceModelInfo, modelKey: string): Promise<string | null> {
+  private async checkDiskCache(sourceInfo: ConvertedName, modelKey: string): Promise<CachedGlbInfo | null> {
     try {
       const { invoke } = await import('@tauri-apps/api/core')
       const cached = await invoke<CachedGlbInfo | null>('find_converted_model', {
         source: sourceInfo.source,
         liveryTitle: sourceInfo.modelName,
       })
-      if (cached && cached.converter_version === CONVERTER_VERSION) {
-        this.addToCacheEntry(modelKey, cached.path, cached.file_size, 'found')
-        return cached.path
-      }
+      if (cached?.converter_version === CONVERTER_VERSION) return cached
     } catch (e) {
       console.warn(`[MSFSConversion] Failed to look up ${modelKey} in the disk cache:`, e)
     }
@@ -1310,6 +1358,42 @@ class MSFSModelConversionServiceClass {
   }
 
   /**
+   * A converted model did not load. The first time it is worth one more load: the host is asked whether it
+   * still has the file. A browser cannot ask that: it forgets a model a source lists, which the host then
+   * converts or finds, and keeps the address of any other. The second time in a row the model counts as one
+   * that failed to convert.
+   *
+   * @returns The lookup on the host, or null when there is none to wait for
+   */
+  modelLoadFailed(model: ConvertedName, address: string): Promise<void> | null {
+    const modelKey = `${model.source}_${model.modelName}`
+    if (this.failedLoads.failedAgain(address)) {
+      this.forgetEntry(modelKey)
+      this.failures.record(modelKey)
+      return null
+    }
+    if (!isTauri()) {
+      if (this.resolveSourceModel(model.modelName)) this.forgetEntry(modelKey)
+      return null
+    }
+    this.forgetEntry(modelKey)
+    return this.findAgain(model, modelKey)
+  }
+
+  /** Take a model back into memory when the host still has its file; nothing is converted */
+  private async findAgain(model: ConvertedName, modelKey: string): Promise<void> {
+    await this.generation.deletionEnded()
+    const generation = this.generation.current
+    const onDisk = await this.checkDiskCache(model, modelKey)
+    if (!onDisk || generation !== this.generation.current) return
+    this.addToCacheEntry(modelKey, onDisk.path, onDisk.file_size, 'found')
+  }
+
+  modelLoaded(address: string): void {
+    this.failedLoads.succeeded(address)
+  }
+
+  /**
    * Check if a model is being converted
    */
   isConverting(modelName: string, source: MSFSModelSource): boolean {
@@ -1328,32 +1412,44 @@ class MSFSModelConversionServiceClass {
     return Math.max(own ?? 0, pause ?? 0) || null
   }
 
+  /** How often the cache was cleared, for telling a model converted since from the one before it */
+  get cacheGeneration(): number {
+    return this.generation.current
+  }
+
   /**
-   * Clear all cached models, and the model matches holding the addresses of their files. Both go also
-   * when the host fails part way, since it may have deleted any of the files by then.
+   * Clear all cached models, and the model matches holding the addresses of their files, then have the
+   * host delete the files. Both go also when the host fails part way, since it may have deleted any of
+   * the files by then.
    */
   async clearCache(): Promise<void> {
+    this.generation.raise()
+
     // Revoke blob URLs for memory-only cache
     for (const [, entry] of this.memoryCache) {
       if (!entry.isDiskCache && entry.path.startsWith('blob:')) {
         URL.revokeObjectURL(entry.path)
       }
     }
-
-    // Delete the files in the host's cache folder
-    if (isTauri()) {
-      try {
-        const { invoke } = await import('@tauri-apps/api/core')
-        await invoke('clear_converted_models')
-      } catch (error) {
-        console.error('[MSFSConversion] Failed to clear disk cache:', error)
-      }
-    }
-
     this.memoryCache.clear()
     this.totalCacheSize = 0
-    await this.clearModelMatchCache()
+
+    const matchesCleared = this.clearModelMatchCache('files cleared')
+    await this.generation.run(matchesCleared, () => this.deleteConvertedModels())
+    this.processQueue()
+    await matchesCleared
     console.log('[MSFSConversion] Cache cleared')
+  }
+
+  /** Have the host delete every converted model in its cache folder; a failure is logged */
+  private async deleteConvertedModels(): Promise<void> {
+    if (!isTauri()) return
+    try {
+      const { invoke } = await import('@tauri-apps/api/core')
+      await invoke('clear_converted_models')
+    } catch (error) {
+      console.error('[MSFSConversion] Failed to clear disk cache:', error)
+    }
   }
 
   /**

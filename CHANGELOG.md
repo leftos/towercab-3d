@@ -22,7 +22,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ### Fixed
 - A browser on another device now gets your converted aircraft models without a cache folder being chosen, and sees no other file in that folder.
-- Clear cache no longer leaves aircraft pointing at models that are gone.
+- Clear cache now puts aircraft back to their built-in models at once, until their own liveries are converted again.
 - A private aircraft whose own livery is not installed is now drawn as its own type, no longer in an airline's paint or as another type.
 - The Fokker 50, 70 and 100, the CRJ1000, the Islander and the Beluga are now drawn by their real size.
 - AIG's Dash 8-311 and FSLTL's Bonanza now appear in their own paint; their models could not be converted before.

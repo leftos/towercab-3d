@@ -731,3 +731,219 @@ describe('MSFSModelConversionService host cache', () => {
     expect(args).not.toHaveProperty('sourcePath')
   })
 })
+
+describe('MSFSModelConversionService and Clear Cache', () => {
+  beforeEach(() => {
+    host.isTauri = true
+    host.invoke.mockReset()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    host.isTauri = false
+    settings.cacheLimitMB = null
+    vi.restoreAllMocks()
+  })
+
+  /** Lets everything run that does not wait for the host */
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 5; round++) {
+      await vi.dynamicImportSettled()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+  }
+
+  /** A host that answers a command only when the test says so, and the log of what it was asked and answered */
+  function holdHost() {
+    const log: string[] = []
+    const waiting: { name: string; resolve: (answer: unknown) => void; reject: (error: Error) => void }[] = []
+    host.invoke.mockImplementation((command, args) => {
+      const name = args?.liveryTitle ? `${command} ${args.liveryTitle}` : command
+      log.push(name)
+      return new Promise((resolve, reject) => waiting.push({ name, resolve, reject }))
+    })
+    const take = async (name: string) => {
+      await settle()
+      const at = waiting.findIndex((call) => call.name === name)
+      if (at === -1) throw new Error(`The host was not asked for ${name}, only for ${log.join(', ')}`)
+      log.push(`${name} ended`)
+      return waiting.splice(at, 1)[0]
+    }
+    return {
+      log,
+      answer: async (name: string, answer: unknown) => {
+        ;(await take(name)).resolve(answer)
+        await settle()
+      },
+      fail: async (name: string) => {
+        ;(await take(name)).reject(new Error('stopped'))
+        await settle()
+      },
+    }
+  }
+
+  const CLEAR = 'clear_converted_models'
+  const find = (name: string) => `find_converted_model ${name}`
+  const convert = (name: string) => `convert_msfs_model ${name}`
+  const onDisk = (name: string) => scanned(`fsltl_${name}.glb`, `fsltl_${name}`, CURRENT_VERSION)
+  const made = (name: string) => ({
+    success: true,
+    outputPath: `C:/cache/fsltl_${name}.glb`,
+    fileSize: 1,
+    durationMs: 1,
+  })
+
+  async function clearableService() {
+    const service = await freshService()
+    stubMatchCache(service)
+    return service
+  }
+
+  /** A service whose conversion of one model the host has under way */
+  async function convertingService(name: string) {
+    const service = await clearableService()
+    const held = holdHost()
+    const result = service.convertModel(model(name))
+    await held.answer(find(name), null)
+    return { service, held, result }
+  }
+
+  it('asks the host for nothing while it deletes the files', async () => {
+    const service = await clearableService()
+    const held = holdHost()
+    const clearing = service.clearCache()
+
+    const looked = service.convertModel(model('A'))
+    const listed = loaders(service).loadCachedModels()
+    await settle()
+    expect(service.isConverting('A', 'fsltl')).toBe(true)
+    expect(held.log).toEqual([CLEAR])
+    await held.answer(CLEAR, undefined)
+    await clearing
+    await held.answer(find('A'), onDisk('A'))
+    await held.answer('list_converted_models', [])
+    await listed
+
+    expect(await looked).toEqual({ success: true, glbPath: 'C:/cache/fsltl_A.glb' })
+    expect(held.log.slice(0, 2)).toEqual([CLEAR, `${CLEAR} ended`])
+  })
+
+  it.each([
+    ['converts it again when the file is gone', null, 2],
+    ['does not convert it again when the file is there', 'found', 1],
+  ])('looks a model up anew whose conversion ended after a clear, and %s', async (_label, onHost, conversions) => {
+    const { service, held, result } = await convertingService('A')
+    const clearing = service.clearCache()
+    await held.answer(CLEAR, undefined)
+    await clearing
+
+    await held.answer(convert('A'), made('A'))
+    expect(service.getCachedModel('A', 'fsltl')).toBeNull()
+    expect(service.isConverting('A', 'fsltl')).toBe(true)
+    await held.answer(find('A'), onHost && onDisk('A'))
+    if (!onHost) await held.answer(convert('A'), made('A'))
+
+    expect(await result).toMatchObject({ success: true, glbPath: 'C:/cache/fsltl_A.glb' })
+    expect(service.getCachedModel('A', 'fsltl')).toBe('C:/cache/fsltl_A.glb')
+    expect(service.isConverting('A', 'fsltl')).toBe(false)
+    expect(held.log.filter((entry) => entry === convert('A'))).toHaveLength(conversions)
+  })
+
+  it('looks a model up anew whose lookup ended after a clear', async () => {
+    const service = await clearableService()
+    const held = holdHost()
+    const result = service.convertModel(model('A'))
+    await settle()
+    const clearing = service.clearCache()
+    await held.answer(CLEAR, undefined)
+    await clearing
+
+    await held.answer(find('A'), onDisk('A'))
+    expect(service.getCachedModel('A', 'fsltl')).toBeNull()
+    await held.answer(find('A'), null)
+    await held.answer(convert('A'), made('A'))
+
+    expect(await result).toMatchObject({ success: true })
+  })
+
+  it.each([
+    ['says so', (held: ReturnType<typeof holdHost>) => held.answer(convert('A'), { success: false, error: 'stopped' })],
+    ['rejects', (held: ReturnType<typeof holdHost>) => held.fail(convert('A'))],
+  ])('blocks nothing for a conversion that failed after a clear, when the host %s', async (_label, fail) => {
+    const { service, held, result } = await convertingService('A')
+    const clearing = service.clearCache()
+    await held.answer(CLEAR, undefined)
+    await clearing
+
+    await fail(held)
+    expect(service.conversionBlockedUntil('A', 'fsltl')).toBeNull()
+    await held.answer(find('A'), null)
+    await held.answer(convert('A'), made('A'))
+
+    expect(await result).toMatchObject({ success: true, glbPath: 'C:/cache/fsltl_A.glb' })
+  })
+
+  it('starts a queued model once, after the deletion', async () => {
+    const service = await clearableService()
+    const held = holdHost()
+    const results = ['A', 'B', 'Queued'].map((name) => service.convertModel(model(name)))
+    for (const name of ['A', 'B', 'Queued']) await held.answer(find(name), null)
+    const clearing = service.clearCache()
+    for (const name of ['A', 'B']) await held.answer(convert(name), made(name))
+    expect(held.log).not.toContain(convert('Queued'))
+
+    await held.answer(CLEAR, undefined)
+    await clearing
+    await held.answer(convert('Queued'), made('Queued'))
+    for (const name of ['A', 'B']) await held.answer(find(name), onDisk(name))
+
+    expect(await Promise.all(results)).toMatchObject([{ success: true }, { success: true }, { success: true }])
+    expect(held.log.filter((entry) => entry === convert('Queued'))).toHaveLength(1)
+  })
+
+  it('gives one answer after two clears during one conversion', async () => {
+    const { service, held, result } = await convertingService('A')
+    const clearing = [service.clearCache(), service.clearCache()]
+    expect(service.cacheGeneration).toBe(2)
+    await held.answer(convert('A'), made('A'))
+    await held.answer(CLEAR, undefined)
+    expect(held.log.filter((entry) => entry === find('A'))).toHaveLength(1)
+    await held.answer(CLEAR, undefined)
+    await Promise.all(clearing)
+    await held.answer(find('A'), onDisk('A'))
+
+    expect(await result).toEqual({ success: true, glbPath: 'C:/cache/fsltl_A.glb' })
+    expect(held.log.filter((entry) => entry === find('A'))).toHaveLength(2)
+    expect(held.log.filter((entry) => entry === convert('A'))).toHaveLength(1)
+  })
+
+  it('looks models up again after the host failed to delete the files', async () => {
+    const service = await clearableService()
+    const held = holdHost()
+    const clearing = service.clearCache()
+    const result = service.convertModel(model('A'))
+    await held.fail(CLEAR)
+    await clearing
+    await held.answer(find('A'), onDisk('A'))
+
+    expect(await result).toEqual({ success: true, glbPath: 'C:/cache/fsltl_A.glb' })
+    expect(held.log).toEqual([CLEAR, `${CLEAR} ended`, find('A'), `${find('A')} ended`])
+  })
+
+  it('forgets a model over the limit before the host deletes its file', async () => {
+    settings.cacheLimitMB = 1
+    const service = await clearableService()
+    const held = holdHost()
+    for (const name of ['Old', 'New']) {
+      const result = service.convertModel(model(name))
+      await held.answer(find(name), null)
+      await held.answer(convert(name), { ...made(name), fileSize: 1024 * 1024 })
+      await result
+    }
+
+    expect(held.log.at(-1)).toBe('delete_converted_model')
+    expect(service.getCachedModel('Old', 'fsltl')).toBeNull()
+    expect(service.getCacheStats()).toMatchObject({ entryCount: 1, totalSizeMB: 1 })
+  })
+})

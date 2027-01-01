@@ -44,7 +44,7 @@ import {
   initializeGearState,
   updateGearAnimation,
 } from '../utils/gearAnimationController'
-import { getModelGroundData, parseGroundDataFromUrl } from '../utils/gltfAnimationParser'
+import { clearAnimationCache, getModelGroundData, parseGroundDataFromUrl } from '../utils/gltfAnimationParser'
 import { aircraftModelHeading } from '../utils/modelOrientation'
 import { performanceMonitor } from '../utils/performanceMonitor'
 import type { ModelPoolRefs, SilhouetteRefs } from './useCesiumViewer'
@@ -93,6 +93,18 @@ let isPoolReady = false
 
 /** Whether the models that stand in for an aircraft's own were there at the last frame; none is drawn before. */
 export const isAircraftModelPoolReady = (): boolean => isPoolReady
+
+/** Tells the model service how a load ended. An inset tells nothing: its addresses are the main window's. */
+function tellLoadEnded(address: string, isLoaded: boolean): void {
+  if (isInsetContext()) return
+  if (isLoaded) aircraftModelService.modelLoaded(address)
+  else aircraftModelService.modelLoadFailed(address)
+}
+
+/** Has the ground data and animations of an address read anew when its model lands after an earlier failure. */
+function forgetFailure(address: string, failedUrls: Set<string>): void {
+  if (failedUrls.delete(address)) clearAnimationCache(address)
+}
 
 /**
  * Writes the colour CesiumJS mixes into an aircraft, darkened to `share` of what it is by day. An unlit model takes all
@@ -207,7 +219,7 @@ export function useAircraftModels(
   const drawnRecordsRef = useRef(createDrawnRecords())
   const drawnRef = useRef(drawnRecordsRef.current.shown)
 
-  // Track URLs that have failed to load (avoid repeated error logging)
+  // URLs whose last load failed: the error is logged once, and what was read from there is read anew once one lands
   const failedModelUrlsRef = useRef<Set<string>>(new Set())
 
   // Whether this is an inset context (cached once to avoid repeated checks)
@@ -318,6 +330,7 @@ export function useAircraftModels(
         if (broadcastModel?.modelUrl) {
           modelInfo = {
             modelUrl: broadcastModel.modelUrl,
+            wantedUrl: broadcastModel.wantedUrl,
             scale: {
               x: broadcastModel.scale[0],
               y: broadcastModel.scale[1],
@@ -460,6 +473,8 @@ export function useAircraftModels(
                 placementsRef.current.set(newModel, wantedPlacement)
                 drawnRecordsRef.current.urls.set(newModel, modelUrl)
                 modelPoolLoading.current.delete(poolIndex)
+                forgetFailure(modelUrl, failedModelUrlsRef.current)
+                tellLoadEnded(modelUrl, true)
                 return true
               })
               .catch((err) => {
@@ -471,6 +486,7 @@ export function useAircraftModels(
                 }
                 // Restore the slot's model so its URL differs from the wanted one and retries next frame
                 restoreSlotAfterFailedLoad(poolIndex, previousSlotModel, modelUrl, slotBookkeeping)
+                tellLoadEnded(modelUrl, false)
                 return false
               })
             aircraftModelLoads.track(`model ${modelUrl}`, modelLoad)

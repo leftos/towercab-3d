@@ -83,6 +83,8 @@ Model Loading Failure
     └─ Retries on the next frame
 ```
 
+The main view also reports how each load ended (`tellLoadEnded` in `hooks/useAircraftModels.ts`), and a converted model that failed is looked up again ([Model Matching Flow](../msfs-model-index.md#model-matching-flow)). An inset reports nothing.
+
 ## What is read from a model file
 
 `parseGroundDataFromUrl` (`utils/gltfAnimationParser.ts`) downloads a model file once and caches a `ModelGroundData` by URL: the lowest point with the gear up and down, and the nose wheel (`noseWheel`) with its steering. `useAircraftModels` uses the heights; nothing draws from the nose wheel.

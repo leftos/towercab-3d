@@ -8,11 +8,23 @@ const wanted = vi.hoisted(() => ({ modelUrl: './b738.glb', rotationOffset: 0, sc
 const ground = vi.hoisted(() => ({ minY: 0 }))
 /** The callsigns render culling leaves out of a frame. */
 const culled = vi.hoisted(() => new Set<string>())
+/** The addresses the hook told the model service of, by how their load ended. */
+const told = vi.hoisted(() => ({ loaded: [] as string[], failed: [] as string[] }))
+/** The addresses the parser was told to forget. */
+const parser = vi.hoisted(() => ({ forgotten: [] as (string | undefined)[] }))
+/** The model service to ask in place of `wanted`, where a test drives the real one. */
+const models = vi.hoisted(() => ({ service: null as null | { getModelInfo: (...args: [string, string]) => object } }))
 
 /** Whether the hook runs in an inset, and what the main window has broadcast to it. */
 const inset = vi.hoisted(() => ({
   isInset: false,
-  broadcast: null as null | { modelUrl: string; scale: number[]; rotationOffset: number; isFsltl: boolean },
+  broadcast: null as null | {
+    modelUrl: string
+    scale: number[]
+    rotationOffset: number
+    isFsltl: boolean
+    wantedUrl?: string
+  },
 }))
 
 vi.mock('react', () => ({
@@ -27,7 +39,10 @@ vi.mock('@/services/AircraftDimensionsService', () => ({
 }))
 vi.mock('@/services/AircraftModelService', () => ({
   aircraftModelService: {
-    getModelInfo: () => ({ ...wanted, isFsltl: false }),
+    getModelInfo: (type: string, callsign: string) =>
+      models.service?.getModelInfo(type, callsign) ?? { ...wanted, isFsltl: false },
+    modelLoaded: (address: string) => told.loaded.push(address),
+    modelLoadFailed: (address: string) => told.failed.push(address),
   },
 }))
 vi.mock('@/services/MSFSModelConversionService', () => ({
@@ -65,10 +80,12 @@ vi.mock('@/utils/gearAnimationController', () => ({
 vi.mock('@/utils/gltfAnimationParser', () => ({
   getModelGroundData: () => ({ gearUpMinY: ground.minY, gearDownMinY: ground.minY }),
   parseGroundDataFromUrl: async () => null,
+  clearAnimationCache: (address?: string) => parser.forgotten.push(address),
 }))
 
 import { useAircraftModels } from '@/hooks/useAircraftModels'
 import type { ModelPoolRefs } from '@/hooks/useCesiumViewer'
+import { MSFSModelConversionService } from '@/services/MSFSModelConversionService'
 import type { ViewMode } from '@/types'
 import type { InterpolatedAircraftState } from '@/types/vatsim'
 import { hdrFactor, type OutsideLight } from '@/utils/naturalLight'
@@ -381,6 +398,7 @@ describe('what the hook says it drew', () => {
 
   afterEach(() => {
     Object.assign(wanted, { modelUrl: './b738.glb', rotationOffset: 0 })
+    models.service = null
     culled.clear()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
@@ -439,6 +457,96 @@ describe('what the hook says it drew', () => {
     const { drawn } = useOneAircraft('3d', DAY, true)
     expect(drawn.current.get('AAL1')).toMatchObject({ url: './b738.glb', isStandIn: true })
   })
+
+  /** Has the real model service answer, over converted files the test adds and takes away by type and airline. */
+  async function driveRealService() {
+    const { aircraftModelService } = await vi.importActual<typeof import('@/services/AircraftModelService')>(
+      '@/services/AircraftModelService',
+    )
+    aircraftModelService.clearCache()
+    models.service = aircraftModelService
+    vi.stubGlobal('window', { ...window, location: { origin: 'http://localhost:8765' }, dispatchEvent: () => true })
+    const files = new Set<string>()
+    Object.assign(MSFSModelConversionService, {
+      getSettings: () => ({ skipGenericVmrMatches: false }),
+      hasRegistration: () => false,
+      matchCandidates: (type: string, airline: string) =>
+        [{ step: 'exact', model: { modelName: `${type}_${airline}`, source: 'fsltl' }, mayConvert: true }].values(),
+      conversionBlockedUntil: () => null,
+      getCachedModel: (name: string) => (files.has(name) ? `C:/cache/${name}.glb` : null),
+      isConverting: () => true,
+      cacheGeneration: 0,
+    })
+    const clear = () => {
+      files.clear()
+      Object.assign(MSFSModelConversionService, { cacheGeneration: 1 })
+      aircraftModelService.convertedFilesCleared()
+      frame.draw()
+    }
+    const convert = (name: string) => {
+      files.add(name)
+      aircraftModelService.invalidateCacheForModel(name)
+      frame.draw()
+    }
+    return { files, clear, convert }
+  }
+
+  /** The address the hook asked CesiumJS for last. */
+  const lastLoaded = () => vi.mocked(Cesium.Model.fromGltfAsync).mock.lastCall?.[0].url
+
+  it('goes from a converted model to the built-in one after a clear, and to the converted one at its new address', async () => {
+    const { files, clear, convert } = await driveRealService()
+    files.add('B738_AAL')
+    const loads = holdLoads()
+    const { drawn } = useOneAircraft('3d', DAY, true)
+    const landed = async (load: number) => {
+      await loads[load](WITH_NORMALS)
+      frame.draw()
+      return drawn.current.get('AAL1')
+    }
+    const converted = await landed(0)
+    const url = converted?.url
+    expect(converted).toMatchObject({ url: expect.stringContaining('B738_AAL.glb'), isStandIn: false })
+
+    clear()
+    expect(await landed(1)).toMatchObject({ url: './b738.glb', placement: { rotationOffset: 0 }, isStandIn: true })
+
+    convert('B738_AAL')
+    expect(drawn.current.get('AAL1')).toMatchObject({ url: './b738.glb', isStandIn: true })
+    expect(await landed(2)).toMatchObject({ url: `${url}?g=1`, placement: { rotationOffset: 180 }, isStandIn: false })
+  })
+
+  it.each([
+    ['whose type has become known', 'AAL1', './a320.glb'],
+    ['in a slot another one left', 'DAL2', './a320.glb'],
+  ])(
+    'takes a converted model off an aircraft %s when its own is converting at a clear',
+    async (_case, callsign, url) => {
+      const { files, clear } = await driveRealService()
+      files.add('B738_AAL')
+      const loads = holdLoads()
+      const { drawn, aircraft } = useOneAircraft('3d', DAY, true)
+      await loads[0](WITH_NORMALS)
+      frame.draw()
+      if (callsign !== 'AAL1') {
+        aircraft.clear()
+        frame.draw()
+      }
+      aircraft.set(callsign, { ...AIRCRAFT, callsign, aircraftType: 'A320' })
+      frame.draw()
+      expect(drawn.current.get(callsign)).toMatchObject({
+        url: expect.stringContaining('B738_AAL.glb'),
+        isStandIn: true,
+      })
+
+      clear()
+      expect(lastLoaded()).toBe(url)
+      await loads[1](WITH_NORMALS)
+      frame.draw()
+
+      expect(drawn.current.get(callsign)).toMatchObject({ url, isStandIn: true })
+    },
+  )
 
   it('uses the same object again in the next frame', () => {
     const { drawn } = useOneAircraft('3d', DAY, true)
@@ -504,6 +612,19 @@ describe('what an inset says it drew', () => {
     expect(shown()).toMatchObject({ url: './c172.glb', isStandIn: false })
   })
 
+  it('is a stand-in while the built-in model broadcast is one, until the load of the livery has landed', async () => {
+    const loads = holdLoads()
+    inset.broadcast = { ...broadcast('./b738.glb'), wantedUrl: '' }
+    const { drawn } = useOneAircraft('3d', DAY, true)
+    expect(drawn.current.get('AAL1')).toMatchObject({ url: './b738.glb', isStandIn: true })
+
+    inset.broadcast = broadcast('./own.glb')
+    frame.draw()
+    await loads[0](WITH_NORMALS)
+    frame.draw()
+    expect(drawn.current.get('AAL1')).toMatchObject({ url: './own.glb', isStandIn: false })
+  })
+
   it('is no stand-in once the address broadcast is ./b738.glb itself', () => {
     const { drawn } = useOneAircraft('3d', DAY, true)
     expect(drawn.current.get('AAL1')).toMatchObject({ url: './b738.glb', isStandIn: true })
@@ -512,4 +633,76 @@ describe('what an inset says it drew', () => {
     frame.draw()
     expect(drawn.current.get('AAL1')).toMatchObject({ url: './b738.glb', isStandIn: false })
   })
+})
+
+describe('what the model service is told of a load', () => {
+  beforeEach(() => {
+    vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} })
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    Object.assign(told, { loaded: [], failed: [] })
+    parser.forgotten = []
+  })
+
+  afterEach(() => {
+    wanted.modelUrl = './b738.glb'
+    Object.assign(inset, { isInset: false, broadcast: null })
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['that it landed', 'the main window', { loaded: ['./lands.glb'], failed: [] }],
+    ['that it failed', 'the main window', { loaded: [], failed: ['./missing.glb'] }],
+    ['nothing when it landed', 'an inset', { loaded: [], failed: [] }],
+    ['nothing when it failed', 'an inset', { loaded: [], failed: [] }],
+  ])('is %s in %s', async (what, where, expected) => {
+    const modelUrl = what.endsWith('landed') ? './lands.glb' : './missing.glb'
+    vi.spyOn(Cesium.Model, 'fromGltfAsync').mockImplementation(async ({ url }) => {
+      if (url === './missing.glb') throw new Error('no such file')
+      return fakeModel() as unknown as Cesium.Model
+    })
+    inset.isInset = where === 'an inset'
+    inset.broadcast = { modelUrl, scale: [1, 1, 1], rotationOffset: 0, isFsltl: true }
+    wanted.modelUrl = modelUrl
+
+    useOneAircraft('3d', DAY, true)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(Cesium.Model.fromGltfAsync).toHaveBeenCalledTimes(1)
+    expect(told).toEqual(expected)
+  })
+
+  it.each([
+    ['the main window', false],
+    ['an inset', true],
+  ])(
+    'has the parser read an address anew in %s once it lands after failing, and no other',
+    async (_window, isInset) => {
+      let isReachable = true
+      vi.spyOn(Cesium.Model, 'fromGltfAsync').mockImplementation(async () => {
+        if (!isReachable) throw new Error('no such file')
+        return fakeModel() as unknown as Cesium.Model
+      })
+      const load = async (modelUrl: string) => {
+        wanted.modelUrl = modelUrl
+        inset.broadcast = { modelUrl, scale: [1, 1, 1], rotationOffset: 0, isFsltl: true }
+        frame.draw()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      }
+      inset.isInset = isInset
+      inset.broadcast = { modelUrl: './b738.glb', scale: [1, 1, 1], rotationOffset: 0, isFsltl: false }
+      useOneAircraft('3d', DAY, true)
+      await load('./never-failed.glb')
+      isReachable = false
+      await load('./late.glb')
+      await load('./late.glb')
+      isReachable = true
+      await load('./late.glb')
+      await load('./never-failed.glb')
+      await load('./late.glb')
+
+      expect(parser.forgotten).toEqual(['./late.glb'])
+    },
+  )
 })

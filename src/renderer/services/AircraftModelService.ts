@@ -26,9 +26,18 @@
  * Models from Flightradar24/fr24-3d-models (GPL-2.0, originally from FlightGear)
  */
 
+import {
+  type ConvertedModel,
+  convertedAddress,
+  drawsConverted,
+  forgetAddresses,
+  isStillLoadable,
+  noteConverted,
+  standInResult,
+  takeFailedAddress,
+} from '@/services/convertedAnswers'
 import { closestMatchScale } from '@/utils/aircraft/closestScale'
 import type { MatchCandidate } from '@/utils/aircraft/matchModel'
-import { convertToAssetUrlSync } from '../utils/tauriApi'
 import { type AircraftDimensions, aircraftDimensionsService } from './AircraftDimensionsService'
 import { customVMRService } from './CustomVMRService'
 import { MSFSModelConversionService, type SourceModelInfo } from './MSFSModelConversionService'
@@ -407,6 +416,8 @@ function findClosestModel(
 
 export interface ModelInfo {
   modelUrl: string
+  /** The address the aircraft should have, where that is not the one to load: empty while none is known */
+  wantedUrl?: string
   scale: { x: number; y: number; z: number } // Per axis: x fuselage, y wings, z height
   matchType: 'exact' | 'closest' | 'fallback' | 'pending'
   matchedModel?: string // For debugging: which model was matched
@@ -455,7 +466,7 @@ const B738_DIMENSIONS: AircraftDimensions = { wingspan: 35.78, length: 39.47 }
 
 /** A converted model drawn at its own size */
 function exactResult(cachedPath: string, modelName: string, dimensions: AircraftDimensions): ModelInfo {
-  return msfsResult('exact', modelName, convertToAssetUrlSync(cachedPath), { x: 1, y: 1, z: 1 }, dimensions)
+  return msfsResult('exact', modelName, convertedAddress(cachedPath), { x: 1, y: 1, z: 1 }, dimensions)
 }
 
 /** A model whose conversion is under way: it has no URL yet */
@@ -467,12 +478,6 @@ function pendingResult(sourceInfo: SourceModelInfo, scale: ModelScale, dimension
   }
 }
 
-/** What asks the conversion service for a converted model */
-type ConvertedModel = Pick<SourceModelInfo, 'modelName' | 'source'>
-
-/** The converted model each answer drawn from one came from; built-in and custom-rule answers have none */
-const convertedFrom = new WeakMap<ModelInfo, ConvertedModel>()
-
 /** A model drawn from its converted file, at a closest match's scale or as it is (null), or null without a file */
 function convertedResult(
   { modelName, source }: ConvertedModel,
@@ -482,18 +487,10 @@ function convertedResult(
   const cachedPath = MSFSModelConversionService.getCachedModel(modelName, source)
   if (!cachedPath) return null
   const info = scale
-    ? msfsResult('closest', modelName, convertToAssetUrlSync(cachedPath), scale, dimensions)
+    ? msfsResult('closest', modelName, convertedAddress(cachedPath), scale, dimensions)
     : exactResult(cachedPath, modelName, dimensions)
-  convertedFrom.set(info, { modelName, source })
+  noteConverted(info, { modelName, source })
   return info
-}
-
-/** Whether an answer's model can still be loaded: a converted one only while its file is known at the same address */
-function isStillLoadable(info: ModelInfo): boolean {
-  const from = convertedFrom.get(info)
-  if (!from) return true
-  const cachedPath = MSFSModelConversionService.getCachedModel(from.modelName, from.source)
-  return cachedPath !== null && convertToAssetUrlSync(cachedPath) === info.modelUrl
 }
 
 /** The converted model of a name in the enabled sources, in priority order */
@@ -529,6 +526,9 @@ class AircraftModelServiceClass {
    */
   private drawnAnswers = new Map<string, ModelInfo>()
 
+  /** Keys that drew a converted file or waited for one when the files were cleared, with no model of their own since */
+  private clearedKeys = new Set<string>()
+
   /** The cached answer of a key, unless it is to be worked out anew because a block has ended */
   private cachedAnswer(key: string): ModelInfo | null {
     const entry = this.modelInfoCache.get(key)
@@ -544,11 +544,18 @@ class AircraftModelServiceClass {
     return null
   }
 
-  /** Cache what a lookup found; a pending answer gives way to the model the key last drew */
-  private remember(key: string, found: ModelInfo, judgeAgainAt: number | null): ModelInfo {
-    const info = found.modelUrl ? found : (this.drawnAnswer(key) ?? found)
-    if (info.modelUrl) this.drawnAnswers.set(key, info)
-    this.modelInfoCache.set(key, { info, judgeAgainAt })
+  /**
+   * Cache what a lookup found; a pending answer gives way to the model the key last drew, or to the
+   * built-in model when the files were cleared
+   */
+  private remember(key: string, found: CachedAnswer, builtIn: () => ModelInfo): ModelInfo {
+    const drawn = found.info.modelUrl ? found.info : this.drawnAnswer(key)
+    if (drawn) {
+      this.drawnAnswers.set(key, drawn)
+      this.clearedKeys.delete(key)
+    }
+    const info = drawn ?? (this.clearedKeys.has(key) ? standInResult(found.info, builtIn()) : found.info)
+    this.modelInfoCache.set(key, { info, judgeAgainAt: found.judgeAgainAt })
     return info
   }
 
@@ -576,10 +583,60 @@ class AircraftModelServiceClass {
     }
     this.pendingConversions.clear()
     console.log(`[AircraftModelService] Cache invalidated for model: ${modelName}`)
+    this.notifyModelsChanged(modelName)
+  }
 
-    // Notify UI components that model info has changed
-    // This allows components like ModelMatchingModal to re-render with updated match types
+  /** Tell UI components such as ModelMatchingModal that model info has changed: of one model, or of any (null) */
+  private notifyModelsChanged(modelName: string | null): void {
     window.dispatchEvent(new CustomEvent('model-conversion-complete', { detail: { modelName } }))
+  }
+
+  /**
+   * Drop every answer because the converted files were cleared. An aircraft that drew one of them goes
+   * back to its built-in model until it has a model of its own again, and so does one still waiting for
+   * an address, which may show the converted model it or its slot had before.
+   */
+  convertedFilesCleared(): void {
+    for (const [key, drawn] of this.drawnAnswers) {
+      if (drawsConverted(drawn)) this.clearedKeys.add(key)
+    }
+    for (const [key, { info }] of this.modelInfoCache) {
+      if (!info.modelUrl) this.clearedKeys.add(key)
+    }
+    forgetAddresses()
+    this.clearCache()
+    this.notifyModelsChanged(null)
+  }
+
+  /**
+   * The model at an address did not load. The answers that draw a converted one are dropped, or wait while
+   * the host is asked for its file; any other address is left as it is.
+   */
+  modelLoadFailed(address: string): void {
+    const model = takeFailedAddress(address)
+    if (!model) return
+    const lookup = MSFSModelConversionService.modelLoadFailed(model, address)
+    for (const [key, { modelUrl }] of this.drawnAnswers) {
+      if (modelUrl === address) this.drawnAnswers.delete(key)
+    }
+    for (const [key, { info }] of this.modelInfoCache) {
+      if (info.modelUrl !== address) continue
+      this.modelInfoCache.delete(key)
+      if (lookup) this.waitFor(lookup, key, info)
+    }
+  }
+
+  /** Give a key an answer without an address until a lookup has ended */
+  private waitFor(lookup: Promise<void>, key: string, info: ModelInfo): void {
+    const waiting: CachedAnswer = { info: { ...info, modelUrl: '', matchType: 'pending' }, judgeAgainAt: null }
+    this.modelInfoCache.set(key, waiting)
+    void lookup.then(() => {
+      if (this.modelInfoCache.get(key) === waiting) this.modelInfoCache.delete(key)
+    })
+  }
+
+  modelLoaded(address: string): void {
+    MSFSModelConversionService.modelLoaded(address)
   }
 
   /**
@@ -751,7 +808,7 @@ class AircraftModelServiceClass {
     // MSFS models come first (VMR rules and on-demand conversion), then custom rules, then the built-in models
     const msfs = this.checkMsfsModel(normalized, airlineCode, cacheKey, callsign, aircraftPosition)
     const info = msfs.info ?? this.customModel(normalized, airlineCode) ?? this.builtInModel(normalized, isGA)
-    return this.remember(cacheKey, info, msfs.blockedUntil)
+    return this.remember(cacheKey, { info, judgeAgainAt: msfs.blockedUntil }, () => this.builtInModel(normalized, isGA))
   }
 
   /** The model of an aircraft of unknown type: its airline's narrowbody livery, else a generic model */
@@ -768,7 +825,8 @@ class AircraftModelServiceClass {
     if (cached) return cached
 
     const airline = this.checkAirlineModel(airlineCode, cacheKey, aircraftPosition)
-    return this.remember(cacheKey, airline.info ?? this.genericModel(false), airline.blockedUntil)
+    const info = airline.info ?? this.genericModel(false)
+    return this.remember(cacheKey, { info, judgeAgainAt: airline.blockedUntil }, () => this.genericModel(false))
   }
 
   /** The airline's narrowbody livery, as checkMsfsModel gives the model of a known type */

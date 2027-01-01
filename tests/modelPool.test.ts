@@ -73,6 +73,8 @@ vi.mock('@/services/AircraftDimensionsService', () => ({
 vi.mock('@/services/AircraftModelService', () => ({
   aircraftModelService: {
     getModelInfo: () => ({ modelUrl: hookState.modelUrl, scale: { x: 1, y: 1, z: 1 }, rotationOffset: 0, isFsltl: false }),
+    modelLoaded: () => {},
+    modelLoadFailed: () => {},
   },
 }))
 vi.mock('@/services/MSFSModelConversionService', () => ({
@@ -112,6 +114,7 @@ vi.mock('@/utils/gearAnimationController', () => ({
 vi.mock('@/utils/gltfAnimationParser', () => ({
   getModelGroundData: () => null,
   parseGroundDataFromUrl: async () => null,
+  clearAnimationCache: () => {},
 }))
 vi.mock('@/utils/modelOrientation', () => ({ aircraftModelHeading: (heading: number) => heading }))
 vi.mock('@/utils/cabShadow', () => ({

@@ -37,8 +37,14 @@ import { readNoseWheel } from './gltf/noseWheelReader'
 /** Cache of parsed animation sets by model URL */
 const animationSetCache = new Map<string, AnimationSet>()
 
-/** Pending parse promises to avoid duplicate parsing */
-const pendingParses = new Map<string, Promise<AnimationSet | null>>()
+/** A parse under way, shared by all who ask for the address; one forgotten meanwhile leaves no trace in the caches */
+interface PendingParse<T> {
+  promise: Promise<T | null>
+  isForgotten: boolean
+}
+
+/** Pending parses to avoid duplicate parsing */
+const pendingParses = new Map<string, PendingParse<AnimationSet>>()
 
 /** URLs that failed to fetch/parse (avoid repeated fetch attempts and log spam) */
 const failedAnimationUrls = new Set<string>()
@@ -77,8 +83,8 @@ function getProgressCacheIndex(progress: number): number {
 /** Cache of ground data by model URL */
 const groundDataCache = new Map<string, ModelGroundData>()
 
-/** Pending ground data parse promises */
-const pendingGroundDataParses = new Map<string, Promise<ModelGroundData | null>>()
+/** Pending ground data parses */
+const pendingGroundDataParses = new Map<string, PendingParse<ModelGroundData>>()
 
 /** URLs that failed to fetch (avoid repeated fetch attempts) */
 const failedGroundDataUrls = new Set<string>()
@@ -109,38 +115,39 @@ export async function parseAnimationSetFromUrl(glbUrl: string): Promise<Animatio
 
   // Check if already parsing
   if (pendingParses.has(glbUrl)) {
-    return pendingParses.get(glbUrl)!
+    return pendingParses.get(glbUrl)!.promise
   }
 
   // Start parsing
-  const parsePromise = (async () => {
+  const parse: PendingParse<AnimationSet> = { promise: Promise.resolve(null), isForgotten: false }
+  parse.promise = (async () => {
     try {
       const response = await fetch(glbUrl)
       if (!response.ok) {
         console.warn(`[AnimParser] Failed to fetch ${glbUrl}: ${response.statusText}`)
-        failedAnimationUrls.add(glbUrl)
+        if (!parse.isForgotten) failedAnimationUrls.add(glbUrl)
         return null
       }
 
       const arrayBuffer = await response.arrayBuffer()
       const animationSet = parseAnimationSetFromArrayBuffer(arrayBuffer)
 
-      if (animationSet) {
+      if (animationSet && !parse.isForgotten) {
         animationSetCache.set(glbUrl, animationSet)
       }
 
       return animationSet
     } catch (error) {
       console.error(`[AnimParser] Error parsing ${glbUrl}:`, error)
-      failedAnimationUrls.add(glbUrl)
+      if (!parse.isForgotten) failedAnimationUrls.add(glbUrl)
       return null
     } finally {
-      pendingParses.delete(glbUrl)
+      if (!parse.isForgotten) pendingParses.delete(glbUrl)
     }
   })()
 
-  pendingParses.set(glbUrl, parsePromise)
-  return parsePromise
+  pendingParses.set(glbUrl, parse)
+  return parse.promise
 }
 
 /**
@@ -646,10 +653,21 @@ function applyClipAtTime(
 // Cache Management
 // =============================================================================
 
+/** Drop a parse under way, or all of them: who asks next starts one of its own */
+function forgetPending<T>(pending: Map<string, PendingParse<T>>, url?: string): void {
+  for (const [address, parse] of pending) {
+    if (url && address !== url) continue
+    parse.isForgotten = true
+    pending.delete(address)
+  }
+}
+
 /**
- * Clear cached animation set for a URL
+ * Clear what was read from a URL, or failed to be, or everything
  */
 export function clearAnimationCache(url?: string): void {
+  forgetPending(pendingParses, url)
+  forgetPending(pendingGroundDataParses, url)
   if (url) {
     animationSetCache.delete(url)
     groundDataCache.delete(url)
@@ -698,11 +716,12 @@ export async function parseGroundDataFromUrl(glbUrl: string): Promise<ModelGroun
 
   // Check if already parsing
   if (pendingGroundDataParses.has(glbUrl)) {
-    return pendingGroundDataParses.get(glbUrl)!
+    return pendingGroundDataParses.get(glbUrl)!.promise
   }
 
   // Start parsing
-  const parsePromise = (async () => {
+  const parse: PendingParse<ModelGroundData> = { promise: Promise.resolve(null), isForgotten: false }
+  parse.promise = (async () => {
     try {
       const response = await fetch(glbUrl)
       if (!response.ok) {
@@ -710,25 +729,25 @@ export async function parseGroundDataFromUrl(glbUrl: string): Promise<ModelGroun
         if (!glbUrl.includes('asset.localhost')) {
           console.warn(`[GroundData] Failed to fetch ${glbUrl}: ${response.statusText}`)
         }
-        failedGroundDataUrls.add(glbUrl)
+        if (!parse.isForgotten) failedGroundDataUrls.add(glbUrl)
         return null
       }
 
       const arrayBuffer = await response.arrayBuffer()
       const groundData = parseGroundDataFromArrayBuffer(arrayBuffer, glbUrl)
-      groundDataCache.set(glbUrl, groundData)
+      if (!parse.isForgotten) groundDataCache.set(glbUrl, groundData)
       return groundData
     } catch (error) {
       console.error(`[GroundData] Error parsing ${glbUrl}:`, error)
-      failedGroundDataUrls.add(glbUrl)
+      if (!parse.isForgotten) failedGroundDataUrls.add(glbUrl)
       return null
     } finally {
-      pendingGroundDataParses.delete(glbUrl)
+      if (!parse.isForgotten) pendingGroundDataParses.delete(glbUrl)
     }
   })()
 
-  pendingGroundDataParses.set(glbUrl, parsePromise)
-  return parsePromise
+  pendingGroundDataParses.set(glbUrl, parse)
+  return parse.promise
 }
 
 /**

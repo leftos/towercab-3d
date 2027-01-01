@@ -234,6 +234,8 @@ export interface SerializedModelInfo {
   callsign: string
   /** URL/path to the GLB model file (null if pending conversion) */
   modelUrl: string | null
+  /** The address the aircraft should have, where that is not the one to load: empty while none is known */
+  wantedUrl?: string
   /** Non-uniform scale [x, y, z] */
   scale: [number, number, number]
   /** Rotation offset in degrees (180 for FSLTL models) */

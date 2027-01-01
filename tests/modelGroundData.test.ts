@@ -4,7 +4,12 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { box, buildGlb1, buildGlb2, turn } from '@/utils/gltf/glbBuilder.test-support'
-import { clearAnimationCache, getModelGroundData, parseGroundDataFromUrl } from '@/utils/gltfAnimationParser'
+import {
+  clearAnimationCache,
+  getModelGroundData,
+  parseAnimationSetFromUrl,
+  parseGroundDataFromUrl,
+} from '@/utils/gltfAnimationParser'
 
 /** The lowest point of the built-in 737-800 file */
 const B738_MIN = -2.196799993515014
@@ -136,5 +141,23 @@ describe('downloading a model file again', () => {
     files.set('broken.glb', withGear())
     expect(await parseGroundDataFromUrl('broken.glb')).not.toBeNull()
     expect(fetched).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['ground data', parseGroundDataFromUrl],
+    ['animations', parseAnimationSetFromUrl],
+  ])('happens for %s once its address is cleared while it still fails, and for no other address', async (_, parse) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    files.set('other.glb', withGear())
+    const other = await parse('other.glb')
+    const failing = parse('m.glb')
+
+    clearAnimationCache('m.glb')
+    expect(await failing).toBeNull()
+    files.set('m.glb', withGear())
+
+    expect(await parse('m.glb')).not.toBeNull()
+    expect(await parse('other.glb')).toBe(other)
+    expect(fetched.mock.calls.map(([url]) => url)).toEqual(['other.glb', 'm.glb', 'm.glb'])
   })
 })

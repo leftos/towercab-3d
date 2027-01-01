@@ -88,6 +88,8 @@ beforeEach(() => {
   seedDimensions('C172', 11, 8.28)
   seedDimensions('B738', 35.78, 39.47)
   aircraftModelService.clearCache()
+  // Clearing the files marks what was drawn, and the service outlives a test
+  ;(aircraftModelService as unknown as { clearedKeys: Set<string> }).clearedKeys.clear()
 })
 
 afterEach(() => {
@@ -325,8 +327,9 @@ describe('AircraftModelService and liveries that do not convert', () => {
   })
 
   afterEach(async () => {
-    // A conversion left unanswered would hold its place in the queue into the next test
-    await finishHeld(false)
+    // A conversion left unanswered would hold its place in the queue into the next test, and so would one that
+    // is asked for again because the cache was cleared during it
+    while (held.length > 0) await finishHeld(false)
     vi.useRealTimers()
   })
 
@@ -732,14 +735,14 @@ describe('AircraftModelService and liveries that do not convert', () => {
   }
 
   it.each([
-    ['the cache is cleared', 'GONE_CLEAR', () => msfs.clearCache()],
-    ['the size limit evicts it', 'GONE_LIMIT', evictByLimit],
-  ])('draws no kept rule model once %s', async (_label, prefix, remove) => {
+    ['the cache is cleared', 'GONE_CLEAR', () => msfs.clearCache(), './b738.glb'],
+    ['the size limit evicts it', 'GONE_LIMIT', evictByLimit, ''],
+  ])('draws no kept rule model once %s', async (_label, prefix, remove, modelUrl) => {
     const { first, rule } = await drawRuleUntilBlockEnds(prefix)
 
     await remove(rule)
 
-    expect(draw()).toMatchObject({ matchedModel: first, matchType: 'pending', modelUrl: '' })
+    expect(draw()).toMatchObject({ matchedModel: first, matchType: 'pending', modelUrl })
   })
 
   it.each([
@@ -760,7 +763,7 @@ describe('AircraftModelService and liveries that do not convert', () => {
     delete (globalThis.window as unknown as { __TAURI__?: unknown }).__TAURI__
 
     expect(invoke).toHaveBeenCalledWith('clear_converted_models')
-    expect(draw()).toMatchObject({ matchedModel: name, matchType: 'pending', modelUrl: '' })
+    expect(draw()).toMatchObject({ matchedModel: name, matchType: 'pending', modelUrl: './b738.glb' })
     await vi.advanceTimersByTimeAsync(0)
     expect(asked).toEqual([name])
     await finish(true)

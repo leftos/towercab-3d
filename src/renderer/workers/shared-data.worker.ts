@@ -103,6 +103,7 @@ interface SerializedImagery {
 interface SerializedModelInfo {
   callsign: string
   modelUrl: string | null
+  wantedUrl?: string
   scale: [number, number, number]
   rotationOffset: number
   isFsltl: boolean

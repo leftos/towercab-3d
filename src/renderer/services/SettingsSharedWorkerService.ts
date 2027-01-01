@@ -87,17 +87,18 @@ export function toRemoteObservation({
 }
 
 /** What an inset draws an aircraft's model with, as one string: a model is sent again only when this changes. */
-function modelKey({ modelUrl, scale, rotationOffset, isFsltl }: ModelInfo): string {
-  return `${modelUrl}|${scale.x},${scale.y},${scale.z}|${rotationOffset ?? 0}|${isFsltl === true}`
+function modelKey({ modelUrl, wantedUrl, scale, rotationOffset, isFsltl }: ModelInfo): string {
+  return `${modelUrl}|${wantedUrl ?? modelUrl}|${scale.x},${scale.y},${scale.z}|${rotationOffset ?? 0}|${isFsltl === true}`
 }
 
 function serializedModel(
   callsign: string,
-  { modelUrl, scale, rotationOffset, isFsltl }: ModelInfo,
+  { modelUrl, wantedUrl, scale, rotationOffset, isFsltl }: ModelInfo,
 ): SerializedModelInfo {
   return {
     callsign,
     modelUrl,
+    wantedUrl,
     scale: [scale.x, scale.y, scale.z],
     rotationOffset: rotationOffset ?? 0,
     isFsltl: isFsltl === true,

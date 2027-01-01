@@ -151,7 +151,13 @@ An aircraft of unknown type with an airline callsign (not a GA one) gets the air
 
 The result is cached per callsign (`{type}@{CALLSIGN}`) for an aircraft with no airline code or with a private livery of its own, so it does not share a livery with others of its type.
 
+A converted model that fails to load is forgotten, with the answers drawn from it, and looked up again (`modelLoadFailed` in `services/AircraftModelService.ts` and `services/MSFSModelConversionService.ts`). A second failed load in a row of the same address blocks the livery like a failed conversion (`FailedModelLoads` in `services/failedModelLoads.ts`).
+
 With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapped or direct model, the built-in closest by size, then PA28 (GA) or B738. Reloading the MSFS model index clears the cached matches, as does Clear Cache, so aircraft convert again.
+
+Clear Cache also puts an aircraft that drew a converted model back on its built-in one at once, until it has a model of its own again (`convertedFilesCleared`). A lookup or conversion asked before the clear is asked again, and none starts while the host deletes the files (`CacheGeneration` in `services/modelCacheGeneration.ts`).
+
+Cesium keeps what it loads by address, so after the n-th clear of a session a converted model's address carries `?g={n}`.
 
 ## Settings (`GlobalSettings.msfsModels`)
 
