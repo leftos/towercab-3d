@@ -19,6 +19,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Converted FSLTL and AIG models take up over a quarter less disk space, and their paint looks smoother from afar.
 - Each device now keeps its own last view of every airport, insets included; a browser no longer takes over or replaces the desktop's.
 - An airport you have no view of on this device now opens at its saved default view, also from the menu.
+- Bookmarks and default views saved on one device now show on your other open ones at once, with no reload.
 - Going back to the main menu now closes the insets; they come back when you choose the airport again.
 - RealTraffic's real-world aircraft stop while you are in a vNAS session, and come back when you leave it.
 - After a shower, wet runways and aprons now take on a little of the clearing sky's blue instead of a flat grey haze.

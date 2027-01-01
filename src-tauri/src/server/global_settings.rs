@@ -11,7 +11,7 @@ use axum::{
 };
 
 use crate::settings::{
-    apply_remote_write, get_global_settings_file, read_remote_view, GlobalSettings,
+    apply_remote_write, get_global_settings_file, news, read_remote_view, GlobalSettings,
 };
 
 use super::{remote_error, run_blocking, ServerState};
@@ -63,7 +63,8 @@ pub(super) async fn get_global_settings(
 }
 
 /// PATCH /api/global-settings - Merge a remote client's changes into the settings, keeping every
-/// host-owned and secret field, and return the remote view of the result
+/// host-owned and secret field, announce airport data among them to the open pages, and return the
+/// remote view of the result
 pub(super) async fn update_global_settings(
     State(state): State<Arc<ServerState>>,
     Json(changes): Json<serde_json::Value>,
@@ -71,9 +72,13 @@ pub(super) async fn update_global_settings(
     let failed = |e: String| settings_error(SettingsRoute::Write, e);
     let settings_file = get_global_settings_file(&state.app_handle).map_err(failed)?;
 
-    let view = run_blocking(move || apply_remote_write(&settings_file, changes))
-        .await
-        .map_err(failed)?;
+    let view = run_blocking(move || {
+        news::announce_remote_write(&state.app_handle, changes, |changes| {
+            apply_remote_write(&settings_file, changes)
+        })
+    })
+    .await
+    .map_err(failed)?;
 
     tracing::info!("[Server] Updated global settings via API");
     Ok(Json(view))

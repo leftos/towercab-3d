@@ -113,6 +113,7 @@ async function start(airportConfigs: Record<string, GlobalAirportViewportConfig>
   const { useAirportStore } = await import('@/stores/airportStore')
   const { flushPendingGlobalSync } = await import('@/stores/viewport')
   const { modService } = await import('@/services/ModService')
+  const { readSharedAirports } = await import('@/services/sharedAirportNews')
   const { withFlightWritten } = await import('@/stores/viewport/deviceViews')
   const { startManipulation, endManipulation } = await import('@/stores/viewport/viewportHelpers')
   await Promise.resolve()
@@ -125,6 +126,11 @@ async function start(airportConfigs: Record<string, GlobalAirportViewportConfig>
     views,
     posted,
     sync: flushPendingGlobalSync,
+    /** The host tells of what another page saved there */
+    hearOfSave: async (viewports: GlobalViewportSettings) => {
+      vi.stubGlobal('fetch', async () => Response.json({ viewports }))
+      await readSharedAirports()
+    },
     /** The shared settings of a page started without them are read now */
     settingsArrive: () => useGlobalSettingsStore.setState({ initialized: true }),
     drag: startManipulation,
@@ -171,6 +177,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('what a device shares of its views', () => {
@@ -622,10 +629,12 @@ describe('two tabs of one browser', () => {
     expect(inStorage().KOAK.bookmarks?.[3]?.heading).toBe(123)
   }
 
-  it('show what the other stored while this one waited at the menu, and keep it', async () => {
+  it('show what the other saved while this one waited at the menu, and keep it', async () => {
     const [first, second] = await openTwoTabs()
     first.views().setHeading(123)
     first.views().saveBookmark(3)
+    first.sync()
+    await second.hearOfSave(first.posted.mock.calls[0][0])
 
     second.airports().selectAirport('KOAK')
 

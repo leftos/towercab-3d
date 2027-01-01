@@ -720,7 +720,7 @@ function runAlone(work: () => Promise<void>): Promise<void> {
 }
 
 /** Resolves once the settings have been read, at once when they already are */
-function settingsRead(): Promise<void> {
+export function whenSettingsRead(): Promise<void> {
   if (useGlobalSettingsStore.getState().initialized) {
     return Promise.resolve()
   }
@@ -1017,7 +1017,7 @@ export function useRealTrafficSettings(): GlobalSettings['realtraffic'] {
  */
 export async function initializeGlobalSettings(): Promise<void> {
   await useGlobalSettingsStore.getState().initialize()
-  await settingsRead()
+  await whenSettingsRead()
 
   // A remote browser's load never writes to the host's settings
   if (!isTauri()) {

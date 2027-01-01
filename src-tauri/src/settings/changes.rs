@@ -9,8 +9,9 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::{
-    migrate_disabled_mods, read_or_set_aside, read_settings_file, remote_view,
-    update_settings_file_with, GlobalSettings, MsfsModelSettings,
+    get_global_settings_file, migrate_disabled_mods, news, read_or_set_aside, read_settings_file,
+    remote_view, update_settings_file_with, GlobalSettings, MsfsModelSettings,
+    ALLOW_NON_LOCAL_CLIENTS,
 };
 
 /// The settings after `changes`, in the form a page sends them, are merged into `existing`.
@@ -201,6 +202,27 @@ pub fn write_host_settings_file(
         allow_non_local_clients,
         |_, _| {},
     )
+}
+
+/// `write_host_settings` for the app's own settings file, with the model cache and the other pages
+/// told of what it changed.
+pub(super) fn write_from_host_page(
+    app: &tauri::AppHandle,
+    settings: GlobalSettings,
+    changes: Value,
+) -> Result<(), String> {
+    let settings_file = get_global_settings_file(app)?;
+    news::announce_host_write(changes, |changes| {
+        crate::model_cache::follow_settings_write(app, |compare| {
+            write_host_settings(
+                &settings_file,
+                settings,
+                changes,
+                &ALLOW_NON_LOCAL_CLIENTS,
+                compare,
+            )
+        })
+    })
 }
 
 /// Merge the host's `changes` into the file, keeping the vNAS tokens already in it, and publish

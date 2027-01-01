@@ -31,7 +31,7 @@ pub struct ServerState {
 | `/` | GET | Serve React app (index.html) |
 | `/assets/*` | GET | Static assets (JS, CSS, images) |
 | `/api/global-settings` | GET | Read the remote view of the global settings (see "Settings exposed to remote clients") |
-| `/api/global-settings` | PATCH | Merge a remote browser's changes into the global settings, through `merge_remote_write`; answers with the remote view of what was stored. `POST` and other methods get 405 |
+| `/api/global-settings` | PATCH | Merge a remote browser's changes into the global settings, through `merge_remote_write`; tells the open pages of airport data in them (`settings/news.rs`); answers with the remote view of what was stored. `POST` and other methods get 405 |
 | `/api/mods/discover` | GET | List every mod folder: `[{id, path, modType, isGitRepo, repoName, official}]`; `path` is relative to the mods root (case kept, e.g. `mods/scenery/KOAK`), `id` is that path lowercased and is how `disabledMods` names the mod. Scenery installed in the store (`official: true`) follows the user's mods: `path` is `mods/.official/{ICAO}/{version}`, `id` is `mods/.official/{icao}` without the version, so an update keeps it |
 | `/api/mods/aircraft` | GET | List aircraft mods: `[{name, manifest}]` (no `path`) |
 | `/api/mods/file/*path` | GET | Serve any file under the mods root by its relative path (GLB models, manifests). A path under `.official/` comes from the scenery store instead, only as `{ICAO}/{version}/{manifest.json or model}` of a completely downloaded version; the list, unfinished files and a `.official` folder in the mods root are never served |
@@ -47,7 +47,7 @@ pub struct ServerState {
 | `/api/airport-surfaces` | GET | The bundled airport taxiway and apron polygons, decompressed from `airport-surfaces.json.gz`; a missing file answers 404, a read failure `Could not load airport surfaces` |
 | `/api/aerodromes` | GET | The bundled OSM aerodrome boundaries of towered airports, decompressed from `aerodromes.json.gz`; a missing file answers 404, a read failure `Could not load aerodromes` |
 | `/api/observations/ws` | WS | Observations WebSocket |
-| `/api/presence` | WS | Remote client presence tracking and official scenery change notices |
+| `/api/presence` | WS | Remote client presence tracking, official scenery change notices and saved airport data notices |
 | `/api/proxy` | GET | CORS proxy (Aviation Weather) |
 | `/api/log` | POST | Remote client logging endpoint |
 | `/api/diagnostic` | POST | Save a diagnostic file on the host; answers `{filename}` only. A remote browser's "Diagnostic file saved" dialog reads "Saved on the host PC as:" and the file name |
@@ -169,7 +169,7 @@ A page sends the host only what it changed since the two last agreed (`stores/ho
 
 The host merges them in `with_changes` (`settings/changes.rs`): an object merges key by key, and anything else, null and lists included, replaces what is there. Of an airport, each bookmark slot merges by itself (null deletes it, a name alone renames it) and every other part, such as a default view, is replaced whole. An unknown key is ignored, and a value of the wrong type fails the save.
 
-Other open pages see a saved change only when they reload.
+Bookmarks, default views and label positions reach other open pages without a reload: browsers over the presence socket ([remote-sockets.md](remote-sockets.md), "Presence Tracking"), the desktop page by the `shared-airports-changed` event after a browser's save. Other saved changes show only after a reload.
 
 ### Settings exposed to remote clients
 

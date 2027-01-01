@@ -24,8 +24,9 @@ interface ViewStorage {
   /** Undefined when the page has no storage, which the persist middleware reports */
   storage: PersistStorage<SavedViews> | undefined
   /**
-   * An airport's config as storage holds it now, or the page's own when the page has changed it since its last write.
-   * The caller takes what it returns for its own, which then does not count as a change of this page
+   * The page's own config of an airport with the view storage holds now, or as it is when the page has changed the view
+   * since its last write. The caller takes the view for its own, which then does not count as a change of this page.
+   * Bookmarks, default views and the label position stay the page's: another tab's may be older than the host's
    */
   latestOf: (icao: string, own: AirportViewportConfig | undefined) => AirportViewportConfig | undefined
 }
@@ -85,6 +86,10 @@ function withOwnParts(
 /** Whether a config holds what it did; the view goes first, since its text is what the next camera move is compared with */
 function isUnchanged(own: AirportViewportConfig, known: AirportViewportConfig | undefined): boolean {
   return isSamePart(own.viewports, known?.viewports) && isSameConfig(own, known)
+}
+
+function isSameView(own: AirportViewportConfig | undefined, known: AirportViewportConfig | undefined): boolean {
+  return own?.activeViewportId === known?.activeViewportId && isSamePart(own?.viewports, known?.viewports)
 }
 
 /** The stored configs with what this page changed since `known` put in, and the airports it dropped left out */
@@ -174,9 +179,10 @@ export function createViewStorage(): ViewStorage {
     storage,
     latestOf: (icao, own) => {
       const latest = readStored()?.[icao]
-      if (!latest || !isSameConfig(own, known[icao])) return own
-      known = { ...known, [icao]: latest }
-      return latest
+      if (!latest || !isSameView(own, known[icao])) return own
+      const { viewports, activeViewportId } = latest
+      known = { ...known, [icao]: { ...known[icao], viewports, activeViewportId } }
+      return { ...own, viewports, activeViewportId }
     },
   }
 }

@@ -1,4 +1,5 @@
-//! The presence WebSocket, which counts connected remote clients and tells them of scenery changes.
+//! The presence WebSocket, which counts connected remote clients and tells them of scenery changes
+//! and of saved airport data.
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -11,12 +12,16 @@ use axum::{
     },
     http::Response,
 };
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{stream::SplitSink, SinkExt, StreamExt};
 use serde::Serialize;
 use tauri::Emitter;
-use tokio::sync::{broadcast, watch};
+use tokio::sync::{
+    broadcast::{self, error::RecvError},
+    watch,
+};
 
 use super::{server_stopped, ServerState};
+use crate::settings::news;
 
 /// WebSocket handler for remote client presence tracking.
 ///
@@ -29,8 +34,11 @@ pub(super) async fn presence_websocket_handler(
 ) -> Response<Body> {
     // Subscribe before the upgrade, so no change falls between the response and the relay
     let changes = state.scenery_changes.subscribe();
+    let airport_news = news::subscribe();
     let stopped = state.stop_tx.subscribe();
-    ws.on_upgrade(move |socket| handle_presence_websocket(socket, state, changes, stopped))
+    ws.on_upgrade(move |socket| {
+        handle_presence_websocket(socket, state, changes, airport_news, stopped)
+    })
 }
 
 /// Handle a presence WebSocket connection
@@ -38,6 +46,7 @@ async fn handle_presence_websocket(
     socket: WebSocket,
     state: Arc<ServerState>,
     changes: broadcast::Receiver<String>,
+    airport_news: broadcast::Receiver<()>,
     stopped: watch::Receiver<bool>,
 ) {
     // Increment connected client count and emit event
@@ -45,7 +54,7 @@ async fn handle_presence_websocket(
     tracing::info!("[Presence] Remote client connected (total: {})", count);
     let _ = state.app_handle.emit("remote-clients-changed", count);
 
-    relay_changes(socket, changes, stopped).await;
+    relay_changes(socket, changes, airport_news, stopped).await;
 
     // Decrement connected client count and emit event
     let count = state.connected_clients.fetch_sub(1, Ordering::SeqCst) - 1;
@@ -61,11 +70,29 @@ struct SceneryChangedMessage {
     code: String,
 }
 
-/// Relays scenery changes to a presence socket, ignoring what the browser sends.
-/// A lagged change receiver and a server stop each end the relay and close the socket.
+/// The notice a browser gets when a page saved airport data. It names nothing, so the browser reads
+/// the settings again.
+#[derive(Serialize)]
+struct AirportsChangedMessage {
+    #[serde(rename = "type")]
+    kind: &'static str,
+}
+
+/// Sends `notice` as a JSON text frame, and returns whether the socket took it.
+async fn send_notice(sender: &mut SplitSink<WebSocket, Message>, notice: &impl Serialize) -> bool {
+    let Ok(text) = serde_json::to_string(notice) else {
+        return false;
+    };
+    sender.send(Message::Text(text)).await.is_ok()
+}
+
+/// Relays scenery changes and airport news to a presence socket, ignoring what the browser sends.
+/// A lagged change receiver and a server stop each end the relay and close the socket; lagged
+/// airport news is sent as one notice.
 async fn relay_changes(
     socket: WebSocket,
     mut changes: broadcast::Receiver<String>,
+    mut airport_news: broadcast::Receiver<()>,
     mut stopped: watch::Receiver<bool>,
 ) {
     let (mut sender, mut receiver) = socket.split();
@@ -82,10 +109,15 @@ async fn relay_changes(
                     kind: "scenery_changed",
                     code,
                 };
-                let Ok(text) = serde_json::to_string(&message) else {
+                if !send_notice(&mut sender, &message).await {
                     break;
+                }
+            }
+            news = airport_news.recv() => {
+                let message = AirportsChangedMessage {
+                    kind: "airports_changed",
                 };
-                if sender.send(Message::Text(text)).await.is_err() {
+                if news == Err(RecvError::Closed) || !send_notice(&mut sender, &message).await {
                     break;
                 }
             }
@@ -109,7 +141,10 @@ mod tests {
     #[derive(Clone)]
     struct RelayState {
         changes: broadcast::Sender<String>,
+        airport_news: broadcast::Sender<()>,
         stopped: watch::Sender<bool>,
+        /// A receiver to hear the airport news of the next connection with.
+        waiting_news: Arc<std::sync::Mutex<Option<broadcast::Receiver<()>>>>,
         /// A receiver to serve the next connection from, in place of a fresh subscription.
         waiting: Arc<std::sync::Mutex<Option<broadcast::Receiver<String>>>>,
     }
@@ -117,10 +152,13 @@ mod tests {
     impl RelayState {
         fn new(capacity: usize) -> Self {
             let (changes, _) = broadcast::channel(capacity);
+            let (airport_news, _) = broadcast::channel(capacity);
             let (stopped, _) = watch::channel(false);
             Self {
                 changes,
+                airport_news,
                 stopped,
+                waiting_news: Arc::default(),
                 waiting: Arc::default(),
             }
         }
@@ -137,8 +175,14 @@ mod tests {
             .expect("lock the waiting receiver")
             .take();
         let changes = waiting.unwrap_or_else(|| state.changes.subscribe());
+        let waiting_news = state
+            .waiting_news
+            .lock()
+            .expect("lock the waiting news")
+            .take();
+        let airport_news = waiting_news.unwrap_or_else(|| state.airport_news.subscribe());
         let stopped = state.stopped.subscribe();
-        ws.on_upgrade(move |socket| relay_changes(socket, changes, stopped))
+        ws.on_upgrade(move |socket| relay_changes(socket, changes, airport_news, stopped))
     }
 
     /// Serves `relay_test_handler` on a free loopback port.
@@ -169,6 +213,51 @@ mod tests {
             String::from_utf8(payload).expect("UTF-8"),
             r#"{"type":"scenery_changed","code":"KSFO"}"#
         );
+        task.abort();
+    }
+
+    /// The next frame, which has to be text.
+    async fn next_text(client: &mut RelayClient) -> String {
+        let (opcode, payload) = client.next_frame().await.expect("a frame");
+        assert_eq!(opcode, 0x1, "a text frame");
+        String::from_utf8(payload).expect("UTF-8")
+    }
+
+    #[tokio::test]
+    async fn airport_news_is_sent_as_the_typed_frame() {
+        let state = RelayState::new(16);
+        let (addr, task) = start_relay(state.clone()).await;
+        let mut client = RelayClient::connect(addr, SOCKET_PATH).await;
+
+        state.airport_news.send(()).expect("a subscriber");
+
+        let text = next_text(&mut client).await;
+        assert_eq!(text, r#"{"type":"airports_changed"}"#);
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn lagged_airport_news_is_sent_once() {
+        let state = RelayState::new(1);
+        let lagged = state.airport_news.subscribe();
+        for _ in 0..5 {
+            state.airport_news.send(()).expect("a subscriber");
+        }
+        *state.waiting_news.lock().expect("lock the waiting news") = Some(lagged);
+        let (addr, task) = start_relay(state.clone()).await;
+        let mut client = RelayClient::connect(addr, SOCKET_PATH).await;
+
+        // One notice for the four missed, and one for the news the channel still holds
+        for _ in 0..2 {
+            let text = next_text(&mut client).await;
+            assert_eq!(text, r#"{"type":"airports_changed"}"#);
+        }
+        state
+            .changes
+            .send("KSFO".to_string())
+            .expect("a subscriber");
+        let text = next_text(&mut client).await;
+        assert_eq!(text, r#"{"type":"scenery_changed","code":"KSFO"}"#);
         task.abort();
     }
 

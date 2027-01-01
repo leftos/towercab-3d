@@ -132,7 +132,7 @@ viewportStore.loadBookmark(slot=42)
 useCesiumCamera detects the change and moves the camera
 ```
 
-A saved default view (`saveCurrentAsDefault`) takes the same path. A page reads the default views, bookmarks and label positions in `global-settings.json` when it loads (`loadFromGlobalSettings`), so another device sees a new bookmark on its next load.
+A saved default view (`saveCurrentAsDefault`) takes the same path. A page reads the default views, bookmarks and label positions in `global-settings.json` when it loads (`loadFromGlobalSettings`), and again when another page saves any of them, so another device sees a new bookmark without a reload and no camera moves ([settings.md](settings.md), "Settings Persistence Flow").
 
 A save carries only what the page changed, each bookmark slot by itself ([settings.md](settings.md), "Settings Persistence Flow"). An airport whose last bookmark was deleted keeps an empty `bookmarks` map, which a load takes as none left; without the key, a device keeps its own.
 
@@ -148,7 +148,7 @@ An empty `viewports` list means the device has no view. `viewsToOpen` (`stores/v
 
 Such a view is stored only once it differs from what opened (`openedView`, `isUntouched`), and the heading and pitch a flight writes do not count (`withFlightWritten`). A turn by hand does nothing during a flight ("Flights" above), so it does not change the stored view.
 
-Every page of a device shares the one entry. `stores/viewport/viewStorage.ts` writes only what its page changed (each airport's view, each bookmark and each other shared value), judged by content, and a selection takes what another page stored since (`latestOf`).
+Every page of a device shares the one entry. `stores/viewport/viewStorage.ts` writes only what its page changed (each airport's view, each bookmark and each other shared value), judged by content, and a selection takes the view another page stored since (`latestOf`); bookmarks, default views and the label position stay the page's own, since the stored ones may be older than the host's.
 
 `mainCamera` and `insets` in `global-settings.json` are never written. The desktop reads them once, for airports it has no view of (`takeSharedViews`, mark `viewport-store-device-views`). A browser lays each `tc3d-url-cam:{ICAO}` camera over that airport's view and removes the key (`takePlainUrlCameras`).
 

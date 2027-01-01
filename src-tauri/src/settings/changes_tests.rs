@@ -5,7 +5,7 @@ use std::thread;
 
 use serde_json::{json, Value};
 
-use super::changes::{every_setting_of, with_changes};
+use super::changes::{every_setting_of, with_changes, write_host_settings};
 use super::tests::{collect_leaf_paths, populated, value_at, TempSettingsFile};
 use super::*;
 

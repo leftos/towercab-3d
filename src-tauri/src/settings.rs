@@ -19,8 +19,9 @@ use crate::model_cache::generation::CacheGeneration;
 use crate::normalize_path_string;
 
 mod changes;
+pub mod news;
 
-use changes::write_host_settings;
+use changes::write_from_host_page;
 #[cfg(test)]
 pub use changes::write_host_settings_file;
 pub use changes::{apply_remote_write, merge_remote_write};
@@ -1137,16 +1138,7 @@ pub fn write_global_settings(
     settings: GlobalSettings,
     changes: serde_json::Value,
 ) -> Result<(), String> {
-    let settings_file = get_global_settings_file(&app)?;
-    crate::model_cache::follow_settings_write(&app, |compare| {
-        write_host_settings(
-            &settings_file,
-            settings,
-            changes,
-            &ALLOW_NON_LOCAL_CLIENTS,
-            compare,
-        )
-    })
+    write_from_host_page(&app, settings, changes)
 }
 
 /// Read the settings file for a host write, or `None` when there is no such file. A file that

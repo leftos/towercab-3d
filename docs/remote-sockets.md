@@ -317,7 +317,7 @@ interface RemoteStatusState {
 
 ## Presence Tracking
 
-The host tracks connected remote clients via a separate WebSocket, which also tells them when official scenery changes:
+The host tracks connected remote clients via a separate WebSocket, which also tells them when official scenery changes and when a page saved airport data:
 
 ```
 Remote Client                    Host Server
@@ -330,6 +330,7 @@ Remote Client                    Host Server
       │                              │  "2 remote clients connected")
       │                              │
       │<──── scenery_changed ────────│
+      │<──── airports_changed ───────│
       │                              │
       │<──── (disconnect) ───────────│
                                      │ connected_clients--
@@ -338,8 +339,10 @@ Remote Client                    Host Server
 
 **Scenery notices:** when an install or a removal changes an airport's official scenery, the host sends each connected browser one text frame, `{"type":"scenery_changed","code":"KSFO"}`. The browser re-reads that airport's scenery and then follows its default camera, as the desktop window does on `scenery-changed`. Messages the browser sends are ignored.
 
-**Missed notices:** the host subscribes a socket to changes and to server stop before it answers the upgrade, so none falls between connecting and listening, and a socket still connecting when the server stops is closed too. It closes the socket when the socket's change receiver lags or the server stops.
+**Airport notices:** after a save that holds bookmarks, default views or label positions, the host sends each connected browser `{"type":"airports_changed"}`. It names nothing, so the browser reads `GET /api/global-settings` again, and moves no camera (`services/sharedAirportNews.ts`).
 
-On every open the browser compares the official scenery it holds with the host's list (`staleOfficialScenery` in `ModService.ts`) and re-reads only the airports that differ.
+**Missed notices:** the host subscribes a socket to changes and to server stop before it answers the upgrade, so none falls between connecting and listening, and a socket still connecting when the server stops is closed too. It closes the socket when the socket's scenery change receiver lags or the server stops; lagged airport news is sent as one notice instead.
+
+On every open the browser compares the official scenery it holds with the host's list (`staleOfficialScenery` in `ModService.ts`) and re-reads only the airports that differ. It also reads the global settings again, for airport data saved while it was not connected.
 
 The browser reconnects after a close (`openPresence` in `usePresenceWebSocket.ts`). It also replaces the socket whenever the page becomes visible, since a device that slept may never see its socket close.

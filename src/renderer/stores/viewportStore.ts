@@ -407,7 +407,7 @@ const normalizeConfigViewports = (config: AirportViewportConfig): AirportViewpor
 /**
  * Load the shared viewport settings from globalSettingsStore into viewportStore; the views stay the device's own
  */
-const loadFromGlobalSettings = () => {
+export const loadFromGlobalSettings = () => {
   const globalState = useGlobalSettingsStore.getState()
 
   if (!globalState.initialized) {

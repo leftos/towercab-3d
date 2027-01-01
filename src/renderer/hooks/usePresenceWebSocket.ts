@@ -3,10 +3,11 @@
  *
  * Connects to the server's presence WebSocket when running in remote mode.
  * This allows the desktop app to track how many remote clients are connected,
- * and the browser to follow changes to official scenery.
+ * and the browser to follow changes to official scenery and to the airport data the devices share.
  */
 
 import { useEffect } from 'react'
+import { followAirportNotice, readSharedAirports } from '@/services/sharedAirportNews'
 import { catchUpWithScenery, followNotice } from '../services/sceneryChanges'
 import { isRemoteMode } from '../utils/remoteMode'
 
@@ -14,7 +15,7 @@ import { isRemoteMode } from '../utils/remoteMode'
 const RECONNECT_DELAY_MS = 5000
 
 /**
- * Opens the presence WebSocket and follows official scenery changes.
+ * Opens the presence WebSocket and follows changes to official scenery and to shared airport data.
  * Compares with the host on every open, replaces the socket when the page becomes visible,
  * and returns a stop that closes the socket without scheduling another connect.
  * In the desktop app it opens nothing.
@@ -69,10 +70,12 @@ export function openPresence(): () => void {
     ws.onopen = () => {
       console.log('[Presence] Connected to server successfully')
       void catchUpWithScenery()
+      void readSharedAirports()
     }
 
     ws.onmessage = (event) => {
       followNotice(event.data)
+      followAirportNotice(event.data)
     }
 
     ws.onclose = (event) => {

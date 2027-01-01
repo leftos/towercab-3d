@@ -52,6 +52,7 @@ import { MSFSModelConversionService } from './services/MSFSModelConversionServic
 import { realTrafficService } from './services/RealTrafficService'
 import { settingsSharedWorkerService } from './services/SettingsSharedWorkerService'
 import { loadModsAndFollowScenery } from './services/sceneryChanges'
+import { listenForSharedAirports } from './services/sharedAirportNews'
 import { userVMRService } from './services/UserVMRService'
 import { useAircraftTimelineStore } from './stores/aircraftTimelineStore'
 import { useAirportStore } from './stores/airportStore'
@@ -275,6 +276,8 @@ function App() {
         // Step 0: Initialize global settings first (loads from host file system)
         // This also migrates cesiumIonToken and FSLTL settings from localStorage
         updateProgress(0, 0, 'Loading settings...')
+        // The listener stands before the settings are read, so no save of a browser falls between the two
+        await listenForSharedAirports()
         await initializeGlobalSettings()
         updateProgress(0, 100, 'Settings loaded')
 

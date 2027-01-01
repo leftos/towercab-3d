@@ -3,7 +3,7 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
-use super::changes::every_setting_of;
+use super::changes::{every_setting_of, write_host_settings};
 use super::*;
 use crate::conversion::test_support::TempDir;
 

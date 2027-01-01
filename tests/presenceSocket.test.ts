@@ -11,6 +11,12 @@ const fakes = vi.hoisted(() => ({
   staleOfficialScenery: vi.fn<() => Promise<string[]>>(),
   reloadOfficialScenery: vi.fn<(code: string) => Promise<SceneryChange>>(),
   followDefaultCamera: vi.fn<(code: string, options: { turnIfUnmoved: boolean }) => void>(),
+  readSharedAirports: vi.fn<() => Promise<void>>(),
+  followAirportNotice: vi.fn<(data: unknown) => void>(),
+}))
+vi.mock('@/services/sharedAirportNews', () => ({
+  readSharedAirports: fakes.readSharedAirports,
+  followAirportNotice: fakes.followAirportNotice,
 }))
 vi.mock('@/utils/tauriApi', () => ({ isTauri: () => false }))
 vi.mock('@/services/ModService', () => ({
@@ -93,6 +99,8 @@ beforeEach(() => {
   fakes.staleOfficialScenery.mockReset().mockResolvedValue([])
   fakes.reloadOfficialScenery.mockReset().mockResolvedValue('changed')
   fakes.followDefaultCamera.mockReset()
+  fakes.readSharedAirports.mockReset().mockResolvedValue()
+  fakes.followAirportNotice.mockReset()
   vi.stubGlobal('window', { location: { protocol: 'http:', host: 'host:8765' } })
   vi.stubGlobal('document', fakeDocument)
   vi.stubGlobal('WebSocket', FakeSocket)
@@ -113,6 +121,7 @@ describe('openPresence', () => {
     first.open()
     await settle()
     expect(fakes.staleOfficialScenery).toHaveBeenCalledTimes(1)
+    expect(fakes.readSharedAirports).toHaveBeenCalledTimes(1)
 
     first.disconnect()
     vi.advanceTimersByTime(5000)
@@ -121,6 +130,17 @@ describe('openPresence', () => {
     second.open()
     await settle()
     expect(fakes.staleOfficialScenery).toHaveBeenCalledTimes(2)
+    expect(fakes.readSharedAirports).toHaveBeenCalledTimes(2)
+    stop()
+  })
+
+  it('hands every message to the shared airport news', () => {
+    const stop = openPresence()
+    const socket = FakeSocket.instances[0]
+    socket.open()
+    const message = JSON.stringify({ type: 'airports_changed' })
+    socket.message(message)
+    expect(fakes.followAirportNotice).toHaveBeenCalledExactlyOnceWith(message)
     stop()
   })
 
@@ -155,6 +175,7 @@ describe('openPresence', () => {
     vi.advanceTimersByTime(60000)
     expect(FakeSocket.instances).toHaveLength(2)
     expect(fakes.staleOfficialScenery).toHaveBeenCalledTimes(2)
+    expect(fakes.readSharedAirports).toHaveBeenCalledTimes(2)
     stop()
   })
 

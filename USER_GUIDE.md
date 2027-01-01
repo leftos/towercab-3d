@@ -162,7 +162,7 @@ The following settings are synchronized across all connected devices (stored on 
 - Recent airports list
 - Traffic filters and datablock settings (all but the datablock font size and Hide datablocks behind buildings); a remote browser shows these read-only
 
-A device sends the host only what you changed, so a bookmark, default view or datablock position saved on one device stays when another open page saves something else. Other open pages show it after a reload. Lists, such as favorite and recent airports and switched-off mods, are saved whole, so of two pages that change the same list the later save wins.
+A device sends the host only what you changed, so a bookmark, default view or datablock position saved on one device stays when another open page saves something else. Every other open page shows it without a reload, and no camera moves; other shared settings show there after a reload. Lists, such as favorite and recent airports and switched-off mods, are saved whole, so of two pages that change the same list the later save wins.
 
 The following settings remain local to each device (stored in browser):
 - Your view of each airport: the camera and the insets. A device that has none starts at the airport's default view, and moving the camera on one device does not move it on another. Tabs of one browser share these views
