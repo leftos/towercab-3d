@@ -26,6 +26,9 @@ const MODEL_STEP_MS = 1000
  */
 const MAX_CHANGE = 1 - DISPLAY_TIME_MIN_RATE
 
+/** The most a lag live drew with falls in a ms of a replay: as fast as live lets a stopped aircraft's fall */
+const DRAWN_LAG_MAX_FALL = 1
+
 /**
  * The target of live's display delay after the last of the samples (ms), with `currentTarget` its target so far (null
  * for an aircraft without one yet), which stays where the samples carry no cadence.
@@ -143,9 +146,10 @@ function addUndrawn(track: LagPoint[], after: LagPoint | null, runs: RunLag[], l
 
 /**
  * Adds the points of a stretch live drew. Where its first lag is higher than display time could come to since the point
- * before, the lag rises to live's by MAX_CHANGE.
+ * before, the lag rises to live's by MAX_CHANGE; where live's falls at once, it comes down to it
+ * (`addFalling`), but for an aircraft with a drawn track.
  */
-function addDrawn(track: LagPoint[], drawn: LagPoint[]): void {
+function addDrawn(track: LagPoint[], drawn: LagPoint[], isTracked: boolean): void {
   const before = track.at(-1)
   let from = 0
   if (before) {
@@ -157,15 +161,39 @@ function addDrawn(track: LagPoint[], drawn: LagPoint[]): void {
     }
     if (from > 0 && from < drawn.length) track.push(meetingPoint(drawn[from - 1], drawn[from], risenAt))
   }
-  for (const point of drawn.slice(from)) track.push(point)
+  const rest = drawn.slice(from)
+  if (isTracked) track.push(...rest)
+  else addFalling(track, rest)
 }
 
-/** Where the line between two points, the first above the rising lag and the second not, meets it. */
-function meetingPoint(above: LagPoint, below: LagPoint, risenAt: (at: number) => number): LagPoint {
-  const overAbove = above.lagMs - risenAt(above.at)
-  const overBelow = below.lagMs - risenAt(below.at)
-  const at = above.at + ((below.at - above.at) * overAbove) / (overAbove - overBelow)
-  return { at, lagMs: risenAt(at) }
+/**
+ * Adds points live drew, by DRAWN_LAG_MAX_FALL at most where the lag falls, until it is down at live's: live eased the place
+ * through such a fall. A step between two points at one time is one of the clock the display times are on, and stays.
+ */
+function addFalling(track: LagPoint[], drawn: LagPoint[]): void {
+  let live = track.at(-1) ?? drawn[0]
+  let last = live
+  for (const point of drawn) {
+    const { at: fromAt, lagMs: fromLagMs } = last
+    const fallenAt = (at: number) => fromLagMs - DRAWN_LAG_MAX_FALL * (at - fromAt)
+    const aboveMs = fromLagMs - live.lagMs
+    if (point.at === fromAt) last = { at: point.at, lagMs: point.lagMs + aboveMs }
+    else if (point.lagMs < fallenAt(point.at)) last = { at: point.at, lagMs: fallenAt(point.at) }
+    else {
+      if (aboveMs > 0) track.push(meetingPoint(live, point, fallenAt))
+      last = point
+    }
+    track.push(last)
+    live = point
+  }
+}
+
+/** Where the line between two points, one on either side of a limit that changes evenly, meets it. */
+function meetingPoint(from: LagPoint, to: LagPoint, limitAt: (at: number) => number): LagPoint {
+  const overFrom = from.lagMs - limitAt(from.at)
+  const overTo = to.lagMs - limitAt(to.at)
+  const at = from.at + ((to.at - from.at) * overFrom) / (overFrom - overTo)
+  return { at, lagMs: limitAt(at) }
 }
 
 /** The points written down in the stretches live drew without a gap. */
@@ -178,8 +206,18 @@ function drawnStretches(logged: LoggedPoint[]): LagPoint[][] {
   return stretches
 }
 
+/** What the lag of an aircraft is worked out by, besides its samples and what live wrote down. */
+interface TrackRules {
+  measure: MeasureDelay
+  isTracked: boolean
+}
+
 /** The points of one stretch the aircraft was there in, of which live wrote down those given. */
-function stretchTrack({ samples, startAt }: Stretch, logged: LoggedPoint[], measure: MeasureDelay): LagPoint[] {
+function stretchTrack(
+  { samples, startAt }: Stretch,
+  logged: LoggedPoint[],
+  { measure, isTracked }: TrackRules,
+): LagPoint[] {
   const track: LagPoint[] = []
   let runs: RunLag[] | null = null
   const last = samples.reduce((latest, { receivedAt }) => Math.max(latest, receivedAt), Number.NEGATIVE_INFINITY)
@@ -192,7 +230,7 @@ function stretchTrack({ samples, startAt }: Stretch, logged: LoggedPoint[], meas
   for (const drawn of drawnStretches(logged)) {
     const from = track.at(-1)?.at ?? startAt
     if (drawn[0].at - from > MAX_FRAME_GAP_MS) addModel(drawn[0])
-    addDrawn(track, drawn)
+    addDrawn(track, drawn, isTracked)
   }
   if (last - (track.at(-1)?.at ?? Number.NEGATIVE_INFINITY) > MAX_FRAME_GAP_MS) addModel(null)
   return track
@@ -205,6 +243,9 @@ function stretchTrack({ samples, startAt }: Stretch, logged: LoggedPoint[], meas
  *   observations: The recorded list, stretch by stretch (`playedStretches`), each by observed time.
  *   logged: What live wrote down of the aircraft (`loggedLags`).
  *   measure: The target of the aircraft's display delay after some samples.
+ *   isTracked: Whether the aircraft has a drawn track (`drawnTrackLog.ts`), as one with ADS-B samples does. It plays
+ *     exactly as it was seen live, with the delay it was drawn with, so what live wrote down stays as it is, a fast fall
+ *     included.
  *
  * Returns:
  *   The points by time, none for an empty list. Within a stretch display time never runs backwards where live did not
@@ -215,6 +256,7 @@ export function lagTrackOf(
   observations: AircraftObservation[],
   logged: LoggedPoint[],
   measure: MeasureDelay,
+  isTracked: boolean,
 ): LagPoint[] {
   if (observations.length === 0) return []
   const stretches = playedStretches(observations)
@@ -225,7 +267,7 @@ export function lagTrackOf(
     const own = stretchTrack(
       stretch,
       logged.filter(({ at }) => at >= from && at < until),
-      measure,
+      { measure, isTracked },
     )
     track = i === 0 ? own : joinedAt(from, track, own)
   }

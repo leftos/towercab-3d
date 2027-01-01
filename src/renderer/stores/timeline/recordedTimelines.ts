@@ -144,7 +144,7 @@ function buildRecordedTimelines(timelines: Map<string, AircraftTimeline>): Map<s
     const isTracked = hasDrawnTrack(timeline.callsign) && observations.some(isAdsb)
     // ADS-B samples break the other source's run into pieces, and a stop judged on a piece would stay with its samples
     const modelled = isTracked ? observations.map((obs) => ({ ...obs })) : observations
-    const lagTrack = lagTrackOf(modelled, loggedLags(timeline.callsign), measure)
+    const lagTrack = lagTrackOf(modelled, loggedLags(timeline.callsign), measure, isTracked)
     const metadata = joinedMetadata(kept, timeline)
     recorded.set(timeline.callsign, {
       ...timeline,

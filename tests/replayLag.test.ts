@@ -270,7 +270,9 @@ const taxiIn = (s: number) => rollOut(345, 10) - rollOut(345 - s, 10)
 
 interface ComparedScene extends Scene {
   scene: string
-  /** The spans of seconds in which live stood or jumped for want of a sample the recording has */
+  /** The spans of seconds after live's lag fell by seconds in one frame, which the replay spreads over as many */
+  lagApart?: string[]
+  /** The spans of seconds in which live stood or jumped for want of a sample the recording has, or the replay spreads its lag */
   elsewhere?: string[]
   /** The spans of seconds in which live drew an aircraft where it stood past its last sample */
   absent?: string[]
@@ -278,27 +280,31 @@ interface ComparedScene extends Scene {
 }
 
 // Live's own seconds: at the first vNAS sample it stands until display time, still behind by the reports' lag, comes to
-// it (up to second 15 of a listed flight, and after a change to vNAS); past the newest report it stands until the next
+// it, and the replay comes to it later (from second 1 of a listed flight, and after a change to vNAS); past the newest
+// report it stands until the next
 const SCENES: ComparedScene[] = [
   {
     scene: 'a first report 14 s later than the others',
     untilS: 900,
     feed: (s) => vatsim(s, flown, s === 0 ? VATSIM_LAG_S + 14 : VATSIM_LAG_S),
-    elsewhere: ['270-284'], // The late report left live's list: display time jumped by 14 s, and live closed the gap
+    lagApart: ['270-283'], // The late report left live's list: display time jumped by 14 s
+    elsewhere: ['270-284'], // And live closed the gap by its own ease
   },
   {
     scene: 'a vNAS drop in flight with the first newer report 23 s later',
     untilS: 600,
     feed: (s) => (s <= 307 ? listed(s) : vatsim(s)),
     event: (s) => s === 307 && dropVnas(s, true),
-    elsewhere: ['1-15'],
+    lagApart: ['1-22'],
+    elsewhere: ['1-22'],
   },
   {
     scene: 'vNAS silent at 300 s and dropped at 480 s',
     untilS: 720,
     feed: (s) => (s <= 300 ? listed(s) : vatsim(s)),
     event: (s) => s === 480 && dropVnas(s, true),
-    elsewhere: ['1-15', '341-359'], // Display time reached the end of what the reports give
+    lagApart: ['1-22'],
+    elsewhere: ['1-22', '341-359'], // Display time reached the end of what the reports give
   },
   {
     scene: 'leaving with a drop and back on VATSIM',
@@ -316,19 +322,23 @@ const SCENES: ComparedScene[] = [
     scene: 'vNAS ending on a stand, 8 minutes on VATSIM, then taxi and takeoff',
     untilS: 885,
     feed: (s) => (s <= 150 ? listed(s, turnaround) : vatsim(s, turnaround)),
-    elsewhere: ['1-14', '648-662'], // Rolling out, with the report of the stand as the newest
+    lagApart: ['1-22', '125-127', '285-304'], // The second as it stops, the third as the first report leaves live's list
+    elsewhere: ['1-21', '648-662'], // Rolling out, with the report of the stand as the newest
   },
   {
     scene: 'one lone vNAS sample among reports',
     untilS: 720,
     feed: (s) => [...vatsim(s), ...(s === 305 ? vnas(s) : [])],
+    lagApart: ['585-604'], // The first report left live's list
+    elsewhere: ['585-604'],
   },
   {
     scene: 'VATSIM, vNAS, and the host clock set back by 60 s',
     untilS: 780,
     feed: (s) => (s <= 300 ? vatsim(s) : s <= 600 ? vnas(s) : vnasSteppedBack(s, 60)),
     movedMs: (s) => (s <= 601 ? -60_000 : 0),
-    elsewhere: ['302-314'],
+    lagApart: ['302-323'],
+    elsewhere: ['302-323'],
   },
   {
     scene: 'a drop and a new connection, then the host clock set back by 60 s',
@@ -339,13 +349,15 @@ const SCENES: ComparedScene[] = [
     },
     event: (s) => s === 300 && dropVnas(s, true),
     movedMs: (s) => (s <= 501 ? -60_000 : 0),
-    elsewhere: ['1-15', '341-353'],
+    lagApart: ['1-22', '341-362'],
+    elsewhere: ['1-22', '341-362'],
   },
   {
     scene: 'VATSIM to vNAS, taxi, and a stop within a minute',
     untilS: 600,
     feed: (s) => (s <= 300 ? vatsim(s, taxiIn) : vnas(s, taxiIn)),
-    elsewhere: ['302-313'],
+    lagApart: ['302-323', '355-363'], // The second as it stops
+    elsewhere: ['302-322'],
   },
   {
     scene: 'a landing on vNAS, then VATSIM alone',
@@ -362,15 +374,16 @@ const SCENES: ComparedScene[] = [
     scene: 'VATSIM, 2 minutes of vNAS, and VATSIM again',
     untilS: 660,
     feed: (s) => (s > 180 && s <= 300 ? vnas(s) : vatsim(s)),
-    elsewhere: ['182-194'],
+    lagApart: ['182-203', '465-484'], // The second as a report leaves live's list
+    elsewhere: ['182-203', '465-484'],
   },
 ]
 
 describe('a buffer replay draws where and when live did', () => {
-  it.each(SCENES)('over $scene', ({ elsewhere, absent, movedMs, ...scene }) => {
+  it.each(SCENES)('over $scene', ({ lagApart, elsewhere, absent, movedMs, ...scene }) => {
     const live = runLive(scene)
     expect(live.length, 'live frames').toBeGreaterThan(1000)
-    expect(apartFromLive(live, movedMs)).toEqual({ lag: [], place: elsewhere ?? [], absent: absent ?? [] })
+    expect(apartFromLive(live, movedMs)).toEqual({ lag: lagApart ?? [], place: elsewhere ?? [], absent: absent ?? [] })
   })
 })
 

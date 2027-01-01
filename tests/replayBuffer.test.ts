@@ -430,15 +430,17 @@ describe('a buffer replay plays each source at the lag live had with it', () => 
 
   // Flown at 75 m/s throughout, each source with a lag and a cadence of its own. `turnsAt` is when live's delay or offset
   // turned (s). In the seconds of `liveStood` live had no sample to move it by, and the recording has: it stood at the
-  // first vNAS sample until display time came to it, and at the end of what it draws past a report for want of the next
+  // first vNAS sample until display time came to it, and at the end of what it draws past a report for want of the next.
+  // They go on while the replay makes up for live's lag, which fell by 20 s at once: at the first vNAS sample (302, 182),
+  // and as a report left live's list (465)
   const CHANGES = [
     { change: 'vNAS to VATSIM', isVnas: (s: number) => s <= 300, turnsAt: [345, 615], liveStood: [344] },
-    { change: 'VATSIM to vNAS', isVnas: (s: number) => s > 300, turnsAt: [301], liveStood: seconds(302, 313) },
+    { change: 'VATSIM to vNAS', isVnas: (s: number) => s > 300, turnsAt: [301], liveStood: seconds(302, 321) },
     {
       change: 'VATSIM to 2 minutes of vNAS and back',
       isVnas: (s: number) => s > 180 && s <= 300,
       turnsAt: [181, 330, 465, 615],
-      liveStood: seconds(182, 193),
+      liveStood: [...seconds(182, 201), ...seconds(465, 482)],
     },
   ]
   const feedOf = (isVnas: (s: number) => boolean) => (s: number) =>

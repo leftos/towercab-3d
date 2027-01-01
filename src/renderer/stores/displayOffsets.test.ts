@@ -52,8 +52,8 @@ const drawn = (...points: [number, number][]): LoggedPoint[] =>
   points.map(([s, lagS], i) => ({ at: s * 1000, lagMs: lagS * 1000, isAfterGap: i === 0 }))
 
 /** The lag at each second, in seconds. */
-const lagsAt = (observations: AircraftObservation[], logged: LoggedPoint[], seconds: number[]) => {
-  const track = lagTrackOf(observations, logged, measure)
+const lagsAt = (observations: AircraftObservation[], logged: LoggedPoint[], seconds: number[], isTracked = false) => {
+  const track = lagTrackOf(observations, logged, measure, isTracked)
   return seconds.map((s) => displayLagAt(track, s * 1000) / 1000)
 }
 
@@ -74,7 +74,23 @@ describe('the lag of a recorded list', () => {
   })
 
   it('has no points for an empty list', () => {
-    expect(lagTrackOf([], [], measure)).toEqual([])
+    expect(lagTrackOf([], [], measure, false)).toEqual([])
+  })
+
+  it('spreads a sudden fall of what live wrote down over as long as it is', () => {
+    const logged = drawn([101, 40], [200, 40], [200.016, 25.5], [300, 25.5])
+    const lags = lagsAt(vnas(100, 300), logged, [200, 201, 207, 215, 260])
+    for (const [i, lagS] of [40, 39, 33, 25.5, 25.5].entries()) expect(lags[i]).toBeCloseTo(lagS, 6)
+  })
+
+  it('leaves a sudden fall of an aircraft with a drawn track as live wrote it down', () => {
+    const logged = drawn([101, 40], [200, 40], [200.016, 25.5], [300, 25.5])
+    expect(lagsAt(adsb(100, 300), logged, [200, 201, 207], true)).toEqual([40, 25.5, 25.5])
+  })
+
+  it('keeps a step between two points at one time', () => {
+    const logged = drawn([101, 40], [150, 40], [150, 10], [200, 10])
+    expect(lagsAt(vnas(100, 200), logged, [149, 150, 151, 200])).toEqual([40, 10, 10, 10])
   })
 
   it.each([
@@ -91,7 +107,7 @@ describe('the lag of a recorded list', () => {
       startS: 51,
     },
   ])('starts with the first receipt and never goes back in time: $name', ({ samples, logged, startS }) => {
-    const times = lagTrackOf(samples, logged, measure).map(({ at }) => at)
+    const times = lagTrackOf(samples, logged, measure, false).map(({ at }) => at)
     expect(times[0]).toBe(startS * 1000)
     expect(times[0]).toBeLessThanOrEqual(logged[0].at)
     expect(times.filter((at, i) => i > 0 && at < times[i - 1])).toEqual([])
