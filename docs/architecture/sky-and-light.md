@@ -29,7 +29,7 @@ Ground, terrain, buildings, scenery and aircraft take the same share, `groundSha
 
 The sky's colours go by the sun's height in `SKY_ROWS` ("The Sky").
 
-Lamps and windows do not dim with the light outside. Those of buildings, scenery and aircraft come on by the sun's height alone (`facadeNightAt`, and `facadeNight` in the facade shader), and the darkening scene makes them stand out.
+Lamps and windows do not dim with the light outside. Those of buildings, scenery, aircraft and pushback tugs come on by the sun's height alone (`facadeNightAt`, and `facadeNight` in the facade shader), and the darkening scene makes them stand out.
 
 The night floor is the Night brightness setting. At its default the ground keeps about 17% of its daylight at night. That is far lighter than an unlit airfield really is, because the app draws no runway or apron lights: much darker, asphalt goes black and a dark aircraft on a runway is lost.
 

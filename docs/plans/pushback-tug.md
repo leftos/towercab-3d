@@ -238,9 +238,10 @@ No free towbarless tug that the app may ship was found, and the towbarless kind 
 
 ## Night
 
-- The tug takes the same light as the aircraft beside it, with the `aircraftNightVisibility` boost, so the pair never looks lit by two suns.
-- Head lamps, tail lamps and a lit cab roof fade in after dusk on the scenery shader's curve, which is the building windows'. By day nothing glows.
-- After dusk an amber beacon flashes once a second, on the wall clock, so that every window flashes together. `SceneryShaders` does both with `shaderFor(60)`; a beacon that also shows by day would need a change there.
+- The tug takes the same light as the aircraft beside it, so the pair never looks lit by two suns.
+- White head lamps, red tail lamps and a warm lamp band under the cab roof fade in after dusk on the scenery shader's curve, which is the building windows'. By day, and with Day and night light off, nothing glows.
+- After dusk an amber beacon flashes once a second by the time of the drawn data: the wall clock while live, so that every window flashes together, and the replay's clock in a replay.
+- One shader does both (`createTugShader`, `utils/sceneryLight.ts`); a beacon that also shows by day would need a change there.
 - No light falls on the ground or the aircraft. The app has no lamps that light other things.
 
 ## The setting

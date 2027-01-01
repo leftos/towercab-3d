@@ -10,20 +10,28 @@ vi.mock('@/utils/environmentMap', () => ({ keepSkyAboveEllipsoid: () => {}, neut
 interface Load {
   url: string
   show: boolean | undefined
+  onGltf: ((gltf: object) => void) | undefined
   land: () => Promise<FakeModel>
   fail: () => Promise<void>
 }
-type FakeModel = { ready: boolean; show: boolean; update: () => void; destroy: ReturnType<typeof vi.fn> }
+type FakeModel = {
+  ready: boolean
+  show: boolean
+  customShader: Cesium.CustomShader | undefined
+  update: () => void
+  destroy: ReturnType<typeof vi.fn>
+}
 
 const loads: Load[] = []
+const shader = {} as Cesium.CustomShader
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 beforeEach(() => {
   loads.length = 0
-  vi.spyOn(Cesium.Model, 'fromGltfAsync').mockImplementation(({ url, show }) => {
+  vi.spyOn(Cesium.Model, 'fromGltfAsync').mockImplementation(({ url, show, customShader, gltfCallback }) => {
     const { promise, resolve, reject } = Promise.withResolvers<Cesium.Model>()
     const land = async () => {
-      const model: FakeModel = { ready: true, show: false, update: () => {}, destroy: vi.fn() }
+      const model: FakeModel = { ready: true, show: false, customShader, update: () => {}, destroy: vi.fn() }
       resolve(model as unknown as Cesium.Model)
       await settle()
       return model
@@ -32,7 +40,7 @@ beforeEach(() => {
       reject(new Error('no such file'))
       await settle()
     }
-    loads.push({ url: String(url), show, land, fail })
+    loads.push({ url: String(url), show, onGltf: gltfCallback, land, fail })
     return promise
   })
 })
@@ -46,7 +54,7 @@ function newPool() {
   const state = { isDestroyed: false }
   const viewer = { scene, isDestroyed: () => state.isDestroyed } as unknown as Cesium.Viewer
   const tracked: { key: string; load: Promise<boolean> }[] = []
-  const pool = new TugPool(viewer, (key, load) => tracked.push({ key, load }))
+  const pool = new TugPool(viewer, (key, load) => tracked.push({ key, load }), shader)
   return { pool, scene, state, tracked }
 }
 
@@ -127,6 +135,36 @@ describe('the pool of tug models', () => {
     expect((await loads[5].land()).destroy).toHaveBeenCalledOnce()
     const model = await loads[TUG_POOL_SIZE].land()
     expect(pool.modelFor('DAL1', 'towbarless')).toBe(model)
+    expect(scene.primitives.add).toHaveBeenCalledExactlyOnceWith(model)
+  })
+})
+
+describe('the lamps of a tug model', () => {
+  const glTF = (name: string) => ({ materials: [{ name, emissiveFactor: [1, 0.45, 0.05] }] })
+
+  it('draws every landed model with the shader', async () => {
+    const { pool } = newPool()
+    pool.modelFor('AAL1', 'towBar')
+    pool.modelFor('AAL2', 'towbarless')
+    for (const load of loads) expect((await load.land()).customShader).toBe(shader)
+  })
+
+  it('marks the beacon as flashing while the model loads', () => {
+    const { pool } = newPool()
+    pool.modelFor('AAL1', 'towBar')
+    const gltf = glTF('beacon')
+    loads[0].onGltf?.(gltf)
+    expect(gltf.materials[0].emissiveFactor).toEqual([-1, -0.45, -0.05])
+  })
+
+  it('warns once of a model that has no beacon, and draws it all the same', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { pool, scene } = newPool()
+    pool.modelFor('AAL1', 'towBar')
+    pool.modelFor('AAL2', 'towBar')
+    for (const load of loads) load.onGltf?.(glTF('lamps'))
+    const model = await loads[0].land()
+    expect(warn).toHaveBeenCalledOnce()
     expect(scene.primitives.add).toHaveBeenCalledExactlyOnceWith(model)
   })
 })

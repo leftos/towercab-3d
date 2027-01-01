@@ -7,6 +7,7 @@ import * as Cesium from 'cesium'
 import { choosePoolSlot, skipUpdateWhileHidden } from '@/utils/aircraft/modelPool'
 import type { TugKind } from '@/utils/aircraft/pushbackTug'
 import { keepSkyAboveEllipsoid, neutralEnvironmentMapOptions } from '@/utils/environmentMap'
+import { markFlashingMaterial } from '@/utils/lampFlash'
 import { TUG_MOVING_NODES, type TugNodePoses } from '@/utils/tugModel'
 
 /** How many tugs a window draws at most */
@@ -17,6 +18,9 @@ export const TUG_MODEL_URLS: Readonly<Record<TugKind, string>> = {
   towBar: './tug-towbar.glb',
   towbarless: './tug-towbarless.glb',
 }
+
+/** The glTF material of a tug's beacon */
+const TUG_BEACON_MATERIAL = 'beacon'
 
 /** Counts a load until it settles; the promise gives whether it loaded what the key names */
 export type TrackLoad = (key: string, load: Promise<boolean>) => void
@@ -52,11 +56,16 @@ export class TugPool {
   /** The aircraft whose load failed in the push they are in */
   private readonly refused = new Set<string>()
   private readonly loggedUrls = new Set<string>()
+  /** The addresses of the models found to have no beacon */
+  private readonly withoutBeacon = new Set<string>()
+  private readonly shader: Cesium.CustomShader
   private isGone = false
 
-  constructor(viewer: Cesium.Viewer, trackLoad: TrackLoad) {
+  /** The shader is the one every model draws with; the caller destroys it, after the pool. */
+  constructor(viewer: Cesium.Viewer, trackLoad: TrackLoad, shader: Cesium.CustomShader) {
     this.viewer = viewer
     this.trackLoad = trackLoad
+    this.shader = shader
   }
 
   /**
@@ -132,10 +141,18 @@ export class TugPool {
       shadows: Cesium.ShadowMode.ENABLED,
       colorBlendMode: Cesium.ColorBlendMode.MIX,
       environmentMapOptions: neutralEnvironmentMapOptions(),
+      customShader: this.shader,
+      gltfCallback: (gltf) => this.markBeacon(gltf, url),
     })
       .then((model) => this.land(slot, ticket, model))
       .catch((error: unknown) => this.fail(slot, ticket, error))
     this.trackLoad(`model ${url}`, loaded)
+  }
+
+  private markBeacon(gltf: object, url: string): void {
+    if (markFlashingMaterial(gltf, TUG_BEACON_MATERIAL) || this.withoutBeacon.has(url)) return
+    this.withoutBeacon.add(url)
+    console.warn(`[Tugs] ${url} has no material "${TUG_BEACON_MATERIAL}" that gives light; its beacon will not flash`)
   }
 
   private land(slot: number, ticket: symbol, model: Cesium.Model): boolean {

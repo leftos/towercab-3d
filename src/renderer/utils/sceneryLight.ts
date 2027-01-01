@@ -3,6 +3,7 @@
  * their light darkening with the ground, dimmer reflections at night, and, on scenery models, the glTF
  * emissive channel as the lights that come on after dusk. An aircraft has a stronger sun and a brighter,
  * greyer day sky than a building.
+ * A pushback tug has the scenery's glow with its lamps coloured by its vertices.
  * A tower cab is lit for the eye inside it: the same sky with more ground bounce, lifted, and darkening faster than the
  * ground outside.
  */
@@ -96,6 +97,31 @@ export function sceneryNightGlow(sunHeight: number | null): number {
  */
 export function createSceneryShader(nightGlow: number): Cesium.CustomShader {
   return emissiveShader(nightGlow, PLAIN_LINES, SCENERY_WINDOW_GLOW, {})
+}
+
+/**
+ * A lamp's colour is its vertex colour. A flashing material, whose light is negative, keeps its own: the beacon's vertex
+ * colour only shades it.
+ */
+const TUG_LINES: AddedLines = {
+  header: '',
+  first: `
+  if (!any(lessThan(material.emissive, vec3(0.0)))) {
+    material.emissive *= fsInput.attributes.color_0.rgb;
+  }`,
+  last: '',
+}
+
+/**
+ * Creates the shader of a pushback tug: `createSceneryShader`'s, with the emissive light coloured by the vertex colour,
+ * so that one material gives white head lamps and red tail lamps. Every tug of a window can share it; the caller
+ * destroys it.
+ *
+ * @param nightGlow - The glow to start with, from `sceneryNightGlow`
+ * @returns A new shader
+ */
+export function createTugShader(nightGlow: number): Cesium.CustomShader {
+  return emissiveShader(nightGlow, TUG_LINES, SCENERY_WINDOW_GLOW, {})
 }
 
 /** Lines a shader adds to `emissiveShader`: before its main function, and first and last in it. */

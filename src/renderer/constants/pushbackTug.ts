@@ -55,6 +55,9 @@ export const TUG_TOWBARLESS_MIN_LENGTH_M = 48
 /** Tail-wheel types, which get no tug */
 export const TUG_TAILWHEEL_TYPES: ReadonlySet<string> = new Set(['DC3', 'C47', 'DC3S', 'DC3T'])
 
+/** How often a tug's beacon flashes */
+export const TUG_BEACON_FLASHES_PER_MINUTE = 60
+
 /** The most a tug or its bar stands off the aircraft's heading */
 export const TUG_MAX_ANGLE_DEG = 60
 

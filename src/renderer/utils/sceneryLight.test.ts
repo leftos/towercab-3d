@@ -15,6 +15,7 @@ import {
   applyCabLight,
   applySceneryLight,
   createSceneryShader,
+  createTugShader,
   LAMP_ON_UNIFORM,
   NIGHT_GLOW_UNIFORM,
   SceneryShaders,
@@ -83,6 +84,28 @@ describe('createSceneryShader', () => {
     expect(text).toContain(restore)
     expect(text).toContain(glow)
     expect(text.indexOf(restore)).toBeLessThan(text.indexOf(glow))
+  })
+})
+
+describe('createTugShader', () => {
+  const vertexColour = `
+  if (!any(lessThan(material.emissive, vec3(0.0)))) {
+    material.emissive *= fsInput.attributes.color_0.rgb;
+  }`
+
+  it("colours the light by the vertex colour before it tells red from white, and leaves a flashing lamp's alone", () => {
+    const shader = createTugShader(0.25)
+    const text = shader.fragmentShaderText
+    expect(shader.uniforms[NIGHT_GLOW_UNIFORM].value).toBe(0.25)
+    expect(text).toContain(vertexColour)
+    expect(text.indexOf(vertexColour)).toBeLessThan(text.indexOf('material.emissive = abs(material.emissive)'))
+    expect(text.indexOf(vertexColour)).toBeLessThan(text.indexOf('material.emissive.g'))
+  })
+
+  it("adds nothing else to the scenery's shader, which keeps its own text", () => {
+    const scenery = createSceneryShader(0.25).fragmentShaderText
+    expect(scenery).not.toContain('color_0')
+    expect(createTugShader(0.25).fragmentShaderText.replace(vertexColour, '')).toBe(scenery)
   })
 })
 

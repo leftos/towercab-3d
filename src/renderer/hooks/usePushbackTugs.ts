@@ -4,7 +4,9 @@
 
 import * as Cesium from 'cesium'
 import { type RefObject, useEffect, useRef } from 'react'
+import { TUG_BEACON_FLASHES_PER_MINUTE } from '@/constants/pushbackTug'
 import { getModelColorBlendAmount, getModelColorRgb } from '@/constants/rendering'
+import { getAircraftDataSource } from '@/hooks/useAircraftDataSource'
 import { aircraftModelLoads } from '@/hooks/useAircraftModels'
 import { aircraftDimensionsService } from '@/services/AircraftDimensionsService'
 import { runwayService } from '@/services/RunwayService'
@@ -23,10 +25,18 @@ import { isOnRunway } from '@/utils/aircraft/runwayGeometry'
 import { calculateHorizontalDistance } from '@/utils/cameraGeometry'
 import type { NoseWheelData } from '@/utils/gltf/types'
 import { getModelGroundData } from '@/utils/gltfAnimationParser'
+import { lampLit } from '@/utils/lampFlash'
 import type { OutsideLight } from '@/utils/naturalLight'
 import { NoseWheels } from '@/utils/noseWheelSteering'
 import { performanceMonitor } from '@/utils/performanceMonitor'
-import { aircraftLight, applyAircraftLight, sceneryNightGlow } from '@/utils/sceneryLight'
+import {
+  aircraftLight,
+  applyAircraftLight,
+  createTugShader,
+  LAMP_ON_UNIFORM,
+  NIGHT_GLOW_UNIFORM,
+  sceneryNightGlow,
+} from '@/utils/sceneryLight'
 import { aircraftColorShare } from '@/utils/surfaceLight'
 import { createNodePoses, nodePoses, noseOf, tugModelMatrix } from '@/utils/tugModel'
 import type { TugNose } from '@/utils/tugPlacement'
@@ -159,6 +169,8 @@ function copyPlace({ latitude, longitude }: Place, result: Place): void {
 class TugDrawing {
   private readonly viewer: Cesium.Viewer
   private readonly airportIcao: string | null
+  /** What every tug model draws with */
+  private readonly shader = createTugShader(0)
   private readonly pool: TugPool
   private readonly tracker = createTugTracker()
   private readonly records = new Map<string, TugRecord>()
@@ -185,7 +197,7 @@ class TugDrawing {
   constructor(viewer: Cesium.Viewer, airportIcao: string | null) {
     this.viewer = viewer
     this.airportIcao = airportIcao
-    this.pool = new TugPool(viewer, aircraftModelLoads.track)
+    this.pool = new TugPool(viewer, aircraftModelLoads.track, this.shader)
   }
 
   /** Draws one frame's tugs, for the aircraft that frame shows */
@@ -224,6 +236,7 @@ class TugDrawing {
   destroy(): void {
     this.forgetAll()
     this.pool.destroy()
+    this.shader.destroy()
   }
 
   /** The tugs tracked in the last frame */
@@ -377,6 +390,7 @@ class TugDrawing {
   private drawShown({ outsideLight, brightness }: TugLook): void {
     const light = aircraftLight(outsideLight)
     const glow = sceneryNightGlow(outsideLight.sunHeight)
+    this.setLamps(glow)
     const [red, green, blue] = getModelColorRgb(brightness, 'white')
     const blendAmount = getModelColorBlendAmount(brightness, 'white')
     // CesiumJS mixes a model's colour in after lighting it, so the colour has to darken by itself
@@ -399,6 +413,13 @@ class TugDrawing {
         this.logOnce(record, error)
       }
     }
+  }
+
+  /** Sets how far the tugs' lamps show, and whether their beacon is lit at the instant the aircraft are drawn for */
+  private setLamps(glow: number): void {
+    const lit = lampLit(getAircraftDataSource().timestamp, TUG_BEACON_FLASHES_PER_MINUTE)
+    this.shader.setUniform(NIGHT_GLOW_UNIFORM, glow)
+    this.shader.setUniform(LAMP_ON_UNIFORM, lit ? 1 : 0)
   }
 
   /** Places an aircraft's tug and poses its parts; null while it has no model to show */
