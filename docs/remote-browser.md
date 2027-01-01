@@ -1,6 +1,6 @@
 # Remote Browser Side
 
-This document covers the frontend in a remote browser: mode detection, the API layer, touch input and device presets. It is part of [Remote access architecture](./remote-access-architecture.md).
+This document covers the frontend in a remote browser: mode detection, the API layer, airport links, touch input and device presets. It is part of [Remote access architecture](./remote-access-architecture.md).
 
 ## Mode Detection
 
@@ -80,6 +80,14 @@ if (isInsetContext()) {
   return  // Silently fail - insets receive settings via SharedWorker
 }
 ```
+
+## Airport Links and the View After a Reload
+
+A remote browser keeps the airport on screen in its address (`?airport=KJFK`, and `&bookmark=3` once a bookmark is loaded): `airportStore.selectAirport` and `viewportStore.loadBookmark` write it through `utils/urlParams.ts`. Closing the airport clears it. The desktop app and inset iframes leave the address alone.
+
+`App.tsx` stores the main view's camera in `localStorage` under that address (`tc3d-url-cam:{ICAO}`, or `tc3d-url-cam:{ICAO}:{slot}`), for an airport opened by a link or picked from the menu. The write waits until the camera has been still for two seconds, and leaving the page flushes it.
+
+When a page loads on an address that names a known airport, the stored camera wins; without one the address's bookmark is loaded, and without a bookmark the airport's saved default view.
 
 ## Touch Input Handling
 

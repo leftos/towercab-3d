@@ -143,7 +143,7 @@ You can create direct links to specific airports and camera bookmarks by adding 
 | `/?airport=KJFK` | Opens JFK airport automatically |
 | `/?airport=KJFK&bookmark=3` | Opens JFK and loads camera bookmark 3 |
 
-The URL in your browser's address bar updates automatically as you switch airports or load bookmarks. This means you can:
+The URL in your browser's address bar updates automatically as you switch airports or load bookmarks. Reloading the page brings back the airport and your view of it, whether you opened it by link or picked it from the menu. This means you can:
 
 - **Save browser bookmarks** to jump directly to your favorite airports
 - **Share links** with other remote users on your network

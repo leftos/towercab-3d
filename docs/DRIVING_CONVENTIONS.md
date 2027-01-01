@@ -69,6 +69,8 @@ The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, 
 
 The page points Cesium's ion server at the dev server's `/api/ion/` route (dev builds only), which forwards `GET /v1/assets/<id>/endpoint` to ion with the real token added server-side, so the browser holds only the per-asset tokens ion returns. With a fake or missing token the forwarder answers 401 (an ion token in the dev settings is required for terrain and imagery).
 
+The headless page counts as a remote browser, so a reload of its address brings back the airport and the camera stored for it (`tc3d-url-cam:{ICAO}`), which beats the airport's saved default view. A check that reloads says whether the page was first opened by a link (`?airport=`) or the airport was picked from the menu.
+
 Only same-origin script calls are served: a request marked `Sec-Fetch-Mode: navigate` or `Sec-Fetch-Site: cross-site` gets 403 JSON (so opening an API URL with `browser_navigate` fails), a request without fetch metadata (curl, Node) is served, and the dev API answers loopback sockets only and checks `Host` and `Origin` itself.
 
 The full transcript list: never read `/api/global-settings` or the localStorage blob (`browser_evaluate` of `fetch('/api/global-settings')`, `useGlobalSettingsStore.getState()`, a whole `stores.settings.getState()`, `Ion.defaultAccessToken`), and never `curl` the settings route.
@@ -567,7 +569,7 @@ Source: headless checks of TC3D-244's session; the TC3D-376 mock runs; the TC3D-
 <!-- rule: reset-flags-via-storage scope: project -->
 
 First-launch tips and dismissed prompts are reset by editing the persisted Zustand blob (`localStorage['settings-store']`, `parsed.state.ui.<flag>`) from `browser_evaluate` and reloading with `browser_navigate`, not by wiping the profile.
-A reload also forgets the selected airport (it is not restored), so select it again before reading scene state.
+In `tauri-app` a reload forgets the selected airport, so select it again before reading scene state. In a browser page the address keeps it (`?airport=`), and navigating to the bare address forgets it (see headless-first-render-checks).
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit 66062dd. Seen: documented, used for the keyboard cheatsheet tip.
 
 ### Know the two camera resets apart

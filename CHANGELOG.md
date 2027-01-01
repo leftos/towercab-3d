@@ -37,6 +37,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - RealTraffic's aircraft now come back by themselves after a failed request, a lost session or a server that could not be reached.
 - Closing an airport now stops loading RealTraffic's aircraft around it.
 - A browser on another device can no longer change the desktop app's traffic source, radius and parked aircraft limit.
+- A browser on another device now keeps your view when you reload the page, also for an airport picked from the menu.
 - A browser on another device now reconnects by itself after a lost network, sleep or a restart of the desktop app.
 - A RealTraffic aircraft shown in a browser on another device now faces the way its data says, also while it is pushed back.
 - The official scenery of all ten airports now stands where the satellite picture has it, about 1.5 m further west.

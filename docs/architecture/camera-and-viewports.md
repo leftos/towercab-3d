@@ -121,6 +121,8 @@ A saved default view (`saveCurrentAsDefault`) takes the same path. A page reads 
 
 The sync works by comparing configs, so an action that changes a saved view builds new config objects rather than editing the stored ones. An inset never syncs, and `globalSettingsApi.write` blocks a write from one.
 
+A remote browser also keeps the main view's camera on its own device, per address, and that one wins over the saved views when the page loads ([remote-browser.md](../remote-browser.md), "Airport Links and the View After a Reload").
+
 ## Binoculars
 
 A temporary zoom laid over one view (B, or the binocular button on a touch screen). It writes nothing to the kept view: `viewportStore` holds it unchanged, and the camera hooks go on writing it to Cesium. `binocularStore` is not saved and holds only the zoom (hold, aim, strength, how far it is open); the last strength is the device setting `camera.binocularStrength`, which has no row in the drawer.

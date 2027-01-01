@@ -374,57 +374,57 @@ function App() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: one-time init after airports load — re-running this would clobber any user-driven camera state with the URL-param defaults
   useEffect(() => {
-    if (isLoading) return
+    if (isLoading || !isRemoteMode()) return
 
     const { airport, bookmark } = getUrlAirportParams()
-    if (!airport) return
 
-    // Validate the airport exists in the database
-    if (!airports.has(airport)) return
+    // Restore the view of the address's airport, when it names one the database knows
+    if (airport && airports.has(airport)) {
+      selectAirport(airport)
 
-    selectAirport(airport)
+      // Apply view after a frame delay so the airport camera is set up first
+      requestAnimationFrame(() => {
+        // Each URL (airport+bookmark combo) has its own saved camera in localStorage.
+        // Restore it so reopening the same tab/bookmark picks up where the user left off.
+        const savedCamera = loadUrlCameraState(airport, bookmark)
+        if (savedCamera) {
+          const store = useViewportStore.getState()
+          useViewportStore.setState({
+            viewports: store.viewports.map((v) =>
+              v.id === store.activeViewportId
+                ? {
+                    ...v,
+                    cameraState: {
+                      ...v.cameraState,
+                      viewMode: savedCamera.viewMode === 'topdown' ? 'topdown' : '3d',
+                      heading: savedCamera.heading,
+                      pitch: savedCamera.pitch,
+                      fov: savedCamera.fov,
+                      positionOffsetX: savedCamera.positionOffsetX,
+                      positionOffsetY: savedCamera.positionOffsetY,
+                      positionOffsetZ: savedCamera.positionOffsetZ,
+                      topdownAltitude: savedCamera.topdownAltitude,
+                      followingCallsign: null,
+                      preFollowState: null,
+                    },
+                  }
+                : v,
+            ),
+          })
+        } else if (bookmark !== null) {
+          useViewportStore.getState().loadBookmark(bookmark)
+        } else {
+          // Apply user's saved default view for this airport (synced from host via global settings).
+          // Without this, remote browsers that have no local camera history would show a bare default.
+          useViewportStore.getState().resetToDefault()
+        }
+        // The restored view is where this page starts; the user has moved nothing yet
+        useViewportStore.getState().markCameraUnmoved()
+      })
+    }
 
-    // Apply view after a frame delay so the airport camera is set up first
-    requestAnimationFrame(() => {
-      // Each URL (airport+bookmark combo) has its own saved camera in localStorage.
-      // Restore it so reopening the same tab/bookmark picks up where the user left off.
-      const savedCamera = loadUrlCameraState(airport, bookmark)
-      if (savedCamera) {
-        const store = useViewportStore.getState()
-        useViewportStore.setState({
-          viewports: store.viewports.map((v) =>
-            v.id === store.activeViewportId
-              ? {
-                  ...v,
-                  cameraState: {
-                    ...v.cameraState,
-                    viewMode: savedCamera.viewMode === 'topdown' ? 'topdown' : '3d',
-                    heading: savedCamera.heading,
-                    pitch: savedCamera.pitch,
-                    fov: savedCamera.fov,
-                    positionOffsetX: savedCamera.positionOffsetX,
-                    positionOffsetY: savedCamera.positionOffsetY,
-                    positionOffsetZ: savedCamera.positionOffsetZ,
-                    topdownAltitude: savedCamera.topdownAltitude,
-                    followingCallsign: null,
-                    preFollowState: null,
-                  },
-                }
-              : v,
-          ),
-        })
-      } else if (bookmark !== null) {
-        useViewportStore.getState().loadBookmark(bookmark)
-      } else {
-        // Apply user's saved default view for this airport (synced from host via global settings).
-        // Without this, remote browsers that have no local camera history would show a bare default.
-        useViewportStore.getState().resetToDefault()
-      }
-      // The restored view is where this page starts; the user has moved nothing yet
-      useViewportStore.getState().markCameraUnmoved()
-    })
-
-    // Persist camera state changes for this URL (debounced, 2s hysteresis)
+    // Persist camera state changes under the address (debounced, 2s hysteresis), which names the airport only once
+    // one is on screen
     const unsubscribe = useViewportStore.subscribe(
       (state) => {
         const active = state.viewports.find((v) => v.id === state.activeViewportId)
