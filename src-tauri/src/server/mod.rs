@@ -32,7 +32,7 @@ use std::sync::Arc;
 use access::guard;
 use axum::{
     http::StatusCode,
-    routing::{get, post, put},
+    routing::{get, post},
     Router,
 };
 use bundled::{get_aerodromes, get_airport_surfaces};
@@ -49,7 +49,9 @@ use remote_log::remote_log;
 use static_files::serve_static;
 use tauri::Manager;
 use tokio::sync::{broadcast, watch};
-use tower_positions::{get_tower_position_overrides, get_tower_positions, update_tower_position};
+use tower_positions::{
+    get_tower_position_overrides, get_tower_positions, tower_position_route, update_tower_position,
+};
 use vmr_rules::get_vmr_rules;
 
 use crate::scenery::commands::SceneryHost;
@@ -261,7 +263,7 @@ fn create_router(state: Arc<ServerState>) -> Router {
         .route("/api/msfs/convert", post(request_msfs_conversion))
         .route("/api/msfs/*path", get(serve_msfs_model))
         .route("/api/tower-positions", get(get_tower_positions))
-        .route("/api/tower-positions/{icao}", put(update_tower_position))
+        .merge(tower_position_route(update_tower_position))
         .route(
             "/api/tower-position-overrides",
             get(get_tower_position_overrides),
@@ -292,7 +294,7 @@ const LIST_MODS_ERROR: &str = "Could not list mods";
 const READ_TOWER_POSITIONS_ERROR: &str = "Could not read tower positions";
 /// The 500 a remote client gets when `/api/tower-position-overrides` fails.
 const LIST_TOWER_POSITION_OVERRIDES_ERROR: &str = "Could not list tower position overrides";
-/// The 500 a remote client gets when `PUT /api/tower-positions/{icao}` fails.
+/// The 500 a remote client gets when `PUT /api/tower-positions/:icao` fails.
 const SAVE_TOWER_POSITION_ERROR: &str = "Could not save the tower position";
 /// The 500 a remote client gets when `/api/vmr-rules` fails.
 const VMR_RULES_ERROR: &str = "Could not read VMR rules";

@@ -94,7 +94,7 @@ Desktop App (Tauri + React)
 │        │    ├─ GET /api/global-settings - Get global settings (remote view, no host-only secrets)
 │        │    └─ PATCH /api/global-settings - Merge a browser's changes (host-owned fields kept)
 │        └─ Tower Positions API (/api/tower-positions/*)
-│             └─ PUT /api/tower-positions/{icao} - Update tower position
+│             └─ PUT /api/tower-positions/:icao - Update tower position
 │
 └─ React Frontend (src/renderer/)
     ├─ Desktop Mode (isTauri() = true)
@@ -130,7 +130,8 @@ Detection: remoteMode.ts
 | `src-tauri/src/msfs/` | MSFS model detection (`mod.rs`), indexing (`listing.rs`) |
 | `src-tauri/src/model_cache.rs` | The converted-model cache folder and which files in it a browser may fetch |
 | `src-tauri/src/conversion.rs` | The one owner of every model conversion (host and remote): limits, timeout, shared jobs |
-| `src-tauri/src/mods.rs` | Mod directory scanning and tower positions |
+| `src-tauri/src/mods.rs` | Mod directory scanning |
+| `src-tauri/src/mods/tower_positions.rs` | Reading, merging and saving tower position files |
 
 ### Frontend (Remote Mode Support)
 

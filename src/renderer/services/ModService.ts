@@ -1,34 +1,25 @@
 // Mod loading service for custom aircraft and scenery models
 
-import { TOPDOWN_ALTITUDE_DEFAULT, VNAS_RANGE_TO_ALTITUDE_MULTIPLIER } from '../constants/camera'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
 import type {
   AircraftModManifest,
   CustomTowerPosition,
-  LegacyTowerPosition,
   LoadedMod,
   LoadedScenery,
   LoadedSceneryModel,
   ModRegistry,
-  RawView3dPosition,
   ResolvedView2dPosition,
   SceneryModManifest,
-  View2dPosition,
+  TowerPositionFile,
   View3dPosition,
-  ViewOrigin,
 } from '../types/mod'
-import {
-  convertLegacyToNewFormat,
-  getModelFormat,
-  isLegacyTowerPosition,
-  isSupportedModelFormat,
-  SUPPORTED_MODEL_FORMATS,
-} from '../types/mod'
+import { getModelFormat, isSupportedModelFormat, SUPPORTED_MODEL_FORMATS } from '../types/mod'
 import type { SceneryErrorReport } from '../types/shared-worker'
 import { parseSceneryManifest } from '../utils/sceneryManifest'
 import { convertToAssetUrlSync, type DiscoveredMod, joinPath, modApi } from '../utils/tauriApi'
 import { customVMRService } from './CustomVMRService'
 import { combineWithCab, isCabOnly, resolveScenery, withoutCab } from './sceneryResolution'
+import { parseTowerPosition, parseTowerPositions } from './towerPositionFiles'
 
 /** What to do about official scenery with an error; downloading it over an equal version would change nothing */
 const OFFICIAL_SCENERY_FIX = 'Remove it and download it again.'
@@ -52,17 +43,6 @@ function officialPaths(mods: readonly DiscoveredMod[]): Map<string, string> {
 function isSameView(a: View3dPosition, b: View3dPosition): boolean {
   const fields = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof View3dPosition>
   return [...fields].every((field) => a[field] === b[field])
-}
-
-/** The view origin of a position file's view3d, or undefined when it has none that can be used */
-function parseViewOrigin(icao: string, raw: RawView3dPosition['viewOrigin']): ViewOrigin | undefined {
-  if (raw === undefined) return undefined
-  const { lat, lon, aglHeight } = raw ?? {}
-  if (typeof lat === 'number' && typeof lon === 'number' && typeof aglHeight === 'number') {
-    return { lat, lon, height: aglHeight }
-  }
-  console.warn(`Invalid viewOrigin for ${icao}: missing required fields (lat, lon, aglHeight); saved views may shift`)
-  return undefined
 }
 
 /**
@@ -607,82 +587,28 @@ class ModService {
    */
   private async loadCustomTowerPositions(): Promise<void> {
     try {
-      const json = await modApi.readTowerPositions()
-
-      // json is an object mapping ICAO codes to position objects (new or legacy format)
-      for (const [icao, rawPosition] of Object.entries(json)) {
-        const parsed = rawPosition as CustomTowerPosition | LegacyTowerPosition
-
-        // Check if it's legacy format (has lat/lon/aglHeight at top level)
-        if (isLegacyTowerPosition(parsed)) {
-          // Convert legacy format to new format
-          const converted = convertLegacyToNewFormat(parsed)
-          this.customTowerPositions.set(icao.toUpperCase(), converted)
-        } else {
-          // New format with view3d/view2d
-          const position: CustomTowerPosition = {}
-
-          // Validate and store view3d if present
-          if (parsed.view3d) {
-            const v3d = parsed.view3d as RawView3dPosition
-            // Support both 'height' (new) and 'aglHeight' (deprecated) field names
-            const height = v3d.height ?? v3d.aglHeight
-            if (typeof v3d.lat === 'number' && typeof v3d.lon === 'number' && typeof height === 'number') {
-              position.view3d = {
-                lat: v3d.lat,
-                lon: v3d.lon,
-                height: height,
-                heading: v3d.heading,
-              }
-              const viewOrigin = parseViewOrigin(icao, v3d.viewOrigin)
-              if (viewOrigin) position.view3d.viewOrigin = viewOrigin
-            } else {
-              console.warn(`Invalid view3d for ${icao}: missing required fields (lat, lon, height)`)
-            }
-          }
-
-          // Validate and store view2d if present
-          if (parsed.view2d) {
-            const v2d = parsed.view2d as View2dPosition
-            // Compute altitude: use direct altitude if provided, otherwise convert from vNasRange
-            let altitude: number | undefined
-            if (typeof v2d.altitude === 'number') {
-              altitude = v2d.altitude
-            } else if (typeof v2d.vNasRange === 'number') {
-              altitude = v2d.vNasRange * VNAS_RANGE_TO_ALTITUDE_MULTIPLIER
-            }
-
-            if (altitude !== undefined) {
-              position.view2d = {
-                lat: v2d.lat,
-                lon: v2d.lon,
-                altitude,
-                vNasRange: v2d.vNasRange, // Preserve raw value for reference
-                heading: v2d.heading,
-              }
-            } else {
-              // view2d exists but has no altitude info - use heading only with default altitude
-              if (typeof v2d.heading === 'number') {
-                position.view2d = {
-                  altitude: TOPDOWN_ALTITUDE_DEFAULT,
-                  heading: v2d.heading,
-                }
-              }
-            }
-          }
-
-          // Only add if we have at least one valid view
-          if (position.view3d || position.view2d) {
-            this.customTowerPositions.set(icao.toUpperCase(), position)
-          } else {
-            console.warn(`Invalid tower position for ${icao}: no valid view3d or view2d settings`)
-          }
-        }
-      }
+      this.customTowerPositions = parseTowerPositions(await modApi.readTowerPositions())
     } catch (error) {
       console.warn('Failed to load tower positions:', error)
       // Not a fatal error - app continues with defaults
     }
+  }
+
+  /**
+   * Take the views just saved to the user's tower position file, as the next load would read them
+   * The other view stays; the registry version does too, since no scenery changed
+   * @param icao - The airport
+   * @param saved - What was written
+   */
+  takeSavedTowerPosition(icao: string, saved: TowerPositionFile): void {
+    const key = icao.toUpperCase()
+    const { isView3dInherited, ...before } = this.customTowerPositions.get(key) ?? {}
+    const isInherited = !saved.view3d && before.view3d && (isView3dInherited || !this.userTowerPositionIcaos.has(key))
+    const position = { ...before, ...parseTowerPosition(key, saved) }
+    this.customTowerPositions.set(key, isInherited ? { ...position, isView3dInherited: true } : position)
+    this.userTowerPositionIcaos.add(key)
+    const custom = [...this.userTowerPositionIcaos].sort()
+    this.loadingResult.towerPositions = { builtin: this.customTowerPositions.size, custom }
   }
 
   /**
@@ -802,9 +728,14 @@ class ModService {
    * that scenery is the one drawn.
    */
   getDefaultCamera(icao: string): View3dPosition | null {
-    const key = icao.toUpperCase()
-    const towerPosition = this.get3dPosition(key) ?? null
-    return this.usableCab(key)?.cameraPosition ?? this.baseCamera(key, towerPosition)
+    return this.defaultCameraOf(icao.toUpperCase()).camera
+  }
+
+  /** The name of the mod whose camera is an airport's default one, or null when a tower position or nothing is */
+  modOfDefaultCamera(icao: string): string | null {
+    const { modId } = this.defaultCameraOf(icao.toUpperCase())
+    if (modId === null) return null
+    return this.loadingResult.scenery.find((info) => info.id === modId)?.manifest.name ?? modId
   }
 
   /**
@@ -818,12 +749,18 @@ class ModService {
     return cabCamera !== null && camera !== null && isSameView(camera, cabCamera)
   }
 
-  /** The default camera from the user's or official scenery and the tower position, without any cab-only mod */
-  private baseCamera(key: string, towerPosition: View3dPosition | null): View3dPosition | null {
+  /** The default camera of an upper-case ICAO code, and the mod it comes from, null for a tower position */
+  private defaultCameraOf(key: string): { camera: View3dPosition | null; modId: string | null } {
+    const cab = this.usableCab(key)
+    if (cab?.cameraPosition) return { camera: cab.cameraPosition, modId: cab.modId }
+
     const scenery = this.registeredScenery(key)
-    const isUserPosition = towerPosition !== null && this.userTowerPositionIcaos.has(key)
-    if (scenery?.official && isUserPosition) return towerPosition
-    return scenery?.cameraPosition ?? towerPosition
+    const { view3d, isView3dInherited } = this.customTowerPositions.get(key) ?? {}
+    const isUserPosition = view3d !== undefined && !isView3dInherited && this.userTowerPositionIcaos.has(key)
+    if (scenery?.cameraPosition && !(scenery.official && isUserPosition)) {
+      return { camera: scenery.cameraPosition, modId: scenery.modId }
+    }
+    return { camera: view3d ?? null, modId: null }
   }
 
   /**

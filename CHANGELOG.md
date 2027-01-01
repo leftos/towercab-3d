@@ -47,6 +47,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - A click in an inset now gives it the keyboard again, so its camera keys work at once.
 - One tap on the + or - button of a touch screen now zooms by one step, not two.
 - The height shown in the top-down view is now really in feet; it was metres with the label ft.
+- Saving a tower position with Shift now works, also from a browser, and the camera stands at the same place after a restart.
 - **M** now turns the measuring tool on and off, as the keyboard help always said.
 - Opening a replay file now shows every aircraft as the file has it; some kept their wheels, gear or label from what was on screen before.
 - In an instant replay, aircraft no longer leap ahead where the data changed between VATSIM and vNAS; they catch up smoothly.

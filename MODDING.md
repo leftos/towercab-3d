@@ -649,7 +649,7 @@ Each airport file supports separate 3D and top-down view settings:
   "view3d": {
     "lat": 40.6413111,
     "lon": -73.7781234,
-    "height": 97,
+    "aglHeight": 97,
     "heading": 45
   },
   "view2d": {
@@ -661,7 +661,9 @@ Each airport file supports separate 3D and top-down view settings:
 }
 ```
 
-Both `view3d` and `view2d` are optional. If only one is provided, the other uses defaults.
+Both `view3d` and `view2d` are optional. Your file replaces only the views it has: the other view still comes from the bundled file, if there is one.
+
+A file that does not parse is ignored, and the app never replaces it: saving to it fails with an error message until you correct or remove it.
 
 ### 3D View Fields (`view3d`)
 
@@ -669,31 +671,36 @@ Both `view3d` and `view2d` are optional. If only one is provided, the other uses
 |-------|------|----------|-------------|
 | `lat` | number | Yes | Latitude of the tower cab position (double precision) |
 | `lon` | number | Yes | Longitude of the tower cab position (double precision) |
-| `height` | number | Yes | Height above the airport's field elevation in meters |
+| `aglHeight` | number | Yes | Height above the airport's field elevation in meters. `height` is read as another name for it |
 | `heading` | number | No | Default camera heading in degrees (0=north). Defaults to 0 |
 | `viewOrigin` | object | No | `lat`, `lon` and `aglHeight` (all required, in meters for the height) of the point that moved or saved views count their offsets from. Without it they count from the position itself |
 
-Bundled files have `viewOrigin` where the position was corrected by measurement, so that saved views keep their place. Saving from the app does not write it to your own file.
+Bundled files have `viewOrigin` where the position was corrected by measurement, so that saved views keep their place. A file saved from the app has it too, so that views you moved before saving stay where they were.
 
 ### Top-Down View Fields (`view2d`)
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `lat` | number | No | Latitude of view center (defaults to airport center) |
-| `lon` | number | No | Longitude of view center (defaults to airport center) |
+| `lat` | number | No | Latitude of view center (without `lat` and `lon` the view centres on the tower position) |
+| `lon` | number | No | Longitude of view center |
 | `altitude` | number | Yes | Altitude above ground in meters (controls zoom, 500-50000) |
 | `heading` | number | No | View rotation in degrees (0=north-up). Defaults to 0 |
+| `viewOrigin` | object | No | `lat` and `lon` (both required) of the point that moved or saved views count their offsets from. Without it they count from the center |
 
 ### Saving Positions from the App
 
 The easiest way to create position files is using the app:
 
 1. Navigate to an airport and position the camera
-2. **Shift+Click "Save My Default"** to save to `mods/tower-positions/{ICAO}.json`
-3. The file is saved based on current view mode (3D or top-down)
+2. Open the **Defaults** menu, hold **Shift** and click **Save tower position** to save to `mods/tower-positions/{ICAO}.json` (from a browser, the file is written on the host PC)
+3. The current view mode (3D or top-down) is saved, and the file keeps its other view. The app asks before it replaces a saved position, a bundled one included
 4. Repeat in both view modes to save both 3D and top-down positions
 
+At an airport where a scenery mod or cab brings its own camera that comes before your position (see [Priority Order](#priority-order)), a notice names the mod after a 3D save.
+
 ### Fallback Behavior
+
+A view counts as defined when your file, the legacy file or the bundled file has it.
 
 - If only `view3d` is defined and you're in the top-down view: Uses 3D heading with default altitude
 - If only `view2d` is defined and you're in 3D mode: Uses built-in 3D defaults
@@ -711,11 +718,11 @@ Custom positions are applied as "app defaults" for the camera viewpoint:
 
 For camera position, the system uses this priority (highest to lowest):
 
-1. **User-saved default** - Explicitly saved by clicking "Save My Default"
+1. **User-saved default** - Explicitly saved with "Save as default" in the **Defaults** menu
 2. **Last position** - Auto-saved every 5 seconds
 3. **Cab-only scenery** - `cameraPosition` from your cab-only scenery mod, when it is used (see [Precedence](#precedence))
 4. **User scenery** - `cameraPosition` from your other scenery mod
-5. **User tower-positions** - From `mods/tower-positions/{ICAO}.json`
+5. **User tower-positions** - `view3d` from `mods/tower-positions/{ICAO}.json`; a file with only `view2d` does not count here
 6. **Official scenery** - `cameraPosition` from official scenery, when no scenery mod of your own, other than a cab-only one, replaces it
 7. **Bundled tower-positions** - Pre-installed data for US airports
 8. **Estimated default** - Calculated based on airport classification
@@ -729,7 +736,7 @@ For camera position, the system uses this priority (highest to lowest):
   "view3d": {
     "lat": 40.6413,
     "lon": -73.7781,
-    "height": 97,
+    "aglHeight": 97,
     "heading": 45
   },
   "view2d": {
@@ -746,7 +753,7 @@ For camera position, the system uses this priority (highest to lowest):
   "view3d": {
     "lat": 33.9416234,
     "lon": -118.4085567,
-    "height": 84,
+    "aglHeight": 84,
     "heading": 270
   }
 }
@@ -763,7 +770,7 @@ Use values between 0-360 for intermediate directions (e.g., `45` for northeast).
 
 ### Backward Compatibility
 
-The legacy single-file format (`mods/tower-positions.json`) is still supported but deprecated. If both exist, individual files in `tower-positions/` take priority over entries in the legacy file.
+The legacy single-file format (`mods/tower-positions.json`) is still supported but deprecated. If both exist, individual files in `tower-positions/` take priority over entries in the legacy file, view by view.
 
 ### Contributing Tower Positions
 
@@ -779,7 +786,7 @@ No Git knowledge required! The app handles everything for you.
 **Tip**: Type "never" to disable this prompt permanently. You can re-enable it in Settings later.
 
 **Manual contribution**: If you prefer, you can also:
-1. Copy your `mods/tower-positions/{ICAO}.json` file. If the bundled file for that airport has `view3d.viewOrigin`, add it to your copy: your file replaces the bundled one
+1. Copy your `mods/tower-positions/{ICAO}.json` file. In the repository your file replaces the bundled one, so add to your copy any view it lacks. If the bundled file has `view3d.viewOrigin`, keep that one in your copy
 2. Go to the [GitHub repository](https://github.com/leftos/towercab-3d)
 3. Navigate to `contributions/tower-positions/`
 4. Click "Add file" → "Upload files"

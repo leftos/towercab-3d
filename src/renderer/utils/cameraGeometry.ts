@@ -1,6 +1,6 @@
 // Camera geometry utilities for orbit and tower mode calculations
 
-import type { View3dPosition, ViewOrigin } from '@/types/mod'
+import type { ResolvedView2dPosition, View3dPosition, ViewOrigin } from '@/types/mod'
 import { FOV_MAX, FOV_MIN } from '../constants/camera'
 import { calculateBearing } from './geoMath'
 
@@ -92,6 +92,28 @@ export function isUntouched(offset: PositionOffset): boolean {
  */
 export function offsetBase(position: View3dPosition, offset: PositionOffset): ViewOrigin {
   return isUntouched(offset) ? position : (position.viewOrigin ?? position)
+}
+
+/**
+ * A 2D position's centre in the form of a tower position, or null when it has none. A top-down view counts no
+ * height from it, so its heights are 0.
+ */
+export function topdownCentrePosition(
+  view2d: Pick<ResolvedView2dPosition, 'lat' | 'lon' | 'viewOrigin'> | null,
+): View3dPosition | null {
+  if (view2d?.lat === undefined || view2d.lon === undefined) return null
+  const centre = { lat: view2d.lat, lon: view2d.lon, height: 0 }
+  return view2d.viewOrigin ? { ...centre, viewOrigin: { ...view2d.viewOrigin, height: 0 } } : centre
+}
+
+/** The point under a top-down view: its base, moved by its offsets east and north */
+export function topdownPoint(
+  base: View3dPosition,
+  { x, y }: Pick<PositionOffset, 'x' | 'y'>,
+): Pick<GeoPosition, 'latitude' | 'longitude'> {
+  const move = { x, y, z: 0 }
+  const { lat, lon } = offsetBase(base, move)
+  return applyPositionOffsets({ latitude: lat, longitude: lon, height: 0 }, move)
 }
 
 export interface OrbitCameraResult {
@@ -298,37 +320,23 @@ export function calculateShareable3dPosition(
   }
 }
 
-/** What a shared topdown view is counted from */
-export interface TopdownBase {
-  airport: { lat: number; lon: number }
-  view2d: { lat?: number; lon?: number } | null
-  view3d: View3dPosition | null
-}
-
-/** The 2D position's centre, else the corrected tower the view is centred on, else the airport's centre */
-function topdownCentre({ airport, view2d, view3d }: TopdownBase, offset: PositionOffset): { lat: number; lon: number } {
-  const fallback = view3d?.viewOrigin ? offsetBase(view3d, { ...offset, z: 0 }) : airport
-  return { lat: view2d?.lat ?? fallback.lat, lon: view2d?.lon ?? fallback.lon }
-}
-
 /**
  * Calculate the shareable 2D topdown position for saving to tower-positions/{ICAO}.json
  *
  * Computes absolute lat/lon by applying WASD offsets to the base position.
  *
- * @param base - What the view is counted from
+ * @param base - The centre of the view's own, else the tower position that centres it, with its view origin if it has one
  * @param offset - Position offsets of the view in meters; the height offset is ignored
  * @param topdownAltitude - Current topdown altitude in meters
  * @param heading - View rotation heading in degrees
  */
 export function calculateShareable2dPosition(
-  base: TopdownBase,
+  base: View3dPosition,
   offset: PositionOffset,
   topdownAltitude: number,
   heading: number,
 ): Shareable2dPosition {
-  const { lat, lon } = topdownCentre(base, offset)
-  const point = applyPositionOffsets({ latitude: lat, longitude: lon, height: 0 }, offset)
+  const point = topdownPoint(base, offset)
   return {
     lat: point.latitude,
     lon: point.longitude,

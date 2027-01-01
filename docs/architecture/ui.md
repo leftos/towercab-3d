@@ -65,6 +65,8 @@ App.tsx (root)
 ├─ ContributeDialog (tower position contribution prompt)
 │   └─ GitHub integration for sharing custom positions
 │
+├─ ReplaceTowerPositionDialog (asks before a save replaces a tower position)
+│
 ├─ SceneryBanner (desktop only; offers the selected airport's official scenery)
 │
 ├─ ScenerySplash (desktop only; tells of official scenery)
@@ -192,6 +194,7 @@ updateStore
 - `components/UI/ControlsBar.tsx`: main controls orchestrator
 - `components/UI/ReplayControls.tsx`: replay UI mode
 - `components/UI/ContributeDialog.tsx`
+- `components/UI/ReplaceTowerPositionDialog.tsx`
 - `stores/indexingStore.ts`: MSFS model indexing progress
 - `stores/measureStore.ts`
 - `stores/uiFeedbackStore.ts`

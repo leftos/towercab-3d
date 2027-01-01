@@ -1094,9 +1094,9 @@ pub fn run() {
             mods::read_mod_manifest,
             mods::list_vmr_files,
             mods::list_vmr_files_in_dir,
-            mods::read_tower_positions,
-            mods::get_custom_tower_position_icaos,
-            mods::update_tower_position,
+            mods::tower_positions::read_tower_positions,
+            mods::tower_positions::get_custom_tower_position_icaos,
+            mods::tower_positions::update_tower_position,
             mods::discover_all_mods,
             mods::update_mod_repos,
             // Official scenery commands

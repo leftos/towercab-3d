@@ -318,8 +318,22 @@ function readJsonFile(path: string): unknown {
   }
 }
 
+/** `view3d` with its height under the one name `aglHeight`. */
+function withAglHeight(view3d: Json): Json {
+  const { height, ...rest } = view3d
+  return height === undefined ? view3d : { ...rest, aglHeight: height }
+}
+
+/** A position with one without views of its own, the old form, as its 3D view; undefined when it is no object. */
+function inOneForm(position: unknown): Json | undefined {
+  if (!isObject(position)) return undefined
+  const isOldForm = 'lat' in position && 'lon' in position && ('height' in position || 'aglHeight' in position)
+  const file: Json = isOldForm ? { view3d: position } : position
+  return isObject(file.view3d) ? { ...file, view3d: withAglHeight(file.view3d) } : file
+}
+
 /** The `*.json` positions in `dir`, reading only files whose links lead inside `realRoot`. */
-function readPositionsDir(dir: string, realRoot: string): Json {
+function readPositionsDir(dir: string, realRoot: string): Record<string, Json> {
   let names: string[]
   try {
     names = readdirSync(dir)
@@ -327,37 +341,51 @@ function readPositionsDir(dir: string, realRoot: string): Json {
     if (isMissingEntry(error)) return {}
     throw error
   }
-  const positions: Json = {}
+  const positions: Record<string, Json> = {}
   for (const name of names) {
     if (extname(name).toLowerCase() !== '.json') continue
     const file = fileInside(join(dir, name), realRoot)
-    const position = file ? readJsonFile(file) : undefined
+    const position = file ? inOneForm(readJsonFile(file)) : undefined
     if (position !== undefined) positions[basename(name, extname(name)).toUpperCase()] = position
   }
   return positions
 }
 
 /**
- * The tower positions as mods.rs `read_tower_positions` merges them, later sources winning: the
- * bundled `tower-positions/*.json`, the legacy `mods/tower-positions.json`, then the user's
- * `mods/tower-positions/*.json`; keys upper-cased. A file is read only when it resolves, through
- * any link or junction, inside its source folder (the bundled folder or the mods root).
+ * The tower positions as tower_positions.rs `read_tower_positions` merges them, each view of an airport
+ * from the last source that has it: the bundled `tower-positions/*.json`, the legacy
+ * `mods/tower-positions.json`, then the user's `mods/tower-positions/*.json`; keys upper-cased.
+ * `view3dInherited` marks a 3D view that the user's own file does not have, and `bundledViewOrigin` is the
+ * view origin of the bundled 3D view. A file is read only when it resolves, through any link or junction,
+ * inside its source folder (the bundled folder or the mods root).
  */
 export function readTowerPositions(bundledDir: string, modsRoot: string | null): Json {
   const realBundled = realFolder(bundledDir)
   const positions = realBundled ? readPositionsDir(realBundled, realBundled) : {}
+  for (const position of Object.values(positions)) {
+    const viewOrigin = isObject(position.view3d) ? position.view3d.viewOrigin : undefined
+    if (viewOrigin !== undefined) position.bundledViewOrigin = viewOrigin
+  }
   const realRoot = realFolder(modsRoot)
   if (!realRoot) return positions
   const legacyFile = fileInside(join(realRoot, 'tower-positions.json'), realRoot)
   const legacy = legacyFile ? readJsonFile(legacyFile) : undefined
   if (isObject(legacy)) {
-    for (const [icao, position] of Object.entries(legacy)) positions[icao.toUpperCase()] = position
+    for (const [icao, position] of Object.entries(legacy)) {
+      const key = icao.toUpperCase()
+      positions[key] = { ...positions[key], ...inOneForm(position) }
+    }
   }
-  return { ...positions, ...readPositionsDir(join(realRoot, 'tower-positions'), realRoot) }
+  for (const [icao, position] of Object.entries(readPositionsDir(join(realRoot, 'tower-positions'), realRoot))) {
+    const below = positions[icao]
+    const isInherited = below?.view3d !== undefined && position.view3d === undefined
+    positions[icao] = { ...below, ...position, ...(isInherited && { view3dInherited: true }) }
+  }
+  return positions
 }
 
 /**
- * The airports with a tower position of the user's own, as mods.rs `get_custom_tower_position_icaos`
+ * The airports with a tower position of the user's own, as tower_positions.rs `get_custom_tower_position_icaos`
  * lists them: the names of `mods/tower-positions/*.json`, upper-cased and sorted. A file counts only
  * when it resolves inside the mods root.
  */

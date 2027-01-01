@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist, subscribeWithSelector } from 'zustand/middleware'
 import type { View3dPosition } from '@/types/mod'
-import type { PositionOffset } from '@/utils/cameraGeometry'
+import { type PositionOffset, topdownCentrePosition } from '@/utils/cameraGeometry'
 import {
   insetTowerHeight,
   moveOffset,
@@ -201,7 +201,7 @@ function withMainCamera(
 // Moving the camera
 // =============================================================================
 
-/** The tower a viewport's offsets count from, or null when they count from another centre */
+/** The tower or 2D centre a viewport's offsets count from, or null when they count from the followed aircraft */
 function towerOfOffsets(viewportId: string, camera: ViewportCameraState): TowerView | null {
   const { currentAirport, towerHeight, customTowerPosition, custom2dPosition } = useAirportStore.getState()
   if (!currentAirport) return null
@@ -211,10 +211,10 @@ function towerOfOffsets(viewportId: string, camera: ViewportCameraState): TowerV
     return { airport: currentAirport, towerHeight: height, position: null }
   }
 
-  const has2dCentre = custom2dPosition?.lat !== undefined && custom2dPosition.lon !== undefined
-  const centresOnAircraft = camera.followingCallsign !== null && camera.followMode === 'tower'
-  if (camera.viewMode === 'topdown' && (has2dCentre || centresOnAircraft)) return null
-  return { airport: currentAirport, towerHeight, position: customTowerPosition }
+  const isTopdown = camera.viewMode === 'topdown'
+  if (isTopdown && camera.followingCallsign !== null && camera.followMode === 'tower') return null
+  const centre = isTopdown ? topdownCentrePosition(custom2dPosition) : null
+  return { airport: currentAirport, towerHeight, position: centre ?? customTowerPosition }
 }
 
 /** The position offsets of a viewport after a move in meters east, north and up */

@@ -167,8 +167,8 @@ export interface ViewOrigin {
 export interface RawView3dPosition {
   lat: number
   lon: number
-  height?: number // new field name
-  aglHeight?: number // deprecated, for backward compatibility
+  height?: number // another name for aglHeight
+  aglHeight?: number // the name the files have
   heading?: number
   viewOrigin?: { lat?: number; lon?: number; aglHeight?: number }
 }
@@ -187,6 +187,7 @@ export interface View2dPosition {
   altitude?: number // altitude above ground in meters (controls zoom level, 500-50000m)
   vNasRange?: number // raw vNAS defaultZoomRange value (converted to altitude at runtime)
   heading?: number // view rotation in degrees (0=north-up), defaults to 0
+  viewOrigin?: { lat?: number; lon?: number } // where the offsets of a moved view count from
 }
 
 /**
@@ -201,6 +202,7 @@ export interface ResolvedView2dPosition {
   altitude: number // altitude above ground in meters (always computed)
   vNasRange?: number // raw vNAS value if sourced from vNAS data
   heading?: number // view rotation in degrees (0=north-up), defaults to 0
+  viewOrigin?: { lat: number; lon: number } // where non-zero offsets count from; absent when that is the centre itself
 }
 
 /**
@@ -214,6 +216,28 @@ export interface ResolvedView2dPosition {
 export interface CustomTowerPosition {
   view3d?: View3dPosition // 3D view camera position
   view2d?: ResolvedView2dPosition // 2D topdown view settings (altitude always resolved)
+  isView3dInherited?: true // the user's own file has no view3d, so this one comes from below it
+  bundledViewOrigin?: ViewOrigin // the view origin of the bundled view3d, whatever view3d is in use
+}
+
+/**
+ * The views a save writes to mods/tower-positions/{ICAO}.json; the file keeps a view that is missing here
+ */
+export interface TowerPositionFile {
+  view3d?: {
+    lat: number
+    lon: number
+    aglHeight: number // height above the field elevation in meters
+    heading: number
+    viewOrigin: { lat: number; lon: number; aglHeight: number }
+  }
+  view2d?: {
+    lat: number
+    lon: number
+    altitude: number
+    heading: number
+    viewOrigin: { lat: number; lon: number }
+  }
 }
 
 /**

@@ -9,6 +9,7 @@ import { open } from '@tauri-apps/plugin-shell'
 import type { StateStorage } from 'zustand/middleware'
 import type { SettingsChanges } from '@/stores/settingsChanges'
 import type { GlobalSettings } from '@/types'
+import type { TowerPositionFile } from '@/types/mod'
 import { getApiBaseUrl } from './remoteMode'
 
 /**
@@ -328,23 +329,7 @@ export const modApi = {
    * This is intended for Shift+Save Default to export shareable positions
    * In browser mode, sends to HTTP API
    */
-  updateTowerPosition: async (
-    icao: string,
-    position: {
-      view3d?: {
-        lat: number
-        lon: number
-        height: number
-        heading?: number
-      }
-      view2d?: {
-        lat?: number
-        lon?: number
-        altitude: number
-        heading?: number
-      }
-    },
-  ): Promise<void> => {
+  updateTowerPosition: async (icao: string, position: TowerPositionFile): Promise<void> => {
     if (isTauri()) {
       return invoke<void>('update_tower_position', { icao, position })
     }
@@ -355,7 +340,8 @@ export const modApi = {
       body: JSON.stringify(position),
     })
     if (!response.ok) {
-      throw new Error(`Failed to update tower position: ${response.status}`)
+      // The host's answer says why, without its paths
+      throw new Error((await response.text()) || `HTTP ${response.status}`)
     }
   },
 }

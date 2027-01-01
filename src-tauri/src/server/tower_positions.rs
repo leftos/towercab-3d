@@ -1,17 +1,21 @@
 //! Reads and saves tower positions.
 
-use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::{
     extract::{Path, State},
+    handler::Handler,
     http::StatusCode,
-    Json,
+    routing::put,
+    Json, Router,
 };
+use serde_json::{Map, Value};
 
-use crate::mods::{
-    find_mods_root, get_custom_tower_position_icaos, read_tower_positions, TowerPositionEntry,
+use crate::mods::find_mods_root;
+use crate::mods::tower_positions::{
+    get_custom_tower_position_icaos, read_tower_positions, save_position, SaveError,
+    TowerPositionEntry,
 };
 
 use super::paths::{resolve_within, ResolveError};
@@ -40,17 +44,33 @@ pub(super) async fn get_tower_position_overrides(
     Ok(Json(icaos))
 }
 
-/// PUT /api/tower-positions/{icao} - Update a single tower position
+/// The route of `/api/tower-positions/:icao`: `PUT` runs `write`, and any other method gets a 405.
+pub(super) fn tower_position_route<S, Write, WriteArgs>(write: Write) -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+    Write: Handler<WriteArgs, S>,
+    WriteArgs: 'static,
+{
+    Router::new().route("/api/tower-positions/:icao", put(write))
+}
+
+/// PUT /api/tower-positions/:icao - Update a single tower position
 pub(super) async fn update_tower_position(
     State(state): State<Arc<ServerState>>,
     Path(icao): Path<String>,
     Json(position): Json<TowerPositionEntry>,
-) -> Result<Json<TowerPositionEntry>, (StatusCode, String)> {
-    let mods_root = find_mods_root(&state.app_handle);
-    let tower_positions_dir = mods_root.join("tower-positions");
+) -> Result<Json<Map<String, Value>>, (StatusCode, String)> {
+    let dir = find_mods_root(&state.app_handle).join("tower-positions");
+    save_into(&dir, &icao, &position)
+}
 
-    // Write to individual file named {ICAO}.json
-    let file_path = tower_position_file_path(&tower_positions_dir, &icao).map_err(|e| {
+/// Saves `position` into the `{ICAO}.json` of `dir` and answers with what the file then holds.
+fn save_into(
+    dir: &std::path::Path,
+    icao: &str,
+    position: &TowerPositionEntry,
+) -> Result<Json<Map<String, Value>>, (StatusCode, String)> {
+    let file_path = tower_position_file_path(dir, icao).map_err(|e| {
         e.into_response(
             (
                 StatusCode::BAD_REQUEST,
@@ -63,61 +83,16 @@ pub(super) async fn update_tower_position(
         )
     })?;
 
-    // Create tower-positions directory if it doesn't exist
-    fs::create_dir_all(&tower_positions_dir).map_err(|e| {
-        remote_error(
-            SAVE_TOWER_POSITION_ERROR,
-            format!("Failed to create tower-positions directory: {}", e),
-        )
-    })?;
-
-    // If file exists, merge with existing data (preserve other view if only updating one)
-    let mut entry = if file_path.exists() {
-        let content = fs::read_to_string(&file_path).map_err(|e| {
-            remote_error(
-                SAVE_TOWER_POSITION_ERROR,
-                format!("Failed to read existing position file: {}", e),
-            )
-        })?;
-        serde_json::from_str::<TowerPositionEntry>(&content).unwrap_or(TowerPositionEntry {
-            view_3d: None,
-            view_2d: None,
-        })
-    } else {
-        TowerPositionEntry {
-            view_3d: None,
-            view_2d: None,
-        }
-    };
-
-    // Update only the views that are provided
-    if position.view_3d.is_some() {
-        entry.view_3d = position.view_3d.clone();
-    }
-    if position.view_2d.is_some() {
-        entry.view_2d = position.view_2d.clone();
-    }
-
-    // Serialize and write
-    let content = serde_json::to_string_pretty(&entry).map_err(|e| {
-        remote_error(
-            SAVE_TOWER_POSITION_ERROR,
-            format!("Failed to serialize position: {}", e),
-        )
-    })?;
-
-    fs::write(&file_path, content).map_err(|e| {
-        remote_error(
-            SAVE_TOWER_POSITION_ERROR,
-            format!("Failed to write position file: {}", e),
-        )
+    let saved = save_position(&file_path, position).map_err(|e| match e {
+        SaveError::Unreadable(text) => (StatusCode::CONFLICT, text),
+        SaveError::Io(detail) => remote_error(SAVE_TOWER_POSITION_ERROR, detail),
     })?;
 
     tracing::info!(
         "[Server] Updated tower position for {} via API",
         icao.to_uppercase()
     );
-    Ok(Json(entry))
+    Ok(Json(saved))
 }
 
 /// Resolves the `{ICAO}.json` file a tower position update writes.
@@ -136,7 +111,44 @@ fn tower_position_file_path(dir: &std::path::Path, icao: &str) -> Result<PathBuf
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::server::test_support::{assert_refused, TempDir};
+    use crate::server::test_support::{assert_refused, serve_on_loopback, TempDir};
+
+    #[tokio::test]
+    async fn a_put_saves_the_tower_position() {
+        let dir = TempDir::new("tower-put");
+        let folder = dir.0.clone();
+        let save = move |Path(icao): Path<String>, Json(position): Json<TowerPositionEntry>| async move {
+            save_into(&folder, &icao, &position)
+        };
+        let app = tower_position_route(save).fallback(|| async { "page" });
+        let (addr, server) = serve_on_loopback(app).await;
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .expect("build a client");
+        let url = format!("http://{addr}/api/tower-positions/KOAK");
+        let body = r#"{"view3d":{"lat":37.5,"lon":-122.25,"aglHeight":68.5}}"#;
+        let put = || {
+            let request = client.put(&url).header("content-type", "application/json");
+            request.body(body).send()
+        };
+
+        let saved = put().await.expect("an answer").status().as_u16();
+        let file = dir.0.join("KOAK.json");
+        let content = std::fs::read(&file).expect("read the saved file");
+        std::fs::write(&file, "{").expect("damage the file");
+        let refused = put().await.expect("an answer");
+        let status = refused.status().as_u16();
+        let text = refused.text().await.expect("a body");
+        server.abort();
+
+        assert_eq!((saved, status), (200, 409));
+        let content: Value = serde_json::from_slice(&content).expect("valid JSON");
+        let sent: Value = serde_json::from_str(body).expect("valid JSON");
+        assert_eq!(content, sent);
+        assert!(text.contains("KOAK.json"), "{text}");
+        assert!(!text.contains(&*dir.0.to_string_lossy()), "{text}");
+    }
 
     #[test]
     fn tower_position_refuses_non_icao() {

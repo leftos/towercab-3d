@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { electronMigrationMessage, SETTINGS_IMPORTED_TEXT } from '@/components/UI/settings/panels/ImportExportPanel'
-import type { ViewOrigin } from '@/types/mod'
+import { type ReplaceQuestion, saveTowerPosition } from '@/services/towerPositionSave'
+import { MAIN_VIEWPORT_ID } from '@/stores/viewport/viewportHelpers'
 import { fieldElevationFt } from '@/utils/fieldElevation'
 import { formatTopdownHeight } from '@/utils/topdownHeight'
 import { useActiveViewportCamera } from '../../hooks/useActiveViewportCamera'
 import { CAB_ITEM_LABEL, CAB_TITLE, useCabInUse } from '../../hooks/useCabInUse'
-import { modService } from '../../services/ModService'
 import { useAirportStore } from '../../stores/airportStore'
 import { useMeasureStore } from '../../stores/measureStore'
 import { useReplayStore } from '../../stores/replayStore'
@@ -14,8 +14,6 @@ import { useSettingsStore } from '../../stores/settingsStore'
 import { useUIFeedbackStore } from '../../stores/uiFeedbackStore'
 import { useViewportStore } from '../../stores/viewportStore'
 import type { RunwayEnd } from '../../types'
-import { calculateShareable2dPosition, calculateShareable3dPosition } from '../../utils/cameraGeometry'
-import { modApi } from '../../utils/tauriApi'
 import { hasViewingContext } from '../../utils/viewingContext'
 import BookmarkManagerModal from './BookmarkManagerModal'
 import ContributeDialog, { type ContributeDialogData } from './ContributeDialog'
@@ -26,6 +24,7 @@ import ModsModal from './ModsModal'
 import type { MoreMenuSubmenuItem } from './MoreMenu'
 import MoreMenu from './MoreMenu'
 import ModsButton from './mods/ModsButton'
+import ReplaceTowerPositionDialog from './ReplaceTowerPositionDialog'
 import ReplayControls from './ReplayControls'
 import SettingsDrawer from './SettingsDrawer'
 import './ControlsBar.css'
@@ -83,20 +82,6 @@ function defaultsButtonLabel(saved: boolean, loaded: boolean): string {
   return loaded ? 'Loaded!' : 'Defaults'
 }
 
-/**
- * What the dialog offers for everybody. Its file keeps the view origin, which the user's own file
- * leaves out, because the offered file replaces the bundled one.
- */
-function contribution<T extends { view3d?: object }>(
-  data: { icao: string; viewLabel: string; fileContent: T },
-  origin: ViewOrigin | undefined,
-): ContributeDialogData {
-  const { view3d } = data.fileContent
-  if (!view3d || !origin) return data as ContributeDialogData
-  const viewOrigin = { lat: origin.lat, lon: origin.lon, aglHeight: origin.height }
-  return { ...data, fileContent: { ...data.fileContent, view3d: { ...view3d, viewOrigin } } }
-}
-
 function ControlsBar() {
   const [showImportModal, setShowImportModal] = useState(false)
   const [showExportModal, setShowExportModal] = useState(false)
@@ -108,6 +93,9 @@ function ControlsBar() {
 
   // Contribution dialog state
   const [contributeDialogData, setContributeDialogData] = useState<ContributeDialogData | null>(null)
+
+  // Whether a save may replace the tower position there is
+  const [replaceQuestion, setReplaceQuestion] = useState<ReplaceQuestion | null>(null)
 
   // Visual feedback for save/load default buttons
   const [defaultSaved, setDefaultSaved] = useState(false)
@@ -123,6 +111,7 @@ function ControlsBar() {
 
   // Active viewport camera state (from viewportStore)
   const {
+    activeViewportId,
     viewMode,
     toggleViewMode,
     heading,
@@ -154,7 +143,6 @@ function ControlsBar() {
   const insetCount = useViewportStore((state) => state.viewports.length - 1)
   const addViewport = useViewportStore((state) => state.addViewport)
   const currentAirport = useAirportStore((state) => state.currentAirport)
-  const towerHeight = useAirportStore((state) => state.towerHeight)
   const deselectAirport = useAirportStore((state) => state.deselectAirport)
   const pushModal = useUIFeedbackStore((state) => state.pushModal)
   const popModal = useUIFeedbackStore((state) => state.popModal)
@@ -358,117 +346,28 @@ function ControlsBar() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
+  const showDefaultSaved = () => {
+    setDefaultSaved(true)
+    setTimeout(() => setDefaultSaved(false), 1500)
+  }
+
   const handleSaveAsDefault = async (e: React.MouseEvent) => {
-    // Shift+click saves to tower-positions/{ICAO}.json for sharing
-    if (e.shiftKey && currentAirport) {
-      const icao = currentAirport.icao.toUpperCase()
-      const isTopdown = viewMode === 'topdown'
-      const viewLabel = isTopdown ? 'top-down' : '3D'
-
-      // Get existing positions for this airport
-      const existing3d = modService.get3dPosition(icao)
-      const existing2d = modService.get2dPosition(icao)
-
-      try {
-        // Check if this specific view already has a saved position
-        const hasExisting = isTopdown ? !!existing2d : !!existing3d
-
-        if (hasExisting) {
-          // Show confirmation dialog
-          const confirmed = window.confirm(`${icao} already has a ${viewLabel} tower position.\n\nReplace it?`)
-          if (!confirmed) return
-        }
-
-        // Build the complete file content (preserving the other view if it exists)
-        const fileContent: {
-          view3d?: { lat: number; lon: number; height: number; heading?: number }
-          view2d?: { lat: number; lon: number; altitude: number; heading?: number }
-        } = {}
-
-        const offset = { x: positionOffsetX, y: positionOffsetY, z: positionOffsetZ }
-
-        if (isTopdown) {
-          // Save 2D topdown position
-          const shareablePos = calculateShareable2dPosition(
-            { airport: currentAirport, view2d: existing2d ?? null, view3d: existing3d ?? null },
-            offset,
-            topdownAltitude,
-            heading,
-          )
-
-          // Preserve existing 3D if present
-          if (existing3d) {
-            fileContent.view3d = {
-              lat: existing3d.lat,
-              lon: existing3d.lon,
-              height: existing3d.height,
-              heading: existing3d.heading,
-            }
-          }
-
-          fileContent.view2d = {
-            lat: shareablePos.lat,
-            lon: shareablePos.lon,
-            altitude: shareablePos.altitude,
-            heading: shareablePos.heading,
-          }
-
-          await modApi.updateTowerPosition(icao, { view2d: fileContent.view2d })
-          console.log(`[TowerPositions] Saved 2D position for ${icao}:`, shareablePos)
-        } else {
-          // Save 3D position: the offsets are from the camera position in use, which can come from a mod
-          const shareablePos = calculateShareable3dPosition(
-            useAirportStore.getState().customTowerPosition ?? {
-              lat: currentAirport.lat,
-              lon: currentAirport.lon,
-              height: towerHeight,
-            },
-            offset,
-            heading,
-          )
-
-          fileContent.view3d = {
-            lat: shareablePos.lat,
-            lon: shareablePos.lon,
-            height: shareablePos.height,
-            heading: shareablePos.heading,
-          }
-
-          // Preserve existing 2D if present
-          if (existing2d) {
-            fileContent.view2d = {
-              lat: existing2d.lat ?? currentAirport.lat,
-              lon: existing2d.lon ?? currentAirport.lon,
-              altitude: existing2d.altitude,
-              heading: existing2d.heading,
-            }
-          }
-
-          await modApi.updateTowerPosition(icao, { view3d: fileContent.view3d })
-          console.log(`[TowerPositions] Saved 3D position for ${icao}:`, shareablePos)
-        }
-
-        // Show visual feedback
-        setDefaultSaved(true)
-        setTimeout(() => setDefaultSaved(false), 1500)
-
-        // Offer to contribute to GitHub (if setting is enabled)
-        if (askToContributePositions) {
-          setContributeDialogData(contribution({ icao, viewLabel, fileContent }, existing3d?.viewOrigin))
-        }
-      } catch (error) {
-        console.error('[TowerPositions] Failed to save shareable position:', error)
-        alert(
-          `Could not save the ${viewLabel} tower position for ${icao}: ${error instanceof Error ? error.message : String(error)}`,
-        )
-      }
-    } else {
+    if (!e.shiftKey || !currentAirport) {
       // Normal click saves to local settings
       saveCurrentAsDefault()
-      // Show visual feedback
-      setDefaultSaved(true)
-      setTimeout(() => setDefaultSaved(false), 1500)
+      showDefaultSaved()
+      return
     }
+
+    // Shift+click saves to tower-positions/{ICAO}.json for sharing
+    const offset = { x: positionOffsetX, y: positionOffsetY, z: positionOffsetZ }
+    const isInset = activeViewportId !== MAIN_VIEWPORT_ID
+    const view = { viewMode, isInset, offset, heading, topdownAltitude }
+    const contribution = await saveTowerPosition(currentAirport, view, setReplaceQuestion)
+    if (!contribution) return
+    showDefaultSaved()
+    // Offer to contribute to GitHub (if setting is enabled)
+    if (askToContributePositions) setContributeDialogData(contribution)
   }
 
   const handleResetToDefault = (e: React.MouseEvent) => {
@@ -956,6 +855,18 @@ function ControlsBar() {
 
       {/* Bookmark Manager Modal */}
       {showBookmarkModal && <BookmarkManagerModal onClose={() => setShowBookmarkModal(false)} />}
+
+      {/* Question before a tower position is replaced */}
+      {replaceQuestion && (
+        <ReplaceTowerPositionDialog
+          icao={replaceQuestion.icao}
+          viewLabel={replaceQuestion.viewLabel}
+          onAnswer={(isReplaced) => {
+            setReplaceQuestion(null)
+            replaceQuestion.answer(isReplaced)
+          }}
+        />
+      )}
 
       {/* Contribution Dialog */}
       {contributeDialogData && (

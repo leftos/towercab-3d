@@ -359,7 +359,7 @@ It stops following an aircraft, and looks the way the scenery's camera looks, wi
 
 The menu item and the button show only while all of these hold:
 
-- **Shift+Home** goes into a tower cab. With a [tower position of your own](#custom-tower-positions) beside the official scenery, it goes to your position instead, so there is no **Back to cab**.
+- **Shift+Home** goes into a tower cab. With a [3D tower position of your own](#custom-tower-positions) beside the official scenery, it goes to your position instead, so there is no **Back to cab**.
 - **3D buildings** is not **Off**.
 - The main view is the active one, not an inset.
 - The camera is not flying to the airport, and you are not repositioning a cab.
@@ -1413,9 +1413,9 @@ Where a bundled position is corrected, a view you have not moved stands at the n
 
 You can override bundled positions or add new ones for airports not included:
 1. Create JSON files in `mods/tower-positions/{ICAO}.json`
-2. Specify 3D view (lat/lon/height/heading) and top-down view (altitude/heading) positions
-3. Or use **Shift+Click "Save App Default"** in the app to save your current view
-4. User positions in `mods/tower-positions/` take priority over bundled data
+2. Specify 3D view (lat/lon/aglHeight/heading) and top-down view (lat/lon/altitude/heading) positions
+3. Or open the **Defaults** menu, hold **Shift** and click **Save tower position** to save your current view, 3D or top-down. The app asks before it replaces a saved position
+4. User positions in `mods/tower-positions/` take priority over bundled data, view by view: a file with one view keeps the bundled other one
 
 ### Full Documentation
 
