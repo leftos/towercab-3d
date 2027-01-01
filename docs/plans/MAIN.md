@@ -77,15 +77,16 @@
 - [ ] TC3D-688 Remove the still speckle in low clouds at High weather quality · release vNext
 - [ ] TC3D-786 Build up rain and snow on the ground, and let taxiing and departing aircraft kick it up · release vNext
   - [ ] TC3D-797 Clear runways and taxiways of snow, with traces and banks · release vNext
-  - [ ] TC3D-798 Let puddles grow with the rain of the last hours · release vNext
   - [ ] TC3D-799 Throw sheets of water from the wheels in standing water · release vNext
   - [ ] TC3D-800 Draw snow clouds and mist behind aircraft that take off, land and taxi · release vNext
   - [ ] TC3D-938 Keep lakes and rivers open water when snow lies · release vNext
   - [ ] TC3D-958 Keep shadows visible on lying snow · release vNext+1
+  - [ ] TC3D-993 Let pools stand on paved ground for hours after the rain · release vNext+1
 - [ ] TC3D-791 Stop copying the camera state before every frame for crash logs
 - [ ] TC3D-925 Upload the smallest levels of the cloud noise, which WebGL refuses · release vNext+1
 - [ ] TC3D-954 Measure the haze, rain and cab glass shaders with textureLod on Direct3D · release vNext+1
 - [ ] TC3D-968 Draw the daytime moon pale, not as a black disc · release vNext+1
+- [ ] TC3D-995 Show no snow of the last airport after switching to another one · release vNext+1
 
 ## OSM buildings
 
@@ -152,7 +153,6 @@
 - [ ] TC3D-684 End the whole converter process tree on macOS and Linux
 - [ ] TC3D-853 Move the converted model cache into the Rust host · release vNext
   - [ ] TC3D-960 Let the host keep the model cache: limit, sweep, Clear Cache and figures · release vNext
-    - [ ] TC3D-972 Tell browsers and every window when the model cache was cleared or its folder changed · release vNext
     - [ ] TC3D-973 Trim the model cache in the host by last use, sparing what is on screen · release vNext
     - [ ] TC3D-974 Show the model cache figures of the host and sweep old files at the start · release vNext
   - [ ] TC3D-961 Name converted models by texture quality and source age · release vNext
@@ -332,7 +332,6 @@
 - [ ] TC3D-937 Take stills of mock pages on the builder through a tracked script
 - [ ] TC3D-966 Keep hand-added aircraft sizes when the dimensions file is regenerated
 - [ ] TC3D-982 Profile the test suites and make them faster · ships when ready
-  - [ ] TC3D-986 Split the resting height motion tests into files that run side by side · ships when ready
   - [ ] TC3D-987 Split the helicopter motion tests into files that run side by side · ships when ready
   - [ ] TC3D-988 Split the surface scenario and random replay tests into files that run side by side · ships when ready
 - [ ] TC3D-984 Time rust-lld against the MSVC linker on the test builds · ships when ready
@@ -359,7 +358,6 @@
 - [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext
   - [ ] TC3D-932 Draw the tug at the nose, and turn the nose wheels with it · release vNext
     - [ ] TC3D-956 Draw the pushback tugs in every view, switched off · release vNext
-      - [ ] TC3D-976 Draw the pushback tugs by a hook of their own · release vNext
       - [ ] TC3D-977 Show the pushback tugs to the harness, measure twenty, and take first stills · release vNext
     - [ ] TC3D-957 Turn the nose wheels with the pushback tug · release vNext
   - [ ] TC3D-945 Send a new inset or browser the recent reports of each aircraft, so that it shows the tugs already there · release vNext
@@ -378,7 +376,6 @@
 
 ## Cleanup singles
 
-- [ ] TC3D-990 Keep the last view of each airport on the device that used it · release vNext
 - [ ] TC3D-107 Reconcile the orbit camera defaults and fix wrong camera comments
 - [ ] TC3D-616 Merge the pieces of the built-in aircraft models to cut draw commands · release vNext
 - [ ] TC3D-434 Replace the default Bing imagery before Cesium ion retires it
@@ -445,6 +442,7 @@
 - [ ] TC3D-942 Check the lengths of five more small types in the aircraft size table
 - [ ] TC3D-943 Pan the top-down map once per finger drag, not twice · release vNext+1
 - [ ] TC3D-944 Forget an inset's look-at target in the main window once its turn has ended · release vNext+1
+- [ ] TC3D-994 Fly to an airport picked right after leaving another, and keep its saved view · release vNext
 
 ## No project
 
@@ -457,10 +455,10 @@
 - [aircraft-orientation-yaat-data.md](aircraft-orientation-yaat-data.md) — TC3D-52
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-159, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
-- [canvases/tc3d-787-ground-snow/RECIPE.md](canvases/tc3d-787-ground-snow/RECIPE.md) — TC3D-797, TC3D-798, TC3D-799, TC3D-800
+- [canvases/tc3d-787-ground-snow/RECIPE.md](canvases/tc3d-787-ground-snow/RECIPE.md) — TC3D-797, TC3D-799, TC3D-800
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, Cinematic camera
 - [custom-scenery.md](custom-scenery.md) — TC3D-470, TC3D-515, TC3D-634, TC3D-882, Custom scenery
-- [ground-snow-and-water.md](ground-snow-and-water.md) — TC3D-786, TC3D-797, TC3D-798, TC3D-799, TC3D-800
+- [ground-snow-and-water.md](ground-snow-and-water.md) — TC3D-786, TC3D-797, TC3D-799, TC3D-800, TC3D-995
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
