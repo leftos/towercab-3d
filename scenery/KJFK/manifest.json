@@ -19,6 +19,29 @@
       "replaces": [
         "way/284907735"
       ]
+    },
+    {
+      "id": "flight-center",
+      "modelFile": "flight-center.glb",
+      "scale": 1,
+      "position": {
+        "lat": 40.645819,
+        "lon": -73.777588,
+        "height": 0,
+        "rotation": 84.8
+      },
+      "replaces": [
+        "way/284907419",
+        "way/1556624966",
+        "way/1556624967"
+      ],
+      "replacesParts": [
+        {
+          "id": "relation/9077350",
+          "lat": 40.645819,
+          "lon": -73.777588
+        }
+      ]
     }
   ],
   "cameraPosition": {

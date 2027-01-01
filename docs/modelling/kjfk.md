@@ -1,6 +1,6 @@
 # KJFK: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/kjfk.md), the sizes of the tower in its [brief](briefs/kjfk-tower.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/kjfk.md), the sizes in the briefs of the [tower](briefs/kjfk-tower.md) and the [Flight Center](briefs/kjfk-flight-center.md); what holds for every model is in [the guide](README.md).
 
 ## Control tower
 
@@ -66,3 +66,72 @@ The script is split by part: `tower_sizes.py` (every size and paint), `tower_sha
 - **The rails are 5 L\* darker in shade than the brief.** A paler paint would leave its range in the sun.
 - **The far ends of the bridge and the places of its columns** rest on OSM and on the brief's own choice.
 - **The radar on the roof is to be replaced in early 2027.** Look at the radome again after March 2027.
+
+## TWA Flight Center
+
+Built by `scripts/scenery/kjfk/flight_center.py`: the four shells with their skylights, the four piers, all windows, both side wings with their fins, the flat annexe, both flight tubes and the red sign. The hotel wings and the airliner are models of their own.
+
+The script is split by part, as `flight_center_...` beside it: `skin` and `shells` (the roof as numbers, then as a mesh), `forms` and `piers`, `rear`, `glass`, `wings`, `tubes`, `sign`, `thin` (takes points out again), `paint`, `pictures`, and the gates in `checks`, `checks_base`, `checks_shape` and `checks_look`.
+
+### Sources
+
+| Part | From |
+|---|---|
+| Shells, rims, slopes beside the slots, tops of wings and tubes, origin and axis | The public laser scan |
+| Piers, windows, door bays, section of the canopy, tubes and their columns | The measured drawings HABS NY-6371, by their written and scaled figures |
+| Outline of the wings and the annexe | OSM, moved onto the scan |
+| What stands today, colours, light at night, which edges are curves | Photos, read and never traced |
+
+### Measuring the real building
+
+- **Against the scan half of the roof lies within 0.04 m,** and 95 of 100 returns within 0.15 m. The south half was laid on the north one first: the head house is its own mirror image.
+- **Fit a tube in a window wider than the tube.** In a window of 2.2 m to each side the middle line came out 0.9 m too far to one side.
+- **The rims' points carry the scan's scatter.** A curve of low degree within 0.14 m of each gives the edge; a line from point to point gives a ragged one.
+- **The north wing's rear edge is younger than the scan,** which shows another building there. The newer aerial photo and OSM give the curve that is built.
+- **The drawings show what has gone:** both gate buildings, the forecourt's canopy and the additions at the back. The photos decide what is left out.
+
+### Building it
+
+- **The roof is one function:** top and underside at any u and v. Mesh and shading are both read off it, and so are the gates.
+- **Rows of points along folds and valleys** keep the skyline smooth. Even cells of 1 m across a rounded fold left dents of 0.05 to 0.1 m.
+- **The shells are thin, and a straight edge inside one comes out on top** where it crosses a valley. Window heads, the piers' lids and the top of the rear wall all did. Look at the plan still after each change there; a gate finds it too.
+- **Piers are merged fields with a skin laid over them,** thinned afterwards by the distance to the planes round each point. The wall round the oval and the rear pier share one surface, so no joint shows.
+
+### Seen in the app
+
+- **OSM draws the head house, Terminal 5 and the garage from one relation.** The manifest's `replacesParts` hides the head house alone; `replaces` would take all three.
+- **Glass open to the sky turned blue.** With the blue-grey base `#2B3138`, roughness 0.15 and a reflection of 2.0 the skylights stood at L\* 44 to 59 and C\* 17 from the forecourt: the sky is in the reflection, and the tone curve strengthens any tint in a dark colour.
+
+  The base is now the warm grey `#3A3935`, roughness 0.50, `specularFactor` 0.2 and `specularColorFactor` 5, 4.5, 4. The crossbars no longer show by day.
+- **A hidden underside that follows a sloping roof looks edge-on to the tower.** The roof between a fin's two walls drew a row of dark dots through the outer wall, 0.23 m in front of it: its underside faced the cab at 2 degrees. Its sides now run down into the ground.
+- **A hidden top inside the shell drew pale dashes under the rear rim,** seen from the apron, where it faced the eye at about 1 degree. It now falls inward by 0.09 m a metre.
+- **Terminal 4 hides the building at 1 km on bearing 215** from a low eye, and a tall block at 3 km from the west. From 1 km on bearings 160 and 230, 220 and 150 m up, and from 3 km in the east the view is clear. All four slots are unbroken lines at 1 km, as far as the shells do not hide them.
+
+| Part | L\* and C\* measured | Brief |
+|---|---|---|
+| Shells, noon: most of them; slopes that face the sun | 64 to 79; 80 to 82, C\* under 2 | 64 to 78; 83 at most |
+| Level wing roofs; canopy | 69; 71 | 80 at most |
+| Annexe wall; fin | 72; 74, C\* 3 to 4 | 58 to 75, C\* under 7 |
+| South tube | 67, C\* 3 | 2 to 4 under the piers |
+| Windows, noon; morning sun | 25 to 27, C\* 3; 32, C\* 3 | 15 to 32 |
+| Skylights from the cab; from 40 m; from the air | 15 to 17, C\* 2 to 5; 15 to 19, C\* 3 to 5; 12 to 18, C\* 1 to 3 | 12 to 34, C\* 10 at most |
+| Door panes from the cab; from 40 m, in the sun and in deep shade | 13 to 16, C\* 3; 15, C\* 3 and 9, C\* 5 | 9 to 20, C\* 4 at most, 6 in deep shade |
+| Sign, morning sun; noon, in shade | 31, C\* 47; 18, C\* 32 | 25 to 36, C\* 45 to 59, in the sun |
+| Night: shells' tops; Terminal 5's roof; apron | 33; 32; 32 | Within 3 of each other |
+| Night: side window, head; foot | 48; 55 | At least 12 over the shells |
+| Night: hollow wall; doors; sign | 58; 62; 45, C\* 76 | At least as bright as the windows |
+
+### What differs from the real building
+
+- **The annexe's height and the plain rear walls are chosen.** No source gives them; the annexe has the roof's height, as the newest photo from the air suggests.
+- **All seven columns of the tubes stand,** as drawn. Photos confirm some of each tube's only.
+- **Nothing is built behind the glass,** and no lamp, handrail, hatch, cart or road sign outside. The brighter wall beside each door stands for the hanging lamps.
+- **No floodlight on the shells.** At night they look as light as every roof beside them, since the app lights all roofs and the ground alike.
+- **By day the shells are greyer than in photos,** which read L\* 86 to 89. The slopes that face the sun already stand near the brief's limit, and a lighter paint would take them over it.
+- **A flat white box at the north wing's roof,** seen in one photo from the air, is left out: it cannot be told whether it stands on the roof or behind it.
+
+### Still open
+
+- **Six faint marks are left on the south fin's wall** in the zoomed view from the cab, 1 to 2 L\* darker than the wall. They come from the edge of the roof between the fin's walls, whose top faces the cab at 1 degree or less. Only another slope of that roof would take them away.
+- **From the real cab the control tower's own ledge hides the middle of the building.** That belongs to the tower's model.
+- **The forecourt's present state** is unconfirmed, and nothing is built there.

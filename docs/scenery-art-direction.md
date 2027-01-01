@@ -30,7 +30,9 @@ The buildings around a model are drawn by the OSM facade shader (OSM: OpenStreet
 
 A model has more shape than its neighbours. It must not also have more brightness, contrast or colour, or it looks pasted in. The facade shader's walls are pale, flat and slightly warm or neutral, with dark glass.
 
-- **Same light.** In one still, the model's sunlit white or concrete wall is no more than 8 L* lighter than the lightest sunlit OSM wall facing the same way, and its shaded wall is no more than 10 L* darker than a shaded OSM wall, nor 10 L* lighter unless it is a white wall, which may stand out more. This is for upright walls: a face that leans up to the sun may be 12 L* lighter (proposed), and never over L* 80.
+- **Same light.** In one still, the model's sunlit white or concrete wall is no more than 8 L* lighter than the lightest sunlit OSM wall facing the same way, and its shaded wall is no more than 10 L* darker than a shaded OSM wall, nor 10 L* lighter unless it is a white wall, which may stand out more.
+
+  This is for upright walls: a face that leans up to the sun may be 12 L* lighter (proposed), and never over L* 80, but for a landmark's white shells, which may reach L* 83 there ([guide](modelling/README.md#traps)).
 - **Same glass.** Terminal glass meets the facade guide's targets at noon: L* 45 to 62 with b* -4 to -12 at 1 km (b* is the blue to yellow axis; negative is blue), and L* 15 to 32 within 300 m.
 - **Same foot.** The model darkens toward the ground as the OSM walls do (section 8).
 - **Same far tone.** From 1.5 km the model is a pale, low-contrast shape known by its outline. If its colour or contrast finds the eye before its outline does, it is wrong.
@@ -89,6 +91,7 @@ The first exception is a tower's `cab_glass_clear`, the see-through copy of the 
 The second, by the owner's choice, is the cab panes of the [pushback tugs](modelling/briefs/pushback-tugs.md), so that one can look into the cab. They use alpha mode `BLEND`, single-sided.
 
 - Give glass its own material, shared with no other surface.
+- Glass that lies open to the sky, such as a skylight, takes other values: [the guide's traps](modelling/README.md#traps).
 - Set reflection strength with `KHR_materials_specular`: `specularColorFactor` 2 on all three channels for clear glass (8% reflected head-on) and 5.5 for coated glass (22%), as the OSM glass has. An index of refraction set in Blender has no effect, so check the exported file for the specular values.
 - **By day** the pane shows three things: a dark interior, a vertical tone change and the reflected sky. Paint the tone change into the base colour, from `#14191C` at the sill to `#2A3338` at the head. It keeps a pane from reading as a flat navy tile.
 - Large glass walls vary pane by pane: up to 3 L* in base colour, and up to 1 in 5 panes with a pale blind (`#6B6862`) over the top 20 to 60%. Cab glass has no blinds.

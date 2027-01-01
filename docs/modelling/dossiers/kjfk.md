@@ -278,7 +278,7 @@ From the [night photo posted on 6 October 2026](https://www.joepriesaviation.net
 
 - **Side windows:** the glass leans outward going up, about 4.4 m over 10 m (D, sheet 13). Upright mullions follow the lean; three level bars cross them.
 - **Rear window:** a lying oval, 43.8 m wide, from 1.8 to 10.0 m above the apron (D, sheet 14), about 20 mullions and three level bars, leaning outward.
-- **Front window:** low, under the front shell, with two pairs of doors in glazed vestibules.
+- **Front window:** low, under the front shell, with two flush pairs of doors (D, sheet 8).
 - **Glass:** green-tinted, Vitro Solexia, in black gaskets, P [Architect](https://www.architectmagazine.com/project-gallery/twa-hotel_o/). Mullions read as thin dark lines in 2024.
 - **Pane counts differ by what is counted:** 238 panels by the architects, 236 on Wikipedia, 486 panes of glass replaced. Build from the drawings, not from a count.
 - **A red "TWA" sign** stands on the rear shell above the oval: about 5 m wide and 1.4 m high (D, sheet 14). It is lit at night ([2019](https://kessiworld.com/saarinen-twa-terminal-hotel-a-photo-gallery/)). The art direction says no airline logos: see the owner's choices.
@@ -356,9 +356,9 @@ The north one is the Saarinen Wing, the south one the Hughes Wing.
 | way/1556624967 | building=bridge, layer=1 | the south flight tube; 384 sq m |
 | **relation/9077350** | building=yes, aeroway=terminal, name "Terminal 5" | a second outline over **three** ways at once: the head house, Terminal 5 (way/284907689) and the Yellow garage (way/284907731) |
 
-- **Hide the five ways.** None covers anything outside this model, but the model must bring the annexe.
-- **The relation is the trap.** If the app's tiles draw it, a plain block stays over the Flight Center; hiding it is safe only if Terminal 5 and the garage are still drawn from their own ways. Test it in the app first.
-- **The ids are young.** The tubes' numbers are recent, and all five ways were edited in November 2026. The app's building tiles may be older and may lack the tubes, or draw them as part of something else.
+- **Hide the five ways.** The Flight Center's entry takes the head house and both tubes, and brings the annexe; the two wings' ids belong to the hotel wings' model.
+- **The relation is the trap.** The app's tiles draw the head house, Terminal 5 and the garage from it alone, and hold none of the three ways. The manifest hides the head house's part with `replacesParts`; `replaces` would take all three.
+- **The ids are young.** The tubes' numbers are recent, and all five ways were edited in November 2026. The app's building tiles may be older and may lack the tubes, or draw them as part of something else; an id the tiles do not hold does no harm in the list.
 
 | Neighbour that stays | What it is |
 |---|---|
