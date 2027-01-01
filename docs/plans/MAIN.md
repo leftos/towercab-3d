@@ -12,7 +12,6 @@
 - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
 - [ ] TC3D-470 Model KJFK scenery: current control tower and the TWA Flight Center · release vNext
-  - [ ] TC3D-980 Model the wings of the TWA Hotel at KJFK · release vNext
   - [ ] TC3D-981 Model the Lockheed Constellation beside the TWA Hotel at KJFK · release vNext
 - [ ] TC3D-480 List a scenery model that only an inset fails to load on the Mods and Scenery screen · release vNext
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
@@ -48,7 +47,7 @@
 - [ ] TC3D-904 Correct the bundled tower eyes measured on laser scans for the coordinate shift
 - [ ] TC3D-906 Let two scenery scripts finish their manifest check again
 - [ ] TC3D-917 Polish KIAD's main terminal: end glass by day, the north lip · release vNext+1
-- [ ] TC3D-978 Keep KJFK's control tower ledge out of the view of the Flight Center from the cab · release vNext
+- [ ] TC3D-992 Let the gates of KJFK's hotel wings catch missing roof parts and short walls · release vNext+1
 
 ## Babylon to Cesium migration
 
@@ -150,12 +149,9 @@
 ### No milestone
 - [ ] TC3D-496 Mark an MSFS aircraft folder for re-reading whenever any read in it fails · release vNext
 - [ ] TC3D-594 Scan a model source once when it is switched on, not twice · release vNext
-- [ ] TC3D-617 Show newly converted aircraft models after Clear Cache · release vNext
 - [ ] TC3D-684 End the whole converter process tree on macOS and Linux
 - [ ] TC3D-853 Move the converted model cache into the Rust host · release vNext
   - [ ] TC3D-960 Let the host keep the model cache: limit, sweep, Clear Cache and figures · release vNext
-    - [ ] TC3D-970 Keep an index of the converted models in the host · release vNext
-    - [ ] TC3D-971 Put converted aircraft on screen back to the built-in model at once after Clear Cache · release vNext
     - [ ] TC3D-972 Tell browsers and every window when the model cache was cleared or its folder changed · release vNext
     - [ ] TC3D-973 Trim the model cache in the host by last use, sparing what is on screen · release vNext
     - [ ] TC3D-974 Show the model cache figures of the host and sweep old files at the start · release vNext
@@ -250,6 +246,7 @@
 - [ ] TC3D-918 Stop counting browsers that lost their connection on the desktop · release vNext+1
 - [ ] TC3D-924 Stop the main view following when the traffic source changes with an inset active · release vNext+1
 - [ ] TC3D-926 Give the RealTraffic session back when an update starts during the first sign-in · release vNext+1
+- [ ] TC3D-991 Keep a browser on another device from overwriting bookmarks and default views saved meanwhile · release vNext
 
 ## Settings drawer
 
@@ -299,7 +296,6 @@
 ## Tooling and CI
 
 - [ ] TC3D-27 cargo fmt the host crate, then check it in CI and prek
-- [ ] TC3D-134 Run Rust tests with cargo-nextest
 - [ ] TC3D-64 Lint and type-check the tests/ folder
 - [ ] TC3D-25 Fix Vite INEFFECTIVE_DYNAMIC_IMPORT warnings
 - [ ] TC3D-26 Decide whether protobufjs's skipped build script must run
@@ -336,6 +332,9 @@
 - [ ] TC3D-937 Take stills of mock pages on the builder through a tracked script
 - [ ] TC3D-966 Keep hand-added aircraft sizes when the dimensions file is regenerated
 - [ ] TC3D-982 Profile the test suites and make them faster · ships when ready
+  - [ ] TC3D-986 Split the resting height motion tests into files that run side by side · ships when ready
+  - [ ] TC3D-987 Split the helicopter motion tests into files that run side by side · ships when ready
+  - [ ] TC3D-988 Split the surface scenario and random replay tests into files that run side by side · ships when ready
 - [ ] TC3D-984 Time rust-lld against the MSVC linker on the test builds · ships when ready
 
 ## Dependency updates
@@ -360,7 +359,6 @@
 - [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext
   - [ ] TC3D-932 Draw the tug at the nose, and turn the nose wheels with it · release vNext
     - [ ] TC3D-956 Draw the pushback tugs in every view, switched off · release vNext
-      - [ ] TC3D-975 Prepare the pushback tug: its setting, the earlier way, and what was drawn · release vNext
       - [ ] TC3D-976 Draw the pushback tugs by a hook of their own · release vNext
       - [ ] TC3D-977 Show the pushback tugs to the harness, measure twenty, and take first stills · release vNext
     - [ ] TC3D-957 Turn the nose wheels with the pushback tug · release vNext
@@ -380,6 +378,7 @@
 
 ## Cleanup singles
 
+- [ ] TC3D-990 Keep the last view of each airport on the device that used it · release vNext
 - [ ] TC3D-107 Reconcile the orbit camera defaults and fix wrong camera comments
 - [ ] TC3D-616 Merge the pieces of the built-in aircraft models to cut draw commands · release vNext
 - [ ] TC3D-434 Replace the default Bing imagery before Cesium ion retires it
@@ -398,7 +397,6 @@
 - [ ] TC3D-528 Remove the unused global sync copies and fix the repair key list · release vNext
 - [ ] TC3D-529 Draw the chosen time of day while terrain quality changes or the terrain cache is cleared · release vNext
 - [ ] TC3D-530 Keep the label layout fast with 200 labels, and near ground labels ahead of distant airborne ones · release vNext
-- [ ] TC3D-532 Close the insets when going back to the main menu, and keep the view on reload with an airport link · release vNext
 - [ ] TC3D-562 Re-sample parked aircraft when terrain flattening changes the ground under them · release vNext
 - [ ] TC3D-563 Level runways in insets as in the main view · release vNext
 - [ ] TC3D-564 Try the ground sample of a model again when the first one fails · release vNext
