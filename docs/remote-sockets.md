@@ -60,6 +60,7 @@ pub enum ObservationMessage {
     Removals { callsigns: Vec<String> },
     SourceDrops { drops: Vec<SourceDropData>, sent_at: u64 },
     Subscriptions { facilities: Vec<String> },
+    SessionFacilities { session_facilities: Vec<String>, subscribed_facilities: Vec<String> },   // "session_facilities" on the wire
     Init { session_facilities: Vec<String>, subscribed_facilities: Vec<String>, vnas_state: String, cache_generation: u64 },
     ModelCache { generation: u64 },   // "model_cache" on the wire
     VnasState { state: String },
@@ -87,6 +88,12 @@ The page's side is `openRemoteSocket` in `src/renderer/services/remoteSocket.ts`
 ### Model Cache Generation
 
 `init` carries `cache_generation`, the model cache's generation last announced. A `{ type: "model_cache", generation }` message follows when the cache is cleared or its folder changes ([Cache Integrity](msfs-model-index.md#cache-integrity)).
+
+### Session Airports
+
+A browser may subscribe only to an airport of the host's vNAS session, and `init` carries the list only as it stands at the connect. The host sends `session_facilities`, with `init`'s two lists, whenever the session's airport list changes: a join, a lookup's answer, a change of session or its end. An empty answer to a lookup keeps the list the session already has.
+
+The host sends it under the status lock (`cache_session_facilities` in `src-tauri/src/vnas/real_impl/state.rs`), so both lists are of the same moment. The browser sets both, and `useRemoteVnasSubscription` asks again for its airport if the host offers it and is not subscribed to it.
 
 ### Removals
 
@@ -191,12 +198,21 @@ function applyMessage(message: WebSocketMessage): void {
       setSubscribedFacilities(message.facilities)
       break
 
+    case 'session_facilities':
+      // The session's airports and the subscriptions, when the airports change
+      applySessionFacilities(message)
+      break
+
     case 'airport_sync':
       setAirportSync(message.icao, message.realtraffic_active)
       break
 
     case 'vnas_state':
       setStateOnly(message.state)
+      break
+
+    case 'model_cache':
+      handOnGeneration(message.generation)
       break
   }
 }

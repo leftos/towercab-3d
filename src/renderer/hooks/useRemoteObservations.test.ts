@@ -294,6 +294,13 @@ describe('the messages of the host', () => {
     expect(stores.vnas.setSessionFacilities).toHaveBeenCalledWith([])
   })
 
+  it('takes the airports and subscriptions of a later message', () => {
+    latest().open()
+    latest().message({ type: 'session_facilities', session_facilities: ['SFO', 'OAK'], subscribed_facilities: ['OAK'] })
+    expect(stores.vnas.setSessionFacilities).toHaveBeenCalledExactlyOnceWith(['SFO', 'OAK'])
+    expect(stores.vnas.setSubscribedFacilities).toHaveBeenCalledExactlyOnceWith(['OAK'])
+  })
+
   it('hands on the number of the model cache in the greeting and in its own message', async () => {
     latest().open()
     latest().message({ ...GREETING[0], cache_generation: 41 })

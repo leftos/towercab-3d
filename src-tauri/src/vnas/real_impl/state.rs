@@ -33,9 +33,14 @@ fn cache_state(state: SessionState) {
 }
 
 /// Update the cached session facilities (for sync access from server/observations.rs)
-fn cache_session_facilities(facilities: &[String]) {
+/// from `cell`, which the caller holds locked, and tell the remote browsers when the
+/// list changed. The send runs no listener, so it is safe under that lock.
+fn cache_session_facilities(cell: &StatusCell<SessionToken>) {
     if let Ok(mut guard) = CACHED_SESSION_FACILITIES.lock() {
-        *guard = facilities.to_vec();
+        if let Some(news) = cell.session_news(&guard) {
+            crate::broadcast_observation_message(news);
+        }
+        *guard = cell.session.airports().to_vec();
     }
 }
 
@@ -51,7 +56,7 @@ fn cache_subscribed_facilities(facilities: &[String]) {
 pub(super) fn cache_cell(cell: &StatusCell<SessionToken>) {
     cache_state(cell.status.state);
     cache_subscribed_facilities(&cell.status.subscribed_facilities);
-    cache_session_facilities(cell.session.airports());
+    cache_session_facilities(cell);
 }
 
 /// Announce what the caller just wrote to `cell`: refresh the host caches and emit
@@ -166,7 +171,7 @@ impl VnasState {
     /// (what remote clients see in the airport selector), unless the session changed
     /// since `generation` was read or `token` (the session the airports were read
     /// from) is not the joined session the host holds. The checks, the store and the
-    /// cache write run under one status write lock. Returns whether it stored them.
+    /// cache write run under one status write lock. Returns whether they are for the session the host holds.
     pub(super) fn store_airports(
         &self,
         generation: u64,
@@ -180,7 +185,7 @@ impl VnasState {
         {
             return false;
         }
-        cache_session_facilities(cell.session.airports());
+        cache_session_facilities(&cell);
         true
     }
 
@@ -197,7 +202,7 @@ impl VnasState {
         if !cell.session.store_airports_of(token, airports) {
             return false;
         }
-        cache_session_facilities(cell.session.airports());
+        cache_session_facilities(&cell);
         true
     }
 

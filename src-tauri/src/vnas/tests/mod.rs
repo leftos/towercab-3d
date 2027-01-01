@@ -1,3 +1,4 @@
+mod browser_news;
 mod cells;
 mod model;
 mod resync;

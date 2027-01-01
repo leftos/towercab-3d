@@ -105,6 +105,14 @@ pub enum ObservationMessage {
     #[serde(rename = "subscriptions")]
     Subscriptions { facilities: Vec<String> },
 
+    /// The vNAS session's airports and the subscriptions, sent when the airports change
+    #[cfg_attr(not(feature = "vnas"), allow(dead_code))] // only the vNAS build looks airports up
+    #[serde(rename = "session_facilities")]
+    SessionFacilities {
+        session_facilities: Vec<String>,
+        subscribed_facilities: Vec<String>,
+    },
+
     /// Initial state sent on WebSocket connect
     #[serde(rename = "init")]
     Init {
@@ -166,6 +174,7 @@ pub struct ClientRequest {
 /// - `removals`: Aircraft that have disconnected
 /// - `source_drops`: Sources whose data ended, with what each aircraft carries on from
 /// - `subscriptions`: Current vNAS subscriptions (when changed)
+/// - `session_facilities`: The session's airports with the subscriptions, when the airports change
 /// - `vnas_state`: vNAS connection state (when changed)
 /// - `airport_sync`: On connect and when the airport synced for RealTraffic changes
 /// - `model_cache`: The model cache's new generation, when it was cleared or its folder changed
@@ -711,6 +720,23 @@ mod tests {
     fn heartbeat_message_has_its_wire_name() {
         let json = serde_json::to_value(ObservationMessage::Heartbeat).unwrap();
         assert_eq!(json, serde_json::json!({ "type": "heartbeat" }));
+    }
+
+    #[test]
+    fn session_facilities_message_has_its_wire_names() {
+        let message = ObservationMessage::SessionFacilities {
+            session_facilities: vec!["SFO".to_string()],
+            subscribed_facilities: vec!["OAK".to_string()],
+        };
+        let json = serde_json::to_value(message).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "type": "session_facilities",
+                "session_facilities": ["SFO"],
+                "subscribed_facilities": ["OAK"],
+            })
+        );
     }
 
     #[test]

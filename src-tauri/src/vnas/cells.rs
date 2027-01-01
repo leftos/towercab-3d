@@ -6,6 +6,8 @@ use super::status_rules::{
     SubscribeOutcome,
 };
 use super::types::{SessionEndInfo, SessionKind, SessionState, VnasStatus};
+#[cfg(any(feature = "vnas", test))]
+use crate::server::ObservationMessage;
 use parking_lot::RwLock;
 
 /// What the host knows of the joined session: the token naming it for subscribes (`T`),
@@ -55,13 +57,21 @@ impl<T: Copy + Eq> SessionCell<T> {
     }
 
     /// Keep the joined session's airports, unless the generation moved since
-    /// `generation` was read. Returns whether they were stored.
+    /// `generation` was read. Returns whether they were accepted (`keep_airports`).
     pub(super) fn store_airports(&mut self, generation: u64, airports: Vec<String>) -> bool {
         if self.generation != generation {
             return false;
         }
-        self.airports = airports;
+        self.keep_airports(airports);
         true
+    }
+
+    /// Keep a lookup's answer for the joined session. An empty answer, which a failed
+    /// lookup also gives, leaves the list the session already has.
+    fn keep_airports(&mut self, airports: Vec<String>) {
+        if !airports.is_empty() {
+            self.airports = airports;
+        }
     }
 
     /// Whether `token` names the joined session this cell holds.
@@ -71,12 +81,12 @@ impl<T: Copy + Eq> SessionCell<T> {
 
     /// Keep `airports` as the joined session's, only while `token` names the joined
     /// session: airports read from a session that has since changed are not kept. Returns
-    /// whether they were stored.
+    /// whether they were accepted (`keep_airports`).
     pub(super) fn store_airports_of(&mut self, token: T, airports: Vec<String>) -> bool {
         if !self.holds(token) {
             return false;
         }
-        self.airports = airports;
+        self.keep_airports(airports);
         true
     }
 
@@ -345,6 +355,16 @@ impl<T: Copy + Eq> StatusCell<T> {
         }
         self.status.last_session_end = None;
         events
+    }
+
+    /// The message telling remote browsers the session's airports and the subscriptions,
+    /// only when the airports differ from `told`, the list they were last told.
+    pub(super) fn session_news(&self, told: &[String]) -> Option<ObservationMessage> {
+        let airports = self.session.airports();
+        (airports != told).then(|| ObservationMessage::SessionFacilities {
+            session_facilities: airports.to_vec(),
+            subscribed_facilities: self.status.subscribed_facilities.clone(),
+        })
     }
 
     /// Claim a facility for a hub subscribe on the session `serial` names, the one the

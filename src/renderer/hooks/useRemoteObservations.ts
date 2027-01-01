@@ -14,6 +14,7 @@
  * - `removals`: Aircraft that have disconnected
  * - `source_drops`: Sources whose data ended, with what each aircraft carries on from
  * - `subscriptions`: Current vNAS subscriptions (when changed)
+ * - `session_facilities`: The session's airports with the subscriptions, when the airports change
  * - `airport_sync`: Airport synchronization for RealTraffic mode
  * - `model_cache`: The model cache was cleared or its folder changed
  *
@@ -132,6 +133,12 @@ interface SubscriptionsMessage {
   facilities: string[]
 }
 
+interface SessionFacilitiesMessage {
+  type: 'session_facilities'
+  session_facilities: string[]
+  subscribed_facilities: string[]
+}
+
 interface AirportSyncMessage {
   type: 'airport_sync'
   icao: string | null
@@ -154,6 +161,7 @@ type WebSocketMessage =
   | RemovalsMessage
   | SourceDropsMessage
   | SubscriptionsMessage
+  | SessionFacilitiesMessage
   | AirportSyncMessage
   | VnasStateMessage
   | ModelCacheMessage
@@ -209,6 +217,11 @@ function applyMessage(message: WebSocketMessage): void {
       useVnasStore.getState().setSubscribedFacilities(message.facilities)
       break
 
+    case 'session_facilities':
+      console.log('[RemoteObservations] Session airports updated:', message.session_facilities)
+      applySessionFacilities(message)
+      break
+
     case 'airport_sync':
       console.log('[RemoteObservations] Airport sync:', message.icao, 'RT active:', message.realtraffic_active)
       useRemoteStatusStore.getState().setAirportSync(message.icao, message.realtraffic_active)
@@ -230,14 +243,19 @@ function removeAll(callsigns: string[]): void {
   for (const callsign of callsigns) useAircraftTimelineStore.getState().removeAircraft(callsign)
 }
 
-/** Take over the host's session as it is now, "disconnected" included: it may have ended while this page was away. */
-function applyInit(message: InitMessage): void {
-  console.log('[RemoteObservations] Received init:', message)
+/** Take over the session's airports and the subscriptions, which one message carries from the same moment. */
+function applySessionFacilities(message: SessionFacilitiesMessage | InitMessage): void {
   const vnas = useVnasStore.getState()
   vnas.setSessionFacilities(message.session_facilities)
   vnas.setSubscribedFacilities(message.subscribed_facilities)
+}
+
+/** Take over the host's session as it is now, "disconnected" included: it may have ended while this page was away. */
+function applyInit(message: InitMessage): void {
+  console.log('[RemoteObservations] Received init:', message)
+  applySessionFacilities(message)
   // An older host leaves the state out
-  if (message.vnas_state) vnas.setStateOnly(message.vnas_state as VnasState)
+  if (message.vnas_state) useVnasStore.getState().setStateOnly(message.vnas_state as VnasState)
   handOnGeneration(message.cache_generation)
 }
 
