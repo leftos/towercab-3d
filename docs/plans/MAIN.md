@@ -127,7 +127,6 @@
 
 ### No milestone
 - [ ] TC3D-365 Crate connect: close two failed-connect state windows
-- [ ] TC3D-705 Keep a failed or replaced vNAS sign-in from ending the newer one · release vNext
 - [ ] TC3D-916 Keep vNAS updates for the other windows when one browser leaves an airport · release vNext+1
 
 ## MSFS model converter
@@ -158,7 +157,6 @@
 - [ ] TC3D-866 Say why FSLTL or AIG counts as not installed when its folder is there · release vNext
 - [ ] TC3D-953 Keep checksums of the FSLTL and AIG models that were checked, and list what a mod update changed · ships when ready
 - [ ] TC3D-964 Let a model from the mods folder win over a stand-in of another type · release vNext+1
-- [ ] TC3D-1010 Stand the nose wheels of converted aircraft straight · release vNext
 
 ## Aircraft motion model
 
@@ -194,9 +192,7 @@
 - [ ] TC3D-665 Ease an aircraft into vNAS coverage instead of jumping it to its first sample · release vNext
 - [ ] TC3D-666 Hold the drawn heading, not the sample's, when vNAS drops · release vNext
 - [ ] TC3D-683 Size the RealTraffic phase tolerance from a recorded session
-- [ ] TC3D-703 Start afresh when a replay is imported over an open one · release vNext
 - [ ] TC3D-704 Split the last long functions of the flight phase detector · release vNext
-- [ ] TC3D-707 Label an aircraft by the runway it is on, not the nearest threshold's · release vNext
 - [ ] TC3D-711 Keep a silent hover at its height past five minutes · release vNext
 - [ ] TC3D-733 Keep a moving aircraft in place when replay is stepped back in small steps · release vNext
 - [ ] TC3D-734 Draw the target height at once when a seek changes contact · release vNext
@@ -208,10 +204,8 @@
 - [ ] TC3D-794 Draw aircraft in place at once after a gap in live drawing
 - [ ] TC3D-802 Close the lag evenly when the display time steps just before a report · release vNext
 - [ ] TC3D-807 Draw live VATSIM aircraft at an even speed when report delays change · release vNext
-- [ ] TC3D-810 Name the right runway end in the Roll Out label · release vNext
 - [ ] TC3D-817 Move an aircraft smoothly when its data changes between VATSIM and vNAS, without a jump and a stand · release vNext
 - [ ] TC3D-828 Let the replay bar offer only what can be played, also during a replay and after opening a file · release vNext
-- [ ] TC3D-829 Spread the jump of all aircraft about 5 minutes into an instant replay · release vNext
 - [ ] TC3D-865 Draw a VATSIM departure's first climb no faster than its reports say · release vNext
 - [ ] TC3D-869 Run the 1 s ease of a contact change on frame time, so a source switch does not cut it short · release vNext
 - [ ] TC3D-875 Draw RealTraffic aircraft at the right height when the pressure is not standard · release vNext
@@ -222,6 +216,9 @@
 - [ ] TC3D-985 Keep a replay's delay right when the clock is set back as an aircraft returns · release vNext+1
 - [ ] TC3D-1009 Name the phase and runway rightly on close taxiways, at hold lines and after a backtrack · release vNext+1
 - [ ] TC3D-1011 Leave out a runway with unreadable numbers when the data is loaded · release vNext+1
+- [ ] TC3D-1013 Keep Roll Out for an ADS-B aircraft that always reports airborne
+- [ ] TC3D-1014 End an aircraft's track in two rare cases of an open replay: a repeated old report, a return just before LIVE
+- [ ] TC3D-1015 Keep an instant replay smooth when it was opened right after a change of data source
 
 ## Remote server hardening
 
@@ -245,7 +242,6 @@
 - [ ] TC3D-924 Stop the main view following when the traffic source changes with an inset active · release vNext+1
 - [ ] TC3D-926 Give the RealTraffic session back when an update starts during the first sign-in · release vNext+1
 - [ ] TC3D-991 Keep a browser on another device from overwriting bookmarks and default views saved meanwhile · release vNext
-  - [ ] TC3D-1005 Send the host only the settings a page changed, and merge them there · release vNext
   - [ ] TC3D-1006 Show bookmarks and default views saved on another device without a reload · release vNext
 - [ ] TC3D-1007 Keep favourite and recent airports and switched-off mods that two devices changed · release vNext+1
 - [ ] TC3D-1008 Save a bookmark made just before a browser tab closes on an iPad · release vNext+1
@@ -254,7 +250,6 @@
 
 - [ ] TC3D-516 Check that the terrain quality change drops any tiles, and always ends · release vNext
 - [ ] TC3D-589 Show that an update check is running and what it found · release vNext
-- [ ] TC3D-590 Say that weather interpolation works only without a selected airport · release vNext
 - [ ] TC3D-712 Polish the settings drawer: Changed button, About title, debug buttons · release vNext
 - [ ] TC3D-849 Let the minimum speed for datablocks be set when only the insets use it
 
@@ -294,7 +289,6 @@
 - [ ] TC3D-658 Correct the Tab order in docs/testing/keyboard-nav.md
 - [ ] TC3D-844 Correct the architecture docs where the code has moved on: stores, camera state, hook order
 - [ ] TC3D-881 Correct the docs on RealTraffic data flow and the remote server's proxy
-- [ ] TC3D-1003 Split the weather architecture doc by subject · ships when ready
 
 ## Tooling and CI
 
@@ -411,18 +405,15 @@
 - [ ] TC3D-708 Stop map buildings hanging in the air on slopes beside a flattened airport · release vNext
 - [ ] TC3D-738 Close the hole in the flattened ground on KMRY's north side · release vNext
 - [ ] TC3D-741 Find what draws a faint grey mark in the view from Napa's tower cab · release vNext
-- [ ] TC3D-755 Make the M key toggle the measuring tool, as the cheatsheet says · release vNext
 - [ ] TC3D-756 Fit the replay bar on a phone's width · release vNext
 - [ ] TC3D-757 Let a bookmark or Back to Cab win over a follow that has just begun · release vNext
 - [ ] TC3D-789 Check that the measuring line is not painted on scenery walls · release vNext
 - [ ] TC3D-801 Correct runway ends that lie beside the drawn runway · release vNext
 - [ ] TC3D-803 Find out whether opening insets makes the app stutter while models are relit · release vNext
 - [ ] TC3D-805 Draw aircraft even when one pooled model fails to load · release vNext
-- [ ] TC3D-808 Show the top-down view height in feet, not metres labelled ft · release vNext
 - [ ] TC3D-811 Tidy the aircraft panel and where the second inset opens · release vNext
 - [ ] TC3D-812 Smooth the tower cab's window posts at Low and Medium weather quality · release vNext
 - [ ] TC3D-813 Open very large replay files, or warn when saving one · release vNext
-- [ ] TC3D-814 End an aircraft's track where it left while a replay was open · release vNext
 - [ ] TC3D-815 Record instant replays with RealTraffic traffic too · release vNext
 - [ ] TC3D-838 Keep the sky when the terrain reloads under a still camera · release vNext
 - [ ] TC3D-839 Look at the aircraft, not where it first appeared, when leaving orbit view · release vNext
@@ -461,7 +452,7 @@
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
-- [pushback-tug.md](pushback-tug.md) — TC3D-363, TC3D-932, TC3D-933, TC3D-934, TC3D-935, TC3D-945, TC3D-1010
+- [pushback-tug.md](pushback-tug.md) — TC3D-363, TC3D-932, TC3D-933, TC3D-934, TC3D-935, TC3D-945
 - [releases.md](releases.md) — Babylon to Cesium migration
 - [remote-server-security.md](remote-server-security.md) — TC3D-175
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
