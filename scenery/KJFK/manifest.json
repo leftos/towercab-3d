@@ -42,6 +42,21 @@
           "lon": -73.777588
         }
       ]
+    },
+    {
+      "id": "hotel-wings",
+      "modelFile": "hotel-wings.glb",
+      "scale": 1,
+      "position": {
+        "lat": 40.645819,
+        "lon": -73.777588,
+        "height": 0,
+        "rotation": 84.8
+      },
+      "replaces": [
+        "way/736809349",
+        "way/736827874"
+      ]
     }
   ],
   "cameraPosition": {

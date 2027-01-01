@@ -21,18 +21,18 @@ Issue TC3D-470 (Model KJFK scenery). The two curved hotel blocks behind the Flig
 
 | | Saarinen Wing, north | Hughes Wing, south | Basis |
 |---|---|---|---|
-| Inner front, arc: centre u, v; radius | -46.2, 0.55; 86.0 | -39.5, -3.2; 84.4 | O, 0.3 m |
-| Outer front, arc | -46.4, 0.0; 102.8 | -39.3, -3.7; 100.4 | O, 0.4 m |
+| Inner front, arc: centre u, v; radius | -46.2, 0.55; 85.9 | -39.5, -3.2; 84.5 | O, 0.3 m; 0.1 m moved for the depth |
+| Outer front, arc | -46.4, 0.0; 102.9 | -39.3, -3.7; 100.3 | O, 0.4 m; 0.1 m moved for the depth |
 | West corners, inner; outer | -44.55, 86.3; -44.0, 102.9 | -29.9, -87.1; -27.6, -103.2 | O |
 | East corners, inner; outer | 27.5, 45.4; 41.6, 53.4 | 29.7, -51.5; 42.0, -62.8 | O |
-| Depth | 16.6 | 16.2 | O, A |
+| Depth, half-way along | 16.43 | 16.36 | O, A |
 | Panes along the inner; outer front | 65; 78 | 54; 63 | from P, 1.32 m each |
 | Link to the tube, plan | 35.4, 49.9; 37.3, 46.8; 40.5, 48.7; 38.6, 51.7 | 39.4, -60.4; 41.3, -58.3; 38.6, -55.9; 36.8, -58.0 | O |
 | Link, height | 5.0, plain dark panel, level top | the same | S |
 
 - **Fronts** are smooth arcs in steps of two panes, shaded flat pane by pane.
 - **End walls,** four: 0.8 m thick (M), 1.0 m past the glass at each end (A), from the skirt to 23.8 m, square to nothing: along the line between the two corners. Each has one level joint at h 11.9 (M) and upright flutes every 0.20 m, in the normal map and base colour only.
-- **Roof** at 23.0 m, matt. The glass runs on as a parapet to 23.8 m, 0.3 m thick, its inner face leaning in. The deck begins 0.6 m behind and falls 0.15 m toward its middle.
+- **Roof** at 23.0 m, matt. The glass runs on as a parapet to 23.8 m, 0.3 m thick, its inner face leaning in. The deck begins 0.6 m behind the glass, falls 0.20 m between there and 1.5 m behind it, steeply enough that no dashes show through the glass, then falls gently to 22.78 m in the middle.
 - **Skirt** 5 m.
 
 ## Glass fronts
@@ -68,8 +68,10 @@ Places by **s**, the share of the way along the block from its west end, and **d
 | In it: four grey boxes, two dishes left out | 0.05 to 0.24 | 3 to 13 | 1.5 |
 | **Bar,** red roof 0.4 m thick and 0.5 m past its walls | 0.28 to 0.52 | 1.5 to 11 | 3.6 |
 | Its outer side: glass from 0.9 to 2.9 m under a white eave | | 11 | |
-| **Pool,** 19.2 by 3.6 m (P length), water flush, rim 0.15 m | Middle line u, v 11.3, -86.4 to 27.1, -76.4 | | 0.9 |
-| Pool deck round it, white | 0.52 to 0.77 | 1 to 15 | 0.75 |
+| Open court in the bar's roof: a pale field flush with the red, about 4.6 by 8.2 m, from 2.5 m inside the bar's west wall and 1.3 m in from its inner wall to over the outer wall | 0.313 to 0.373 | 2.8 to 11 | |
+| Bar east of its step, 10.2 m from the west wall, where both long sides stand 2.2 m in: 5.1 m wide against 9.5 | 0.413 to 0.52 | 3.7 to 8.8 | 3.6 |
+| **Pool,** 19.2 by 3.6 m (P length), water flush, rim 0.15 m, parallel to the outer front | Middle line along u, v 11.89, -86.07 to 26.83, -74.83 | | 0.9 |
+| Pool deck round it, white | 0.52 to 0.77 | 1 to 15.35 | 0.75 |
 | White block at the east end | 0.79 to 0.98 | 1.5 to 14.5 | 3.1 |
 | Higher part of it | 0.90 to 0.97 | 8 to 14 | 4.6 (M) |
 
@@ -98,13 +100,13 @@ Nine, opaque, single-sided, metallic 0.
 
 | Material | Used on | Base | Roughness | Reflection | In the app |
 |---|---|---|---|---|---|
-| `hotel_glass` | Fronts, bar windows | `#2B3138`; caps `#8A7A6B`, joints `#1A1C1E`, blinds `#6B6862` | 0.12 | 5.5 | L* 12 to 32 within 300 m; from 1 km never over 45 |
+| `hotel_glass` | Fronts, bar windows | `#2B3138`; caps `#8A7A6B`, joints `#1A1C1E`, blinds `#4B4844` | 0.12 | `specularFactor` 0.3, `specularColorFactor` 8 | L* 12 to 32 within 300 m; from 1 km never over 45 |
 | `end_wall` | Four end walls | `#D2CEC5` | 0.85 | 1 | Sun L* 58 to 70, C* 2 to 7 |
 | `roof_pale` | Decks | `#C3C2BD` | 0.90 | 1 | L* 52 to 68 |
 | `box_white` | White boxes, eaves, screen | `#DDDDD9` | 0.88 | 1 | L* 60 to 76 |
 | `plant_grey` | Plant | `#9A9EA1` | 0.70 | 1 | L* 36 to 52 |
-| `bar_red` | Bar roof and its walls | `#A0545F` | 0.85 | 1 | L* 22 to 33, C* 30 to 42 |
-| `pool_water` | Pool | `#6FB3BD` | 0.20 | 2 | L* 45 to 65, C* under 28 |
+| `bar_red` | Bar roof and its walls | `#A0545F` | 0.85 | `specularFactor` 0.3 | L* 22 to 33, C* 30 to 42 |
+| `pool_water` | Pool | `#6FB3BD` | 0.20 | `specularFactor` 0.5, `specularColorFactor` 4 | L* 45 to 65, C* under 28 |
 | `plinth` | Plinth, links | `#6A6D6E` | 0.80 | 1 | L* 24 to 36 |
 | `dark_gap` | Louvres, fans | `#3A3C3E` | 0.90 | 1 | under 25 |
 
@@ -152,7 +154,7 @@ On the GLB read back from disk, beside `measure.standard`, `flicker` and `hidden
 | Height of parapet and end walls; highest box | 23.8; 27.6 (4.6 over the roof) |
 | Foot | -5.0 |
 | Level rays at h 12 through both arcs of each wing at s 0.25, 0.5 and 0.75 | On the arc within 0.15 m; glass both sides |
-| Depth at s 0.5, north and south | 16.7 and 16.0, within 0.4 |
+| Depth at s 0.5, north and south | 16.43 and 16.36, within 0.05 |
 | End walls | 4; each about 1.0 m past the glass both ways |
 | Rows; panes on the four fronts | 8; 65, 78, 54, 63 |
 | Row joints, h | 1.05, 4.0, 6.95, 9.9, 12.85, 15.8, 18.75, 21.7 |

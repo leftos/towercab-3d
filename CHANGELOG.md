@@ -7,7 +7,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 ### Added
 - Press **B** for binoculars: the view zooms in on the aircraft you follow, or on the point under the mouse. Hold or tap; the wheel changes the strength.
 - KIAD joins the official scenery with its real control tower, the old one of 1962 and the main terminal; you look out from the height of the new cab.
-- KJFK joins the official scenery with its real control tower and the TWA Flight Center, lit at night; you look out from the height of the tower's cab.
+- KJFK joins the official scenery with its real control tower, the TWA Flight Center and the TWA Hotel's two wings, lit at night; you look out from the height of the tower's cab.
 - A scenery mod can now replace one part of a map building whose outline covers several, and the rest stays; the modding guide shows how.
 - After snowfall, snow now lies on the ground and on level roofs, as deep as the airport's last reports make it; the control tower's roof turns white too.
 

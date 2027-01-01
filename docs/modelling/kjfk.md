@@ -1,6 +1,6 @@
 # KJFK: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/kjfk.md), the sizes in the briefs of the [tower](briefs/kjfk-tower.md) and the [Flight Center](briefs/kjfk-flight-center.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/kjfk.md), the sizes in the briefs of the [tower](briefs/kjfk-tower.md), the [Flight Center](briefs/kjfk-flight-center.md) and the [hotel wings](briefs/kjfk-hotel-wings.md); what holds for every model is in [the guide](README.md).
 
 ## Control tower
 
@@ -134,3 +134,68 @@ The script is split by part, as `flight_center_...` beside it: `skin` and `shell
 
 - **Six faint marks are left on the south fin's wall** in the zoomed view from the cab, 1 to 2 L\* darker than the wall. They come from the edge of the roof between the fin's walls, whose top faces the cab at 1 degree or less. Only another slope of that roof would take them away.
 - **The forecourt's present state** is unconfirmed, and nothing is built there.
+
+## Hotel wings
+
+Built by `scripts/scenery/kjfk/hotel_wings.py`: the Saarinen Wing in the north and the Hughes Wing in the south in one file, with their curved glass fronts, the four fluted end walls, the links to the flight tubes and all that stands on the roofs.
+
+The script is split by job, as `hotel_wings_...` beside it: `plan` (every place and size), `rooms` (blinds, lights, and which pane shows which part of the glass sheet), `blocks`, `roofs`, `pictures`, and the gates in `checks` and `checks_look`.
+
+### Sources
+
+| Part | From |
+|---|---|
+| Arcs, corners and links | OSM, moved onto the scan; no scan shows the wings finished |
+| Height of both wings | New York City's building footprints, with the credit in `CREDITS.md` |
+| Length with the end walls, places on the roofs, the pool | The NAIP photo of 2024, with the building's lean taken off |
+| Panes and rows | The facade maker's published module, counted on the photo of November 2020 |
+| Court and step of the red bar, louvres, colours, lit rooms | Photos, read and never traced |
+
+### Measuring the real building
+
+- **The OSM outline holds the whole building:** in the aerial photo each roof is as long as its outline. So an end wall's outer face stands on the line between two corners, and the glass begins 0.8 m inside it.
+- **Two points at one height need no correction for lean.** Lengths and depths on a roof can be read straight off one aerial photo; only places need the shift.
+- **Solve a photo's camera from the wings' own corners,** the tops of the end walls. With it the massing lay on the photo of November 2025 within a few pixels, and the court in the bar's roof could be measured on the one of November 2020.
+- **Feet on the road side do not fit such a camera,** since the ground there is lower. Leave them out of the solution.
+- **That camera still put the roof about 1.5 m too far in.** So the court and the step are measured from the bar's own west end and edges.
+
+### Building it
+
+- **Rows of glass are strings of sheet rows.** The sheet holds 24 panes; laid along a front as it is, each lit room would come back every 32 m. Each row of a front strings whole sheet rows together in its own order, and a seeded search keeps lit panes from standing over each other.
+- **What stands on a box rises from a hole in its top.** The lower part's top running on inside the higher part is a hidden level face, and `hidden_levels` finds it. The fans, the pool and the white block's higher part are built so.
+- **Three corners in one line beside a hole leave slivers open.** The middle point of each box's end stands 0.01 m out.
+- **A part that touches another along a shared edge joins its shape,** and the edge counts as badly joined. The bar's eave is 0.1 m shorter than the bar at each end.
+
+### Seen in the app
+
+- **The deck drew faint dashes through the glass from 1 km,** zoomed to 15 degrees, though it began 0.6 m behind it and passed `hidden_levels`. It now falls 0.20 m in the next 0.9 m, more steeply than the cab looks down on it, and is almost level from there. The dashes are gone at 1 km and none show from the cab.
+- **Upright coated glass mirrors more sky than a leaning pane.** At a reflection of 5.5 it read L\* 36 to 42 within 300 m and up to 70 along the curve in low sun. `specularFactor` 0.3 with `specularColorFactor` 8 keeps it dark from every side.
+- **A dark red loses its colour to the sky's reflection.** At reflection 1 the bar's roof came out at C\* 25; the same paint at 0.3 reaches 30.
+- **OSM draws the links as part of the hotel's blocks.** The pale slab under the north tube was one, and it goes with them.
+
+| Part | L\* and C\* measured | Brief |
+|---|---|---|
+| Glass, noon: 40 m; 300 m; 900 m | 23 to 30; 25 to 30; 21 to 30 | 12 to 32 within 300 m; 45 at most from 1 km |
+| Glass where the curve turns away: 40 m, noon; from the cab, noon and low sun | 37; 34 and 40 | The same |
+| End wall, sun; shade | 67 to 69, C\* 3 to 4; 40 to 47 | 58 to 70, C\* 2 to 7 |
+| Deck, noon; low sun | 62 to 63; 74 | 52 to 68; never over 80 |
+| White boxes | 68 to 76 | 60 to 76 |
+| Plant, tops | 48 to 52 | 36 to 52 |
+| Bar's roof, noon; low sun | 29 to 32, C\* 30 to 32; 30, C\* 28 to 29 | 22 to 33, C\* 30 to 42 |
+| Pool, noon; low sun | 60 to 63, C\* 12 to 18; 62 to 65 | 45 to 65, C\* under 28 |
+| Night: lit rooms; the Flight Center's side window; the bar's windows | 45 to 47; 52; 52 | At most 3 over the side windows |
+| Night: unlit glass; the red | 3; 11, C\* 24 | 2 to 12; C\* 20 |
+
+### What differs from the real building
+
+- **The height of the north wing and of all roof boxes is chosen.** The city's data gives the south wing's height, and both look equally high.
+- **Left out:** dishes, pipes, ladders, rails, floodlights, loungers, the mast and all lettering. The plant yards hold plain boxes.
+- **The bar is a little longer to the east** than the photo of November 2020 shows it, as the brief has it.
+- **A plain grey foot runs under the glass** where the real panes reach the ground, and no door is drawn.
+- **No street light falls on the end walls at night,** as it does in the photo of April 2023.
+
+### Still open
+
+- **A row of faint dark dashes on the Hughes Wing's west end wall,** seen from close by on the ground where the eye looks along the outer front. There the glass stands edge-on, 0.8 m behind the wall, and no slope can turn it away.
+- **The red keeps C\* 24 at night,** over the guide's 20 for a small accent. A greyer paint would miss the daylight range.
+- **From 3 km on bearing 215 Terminal 4 hides all but the upper rows.**

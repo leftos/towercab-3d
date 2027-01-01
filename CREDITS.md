@@ -39,6 +39,13 @@ The bright stars drawn at night.
 - **Notice:** Star data: subset of the HYG Database v4.4 by David Nash (astronexus), https://codeberg.org/astronexus/hyg, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Changes: filtered by magnitude, columns reduced, positions advanced for proper motion. This file is licensed CC BY-SA 4.0. Contains Hipparcos data, Credit: ESA.
 - **Recreate:** `scripts/shipping/data-generation/build-bright-stars.py` regenerates the table; its docstring holds the source and the command.
 
+### `scenery/KJFK/hotel-wings.glb`
+
+Height of the TWA Hotel's wings: building footprints of the City of New York, NYC Open Data.
+
+- **File:** `scenery/KJFK/hotel-wings.glb`, our own model; only this one figure is the city's
+- **Source:** [NYC Open Data, Building Footprints](https://data.cityofnewyork.us/resource/5zhs-2jue.json)
+
 ## Third-party assets
 
 ### `scenery/KOAK/cab.glb`
