@@ -25,7 +25,7 @@ The clear-sky light is the fit of Table 9.34.1 of the *Explanatory Supplement to
 
 Under a full overcast it is 0.3 of the clear sky's light with the sun at 10 degrees or lower and 0.2 from 30 degrees up, blended between (`OVERCAST_SHARE`, the app's own design). A partial cover takes its part by the cover to the power `CLOUD_POWER` (Kasten and Czeplak, 1980).
 
-Ground, terrain, buildings, scenery and aircraft take the same share, `groundShare`: the night floor plus `lightLevel` times the rest. No layer of these has a curve of its own. The cab's share follows the ground's (`cabShare`), and haze, clouds, fog and rain reckon what a cover takes from the same light ([weather.md](weather.md)).
+Ground, terrain, buildings, scenery and aircraft take the same share, `groundShare`: the night floor plus `lightLevel` times the rest. No layer of these has a curve of its own. The cab's share follows the ground's (`cabShare`), and haze, clouds, fog and rain reckon what a cover takes from the same light ([weather-clouds.md](weather-clouds.md)).
 
 The sky's colours go by the sun's height in `SKY_ROWS` ("The Sky").
 

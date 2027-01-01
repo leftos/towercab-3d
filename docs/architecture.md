@@ -18,7 +18,7 @@ Find the area of the change, then read its doc: it holds the area's tasks, detai
 | Replay and kept traffic | What replays and saved files show, updates and drops held during one, how long samples are kept | `stores/` | [`architecture/aircraft-replay.md`](architecture/aircraft-replay.md) |
 | Ground contact | Contact, drawn height, resting heights, hovering types, gear and surfaces | `hooks/interpolation/`, `utils/aircraft/` | [`architecture/aircraft-contact.md`](architecture/aircraft-contact.md) |
 | Aircraft drawing | Which aircraft are drawn, models, labels, flight phases | `hooks/`, `utils/aircraft/`, `scripts/ground-vehicles/` | [`architecture/aircraft-drawing.md`](architecture/aircraft-drawing.md) |
-| Weather | METAR to clouds, fog, rain, snow, lightning, wet ground; what weather hides | `hooks/weather/`, `hooks/`, `utils/` | [`architecture/weather.md`](architecture/weather.md) |
+| Weather | METAR to clouds, fog, rain, snow, lightning, wet ground; what weather hides | `hooks/weather/`, `hooks/`, `utils/` | [`architecture/weather.md`](architecture/weather.md), then [reports](architecture/weather-reports.md), [clouds and fog](architecture/weather-clouds.md), [precipitation](architecture/weather-precipitation.md), [ground](architecture/weather-ground.md) |
 | Sky and light | Sky, haze, sea, frame depth, environment maps, day and night light of each layer, shadows | `hooks/`, `utils/` | [`architecture/sky-and-light.md`](architecture/sky-and-light.md) |
 | Buildings | OSM buildings: typing, measuring, facades, lit windows | `utils/`, `services/`, `scripts/shipping/data-generation/` | [`architecture/buildings.md`](architecture/buildings.md) |
 | Scenery and the tower cab | Scenery mods, their models, the cab and its wizard, mods, the official store | `components/UI/mods/`, `services/`, `src-tauri/src/scenery/`, `scripts/scenery/` | [`architecture/scenery-and-cab.md`](architecture/scenery-and-cab.md) |
@@ -63,10 +63,10 @@ The order in which `CesiumViewer.tsx` calls its hooks is critical. The numbers a
 - **2** `useTerrainQuality`, **2a** `useTerrainFlattening` ([terrain-and-imagery](architecture/terrain-and-imagery.md)): a changed ground is announced, and what stands on it samples it again.
 - **3** `useSunElevation`, then `useCesiumLighting` ([sky-and-light](architecture/sky-and-light.md)): the sun's height is worked out first and passed in.
 - **3a** `useNaturalLight`, **3c** `useNaturalSky` ([sky-and-light](architecture/sky-and-light.md)).
-- **4** `useCesiumWeatherStages` ([weather](architecture/weather.md)): its stage stays after the silhouette stage, or aircraft in cloud get an outline.
-- **4b** `useCesiumWeather` ([weather](architecture/weather.md)): takes step 4's `stageDrawsFog`, or terrain is fogged twice.
+- **4** `useCesiumWeatherStages` ([weather](architecture/weather-clouds.md)): its stage stays after the silhouette stage, or aircraft in cloud get an outline.
+- **4b** `useCesiumWeather` ([weather](architecture/weather-clouds.md)): takes step 4's `stageDrawsFog`, or terrain is fogged twice.
 - **4c** `useHaze` ([sky-and-light](architecture/sky-and-light.md)): its stage goes before the outlines and the weather stage.
-- Then `useCesiumPrecipitation` ([weather](architecture/weather.md)): draws after every post-process stage.
+- Then `useCesiumPrecipitation` ([weather](architecture/weather-precipitation.md)): draws after every post-process stage.
 - **4c** `useSceneryModels` ([scenery-and-cab](architecture/scenery-and-cab.md)): only `useTowerGround` is called here. The hook itself comes after step 8 and `useWeatherStageDriveAids`, or a cab is shown by the last frame's camera; `useAgentHarness` comes after it.
 - **5** `useAircraftModels`, then `usePushbackTugs`, which draws at the aircraft the former shows ([aircraft-drawing](architecture/aircraft-drawing.md)).
 - **6** `useDatablockLayer` and `useDatablockWeather`, then `useLabelOcclusion`, **7** `useCesiumLabels` ([aircraft-drawing](architecture/aircraft-drawing.md)): step 7 takes the layer and both checks.
@@ -151,7 +151,7 @@ Zustand stores hold the state; the area doc says what is in each and who uses it
 | `aircraftFilterStore` | search and traffic filter | [aircraft-drawing](architecture/aircraft-drawing.md) |
 | `datablockPositionStore` | label positions | [aircraft-drawing](architecture/aircraft-drawing.md) |
 | `runwayStore` | runways for phases and sorting | [aircraft-drawing](architecture/aircraft-drawing.md) |
-| `weatherStore` | METAR, clouds, wind, fog density | [weather](architecture/weather.md) |
+| `weatherStore` | METAR, clouds, wind, fog density | [weather](architecture/weather-reports.md) |
 | `towerPositioningStore` | the positioning wizard | [scenery-and-cab](architecture/scenery-and-cab.md) |
 | `sceneryStore` | official scenery (desktop) | [scenery-and-cab](architecture/scenery-and-cab.md) |
 | `uiFeedbackStore` | toasts, open screen, modal stack | [ui](architecture/ui.md) |
@@ -162,7 +162,7 @@ Zustand stores hold the state; the area doc says what is in each and who uses it
 ## Integration Footguns
 
 - A resource the app bundles (such as `aerodromes.json.gz`) goes into `bundle.resources` of both `src-tauri/tauri.conf.json` and `src-tauri/tauri.macos.conf.json`. The macOS config's array replaces the base one (JSON Merge Patch), so a resource listed only in the base file is missing from the macOS bundle.
-- **A CesiumJS update** breaks what reaches its private parts: the footguns and patches in [sky-and-light](architecture/sky-and-light.md), [buildings](architecture/buildings.md) and [weather](architecture/weather.md) say what to check.
+- **A CesiumJS update** breaks what reaches its private parts: the footguns and patches in [sky-and-light](architecture/sky-and-light.md), [buildings](architecture/buildings.md), [clouds](architecture/weather-clouds.md) and [precipitation](architecture/weather-precipitation.md) say what to check.
 - **A new global setting** needs the Rust struct and `FIELD_CLASSES` too (the `add-setting` skill).
 
 ## Test locations
