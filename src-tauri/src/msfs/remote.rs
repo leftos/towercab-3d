@@ -120,9 +120,9 @@ pub fn remote_model_index(
     }
 }
 
-/// What a remote client learns about one converted model: its cache key (None for an outdated
-/// GLB), its file name (the GLB is served as `/api/msfs/{file_name}`), its size and the converter
-/// version that wrote it. The keys are snake_case, as the remote reader expects.
+/// What a remote client learns about one converted model: its cache key, its file name (the GLB is
+/// served as `/api/msfs/{file_name}`), its size and the converter version that wrote it. The keys
+/// are snake_case, as the remote reader expects.
 #[derive(Debug, Serialize)]
 pub struct RemoteCachedModel {
     pub model_key: Option<String>,

@@ -14,6 +14,7 @@ Files are in the order to read them, under `src/renderer/` except `src-tauri/`, 
 | MSFS model indexing, the index cache, or what a remote browser gets from it | `src-tauri/src/msfs/listing.rs` (`index_source` → `scan_package`) → `msfs/plan.rs` (`plan_index`) → `msfs/store.rs` (`ModelIndexStore`) → `msfs/cache.rs` (`load_model_cache`, `save_model_cache`) → `msfs/remote.rs` (`remote_index`, `find_index_entry`) → `msfs/tests/` (`reindex.rs`, `listing_failures.rs`, `store.rs`, `remote.rs`) → `src-tauri/src/server/msfs_models.rs` (`/api/msfs/*`) → `services/MSFSModelConversionService.ts` (`initialize`, `buildFsltlIndex`, `fetchRemoteModelIndex`) → `stores/globalSettingsStore.ts` (`updateMsfsModels`) → `components/UI/settings/panels/ModelSourcesPanel.tsx`, `VmrFilesPanel.tsx`, `ModelCachePanel.tsx` (`settings/registry/models.ts`) | [Model Index Cache](msfs-model-index.md#model-index-cache); [remote-server.md](remote-server.md) |
 | Which glTF a livery's model comes from (attachments, LOD choice, aircraft.cfg parsing, borrowed models) | `src-tauri/src/msfs/aircraft_cfg.rs` (`parse_aircraft_cfg_str`) → `msfs/gltf.rs` (`find_gltf_in_model_dir`, `is_attachment_gltf`) → `msfs/folder.rs` (`AircraftFolder::own_model_gltf`) → `msfs/resolve.rs` (`ModelRegistry`, `IndexContext::resolve`) | [Livery Texture Folder Order](msfs-conversion-steps.md#livery-texture-folder-order-fixed) |
 | Converter tests, or the GLB source lookup | `scripts/shipping/conversion/test_*.py` → `scripts/debugging/lookup_glb_source.py` → `.claude/rules/msfs-conversion.md` | "Debugging" below |
+| The model cache folder: which files are TowerCab's own, finding and deleting them, Clear cache, the size limit, what a browser may fetch | `src-tauri/src/model_cache.rs` (`own_file`) → `src-tauri/src/msfs/glb.rs` (`read_glb_extras`, `check_glb_length`) → `src-tauri/src/server/msfs_models.rs` (`list_msfs_converted_models`, `serve_msfs_model`) → `services/MSFSModelConversionService.ts` (`loadCachedModels`, `checkDiskCache`, `enforceLimit`, `clearCache`) → `components/UI/settings/panels/ModelCachePanel.tsx` → `services/MSFSModelConversionService.test.ts` → `tests/aircraft-model-cache.test.ts` | [Cache Integrity](msfs-model-index.md#cache-integrity) |
 | MSFS model conversion: a livery fails to convert, or converts with missing or wrong paint, shading or see-through parts, or with misplaced or stuck parts; job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `scripts/shipping/conversion/gltf_materials.py` → `scripts/shipping/conversion/gltf_images.py` → `scripts/shipping/conversion/gltf_geometry.py` → `scripts/shipping/conversion/gltf_skin.py` → `scripts/shipping/conversion/gltf_pose.py` → `scripts/shipping/conversion/gltf_compact.py` → `src-tauri/src/msfs/glb.rs` (`read_glb_extras`) → `msfs/mod.rs` (`convert_msfs_model`) → `msfs/textures.rs` (`texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | [Conversion Owner](msfs-model-index.md#conversion-owner) |
 | Change how a model conversion is started (what asks for one, which goes first) | `hooks/useAircraftModels.ts` → `services/AircraftModelService.ts` → `services/MSFSModelConversionService.ts` (`convertModel`, `queueConversion`, `processQueue`, `setCameraPosition`) → `src-tauri/src/msfs/mod.rs` (`convert_msfs_model`) → `src-tauri/src/conversion.rs` → `services/MSFSModelConversionService.test.ts` | [Conversion Owner](msfs-model-index.md#conversion-owner) |
 | Conversion queue: limits, timeouts, kill, cancel, shared jobs, what a remote gets back | `src-tauri/src/conversion.rs` (`ConversionOwner`, `acquire_permits`, `execute`, the `tests` module) → `src-tauri/src/server/msfs_models.rs` (`request_msfs_conversion`, `convert_for_remote`) → `services/MSFSModelConversionService.ts` (`executeRemoteConversion`, `handleRefusal`) → `services/conversionFailures.ts` (`askHostToConvert`, `HostPause`) → `services/conversionFailures.test.ts` | [Conversion Owner](msfs-model-index.md#conversion-owner); [remote-server.md](remote-server.md) |
@@ -53,6 +54,10 @@ Our converter transforms these into self-contained GLB files with embedded PNG t
 │  - Builds model indexes from aircraft.cfg                       │
 │  - Caches model indexes as JSON                                 │
 ├─────────────────────────────────────────────────────────────────┤
+│  model_cache.rs (Rust/Tauri Backend)                            │
+│  - The cache folder in use, and which files in it are ours      │
+│  - Lists, finds and deletes converted models                    │
+├─────────────────────────────────────────────────────────────────┤
 │  fsltl_converter.exe (Python/PyInstaller)                       │
 │  - Parses GLTF JSON structure                                   │
 │  - Converts DDS textures to PNG                                 │
@@ -70,7 +75,7 @@ Entry points per layer:
 
   A source counts as installed when its folder in the Community folder (`fsltl-traffic-base`, `aig-aitraffic-oci`) holds `SimObjects/Airplanes` (`source_package`). FSLTL's rules files are not looked at: their names differ between its versions.
 
-  `convert_msfs_model()` is the host command, awaiting the `ConversionOwner`. `scan_cache_directory()` loads pre-converted models at startup, keyed by the source and title embedded in each GLB, and `find_cached_model()` returns a livery's cached GLB, or null.
+  `convert_msfs_model()` is the host command, awaiting the `ConversionOwner`. The cache folder commands are in `src-tauri/src/model_cache.rs`: `list_converted_models()` loads pre-converted models at startup, keyed by the source and title embedded in each GLB, `find_converted_model()` returns a livery's cached GLB, or null, and `delete_converted_model()` and `clear_converted_models()` delete them.
 - `fsltl_converter`: reads a JSON job (`--job`), writes a JSON result (`--result`), converts glTF plus DDS textures to GLB at the chosen texture scale (full, 2k, 1k or 512), and handles several liveries per aircraft folder. It is built with PyInstaller (`pnpm run build:converter`); the build then runs it with `--self-test` and fails when it does not start.
 
 ## Source Model Differences
@@ -117,10 +122,11 @@ Entry points per layer:
 | `scripts/shipping/build/fsltl_converter.spec` | PyInstaller spec file |
 | `src-tauri/resources/fsltl_converter[.exe]` | Bundled converter (`.exe` on Windows) |
 | `src-tauri/src/conversion.rs` | Conversion owner: converter lookup, job file, output names, limits, timeout, job object |
-| `src-tauri/src/msfs/mod.rs` | The Rust commands (detection, listing, `convert_msfs_model`, cache scan) and public types |
+| `src-tauri/src/msfs/mod.rs` | The Rust commands (detection, listing, `convert_msfs_model`) and public types |
 | `src-tauri/src/msfs/listing.rs`, `plan.rs`, `store.rs`, `cache.rs`, `source.rs` | Indexing: package scan, reindex plan, held indexes, index cache file, the two sources |
 | `src-tauri/src/msfs/aircraft_cfg.rs`, `folder.rs`, `resolve.rs`, `gltf.rs`, `textures.rs`, `fs_paths.rs` | aircraft.cfg parsing, and which glTF and texture folders a livery gets |
-| `src-tauri/src/msfs/glb.rs`, `cached.rs`, `remote.rs` | GLB check and embedded metadata, cache folder scan, what a remote browser gets |
+| `src-tauri/src/msfs/glb.rs`, `remote.rs` | GLB check and embedded metadata, what a remote browser gets |
+| `src-tauri/src/model_cache.rs` | The cache folder, which files in it are TowerCab's own, and the commands that list, find and delete them |
 | `src/renderer/services/MSFSModelConversionService.ts` | Frontend service |
 | `src/renderer/services/conversionFailures.ts` | Blocks after a failed conversion, the pause of a busy or unreachable host, and a remote browser's conversion request |
 | `src/renderer/utils/aircraft/matchModel.ts` | The model index and the order of models to try for an aircraft |

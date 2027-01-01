@@ -92,12 +92,6 @@ pub(crate) fn read_glb_extras(glb_path: &std::path::Path) -> Option<GlbExtras> {
     })
 }
 
-/// Whether the converter wrote the GLB at `glb_path`: its JSON chunk holds
-/// `asset.extras.towercab3d`, whatever the file is named or its header length says.
-pub(crate) fn is_converted_glb(glb_path: &Path) -> bool {
-    read_glb_extras(glb_path).is_some()
-}
-
 /// Logs that the GLB at `glb_path` was refused for `reason` and returns None for the caller.
 fn refuse_glb(glb_path: &Path, reason: &str) -> Option<GlbExtras> {
     tracing::warn!(

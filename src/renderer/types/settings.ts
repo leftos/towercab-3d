@@ -1199,9 +1199,9 @@ export interface MSFSModelSettings {
   vmrFiles: string[]
 
   /**
-   * Optional directory for caching converted GLB models
-   * null = cache in app's temp directory (cleared on app close)
-   * When set, converted models persist across app restarts
+   * Folder for converted GLB models
+   * null = the `msfs_cache` folder in the app data folder
+   * Converted models persist across app restarts either way
    */
   cacheDirectory: string | null
 

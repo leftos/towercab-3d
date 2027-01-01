@@ -14,13 +14,13 @@ use axum::{
 use tauri::Manager;
 
 use crate::conversion::{Caller, ConversionError, ConversionOwner};
+use crate::model_cache;
 use crate::msfs::{
     find_index_entry, remote_index, IndexLookup, ModelIndexStore, RemoteCachedModel,
     RemoteModelIndex, SourceModelInfo,
 };
 use crate::settings::{get_global_settings_file, read_settings_file, MsfsModelSettings};
 
-use super::paths::{resolve_within, ResolveError};
 use super::static_files::serve_file;
 use super::{run_blocking, ServerState};
 
@@ -29,103 +29,46 @@ use super::{run_blocking, ServerState};
 pub(super) async fn list_msfs_converted_models(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Json<Vec<RemoteCachedModel>>, (StatusCode, String)> {
-    // The detail names host paths, so it stays in the host log.
-    let failed = |e: String| {
-        tracing::error!("[Server] Listing converted MSFS models failed: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "Failed to list converted models".to_string(),
-        )
-    };
-
-    // Get MSFS model cache directory from global settings
-    let settings_file = get_global_settings_file(&state.app_handle).map_err(failed)?;
-
-    let cache_dir = read_settings_file(&settings_file)
-        .map_err(|e| failed(e.into()))?
-        .msfs_models
-        .cache_directory;
-
-    let Some(cache_dir) = cache_dir else {
-        return Ok(Json(Vec::new()));
-    };
-
-    // Use scan_cache_directory which correctly scans flat GLB files (same as host initialization)
-    let models = crate::msfs::scan_cache_directory(cache_dir)
+    let models = model_cache::with_folder(&state.app_handle, model_cache::list_current)
         .await
-        .map_err(failed)?;
-
+        .map_err(|e| {
+            // The detail names host paths, so it stays in the host log.
+            tracing::error!("[Server] Listing converted MSFS models failed: {}", e);
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to list converted models".to_string(),
+            )
+        })?;
     Ok(Json(crate::msfs::remote_cached_models(models)))
 }
 
 /// GET /api/msfs/*path - Serve converted MSFS model file (FSLTL/AIG)
 pub(super) async fn serve_msfs_model(
     State(state): State<Arc<ServerState>>,
-    Path(path): Path<String>,
-) -> impl IntoResponse {
-    if !is_servable_model_name(&path) {
-        return Err((StatusCode::NOT_FOUND, "File not found".to_string()));
-    }
-
-    // The detail names host paths, so it stays in the host log.
-    let failed = |e: String| {
-        tracing::error!(
-            "[Server] Reading the MSFS model cache setting failed: {}",
-            e
-        );
+    Path(name): Path<String>,
+) -> Result<Response<Body>, (StatusCode, String)> {
+    let found = model_cache::with_folder(&state.app_handle, move |folder| {
+        Ok(model_cache::current_file(folder, &name))
+    })
+    .await
+    .map_err(|e| {
+        // The detail names host paths, so it stays in the host log.
+        tracing::error!("[Server] Finding the MSFS model cache folder failed: {}", e);
         (
             StatusCode::INTERNAL_SERVER_ERROR,
             "Failed to read the MSFS model settings".to_string(),
         )
-    };
-
-    // Get MSFS model cache directory from global settings
-    let settings_file = get_global_settings_file(&state.app_handle).map_err(failed)?;
-
-    let cache_dir = read_settings_file(&settings_file)
-        .map_err(|e| failed(e.into()))?
-        .msfs_models
-        .cache_directory;
-
-    let Some(cache_dir) = cache_dir else {
-        return Err((
-            StatusCode::NOT_FOUND,
-            "MSFS model cache directory not configured".to_string(),
-        ));
-    };
-
-    let file_path = match resolve_within(std::path::Path::new(&cache_dir), &path) {
-        Ok(file_path) => file_path,
-        Err(ResolveError::Outside) => {
-            tracing::warn!(
-                "[Server] Refused MSFS model path outside the cache: {}",
-                path
-            );
-            return Err((StatusCode::FORBIDDEN, "Access denied".to_string()));
-        }
-        Err(e) => {
-            return Err(e.into_response(
-                (StatusCode::FORBIDDEN, "Access denied".to_string()),
-                "Checking the MSFS model path",
-            ))
-        }
-    };
-
-    if !file_path.is_file() {
-        return Err((StatusCode::NOT_FOUND, "File not found".to_string()));
-    }
-
-    serve_file(&file_path).await
+    })?;
+    serve_found(found).await
 }
 
-/// Whether `/api/msfs/{name}` may serve `name`: a top-level `.glb` (any case) not starting with
-/// `.`, so a converter's `.{name}.{pid}.tmp` file or anything in a subfolder is never served.
-fn is_servable_model_name(name: &str) -> bool {
-    let name = name.strip_prefix('/').unwrap_or(name);
-    !name.contains(['/', '\\'])
-        && !name.starts_with('.')
-        && name.len() > ".glb".len()
-        && name.to_ascii_lowercase().ends_with(".glb")
+/// The model at `found`, or the one 404 for every name a browser may not fetch, so the answer never
+/// tells whether the folder holds a file of that name.
+async fn serve_found(found: Option<PathBuf>) -> Result<Response<Body>, (StatusCode, String)> {
+    match found {
+        Some(path) => serve_file(&path).await,
+        None => Err((StatusCode::NOT_FOUND, "File not found".to_string())),
+    }
 }
 
 /// GET /api/msfs/index - Get the MSFS model index for remote clients
@@ -221,18 +164,16 @@ pub(super) async fn request_msfs_conversion(
         Ok(entry) => entry,
         Err(reply) => return Ok(*reply),
     };
-    let Some(cache_dir) = settings.cache_directory.clone() else {
-        return Ok(conversion_failed(
-            model_name,
-            "MSFS model cache directory not configured",
-        ));
+    let cache_dir = match model_cache::folder_for(&state.app_handle, &settings) {
+        Ok(cache_dir) => cache_dir,
+        Err(e) => return Ok(conversion_failed(model_name, &e)),
     };
 
     let owner = state.app_handle.state::<ConversionOwner>();
     let result = convert_for_remote(
         &owner,
         &entry,
-        PathBuf::from(cache_dir),
+        cache_dir,
         &settings.texture_scale,
         addr.ip(),
     )
@@ -263,8 +204,7 @@ fn entry_or_reply(
 }
 
 /// Converts `entry` into `cache_dir` for the remote client at `ip`, answering at once with the
-/// GLB already there when it passes the cache scan's check and is of the current converter version;
-/// any other file is converted again. Returns the GLB's file name.
+/// converted model already there when a browser may fetch it; any other file is converted again. Returns the GLB's file name.
 async fn convert_for_remote(
     owner: &ConversionOwner,
     entry: &SourceModelInfo,
@@ -272,24 +212,16 @@ async fn convert_for_remote(
     texture_scale: &str,
     ip: IpAddr,
 ) -> Result<String, ConversionError> {
+    let cached = model_cache::find_own(&cache_dir, &entry.source, &entry.model_name);
+    if let Some(model) = cached.filter(model_cache::is_current) {
+        return Ok(model.file_name);
+    }
     let request =
         crate::conversion::ConversionRequest::from_index_entry(entry, cache_dir, texture_scale);
-    let file_name = request.output_file_name();
-    if is_current_glb(&request.output_dir.join(&file_name)) {
-        return Ok(file_name);
-    }
     owner
         .convert(request, Caller::Remote(ip))
         .await
         .map(|converted| converted.file_name)
-}
-
-/// Whether `glb_path` passes the cache scan's check and was written by the current converter version.
-fn is_current_glb(glb_path: &std::path::Path) -> bool {
-    crate::msfs::is_accepted_glb(glb_path)
-        && crate::msfs::read_glb_extras(glb_path).is_some_and(|extras| {
-            extras.converter_version == Some(crate::conversion::CONVERTER_VERSION)
-        })
 }
 
 /// The reply to a remote conversion: the GLB's name, a 503 asking the client to come back after
@@ -501,27 +433,81 @@ mod tests {
         assert_converted_again(None).await;
     }
 
-    #[test]
-    fn only_top_level_glb_files_are_served_from_the_model_cache() {
-        for served in ["fsltl_A.glb", "/fsltl_A.glb", "aig_B C.GLB"] {
-            assert!(is_servable_model_name(served), "{served:?} refused");
-        }
-        for refused in [
-            ".x.123.tmp",
-            ".fsltl_A.glb.123.tmp",
-            ".hidden.glb",
-            "sub/fsltl_A.glb",
-            "sub\\fsltl_A.glb",
+    /// The status, headers and body a browser gets for `name` from the cache folder `folder`.
+    async fn fetch(
+        folder: &std::path::Path,
+        name: &str,
+    ) -> (StatusCode, header::HeaderMap, axum::body::Bytes) {
+        let response = serve_found(model_cache::current_file(folder, name))
+            .await
+            .into_response();
+        let (parts, body) = response.into_parts();
+        let body = axum::body::to_bytes(body, usize::MAX)
+            .await
+            .expect("read body");
+        (parts.status, parts.headers, body)
+    }
+
+    #[tokio::test]
+    async fn every_name_a_browser_may_not_fetch_gets_the_same_404() {
+        use crate::conversion::test_support::{write_livery_glb, write_versioned_glb, TempDir};
+        use crate::conversion::{output_file_name, CONVERTER_VERSION};
+
+        let dir = TempDir::new("server-hidden");
+        let outdated = output_file_name("fsltl", "Outdated");
+        write_versioned_glb(
+            &dir.0.join(&outdated),
+            "Outdated",
+            Some(CONVERTER_VERSION - 1),
+        );
+        write_livery_glb(&dir.0.join("renamed.glb"), "Renamed");
+        std::fs::write(dir.0.join("notes.glb"), b"shopping list").expect("write the foreign file");
+        let current = output_file_name("fsltl", "Current");
+        std::fs::create_dir(dir.0.join("sub")).expect("create the subfolder");
+        write_livery_glb(&dir.0.join("sub").join(&current), "Current");
+
+        let missing = fetch(&dir.0, "missing.glb").await;
+        assert_eq!(missing.0, StatusCode::NOT_FOUND);
+        assert_eq!(missing.2, "File not found");
+        let in_subfolder = format!("sub/{current}");
+        for name in [
+            outdated.as_str(),
+            "renamed.glb",
+            "notes.glb",
+            in_subfolder.as_str(),
+            "sub",
+            "../x.glb",
             "fsltl_A.gltf",
-            ".glb",
+            ".fsltl_A.glb.123.tmp",
             "",
         ] {
-            assert!(!is_servable_model_name(refused), "{refused:?} served");
+            assert_eq!(fetch(&dir.0, name).await, missing, "{name:?}");
         }
     }
 
-    #[test]
-    fn a_listed_converted_model_is_served_by_its_file_name() {
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_link_in_the_cache_folder_gets_the_404_of_a_missing_name() {
+        use crate::conversion::test_support::{write_livery_glb, TempDir};
+
+        let dir = TempDir::new("server-link");
+        let elsewhere = TempDir::new("server-link-target");
+        let name = crate::conversion::output_file_name("fsltl", "Linked");
+        write_livery_glb(&elsewhere.0.join(&name), "Linked");
+        if let Err(e) =
+            std::os::windows::fs::symlink_file(elsewhere.0.join(&name), dir.0.join(&name))
+        {
+            eprintln!("skipped: this PC does not let the test make a link ({e})");
+            return;
+        }
+        assert_eq!(
+            fetch(&dir.0, &name).await,
+            fetch(&dir.0, "missing.glb").await
+        );
+    }
+
+    #[tokio::test]
+    async fn a_listed_converted_model_is_served_by_its_file_name() {
         use crate::conversion::test_support::{write_livery_glb, TempDir};
 
         let dir = TempDir::new("server-listed");
@@ -534,18 +520,17 @@ mod tests {
         .output_file_name();
         write_livery_glb(&dir.0.join(&name), title);
 
-        let scanned = crate::msfs::scan_cache_dir_sync(&dir.0).expect("scan the cache");
-        let listed = serde_json::to_value(crate::msfs::remote_cached_models(scanned))
+        let shown = model_cache::list_current(&dir.0).expect("list the cache");
+        let listed = serde_json::to_value(crate::msfs::remote_cached_models(shown))
             .expect("serialise models");
 
         assert_eq!(listed[0]["file_name"], name.as_str());
         assert_eq!(listed[0]["model_key"], "fsltl_Listed: A320 (D-AINA)");
-        assert!(is_servable_model_name(&name), "{name:?} refused");
-        let served = resolve_within(&dir.0, &name).expect("resolve the listed name");
-        assert!(
-            served.is_file(),
-            "{} is not the cached GLB",
-            served.display()
+        let (status, _, body) = fetch(&dir.0, &name).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            body,
+            std::fs::read(dir.0.join(&name)).expect("read the GLB")
         );
     }
 

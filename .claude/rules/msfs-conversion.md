@@ -5,6 +5,7 @@ paths:
   - "src/renderer/utils/aircraft/matchModel.ts"
   - "src/renderer/services/ModService.ts"
   - "src-tauri/src/conversion.rs"
+  - "src-tauri/src/model_cache.rs"
   - "src-tauri/src/msfs/**"
   - "scripts/shipping/conversion/**"
   - "scripts/shipping/build/build_converter.py"

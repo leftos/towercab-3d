@@ -53,13 +53,17 @@ The `converterVersion` field tracks which version of the conversion logic was us
 
 All three must match; the Rust test `conversion::tests::converter_versions_match` checks it.
 
-When loading cached models on startup, the frontend deletes GLBs of its own with an old or missing converter version, or with no `source` or `liveryTitle` in their extras, so the model is converted again once when it is next requested. A GLB without `asset.extras.towercab3d` is not the converter's: the scan marks it (`is_ours`), and neither the start, the size limit nor Clear Cache deletes it, since a user may pick a folder that holds other models.
+When loading cached models on startup, the frontend deletes the converter's GLBs that have an old or missing converter version, that have no `source` or `liveryTitle` in their extras, or that are damaged, so the model is converted again once when it is next requested. Only files that are TowerCab's own are ever deleted (see [Cache Integrity](#cache-integrity)).
 
 ### Cache Integrity
 
 - **Atomic GLB writes**: the converter writes each GLB to `.{name}.{pid}.tmp` beside the final name and renames it into place, so a failed or killed conversion never leaves a truncated GLB under the loaded name. At start the converter removes `.*.tmp` files older than one hour from its output folder.
 - **Atomic index writes**: `save_model_cache` in `src-tauri/src/msfs/cache.rs` writes the model index to a temp file in the cache folder and renames it over `{source}_model_cache.json`.
-- **Damaged GLBs**: `scan_cache_directory` compares the length in each GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no converter version (and logs a warning), so the app deletes it and converts the model again. One too damaged for its JSON to be read cannot be told from a foreign file and stays until its livery is converted again.
+- **The cache folder**: `src-tauri/src/model_cache.rs` alone knows the folder in use: `msfsModels.cacheDirectory` when set, else `msfs_cache` in the app data folder. No command or route takes the folder, or a file's path, from its caller.
+- **Own files**: `own_file` in `model_cache.rs` is the one proof that a file may be deleted or shown to a browser. The file is a regular file (no link) directly in the folder, ends `.glb` in any case, embeds `asset.extras.towercab3d` and bears the name `output_file_name` derives from its source and title (compared without case).
+
+  A file of converter version 8 or lower needs only the extras, its name following an older scheme. The start, the size limit and Clear Cache leave every other file, since a user may pick a folder that holds other models.
+- **Damaged GLBs**: `model_cache.rs` compares the length in each own GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no key or converter version (and logs a warning), so the app deletes it at start and converts the model again. One too damaged for its JSON to be read cannot be told from a foreign file and stays until its livery is converted again.
 - **Index path form**: every path in the index is joined by name, as the `model.cfg` or `base_container` spells it, never resolved through junctions. Canonical paths serve only comparisons and the package rule. `normalize_path_string` turns `\\?\UNC\server\share` into `\\server\share`, so a Community folder on a network share works.
 - **Index cache version**: `MODEL_CACHE_VERSION` in `src-tauri/src/msfs/cache.rs` names the cache format. The listing does not use a cache of another version and rebuilds it once with a full scan.
 
@@ -92,8 +96,8 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
   The converter writes a JSON result (a `title`, `path`, `ok` and `error` per livery, plus `errors`) and exits 0 when every livery converted, 1 when one failed, 2 when the job is invalid. The folder is removed after the run; a folder older than a day, left by a crash, is swept when an owner starts. The converter reconfigures stdout and stderr to UTF-8, so a title outside the ANSI code page does not fail a finished conversion.
 - **Output names**: `conversion::output_file_name` is the one function naming a GLB: `{fsltl|aig}_{sanitized title}-{hash}.glb`. The title keeps `[A-Za-z0-9._-]`, every other character becomes `_`, runs of `_` collapse, edge `.`, `_` and `-` go, and it is cut at 80 characters; `hash` is the FNV-1a 32-bit hash of the unsanitized title as 8 hex digits, so titles that sanitize alike stay apart. The Python never names a file; it writes the `output` path it is given.
 
-  The prefix is the model index's `source` for the livery, which `convert_msfs_model` takes as an argument; the owner refuses any source but `fsltl` and `aig`.
-- **Finding a cached GLB**: the file name cannot be read back as the title, so the app reads each GLB's embedded `source` and `liveryTitle`: `scan_cache_directory` lists the key `{source}_{liveryTitle}` from them, and `find_cached_model` (Tauri command; `source` must be `fsltl` or `aig`, else null) returns the GLB `output_file_name` names, or null.
+  The prefix is the model index's `source` for the livery, which `convert_msfs_model` takes as an argument (writing into the cache folder in use and answering with the GLB's path and `fileSize`); the owner refuses any source but `fsltl` and `aig`.
+- **Finding a cached GLB**: the file name cannot be read back as the title, so the app reads each GLB's embedded `source` and `liveryTitle`: `list_converted_models` lists the own files with the key `{source}_{liveryTitle}` from them, and `find_converted_model` (Tauri command; `source` must be `fsltl` or `aig`, else null) returns the undamaged own file under the name `output_file_name` gives, of any converter version, or null.
 
   `read_glb_extras` in `src-tauri/src/msfs/glb.rs` reads the JSON chunk at the length its header declares, and reads no extras from a chunk declaring more than 64 MiB or running past the end of the file.
 
@@ -104,10 +108,10 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 - **Shared jobs**: callers asking for the same output file (cache directory plus file name), host or remote, share one job; a job runs on a task the owner spawns. A host joining a remote browser's job promotes it and is never refused; a joining remote takes no remote slot.
 
   Closing or reloading a browser tab cancels its conversion only while it is still queued, no other device waits for it and no host ever asked for it. A running conversion finishes and leaves its model.
-- **Verified output**: a conversion succeeds only when the output file exists, passes the cache scan's GLB check (`is_accepted_glb` in `src-tauri/src/msfs/glb.rs`: the header length matches the file size), embeds the requested `liveryTitle` and is of the current converter version.
+- **Verified output**: a conversion succeeds only when the output file exists, passes the GLB check (`is_accepted_glb` in `src-tauri/src/msfs/glb.rs`: the header length matches the file size), embeds the requested `liveryTitle` and is of the current converter version.
 
   A verified file found after a timeout kill counts as success; a timed-out job that finds only an older file reports the timeout.
-- **Remote requests**: the model is looked up in the host's index first (enabled sources installed in the current Community folder), and a GLB already in the cache that passes the cache scan's check and is of the current converter version is answered without a converter. Any other cached file is converted again.
+- **Remote requests**: the model is looked up in the host's index first (enabled sources installed in the current Community folder), and an undamaged own file of the current converter version already in the cache folder is answered without a converter. Any other cached file is converted again.
 
   A model not found while such a source is not yet listed in this session is HTTP 503 with `Retry-After: 30`. A refusal for load is HTTP 503 with `Retry-After: 30`. Remote conversions always use the host's `msfsModels.textureScale`, whatever the request says.
 - **Browser retries**: on a 503 the frontend re-queues that model after `Retry-After` seconds (30 when absent), up to 3 times, then gives up for now and pauses the host for 5 minutes. A remote browser converts 1 model at a time; the desktop converts 2.
@@ -142,7 +146,7 @@ An aircraft of unknown type with an airline callsign (not a GA one) gets the air
 
 The result is cached per callsign (`{type}@{CALLSIGN}`) for an aircraft with no airline code or with a private livery of its own, so it does not share a livery with others of its type.
 
-With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapped or direct model, the built-in closest by size, then PA28 (GA) or B738. Reloading the MSFS model index clears the cached matches.
+With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapped or direct model, the built-in closest by size, then PA28 (GA) or B738. Reloading the MSFS model index clears the cached matches, as does Clear Cache, so aircraft convert again.
 
 ## Settings (`GlobalSettings.msfsModels`)
 
@@ -150,7 +154,7 @@ With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapp
 - `enableFsltl` / `enableAig`: turn each source on or off.
 - `priority`: source priority order (`['fsltl', 'aig']`).
 - `textureScale`: texture downscaling (`'full'` | `'2k'` | `'1k'` | `'512'`); remote conversions always use the host's.
-- `cacheDirectory`: where converted GLB files are stored.
-- `cacheLimitMB`: the cache's size limit, with LRU eviction past it.
+- `cacheDirectory`: where converted GLB files are stored; unset or empty means `msfs_cache` in the app data folder. Models stay there across restarts either way.
+- `cacheLimitMB`: the cache's size limit, with LRU eviction past it. In a chosen folder it counts and deletes every converted model; in the default folder only those converted in this session (`enforceLimit` in `MSFSModelConversionService.ts`).
 
 `enableFsltl`, `enableAig`, `textureScale` and `cacheLimitMB` are host-owned (a remote write keeps the host's values); `communityPath`, `cacheDirectory` and `vmrFiles` are host-private.

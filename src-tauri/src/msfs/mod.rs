@@ -4,12 +4,10 @@
 //! - Detecting MSFS model sources (FSLTL, AIG)
 //! - Listing available models from each source
 //! - Converting models on-demand (GLTF -> GLB)
-//! - Scanning converted models in output directories
 //! - Model index caching for performance
 
 mod aircraft_cfg;
 mod cache;
-mod cached;
 mod folder;
 mod fs_paths;
 mod glb;
@@ -29,15 +27,13 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
-use crate::conversion::{Caller, ConversionOwner, ConversionRequest};
+use crate::conversion::{Caller, ConversionOwner, ConversionRequest, Converted};
 use crate::normalize_path_string;
 
-use cached::find_cached_model_sync;
 use listing::index_source;
 use source::{read_saved_package, source_package, AIG_SOURCE, FSLTL_SOURCE};
 
-pub(crate) use cached::scan_cache_dir_sync;
-pub(crate) use glb::{is_accepted_glb, is_converted_glb, read_glb_extras};
+pub(crate) use glb::{check_glb_length, is_accepted_glb, read_glb_extras, GlbDefect, GlbExtras};
 pub use remote::{
     find_index_entry, remote_cached_models, remote_index, remote_model_index, IndexLookup,
     RemoteCachedModel, RemoteModelIndex, RemoteModelInfo,
@@ -81,17 +77,20 @@ pub struct SourceModelInfo {
 pub struct MSFSConversionResult {
     pub success: bool,
     pub output_path: Option<String>,
+    /// Size of the converted GLB in bytes
+    pub file_size: Option<u64>,
     pub error: Option<String>,
     pub duration_ms: u64,
 }
 
-/// Info about a cached GLB model file
+/// A file of TowerCab's own in the model cache (see `model_cache::own_file`)
 #[derive(Debug, Serialize)]
 pub struct CachedGlbInfo {
     /// Full path to the GLB file
     pub path: String,
     /// The app's cache key, `{source}_{liveryTitle}` from the GLB's embedded metadata
-    /// (e.g. "fsltl_FSLTL_FAIB_B738_American"); None when the GLB does not embed both
+    /// (e.g. "fsltl_FSLTL_FAIB_B738_American"); None when the GLB
+    /// does not embed both or is damaged
     pub model_key: Option<String>,
     /// The GLB's file name in the cache folder (e.g. "fsltl_FSLTL_FAIB_B738_American-3f9a1c2e.glb")
     pub file_name: String,
@@ -99,8 +98,6 @@ pub struct CachedGlbInfo {
     pub file_size: u64,
     /// Converter version used to create this GLB (from asset.extras.towercab3d.converterVersion)
     pub converter_version: Option<u32>,
-    /// Whether the converter wrote this file (`is_converted_glb`); only such a file may be deleted
-    pub is_ours: bool,
 }
 
 // =============================================================================
@@ -191,105 +188,88 @@ pub async fn list_aig_models(
 // TAURI COMMANDS - CONVERSION
 // =============================================================================
 
-/// Convert one MSFS model livery to GLB through the ConversionOwner
+/// Convert one MSFS model livery to GLB through the ConversionOwner, into the model cache folder
 /// This is used for on-the-fly conversion when an aircraft first appears
 ///
 /// Arguments:
 /// - source: The model index's source for the livery ("fsltl" or "aig")
 /// - folder_name: Aircraft folder name (used for logging, e.g., "FSLTL_B738_AAL")
-/// - output_dir: Output directory for converted models (the conversion owner names the GLB; see `conversion::output_file_name`)
 /// - texture_scale: Texture scaling ("full", "2k", "1k", "512")
 /// - livery_title: Livery title from aircraft.cfg to convert (only this livery)
 /// - gltf_path: The glTF the index resolved; a request without it (or without texture_dirs) is refused
 /// - texture_dirs: Pre-computed texture directories from model indexing
 // Each argument is part of the Tauri IPC contract deserialized from the
 // frontend; grouping them into a struct would break that surface.
-#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn convert_msfs_model(
-    owner: tauri::State<'_, ConversionOwner>,
+    app: tauri::AppHandle,
     source: String,
     folder_name: String,
-    output_dir: String,
     texture_scale: String,
     livery_title: String,
     gltf_path: Option<String>,
     texture_dirs: Option<Vec<String>>,
 ) -> Result<MSFSConversionResult, String> {
-    let start_time = std::time::Instant::now();
+    let output_dir = crate::model_cache::with_folder(&app, |folder| Ok(folder.to_path_buf())).await?;
     let request = ConversionRequest {
         source,
         livery_title,
         gltf_path: gltf_path.unwrap_or_default(),
         texture_dirs: texture_dirs.unwrap_or_default(),
         texture_scale,
-        output_dir: PathBuf::from(output_dir),
+        output_dir,
     };
-    let result = owner.convert(request, Caller::Host).await;
+    Ok(convert_for_host(&app.state::<ConversionOwner>(), request, &folder_name).await)
+}
+
+/// Converts `request` for the host window; `folder_name` names the aircraft in the log.
+async fn convert_for_host(
+    owner: &ConversionOwner,
+    request: ConversionRequest,
+    folder_name: &str,
+) -> MSFSConversionResult {
+    let start_time = std::time::Instant::now();
+    let measured = match owner.convert(request, Caller::Host).await {
+        Ok(converted) => path_and_size(converted).await,
+        Err(e) => Err(e.to_string()),
+    };
     let duration_ms = start_time.elapsed().as_millis() as u64;
 
-    match result {
-        Ok(converted) => {
-            let output_path_str = normalize_path_string(&converted.output_path);
+    match measured {
+        Ok((output_path, file_size)) => {
             tracing::info!(
                 "[MSFSConvert] Converted {} in {}ms -> {}",
                 folder_name,
                 duration_ms,
-                output_path_str
+                output_path
             );
-            Ok(MSFSConversionResult {
+            MSFSConversionResult {
                 success: true,
-                output_path: Some(output_path_str),
+                output_path: Some(output_path),
+                file_size: Some(file_size),
                 error: None,
                 duration_ms,
-            })
+            }
         }
         Err(e) => {
             tracing::info!("[MSFSConvert] Failed to convert {}: {}", folder_name, e);
-            Ok(MSFSConversionResult {
+            MSFSConversionResult {
                 success: false,
                 output_path: None,
-                error: Some(e.to_string()),
+                file_size: None,
+                error: Some(e),
                 duration_ms,
-            })
+            }
         }
     }
 }
 
-// =============================================================================
-// TAURI COMMANDS - SCANNING
-// =============================================================================
-
-/// Scan cache directory for existing GLB files
-/// Returns info about each cached model for loading into memory cache
-#[tauri::command]
-pub async fn scan_cache_directory(cache_dir: String) -> Result<Vec<CachedGlbInfo>, String> {
-    // Run on background thread to avoid blocking UI
-    tokio::task::spawn_blocking(move || {
-        let dir_path = PathBuf::from(&cache_dir);
-        if !dir_path.exists() {
-            return Ok(vec![]);
-        }
-
-        scan_cache_dir_sync(&dir_path)
-    })
-    .await
-    .map_err(|e| format!("Task join error: {}", e))?
-}
-
-/// Find the cached GLB the converter wrote for `source` livery `livery_title` in `cache_dir`, by
-/// the name the conversion owner gives it. Returns None when `source` is not `fsltl` or `aig`, no
-/// such file exists, the scan would refuse it, or its embedded source or livery title is not the
-/// one asked for.
-#[tauri::command]
-pub async fn find_cached_model(
-    cache_dir: String,
-    source: String,
-    livery_title: String,
-) -> Result<Option<CachedGlbInfo>, String> {
-    tokio::task::spawn_blocking(move || {
-        find_cached_model_sync(Path::new(&cache_dir), &source, &livery_title)
-    })
-    .await
-    .map_err(|e| format!("Task join error: {}", e))
+/// The path of a converted GLB as the frontend takes it, and its size in bytes.
+async fn path_and_size(converted: Converted) -> Result<(String, u64), String> {
+    let path = normalize_path_string(&converted.output_path);
+    let metadata = tokio::task::spawn_blocking(move || std::fs::metadata(converted.output_path))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+        .map_err(|e| format!("Failed to read the size of {}: {}", path, e))?;
+    Ok((path, metadata.len()))
 }

@@ -4,7 +4,7 @@ import type { SourceModelInfo } from './MSFSModelConversionService'
 const settings = {
   cacheDirectory: 'C:/cache' as string | null,
   textureScale: '1k',
-  cacheLimitMB: null,
+  cacheLimitMB: null as number | null,
 }
 
 vi.mock('@/stores/globalSettingsStore', () => ({
@@ -23,7 +23,7 @@ const fetchMock = vi.fn<(input: string, init?: RequestInit) => Promise<Response>
 
 /** The service's private loaders the tests drive */
 interface ServiceLoaders {
-  loadCachedModels(cacheDir: string): Promise<void>
+  loadCachedModels(): Promise<void>
   fetchRemoteModelIndex(): Promise<void>
 }
 
@@ -39,7 +39,6 @@ function scanned(fileName: string, modelKey: string | null, converterVersion: nu
     file_name: fileName,
     file_size: 2048,
     converter_version: converterVersion,
-    is_ours: true,
   }
 }
 
@@ -81,6 +80,11 @@ async function freshService() {
   vi.resetModules()
   const { MSFSModelConversionService } = await import('./MSFSModelConversionService')
   return MSFSModelConversionService
+}
+
+/** Keeps the service from loading AircraftModelService, whose stores this file does not stub */
+function stubMatchCache(service: unknown) {
+  return vi.spyOn(service as { clearModelMatchCache(): Promise<void> }, 'clearModelMatchCache').mockResolvedValue()
 }
 
 function internals(service: unknown): ServiceInternals {
@@ -216,6 +220,7 @@ describe('MSFSModelConversionService remote conversions', () => {
 
     fetchMock.mockImplementation(async () => converted('Mended'))
     await service.convertModel(model('Mended'))
+    stubMatchCache(service)
     await service.clearCache()
     fetchMock.mockImplementation(async () => new Response('', { status: 500 }))
     await service.convertModel(model('Mended'))
@@ -316,9 +321,7 @@ describe('MSFSModelConversionService remote model index', () => {
   /** A fresh service on fake timers, and a spy on its dropping of cached model matches */
   async function indexedService() {
     const service = await freshService()
-    const clearMatches = vi
-      .spyOn(service as unknown as { clearModelMatchCache(): Promise<void> }, 'clearModelMatchCache')
-      .mockResolvedValue()
+    const clearMatches = stubMatchCache(service)
     vi.useFakeTimers()
     const names = () => service.getAvailableModels('fsltl').map((m) => m.modelName)
     return { service, clearMatches, names }
@@ -503,62 +506,183 @@ describe('MSFSModelConversionService host cache', () => {
 
   afterEach(() => {
     host.isTauri = false
+    settings.cacheDirectory = 'C:/cache'
+    settings.cacheLimitMB = null
+  })
+
+  /** Commands the host was sent, by name */
+  const sent = (command: string) => host.invoke.mock.calls.filter(([name]) => name === command)
+
+  it.each([null, ''])(
+    'loads, counts and sweeps the default folder at start when the chosen folder is %o',
+    async (folder) => {
+      settings.cacheDirectory = folder
+      const service = await freshService()
+      const current = scanned('fsltl_Kept-00000001.glb', 'fsltl_Kept', CURRENT_VERSION)
+      const old = scanned('fsltl_Old-00000002.glb', 'fsltl_Old', CURRENT_VERSION - 1)
+      host.invoke.mockImplementation(async (command) =>
+        command === 'list_converted_models' ? [current, old] : undefined,
+      )
+
+      await service.initialize()
+
+      expect(service.getCachedModel('Kept', 'fsltl')).toBe(current.path)
+      expect(service.getCacheStats().entryCount).toBe(1)
+      expect(sent('delete_converted_model')).toEqual([['delete_converted_model', { fileName: old.file_name }]])
+    },
+  )
+
+  it('looks a model up in the default folder before converting it', async () => {
+    settings.cacheDirectory = null
+    const service = await freshService()
+    const found = scanned('fsltl_Disk_Model-0badf00d.glb', 'fsltl_Disk Model', CURRENT_VERSION)
+    host.invoke.mockImplementation(async (command) => (command === 'find_converted_model' ? found : undefined))
+
+    const result = await service.convertModel(model('Disk Model'))
+
+    expect(result).toEqual({ success: true, glbPath: found.path })
+    expect(sent('convert_msfs_model')).toEqual([])
+  })
+
+  it('converts without naming a folder and takes the file size from the answer', async () => {
+    const service = await freshService()
+    const outputPath = 'C:/cache/fsltl_New-00000003.glb'
+    host.invoke.mockImplementation(async (command) =>
+      command === 'convert_msfs_model' ? { success: true, outputPath, fileSize: 1024 * 1024, durationMs: 1 } : null,
+    )
+
+    const result = await service.convertModel(model('New'))
+
+    expect(result).toEqual({ success: true, glbPath: outputPath, fileSize: 1024 * 1024 })
+    expect(service.getCacheStats()).toMatchObject({ entryCount: 1, totalSizeMB: 1 })
+    expect(sent('convert_msfs_model')[0]?.[1]).not.toHaveProperty('outputDir')
+    expect(host.invoke.mock.calls.map(([command]) => command)).toEqual(['find_converted_model', 'convert_msfs_model'])
+  })
+
+  it.each([null, 'C:/cache'])('clears the folder in use when the chosen folder is %o', async (folder) => {
+    settings.cacheDirectory = folder
+    const service = await freshService()
+    host.invoke.mockImplementation(async (command) =>
+      command === 'list_converted_models' ? [scanned('fsltl_A-00000001.glb', 'fsltl_A', CURRENT_VERSION)] : undefined,
+    )
+    const clearMatches = stubMatchCache(service)
+    await loaders(service).loadCachedModels()
+
+    await service.clearCache()
+
+    expect(sent('clear_converted_models')).toEqual([['clear_converted_models']])
+    expect(clearMatches).toHaveBeenCalledTimes(1)
+    expect(service.getCacheStats()).toMatchObject({ entryCount: 0, totalSizeMB: 0 })
+  })
+
+  it.each([
+    [null, []],
+    ['C:/cache', [['delete_converted_model', { fileName: 'fsltl_A-00000001.glb' }]]],
+  ])('with the chosen folder %o over its limit, deletes %o', async (folder, deleted) => {
+    settings.cacheDirectory = folder
+    settings.cacheLimitMB = 1
+    const service = await freshService()
+    const first = scanned('fsltl_A-00000001.glb', 'fsltl_A', CURRENT_VERSION)
+    host.invoke.mockImplementation(async (command) => {
+      if (command === 'list_converted_models') return [first]
+      if (command !== 'convert_msfs_model') return null
+      return { success: true, outputPath: 'C:/cache/fsltl_B-00000002.glb', fileSize: 1024 * 1024, durationMs: 1 }
+    })
+    await loaders(service).loadCachedModels()
+
+    await service.convertModel(model('B'))
+    await vi.dynamicImportSettled()
+
+    expect(sent('delete_converted_model')).toEqual(deleted)
+    expect(service.getCachedModel('A', 'fsltl')).toBe(folder === null ? first.path : null)
+  })
+
+  /** A host with `found` on disk that converts every model asked for into a file of `fileSize` bytes */
+  function stubConvertingHost(found: ReturnType<typeof scanned>[], fileSize: number): void {
+    host.invoke.mockImplementation(async (command, args) => {
+      if (command === 'list_converted_models') return found
+      if (command === 'find_converted_model')
+        return found.find((file) => file.model_key === `fsltl_${args?.liveryTitle}`)
+      if (command !== 'convert_msfs_model') return undefined
+      return { success: true, outputPath: `C:/cache/fsltl_${args?.liveryTitle}.glb`, fileSize, durationMs: 1 }
+    })
+  }
+
+  const GB = 1024 * 1024 * 1024
+
+  it('loses nothing of 6 GB found in the default folder to a 5 GB limit when a model is converted', async () => {
+    settings.cacheDirectory = null
+    settings.cacheLimitMB = 5 * 1024
+    const service = await freshService()
+    const names = ['A', 'B', 'C']
+    const found = names.map((name) => ({
+      ...scanned(`fsltl_${name}.glb`, `fsltl_${name}`, CURRENT_VERSION),
+      file_size: 2 * GB,
+    }))
+    stubConvertingHost(found, 1024)
+    await loaders(service).loadCachedModels()
+
+    await service.convertModel(model('New'))
+    await vi.dynamicImportSettled()
+
+    expect(sent('delete_converted_model')).toEqual([])
+    expect([...names, 'New'].map((name) => service.getCachedModel(name, 'fsltl'))).not.toContain(null)
+  })
+
+  it('evicts in the default folder only models converted in this session, not one a lookup found', async () => {
+    settings.cacheDirectory = null
+    settings.cacheLimitMB = 1024
+    const service = await freshService()
+    stubConvertingHost([], 0.7 * GB)
+    await loaders(service).loadCachedModels()
+    stubConvertingHost([{ ...scanned('fsltl_Found.glb', 'fsltl_Found', CURRENT_VERSION), file_size: 2 * GB }], 0.7 * GB)
+
+    for (const name of ['Found', 'First', 'Second']) await service.convertModel(model(name))
+    await vi.dynamicImportSettled()
+
+    expect(sent('delete_converted_model')).toEqual([['delete_converted_model', { fileName: 'fsltl_First.glb' }]])
+    expect(service.getCachedModel('Found', 'fsltl')).toBe('C:/cache/fsltl_Found.glb')
+    expect(service.getCachedModel('Second', 'fsltl')).toBe('C:/cache/fsltl_Second.glb')
   })
 
   it('keys a scanned model by its embedded title and loads it from its file', async () => {
     const service = await freshService()
     host.invoke.mockImplementation(async (command) =>
-      command === 'scan_cache_directory'
+      command === 'list_converted_models'
         ? [scanned('fsltl_Some_Title-1a2b3c4d.glb', 'fsltl_Some Title', CURRENT_VERSION)]
         : undefined,
     )
 
-    await loaders(service).loadCachedModels('C:/cache')
+    await loaders(service).loadCachedModels()
 
     expect(service.getCachedModel('Some Title', 'fsltl')).toBe('C:/cache/fsltl_Some_Title-1a2b3c4d.glb')
-    expect(host.invoke).not.toHaveBeenCalledWith('delete_cache_file', expect.anything())
+    expect(host.invoke).not.toHaveBeenCalledWith('delete_converted_model', expect.anything())
   })
 
   it('deletes a scanned model of an old converter version or without a key', async () => {
     const service = await freshService()
     const old = scanned('fsltl_Old-00000001.glb', 'fsltl_Old', CURRENT_VERSION - 1)
     const unkeyed = scanned('fsltl_Raw Title.glb', null, null)
-    host.invoke.mockImplementation(async (command) => (command === 'scan_cache_directory' ? [old, unkeyed] : undefined))
-
-    await loaders(service).loadCachedModels('C:/cache')
-
-    expect(host.invoke).toHaveBeenCalledWith('delete_cache_file', { path: old.path })
-    expect(host.invoke).toHaveBeenCalledWith('delete_cache_file', { path: unkeyed.path })
-    expect(service.getCachedModel('Old', 'fsltl')).toBeNull()
-  })
-
-  it('leaves a scanned GLB that TowerCab did not write, neither deleting nor caching it', async () => {
-    const service = await freshService()
-    const foreign = { ...scanned('airport.glb', null, null), is_ours: false }
-    const keyed = { ...scanned('fsltl_Copy.glb', 'fsltl_Copy', CURRENT_VERSION), is_ours: false }
     host.invoke.mockImplementation(async (command) =>
-      command === 'scan_cache_directory' ? [foreign, keyed] : undefined,
+      command === 'list_converted_models' ? [old, unkeyed] : undefined,
     )
-    const log = vi.spyOn(console, 'log')
 
-    await loaders(service).loadCachedModels('C:/cache')
+    await loaders(service).loadCachedModels()
 
-    expect(host.invoke).not.toHaveBeenCalledWith('delete_cache_file', expect.anything())
-    expect(service.getCachedModel('Copy', 'fsltl')).toBeNull()
-    expect(log).toHaveBeenCalledWith('[MSFSConversion] left alone 2 GLB file(s) that TowerCab did not write')
-    log.mockRestore()
+    expect(host.invoke).toHaveBeenCalledWith('delete_converted_model', { fileName: old.file_name })
+    expect(host.invoke).toHaveBeenCalledWith('delete_converted_model', { fileName: unkeyed.file_name })
+    expect(service.getCachedModel('Old', 'fsltl')).toBeNull()
   })
 
   it('finds a converted model on disk by its key without building a file name', async () => {
     const service = await freshService()
     const found = scanned('fsltl_Disk_Model-0badf00d.glb', 'fsltl_Disk Model', CURRENT_VERSION)
-    host.invoke.mockImplementation(async (command) => (command === 'find_cached_model' ? found : undefined))
+    host.invoke.mockImplementation(async (command) => (command === 'find_converted_model' ? found : undefined))
 
     const result = await service.convertModel(model('Disk Model'))
 
     expect(result).toEqual({ success: true, glbPath: found.path })
-    expect(host.invoke).toHaveBeenCalledWith('find_cached_model', {
-      cacheDir: 'C:/cache',
+    expect(host.invoke).toHaveBeenCalledWith('find_converted_model', {
       source: 'fsltl',
       liveryTitle: 'Disk Model',
     })
@@ -570,7 +694,7 @@ describe('MSFSModelConversionService host cache', () => {
   it('converts again when the model on disk is of an old converter version', async () => {
     const service = await freshService()
     const outdated = scanned('fsltl_Disk_Model-0badf00d.glb', 'fsltl_Disk Model', CURRENT_VERSION - 1)
-    host.invoke.mockImplementation(async (command) => (command === 'find_cached_model' ? outdated : undefined))
+    host.invoke.mockImplementation(async (command) => (command === 'find_converted_model' ? outdated : undefined))
 
     await service.convertModel(model('Disk Model'))
 

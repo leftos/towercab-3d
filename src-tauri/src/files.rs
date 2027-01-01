@@ -3,14 +3,11 @@
 //! This module handles:
 //! - File/folder pickers (native dialogs)
 //! - Reading/writing text files
-//! - File existence and size checks
-//! - Cache directory management
+//! - File existence checks
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use tauri_plugin_dialog::DialogExt;
-
-use crate::msfs::is_converted_glb;
 
 // =============================================================================
 // DIALOG FUNCTIONS
@@ -127,77 +124,6 @@ pub fn save_diagnostic(
 #[tauri::command]
 pub fn file_exists(path: String) -> bool {
     PathBuf::from(&path).exists()
-}
-
-/// Get file size in bytes
-#[tauri::command]
-pub fn get_file_size(path: String) -> Result<u64, String> {
-    fs::metadata(&path)
-        .map(|m| m.len())
-        .map_err(|e| format!("Failed to get file size: {}", e))
-}
-
-/// Delete a cache file, which must be a model the converter wrote
-#[tauri::command]
-pub async fn delete_cache_file(path: String) -> Result<(), String> {
-    // Reading the GLB runs on a background thread to avoid blocking the UI
-    tokio::task::spawn_blocking(move || delete_cache_file_sync(path))
-        .await
-        .map_err(|e| format!("Task join error: {}", e))?
-}
-
-/// The work of `delete_cache_file`
-pub(crate) fn delete_cache_file_sync(path: String) -> Result<(), String> {
-    if !is_converted_glb(Path::new(&path)) {
-        return Err(format!(
-            "Not a model TowerCab converted, left alone: {path}"
-        ));
-    }
-    fs::remove_file(&path).map_err(|e| format!("Failed to delete cache file: {}", e))
-}
-
-/// Removes the GLB at `path` if the converter wrote it, logging a removal that fails; false when the
-/// file is not the converter's and was left.
-fn remove_if_converted(path: &Path) -> bool {
-    if !is_converted_glb(path) {
-        return false;
-    }
-    if let Err(e) = fs::remove_file(path) {
-        tracing::warn!("[Cache] Failed to delete {}: {e}", path.display());
-    }
-    true
-}
-
-/// Delete the models the converter wrote into a cache directory, leaving every other file
-#[tauri::command]
-pub async fn clear_cache_directory(path: String) -> Result<(), String> {
-    // Reading the GLBs runs on a background thread to avoid blocking the UI
-    tokio::task::spawn_blocking(move || clear_cache_dir_sync(path))
-        .await
-        .map_err(|e| format!("Task join error: {}", e))?
-}
-
-/// The work of `clear_cache_directory`
-pub(crate) fn clear_cache_dir_sync(path: String) -> Result<(), String> {
-    let dir = PathBuf::from(&path);
-    if !dir.exists() {
-        return Ok(());
-    }
-
-    let mut left = 0;
-    for entry in
-        (fs::read_dir(&dir).map_err(|e| format!("Failed to read directory: {}", e))?).flatten()
-    {
-        let path = entry.path();
-        if path.is_file() && path.extension().map(|e| e == "glb").unwrap_or(false) {
-            left += usize::from(!remove_if_converted(&path));
-        }
-    }
-
-    tracing::info!(
-        "[Cache] Cleared cache directory: {path}, left {left} GLB file(s) that TowerCab did not write"
-    );
-    Ok(())
 }
 
 // =============================================================================

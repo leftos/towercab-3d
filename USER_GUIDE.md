@@ -185,6 +185,7 @@ The indicator uses source-aware thresholds: vNAS data is considered stale after 
 
 - **Connections tab:** The Cesium Ion token, Google Maps key, RealTraffic license key, vNAS connection, YAAT Local address and server controls are not shown. The other settings, the imagery provider included, are read-only, marked "Set on the host PC"
 - **FSLTL Conversion:** Models are converted on the host PC, using its texture scale. A browser converts one model at a time and shares the host with the desktop app, so when the host is busy a model may appear a little later; the browser asks again by itself, up to 3 times
+- **Converted models:** A browser uses the models already converted in the host's model cache folder, the default one included, if TowerCab 3D made them with its current conversion. Other files in that folder are never sent to it
 - **MSFS Model List:** A browser gets the models of the sources that are enabled on the host and installed in its Community folder. While the host is still listing them (just after it starts, for example), the browser uses last session's models and asks again every 10 seconds, for up to 15 minutes; after that, reload the page to ask again
 - **Updates:** Update checks and downloads happen on the host PC only
 - **General tab:** Updates, Import / export settings and Repair settings are not shown
@@ -1055,7 +1056,7 @@ In a remote browser, the settings that all devices share are shown read-only, ma
 | **Model sources** | The MSFS Community folder, and FSLTL and AIG, each with a switch, in priority order | Both on, FSLTL first |
 | **VMR files** | Imported model matching rules, in priority order | None |
 | **Texture quality** | Resolution for converted textures | 1K |
-| **Cache size limit** | Max disk space for the model cache | 5 GB |
+| **Cache size limit** | Max disk space for the model cache (in the default folder, counts only models converted since the app started) | 5 GB |
 | **Skip generic VMR matches** | Ignores rules that map to generic white models, so an airline-liveried model is found and scaled instead | Off |
 | **Model cache** | The **Model cache folder**, how much it holds and **Clear cache** | App data folder |
 
@@ -1246,7 +1247,7 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 1. **Automatic Detection**: TowerCab 3D scans your MSFS Community folder for FSLTL and AIG installations
 2. **On-Demand Conversion**: Models are converted automatically when an aircraft with that livery first has to be drawn; a datablock alone does not start a conversion
 3. **Smart Matching**: Aircraft are matched by type code and airline ICAO (e.g., UAL123 → United B738)
-4. **Caching**: Converted models are cached to disk for instant loading on subsequent uses. After an update that changes the conversion, each one is converted again, once, when it is next needed
+4. **Caching**: Converted models are cached to disk for instant loading on subsequent uses, and are still there after a restart. **Clear cache** deletes the models TowerCab 3D converted, leaving any other files in the folder, and aircraft then convert again. After an update that changes the conversion, each one is converted again, once, when it is next needed
 
 ### Setup
 
@@ -1254,7 +1255,7 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 2. Set your **MSFS Community folder** (auto-detected if MSFS is installed)
 3. Enable **FSLTL** and/or **AIG** models as desired
 4. Order the sources under **Model sources** to choose which takes precedence when both have a livery
-5. Optionally choose a **Model cache folder** for persistent storage; any `.vmr` files in the folder you choose are added to your VMR files
+5. Optionally choose a **Model cache folder** to keep them somewhere other than the app data folder; any `.vmr` files in the folder you choose are added to your VMR files
 
 While the window that reads the models is open, camera keys and shortcuts wait.
 
@@ -1283,7 +1284,7 @@ If a livery fails to convert, another livery or the next best match is drawn in 
 - **Multiple Engine Variants**: Supports aircraft with GE, PW, or RR engine variants
 - **Missing Textures**: A solid part whose texture file is missing is drawn grey; a see-through part is not drawn
 - **Texture Scaling**: Choose texture resolution (Full 4K, 2K, 1K, or 512) to balance quality and storage
-- **LRU Cache**: Automatic cleanup when cache limit is reached
+- **LRU Cache**: When the cache size limit is reached, the models unused for longest are deleted. In a folder you chose this covers every converted model; in the default folder only those converted since the app started
 - **3D Preview**: Press F3 to open the Model matching window and preview any aircraft's 3D model
 
 ### Custom VMR Rules

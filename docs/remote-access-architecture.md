@@ -127,7 +127,8 @@ Detection: remoteMode.ts
 | `src-tauri/src/server/` | HTTP server (axum), one module per group of endpoints (see "HTTP Server (Rust)" in [remote-server.md](./remote-server.md)) |
 | `src-tauri/src/lib.rs` | Tauri commands for observation broadcasting |
 | `src-tauri/src/settings.rs` | GlobalSettings struct and file I/O |
-| `src-tauri/src/msfs/` | MSFS model detection (`mod.rs`), indexing (`listing.rs`), cache scan (`cached.rs`) |
+| `src-tauri/src/msfs/` | MSFS model detection (`mod.rs`), indexing (`listing.rs`) |
+| `src-tauri/src/model_cache.rs` | The converted-model cache folder and which files in it a browser may fetch |
 | `src-tauri/src/conversion.rs` | The one owner of every model conversion (host and remote): limits, timeout, shared jobs |
 | `src-tauri/src/mods.rs` | Mod directory scanning and tower positions |
 

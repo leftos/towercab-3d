@@ -11,6 +11,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - A scenery mod can now replace one part of a map building whose outline covers several, and the rest stays; the modding guide shows how.
 
 ### Changed
+- Converted FSLTL and AIG models are now kept and reused after a restart without a cache folder of your own; Clear cache removes them.
 - A livery you have installed for an aircraft's registration, or its exact type and airline, now wins over a VMR rule; rules fill the gaps.
 - Weather now loads with that of the stations around the airport, so an airport close by shows its own at once.
 - Converted FSLTL and AIG models take up over a quarter less disk space, and their paint looks smoother from afar.
@@ -19,6 +20,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - After a shower, wet runways and aprons now take on a little of the clearing sky's blue instead of a flat grey haze.
 
 ### Fixed
+- A browser on another device now gets your converted aircraft models without a cache folder being chosen, and sees no other file in that folder.
+- Clear cache no longer leaves aircraft pointing at models that are gone.
 - A private aircraft whose own livery is not installed is now drawn as its own type, no longer in an airline's paint or as another type.
 - The Fokker 50, 70 and 100, the CRJ1000, the Islander and the Beluga are now drawn by their real size.
 - AIG's Dash 8-311 and FSLTL's Bonanza now appear in their own paint; their models could not be converted before.

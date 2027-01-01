@@ -46,7 +46,6 @@ fn host_cached_models() -> Vec<CachedGlbInfo> {
             file_name: "fsltl_FSLTL_B738_Southwest-0123abcd.glb".to_string(),
             file_size: 1024,
             converter_version: Some(7),
-            is_ours: true,
         })
         .collect()
 }

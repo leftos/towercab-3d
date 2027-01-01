@@ -742,7 +742,32 @@ describe('AircraftModelService and liveries that do not convert', () => {
     expect(draw()).toMatchObject({ matchedModel: first, matchType: 'pending', modelUrl: '' })
   })
 
-  it('keeps a built-in model drawn through a cache clear and an eviction', async () => {
+  it.each([
+    ['worked', async () => []],
+    ['failed part way', async () => Promise.reject(new Error('one file is locked'))],
+  ])('converts a drawn model again after a cache clear that %s', async (label, clear) => {
+    const name = `CLEARED_${label.slice(0, 6)}`
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    seedFsltlModels(livery(name))
+    stubHostFailing()
+    await drawAndSettle()
+    expect(draw()).toMatchObject(drawnModel(name))
+    const finish = holdHost()
+
+    invoke.mockImplementation(clear)
+    ;(globalThis.window as unknown as { __TAURI__?: unknown }).__TAURI__ = {}
+    await msfs.clearCache()
+    delete (globalThis.window as unknown as { __TAURI__?: unknown }).__TAURI__
+
+    expect(invoke).toHaveBeenCalledWith('clear_converted_models')
+    expect(draw()).toMatchObject({ matchedModel: name, matchType: 'pending', modelUrl: '' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(asked).toEqual([name])
+    await finish(true)
+    expect(draw()).toMatchObject(drawnModel(name))
+  })
+
+  it('keeps a built-in model drawn through an eviction, and forgets it when the cache is cleared', async () => {
     seedFsltlModels(sourceModel({ modelName: 'GONE_OWN', aircraftType: 'B738', atcId: 'UAL123' }))
     stubHostFailing('GONE_OWN')
     await drawAndSettle()
@@ -750,10 +775,11 @@ describe('AircraftModelService and liveries that do not convert', () => {
     holdHost()
     await vi.advanceTimersByTimeAsync(10 * MINUTE)
 
-    await msfs.clearCache()
     await evictByLimit('GONE_OWN')
-
     expect(draw()).toMatchObject(drawnModel('b738'))
+    await msfs.clearCache()
+
+    expect(draw()).toMatchObject({ matchedModel: 'GONE_OWN', matchType: 'pending', modelUrl: '' })
     expect(asked).toEqual(['GONE_OWN'])
   })
 

@@ -31,6 +31,7 @@ use tokio::sync::{broadcast, watch};
 // Module declarations
 pub mod conversion;
 pub mod files;
+pub mod model_cache;
 pub mod mods;
 pub mod msfs;
 pub mod adsb;
@@ -1145,9 +1146,6 @@ pub fn run() {
             files::write_text_file,
             files::load_model_manifest,
             files::file_exists,
-            files::get_file_size,
-            files::delete_cache_file,
-            files::clear_cache_directory,
             files::check_path_writable,
             files::save_diagnostic,
             // MSFS model commands
@@ -1155,8 +1153,10 @@ pub fn run() {
             msfs::list_fsltl_models,
             msfs::list_aig_models,
             msfs::convert_msfs_model,
-            msfs::scan_cache_directory,
-            msfs::find_cached_model,
+            model_cache::list_converted_models,
+            model_cache::find_converted_model,
+            model_cache::clear_converted_models,
+            model_cache::delete_converted_model,
             // vNAS commands
             vnas::vnas_get_status,
             vnas::vnas_is_available,
