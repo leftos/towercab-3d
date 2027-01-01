@@ -102,10 +102,10 @@ class HiddenTriangleTests(ConvertedModelCase):
         model.add_mesh(part(vertices, indices, material=0))
         gltf, binary = self.convert(model)
         kept = gltf["meshes"][0]["primitives"]
-        self.assertEqual([primitive["material"] for primitive in kept], [1])
+        self.assertEqual([gltf["materials"][primitive["material"]]["name"] for primitive in kept], ["LIVERY"])
         self.assertEqual(drawn_indices(gltf, binary, kept[0]), [0, 2, 1])
         self.assertEqual(gltf["nodes"], [{"mesh": 0}, {}])
-        self.assertEqual([len(mesh["primitives"]) for mesh in gltf["meshes"]], [1, 1])
+        self.assertEqual([len(mesh["primitives"]) for mesh in gltf["meshes"]], [1])
         self.assertTrue(all(accessor["count"] for accessor in gltf["accessors"]))
 
     def test_a_part_with_no_triangles_is_left_out_and_keeps_a_valid_index_list(self) -> None:
@@ -122,7 +122,8 @@ class HiddenTriangleTests(ConvertedModelCase):
                 model.add_mesh(empty, part(vertices, indices, {"PrimitiveCount": 1}, material=1))
                 model.add_mesh(empty)
                 gltf, _ = self.convert(model)
-                self.assertEqual([primitive["material"] for primitive in gltf["meshes"][0]["primitives"]], [1])
+                drawn = [gltf["materials"][primitive["material"]]["name"] for primitive in gltf["meshes"][0]["primitives"]]
+                self.assertEqual(drawn, ["LIVERY"])
                 self.assertEqual(gltf["nodes"], [{"mesh": 0}, {}])
                 self.assertTrue(all(primitive["indices"] is not None for mesh in gltf["meshes"] for primitive in mesh["primitives"]))
                 self.assertTrue(all(accessor["count"] for accessor in gltf["accessors"]))

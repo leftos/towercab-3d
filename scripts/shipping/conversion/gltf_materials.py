@@ -67,6 +67,7 @@ def leave_out(gltf: dict, is_left_out: Callable[[dict], bool]) -> None:
     for node in gltf.get('nodes', []):
         if node.get('mesh') in emptied:
             del node['mesh']
+            node.pop('weights', None)
 
 
 def _simplify(material: dict) -> None:

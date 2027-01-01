@@ -19,7 +19,8 @@ def place_skinned_meshes(gltf: dict, warn: Callable[[str], None]) -> None:
     The mesh and its morph weights move to a new node at the end of the node list, so no existing node
     changes its index. The old node keeps its transform and children. A skin that names no skeleton is
     placed by its first joint; a skeleton without a parent, and a skin that names neither, put the mesh
-    at the root of the scene. A node naming a skin the file lacks keeps its mesh.
+    at the root of the scene. A node naming a skin the file lacks keeps its mesh. No primitive keeps
+    joints or weights, whether or not the model has a skin.
 
     Args:
         gltf: The glTF document, changed in place.
@@ -28,8 +29,6 @@ def place_skinned_meshes(gltf: dict, warn: Callable[[str], None]) -> None:
     skins = gltf.pop('skins', [])
     nodes = gltf.get('nodes', [])
     skinned = [node for node in nodes if 'skin' in node]
-    if not skins and not skinned:
-        return
     parents = {child: index for index, node in enumerate(nodes) for child in node.get('children', [])}
     for node in skinned:
         index = node.pop('skin')

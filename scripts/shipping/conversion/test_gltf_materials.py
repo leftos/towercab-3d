@@ -36,7 +36,8 @@ class MaterialTests(ConvertedModelCase):
         for name in ("FROST", "FROST_LOW", "Frost_Blast"):
             with self.subTest(name=name):
                 gltf, _ = self.convert(model_with(textured("LIVERY"), textured(name, alphaMode="BLEND"), textured("DEFROSTER")))
-                self.assertEqual([primitive["material"] for primitive in gltf["meshes"][0]["primitives"]], [0, 2])
+                drawn = [gltf["materials"][primitive["material"]]["name"] for primitive in gltf["meshes"][0]["primitives"]]
+                self.assertEqual(drawn, ["LIVERY", "DEFROSTER"])
                 self.assertEqual(gltf["nodes"][0]["mesh"], 0)
 
     def test_a_mesh_of_frost_alone_is_drawn_by_no_node(self) -> None:
@@ -46,8 +47,8 @@ class MaterialTests(ConvertedModelCase):
         model.add_mesh(part(vertices, indices, material=1))
         model.gltf["nodes"].append({"mesh": 0, "name": "again"})
         gltf, _ = self.convert(model)
-        self.assertEqual(gltf["nodes"], [{}, {"mesh": 1}, {"name": "again"}])
-        self.assertEqual([len(mesh["primitives"]) for mesh in gltf["meshes"]], [1, 1])
+        self.assertEqual(gltf["nodes"], [{}, {"mesh": 0}, {"name": "again"}])
+        self.assertEqual([len(mesh["primitives"]) for mesh in gltf["meshes"]], [1])
 
     def test_transparency_and_sidedness_stay_as_the_source_has_them(self) -> None:
         own = [{"alphaMode": "BLEND"}, {"alphaMode": "MASK", "alphaCutoff": 0.25}, {"alphaMode": "MASK"}, {"doubleSided": True}, {}]
@@ -65,6 +66,16 @@ class MaterialTests(ConvertedModelCase):
         gltf, _ = self.convert(model)
         pbr = {"baseColorTexture": texture, "metallicFactor": 0.0, "roughnessFactor": 1.0}
         self.assertEqual(gltf["materials"], [{"name": "LIVERY", "pbrMetallicRoughness": pbr, "emissiveFactor": [0, 0, 0]}])
+
+
+class LeftOutMeshTests(ConvertedModelCase):
+    """A node whose mesh is left out keeps nothing that needs one."""
+
+    def test_a_node_that_loses_its_mesh_loses_its_morph_weights(self) -> None:
+        model = model_with(textured("FROST"))
+        model.gltf["nodes"] = [{"mesh": 0, "weights": [0.5]}]
+        gltf, _ = self.convert(model)
+        self.assertEqual(gltf["nodes"], [{}])
 
 
 class TextureAlphaTests(ConvertedModelCase):

@@ -13,11 +13,14 @@ All notable changes to TowerCab 3D will be documented in this file.
 ### Changed
 - A livery you have installed for an aircraft's registration, or its exact type and airline, now wins over a VMR rule; rules fill the gaps.
 - Weather now loads with that of the stations around the airport, so an airport close by shows its own at once.
+- Converted FSLTL and AIG models take up over a quarter less disk space, and their paint looks smoother from afar.
 - Going back to the main menu now closes the insets; they come back when you choose the airport again.
 - RealTraffic's real-world aircraft stop while you are in a vNAS session, and come back when you leave it.
 - After a shower, wet runways and aprons now take on a little of the clearing sky's blue instead of a flat grey haze.
 
 ### Fixed
+- AIG's Dash 8-311 and FSLTL's Bonanza now appear in their own paint; their models could not be converted before.
+- Parts of FSLTL and AIG aircraft whose texture is missing are no longer bright magenta: solid parts are grey, see-through ones are left out.
 - One failed conversion or a lost connection no longer hides a livery until you restart; another livery of the airline stands in meanwhile.
 - AIG's A380 has a wing on each side again, and its 787, A350, A330, 757 and 777 have all their flaps and slats in place.
 - Rudders, elevators and ailerons of FSLTL and AIG aircraft no longer stand turned to one side; each model converts once more for this.

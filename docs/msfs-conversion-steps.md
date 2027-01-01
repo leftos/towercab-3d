@@ -49,14 +49,18 @@ Texture directories are discovered case-insensitively, matching any folder conta
 
 ### 3. Texture Conversion (DDS → PNG)
 
-For each image in the GLTF:
+`embed_images` in `gltf_images.py` runs once the materials are simplified ("Material Simplification"). It reads and decodes only the images a drawn part shows; the others go in the last step ("Buffer Assembly"). For each such image:
 
-1. **Find texture file**: Search model directory and texture directories for the name with `.DDS`, `.dds`, `.PNG`, `.png`, `.png.dds`, `.PNG.DDS` or no ending added (`TEXTURE_EXTENSIONS`)
+1. **Find texture file**: by the file name alone, whatever folder path the URI carries (`image_file_name`), in the model directory and then the texture directories, with `.DDS`, `.dds`, `.PNG`, `.png`, `.png.dds`, `.PNG.DDS` or no ending added (`TEXTURE_EXTENSIONS`)
 2. **Convert DDS**:
    - Decode with Pillow, which handles the DDS formats MSFS uses (BC1/BC3/BC5/BC7 and DX10)
    - Create a neutral placeholder if Pillow can't decode the format
 3. **Resize** (optional): Scale to target size (512, 1k, 2k, or full)
 4. **Alpha**: Kept only where it is transparency, in the base colour image of a `BLEND` or `MASK` material that is not frost (`images_keeping_alpha` in `gltf_materials.py`). Every other image is written as RGB. An image both kinds use keeps it, and `OPAQUE` ignores it
+
+**Missing files**: an image with no file gets a warning, and every drawn material loses the textures that show it. Where that is the base colour texture, a `BLEND` or `MASK` material's primitives are left out, and any other material is neutral grey (`MISSING_GREY`).
+
+**Mipmaps**: every texture has a sampler with `minFilter` `LINEAR_MIPMAP_LINEAR`; textures that came without a sampler share a new one.
 
 MSFS uses the alpha of `OPAQUE` paint to switch between day and night, so it is dropped there. A kept alpha is resized apart from the colour (`resize_image`), since Pillow resizes RGBA with premultiplied colour, which blackens the colour under transparent parts.
 
@@ -64,23 +68,7 @@ MSFS uses the alpha of `OPAQUE` paint to switch between day and night, so it is 
 
 MSFS stores UV coordinates as float16 values but declares them as `componentType: 5122` (SHORT).
 
-### 4a. SCALAR WEIGHTS_0 Expansion (AIG models)
-
-Some AIG models use non-standard `type: SCALAR` for WEIGHTS_0 instead of the required VEC4. The converter expands these to VEC4 format:
-
-```python
-# MSFS non-standard: WEIGHTS_0 as SCALAR FLOAT
-# glTF spec requires: WEIGHTS_0 as VEC4
-
-# Read single weight value
-w = struct.unpack('<f', bin_data[pos:pos+4])[0]
-
-# Expand to VEC4 (w, 0, 0, 0) as normalized UNSIGNED_SHORT
-w_ushort = min(65535, max(0, int(w * 65535)))
-new_weights_data.extend(struct.pack('<4H', w_ushort, 0, 0, 0))
-```
-
-### 4b. UV float16 Details
+### 4a. UV float16 Details
 
 ```python
 # glTF componentType 5122 = SHORT, but MSFS uses it for float16
@@ -111,8 +99,8 @@ The following mesh primitive attributes are removed:
 | `COLOR_0` | Vertex colors not needed for traffic display |
 | `TEXCOORD_1` | Secondary UVs (lightmaps) not used |
 | `TANGENT` | Tangents removed (no normal mapping) |
-| `JOINTS_0` | Bone indices removed with the skins ("MSFS Skinning Incompatibility") |
-| `WEIGHTS_0` | Bone weights removed with the skins |
+| `JOINTS_*` | Bone indices, removed from every primitive, with or without a skin ("MSFS Skinning Incompatibility") |
+| `WEIGHTS_*` | Bone weights, removed likewise |
 
 **Preserved attributes:**
 - `POSITION` - Vertex positions (required)
@@ -121,7 +109,7 @@ The following mesh primitive attributes are removed:
 
 ### 5a. Index Lists, Winding and Normals
 
-`rebuild_geometry` in `gltf_geometry.py` gives each indexed triangle primitive its own index list, appended to the buffer; the source's lists stay in it.
+`rebuild_geometry` in `gltf_geometry.py` gives each indexed triangle primitive its own index list, appended to the buffer; the source's lists are left to the last step ("Buffer Assembly").
 
 - **Own part**: `StartIndex`, `3 * PrimitiveCount` indices and `BaseVertexIndex` from `extras.ASOBO_primitive`, which is then removed. A primitive without it takes its whole accessor. Equal parts share one list.
 - **Winding**: every triangle is turned round, to glTF's counter-clockwise order.
@@ -160,7 +148,7 @@ Extensions are removed from:
 
 `convert_materials` in `gltf_materials.py` reduces every material to matt PBR:
 
-- **Frost**: a material whose name starts with `FROST` (in any case) is a layer of ice (`FROST`, `FROST_LOW`, `FROST_BLAST`), which MSFS shows only in icing, and its primitives are left out. The name tells it apart, since decals and liveries use the same `ASOBO_material_blend_gbuffer` blending. A mesh of frost alone stays in the file, drawn by no node.
+- **Frost**: a material whose name starts with `FROST` (in any case) is a layer of ice (`FROST`, `FROST_LOW`, `FROST_BLAST`), which MSFS shows only in icing, and its primitives are left out. The name tells it apart, since decals and liveries use the same `ASOBO_material_blend_gbuffer` blending. A mesh of frost alone is drawn by no node, so the last step drops it.
 - **Hidden parts**: a livery switches a part off (a satellite dome, an antenna) with alpha 0 under a `MASK` material. Such a part would still cast its shadow, so `rebuild_geometry` leaves out each triangle that no showing texel reaches (`HiddenTriangles` in `gltf_hidden.py`, on the picture as it ships). A triangle in doubt stays: no texture, a second or transformed set of texture coordinates, or one that spans the texture many times over.
 - **Kept from the source**: `alphaMode`, `alphaCutoff` and `doubleSided`.
 - **Set**: `metallicFactor` 0, `roughnessFactor` 1, `emissiveFactor` black.
@@ -179,13 +167,14 @@ if 'extensions' in tex and 'MSFT_texture_dds' in tex['extensions']:
 
 ### 9. Buffer Assembly
 
-The final GLB buffer contains:
+The buffer holds, each part in its own bufferViews:
 
-1. **Original binary data** (positions, indices, skinning data)
-2. **Padding** (4-byte alignment)
-3. **Converted PNG images** (each with its own bufferView)
-4. **Converted float32 UV data** (new sequential bufferView, no byteStride)
-5. **Index lists** of the primitives, each 4-byte aligned with its own bufferView ("Index Lists, Winding and Normals")
+1. **Source binary data** (the source's own bufferViews: vertex and animation data)
+2. **Converted float32 UV data** (new sequential bufferView, no byteStride), after padding to 4 bytes
+3. **Converted PNG images** (each 4-byte aligned with its own bufferView)
+4. **Index lists** of the primitives, each 4-byte aligned with its own bufferView ("Index Lists, Winding and Normals")
+
+The last step, `compact` in `gltf_compact.py`, drops the meshes, materials, textures, samplers, images, accessors and bufferViews that nothing names, renumbers the rest and writes the buffer anew from the bufferViews still named. Attributes in a bufferView that several accessors share are not taken apart. A GLB left with no binary data declares no buffer.
 
 ### 10. GLB Output
 
@@ -220,12 +209,14 @@ Offset  Size  Attribute
 12      8     TEXCOORD_0 (VEC2 FLOAT, after conversion)
 20      8     TEXCOORD_1 (VEC2, removed)
 28      8     JOINTS_0 (VEC4 UNSIGNED_SHORT)
-36      8     WEIGHTS_0 (VEC4 UNSIGNED_SHORT, normalized)
+36      8     WEIGHTS_0 (VEC4 UNSIGNED_SHORT, normalized; SCALAR FLOAT in some models)
 44      4     (padding to 48-byte stride)
 ```
 
 **JOINTS_0**: Indices into the skin's `joints` array (0-based)
 **WEIGHTS_0**: Normalized weights (0-65535 → 0.0-1.0), must sum to 1.0
+
+Both are removed in conversion ("Attribute Removal").
 
 ### Skin Structure
 ```json
@@ -255,26 +246,7 @@ The converter preserves interleaved data but doesn't de-interleave. Some rendere
 - The mesh and its morph weights move to a new node, named `<node>_placed` and appended to the node list, under the parent of the skeleton, with no transform of its own. The old node keeps its transform and children.
 - A skin that names no `skeleton` is placed by its first joint. A skeleton without a parent, or a skin that names neither, puts the mesh at the root of the scene.
 - A node naming a skin the file lacks keeps its mesh, with a warning.
-- The skins and every `JOINTS_*` and `WEIGHTS_*` attribute are removed. No part is mirrored or hidden by its name.
-
-### AIG SCALAR WEIGHTS_0 (Fixed)
-**Problem**: Some AIG models use `type: SCALAR` for WEIGHTS_0 instead of the required VEC4. This caused:
-- Broken wing geometry (wings misplaced, rotated incorrectly)
-- Wing pieces rendering in wrong positions
-- Standard glTF loaders (Cesium's among them) misinterpreting the data
-
-**Root Cause**: BufferView stride=44 with:
-- POSITION at offset 0 (12 bytes)
-- JOINTS_0 at offset 28 (8 bytes, VEC4 USHORT)
-- WEIGHTS_0 at offset 36 (4 bytes, SCALAR FLOAT - **non-standard!**)
-
-The SCALAR weight value was always 1.0, meaning "100% bound to first joint".
-
-**Fix**: Converter now detects SCALAR WEIGHTS_0 and expands to VEC4:
-- Input: SCALAR FLOAT `1.0`
-- Output: VEC4 UNSIGNED_SHORT normalized `(65535, 0, 0, 0)` = `(1.0, 0.0, 0.0, 0.0)`
-
-**Note**: This conversion happens before `place_skinned_meshes` removes the `WEIGHTS_0` attributes, so no converted model carries the weights.
+- The skins are removed, and every `JOINTS_*` and `WEIGHTS_*` attribute of every primitive, skinned or not. No part is mirrored or hidden by its name.
 
 ### Animation Baking for Static Display (Fixed)
 
@@ -386,7 +358,9 @@ FSLTL_A321/                  (base model folder)
 - `texture_dirs`: Pre-computed texture directories including base model's textures
 - `liveries`: each livery's `title` and the absolute `output` path of its GLB
 - Python converter uses these paths instead of doing its own discovery, but still checks that each one resolves (junctions and symlinks followed) inside the model's MSFS package, the folder holding `SimObjects/Airplanes`; a texture folder outside it is dropped with a warning, and a `gltf_path` outside its package fails the livery
-- The converter reads no `aircraft.cfg`. Every glTF buffer and image URI must be a single plain file name beside the glTF (no path separators, drive colon, URI scheme including `data:`, `.`/`..`, trailing dot or space, device names, or `< > " | ? *`); otherwise that livery fails
+- The converter reads no `aircraft.cfg`. Every glTF buffer URI must be a single plain file name beside the glTF (no path separators, drive colon, URI scheme including `data:`, `.`/`..`, trailing dot or space, device names, or `< > " | ? *`).
+
+  An image URI may carry a folder path: only the name after its last separator is looked up ("Texture Conversion"), and that name must be plain and the URI free of colons. Otherwise that livery fails
 
 This ensures consistent behavior - Rust is the single source of truth for path resolution.
 

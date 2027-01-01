@@ -26,7 +26,9 @@ if os.name == "nt":
 SECRET_MARKER = b"TC3D-270-SECRET-MARKER"
 SECRET_COLOUR = (12, 34, 56)
 OK_COLOUR = (200, 100, 50)
-PLACEHOLDER_COLOUR = (255, 0, 255)
+MISSING_GREY = [0.216, 0.216, 0.216, 1.0]
+# One triangle: three positions at the origin, then its UNSIGNED_SHORT indices, padded to 4 bytes
+TRIANGLE_BIN = bytes(36) + struct.pack("<3H2x", 0, 1, 2)
 UNDECODABLE_COLOUR = (128, 128, 128)
 UP_TO_COMMUNITY = "../../../../../"
 
@@ -37,12 +39,20 @@ def write_png(path: Path, colour: tuple[int, int, int]) -> None:
 
 
 def write_gltf(path: Path, buffer_uri: str, image_uri: str) -> None:
-    """Writes a minimal glTF with one buffer and one image."""
+    """Writes a minimal glTF of one drawn triangle whose material shows the one image."""
     gltf = {
         "asset": {"version": "2.0"},
-        "buffers": [{"uri": buffer_uri, "byteLength": 4}],
-        "bufferViews": [],
+        "buffers": [{"uri": buffer_uri, "byteLength": len(TRIANGLE_BIN)}],
+        "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 36}, {"buffer": 0, "byteOffset": 36, "byteLength": 6}],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "type": "VEC3", "count": 3, "min": [0, 0, 0], "max": [0, 0, 0]},
+            {"bufferView": 1, "componentType": 5123, "type": "SCALAR", "count": 3},
+        ],
         "images": [{"uri": image_uri}],
+        "textures": [{"source": 0}],
+        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1, "material": 0}]}],
+        "nodes": [{"mesh": 0}],
     }
     path.write_text(json.dumps(gltf), encoding="utf-8")
 
@@ -59,9 +69,10 @@ def build_package(parent: Path) -> Path:
     aircraft = parent / "fsltl-traffic-base" / "SimObjects" / "Airplanes" / "FSLTL_T"
     (aircraft / "model").mkdir(parents=True)
     (aircraft / "TEXTURE").mkdir()
-    (aircraft / "model" / "t.bin").write_bytes(b"\0\0\0\0")
+    (aircraft / "model" / "t.bin").write_bytes(TRIANGLE_BIN)
     write_png(aircraft / "TEXTURE" / "ok.png", OK_COLOUR)
-    write_gltf(aircraft / "model" / "t.gltf", "t.bin", "ok.png")
+    bare = {"asset": {"version": "2.0"}, "buffers": [{"uri": "t.bin", "byteLength": 4}], "bufferViews": [], "images": [{"uri": "ok.png"}]}
+    (aircraft / "model" / "t.gltf").write_text(json.dumps(bare), encoding="utf-8")
     return aircraft
 
 
@@ -123,6 +134,12 @@ class ConverterPathTests(unittest.TestCase):
             if path.suffix == ".glb":
                 self.assertNotIn(SECRET_COLOUR, embedded_colours(path))
 
+    def assert_grey_without_image(self) -> None:
+        self.assertEqual(embedded_colours(self.output), [])
+        pbr = read_glb(self.output)[0]["materials"][0]["pbrMetallicRoughness"]
+        self.assertNotIn("baseColorTexture", pbr)
+        self.assertEqual(pbr["baseColorFactor"], MISSING_GREY)
+
     def assert_refused(self, pattern: str, **kwargs: str) -> None:
         with self.assertRaisesRegex(ValueError, pattern):
             self.convert(**kwargs)
@@ -149,8 +166,11 @@ class ConverterPathTests(unittest.TestCase):
             with self.subTest(uri=uri):
                 self.assert_refused("buffer 0", buffer_uri=uri)
 
-    def test_image_uri_with_parent_steps_fails_the_model(self) -> None:
-        self.assert_refused("image 0", image_uri=UP_TO_COMMUNITY + "secret.png")
+    def test_image_uri_with_parent_steps_reads_nothing_outside_the_package(self) -> None:
+        result = self.convert(image_uri=UP_TO_COMMUNITY + "secret.png")
+        self.assertTrue(result["success"])
+        self.assertEqual(embedded_colours(self.output), [])
+        self.assert_no_secret()
 
     def test_data_image_uri_is_refused(self) -> None:
         encoded = base64.b64encode((self.community / "secret.png").read_bytes()).decode("ascii")
@@ -167,13 +187,13 @@ class ConverterPathTests(unittest.TestCase):
         _winapi.CreateJunction(str(self.secret_textures), str(junction))
         result = self.convert(texture_dirs=[junction])
         self.assertTrue(result["success"])
-        self.assertEqual(embedded_colours(self.output), [PLACEHOLDER_COLOUR])
+        self.assert_grey_without_image()
         self.assert_no_secret()
 
     def test_texture_dir_outside_package_is_dropped(self) -> None:
         result = self.convert(texture_dirs=[self.secret_textures])
         self.assertTrue(result["success"])
-        self.assertEqual(embedded_colours(self.output), [PLACEHOLDER_COLOUR])
+        self.assert_grey_without_image()
         self.assert_no_secret()
 
     def test_model_outside_any_package_fails_with_root_error(self) -> None:
@@ -193,6 +213,7 @@ class ConverterPathTests(unittest.TestCase):
         package = store_aircraft.parents[2]
         _winapi.CreateJunction(str(package), str(linked_community / package.name))
         aircraft = linked_community / package.name / "SimObjects" / "Airplanes" / "FSLTL_T"
+        write_gltf(aircraft / "model" / "t.gltf", "t.bin", "ok.png")
         result = converter.convert_single_gltf(aircraft / "model" / "t.gltf", self.output, [aircraft / "TEXTURE"])
         self.assertTrue(result["success"])
         self.assertEqual(embedded_colours(self.output), [OK_COLOUR])
@@ -221,11 +242,11 @@ class ConverterPathTests(unittest.TestCase):
         self.symlink_or_skip(self.secret_bin, self.model_dir / "t.bin")
         self.assert_refused("buffer 0")
 
-    def test_texture_file_symlink_outside_package_falls_back_to_placeholder(self) -> None:
+    def test_texture_file_symlink_outside_package_is_not_read(self) -> None:
         self.symlink_or_skip(self.community / "secret.png", self.texture_dir / "ok.png")
         result = self.convert()
         self.assertTrue(result["success"])
-        self.assertEqual(embedded_colours(self.output), [PLACEHOLDER_COLOUR])
+        self.assert_grey_without_image()
         self.assert_no_secret()
 
     @unittest.skipUnless(os.name == "nt", "directory junctions are a Windows feature")

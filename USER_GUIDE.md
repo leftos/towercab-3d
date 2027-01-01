@@ -1280,6 +1280,7 @@ If a livery fails to convert, another livery or the next best match is drawn in 
 
   For VATSIM and RealTraffic aircraft, which report no height, the surfaces wait until the aircraft is drawn fully on the ground
 - **Multiple Engine Variants**: Supports aircraft with GE, PW, or RR engine variants
+- **Missing Textures**: A solid part whose texture file is missing is drawn grey; a see-through part is not drawn
 - **Texture Scaling**: Choose texture resolution (Full 4K, 2K, 1K, or 512) to balance quality and storage
 - **LRU Cache**: Automatic cleanup when cache limit is reached
 - **3D Preview**: Press F3 to open the Model matching window and preview any aircraft's 3D model

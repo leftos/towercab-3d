@@ -40,13 +40,16 @@ def _startup_error(error_msg: str, details: str) -> None:
 # Import everything else, catching any failures
 try:
     import argparse
+    import functools
     import struct
     from PIL import Image
     import numpy as np
     import io
     import time
     import os
+    import gltf_compact
     import gltf_geometry
+    import gltf_images
     import gltf_materials
     import gltf_pose
     import gltf_skin
@@ -72,7 +75,8 @@ except Exception as e:
 #   9: The app hands over a JSON job; output names are a sanitized title plus a hash of it
 #   10: Each material draws its own part of a mesh, normals are kept with the winding they belong to, see-through
 #      materials stay see-through, frost layers are left out
-#   11: Skinned wings, flaps and slats stand where the aircraft has them; rudders, elevators and ailerons are neutral
+#   11: Skinned wings, flaps and slats stand where the aircraft has them; rudders, elevators and ailerons are neutral;
+#       missing textures give grey or no parts; textures have mipmaps; unused data is left out
 CONVERTER_VERSION = 11  # Bump when converter output changes
 
 # The job format version this converter reads
@@ -174,8 +178,18 @@ def texture_dirs_inside(package_root: Path, texture_dirs: list[Path]) -> list[Pa
     return kept
 
 
+def image_file_name(uri: str) -> str | None:
+    """The file name an image URI is looked up by, or None when the URI is refused.
+
+    MSFS models name some textures with a folder path; only the name after its last separator counts.
+    A URI with a colon (a drive, a scheme, `data:`, a stream) is refused, and so is a name that is not plain.
+    """
+    name = uri.replace('\\', '/').rsplit('/', 1)[-1]
+    return name if ':' not in uri and is_plain_name(name) else None
+
+
 def check_gltf_uris(gltf: dict) -> None:
-    """Refuse a glTF whose buffer or image URI is anything but a plain file name.
+    """Refuse a glTF whose buffer URI is no plain file name, or whose image URI `image_file_name` refuses.
 
     Raises:
         ValueError: Naming the URI's role and index (`buffer 0`, `image 3`) and the refused value.
@@ -183,7 +197,13 @@ def check_gltf_uris(gltf: dict) -> None:
     for role, key in (('buffer', 'buffers'), ('image', 'images')):
         for index, entry in enumerate(gltf.get(key, [])):
             uri = entry.get('uri', '')
-            if not isinstance(uri, str) or (uri and not is_plain_name(uri)):
+            if not isinstance(uri, str):
+                accepted = False
+            elif role == 'image':
+                accepted = not uri or image_file_name(uri) is not None
+            else:
+                accepted = not uri or is_plain_name(uri)
+            if not accepted:
                 raise ValueError(
                     f"{role} {index} URI {uri!r} is not a plain file name beside the glTF; "
                     "paths, URI schemes and device names are refused"
@@ -257,6 +277,19 @@ def find_texture_file(texture_name: str, model_dir: Path, texture_dirs: list[Pat
             warn(f"texture {candidate} resolves outside the package {package_root}; not reading it")
 
     return None
+
+
+def find_image_file(uri: str, model_dir: Path, texture_dirs: list[Path], package_root: Path) -> Path | None:
+    """The file of an image URI that `check_gltf_uris` accepted: by its file name, else by that name without its endings."""
+    name = image_file_name(uri)
+    texture_path = find_texture_file(name, model_dir, texture_dirs, package_root)
+    if texture_path is None:
+        base_name = Path(name).stem
+        if base_name.endswith('.PNG') or base_name.endswith('.png'):
+            base_name = base_name[:-4]
+        if is_plain_name(base_name):
+            texture_path = find_texture_file(base_name, model_dir, texture_dirs, package_root)
+    return texture_path
 
 
 def detect_animations(gltf: dict) -> bool:
@@ -351,38 +384,14 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
     else:
         bin_data = bytearray()
 
-    # Process images - convert DDS to PNG with optional scaling
     alpha_images = gltf_materials.images_keeping_alpha(gltf)
-    image_buffers = []
-    if 'images' in gltf:
-        for i, image in enumerate(gltf['images']):
-            uri = image.get('uri', '')
-            if uri:
-                texture_path = find_texture_file(uri, model_dir, search_dirs, package_root)
-                if texture_path is None:
-                    base_name = Path(uri).stem
-                    if base_name.endswith('.PNG') or base_name.endswith('.png'):
-                        base_name = base_name[:-4]
-                    if is_plain_name(base_name):
-                        texture_path = find_texture_file(base_name, model_dir, search_dirs, package_root)
 
-                if texture_path:
-                    png_data = convert_dds_to_png(texture_path, texture_scale, keep_alpha=i in alpha_images)
-                    image_buffers.append(png_data)
-                else:
-                    # Create placeholder texture
-                    img = Image.new('RGBA', (1, 1), (255, 0, 255, 255))
-                    buffer = io.BytesIO()
-                    img.save(buffer, format='PNG')
-                    image_buffers.append(buffer.getvalue())
-
-    # Convert float16 UVs to float32 and fix SCALAR WEIGHTS_0 to VEC4
+    # Convert float16 UVs to float32
     accessors = gltf.get('accessors', [])
     buffer_views = gltf.get('bufferViews', [])
 
-    # Find all TEXCOORD_0 accessors, SCALAR WEIGHTS_0 accessors, and remove problematic attributes
+    # Find all TEXCOORD_0 accessors, and remove problematic attributes
     uv_accessors = {}
-    scalar_weights_accessors = {}  # MSFS non-standard: SCALAR instead of VEC4
     for mesh in gltf.get('meshes', []):
         for prim in mesh.get('primitives', []):
             attrs = prim.get('attributes', {})
@@ -390,14 +399,6 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
                 acc_idx = attrs['TEXCOORD_0']
                 if acc_idx not in uv_accessors:
                     uv_accessors[acc_idx] = accessors[acc_idx]
-
-            # Check for non-standard SCALAR WEIGHTS_0 (should be VEC4 per glTF spec)
-            if 'WEIGHTS_0' in attrs:
-                acc_idx = attrs['WEIGHTS_0']
-                acc = accessors[acc_idx]
-                if acc['type'] == 'SCALAR':
-                    if acc_idx not in scalar_weights_accessors:
-                        scalar_weights_accessors[acc_idx] = acc
 
             # Attributes the app does not draw; JOINTS_0 and WEIGHTS_0 are the skin step's
             for attr in ['COLOR_0', 'TEXCOORD_1', 'TANGENT']:
@@ -434,31 +435,8 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
             'count': count
         }
 
-    # Add image data to bin_data
+    bin_data += b'\x00' * (-len(bin_data) % 4)
     current_offset = len(bin_data)
-    padding_needed = (4 - (current_offset % 4)) % 4
-    bin_data += b'\x00' * padding_needed
-    current_offset = len(bin_data)
-
-    for i, img_data in enumerate(image_buffers):
-        bv_index = len(gltf['bufferViews'])
-        gltf['bufferViews'].append({
-            'buffer': 0,
-            'byteOffset': current_offset,
-            'byteLength': len(img_data)
-        })
-
-        gltf['images'][i] = {
-            'bufferView': bv_index,
-            'mimeType': 'image/png'
-        }
-
-        bin_data += img_data
-        current_offset += len(img_data)
-
-        padding_needed = (4 - (current_offset % 4)) % 4
-        bin_data += b'\x00' * padding_needed
-        current_offset = len(bin_data)
 
     # Add float32 UV data
     uv_bv_start = current_offset
@@ -490,72 +468,18 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
         acc.pop('min', None)
         acc.pop('max', None)
 
-    # Convert SCALAR WEIGHTS_0 to VEC4 (MSFS non-standard format)
-    # glTF spec requires WEIGHTS_0 to be VEC4, but some AIG models use SCALAR
-    new_weights_data = bytearray()
-    weights_accessor_mapping = {}
-
-    for acc_idx, acc in scalar_weights_accessors.items():
-        bv = buffer_views[acc['bufferView']]
-        offset = bv.get('byteOffset', 0) + acc.get('byteOffset', 0)
-        stride = bv.get('byteStride', 4)  # SCALAR float = 4 bytes
-        count = acc['count']
-
-        # Read SCALAR weight and expand to VEC4 (w, 0, 0, 0)
-        weights_start = len(new_weights_data)
-        for i in range(count):
-            pos = offset + i * stride
-            if pos + 4 > len(bin_data):
-                raise ValueError(f"WEIGHTS_0 accessor reads past buffer end at position {pos}")
-            w = struct.unpack('<f', bytes(bin_data[pos:pos+4]))[0]
-            # Expand to VEC4: (w, 0, 0, 0) as normalized UNSIGNED_SHORT
-            w_ushort = min(65535, max(0, int(w * 65535)))
-            new_weights_data.extend(struct.pack('<4H', w_ushort, 0, 0, 0))
-
-        weights_accessor_mapping[acc_idx] = {
-            'offset': weights_start,
-            'count': count
-        }
-
-    # Add VEC4 weights data to buffer if we have any SCALAR weights to convert
-    if new_weights_data:
-        padding_needed = (4 - (current_offset % 4)) % 4
-        bin_data += b'\x00' * padding_needed
-        current_offset = len(bin_data)
-
-        weights_bv_start = current_offset
-        bin_data += new_weights_data
-        current_offset += len(new_weights_data)
-
-        # Create buffer view for converted weights
-        # Note: No byteStride needed - accessors are sequential, not interleaved
-        weights_buffer_view_idx = len(gltf['bufferViews'])
-        gltf['bufferViews'].append({
-            'buffer': 0,
-            'byteOffset': weights_bv_start,
-            'byteLength': len(new_weights_data)
-        })
-
-        # Update WEIGHTS_0 accessors from SCALAR FLOAT to VEC4 UNSIGNED_SHORT normalized
-        for acc_idx, mapping in weights_accessor_mapping.items():
-            acc = accessors[acc_idx]
-            acc['bufferView'] = weights_buffer_view_idx
-            acc['byteOffset'] = mapping['offset']
-            acc['componentType'] = 5123  # UNSIGNED_SHORT
-            acc['type'] = 'VEC4'
-            acc['normalized'] = True
-            acc.pop('min', None)
-            acc.pop('max', None)
-
     # The joints are read before the skins go: wing flex is not baked into them
     joints = gltf_skin.skin_joints(gltf)
     gltf_skin.place_skinned_meshes(gltf, warn)
 
     gltf_materials.convert_materials(gltf)
+    gltf_images.embed_images(
+        gltf, bin_data,
+        find=functools.partial(find_image_file, model_dir=model_dir, texture_dirs=search_dirs, package_root=package_root),
+        decode=lambda path, keep: convert_dds_to_png(path, texture_scale, keep_alpha=keep),
+        keep_alpha=alpha_images, warn=warn,
+    )
     gltf_geometry.rebuild_geometry(gltf, bin_data, warn)
-
-    # Update buffer size
-    gltf['buffers'] = [{'byteLength': len(bin_data)}]
 
     # Remove MSFS-specific extensions (exact matches)
     extensions_to_remove = ['MSFT_texture_dds']
@@ -670,6 +594,12 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
                 'aircraftFolder': source_metadata.get('aircraft_folder'),
             }
         }
+
+    gltf_compact.compact(gltf, bin_data)
+    # glTF allows no buffer of length 0
+    gltf['buffers'] = [{'byteLength': len(bin_data)}]
+    if not bin_data:
+        del gltf['buffers']
 
     # Serialize JSON
     json_str = serialize_gltf(gltf, (source_metadata or {}).get('livery_title') or output_path.name)

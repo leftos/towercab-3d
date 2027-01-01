@@ -291,6 +291,16 @@ class SkinPlacementTests(ConvertedModelTest):
         gltf = self.convert_in_a_process()
         self.assertEqual(gltf['scenes'][0]['nodes'], [0, len(gltf['nodes']) - 1])
 
+    def test_a_model_without_skins_loses_joints_and_weights(self) -> None:
+        mesh = self.model.mesh(CENTRED_AT_4_0_1)
+        attributes = self.model.gltf['meshes'][mesh]['primitives'][0]['attributes']
+        count = len(CENTRED_AT_4_0_1)
+        attributes['JOINTS_0'] = self.model.accessor([[0, 0, 0, 0]] * count, 'VEC4', SHORT)
+        attributes['WEIGHTS_0'] = self.model.accessor([1.0] * count, 'SCALAR')
+        self.model.node('hull', mesh=mesh)
+        gltf, _ = self.convert()
+        self.assertEqual(sorted(gltf['meshes'][0]['primitives'][0]['attributes']), ['POSITION', 'TEXCOORD_0'])
+
 
 if __name__ == '__main__':
     unittest.main()
