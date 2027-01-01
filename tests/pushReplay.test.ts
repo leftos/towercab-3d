@@ -10,7 +10,7 @@ import { useReplayStore } from '@/stores/replayStore'
 import type { AircraftObservation } from '@/types/aircraft-timeline'
 import type { Runway } from '@/types/airport'
 import type { ReplayExportDataV2 } from '@/types/replay'
-import { isOnRunway } from '@/utils/aircraft/flightPhaseDetector'
+import { isOnRunway } from '@/utils/aircraft/runwayGeometry'
 import { haversineDistanceFt } from '@/utils/aircraft/geoMath'
 import { findPush, type TugFacts, tugKindFor, tugStateAt } from '@/utils/aircraft/pushbackTug'
 import { pushReplay, SCENES } from '../scripts/dev/tugs/pushReplay'
@@ -26,10 +26,19 @@ const KSFO_RUNWAYS = [
   [37.626298, -122.393124, 37.61172, -122.358367, 118, 11381],
   [37.607898, -122.38295, 37.626476, -122.37063, 28, 7650],
   [37.606333, -122.381061, 37.627346, -122.367124, 28, 8660],
-].map(
-  ([lat, lon, highLat, highLon, headingTrue, lengthFt]) =>
-    ({ lengthFt, widthFt: 200, lowEnd: { lat, lon, headingTrue }, highEnd: { lat: highLat, lon: highLon } }) as Runway,
-)
+].map(([lat, lon, highLat, highLon, headingTrue, lengthFt], i): Runway => {
+  const end = { elevationFt: null, displacedThresholdFt: 0 }
+  return {
+    ident: `KSFO ${i}`,
+    lengthFt,
+    widthFt: 200,
+    surface: 'ASPH',
+    lighted: true,
+    closed: false,
+    lowEnd: { ...end, ident: 'low', lat, lon, headingTrue },
+    highEnd: { ...end, ident: 'high', lat: highLat, lon: highLon, headingTrue: (headingTrue + 180) % 360 },
+  }
+})
 
 const runwayFacts = (samples: AircraftObservation[]): TugFacts => ({
   droppedAt: null,
@@ -38,6 +47,10 @@ const runwayFacts = (samples: AircraftObservation[]): TugFacts => ({
     if (!sample) throw new Error(`no sample of ${time}`)
     return KSFO_RUNWAYS.some((runway) => isOnRunway(sample.latitude, sample.longitude, runway))
   },
+})
+
+it('the KSFO runways given to the tug rule have a surface', () => {
+  expect(KSFO_RUNWAYS.some((runway) => isOnRunway(37.621135, -122.375285, runway))).toBe(true)
 })
 
 beforeAll(async () => {

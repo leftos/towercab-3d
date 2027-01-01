@@ -174,7 +174,6 @@ it('7.2 the go-around vertical-rate fallback compares fpm against its 300 thresh
       endIdent: '09',
       distanceNm: 2.5,
       distanceFt: 2.5 * 6076.12,
-      isAligned: true,
       isInbound: true,
       lateralOffsetFt: 0,
     }

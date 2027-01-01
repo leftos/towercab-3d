@@ -56,6 +56,9 @@ export const STOPPED_SPEED_KTS = 2
  */
 export const ROLL_MIN_SPEED_KTS = 15
 
+/** The speed from which an aircraft shown rolling out and not touched down reads Short final again (kt) */
+export const SHORT_FINAL_AGAIN_MIN_SPEED_KTS = 25
+
 /**
  * Drawn groundspeed at or above which the measured acceleration of a source that reports every 15 s scores a roll,
  * either sign: no aircraft taxis this fast, so a change of speed above it is a takeoff or landing roll.
@@ -127,8 +130,11 @@ export const HOLDING_SHORT_DISTANCE_FT = 500
 /** Runway width buffer for on-runway detection */
 export const RUNWAY_WIDTH_BUFFER_FT = 150
 
-/** Minimum runway length before data quality is suspect */
-export const MIN_RUNWAY_LENGTH_FT = 500
+/** How far past a runway's pavement at each end an aircraft aligned with it still counts as on it */
+export const RUNWAY_END_MARGIN_FT = 200
+
+/** Ends of a runway closer together than this are one point: they draw no line and hold no surface */
+export const RUNWAY_MIN_LINE_FT = 100
 
 // ============================================================================
 // VERTICAL RATE THRESHOLDS (feet per minute)

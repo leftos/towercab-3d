@@ -38,6 +38,30 @@ async function loadedElevations(csv: string, tableBody: string | null): Promise<
   return [runway.lowEnd.elevationFt, runway.highEnd.elevationFt]
 }
 
+describe('RunwayService end coordinates', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['latitude', ',-87.931584'],
+    ['longitude', '41.98831,'],
+  ])('an end without its %s has no coordinates', async (_missing, coordinates) => {
+    stubFetch(runwayFile('', '').replace('41.98831,-87.931584', coordinates), table({}))
+    const { runwayService } = await import('@/services/RunwayService')
+    await runwayService.loadRunways()
+    const [{ lowEnd }] = runwayService.getRunwaysForAirport('KORD')
+    expect([lowEnd.lat, lowEnd.lon]).toEqual([0, 0])
+    expect(runwayService.getRunwaysWithCoordinates('KORD')).toEqual([])
+  })
+})
+
 describe('RunwayService end elevations', () => {
   let logError: ReturnType<typeof vi.spyOn>
 

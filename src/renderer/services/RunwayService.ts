@@ -282,9 +282,10 @@ class RunwayService {
   ): RunwayEnd | null {
     if (!ident) return null
 
-    // Parse coordinates, defaulting to 0 if missing (will be interpolated from other end)
-    const parsedLat = parseFloat(lat) || 0
-    const parsedLon = parseFloat(lon) || 0
+    // An end without both coordinates has none, which 0, 0 stands for
+    const hasCoordinates = Number.isFinite(parseFloat(lat)) && Number.isFinite(parseFloat(lon))
+    const parsedLat = hasCoordinates ? parseFloat(lat) : 0
+    const parsedLon = hasCoordinates ? parseFloat(lon) : 0
 
     // Parse heading, calculate from ident if missing
     let parsedHeading = parseFloat(heading)

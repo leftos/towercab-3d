@@ -65,7 +65,6 @@ export interface RunwayProximity {
   endIdent: string
   distanceNm: number
   distanceFt: number
-  isAligned: boolean
   isInbound: boolean
   /** Lateral offset from extended centerline in feet (for parallel runway disambiguation) */
   lateralOffsetFt: number

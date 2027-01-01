@@ -32,6 +32,7 @@ import {
   STICKY_PHASE_EXIT_TIMES,
   SUSTAINED_APPROACH_THRESHOLD_MS,
 } from '@/constants'
+import { ROLL_CERTAIN_SPEED_KTS } from '@/constants/flightPhase'
 import type { AircraftObservation } from '../../types/aircraft-timeline'
 import type { InterpolatedAircraftState } from '../../types/vatsim'
 import {
@@ -87,6 +88,11 @@ interface PhaseStabilizationState {
   // The aircraft's time on the runway, null while it is not on one
   stay: RunwayStay | null
 
+  // The runway end named with the confirmed phase, null for a phase that names none
+  runway: string | null
+  // The runway end it landed on, null until its rollout is shown and again once it flies, takes off or has taxied off
+  landedOn: string | null
+
   // Reported altitudes (ft) of the last GO_AROUND_LOWEST_WINDOW_MS, for a source that reports every few seconds
   altitudes: { timestamp: number; altitudeFt: number }[]
   // The altitude (ft) it last touched down at, null once it has been NEW_APPROACH_MIN_HEIGHT_FT above that
@@ -99,12 +105,12 @@ const stabilizationStates = new Map<string, PhaseStabilizationState>()
 /**
  * Get or create stabilization state for an aircraft.
  */
-function getOrCreateState(callsign: string, initialPhase: FlightPhase, now: number): PhaseStabilizationState {
+function getOrCreateState(callsign: string, initial: PhaseDetectionResult, now: number): PhaseStabilizationState {
   let state = stabilizationStates.get(callsign)
   if (!state) {
     state = {
-      confirmedPhase: initialPhase,
-      candidatePhase: initialPhase,
+      confirmedPhase: initial.phase,
+      candidatePhase: initial.phase,
       candidateStartTime: now,
       phaseEntryTime: now,
       lastDisplayTime: now,
@@ -117,6 +123,8 @@ function getOrCreateState(callsign: string, initialPhase: FlightPhase, now: numb
       approachSeen: false,
       stay: null,
       altitudes: [],
+      runway: initial.runway,
+      landedOn: null,
       touchdownFt: null,
     }
     stabilizationStates.set(callsign, state)
@@ -144,6 +152,26 @@ export function phaseClock(callsign: string, displayTime: number): { now: number
     return { now: displayTime, isRestarted: true }
   }
   return { now: Math.max(displayTime, state.lastDisplayTime), isRestarted: false }
+}
+
+/**
+ * The runway end to name with an aircraft's confirmed phase.
+ *
+ * @param callsign Aircraft callsign
+ * @returns The end's ident, or null for a phase that names none and for an aircraft with no state
+ */
+export function shownRunway(callsign: string): string | null {
+  return stabilizationStates.get(callsign)?.runway ?? null
+}
+
+/**
+ * Whether an aircraft has been shown rolling out since it last flew, took off or taxied off the runway.
+ *
+ * @param callsign Aircraft callsign
+ * @returns True while the end it landed on is kept
+ */
+export function hasRolledOut(callsign: string): boolean {
+  return (stabilizationStates.get(callsign)?.landedOn ?? null) !== null
 }
 
 /**
@@ -650,7 +678,7 @@ function resolveWithoutStay(
 ): FlightPhase {
   // A takeoff that skips or lifts off after a touch and go is not back on final
   const isSkipping = state.touchdownFt !== null && isFinalPhase(rawPhase)
-  if (isSkipping && state.confirmedPhase === 'departure_roll') return state.confirmedPhase
+  if (isSkipping && isRollPhase(state.confirmedPhase)) return state.confirmedPhase
   const rolled = resolveRollPhase(rawPhase, frame, state)
   const distanced = applyFinalDistance(rolled, state.distanceState)
   const checked = resolveGoAround(distanced, frame, state)
@@ -708,6 +736,44 @@ function applyDwell(state: PhaseStabilizationState, phase: FlightPhase, now: num
   return state.confirmedPhase
 }
 
+/** Names a rollout after the end it landed on, which it keeps when it turns around to backtrack or hover-taxi back */
+function nameLanding(state: PhaseStabilizationState, end: string | null): void {
+  state.landedOn ??= end
+  state.runway = state.landedOn
+}
+
+const FLYING_PHASES: ReadonlySet<FlightPhase> = new Set(['departing_climb', 'go_around', 'short_final', 'long_final'])
+
+/**
+ * Forgets the end landed on once the aircraft flies again, has taxied off the runway, or is shown taking off. A roll it
+ * is shown Rolling in at a speed a taxi has too, as a backtrack from VATSIM, is no takeoff.
+ */
+function forgetLandedEnd(state: PhaseStabilizationState, surface: RunwaySurface | null, speedKts: number): void {
+  const phase = state.confirmedPhase
+  const isTakingOff = phase === 'departure_roll' && speedKts >= ROLL_CERTAIN_SPEED_KTS
+  const hasTaxiedOff = surface === null && TAXI_PHASES.has(phase)
+  if (isTakingOff || hasTaxiedOff || FLYING_PHASES.has(phase)) state.landedOn = null
+}
+
+/**
+ * Keeps the runway named with the confirmed phase: while another phase waits out its dwell, the name stays with the one
+ * shown. A roll shown on keeps its name through a frame that has none.
+ */
+function updateRunway(
+  state: PhaseStabilizationState,
+  before: FlightPhase,
+  phase: FlightPhase,
+  end: string | null,
+): void {
+  if (phase !== state.confirmedPhase) return
+  if (phase === 'landing_roll' && (state.stay?.landed || state.landedOn !== null)) {
+    nameLanding(state, end)
+    return
+  }
+  const isNamelessInRoll = end === null && phase === before && isRollPhase(phase)
+  if (!isNamelessInRoll) state.runway = end
+}
+
 // ============================================================================
 // MAIN STABILIZATION FUNCTION
 // ============================================================================
@@ -740,7 +806,7 @@ export function stabilizePhase(
   const { now } = phaseClock(callsign, aircraft.displayTime)
   const rawPhase = rawResult.phase
   const isFirstSeen = !stabilizationStates.has(callsign)
-  const state = getOrCreateState(callsign, rawPhase, now)
+  const state = getOrCreateState(callsign, rawResult, now)
   state.lastDisplayTime = now
 
   const reportsOften = isReportedOften(shown, aircraft.displayTime)
@@ -763,7 +829,10 @@ export function stabilizePhase(
 
   // A source that reports every 15 s cannot show the height gained in time, so its go-around needs no such proof
   const isProven = phase !== 'go_around' || !reportsOften || hasGainedHeight(state)
+  const before = state.confirmedPhase
   const confirmed = applyDwell(state, phase, now, isProven)
+  updateRunway(state, before, phase, rawResult.runway)
   updateLandingEvidence(state, stayPhase, rawResult.runwaySurface)
+  forgetLandedEnd(state, rawResult.runwaySurface, aircraft.interpolatedGroundspeed)
   return confirmed
 }

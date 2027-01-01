@@ -183,12 +183,13 @@ export function advanceStay(stay: RunwayStay | null, frame: StayFrame | null, is
 
 /**
  * Whether an aircraft that landed is taking off again: clearly faster than its slowest at a speed no aircraft taxis at,
- * or moving off from a stop.
+ * or moving off from a stop on the ground.
  */
 function takesOffAgain(stay: RunwayStay, frame: StayFrame): boolean {
   const gainKts = frame.speedKts - stay.lowestKts
   if (frame.speedKts >= ROLL_CERTAIN_SPEED_KTS && gainKts >= LANDED_ROLL_MIN_GAIN_KTS) return true
-  return stay.stopped && frame.speedKts >= ROLL_MIN_SPEED_KTS && isAccelerating(frame)
+  // One in the air moves off from no stop: a helicopter's hover-taxi is no takeoff
+  return stay.stopped && frame.ground !== 'no' && frame.speedKts >= ROLL_MIN_SPEED_KTS && isAccelerating(frame)
 }
 
 /** Whether the stay began with a landing, as far as is known: an unmeasured acceleration still decides a first sight. */

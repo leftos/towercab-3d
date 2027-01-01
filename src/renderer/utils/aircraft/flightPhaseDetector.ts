@@ -15,12 +15,11 @@ import {
   LEVEL_TOUCHDOWN_MAX_DESCENT_FPM,
   LONG_FINAL_NM,
   METERS_TO_FEET,
-  MIN_RUNWAY_LENGTH_FT,
   PATTERN_ALTITUDE_FT,
   PATTERN_DISTANCE_NM,
   ROLL_MIN_SPEED_KTS,
   RUNWAY_ALIGNMENT_DEG,
-  RUNWAY_WIDTH_BUFFER_FT,
+  SHORT_FINAL_AGAIN_MIN_SPEED_KTS,
   SHORT_FINAL_NM,
   STOPPED_SPEED_KTS,
   TOUCHDOWN_AGL_FT,
@@ -30,18 +29,21 @@ import { isPushingBack } from '@/utils/aircraft/pushback'
 import { fieldElevationFt } from '@/utils/fieldElevation'
 import { geoidService } from '../../services/GeoidService'
 import type { AircraftObservation } from '../../types/aircraft-timeline'
-import type { Runway } from '../../types/airport'
+import type { Runway, RunwayEnd } from '../../types/airport'
 import type { InterpolatedAircraftState } from '../../types/vatsim'
 import { calculateBearing, haversineDistanceFt, haversineDistanceNm, headingDifference } from './geoMath'
 import {
   cleanupStabilizationStates,
   clearStabilizationStates,
   forgetStabilization,
+  hasRolledOut,
   isRollPhase,
   phaseClock,
   reportedMotion,
+  shownRunway,
   stabilizePhase,
 } from './phaseStabilization'
+import { isOnRunway, occupiedRunway, runwayBearing } from './runwayGeometry'
 import type { RunwaySurface } from './runwayStay'
 import type { FlightPhase, PhaseDetectionResult, RunwayProximity, SmartSortContext } from './types'
 
@@ -188,16 +190,6 @@ function isClimbingAfterApproach(
   return isClimbing && isFloatingAfterApproach(aircraft, aglFt, shown)
 }
 
-/** Short final, for an aircraft still in the air over the runway after an approach */
-function shortFinalOverRunway(nearestRwy: RunwayProximity | null): DetectedPhase {
-  return {
-    phase: 'short_final',
-    runway: nearestRwy?.endIdent || null,
-    runwayDistance: nearestRwy?.distanceNm || null,
-    nearestRunway: nearestRwy,
-  }
-}
-
 /**
  * Drop the phase history of aircraft no longer in the active set (call periodically)
  */
@@ -249,22 +241,6 @@ function isAlignedWithHeading(
 }
 
 /**
- * Check if aircraft is aligned with a runway (either direction).
- * A runway has two valid headings (reciprocals, 180° apart).
- * Aircraft taking off on 27 (heading 270) are aligned even if closer to 09 threshold.
- */
-function isAlignedWithRunway(
-  aircraftHeading: number,
-  runway: Runway,
-  tolerance: number = RUNWAY_ALIGNMENT_DEG,
-): boolean {
-  return (
-    isAlignedWithHeading(aircraftHeading, runway.lowEnd.headingTrue, tolerance) ||
-    isAlignedWithHeading(aircraftHeading, runway.highEnd.headingTrue, tolerance)
-  )
-}
-
-/**
  * Check if aircraft is inbound to a runway threshold
  */
 function isInboundToThreshold(
@@ -277,60 +253,6 @@ function isInboundToThreshold(
   const bearingToThreshold = calculateBearing(aircraftLat, aircraftLon, thresholdLat, thresholdLon)
   const diff = Math.abs(headingDifference(aircraftHeading, bearingToThreshold))
   return diff <= 30 // Within 30 degrees of heading toward threshold
-}
-
-/**
- * Check if aircraft is likely on a runway surface.
- *
- * This uses a simplified geometric approximation for performance:
- * 1. First checks if aircraft is within runway length of both thresholds
- *    (ensures aircraft is roughly "between" the two ends)
- * 2. Then calculates lateral distance from centerline using bearing math
- *
- * Note: This approximation may include areas slightly beyond thresholds
- * (overrun/stopway areas) which is acceptable for tower controller purposes
- * since aircraft in those areas are still operationally "on the runway".
- *
- * A more precise algorithm would use point-in-polygon with runway corners,
- * but the haversine + bearing approach is faster for real-time use.
- */
-export function isOnRunway(aircraftLat: number, aircraftLon: number, runway: Runway): boolean {
-  // Skip runways with missing coordinate data (both ends must have valid coords)
-  if ((runway.lowEnd.lat === 0 && runway.lowEnd.lon === 0) || (runway.highEnd.lat === 0 && runway.highEnd.lon === 0)) {
-    return false
-  }
-
-  const distToLow = haversineDistanceFt(aircraftLat, aircraftLon, runway.lowEnd.lat, runway.lowEnd.lon)
-  const distToHigh = haversineDistanceFt(aircraftLat, aircraftLon, runway.highEnd.lat, runway.highEnd.lon)
-
-  // Check if aircraft is roughly between thresholds
-  // Must be within runway length distance from both ends
-  let runwayLengthFt = runway.lengthFt
-  if (!runwayLengthFt || runwayLengthFt < MIN_RUNWAY_LENGTH_FT) {
-    // Fallback: estimate length from threshold distance if data is missing/suspect
-    const estimatedLength = haversineDistanceFt(
-      runway.lowEnd.lat,
-      runway.lowEnd.lon,
-      runway.highEnd.lat,
-      runway.highEnd.lon,
-    )
-    runwayLengthFt = estimatedLength > MIN_RUNWAY_LENGTH_FT ? estimatedLength : 10000
-  }
-  if (distToLow > runwayLengthFt || distToHigh > runwayLengthFt) {
-    return false
-  }
-
-  // Calculate lateral (perpendicular) distance from runway centerline
-  // by finding the angle between runway heading and bearing to aircraft
-  const runwayHeading = runway.lowEnd.headingTrue
-  const bearingFromLow = calculateBearing(runway.lowEnd.lat, runway.lowEnd.lon, aircraftLat, aircraftLon)
-  const angleOff = Math.abs(headingDifference(runwayHeading, bearingFromLow))
-  const lateralDistFt = distToLow * Math.sin((angleOff * Math.PI) / 180)
-
-  // Allow runway half-width plus buffer for GPS inaccuracy
-  // Use 75ft default (typical GA runway) instead of 150ft to avoid false positives
-  const runwayHalfWidth = (runway.widthFt || 75) / 2 + RUNWAY_WIDTH_BUFFER_FT
-  return lateralDistFt <= runwayHalfWidth
 }
 
 // ============================================================================
@@ -367,6 +289,39 @@ function calculateLateralOffset(
   return lateralFt
 }
 
+/** One end of a runway as a match for a direction, or null when the direction is not along the runway from it */
+function matchEnd(
+  aircraftLat: number,
+  aircraftLon: number,
+  directionDeg: number,
+  runway: Runway,
+  end: RunwayEnd,
+): RunwayProximity | null {
+  const bearingDeg = runwayBearing(end, end === runway.lowEnd ? runway.highEnd : runway.lowEnd)
+  if (!isAlignedWithHeading(directionDeg, bearingDeg)) return null
+  const distNm = haversineDistanceNm(aircraftLat, aircraftLon, end.lat, end.lon)
+  return {
+    runway,
+    endIdent: end.ident,
+    distanceNm: distNm,
+    distanceFt: distNm * 6076.12,
+    isInbound: isInboundToThreshold(aircraftLat, aircraftLon, directionDeg, end.lat, end.lon),
+    lateralOffsetFt: calculateLateralOffset(aircraftLat, aircraftLon, end.lat, end.lon, bearingDeg),
+  }
+}
+
+/**
+ * Whether a match beats the best so far: the smaller lateral offset, which tells parallel runways apart. Past 10 nm a
+ * distance penalty is added, for the divergence of the extended centerlines.
+ */
+function isBetterMatch(match: RunwayProximity, best: RunwayProximity | null): boolean {
+  if (!best) return true
+  const ranked = (of: RunwayProximity) =>
+    of.distanceNm > 10 ? of.lateralOffsetFt + (of.distanceNm - 10) * 100 : of.lateralOffsetFt
+  const offset = ranked(match)
+  return offset < ranked(best) || (offset === best.lateralOffsetFt && match.distanceNm < best.distanceNm)
+}
+
 /**
  * Find a runway the aircraft is aligned with (by heading or track for approaches).
  * For parallel runways, uses lateral offset to pick the correct one.
@@ -378,114 +333,22 @@ function findAlignedRunway(
   aircraftHeadingOrTrack: number,
   runways: Runway[],
 ): RunwayProximity | null {
-  if (runways.length === 0) return null
-
   let bestMatch: RunwayProximity | null = null
-
-  for (const runway of runways) {
-    // Skip runways with missing coordinate data (require both ends)
-    if (
-      (runway.lowEnd.lat === 0 && runway.lowEnd.lon === 0) ||
-      (runway.highEnd.lat === 0 && runway.highEnd.lon === 0)
-    ) {
-      continue
-    }
-
-    // Check low end - aircraft aligned with this threshold's heading
-    const isAlignedLow = isAlignedWithHeading(aircraftHeadingOrTrack, runway.lowEnd.headingTrue)
-    if (isAlignedLow) {
-      const distNm = haversineDistanceNm(aircraftLat, aircraftLon, runway.lowEnd.lat, runway.lowEnd.lon)
-      const isInbound = isInboundToThreshold(
-        aircraftLat,
-        aircraftLon,
-        aircraftHeadingOrTrack,
-        runway.lowEnd.lat,
-        runway.lowEnd.lon,
-      )
-      const lateralOffsetFt = calculateLateralOffset(
-        aircraftLat,
-        aircraftLon,
-        runway.lowEnd.lat,
-        runway.lowEnd.lon,
-        runway.lowEnd.headingTrue,
-      )
-      // For parallel runways: prefer smaller lateral offset
-      // At extreme distances (>10nm), add distance penalty to offset comparison
-      // to account for extended centerline divergence
-      const adjustedOffset = distNm > 10 ? lateralOffsetFt + (distNm - 10) * 100 : lateralOffsetFt
-      const isBetterMatch =
-        !bestMatch ||
-        adjustedOffset <
-          (bestMatch.distanceNm > 10
-            ? bestMatch.lateralOffsetFt + (bestMatch.distanceNm - 10) * 100
-            : bestMatch.lateralOffsetFt) ||
-        (adjustedOffset === bestMatch.lateralOffsetFt && distNm < bestMatch.distanceNm)
-
-      if (isBetterMatch) {
-        bestMatch = {
-          runway,
-          endIdent: runway.lowEnd.ident,
-          distanceNm: distNm,
-          distanceFt: distNm * 6076.12,
-          isAligned: true,
-          isInbound,
-          lateralOffsetFt,
-        }
-      }
-    }
-
-    // Check high end - aircraft aligned with this threshold's heading
-    const isAlignedHigh = isAlignedWithHeading(aircraftHeadingOrTrack, runway.highEnd.headingTrue)
-    if (isAlignedHigh) {
-      const distNm = haversineDistanceNm(aircraftLat, aircraftLon, runway.highEnd.lat, runway.highEnd.lon)
-      const isInbound = isInboundToThreshold(
-        aircraftLat,
-        aircraftLon,
-        aircraftHeadingOrTrack,
-        runway.highEnd.lat,
-        runway.highEnd.lon,
-      )
-      const lateralOffsetFt = calculateLateralOffset(
-        aircraftLat,
-        aircraftLon,
-        runway.highEnd.lat,
-        runway.highEnd.lon,
-        runway.highEnd.headingTrue,
-      )
-      // For parallel runways: prefer smaller lateral offset with distance adjustment
-      const adjustedOffset = distNm > 10 ? lateralOffsetFt + (distNm - 10) * 100 : lateralOffsetFt
-      const isBetterMatch =
-        !bestMatch ||
-        adjustedOffset <
-          (bestMatch.distanceNm > 10
-            ? bestMatch.lateralOffsetFt + (bestMatch.distanceNm - 10) * 100
-            : bestMatch.lateralOffsetFt) ||
-        (adjustedOffset === bestMatch.lateralOffsetFt && distNm < bestMatch.distanceNm)
-
-      if (isBetterMatch) {
-        bestMatch = {
-          runway,
-          endIdent: runway.highEnd.ident,
-          distanceNm: distNm,
-          distanceFt: distNm * 6076.12,
-          isAligned: true,
-          isInbound,
-          lateralOffsetFt,
-        }
-      }
+  // A runway's line is that between its ends, so one without both coordinates has none
+  const located = runways.filter(({ lowEnd, highEnd }) =>
+    [lowEnd, highEnd].every(({ lat, lon }) => lat !== 0 || lon !== 0),
+  )
+  for (const runway of located) {
+    for (const end of [runway.lowEnd, runway.highEnd]) {
+      const match = matchEnd(aircraftLat, aircraftLon, aircraftHeadingOrTrack, runway, end)
+      if (match && isBetterMatch(match, bestMatch)) bestMatch = match
     }
   }
-
   return bestMatch
 }
 
 /**
  * Find the nearest runway threshold and compute proximity data.
- *
- * IMPORTANT: The `isAligned` field indicates whether the aircraft is aligned
- * with the RUNWAY (either direction), not just the nearest threshold. This is
- * crucial for detecting aircraft on takeoff/landing roll - an aircraft taking
- * off on runway 27 should be marked as aligned even if closer to the 09 threshold.
  */
 function findNearestRunwayThreshold(
   aircraftLat: number,
@@ -505,11 +368,6 @@ function findNearestRunwayThreshold(
     ) {
       continue
     }
-
-    // Check alignment with the RUNWAY (either direction), not just one threshold
-    // This fixes the bug where aircraft taking off on 27 were marked as "taxi"
-    // because they were closer to the 09 threshold
-    const isAlignedWithRwy = isAlignedWithRunway(aircraftHeading, runway)
 
     // Check low end
     const distToLowNm = haversineDistanceNm(aircraftLat, aircraftLon, runway.lowEnd.lat, runway.lowEnd.lon)
@@ -553,7 +411,6 @@ function findNearestRunwayThreshold(
           endIdent: runway.lowEnd.ident,
           distanceNm: distToLowNm,
           distanceFt: distToLowNm * 6076.12,
-          isAligned: isAlignedWithRwy,
           isInbound: isInboundLow,
           lateralOffsetFt: lateralOffsetLowFt,
         }
@@ -565,7 +422,6 @@ function findNearestRunwayThreshold(
           endIdent: runway.highEnd.ident,
           distanceNm: distToHighNm,
           distanceFt: distToHighNm * 6076.12,
-          isAligned: isAlignedWithRwy,
           isInbound: isInboundHigh,
           lateralOffsetFt: lateralOffsetHighFt,
         }
@@ -631,6 +487,8 @@ interface RawDetectionInputs {
   verticalRateFpm: number
   distFromAirportNm: number
   nearestRwy: RunwayProximity | null
+  /** The runway it is on and points along, null for none */
+  occupied: RunwayProximity | null
   departureIcao: string
   arrivalIcao: string
   isArrivingHere: boolean
@@ -688,6 +546,7 @@ function readDetectionInputs(
     verticalRateFpm: aircraft.verticalRate * METERS_TO_FEET, // m/min to ft/min
     distFromAirportNm: haversineDistanceNm(lat, lon, context.airportLat, context.airportLon),
     nearestRwy: findNearestRunwayThreshold(lat, lon, aircraft.interpolatedHeading, context.runways),
+    occupied: occupiedRunway(lat, lon, aircraft.interpolatedHeading, context.runways),
     ...readFlightPlan(aircraft, context),
   }
 }
@@ -712,13 +571,9 @@ function atRunwayEnd(inputs: RawDetectionInputs, phase: FlightPhase, end: Runway
   return { phase, runway: end.endIdent, runwayDistance: end.distanceNm, nearestRunway: inputs.nearestRwy }
 }
 
-/** Whether the aircraft is over a runway surface, checking the nearest runway before the others */
-function isOverRunwaySurface({ lat, lon, nearestRwy, context }: RawDetectionInputs): boolean {
-  if (!nearestRwy) return false
-  return (
-    isOnRunway(lat, lon, nearestRwy.runway) ||
-    context.runways.some((r) => r !== nearestRwy.runway && isOnRunway(lat, lon, r))
-  )
+/** Whether the aircraft is over a runway surface: between a runway's ends, or along one just past an end */
+function isOverRunwaySurface({ lat, lon, occupied, context }: RawDetectionInputs): boolean {
+  return occupied !== null || context.runways.some((r) => isOnRunway(lat, lon, r))
 }
 
 /** Whether the runway surface phases apply: over a runway, low, and not climbing away from an approach */
@@ -741,11 +596,28 @@ function detectRollPhase({ aircraft, isArrivingHere }: RawDetectionInputs): Flig
   return isArrivingHere ? 'landing_roll' : 'departure_roll'
 }
 
+/**
+ * Whether an aircraft over the runway after an approach still has to land, and does not hover. One already shown rolling
+ * out takes more speed to read so, which keeps a hover-taxi from going back to it.
+ */
+function isShortFinalOverRunway({ aircraft, aglFt, shown, speedKts }: RawDetectionInputs): boolean {
+  const minKts = hasRolledOut(aircraft.callsign) ? SHORT_FINAL_AGAIN_MIN_SPEED_KTS : ROLL_MIN_SPEED_KTS
+  return speedKts >= minKts && isFloatingAfterApproach(aircraft, aglFt, shown)
+}
+
+/** Short final, for the runway end its track runs along, as on the approach before it */
+function shortFinalOverRunway(inputs: RawDetectionInputs): DetectedPhase {
+  const { lat, lon, track, context } = inputs
+  // The runway under it first: one whose extended line only crosses that one would otherwise take the name
+  const end = occupiedRunway(lat, lon, track, context.runways) ?? findAlignedRunway(lat, lon, track, context.runways)
+  return end ? atRunwayEnd(inputs, 'short_final', end) : withoutRunway(inputs, 'short_final')
+}
+
 function detectRunwaySurfacePhase(inputs: RawDetectionInputs): DetectedPhase {
-  // Must be aligned with runway for departure/landing roll, otherwise crossing
-  if (!(inputs.nearestRwy?.isAligned ?? false)) return withoutRunway(inputs, 'active_taxi')
-  if (inputs.speedKts < ROLL_MIN_SPEED_KTS) return atNearestRunway(inputs, 'lined_up')
-  return atNearestRunway(inputs, detectRollPhase(inputs))
+  // Without a runway it points along, it is crossing one
+  if (!inputs.occupied) return withoutRunway(inputs, 'active_taxi')
+  const phase = inputs.speedKts < ROLL_MIN_SPEED_KTS ? 'lined_up' : detectRollPhase(inputs)
+  return atRunwayEnd(inputs, phase, inputs.occupied)
 }
 
 /** Stopped near a runway threshold but not on the runway */
@@ -891,10 +763,8 @@ function detectRawFlightPhase(
   const inputs = readDetectionInputs(aircraft, context, shown)
   // Runway surface phases come FIRST regardless of speed - a takeoff roll can exceed 80+ kts before liftoff
   if (isRunwaySurfaceFrame(inputs)) {
-    if (isFloatingAfterApproach(aircraft, inputs.aglFt, shown)) {
-      return { ...shortFinalOverRunway(inputs.nearestRwy), runwaySurface: null }
-    }
-    const aligned = inputs.nearestRwy?.isAligned ?? false
+    if (isShortFinalOverRunway(inputs)) return { ...shortFinalOverRunway(inputs), runwaySurface: null }
+    const aligned = inputs.occupied !== null
     const runwaySurface = { aligned, onGround: isTouchedDown(aircraft, inputs.aglFt, shown) }
     return { ...detectRunwaySurfacePhase(inputs), runwaySurface }
   }
@@ -943,7 +813,7 @@ export function detectFlightPhase(
 
   return {
     phase: stabilizedPhase,
-    runway: raw.runway,
+    runway: shownRunway(aircraft.callsign),
     runwayDistance: raw.runwayDistance,
   }
 }
