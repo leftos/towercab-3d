@@ -51,7 +51,7 @@ Texture directories are discovered case-insensitively, matching any folder conta
 
 `embed_images` in `gltf_images.py` runs once the materials are simplified ("Material Simplification"). It reads and decodes only the images a drawn part shows; the others go in the last step ("Buffer Assembly"). For each such image:
 
-1. **Find texture file**: by the file name alone, whatever folder path the URI carries (`image_file_name`), in the model directory and then the texture directories, with `.DDS`, `.dds`, `.PNG`, `.png`, `.png.dds`, `.PNG.DDS` or no ending added (`TEXTURE_EXTENSIONS`)
+1. **Find texture file**: by the file name alone, whatever folder path the URI carries (`image_file_name`), in the model directory and then the texture directories, with `.DDS`, `.dds`, `.PNG`, `.png`, `.png.dds`, `.PNG.DDS` or no ending added (`TEXTURE_EXTENSIONS`); when none matches, the search runs again with the name's own ending (and a `.PNG` before it) taken off (`find_image_file`)
 2. **Convert DDS**:
    - Decode with Pillow, which handles the DDS formats MSFS uses (BC1/BC3/BC5/BC7 and DX10)
    - Create a neutral placeholder if Pillow can't decode the format
@@ -294,27 +294,7 @@ Landing gear extension (c_gear) has no identity keyframe:
   All frames are far from identity - this is correct behavior
 ```
 
-**Fix**: For rotation channels, scan all keyframes to find the one closest to identity quaternion `[0,0,0,1]`. If a near-identity keyframe exists (angle < 5°), use that instead of frame 0:
-
-```python
-# For rotations, find the keyframe closest to identity quaternion
-if target_path == 'rotation' and keyframe_count > 1:
-    min_angle = float('inf')
-    best_frame = 0
-
-    for i in range(keyframe_count):
-        quat = struct.unpack_from('<4f', bin_data, frame_offset)
-        # Angle from identity = 2 * acos(w)
-        angle = 2 * math.acos(max(-1.0, min(1.0, quat[3])))
-
-        if angle < min_angle:
-            min_angle = angle
-            best_frame = i
-
-    # Use identity frame if close enough (< 5°)
-    if min_angle < 0.087:  # 5 degrees in radians
-        keyframe_to_use = best_frame
-```
+**Fix**: For rotation channels, scan all keyframes to find the one closest to identity quaternion `[0,0,0,1]`. If a near-identity keyframe exists (angle < 5°), use that instead of frame 0 (`_neutral_key` in `gltf_pose.py`).
 
 **Result**:
 - **Steering wheels**: Point straight forward (identity quaternion used)

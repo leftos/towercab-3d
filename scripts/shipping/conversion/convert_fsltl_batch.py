@@ -71,10 +71,11 @@ except Exception as e:
 #   4: Fixed model.cfg parsing to read GLTF filename from XML (fixes wrong engine variant textures)
 #   5: Fixed base_container resolution for FSLTL freighter variants (e.g., B77LF, B744F)
 #   6: Rust now handles model.cfg parsing (fixes wrong engine variant for liveries)
+#   7: Frost materials (MSFS 2024) take a solid color sampled from the livery texture
 #   8: Exclude cargo/attachment GLTFs from model selection
 #   9: The app hands over a JSON job; output names are a sanitized title plus a hash of it
 #   10: Each material draws its own part of a mesh, normals are kept with the winding they belong to, see-through
-#      materials stay see-through, frost layers are left out
+#      materials stay see-through, frost layers and parts the livery hides are left out
 #   11: Skinned wings, flaps and slats stand where the aircraft has them; rudders, elevators and ailerons are neutral;
 #       missing textures give grey or no parts; textures have mipmaps; unused data is left out
 CONVERTER_VERSION = 11  # Bump when converter output changes

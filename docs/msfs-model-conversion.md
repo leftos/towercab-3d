@@ -68,7 +68,7 @@ Our converter transforms these into self-contained GLB files with embedded PNG t
 
 Entry points per layer:
 
-- `MSFSModelConversionService`: `initialize()` detects FSLTL and AIG in the Community folder and builds the model indexes. `resolveSourceModel()` finds a model by name, honouring source priority; `matchCandidates()` gives the models to try for an aircraft, best first, as `utils/aircraft/matchModel.ts` orders them.
+- `MSFSModelConversionService`: `initialize()` detects FSLTL and AIG in the Community folder and has `msfs/` build the model indexes, which it holds. `resolveSourceModel()` finds a model by name, honouring source priority; `matchCandidates()` gives the models to try for an aircraft, best first, as `utils/aircraft/matchModel.ts` orders them.
 
   `convertModel()` queues a conversion through the Rust backend: 2 at a time on the desktop, while a remote browser asks `POST /api/msfs/convert`, 1 at a time, and retries a 503 up to 3 times. The service also keeps the memory and disk cache with LRU eviction.
 - `src-tauri/src/msfs/` (the commands are in `mod.rs`, indexing in `listing.rs`): `detect_msfs_installations()` finds the FSLTL and AIG folders; `list_fsltl_models()` / `list_aig_models()` parse `aircraft.cfg` and index liveries with their own texture folders and `texture.cfg` fallbacks. Model indexes are held in memory and cached as JSON files, and only changed aircraft folders are re-indexed (see [Model Index Cache](msfs-model-index.md#model-index-cache)).
