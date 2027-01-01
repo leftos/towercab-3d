@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
- * Which aircraft with a single report that moves the window draws: one it drew in its last frame, within its exact data
- * radius. Distances are north of the reference.
+ * Which aircraft with a single report that moves the window draws: one it drew in its last frame of the same traffic,
+ * within its exact data radius. Distances are north of the reference.
  */
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { SOURCE_DISPLAY_DELAYS } from '@/constants/aircraft-timeline'
@@ -108,7 +108,21 @@ it('an aircraft left with one moving report 5 NM outside the radius waits for it
   expect(isDrawnAt(67)).toBe(true)
 })
 
-it('a callsign live had just drawn is drawn after an import that has one moving report of it', () => {
+it('an aircraft just drawn stays drawn when a vNAS drop leaves it one moving report', () => {
+  store().clear()
+  for (let s = 70; s <= 75; s++) {
+    vi.setSystemTime(T0 + s * 1000)
+    store().addObservation(NAME, sampleAt(s, 'vnas'), METADATA)
+  }
+  expect(isDrawnAt(76)).toBe(true)
+  vi.setSystemTime(T0 + 76_500)
+  store().addObservation(NAME, sampleAt(76.5), METADATA)
+  store().dropSourceObservations('vnas', [NAME])
+  expect(store().getTimeline(NAME)?.observations).toHaveLength(1)
+  expect(isDrawnAt(77)).toBe(true)
+})
+
+it('a file with one moving report of a callsign live had just drawn leaves it undrawn, as the file alone does', () => {
   store().clear()
   for (const s of [60, 75]) {
     vi.setSystemTime(T0 + s * 1000)
@@ -117,7 +131,6 @@ it('a callsign live had just drawn is drawn after an import that has one moving 
   expect(isDrawnAt(80)).toBe(true)
   const lone = { callsign: NAME, observations: [sampleAt(60)], metadata: METADATA, lastSource: 'vatsim' as const, lastReceivedAt: T0 }
   expect(useReplayStore.getState().importReplay({ version: 2, exportDate: '', appVersion: '', timelines: [lone] })).toBe(true)
-  expect(isDrawnAt(81)).toBe(true)
-  store().clear()
-  expect(isDrawnAt(82), 'gone with the file').toBe(false)
+  expect(store().getTimeline(NAME)?.observations).toHaveLength(1)
+  expect(isDrawnAt(81)).toBe(false)
 })

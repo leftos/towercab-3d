@@ -5,12 +5,8 @@
  * 150 ft rule; the existing extension below 2000 ft when descending; and an 8 s ease-out transition.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
-import {
-  calculateTargetGearProgress,
-  clearAllGearStates,
-  initializeGearState,
-  updateGearAnimation,
-} from '@/utils/gearAnimationController'
+import { calculateTargetGearProgress, initializeGearState, updateGearAnimation } from '@/utils/gearAnimationController'
+import { clearAllGearStates } from '@/utils/gearStates'
 
 const CLIMB_FPM = 2000
 const LEVEL_FPM = 0

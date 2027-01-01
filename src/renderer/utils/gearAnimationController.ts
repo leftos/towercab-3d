@@ -31,7 +31,8 @@
 
 import type * as Cesium from 'cesium'
 import type { GearContact, GearFrameInput } from '@/types'
-import { clearAllSurfaceStates, type SurfacePose } from '@/utils/surfaceAnimationController'
+import { type GearAnimationState, gearStates } from '@/utils/gearStates'
+import type { SurfacePose } from '@/utils/surfaceAnimationController'
 import { geoidService } from '../services/GeoidService'
 import {
   type AnimationSet,
@@ -89,55 +90,19 @@ export const DEFAULT_GEAR_CONFIG: GearAnimationConfig = {
 /** Seconds out of ground contact before a climbing aircraft retracts its gear (positive rate confirmed) */
 export const GEAR_RETRACT_MIN_AIRBORNE_SECONDS = 2
 
-/** Per-aircraft gear animation state */
-interface GearAnimationState {
-  /** Data-source time of the last frame in ground contact, or null when not in contact since it was drawn */
-  lastContactTime: number | null
-  /**
-   * Whether the leave-contact retract has been commanded since the last contact. While set and out of contact the
-   * gear holds its state (bar the extension when descending), so a later climb below retractAltitude does not retract.
-   */
-  leaveContactRetractDone: boolean
-  /** Current gear progress (0 = up, 1 = down) */
-  progress: number
-  /** Target gear progress */
-  targetProgress: number
-  /** Timestamp when transition started */
-  transitionStartTime: number
-  /** Progress when transition started */
-  transitionStartProgress: number
-  /** Whether currently transitioning */
-  isTransitioning: boolean
-}
-
-/** Gear animation states keyed by callsign */
-const gearStates = new Map<string, GearAnimationState>()
-
 /**
- * Get or create gear animation state for an aircraft
+ * The gear state of an aircraft; one without any, as after a file is opened, gets that of an aircraft that appears with
+ * this frame.
  */
-function getGearState(callsign: string): GearAnimationState {
-  let state = gearStates.get(callsign)
-  if (!state) {
-    state = {
-      lastContactTime: null,
-      leaveContactRetractDone: false,
-      progress: 1.0, // Start with gear down (safer default)
-      targetProgress: 1.0,
-      transitionStartTime: 0,
-      transitionStartProgress: 1.0,
-      isTransitioning: false,
-    }
-    gearStates.set(callsign, state)
-  }
-  return state
+function gearStateFor(callsign: string, frame: GearFrameInput, config: GearAnimationConfig): GearAnimationState {
+  const { altitudeFt, verticalRateFpm, inContact } = frame
+  return gearStates.get(callsign) ?? initializeGearState(callsign, altitudeFt, verticalRateFpm, inContact, config)
 }
 
 /**
  * Initialize gear state for a newly-appeared aircraft based on its current conditions.
  *
- * Unlike getGearState() which always defaults to gear-down, this function sets the
- * initial gear position based on the aircraft's current state:
+ * The initial gear position follows the aircraft's current state:
  * - Ground aircraft: gear down
  * - Low altitude or descending aircraft: gear down
  * - High altitude cruising/climbing aircraft: gear up
@@ -150,6 +115,7 @@ function getGearState(callsign: string): GearAnimationState {
  * @param verticalRate - Vertical rate in feet per minute (positive = climbing)
  * @param inContact - Whether the aircraft is in ground contact
  * @param config - Gear animation configuration
+ * @returns The state made
  */
 export function initializeGearState(
   callsign: string,
@@ -157,7 +123,7 @@ export function initializeGearState(
   verticalRate: number,
   inContact: boolean,
   config: GearAnimationConfig = DEFAULT_GEAR_CONFIG,
-): void {
+): GearAnimationState {
   // For NEW aircraft (verticalRate=0 indicates no history), be more conservative about gear state.
   // VATSIM can report high groundspeed for ground aircraft (landing roll, stale data, reconnects),
   // and altitude may be miscalculated before terrain sampling completes.
@@ -186,6 +152,7 @@ export function initializeGearState(
     isTransitioning: false,
   }
   gearStates.set(callsign, state)
+  return state
 }
 
 /**
@@ -298,7 +265,7 @@ export function updateGearAnimation(
   currentTime: number,
   config: GearAnimationConfig = DEFAULT_GEAR_CONFIG,
 ): number {
-  const state = getGearState(callsign)
+  const state = gearStateFor(callsign, frame, config)
   updateRememberedContact(state, frame, config)
   const contact: GearContact = {
     inContact: frame.inContact,
@@ -447,16 +414,6 @@ function easeOutCubic(t: number): number {
  */
 export function clearGearState(callsign: string): void {
   gearStates.delete(callsign)
-}
-
-/**
- * Clear all gear states
- */
-export function clearAllGearStates(): void {
-  gearStates.clear()
-  clearAllSurfaceStates()
-  animationSets.clear()
-  animationSetsLoading.clear()
 }
 
 /**

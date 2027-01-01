@@ -1,6 +1,6 @@
 /**
- * Owns what happens between the frames of two playback modes, restarting what the last mode built up, and the removal of
- * aircraft no longer in the data from every per-aircraft state.
+ * Owns what happens between the frames of two playback modes, restarting what the last mode built up, the fresh start of
+ * every aircraft once a file is opened, and the removal of aircraft no longer in the data from every per-aircraft state.
  */
 
 import { clearContactHolds, forgetContactHold } from '@/hooks/interpolation/contactHold'
@@ -18,11 +18,15 @@ import { clearTypeRests, forgetTypeRest } from '@/hooks/interpolation/typeRest'
 import type { getAircraftDataSource } from '@/hooks/useAircraftDataSource'
 import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import type { TimelineInterpolationResult } from '@/types/aircraft-timeline'
-import { forgetPhases } from '@/utils/aircraft/flightPhaseDetector'
+import { forgetPhases, resetPhases } from '@/utils/aircraft/flightPhaseDetector'
 import { clearRaisedRest, clearRaisedRests } from '@/utils/aircraft/restingHeight'
+import { clearAllGearStates } from '@/utils/gearStates'
 
 /** Track playback mode to detect mode changes */
 const sharedLastPlaybackModeRef = { current: 'live' as string }
+
+/** The timeline store's count of loads on the last frame */
+const sharedLastLoadsRef = { current: 0 }
 
 /** The live timelines as the last frame found them, when it was a buffer replay's; null after any other frame */
 const sharedReplayTimelinesRef: { current: { has(callsign: string): boolean } | null } = { current: null }
@@ -77,11 +81,25 @@ function removeReplayOnlyEntries(currentMode: ReturnType<typeof getAircraftDataS
   if (replayTimelines && currentMode !== 'replay') removeStaleEntries(replayTimelines)
 }
 
-/** Entering or leaving a playback mode: restart what the last mode's frames built up. */
+/** On the first frame after a file is opened, over whatever was drawn before: every aircraft starts as at first sight. */
+function restartOnLoad(): void {
+  const { loads } = useAircraftTimelineStore.getState()
+  if (loads === sharedLastLoadsRef.current) return
+  sharedLastLoadsRef.current = loads
+  removeStaleEntries({ has: () => false })
+  resetPhases()
+  clearAllGearStates()
+}
+
+/**
+ * Before a frame is worked out: start every aircraft afresh once a file is opened, and on entering or leaving a playback
+ * mode restart what the last mode's frames built up.
+ */
 export function handlePlaybackModeChange(currentMode: ReturnType<typeof getAircraftDataSource>['playbackMode']): void {
   const previousMode = sharedLastPlaybackModeRef.current
 
   noteOtherTraffic(currentMode !== previousMode)
+  restartOnLoad()
   removeReplayOnlyEntries(currentMode)
 
   if (currentMode !== previousMode) {
