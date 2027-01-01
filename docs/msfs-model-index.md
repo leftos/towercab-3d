@@ -57,13 +57,18 @@ When loading cached models on startup, the frontend deletes the converter's GLBs
 
 ### Cache Integrity
 
-- **Atomic GLB writes**: the converter writes each GLB to `.{name}.{pid}.tmp` beside the final name and renames it into place, so a failed or killed conversion never leaves a truncated GLB under the loaded name. At start the converter removes `.*.tmp` files older than one hour from its output folder.
+- **Atomic GLB writes**: a converter writes only to the path its job names, in `.tc3d-staging` inside the cache folder. There it writes `.{name}.{pid}.tmp` and renames it into place, and at start it removes `.*.tmp` files older than one hour.
+- **Publishing**: once the staged GLB passes "Verified output", `produce` in `src-tauri/src/model_cache/staging.rs` renames it to its name, so a failed or killed conversion never leaves a truncated GLB there.
+
+  The rename replaces only TowerCab's own outdated or damaged file. A current own file stays and is the answer, before any converter starts or after it ends. Anything else at the name fails the conversion and is left as it is.
+
+  A staged file is removed when its job ends, and one older than an hour before the next conversion. The staging folder stays, and a link in its place is refused. Its files are never listed or counted.
 - **Atomic index writes**: `save_model_cache` in `src-tauri/src/msfs/cache.rs` writes the model index to a temp file in the cache folder and renames it over `{source}_model_cache.json`.
 - **The cache folder**: `src-tauri/src/model_cache.rs` alone knows the folder in use: `msfsModels.cacheDirectory` when set, else `msfs_cache` in the app data folder. No command or route takes the folder, or a file's path, from its caller.
 - **Own files**: `own_file` in `model_cache.rs` is the one proof that a file may be deleted or shown to a browser. The file is a regular file (no link) directly in the folder, ends `.glb` in any case, embeds `asset.extras.towercab3d` and bears the name `output_file_name` derives from its source and title (compared without case).
 
   A file of converter version 8 or lower needs only the extras, its name following an older scheme. The start, the size limit and Clear Cache leave every other file, since a user may pick a folder that holds other models.
-- **Damaged GLBs**: `model_cache.rs` compares the length in each own GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no key or converter version (and logs a warning), so the app deletes it at start and converts the model again. One too damaged for its JSON to be read cannot be told from a foreign file and stays until its livery is converted again.
+- **Damaged GLBs**: `model_cache.rs` compares the length in each own GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no key or converter version (and logs a warning), so the app deletes it at start and converts the model again. One too damaged for its JSON to be read cannot be told from a foreign file and stays, and converting its livery fails until the file is moved out of the cache folder.
 - **Index path form**: every path in the index is joined by name, as the `model.cfg` or `base_container` spells it, never resolved through junctions. Canonical paths serve only comparisons and the package rule. `normalize_path_string` turns `\\?\UNC\server\share` into `\\server\share`, so a Community folder on a network share works.
 - **Index cache version**: `MODEL_CACHE_VERSION` in `src-tauri/src/msfs/cache.rs` names the cache format. The listing does not use a cache of another version and rebuilds it once with a full scan.
 
@@ -91,7 +96,7 @@ Every conversion, from the host window (`convert_msfs_model`) or a remote browse
 
 It owns the converter lookup (`find_converter`), the job writer, the output-name function, and the Windows job object that kills the converter's whole process tree. On other systems a kill ends only the converter's direct child, so a process it started can outlive the kill. There is no other way to start a converter: the batch start, cancel and progress commands, `get_converter_path` and their TypeScript wrappers are gone.
 
-- **Job and result**: the owner writes a JSON job (`job.json`: version, source, texture scale, `gltf_path`, `texture_dirs`, and each livery's title and absolute output path) into a fresh `tc3d-convert-*` folder under the system temp folder and runs `fsltl_converter --job <job> --result <result>`.
+- **Job and result**: the owner writes a JSON job (`job.json`: version, source, texture scale, `gltf_path`, `texture_dirs`, and each livery's title and absolute output path, in the cache's staging folder) into a fresh `tc3d-convert-*` folder under the system temp folder and runs `fsltl_converter --job <job> --result <result>`.
 
   The converter writes a JSON result (a `title`, `path`, `ok` and `error` per livery, plus `errors`) and exits 0 when every livery converted, 1 when one failed, 2 when the job is invalid. The folder is removed after the run; a folder older than a day, left by a crash, is swept when an owner starts. The converter reconfigures stdout and stderr to UTF-8, so a title outside the ANSI code page does not fail a finished conversion.
 - **Output names**: `conversion::output_file_name` is the one function naming a GLB: `{fsltl|aig}_{sanitized title}-{hash}.glb`. The title keeps `[A-Za-z0-9._-]`, every other character becomes `_`, runs of `_` collapse, edge `.`, `_` and `-` go, and it is cut at 80 characters; `hash` is the FNV-1a 32-bit hash of the unsanitized title as 8 hex digits, so titles that sanitize alike stay apart. The Python never names a file; it writes the `output` path it is given.
@@ -108,10 +113,10 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 - **Shared jobs**: callers asking for the same output file (cache directory plus file name), host or remote, share one job; a job runs on a task the owner spawns. A host joining a remote browser's job promotes it and is never refused; a joining remote takes no remote slot.
 
   Closing or reloading a browser tab cancels its conversion only while it is still queued, no other device waits for it and no host ever asked for it. A running conversion finishes and leaves its model.
-- **Verified output**: a conversion succeeds only when the output file exists, passes the GLB check (`is_accepted_glb` in `src-tauri/src/msfs/glb.rs`: the header length matches the file size), embeds the requested `liveryTitle` and is of the current converter version.
+- **Verified output**: a conversion succeeds only when the staged file exists, passes the GLB check (`is_accepted_glb` in `src-tauri/src/msfs/glb.rs`: the header length matches the file size), embeds the requested `liveryTitle` and is of the current converter version.
 
-  A verified file found after a timeout kill counts as success; a timed-out job that finds only an older file reports the timeout.
-- **Remote requests**: the model is looked up in the host's index first (enabled sources installed in the current Community folder), and an undamaged own file of the current converter version already in the cache folder is answered without a converter. Any other cached file is converted again.
+  A staged file that passes after a timeout kill counts as success; otherwise the job reports the timeout. The file is then published ([Cache Integrity](#cache-integrity)), and a publishing failure fails the conversion.
+- **Remote requests**: the model is looked up in the host's index first (enabled sources installed in the current Community folder), and an undamaged own file of the current converter version already in the cache folder is answered without a converter. An outdated or damaged own file is converted again and replaced; a file at that name that is not TowerCab's own fails the request and is left.
 
   A model not found while such a source is not yet listed in this session is HTTP 503 with `Retry-After: 30`. A refusal for load is HTTP 503 with `Retry-After: 30`. Remote conversions always use the host's `msfsModels.textureScale`, whatever the request says.
 - **Browser retries**: on a 503 the frontend re-queues that model after `Retry-After` seconds (30 when absent), up to 3 times, then gives up for now and pauses the host for 5 minutes. A remote browser converts 1 model at a time; the desktop converts 2.

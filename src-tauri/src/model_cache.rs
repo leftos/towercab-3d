@@ -3,6 +3,8 @@
 //! The host alone resolves the folder: no command or route takes it, or a file's path, from its
 //! caller. `own_file` is the one proof that a file may be deleted or shown to a browser.
 
+pub(crate) mod staging;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -76,7 +78,8 @@ pub(crate) fn own_file(folder: &Path, file_name: &str) -> Option<CachedGlbInfo> 
             return None;
         }
     };
-    if !metadata.is_file() || is_reparse_point(&metadata) {
+    // A link or a junction is no file here; a file on a deduplicated volume is one.
+    if !metadata.is_file() {
         return None;
     }
     let extras = read_glb_extras(&path)?;
@@ -90,22 +93,6 @@ fn is_plain_name(name: &str) -> bool {
     !name.chars().any(|c| {
         c.is_ascii_control() || matches!(c, '/' | '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*')
     })
-}
-
-/// Whether `metadata` carries the reparse attribute, as links and junctions do.
-#[cfg(windows)]
-fn is_reparse_point(metadata: &fs::Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-
-    /// `FILE_ATTRIBUTE_REPARSE_POINT` of the Windows SDK
-    const REPARSE_POINT: u32 = 0x400;
-    metadata.file_attributes() & REPARSE_POINT != 0
-}
-
-/// Links are the only such entries here, and `symlink_metadata` never calls one a file.
-#[cfg(not(windows))]
-fn is_reparse_point(_metadata: &fs::Metadata) -> bool {
-    false
 }
 
 /// Whether `file_name` is the name the host derives from `extras`, compared without case as

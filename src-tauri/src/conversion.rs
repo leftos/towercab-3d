@@ -1,8 +1,9 @@
 //! The one owner of every MSFS model conversion, for the host window and remote browsers alike.
 //!
 //! `ConversionOwner` names each output, hands the converter a JSON job in a temporary folder of
-//! its own, bounds how many converters run at once (two in all, one of them for remote browsers,
-//! one in flight per remote device, eight remote requests waiting), shares one job among every
+//! its own with a path in the cache's staging folder to write to (`model_cache::staging`), bounds
+//! how many converters run at once (two in all, one of them for remote browsers, one in flight per
+//! remote device, eight remote requests waiting), shares one job among every
 //! caller asking for the same output file, kills a converter running past `RUN_DEADLINE` with its
 //! whole process tree (giving up on a kill after `KILL_DEADLINE`), and reports success only for an output file that passes the cache scan's
 //! GLB check, holds the requested livery and is of the current converter version. A remote job every caller has left is cancelled while
@@ -30,6 +31,7 @@ use windows_sys::Win32::System::JobObjects::{
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
 
+use crate::model_cache::staging;
 use crate::msfs::SourceModelInfo;
 use crate::{to_extended_length_path, CONVERTER_BIN};
 
@@ -784,9 +786,9 @@ fn output_paths(request: &ConversionRequest) -> Result<(PathBuf, Converted), Str
     Ok((canonical.join(file_name), converted))
 }
 
-/// Runs one job to its end: permits, converter, verification. The permits are released once the
-/// converter's tree is gone or its kill was given up, then the in-flight entry, then the waiters
-/// hear the result. A job nobody wants any more ends before its converter starts.
+/// Runs one job to its end: permits, converter, verification, publishing. The permits are released
+/// once the converter's tree is gone or its kill was given up, then the in-flight entry, then the
+/// waiters hear the result. A job nobody wants any more ends before its converter starts.
 async fn run_job(
     mut entry: JobEntry,
     converted: Converted,
@@ -803,10 +805,10 @@ async fn run_job(
     });
     let result = match permits {
         Ok(permits) => {
-            let verify_path = entry.key.clone();
-            let result = execute(&inner, &request, &verify_path, converted).await;
+            let convert = |staged| execute(&inner, &request, staged);
+            let result = staging::produce(&entry.key, convert).await;
             drop(permits);
-            result
+            result.map(|()| converted)
         }
         Err(NotStarted::Cancelled) => {
             tracing::info!(
@@ -879,15 +881,14 @@ async fn acquire(semaphore: &Arc<Semaphore>) -> OwnedSemaphorePermit {
 }
 
 /// Writes the job into a job folder, starts the converter and waits for it within
-/// `RUN_DEADLINE`; success needs a GLB at `verify_path` that passes `verify_output`, also after a
+/// `RUN_DEADLINE`; success needs a GLB at `staged` that passes `verify_output`, also after a
 /// kill. The job folder goes once the converter has exited, its tree is gone, or it was given up.
 async fn execute(
     inner: &Inner,
     request: &ConversionRequest,
-    verify_path: &Path,
-    converted: Converted,
-) -> JobResult {
-    let job_dir = JobDir::create(&inner.job_root, &job_json(request, verify_path))
+    staged: PathBuf,
+) -> Result<(), ConversionError> {
+    let job_dir = JobDir::create(&inner.job_root, &job_json(request, &staged))
         .map_err(ConversionError::Failed)?;
     let mut process = inner
         .runner
@@ -895,13 +896,7 @@ async fn execute(
         .map_err(ConversionError::Failed)?;
     let waited = tokio::time::timeout(RUN_DEADLINE, process.wait()).await;
     let result = match waited {
-        Ok(Ok(exit)) => finish_exit(
-            exit,
-            &job_dir.files.result,
-            &request.livery_title,
-            verify_path,
-            converted,
-        ),
+        Ok(Ok(exit)) => finish_exit(exit, &job_dir.files.result, &request.livery_title, &staged),
         Ok(Err(e)) => {
             kill_within_deadline(process.as_mut()).await;
             Err(ConversionError::Failed(e))
@@ -913,8 +908,7 @@ async fn execute(
                 RUN_DEADLINE.as_secs()
             );
             kill_within_deadline(process.as_mut()).await;
-            verify_output(verify_path, &request.livery_title, converted)
-                .map_err(|_| ConversionError::TimedOut)
+            verify_output(&staged, &request.livery_title).map_err(|_| ConversionError::TimedOut)
         }
     };
     drop(process);
@@ -941,8 +935,7 @@ fn finish_exit(
     result_path: &Path,
     livery_title: &str,
     verify_path: &Path,
-    converted: Converted,
-) -> JobResult {
+) -> Result<(), ConversionError> {
     if !exit.stderr.is_empty() {
         tracing::info!("[MSFSConvert] stderr: {}", exit.stderr);
     }
@@ -963,12 +956,12 @@ fn finish_exit(
             "The converter exited without a usable result: {e}"
         )));
     }
-    verify_output(verify_path, livery_title, converted)
+    verify_output(verify_path, livery_title)
 }
 
-/// `converted` when the GLB at `verify_path` passes the cache scan's check, its embedded
-/// `liveryTitle` is `livery_title` and its converter version is `CONVERTER_VERSION`.
-fn verify_output(verify_path: &Path, livery_title: &str, converted: Converted) -> JobResult {
+/// Checks that the GLB at `verify_path` passes the cache scan's check, its embedded `liveryTitle`
+/// is `livery_title` and its converter version is `CONVERTER_VERSION`.
+fn verify_output(verify_path: &Path, livery_title: &str) -> Result<(), ConversionError> {
     if !crate::msfs::is_accepted_glb(verify_path) {
         return Err(ConversionError::Failed(format!(
             "The converter exited without writing a complete GLB at {}",
@@ -994,7 +987,7 @@ fn verify_output(verify_path: &Path, livery_title: &str, converted: Converted) -
             CONVERTER_VERSION
         )));
     }
-    Ok(converted)
+    Ok(())
 }
 
 // =============================================================================
@@ -1241,6 +1234,19 @@ pub(crate) mod test_support {
         pub killed: oneshot::Receiver<()>,
     }
 
+    impl Spawned {
+        /// Where the job tells the converter to write its GLB
+        pub(crate) fn output(&self) -> PathBuf {
+            output_of(&self.job)
+        }
+    }
+
+    /// The output path of the one livery in `job`.
+    fn output_of(job: &serde_json::Value) -> PathBuf {
+        let output = &job["liveries"][0]["output"];
+        PathBuf::from(output.as_str().expect("the job names an output"))
+    }
+
     /// The test's side of a `FakeRunner`.
     pub(crate) struct FakeControl {
         spawned: mpsc::UnboundedReceiver<Spawned>,
@@ -1298,6 +1304,7 @@ pub(crate) mod test_support {
             self.count.fetch_add(1, Ordering::SeqCst);
             let job_text = std::fs::read_to_string(&files.job).map_err(|e| e.to_string())?;
             let job = serde_json::from_str(&job_text).map_err(|e| e.to_string())?;
+            let output = output_of(&job);
             let (finish_tx, finish_rx) = oneshot::channel();
             let (killed_tx, killed_rx) = oneshot::channel();
             self.spawned
@@ -1314,7 +1321,7 @@ pub(crate) mod test_support {
                 killed: Some(killed_tx),
                 kill_ends: self.kills_end,
                 title: request.livery_title.clone(),
-                output: request.output_dir.join(request.output_file_name()),
+                output,
                 result: files.result.clone(),
             }))
         }
@@ -2118,14 +2125,13 @@ mod tests {
         let mut two_dirs = request(&dir.0, "Two Dirs, One Comma");
         let folder = "C:/Community/fsltl-traffic-base/SimObjects/Airplanes/FSLTL_B738_ZZZZ";
         two_dirs.texture_dirs = vec![format!("{folder}/texture.A,B"), format!("{folder}/texture")];
-        let output = dir
-            .0
-            .canonicalize()
-            .expect("canonical")
-            .join(two_dirs.output_file_name());
         let _job = start(&owner, two_dirs, Caller::Host);
 
         let spawned = control.next_spawn().await;
+        let output = spawned.output();
+        let cache = dir.0.canonicalize().expect("canonical");
+        let staging = to_extended_length_path(&cache.join(".tc3d-staging").to_string_lossy());
+        assert_eq!(output.parent(), Some(Path::new(&staging)));
         let expected = serde_json::json!({
             "version": 1,
             "source": "fsltl",
@@ -2137,7 +2143,7 @@ mod tests {
             ],
             "liveries": [{
                 "title": "Two Dirs, One Comma",
-                "output": to_extended_length_path(&output.to_string_lossy()),
+                "output": output,
             }],
         });
         assert_eq!(spawned.job, expected);
@@ -2262,11 +2268,7 @@ mod tests {
             stdout: String::new(),
             stderr: String::new(),
         };
-        let converted = Converted {
-            output_path: glb.clone(),
-            file_name: "fsltl_Wanted.glb".to_string(),
-        };
-        let outcome = finish_exit(exit, &result, "Wanted", &glb, converted);
+        let outcome = finish_exit(exit, &result, "Wanted", &glb);
         match outcome {
             Err(ConversionError::Failed(message)) => {
                 assert!(message.contains("\"Other\""), "{message}")
@@ -2291,18 +2293,14 @@ mod tests {
         dir: &Path,
         exit: ProcessExit,
         result: Option<serde_json::Value>,
-    ) -> JobResult {
+    ) -> Result<(), ConversionError> {
         let glb = dir.join("fsltl_Wanted.glb");
         let result_path = dir.join("result.json");
         write_livery_glb(&glb, "Wanted");
         if let Some(result) = result {
             std::fs::write(&result_path, result.to_string()).expect("write test result");
         }
-        let converted = Converted {
-            output_path: glb.clone(),
-            file_name: "fsltl_Wanted.glb".to_string(),
-        };
-        finish_exit(exit, &result_path, "Wanted", &glb, converted)
+        finish_exit(exit, &result_path, "Wanted", &glb)
     }
 
     #[test]
