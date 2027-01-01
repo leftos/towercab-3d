@@ -307,6 +307,7 @@ function sharedUniforms(viewer: Cesium.Viewer, refs: StageRefs, light: ViewWeath
 function cloudUniforms(refs: StageRefs, noise: CloudNoiseTextures, light: ViewWeatherLight) {
   const { quality: qualityRef } = refs
   const frame = frameReader(refs.frame)
+  const scratchStepCap = new Cesium.Cartesian2()
   return {
     ...cloudNoiseUniforms(noise, qualityRef),
     ...cloudLayerUniforms(refs),
@@ -318,6 +319,11 @@ function cloudUniforms(refs: StageRefs, noise: CloudNoiseTextures, light: ViewWe
     u_sunDirection: () => light.current().sunDirection,
     u_steps: () => Cesium.Math.clamp(Math.round(qualityRef.current.steps), 4, CLOUD_STAGE_MAX_STEPS),
     u_densityScale: () => qualityRef.current.densityScale,
+    // 0 and 0 turn the cap off in the shader.
+    u_stepCap: () => {
+      const { stepCap } = qualityRef.current
+      return Cesium.Cartesian2.fromElements(stepCap ? stepCap.leastM : 0, stepCap ? stepCap.perM : 0, scratchStepCap)
+    },
     u_radius: () => qualityRef.current.radius,
     u_noiseEast: () => frame().noiseEast,
     u_noiseNorth: () => frame().noiseNorth,

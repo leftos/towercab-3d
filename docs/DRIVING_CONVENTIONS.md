@@ -203,6 +203,8 @@ Source: scripts/dev/film/cut/cut.ts; scripts/dev/film/cut/cutPlan.ts; scripts/de
 
 A plan's `prepare` script can swap globe shader text through `globe._surfaceShaderSet` and read exact floats back with `floatBitsToUint`. A changed built-in function needs a changed source text too, or the cached shader is used.
 
+A post-process stage's shader is swapped by setting its `_fragmentShader`, then destroying and clearing its `_command`. Try a new loop first with `--use-angle=d3d11-warp` in place of `--use-angle=d3d11` (`APP_FLAGS` in `scripts/dev/stills/browser.ts`), where a runaway loop cannot reset a real card.
+
 `isnan()` in a shader is compiled away on ANGLE D3D11; test the bits instead.
 
 A `prepare` script hands numbers back through `console.warn`, which lands in `report.json` (up to 2,000 characters a line and 100 lines a view).

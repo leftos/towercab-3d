@@ -40,7 +40,7 @@ That compares it with the bilinear upsample. The shader before the change needs 
 ## Choices
 
 - **Likeness:** a cloud texel counts in full up to a gap of 5 percent between its scene distance and the pixel's, and not at all from 10 percent.
-- **Grain:** a hash of the pixel. Interleaved gradient noise drew regular stripes in `hills-ovc`; the hash leaves a speckle without a pattern.
+- **Grain:** a hash of the pixel. Interleaved gradient noise drew regular stripes in `hills-ovc`; the hash leaves a speckle without a pattern. Where a sheet still speckles near the horizon at High, the march's steps are held short (`stepCap` in `WEATHER_STAGE_PRESETS`); the jitter is unchanged.
 
 ## What remains
 

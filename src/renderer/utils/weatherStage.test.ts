@@ -55,17 +55,9 @@ import {
 const PRESETS: WeatherQualityPreset[] = ['low', 'medium', 'high']
 
 describe('weatherStageQuality', () => {
-  it.each(PRESETS)('gives the %s preset all eight knobs', (preset) => {
-    expect(Object.keys(weatherStageQuality(preset)).sort()).toEqual([
-      'densityScale',
-      'depthAwareUpsample',
-      'fogExtinction',
-      'fogHeightScale',
-      'precipitationShare',
-      'radius',
-      'resolutionScale',
-      'steps',
-    ])
+  it.each(PRESETS)('gives the %s preset the knobs of High, whose nine are listed below', (preset) => {
+    const knobsOf = (name: WeatherQualityPreset) => Object.keys(weatherStageQuality(name)).sort()
+    expect(knobsOf(preset)).toEqual(knobsOf('high'))
   })
 
   it.each(PRESETS)('keeps the %s preset steps an integer within the shader maximum', (preset) => {
@@ -91,6 +83,7 @@ describe('weatherStageQuality', () => {
       radius: 100000,
       precipitationShare: 1,
       depthAwareUpsample: true,
+      stepCap: { leastM: 20, perM: 0.002 },
     })
   })
 
@@ -101,6 +94,7 @@ describe('weatherStageQuality', () => {
       radius: 60000,
       precipitationShare: 0.75,
       depthAwareUpsample: false,
+      stepCap: null,
     })
     expect(weatherStageQuality('low')).toMatchObject({
       steps: 48,
@@ -108,6 +102,7 @@ describe('weatherStageQuality', () => {
       radius: 40000,
       precipitationShare: 0.45,
       depthAwareUpsample: false,
+      stepCap: null,
     })
     const look = ({ densityScale, fogExtinction, fogHeightScale }: (typeof WEATHER_STAGE_PRESETS)['high']) => ({
       densityScale,

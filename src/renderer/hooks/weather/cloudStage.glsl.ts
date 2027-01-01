@@ -8,9 +8,11 @@ import {
   CLOUD_ROLL_OFF_KNEE,
   CLOUD_STORM,
   CLOUD_SUN_FADE_SINE,
+  WEATHER_STAGE_PRESETS,
+  type WeatherStageQuality,
 } from '@/constants/weather'
 import { SCENE_DISTANCE, VIEW_RAY_ENU } from '@/hooks/weather/sceneRay.glsl'
-import { CLOUD_CELL_MAP_CELLS, STORM_MAP_REACH } from '@/utils/cloudNoise'
+import { CLOUD_CELL_MAP_CELLS, CLOUD_DETAIL_SIZE, CLOUD_SHAPE_SIZE, STORM_MAP_REACH } from '@/utils/cloudNoise'
 
 /**
  * GLSL for the cloud pass of the weather stage drawn by `useCesiumWeatherStages`, and what its composite pass
@@ -127,6 +129,11 @@ export const HASH = /* glsl */ `float hash13(vec3 p3) {
 const DETAIL_MOST = 0.5 * (1 + CLOUD_NOISE.fineShare) - CLOUD_NOISE.detailBias
 const DETAIL_LEAST = 0.5 * (1 + CLOUD_NOISE.fineShare) + CLOUD_NOISE.detailBias
 
+/** log2 of a cube's texel in the sky, meters: the level at which it is read no finer than a length L is log2(L) less this */
+const DETAIL_TEXEL_LOD = texelLod(CLOUD_NOISE.detailTileM.acrossM, CLOUD_DETAIL_SIZE)
+const FINE_TEXEL_LOD = texelLod(CLOUD_NOISE.fineTileM.acrossM, CLOUD_DETAIL_SIZE)
+const SHAPE_TEXEL_LOD = texelLod(CLOUD_NOISE.shapeTileM.acrossM, CLOUD_SHAPE_SIZE)
+
 /** Most raymarch steps the cloud pass takes per layer; the `u_steps` uniform is clamped to it. */
 export const CLOUD_STAGE_MAX_STEPS = 256
 
@@ -159,6 +166,9 @@ uniform float u_layerCount;
 uniform float u_steps;
 uniform float u_densityScale;
 uniform float u_radius;
+// Holds the steps through a sheet short: the least a step is held to, meters, and its share of the distance; 0 and 0
+// leave the steps even.
+uniform vec2 u_stepCap;
 // From this frame to the noise field, fixed in the world at the noise origin: its east and north are these axes of
 // this frame, taken from the place of this frame's origin. It stays put horizontally when the anchor moves; vertically
 // it follows the deck.
@@ -179,6 +189,8 @@ uniform sampler2D u_stormMap;
 uniform float u_erosion;
 
 const int MAX_STEPS = ${CLOUD_STAGE_MAX_STEPS};
+// The most steps through one sheet that u_stepCap brings.
+const int CAPPED_STEPS = ${mostCappedSteps(WEATHER_STAGE_PRESETS.high)};
 const float EARTH_R = 6371000.0;
 // Of the layer being marched: the offset of its noise field east and north, in meters, and its form.
 vec2 g_drift = vec2(0.0);
@@ -186,6 +198,11 @@ vec4 g_shape = vec4(0.0);
 vec4 g_cells = vec4(0.0);
 float g_uneven = 0.0;
 bool g_storm = false;
+// log2 of the length in meters the noise is read no finer than, and of the size of the layer's billows.
+float g_readLod = 0.0;
+float g_billowLod = 0.0;
+// Of the sheet being marched: the length of a step across its whole stretch, which terrain does not cut short.
+float g_wholeM = 0.0;
 // Of the ray: how much sunlight each octave scatters to the camera against an even spread, and 1 while the sun is up.
 vec3 g_phases = vec3(1.0);
 float g_sunUp = 0.0;
@@ -244,10 +261,11 @@ float billowNoise(vec3 world, float lod) {
 // What the fine noise adds to or takes from a density near the cloud's edge: hollows and wisps at the base, small
 // billows at the top. Afar, where a pixel is wider than its grains, it fades out, the finer lookup first.
 float edgeDetail(vec3 world, float hf, float dist) {
-  float lod = max(log2(dist / ${glslFloat(CLOUD_NOISE.detailSharpM)}), 0.0);
+  float lod = max(max(log2(dist / ${glslFloat(CLOUD_NOISE.detailSharpM)}), g_readLod - ${DETAIL_TEXEL_LOD}), 0.0);
   float detail = textureLod(u_detailNoise, world / vec3(${tileSize(CLOUD_NOISE.detailTileM)}), lod).r - 0.5;
   if (dist < ${glslFloat(CLOUD_NOISE.fineEndM)}) {
-    float fine = textureLod(u_detailNoise, world / vec3(${tileSize(CLOUD_NOISE.fineTileM)}), 0.0).r - 0.5;
+    float fineLod = max(g_readLod - ${FINE_TEXEL_LOD}, 0.0);
+    float fine = textureLod(u_detailNoise, world / vec3(${tileSize(CLOUD_NOISE.fineTileM)}), fineLod).r - 0.5;
     float fineFade = 1.0 - smoothstep(${glslFloat(CLOUD_NOISE.fineFadeM)}, ${glslFloat(CLOUD_NOISE.fineEndM)}, dist);
     detail += ${glslFloat(CLOUD_NOISE.fineShare)} * fineFade * fine;
   }
@@ -270,7 +288,7 @@ float tornDensity(float d, vec3 world, float hf, float dist) {
 
 float sheetDensity(vec3 world, float hf, float dist, float coverage) {
   float shape = smoothstep(0.0, 0.12, hf) * (1.0 - smoothstep(0.5, 1.0, hf));
-  float lod = max(log2(dist / (${glslFloat(CLOUD_NOISE.shapeSharpM)} * g_shape.y)), 0.0);
+  float lod = max(max(log2(dist / ${glslFloat(CLOUD_NOISE.shapeSharpM)}), g_readLod - ${SHAPE_TEXEL_LOD}) - g_billowLod, 0.0);
   // Stretched so that the coverage threshold leaves the share of sky covered that each cover code stands for.
   float n = clamp((billowNoise(world / g_shape.y, lod) - ${glslFloat(CLOUD_NOISE.low)}) / ${glslFloat(CLOUD_NOISE.high - CLOUD_NOISE.low)}, 0.0, 1.0);
   // Afar an overcast sheet closes up, where its thin places would line up into rows with the repeats of the noise.
@@ -511,6 +529,7 @@ vec2 layerDrift(int i) {
 void takeForm(int i) {
   g_drift = layerDrift(i);
   g_shape = u_formShape[i];
+  g_billowLod = log2(max(g_shape.y, 0.01));
   g_cells = u_formCells[i];
   g_uneven = u_formUneven[i];
   g_storm = u_formStorm[i] > 0.0;
@@ -584,6 +603,16 @@ struct Gathered {
   float weightSum;
 };
 
+// The longest step through a sheet at a distance.
+float stepCap(float t) {
+  return u_stepCap.x > 0.0 ? max(u_stepCap.x, u_stepCap.y * t) : SKY_DISTANCE;
+}
+
+// The level the noise is read at for steps of a length; -100 holds nothing back.
+float readLod(float stepM) {
+  return u_stepCap.x > 0.0 ? log2(max(stepM, 0.001)) : -100.0;
+}
+
 // Adds a step of length dt at distance t along the ray.
 void gather(inout Gathered got, vec3 p, vec4 layer, float shade, vec3 sun, float t, float dt) {
   float density = cloudDensity(p, layer);
@@ -601,21 +630,24 @@ void gather(inout Gathered got, vec3 p, vec4 layer, float shade, vec3 sun, float
   got.transmittance *= 1.0 - alpha;
 }
 
-// Marches a sheet from one distance to at least another, in the even steps its whole stretch is crossed in, and returns
-// where the next step starts.
+// Marches a sheet from one distance to at least another, in the even steps its whole stretch is crossed in, or shorter
+// ones where those are capped, and returns where the next step starts.
 float marchSheet(vec3 ro, vec3 rd, vec2 stretch, vec2 part, vec4 layer, float shade, float jitter, vec3 sun, inout Gathered got) {
   float dt = (stretch.y - stretch.x) / u_steps;
-  float step = floor((part.x - stretch.x) / dt + 0.5);
+  float at = part.x;
   for (int i = 0; i < MAX_STEPS; i++) {
-    float from = stretch.x + dt * step;
-    if (step >= u_steps || from >= part.y || got.transmittance < 0.01) {
+    if (at >= part.y || got.transmittance < 0.01) {
       break;
     }
-    float t = from + dt * jitter;
-    gather(got, ro + rd * t, layer, shade, sun, t, dt);
-    step += 1.0;
+    float cap = stepCap(at);
+    g_readLod = readLod(min(g_wholeM, cap));
+    // A step shorter than a meter is lost in the float of a far distance, and the march would never end.
+    float len = min(max(min(dt, cap), 1.0), stretch.y - at);
+    float t = at + len * jitter;
+    gather(got, ro + rd * t, layer, shade, sun, t, len);
+    at += len;
   }
-  return step >= u_steps ? stretch.y : stretch.x + dt * step;
+  return at;
 }
 
 const int CELL_FINE_STEPS = 4;
@@ -661,8 +693,9 @@ float least(vec4 at) {
   return min(min(at.x, at.y), min(at.z, at.w));
 }
 
-// Turns the layers can take on a ray: each is one step at least.
-const int MAX_TURNS = 4 * MAX_STEPS;
+// Turns the layers can take on a ray: each is one step at least. A capped step is a little shorter than the cap at its
+// end, so that a sheet can take a few more than CAPPED_STEPS.
+const int MAX_TURNS = 4 * (MAX_STEPS + CAPPED_STEPS + 16);
 
 // Marches the ray through all layers in the order of distance: always on through the layer whose march has come least
 // far, until it has passed the next one. Layers whose slabs do not overlap are so marched whole, one after the other;
@@ -688,6 +721,10 @@ void marchLayers(vec3 ro, vec3 rd, float tScene, float jitter, vec3 sun, inout G
     takeForm(j);
     vec4 layer = layerAt(j);
     vec2 stretch = layerStretch(ro, rd, tScene, layer);
+    // Clouds that stand apart are read as sharp as their distance allows.
+    g_readLod = -100.0;
+    vec2 whole = layerStretch(ro, rd, SKY_DISTANCE, layer);
+    g_wholeM = (whole.y - whole.x) / u_steps;
     // On by one step at least where another layer has come as far.
     vec2 part = vec2(here, min(max(others, here + 1.0), stretch.y));
     float came = g_shape.x > 0.0 ? marchCells(ro, rd, stretch, part, layer, layerShade(j), jitter, sun, got)
@@ -721,6 +758,25 @@ void main() {
 /** A number as a GLSL float literal */
 export function glslFloat(value: number): string {
   return Number.isInteger(value) ? value.toFixed(1) : String(value)
+}
+
+/**
+ * The most steps a preset's `stepCap` can bring to one sheet: those as long as it allows from the camera to the
+ * preset's radius, even ones first and then ones that grow with the distance.
+ *
+ * @param quality The preset's knobs.
+ * @returns The number of steps, rounded up; 0 for a preset without a cap.
+ */
+export function mostCappedSteps({ stepCap, radius }: WeatherStageQuality): number {
+  if (!stepCap) return 0
+  const evenToM = stepCap.leastM / stepCap.perM
+  const even = Math.min(radius, evenToM) / stepCap.leastM
+  return Math.ceil(even + Math.log(Math.max(radius, evenToM) / evenToM) / stepCap.perM)
+}
+
+/** log2 of the size of one texel of a noise cube `cells` texels across, as a GLSL float literal */
+function texelLod(acrossM: number, cells: number): string {
+  return Math.log2(acrossM / cells).toFixed(4)
 }
 
 /** A noise cube's size in the sky as the arguments of a GLSL vec3 */

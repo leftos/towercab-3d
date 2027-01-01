@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { WEATHER_STAGE_PRESETS } from '@/constants'
 import { CLOUD_NOISE, CLOUD_STORM, WET_GROUND_SPLASHES } from '@/constants/weather'
-import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS } from '@/hooks/weather/cloudStage.glsl'
+import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, mostCappedSteps } from '@/hooks/weather/cloudStage.glsl'
 import { weatherCompositeFs } from '@/hooks/weather/compositeStage.glsl'
 import stageSource from '@/hooks/weather/createWeatherStage.ts?raw'
 import { deckEdgeElevationDeg, EARTH_RADIUS_M, horizonDipDeg } from '@/utils/cloudDeckGeometry'
+import { CLOUD_DETAIL_SIZE, CLOUD_SHAPE_SIZE } from '@/utils/cloudNoise'
 
 const WEATHER_COMPOSITE_FS = weatherCompositeFs({ clouds: true, snow: false })
 
@@ -254,9 +255,10 @@ describe('layers in the order of distance', () => {
     const cells = glslFunction(CLOUD_STAGE_FS, 'float marchCells(')
     expect(cells).toContain('(from > stretch.x ? growth : pow(growth, jitter))')
     expect(cells).toMatch(/if \(nearFrom \|\| nearTo\) \{[^}]*if \(from >= part\.y\) \{\s*break;/)
-    expect(glslFunction(CLOUD_STAGE_FS, 'float marchSheet(')).toContain(
-      'float step = floor((part.x - stretch.x) / dt + 0.5);',
-    )
+    const sheet = glslFunction(CLOUD_STAGE_FS, 'float marchSheet(')
+    expect(sheet).toContain('float dt = (stretch.y - stretch.x) / u_steps;')
+    expect(sheet).toContain('float at = part.x;')
+    expect(sheet).toContain('return at;')
   })
 
   it('holds one place that gathers light a kind of layer, since every further one slows the whole pass', () => {
@@ -499,5 +501,86 @@ describe('cloud upsample', () => {
     expect(glslFunction(WEATHER_COMPOSITE_FS, 'vec4 depthAwareWeights(')).toContain('sceneDistance(cloudDepthUv(')
     const lookup = glslFunction(CLOUD_STAGE_FS, 'vec2 cloudDepthUv(')
     expect(glslFunction(WEATHER_COMPOSITE_FS, 'vec2 cloudDepthUv(')).toBe(lookup)
+  })
+})
+
+describe('steps of the march toward the horizon', () => {
+  const march = () => glslFunction(CLOUD_STAGE_FS, 'float marchSheet(')
+
+  it('caps the steps through a sheet by their distance, at High alone', () => {
+    expect(CLOUD_STAGE_FS).toContain('uniform vec2 u_stepCap;')
+    expect(glslFunction(CLOUD_STAGE_FS, 'float stepCap(')).toContain('max(u_stepCap.x, u_stepCap.y * t)')
+    expect(march()).toContain('min(dt, cap)')
+    expect(stageSource).toContain('u_stepCap:')
+    expect(WEATHER_STAGE_PRESETS.high.stepCap).toEqual({ leastM: 20, perM: 0.002 })
+    expect(WEATHER_STAGE_PRESETS.medium.stepCap).toBeNull()
+    expect(WEATHER_STAGE_PRESETS.low.stepCap).toBeNull()
+  })
+
+  it('comes at least a meter on with each step, since a shorter one is lost in the float of a far distance', () => {
+    expect(march()).toMatch(/max\(min\(dt, cap\), 1\.0\)/)
+  })
+
+  it("reads no noise finer than a step is long, by each cube's own texel", () => {
+    const detail = glslFunction(CLOUD_STAGE_FS, 'float edgeDetail(')
+    const texelLod = (acrossM: number, size: number) => Math.log2(acrossM / size).toFixed(4)
+    expect(detail).toContain(`g_readLod - ${texelLod(CLOUD_NOISE.detailTileM.acrossM, CLOUD_DETAIL_SIZE)}`)
+    expect(detail).toContain(`g_readLod - ${texelLod(CLOUD_NOISE.fineTileM.acrossM, CLOUD_DETAIL_SIZE)}`)
+    expect(glslFunction(CLOUD_STAGE_FS, 'float sheetDensity(')).toContain(
+      `g_readLod - ${texelLod(CLOUD_NOISE.shapeTileM.acrossM, CLOUD_SHAPE_SIZE)}`,
+    )
+  })
+
+  it("takes that length from the layer's whole stretch, so that a hill inside the cloud draws no line", () => {
+    expect(glslFunction(CLOUD_STAGE_FS, 'void marchLayers(')).toContain('layerStretch(ro, rd, SKY_DISTANCE, layer)')
+  })
+})
+
+describe('bound on the turns of the march', () => {
+  const { high, medium } = WEATHER_STAGE_PRESETS
+
+  /** The shader's MAX_TURNS, a factor times a sum of numbers and of other constants of the shader */
+  function maxTurns(): number {
+    const [, factor, sum] = CLOUD_STAGE_FS.match(/const int MAX_TURNS = (\d+) \* \(?([^;)]+)\)?;/) ?? []
+    expect(sum, 'missing MAX_TURNS').toBeDefined()
+    const terms = sum.split('+').map((term) => term.trim())
+    const values = terms.map((term) =>
+      /^\d+$/.test(term) ? Number(term) : glslNumber(CLOUD_STAGE_FS, new RegExp(`const int ${term} = (\\d+);`)),
+    )
+    return Number(factor) * values.reduce((total, value) => total + value, 0)
+  }
+
+  it('counts the most capped steps of a sheet from the preset', () => {
+    expect(mostCappedSteps(high)).toBe(1652)
+    expect(mostCappedSteps({ ...high, radius: 5_000 })).toBe(250)
+    expect(mostCappedSteps(medium)).toBe(0)
+  })
+
+  it('leaves four sheets that take turns a step at a time enough turns to end', () => {
+    expect(maxTurns()).toBeGreaterThanOrEqual(4 * (high.steps + mostCappedSteps(high)))
+  })
+
+  describe('arithmetic of the capped steps', () => {
+    const { leastM, perM } = high.stepCap ?? { leastM: Number.NaN, perM: Number.NaN }
+
+    /** Steps the rule of the march takes through a stretch, each a meter at least */
+    function marchedSteps(from: number, to: number): number {
+      const dt = (to - from) / high.steps
+      let count = 0
+      for (let at = from; at < to && count < 10_000; count++) {
+        const cap = Math.max(leastM, perM * at)
+        at += Math.min(Math.max(Math.min(dt, cap), 1), to - at)
+      }
+      return count
+    }
+
+    const starts = [0, 1, 5_000, 10_000, 50_000, 99_000]
+    const stretches = starts.flatMap((from) =>
+      [from + 1, 9_000, 11_000, 60_000, 100_000].filter((to) => to > from).map((to) => [from, to]),
+    )
+
+    it.each(stretches)('ends the stretch from %d m to %d m within its steps', (from, to) => {
+      expect(marchedSteps(from, to)).toBeLessThanOrEqual(high.steps + mostCappedSteps(high) + 16)
+    })
   })
 })

@@ -24,6 +24,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - After a shower, wet runways and aprons now take on a little of the clearing sky's blue instead of a flat grey haze.
 - Puddles on wet ground now grow with the rain of the last hours; after long or heavy rain they stand as large, shining pools.
 - An airport picked from the main menu is now flown to, as from one airport to another; before, the view jumped there.
+- Low clouds near the horizon at High **Weather quality** are now smooth, without the fine speckle.
 
 ### Fixed
 - A browser on another device now gets your converted aircraft models without a cache folder being chosen, and sees no other file in that folder.
