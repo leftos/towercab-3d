@@ -271,6 +271,26 @@ export function sampleSteps(samples: AircraftObservation[], source: TugSource): 
   return steps
 }
 
+/** Whether each list of samples shows a backward step: a list is not changed once made, so it is walked once */
+const backwardStepLists = new WeakMap<AircraftObservation[], boolean>()
+
+/**
+ * Whether any feed that shows pushes has the aircraft moving backward in these samples. Without such a step `findPush`
+ * finds no push in them.
+ *
+ * Args:
+ *   samples: The aircraft's samples by observedAt, sources mixed.
+ */
+export function hasBackwardStep(samples: AircraftObservation[]): boolean {
+  let has = backwardStepLists.get(samples)
+  if (has === undefined) {
+    const sources = Object.keys(PUSH_START) as TugSource[]
+    has = sources.some((source) => sampleSteps(samples, source).some(({ kind }) => kind === 'backward'))
+    backwardStepLists.set(samples, has)
+  }
+  return has
+}
+
 /**
  * Ends a recording's run: no step crosses its end. A run that ends at its last sample's own time says nothing of when a
  * drop came, so it cuts nothing.

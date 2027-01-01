@@ -94,9 +94,9 @@ Each target keeps one coefficient array from the first write and it is edited in
 
 A CesiumJS without those private parts makes `holdSkyAt` throw, naming its version; `tests/buildingSkyFrame.test.ts` pins the CesiumJS lines relied on.
 
-**A model's sky never lies below the ellipsoid.** CesiumJS makes a model's map at the model's centre, and its radiance shader puts a place below the ellipsoid on it, where rays to the sky count as hitting the ground: at KSFO, 29 m below, models came out too dark. `keepSkyAboveEllipsoid` (`utils/environmentMap.ts`) lifts such a place to 5 m above it, on every grounded model and pooled aircraft as it loads. A new kind of model in the main scene needs the call too.
+**A model's sky never lies below the ellipsoid.** CesiumJS makes a model's map at the model's centre, and its radiance shader puts a place below the ellipsoid on it, where rays to the sky count as hitting the ground: at KSFO, 29 m below, models came out too dark. `keepSkyAboveEllipsoid` (`utils/environmentMap.ts`) lifts such a place to 5 m above it, on every grounded model, pooled aircraft and pushback tug as it loads. A new kind of model in the main scene needs the call too.
 
-Aircraft get the same kind of copy with numbers of their own, so that white paint looks white by day: a stronger sun (`AIRCRAFT_DAY_LIGHT`), a greyer sky (`AIRCRAFT_SKY_GREY`), more ground bounce (`AIRCRAFT_DAY_BOUNCE`) and a day sky brightened by `AIRCRAFT_SKY_GAIN`; the night sky is the scenery's (`applyAircraftLight`, written every frame, so they need no `watchSkyMap`).
+Aircraft get the same kind of copy with numbers of their own, so that white paint looks white by day: a stronger sun (`AIRCRAFT_DAY_LIGHT`), a greyer sky (`AIRCRAFT_SKY_GREY`), more ground bounce (`AIRCRAFT_DAY_BOUNCE`) and a day sky brightened by `AIRCRAFT_SKY_GAIN`; the night sky is the scenery's (`applyAircraftLight`, written every frame, so they need no `watchSkyMap`). A pushback tug takes the aircraft's light.
 
 A scenery cab gets the scenery copy with the stronger ground bounce of `CAB_DAY_BOUNCE`, brightened by `CAB_SKY_GAIN` (`applyCabLight`), and darkens faster than the ground (`cabShare`).
 
@@ -106,7 +106,7 @@ A marked shader also takes its darkness from its own uniform, `CAB_SHADOW_DARKNE
 
 The edit looks for exact lines of `ShadowMapShader.js` and `LightingStageFS.glsl` in `@cesium/engine`. Where a new version lacks one, the cab keeps CesiumJS's shadow and one `[cabShadow]` error is logged; `tests/useSceneryModels.test.ts` runs the edit on CesiumJS's real text, so it goes red with such an upgrade.
 
-The colour is `ENVIRONMENT_MAP_GROUND_COLOR` in `constants/lighting.ts`, wrapped by `neutralEnvironmentMapOptions()` in `utils/environmentMap.ts`. Creation sites: `createOsmBuildingsAsync` in `CesiumViewer.tsx`, `Model.fromGltfAsync` in `useCesiumViewer.ts`, `useAircraftModels.ts` and `utils/groundedModel.ts` (tower cab and scenery), and `ModelPreviewModal.tsx`. A new tileset or model creation site must pass the same options.
+The colour is `ENVIRONMENT_MAP_GROUND_COLOR` in `constants/lighting.ts`, wrapped by `neutralEnvironmentMapOptions()` in `utils/environmentMap.ts`. Creation sites: `createOsmBuildingsAsync` in `CesiumViewer.tsx`, `Model.fromGltfAsync` in `useCesiumViewer.ts`, `useAircraftModels.ts`, `utils/tugPool.ts` and `utils/groundedModel.ts` (tower cab and scenery), and `ModelPreviewModal.tsx`. A new tileset or model creation site must pass the same options.
 
 **Tone mapping is patched at start.** `utils/cesiumToneMapping.ts`, which `useCesiumViewer.ts` imports for its effect, changes one line of CesiumJS's built-in `czm_pbrNeutralTonemapping` before the first viewer is made. Without it, rounding takes nearly black fog colours below zero around sunset and sunrise, the gamma step turns them into NaN, and distant ground is drawn yellow.
 

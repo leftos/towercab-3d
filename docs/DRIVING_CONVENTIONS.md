@@ -524,7 +524,7 @@ The app's own graphics-time reading (`shoot.ts --cost`, `window.__tc3d.perf()`) 
 
 Record the processor load of other programs with every reading: in a scene of 20 ms a frame, each percent of it added about 0.3 ms. Let the two builds alternate within one run, and take the spread between two readings of the same build as the noise.
 
-Two traps for a script that wraps the app: `scene.render` is already replaced on the instance (`utils/cesiumDebugPatch.ts`), so do not skip a scene that has its own; and a count of shown `Cesium.Model`s includes scenery and cab, so count aircraft among the pooled ones (`skipUpdateWhileHidden`).
+Two traps for a script that wraps the app: `scene.render` is already replaced on the instance (`utils/cesiumDebugPatch.ts`), so do not skip a scene that has its own; and a count of shown `Cesium.Model`s includes scenery and cab, so count aircraft among the pooled ones. The pushback tugs (`utils/tugPool.ts`) go through `skipUpdateWhileHidden` too, so leave out models loaded from `TUG_MODEL_URLS`.
 Source: the inset timings in TC3D-498; the before-and-after timing in TC3D-790; the builder timings in TC3D-806; `AgentHarness.insetTurns` in src/renderer/types/harness.ts; `InsetTurnsState` in src/renderer/utils/insetTurns.ts. Seen: 2.
 
 ### Build the hook from a real run's friction list

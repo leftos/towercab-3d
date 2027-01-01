@@ -7,6 +7,7 @@ import { useBinocularKeys } from '@/hooks/useBinocularKeys'
 import { useFrameListeners } from '@/hooks/useFrameListeners'
 import { useHaze } from '@/hooks/useHaze'
 import { useInsetTurns } from '@/hooks/useInsetTurns'
+import { usePushbackTugs } from '@/hooks/usePushbackTugs'
 import { useReferencePosition } from '@/hooks/useReferencePosition'
 import { useTowerGround } from '@/hooks/useTowerGround'
 import { useWeatherStageDriveAids } from '@/hooks/useWeatherStageDriveAids'
@@ -425,7 +426,7 @@ function CesiumViewer({
   // Note: Render culling (distance + max count filtering) happens inside
   // useAircraftModels on every frame, not here. This is because the animation
   // loop runs outside React's render cycle.
-  useAircraftModels(
+  const drawnRef = useAircraftModels(
     viewer,
     modelPoolRefs,
     interpolatedAircraft,
@@ -435,6 +436,7 @@ function CesiumViewer({
     silhouetteRefs,
     outsideLight,
   )
+  usePushbackTugs({ viewer, drawnRef, viewMode, outsideLight, airportIcao: currentAirport?.icao ?? null })
 
   // =========================================================================
   // 7. Datablock Label Rendering

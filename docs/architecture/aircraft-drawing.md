@@ -1,6 +1,6 @@
 # Aircraft drawing
 
-How the interpolated aircraft are drawn: which of them a window works out, their models, their datablocks and leader lines, and the flight phase shown for them. The interpolated state comes from [aircraft-timeline.md](aircraft-timeline.md), their height, contact and gear from [aircraft-contact.md](aircraft-contact.md), and their light is in [sky-and-light.md](sky-and-light.md). Back to the [index](../architecture.md).
+How the interpolated aircraft are drawn: which of them a window works out, their models, the pushback tugs, their datablocks and leader lines, and the flight phase shown for them. The interpolated state comes from [aircraft-timeline.md](aircraft-timeline.md), their height, contact and gear from [aircraft-contact.md](aircraft-contact.md), and their light is in [sky-and-light.md](sky-and-light.md). Back to the [index](../architecture.md).
 
 ## Tasks
 
@@ -11,7 +11,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/aircraft/drawnAircraft.ts` (what the last frame showed) → `utils/aircraft/modelPool.ts` (slot choice, release, load bookkeeping, hidden-model updates) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useCesiumLabels.ts` → `tests/modelPool.test.ts` → `tests/motion/` | "The model pool" and "Step 5" below; [aircraft-timeline.md](aircraft-timeline.md); [aircraft-contact.md](aircraft-contact.md) |
 | Change aircraft model orientation, scale or anchors (the ground points measured on a model) | `hooks/interpolation/timelineState.ts` (pitch and roll) → `hooks/interpolation/flareAttitude.ts` → `hooks/useAircraftModels.ts` (the model matrix and height offset) → `utils/aircraft/modelPool.ts` (`drawnPlacement`) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `services/AircraftModelService.ts` (`scale`, `rotationOffset`) → `utils/aircraft/closestScale.ts` (`closestMatchScale`) → `utils/aircraft/matchModel.ts` (its closest matches) → `services/AircraftDimensionsService.ts` → `public/aircraft-dimensions.json` → `utils/gltfAnimationParser.ts` (`getModelGroundData`) → `types/mod.ts` → `MODDING.md` → `hooks/useAircraftModels.test.ts`, `tests/modelPool.test.ts`, `utils/aircraft/closestScale.test.ts` | "The model pool" and "Step 5" below; "Task Index" in the [index](../architecture.md) for the axes |
 | Read something from a model file (ground height, nose wheel, clips) | `utils/gltfAnimationParser.ts` → `utils/gltf/groundDataComputation.ts` → `utils/gltf/noseWheelReader.ts` → `utils/gltf/noseWheel.ts` → `utils/gltf/types.ts` → `hooks/useAircraftModels.ts` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `tests/modelGroundData.test.ts`, `tests/builtinNoseWheels.test.ts`, `utils/gltf/noseWheel.test.ts`, `utils/gltf/noseSteering.test.ts`, `utils/gltf/noseWheelFaults.test.ts` | "What is read from a model file" below |
-| Change the pushback tug (when it shows, where it stands) | `utils/aircraft/pushbackTug.ts` → `constants/pushbackTug.ts` → `utils/tugPlacement.ts` → `utils/tugTracker.ts` (what is kept for each aircraft from frame to frame) → `utils/tugModel.ts` (the nose of the model drawn, the poses of the tug's parts) → `utils/gltf/noseWheel.ts` → `tests/motion/pushbackTug.test.ts`, `utils/tugPlacement.test.ts`, `utils/tugTracker.test.ts`, `utils/tugModel.test.ts` | [pushback-tug.md](../plans/pushback-tug.md) |
+| Change the pushback tug (when it shows, where it stands, how it is drawn) | `utils/aircraft/pushbackTug.ts` → `constants/pushbackTug.ts` → `utils/tugPlacement.ts` → `utils/tugTracker.ts` (what is kept for each aircraft from frame to frame) → `utils/tugModel.ts` (the nose of the model drawn, the poses of the tug's parts) → `utils/gltf/noseWheel.ts` → `hooks/usePushbackTugs.ts` → `utils/tugPool.ts` → `hooks/useAircraftModels.ts` (what was drawn) → `stores/timeline/sourceDropRemoval.ts` → `stores/droppedSamples.ts` → `tests/motion/pushbackTug.test.ts`, `utils/tugPlacement.test.ts`, `utils/tugTracker.test.ts`, `utils/tugModel.test.ts`, `utils/tugPool.test.ts`, `hooks/usePushbackTugs.test.ts` | "The pushback tugs" below; [pushback-tug.md](../plans/pushback-tug.md) |
 | Which aircraft a window processes and draws (range and distance filters) | `hooks/useAircraftInterpolation.ts` → `stores/aircraftTimelineStore.ts` (`getInterpolatedStates`) → `stores/vatsimStore.ts` (`setReferencePosition`, `refilterPilots`) → `components/CesiumViewer/CesiumViewer.tsx` (`setRefPosIfChanged`) → `stores/viewportStore.ts` (`followAircraft`) → `hooks/useRenderCulling.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumLabels.ts` → `tests/motion/interpolationRange.test.ts` | "Which aircraft are drawn" below |
 | Change when VATSIM reads touchdown and Rollout | `utils/aircraft/flightPhaseDetector.ts` (`isTouchedDown`) → `utils/aircraft/phaseStabilization.ts` (`readGround`) → `utils/aircraft/drawnContact.ts` (`isDrawnOnTerrain`) → `utils/aircraft/phaseStabilization.ts` (`reportedMotion`) → `hooks/interpolation/groundBlend.ts` (`groundBlendWeightFor`) → `tests/motion/harness.ts` → `tests/motion/vatsimTouchdown.test.ts` → `tests/motion/motion.test.ts` → `tests/motion/phase.test.ts` | "Flight phases and runway labels" below |
 | Change a runway label (Lined up, Rolling, Rollout) | `utils/aircraft/runwayStay.ts` → `utils/aircraft/phaseStabilization.ts` → `tests/motion/rollLabels.test.ts` | "Flight phases and runway labels" below |
@@ -87,7 +87,7 @@ The main view also reports how each load ended (`tellLoadEnded` in `hooks/useAir
 
 ## What is read from a model file
 
-`parseGroundDataFromUrl` (`utils/gltfAnimationParser.ts`) downloads a model file once and caches a `ModelGroundData` by URL: the lowest point with the gear up and down, and the nose wheel (`noseWheel`) with its steering. `useAircraftModels` uses the heights; nothing draws from the nose wheel.
+`parseGroundDataFromUrl` (`utils/gltfAnimationParser.ts`) downloads a model file once and caches a `ModelGroundData` by URL: the lowest point with the gear up and down, and the nose wheel (`noseWheel`) with its steering. `useAircraftModels` uses the heights, and `usePushbackTugs` places a tug by the nose wheel of the model on screen; nothing draws the steering.
 
 The nose wheel (`utils/gltf/noseWheelReader.ts`) of a glTF 2.0 file is found with the gear down, by the first of three rules that answers (`findNoseWheels`, `utils/gltf/noseWheel.ts`):
 
@@ -106,6 +106,20 @@ What a failure costs, each with a line in the log:
 - A file that cannot be fetched or read is remembered until `clearAnimationCache` and not downloaded again; its aircraft stand at the fallback height offset.
 - A nose wheel that cannot be read leaves `noseWheel` null, and the ground heights stand.
 - A steering clip that cannot be read costs only the steering. A gear clip that the nose wheel reading cannot read leaves its parts at rest.
+
+## The pushback tugs
+
+`hooks/usePushbackTugs.ts` draws a tug at the nose of each aircraft being pushed back, while `graphics.pushbackTugs` is on (off by default, with no row in the settings drawer). Every view with aircraft runs it: the main view, insets and browsers.
+
+It draws in `preRender` from the aircraft `useAircraftModels` says the frame shows, so it is called after that hook, or a tug would follow the frame before. Samples come from `drawnTimelines`, and what a source drop took from `droppedOf`.
+
+An aircraft is searched for a push only once its samples show a backward step (`hasBackwardStep`, `utils/aircraft/pushbackTug.ts`), since a search over a long recording costs much. A window that has not loaded the runways or the aircraft dimensions, as an inset has not, loads them at the first such sample; until the runways are there every sample counts as on one.
+
+The models have slots of their own, not the aircraft's (`TugPool`, `utils/tugPool.ts`; `TUG_POOL_SIZE`), loaded as pushes need them and counted in `aircraftModelLoads`. With more tugs than slots the nearest to the camera are drawn.
+
+A tug stands at its aircraft's height plus the difference in globe height between the two places, held within `MAX_GROUND_DIFFERENCE_M`, asked again as either moves and while tiles load.
+
+Everything remembered goes with the setting, the airport and the viewer, when the timelines are emptied and when a file is opened or closed; an instant replay keeps it. A failed load logs `[Tugs] Failed to load` and is retried at the aircraft's next push; a tug that cannot be drawn logs `[Tugs] Could not draw the tug of` once for its aircraft.
 
 ## Coordinate Transform Pipeline
 
@@ -182,7 +196,7 @@ useAircraftModels(viewer, modelPoolRefs, interpolatedAircraft, ...)
 - Updates model positions/rotations every frame
 - Dynamically loads aircraft-specific models
 - Applies non-uniform scaling per aircraft type
-- Returns a ref of the aircraft the last frame showed, by callsign (`DrawnAircraft`, `utils/aircraft/drawnAircraft.ts`): the model on screen and whether it stands in for the wanted one, its rotation offset and scale, position, heading, altitude and displayed time. The map is emptied as each frame starts, and each aircraft keeps its object while it holds a pool slot
+- Returns a ref of the aircraft the last frame showed, by callsign (`DrawnAircraft`, `utils/aircraft/drawnAircraft.ts`): the model on screen and whether it stands in for the wanted one, its rotation offset and scale, position, heading, altitude and displayed time. The map is emptied as each frame starts, and each aircraft keeps its object while it holds a pool slot. `usePushbackTugs`, called next, reads it ("The pushback tugs" above)
 - Lights each model and darkens it with the ground: `aircraftLight` and `applyAircraftLight` (utils/sceneryLight.ts) for its light ("Environment-Map Lighting" in [sky-and-light.md](sky-and-light.md)), and its colour by the same share, since CesiumJS mixes the colour in after lighting. A model whose glTF has no normals is drawn unlit (`isDrawnUnlit`; the MSFS converter keeps them): its light changes nothing, so the mixed-in colour alone darkens it (`unlitColour`, `unlitColorShare`)
 
 #### Step 6: useDatablockLayer and useDatablockWeather
@@ -227,6 +241,7 @@ useLabelFollowClick(viewer, areClicksTaken)
 - `services/MSFSModelConversionService.ts`: FSLTL/AIG model conversion
 - `services/AircraftDimensionsService.ts`: aircraft size data for scaling
 - `utils/aircraft/drawnAircraft.ts`: the record of the aircraft a frame shows
+- `utils/tugPool.ts`: the slots the pushback tug models are loaded into
 - `utils/gltfAnimationParser.ts`: animation and ground data of a model file, cached by URL
 - `utils/gltf/`: reading a model file: clip names (`clipNames.ts`), ground heights, parts, nose wheel and steering
 - `constants/builtinNoseWheels.ts`: the built-in models' nose wheels, written by `scripts/dev/builtin-nose-wheels.ts`

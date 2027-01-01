@@ -68,7 +68,7 @@ The order in which `CesiumViewer.tsx` calls its hooks is critical. The numbers a
 - **4c** `useHaze` ([sky-and-light](architecture/sky-and-light.md)): its stage goes before the outlines and the weather stage.
 - Then `useCesiumPrecipitation` ([weather](architecture/weather.md)): draws after every post-process stage.
 - **4c** `useSceneryModels` ([scenery-and-cab](architecture/scenery-and-cab.md)): only `useTowerGround` is called here. The hook itself comes after step 8 and `useWeatherStageDriveAids`, or a cab is shown by the last frame's camera; `useAgentHarness` comes after it.
-- **5** `useAircraftModels` ([aircraft-drawing](architecture/aircraft-drawing.md)).
+- **5** `useAircraftModels`, then `usePushbackTugs`, which draws at the aircraft the former shows ([aircraft-drawing](architecture/aircraft-drawing.md)).
 - **6** `useDatablockLayer` and `useDatablockWeather`, then `useLabelOcclusion`, **7** `useCesiumLabels` ([aircraft-drawing](architecture/aircraft-drawing.md)): step 7 takes the layer and both checks.
 - **8** `useCesiumCamera` ([camera-and-viewports](architecture/camera-and-viewports.md)).
 - **8a** `useBinocularCamera`, then `useBinocularKeys` ([camera-and-viewports](architecture/camera-and-viewports.md)): the zoom is laid over the camera step 8 wrote, so its `preRender` listener comes after.
@@ -93,6 +93,7 @@ useCesiumViewer
          ├─ useCesiumWeather
          ├─ useCesiumPrecipitation
          ├─ useAircraftModels (also needs modelPoolRefs)
+         ├─ usePushbackTugs (also needs the aircraft useAircraftModels shows)
          ├─ useLabelOcclusion
          ├─ useCesiumLabels
          ├─ useCesiumCamera
