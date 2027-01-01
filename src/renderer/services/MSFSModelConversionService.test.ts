@@ -575,74 +575,24 @@ describe('MSFSModelConversionService host cache', () => {
     expect(service.getCacheStats()).toMatchObject({ entryCount: 0, totalSizeMB: 0 })
   })
 
-  it.each([
-    [null, []],
-    ['C:/cache', [['delete_converted_model', { fileName: 'fsltl_A-00000001.glb' }]]],
-  ])('with the chosen folder %o over its limit, deletes %o', async (folder, deleted) => {
-    settings.cacheDirectory = folder
+  it('leaves a cache over its limit to the host', async () => {
     settings.cacheLimitMB = 1
     const service = await freshService()
     const first = scanned('fsltl_A-00000001.glb', 'fsltl_A', CURRENT_VERSION)
+    const outputPath = 'C:/cache/fsltl_B-00000002.glb'
     host.invoke.mockImplementation(async (command) => {
       if (command === 'list_converted_models') return [first]
       if (command !== 'convert_msfs_model') return null
-      return { success: true, outputPath: 'C:/cache/fsltl_B-00000002.glb', fileSize: 1024 * 1024, durationMs: 1 }
+      return { success: true, outputPath, fileSize: 1024 * 1024, durationMs: 1 }
     })
     await loaders(service).loadCachedModels()
 
     await service.convertModel(model('B'))
     await vi.dynamicImportSettled()
 
-    expect(sent('delete_converted_model')).toEqual(deleted)
-    expect(service.getCachedModel('A', 'fsltl')).toBe(folder === null ? first.path : null)
-  })
-
-  /** A host with `found` on disk that converts every model asked for into a file of `fileSize` bytes */
-  function stubConvertingHost(found: ReturnType<typeof scanned>[], fileSize: number): void {
-    host.invoke.mockImplementation(async (command, args) => {
-      if (command === 'list_converted_models') return found
-      if (command === 'find_converted_model')
-        return found.find((file) => file.model_key === `fsltl_${args?.liveryTitle}`)
-      if (command !== 'convert_msfs_model') return undefined
-      return { success: true, outputPath: `C:/cache/fsltl_${args?.liveryTitle}.glb`, fileSize, durationMs: 1 }
-    })
-  }
-
-  const GB = 1024 * 1024 * 1024
-
-  it('loses nothing of 6 GB found in the default folder to a 5 GB limit when a model is converted', async () => {
-    settings.cacheDirectory = null
-    settings.cacheLimitMB = 5 * 1024
-    const service = await freshService()
-    const names = ['A', 'B', 'C']
-    const found = names.map((name) => ({
-      ...scanned(`fsltl_${name}.glb`, `fsltl_${name}`, CURRENT_VERSION),
-      file_size: 2 * GB,
-    }))
-    stubConvertingHost(found, 1024)
-    await loaders(service).loadCachedModels()
-
-    await service.convertModel(model('New'))
-    await vi.dynamicImportSettled()
-
     expect(sent('delete_converted_model')).toEqual([])
-    expect([...names, 'New'].map((name) => service.getCachedModel(name, 'fsltl'))).not.toContain(null)
-  })
-
-  it('evicts in the default folder only models converted in this session, not one a lookup found', async () => {
-    settings.cacheDirectory = null
-    settings.cacheLimitMB = 1024
-    const service = await freshService()
-    stubConvertingHost([], 0.7 * GB)
-    await loaders(service).loadCachedModels()
-    stubConvertingHost([{ ...scanned('fsltl_Found.glb', 'fsltl_Found', CURRENT_VERSION), file_size: 2 * GB }], 0.7 * GB)
-
-    for (const name of ['Found', 'First', 'Second']) await service.convertModel(model(name))
-    await vi.dynamicImportSettled()
-
-    expect(sent('delete_converted_model')).toEqual([['delete_converted_model', { fileName: 'fsltl_First.glb' }]])
-    expect(service.getCachedModel('Found', 'fsltl')).toBe('C:/cache/fsltl_Found.glb')
-    expect(service.getCachedModel('Second', 'fsltl')).toBe('C:/cache/fsltl_Second.glb')
+    expect(service.getCachedModel('A', 'fsltl')).toBe(first.path)
+    expect(service.getCachedModel('B', 'fsltl')).toBe(outputPath)
   })
 
   it('keys a scanned model by its embedded title and loads it from its file', async () => {
@@ -742,7 +692,6 @@ describe('MSFSModelConversionService and Clear Cache', () => {
 
   afterEach(() => {
     host.isTauri = false
-    settings.cacheLimitMB = null
     vi.restoreAllMocks()
   })
 
@@ -929,21 +878,5 @@ describe('MSFSModelConversionService and Clear Cache', () => {
 
     expect(await result).toEqual({ success: true, glbPath: 'C:/cache/fsltl_A.glb' })
     expect(held.log).toEqual([CLEAR, `${CLEAR} ended`, find('A'), `${find('A')} ended`])
-  })
-
-  it('forgets a model over the limit before the host deletes its file', async () => {
-    settings.cacheLimitMB = 1
-    const service = await clearableService()
-    const held = holdHost()
-    for (const name of ['Old', 'New']) {
-      const result = service.convertModel(model(name))
-      await held.answer(find(name), null)
-      await held.answer(convert(name), { ...made(name), fileSize: 1024 * 1024 })
-      await result
-    }
-
-    expect(held.log.at(-1)).toBe('delete_converted_model')
-    expect(service.getCachedModel('Old', 'fsltl')).toBeNull()
-    expect(service.getCacheStats()).toMatchObject({ entryCount: 1, totalSizeMB: 1 })
   })
 })

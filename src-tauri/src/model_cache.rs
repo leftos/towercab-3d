@@ -7,6 +7,7 @@ pub(crate) mod generation;
 pub(crate) mod index;
 pub(crate) mod staging;
 mod stamps;
+mod trim;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ use std::time::SystemTime;
 
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
+use tokio::task::JoinHandle;
 
 use self::generation::{announce, CacheGeneration};
 use self::index::ModelCacheIndex;
@@ -77,7 +79,9 @@ pub(crate) fn same_folder(a: &Path, b: &Path) -> bool {
 /// Has `app` hold the converted models in the cache folder and the one owner of every model conversion,
 /// both for the host window and the HTTP server. `app_data` is the app's data folder.
 pub(crate) fn manage(app: &AppHandle, app_data: &Path) {
-    let index = Arc::new(ModelCacheIndex::saved_in(app_data));
+    let limit_app = app.clone();
+    let limit = Box::new(move || trim::limit_now(get_global_settings_file(&limit_app)));
+    let index = Arc::new(ModelCacheIndex::saved_in(app_data, limit));
     app.manage(Arc::clone(&index));
     app.manage(CacheGeneration::starting_now());
     let folder_app = app.clone();
@@ -108,18 +112,60 @@ pub(crate) async fn with_index<T: Send + 'static>(
     with_folder(app, move |folder| work(&index, folder)).await
 }
 
-/// Takes the file just published as `file_name` in `folder` into the index, off the async workers.
+/// Takes the file just published as `file_name` in `folder` into the index, off the async workers, then
+/// starts a trim that spares it. Answers with the trim, which nobody has to wait for; None when the index
+/// did not take the file in.
 pub(crate) async fn take_in_published(
     index: &Arc<ModelCacheIndex>,
     folder: &Path,
     file_name: &str,
-) {
-    let index = Arc::clone(index);
-    let (folder, name) = (folder.to_path_buf(), file_name.to_string());
-    let added = tokio::task::spawn_blocking(move || index.add(&folder, &name)).await;
-    if let Err(e) = added {
+) -> Option<JoinHandle<()>> {
+    let (adding, trimming) = (Arc::clone(index), Arc::clone(index));
+    let (target, folder) = (folder.to_path_buf(), folder.to_path_buf());
+    let name = file_name.to_string();
+    let added = tokio::task::spawn_blocking(move || adding.add(&target, &name)).await;
+    let used = added.unwrap_or_else(|e| {
         tracing::error!("[ModelCache] Taking in {file_name} failed: {e}");
+        None
+    })?;
+    Some(tokio::task::spawn_blocking(move || {
+        trimming.trim_to_limit(&folder, Some(used));
+    }))
+}
+
+/// Runs `write`, which stores new settings and, before it does, shows the function it is given the old
+/// and the new ones. Another cache folder raises the generation, and a lowered size limit starts a trim of
+/// the folder in use once the settings are stored.
+pub(crate) fn follow_settings_write(
+    app: &AppHandle,
+    write: impl FnOnce(&mut dyn FnMut(&MsfsModelSettings, &MsfsModelSettings)) -> Result<(), String>,
+) -> Result<(), String> {
+    let mut lowered = false;
+    app.state::<CacheGeneration>().raise_on_folder_change(
+        &app_data(app)?,
+        |generation| announce(app, generation),
+        |compare| {
+            write(&mut |old, new| {
+                lowered = trim::is_lowered(old, new);
+                compare(old, new);
+            })
+        },
+    )?;
+    if lowered {
+        start_trim(app.clone());
     }
+    Ok(())
+}
+
+/// Trims the cache folder in use, on a thread of its own.
+fn start_trim(app: AppHandle) {
+    tauri::async_runtime::spawn_blocking(move || match folder_now(&app) {
+        Ok(folder) => {
+            let index = app.state::<Arc<ModelCacheIndex>>();
+            index.trim_to_limit(&folder, None);
+        }
+        Err(e) => tracing::warn!("[ModelCache] Not trimmed to the new limit: {e}"),
+    });
 }
 
 // =============================================================================

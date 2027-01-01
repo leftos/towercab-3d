@@ -13,6 +13,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ### Changed
 - Converted FSLTL and AIG models are now kept and reused after a restart without a cache folder of your own; Clear cache removes them.
+- The size limit for converted models now always holds: those used longest ago are deleted first, never one that is on screen.
 - A livery you have installed for an aircraft's registration, or its exact type and airline, now wins over a VMR rule; rules fill the gaps.
 - Weather now loads with that of the stations around the airport, so an airport close by shows its own at once.
 - Converted FSLTL and AIG models take up over a quarter less disk space, and their paint looks smoother from afar.

@@ -299,8 +299,8 @@ describe('a converted model that does not load and may not be converted', () => 
   /** Gives the host a converted file that the service has found */
   function keepFile(title: string): void {
     files.add(title)
-    const cache = msfs as unknown as { addToCacheEntry(key: string, path: string, size: number, origin: string): void }
-    cache.addToCacheEntry(`fsltl_${title}`, pathOf(title), 1, 'found')
+    const cache = msfs as unknown as { addToCacheEntry(key: string, path: string, size: number): void }
+    cache.addToCacheEntry(`fsltl_${title}`, pathOf(title), 1)
   }
 
   /** An aircraft drawn by a rule's model that no source lists, with a livery of another airline next in line */

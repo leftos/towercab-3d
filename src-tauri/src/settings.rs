@@ -14,7 +14,8 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
-use crate::model_cache::generation::{announce, CacheGeneration};
+#[cfg(test)]
+use crate::model_cache::generation::CacheGeneration;
 use crate::normalize_path_string;
 
 // =============================================================================
@@ -1162,11 +1163,9 @@ pub fn write_global_settings(
     settings: GlobalSettings,
 ) -> Result<(), String> {
     let settings_file = get_global_settings_file(&app)?;
-    app.state::<CacheGeneration>().raise_on_folder_change(
-        &crate::model_cache::app_data(&app)?,
-        |generation| announce(&app, generation),
-        |compare| write_host_settings(&settings_file, settings, &ALLOW_NON_LOCAL_CLIENTS, compare),
-    )
+    crate::model_cache::follow_settings_write(&app, |compare| {
+        write_host_settings(&settings_file, settings, &ALLOW_NON_LOCAL_CLIENTS, compare)
+    })
 }
 
 /// `write_host_settings` with nobody to show the model settings to.

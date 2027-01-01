@@ -89,7 +89,14 @@ When loading cached models on startup, the frontend deletes the converter's GLBs
 
   The times are saved in `model-cache-use.json` in the app data folder, by lower-case file name, never a path (`src-tauri/src/model_cache/stamps.rs`), so they survive a restart. Deleting a file or clearing the cache drops its time, and a scan of another folder drops the times of the one before.
 
-  A saved file that is unreadable or of another layout version is ignored with a warning, and a failed save is written again by the next one. The size limit does not read these times: the frontend enforces it (`enforceLimit` in `services/MSFSModelConversionService.ts`).
+  A saved file that is unreadable or of another layout version is ignored with a warning, and a failed save is written again by the next one.
+- **Size limit**: the host alone keeps the own files of the folder in use within `msfsModels.cacheLimitMB`, in the default folder as in a chosen one (`src-tauri/src/model_cache/trim.rs`). It trims after a scan of a folder, after a conversion is published and when a settings write lowers the limit. A limit under 500 MB in the settings file counts as 500, and settings that cannot be read delete nothing.
+
+  Outdated and damaged files go first, then the least recently used. What the desktop page last reported on screen, what was used since the trim began, the model just converted and a file rewritten since its proof stay, also when the folder then stays over the limit. A file that cannot be deleted is logged and passed over.
+
+  Each file is chosen and deleted in one hold of the index's state, a `parking_lot` mutex released fairly between two deletions, so that a waiting lookup gets in and its use counts.
+
+  Pages are told nothing of a trim: a converted model whose load fails is looked up on the host again ([Model Matching Flow](#model-matching-flow)). The frontend enforces no limit, and the size `ModelCachePanel.tsx` shows sums the models the page knows, which can count files already trimmed.
 - **Index path form**: every path in the index is joined by name, as the `model.cfg` or `base_container` spells it, never resolved through junctions. Canonical paths serve only comparisons and the package rule. `normalize_path_string` turns `\\?\UNC\server\share` into `\\server\share`, so a Community folder on a network share works.
 - **Index cache version**: `MODEL_CACHE_VERSION` in `src-tauri/src/msfs/cache.rs` names the cache format. The listing does not use a cache of another version and rebuilds it once with a full scan.
 
@@ -190,6 +197,6 @@ Cesium keeps what it loads by address, so after the page's n-th drop of the conv
 - `priority`: source priority order (`['fsltl', 'aig']`).
 - `textureScale`: texture downscaling (`'full'` | `'2k'` | `'1k'` | `'512'`); remote conversions always use the host's.
 - `cacheDirectory`: where converted GLB files are stored; unset or empty means `msfs_cache` in the app data folder. Models stay there across restarts either way.
-- `cacheLimitMB`: the cache's size limit, with LRU eviction past it. In a chosen folder it counts and deletes every converted model; in the default folder only those converted in this session (`enforceLimit` in `MSFSModelConversionService.ts`).
+- `cacheLimitMB`: the cache's size limit, null for none; the host deletes the least recently used models past it ([Cache Integrity](#cache-integrity)).
 
 `enableFsltl`, `enableAig`, `textureScale` and `cacheLimitMB` are host-owned (a remote write keeps the host's values); `communityPath`, `cacheDirectory` and `vmrFiles` are host-private.

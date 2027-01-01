@@ -19,7 +19,12 @@ fn recorded() -> (ModelCacheIndex, Saves) {
         seen.lock().expect("the saves").push(times.clone());
         Ok(())
     };
-    let index = ModelCacheIndex::new(Box::new(|| NOW), UseTimes::new(), Box::new(write));
+    let index = ModelCacheIndex::new(
+        Box::new(|| NOW),
+        UseTimes::new(),
+        Box::new(write),
+        Box::new(|| None),
+    );
     (index, saves)
 }
 
@@ -61,7 +66,7 @@ fn a_file_published_during_a_scan_is_in_the_index_after_it() {
     index
         .scanned_by(&dir.0, |folder| {
             let found = scan_folder(folder);
-            assert!(index.state.try_lock().is_ok(), "the index is locked");
+            assert!(index.is_state_free(), "the index is locked");
             late = write_own(folder, "B");
             index.add(folder, &late);
             found

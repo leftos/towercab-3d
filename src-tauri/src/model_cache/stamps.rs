@@ -12,6 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use super::index::ModelCacheIndex;
+use super::trim::Limit;
 
 /// The saved file inside the app data folder.
 const FILE_NAME: &str = "model-cache-use.json";
@@ -151,6 +152,11 @@ impl Uses {
         used
     }
 
+    /// The first time that no use so far has: a use from now on has this one or a later one.
+    pub(super) fn after_last(&self) -> u64 {
+        self.last.saturating_add(1)
+    }
+
     /// Keeps the times of entries of `folder` that are entries no more, unless the times kept are
     /// another folder's.
     pub(super) fn keep(&mut self, folder: &Path, times: impl IntoIterator<Item = (String, u64)>) {
@@ -198,19 +204,25 @@ impl Uses {
 }
 
 impl ModelCacheIndex {
-    /// An index that saves when each model was last used in the folder `app_data`.
-    pub(super) fn saved_in(app_data: &Path) -> Self {
+    /// An index that saves when each model was last used in the folder `app_data` and keeps the files
+    /// within `limit`.
+    pub(super) fn saved_in(app_data: &Path, limit: Limit) -> Self {
         let path = file_in(app_data);
         let saved = read(&path);
-        Self::new(system_clock(), saved, writer(path))
+        Self::new(system_clock(), saved, writer(path), limit)
     }
 }
 
 #[cfg(test)]
 impl Default for ModelCacheIndex {
-    /// An index that saves nothing.
+    /// An index that saves nothing and has no limit.
     fn default() -> Self {
-        Self::new(system_clock(), UseTimes::new(), Box::new(|_| Ok(())))
+        Self::new(
+            system_clock(),
+            UseTimes::new(),
+            Box::new(|_| Ok(())),
+            Box::new(|| None),
+        )
     }
 }
 
@@ -282,7 +294,7 @@ mod tests {
         /// The index as the app builds it at a start, with this clock.
         fn start(&self) -> ModelCacheIndex {
             let path = self.saved_file();
-            ModelCacheIndex::new(self.clock(), read(&path), writer(path))
+            ModelCacheIndex::new(self.clock(), read(&path), writer(path), Box::new(|| None))
         }
     }
 
@@ -577,7 +589,12 @@ mod tests {
             }
             write(&path, times)
         };
-        let index = ModelCacheIndex::new(Box::new(clock), UseTimes::new(), Box::new(held_write));
+        let index = ModelCacheIndex::new(
+            Box::new(clock),
+            UseTimes::new(),
+            Box::new(held_write),
+            Box::new(|| None),
+        );
         std::thread::scope(|scope| {
             let first = scope.spawn(|| find(&index, &folder, "A"));
             has_entered.recv_timeout(HANG_GUARD).expect("hung: no save");
@@ -622,7 +639,12 @@ mod tests {
                 seen.lock().expect("the list").push(index.is_state_free());
                 Ok(())
             };
-            ModelCacheIndex::new(host.clock(), UseTimes::new(), Box::new(look))
+            ModelCacheIndex::new(
+                host.clock(),
+                UseTimes::new(),
+                Box::new(look),
+                Box::new(|| None),
+            )
         });
         assert!(find(&index, &host.cache(), "A"));
         report(&index, &host.cache(), &["A"]);

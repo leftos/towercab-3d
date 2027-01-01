@@ -7,7 +7,7 @@ import type { SourceModelInfo } from '@/services/MSFSModelConversionService'
  * services' index seeded in memory: no Community folder, no real conversion.
  */
 
-const invoke = vi.hoisted(() => vi.fn<(command: string, args?: unknown) => Promise<SourceModelInfo[]>>())
+const invoke = vi.hoisted(() => vi.fn<(command: string, args?: unknown) => Promise<SourceModelInfo[] | null>>())
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {} }))
@@ -723,20 +723,19 @@ describe('AircraftModelService and liveries that do not convert', () => {
     expect(matchCandidates).toHaveBeenCalledTimes(1)
   })
 
-  type CacheInternals = { memoryCache: Map<string, { fileSize: number }>; enforceLimit: () => Promise<void> }
+  /** Have a converted model fail to load, with a host that no longer has its file */
+  async function failToLoad(modelName: string): Promise<void> {
+    invoke.mockImplementation(async () => null)
+    ;(globalThis.window as unknown as { __TAURI__?: unknown }).__TAURI__ = {}
+    await msfs.modelLoadFailed({ source: 'fsltl', modelName }, `/api/msfs/${modelName}.glb`)
+    delete (globalThis.window as unknown as { __TAURI__?: unknown }).__TAURI__
 
-  /** Push a converted model out of the cache by the size limit */
-  async function evictByLimit(modelName: string): Promise<void> {
-    const cache = msfs as unknown as CacheInternals
-    const entry = cache.memoryCache.get(`fsltl_${modelName}`)
-    if (entry) entry.fileSize = 2 * 1024 * 1024
-    vi.spyOn(msfs, 'getSettings').mockReturnValue({ ...msfs.getSettings(), cacheLimitMB: 1 })
-    await cache.enforceLimit()
+    expect(invoke).toHaveBeenCalledWith('find_converted_model', { source: 'fsltl', liveryTitle: modelName })
   }
 
   it.each([
     ['the cache is cleared', 'GONE_CLEAR', () => msfs.clearCache(), './b738.glb'],
-    ['the size limit evicts it', 'GONE_LIMIT', evictByLimit, ''],
+    ['its file is gone', 'GONE_FILE', failToLoad, ''],
   ])('draws no kept rule model once %s', async (_label, prefix, remove, modelUrl) => {
     const { first, rule } = await drawRuleUntilBlockEnds(prefix)
 
@@ -770,7 +769,7 @@ describe('AircraftModelService and liveries that do not convert', () => {
     expect(draw()).toMatchObject(drawnModel(name))
   })
 
-  it('keeps a built-in model drawn through an eviction, and forgets it when the cache is cleared', async () => {
+  it('keeps a built-in model drawn when the file of the livery is gone, and forgets it when the cache is cleared', async () => {
     seedFsltlModels(sourceModel({ modelName: 'GONE_OWN', aircraftType: 'B738', atcId: 'UAL123' }))
     stubHostFailing('GONE_OWN')
     await drawAndSettle()
@@ -778,7 +777,7 @@ describe('AircraftModelService and liveries that do not convert', () => {
     holdHost()
     await vi.advanceTimersByTimeAsync(10 * MINUTE)
 
-    await evictByLimit('GONE_OWN')
+    await failToLoad('GONE_OWN')
     expect(draw()).toMatchObject(drawnModel('b738'))
     await msfs.clearCache()
 

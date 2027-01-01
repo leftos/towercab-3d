@@ -8,7 +8,7 @@
  * - Auto-detect FSLTL and AIG installations from Community folder
  * - Convert models on-demand when first needed (~1.5-2 seconds per model)
  * - Memory cache for converted model URLs (cleared on app close)
- * - Optional disk cache with configurable size limit and LRU eviction
+ * - Disk cache in the host's folder, which the host alone keeps within the size limit
  * - Parse aircraft.cfg to find model variants and texture directories
  *
  * ## Conversion Flow
@@ -98,12 +98,8 @@ interface CacheEntry {
   path: string
   /** File size in bytes */
   fileSize: number
-  /** Last access time (for LRU eviction) */
-  lastAccessed: number
   /** Whether this is a disk-cached file */
   isDiskCache: boolean
-  /** Whether the model was converted in this session, or found on disk at start or by a lookup */
-  origin: 'converted' | 'found'
 }
 
 /** Detection result for MSFS installations */
@@ -249,9 +245,6 @@ class MSFSModelConversionServiceClass {
 
   /** Which drop of the converted models the ones in memory came after */
   private generation = new CacheGeneration()
-
-  /** Total size of cached models in bytes */
-  private totalCacheSize = 0
 
   /** Maximum concurrent conversions: the host converts one at a time per remote browser */
   private readonly MAX_CONCURRENT = isTauri() ? 2 : 1
@@ -482,8 +475,7 @@ class MSFSModelConversionServiceClass {
     if (key === null || version !== CONVERTER_VERSION) return false
     this.failures.onFile(key)
     if (!this.memoryCache.has(key)) {
-      this.memoryCache.set(key, { path, fileSize, lastAccessed: Date.now(), isDiskCache: true, origin: 'found' })
-      this.totalCacheSize += fileSize
+      this.addToCacheEntry(key, path, fileSize)
     }
     return true
   }
@@ -519,7 +511,7 @@ class MSFSModelConversionServiceClass {
 
       console.log(
         `[MSFSConversion] Loaded ${cachedModels.length - deletedCount} cached models`,
-        `(${Math.round(this.totalCacheSize / 1024 / 1024)}MB), outdated: ${deletedCount}`,
+        `(${Math.round(this.cachedBytes() / 1024 / 1024)}MB), outdated: ${deletedCount}`,
       )
       return true
     } catch (error) {
@@ -971,7 +963,6 @@ class MSFSModelConversionServiceClass {
   private fromMemory(modelKey: string): ConversionResult | null {
     const cached = this.memoryCache.get(modelKey)
     if (!cached) return null
-    cached.lastAccessed = Date.now()
     return { success: true, glbPath: cached.path, fileSize: cached.fileSize }
   }
 
@@ -991,7 +982,7 @@ class MSFSModelConversionServiceClass {
     const onDisk = isTauri() ? await this.checkDiskCache(sourceInfo, modelKey) : null
     if (generation !== this.generation.current) return this.convertUncached(sourceInfo, modelKey, aircraftPosition)
     if (onDisk) {
-      this.addToCacheEntry(modelKey, onDisk.path, onDisk.file_size, 'found')
+      this.addToCacheEntry(modelKey, onDisk.path, onDisk.file_size)
       this.conversionStatus.set(modelKey, { converting: false })
       return { success: true, glbPath: onDisk.path }
     }
@@ -1094,7 +1085,7 @@ class MSFSModelConversionServiceClass {
     if (this.askAgainIfLate(item, modelKey)) return 'retry'
 
     console.log(`[MSFSConversion] Converted ${modelKey} in ${result.durationMs}ms`)
-    this.addToCacheEntry(modelKey, result.outputPath, result.fileSize, 'converted')
+    this.addToCacheEntry(modelKey, result.outputPath, result.fileSize)
     this.failures.succeeded(modelKey)
     item.resolve({ success: true, glbPath: result.outputPath, fileSize: result.fileSize })
     return 'done'
@@ -1155,13 +1146,7 @@ class MSFSModelConversionServiceClass {
     const modelUrl = `/api/msfs/${encodeURIComponent(outputPath)}`
 
     // Add to cache (remote files don't have local size info)
-    this.memoryCache.set(modelKey, {
-      path: modelUrl,
-      fileSize: 0,
-      lastAccessed: Date.now(),
-      isDiskCache: true,
-      origin: 'converted',
-    })
+    this.addToCacheEntry(modelKey, modelUrl, 0)
     this.failures.succeeded(modelKey)
     item.resolve({ success: true, glbPath: modelUrl })
   }
@@ -1239,69 +1224,14 @@ class MSFSModelConversionServiceClass {
     return `${sourceInfo.source}_${sourceInfo.modelName}`
   }
 
-  /**
-   * Add a model in the host's cache folder to the cache, evicting LRU entries if over limit
-   */
-  private addToCacheEntry(modelKey: string, path: string, fileSize: number, origin: CacheEntry['origin']): void {
-    const entry: CacheEntry = {
-      path,
-      fileSize,
-      lastAccessed: Date.now(),
-      isDiskCache: true,
-      origin,
-    }
-
-    this.forgetEntry(modelKey)
-    this.memoryCache.set(modelKey, entry)
-    this.totalCacheSize += fileSize
-
-    this.enforceLimit()
+  /** Take a model in the host's cache folder into memory */
+  private addToCacheEntry(modelKey: string, path: string, fileSize: number): void {
+    this.memoryCache.set(modelKey, { path, fileSize, isDiskCache: true })
   }
 
-  /** Take a model out of memory and out of the size figure; its file stays */
-  private forgetEntry(modelKey: string): void {
-    this.totalCacheSize -= this.memoryCache.get(modelKey)?.fileSize ?? 0
-    this.memoryCache.delete(modelKey)
-  }
-
-  /**
-   * Enforce cache size limit using LRU eviction
-   *
-   * In a chosen folder the limit counts and evicts every model. In the default folder it counts and
-   * evicts only models converted in this session, never one found on disk: all models loaded at start
-   * have the same access time, so they would go in directory order, models on screen included.
-   */
-  private async enforceLimit(): Promise<void> {
-    const settings = this.getSettings()
-    if (settings.cacheLimitMB === null) return // Unlimited
-
-    const limitBytes = settings.cacheLimitMB * 1024 * 1024
-
-    // Get disk cache entries sorted by last access (oldest first)
-    const diskEntries = Array.from(this.memoryCache.entries())
-      .filter(([, entry]) => entry.isDiskCache && (settings.cacheDirectory || entry.origin === 'converted'))
-      .sort((a, b) => a[1].lastAccessed - b[1].lastAccessed)
-
-    // Evict oldest entries until under limit
-    let currentSize = diskEntries.reduce((sum, [, e]) => sum + e.fileSize, 0)
-
-    for (const [key, entry] of diskEntries) {
-      if (currentSize <= limitBytes) break
-      currentSize -= entry.fileSize
-
-      // Evicted, cleared or converted again while the host deleted an earlier file
-      if (this.memoryCache.get(key) !== entry) continue
-      this.memoryCache.delete(key)
-      this.totalCacheSize -= entry.fileSize
-
-      try {
-        await this.deleteConvertedModel(entry.path.slice(entry.path.search(/[^\\/]+$/)))
-      } catch (e) {
-        console.warn(`[MSFSConversion] Failed to delete cache file ${entry.path}:`, e)
-      }
-
-      console.log(`[MSFSConversion] Evicted ${key} from cache (LRU)`)
-    }
+  /** The size of the models in memory; the host may have deleted the files of some since */
+  private cachedBytes(): number {
+    return Array.from(this.memoryCache.values()).reduce((sum, { fileSize }) => sum + fileSize, 0)
   }
 
   /**
@@ -1342,15 +1272,15 @@ class MSFSModelConversionServiceClass {
   modelLoadFailed(model: ConvertedName, address: string): Promise<void> | null {
     const modelKey = `${model.source}_${model.modelName}`
     if (this.failedLoads.failedAgain(address)) {
-      this.forgetEntry(modelKey)
+      this.memoryCache.delete(modelKey)
       this.failures.recordLoads(modelKey)
       return null
     }
     if (!isTauri()) {
-      if (this.resolveSourceModel(model.modelName)) this.forgetEntry(modelKey)
+      if (this.resolveSourceModel(model.modelName)) this.memoryCache.delete(modelKey)
       return null
     }
-    this.forgetEntry(modelKey)
+    this.memoryCache.delete(modelKey)
     return this.findAgain(model, modelKey)
   }
 
@@ -1360,7 +1290,7 @@ class MSFSModelConversionServiceClass {
     const generation = this.generation.current
     const onDisk = await this.checkDiskCache(model, modelKey)
     if (!onDisk || generation !== this.generation.current) return
-    this.addToCacheEntry(modelKey, onDisk.path, onDisk.file_size, 'found')
+    this.addToCacheEntry(modelKey, onDisk.path, onDisk.file_size)
   }
 
   modelLoaded(address: string): void {
@@ -1423,7 +1353,6 @@ class MSFSModelConversionServiceClass {
       }
     }
     this.memoryCache.clear()
-    this.totalCacheSize = 0
     this.failures.clear()
     return this.clearModelMatchCache('files cleared')
   }
@@ -1462,7 +1391,7 @@ class MSFSModelConversionServiceClass {
     const settings = this.getSettings()
     return {
       entryCount: this.memoryCache.size,
-      totalSizeMB: Math.round((this.totalCacheSize / 1024 / 1024) * 100) / 100,
+      totalSizeMB: Math.round((this.cachedBytes() / 1024 / 1024) * 100) / 100,
       limitMB: settings.cacheLimitMB,
     }
   }

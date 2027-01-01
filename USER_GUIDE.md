@@ -1076,9 +1076,9 @@ In a remote browser, the settings that all devices share are shown read-only, ma
 | **Model sources** | The MSFS Community folder, and FSLTL and AIG, each with a switch, in priority order | Both on, FSLTL first |
 | **VMR files** | Imported model matching rules, in priority order | None |
 | **Texture quality** | Resolution for converted textures | 1K |
-| **Cache size limit** | Max disk space for the model cache (in the default folder, counts only models converted since the app started) | 5 GB |
+| **Cache size limit** | Max disk space for the converted models in the model cache folder, the default one or your own | 5 GB |
 | **Skip generic VMR matches** | Ignores rules that map to generic white models, so an airline-liveried model is found and scaled instead | Off |
-| **Model cache** | The **Model cache folder**, how much it holds and **Clear cache** | App data folder |
+| **Model cache** | The **Model cache folder**, how much it holds (a figure that can include models since deleted for the size limit) and **Clear cache** | App data folder |
 
 In a remote browser, Model sources, VMR files and Model cache are hidden, and Texture quality, Cache size limit and Skip generic VMR matches are read-only, marked "Set on the host PC".
 
@@ -1304,7 +1304,7 @@ If a livery fails to convert, another livery or the next best match is drawn in 
 - **Multiple Engine Variants**: Supports aircraft with GE, PW, or RR engine variants
 - **Missing Textures**: A solid part whose texture file is missing is drawn grey; a see-through part is not drawn
 - **Texture Scaling**: Choose texture resolution (Full 4K, 2K, 1K, or 512) to balance quality and storage
-- **LRU Cache**: When the cache size limit is reached, the models unused for longest are deleted. In a folder you chose this covers every converted model; in the default folder only those converted since the app started
+- **LRU Cache**: When the converted models take more than the cache size limit, outdated and damaged ones are deleted first, then those unused for longest. Models on screen in the desktop app and those just converted or used stay, even if that leaves the folder over the limit
 - **3D Preview**: Press F3 to open the Model matching window and preview any aircraft's 3D model
 
 ### Custom VMR Rules
