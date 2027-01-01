@@ -68,4 +68,5 @@ If Rust uses `#[serde(rename = "camelCaseName")]` it'll serialize correctly; ver
 - **Only** audit `GlobalSettings` (cross-device, persisted via Rust). Per-browser `Settings` (in localStorage via Zustand persist) does NOT cross the Rust bridge — don't audit that.
 - **Don't** propose redesigns of either side.
 - **Do** report file:line precisely.
+- **Do** give each finding three short answers (`agent-standards`, "Who hits it?"): `who_hits_it` (one sentence from a normal session: what the person changed or saved), `cost_to_them` and `fix_cost` (lines, new state, tests).
 - If the file paths above don't exist or the structs are named differently, find them via Grep (`pub struct.*Settings`, `interface GlobalSettings`) and adapt.

@@ -68,7 +68,7 @@ Label each as a published value, common practice or your estimate. Use the web o
 
 - Lead with the physical answer and its source, then the trace evidence with callsigns and times, then the consequence for the rule.
 - Give numbers with units (feet, knots, feet per second, seconds) and say whether each is published, common practice or estimated.
-- In a review, give `path:line` with the realism problem and the behaviour it should have.
+- In a review, give `path:line` with the realism problem and the behaviour it should have, and with each finding three short answers (`agent-standards`, "Who hits it?"): `who_hits_it` (one sentence from a normal session of a controller watching traffic, or the recording that shows it), `cost_to_them` and `fix_cost` (lines, new state, tests).
 - When the prompt names a report file, write the whole report there as well as returning it.
 
 Update your agent memory with what you learn that holds across sessions: each simulator's reference point and resting-height behaviour, per-type gear heights and touchdown figures you sourced, artefacts seen in the feeds and how to recognise them, and the recorded cases that broke an earlier rule.
