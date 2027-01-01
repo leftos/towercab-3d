@@ -1,18 +1,25 @@
-/**
- * Judges what hookBudget found in one test file. The figures are CPU milliseconds, read for the whole process where
- * Node has no thread figure, so a slow shared runner can pass the budget with no fault in the code: under CI they
- * are logged and fail nothing.
- *
- * @param problems one line for each piece of work over the budget, with its figure
- * @param budgetMs the CPU budget the lines were judged against
- * @param ci the CI environment variable; unset or empty outside CI
- * @throws Error when there is a problem and CI is not set
- */
-export function judgeHookBudget(problems: readonly string[], budgetMs: number, ci: string | undefined): void {
+/** What one test, or the suite hooks between two tests, did. */
+export interface Work {
+  /** Project modules evaluated for the first time */
+  modules: number
+  /** Files Node read from packages */
+  packageFiles: number
+  /** vi.setSystemTime calls; judged for suite hooks only */
+  clockSteps: number
+}
+
+/** Each lies between the most the suite does today and the least a load-sized piece of work does. */
+export const WORK_LIMITS: Readonly<Work> = { modules: 60, packageFiles: 500, clockSteps: 1000 }
+
+/** A line naming the work when any count is over its limit, else null. */
+export function overLimit(what: string, work: Work): string | null {
+  const over = (Object.keys(WORK_LIMITS) as (keyof Work)[]).some((key) => work[key] > WORK_LIMITS[key])
+  if (!over) return null
+  return `${what}: ${work.modules} modules first loaded, ${work.packageFiles} package files read, ${work.clockSteps} clock steps`
+}
+
+/** @throws Error when there is a problem. The figures are counts, the same on every machine, so CI fails too. */
+export function judgeHookBudget(problems: readonly string[]): void {
   if (problems.length === 0) return
-  const message =
-    `Load-sized work under a hook or test timeout (budget ${budgetMs} ms thread CPU); ` +
-    `move it to the file's top level: ${problems.join('; ')}`
-  if (!ci) throw new Error(message)
-  console.warn(`hookBudget (not failing under CI): ${message}`)
+  throw new Error(`Load-sized work under a hook or test timeout; move it to the file's top level: ${problems.join('; ')}`)
 }

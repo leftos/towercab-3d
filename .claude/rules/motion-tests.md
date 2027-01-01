@@ -14,7 +14,7 @@ A phase test's shown observations carry their `source`: only `vnas`, `realtraffi
 
 A motion fix lands with a red-first assertion there, turning its finding's `it.todo` into an `it`.
 
-A motion test file loads the store graph and runs its scenarios at the file's top level (`await import(...)`, top-level `const res = await runScenario(...)`), never in a hook or a test body, since collection has no timeout and a hook or test does. `tests/setup/hookBudget.ts` (a `setupFiles` entry in `vitest.config.ts`, so every test file) fails a file that puts more than 250 ms of thread CPU in its `beforeAll` hooks or in a test that evaluates modules, a re-import after `vi.resetModules()` included. Where `CI` is set (GitHub, ci-local) it only warns.
+A motion test file loads the store graph and runs its scenarios at the file's top level (`await import(...)`, top-level `const res = await runScenario(...)`), never in a hook or a test body, since collection has no timeout and a hook or test does. `tests/setup/hookBudget.ts` (a `setupFiles` entry in `vitest.config.ts`, so every test file) fails a file whose suite hooks or test load too many project modules or package files for the first time, or whose suite hooks step the fake clock too often; the limits are in `tests/setup/budgetVerdict.ts`. They are counts, the same on every machine, so it fails under CI too. Modules evaluated again after `vi.resetModules()` do not count. It cannot see a hook that only computes, reads files, or passes its own time to the store.
 
 A test file in which the interpolation loop logs a failed frame fails (`tests/setup/interpolationFrames.ts`, a `setupFiles` entry too), since the loop goes on and no test would see it. A hand-made terrain sample carries `latitude`, `longitude` and `paired`.
 

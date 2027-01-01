@@ -1,21 +1,20 @@
 /**
- * Fails a test file that puts load-sized work under a hook or a test: more than COLD_CPU_BUDGET_MS of thread CPU
- * in the suite hooks preceding a test (a `beforeAll` of any enclosing suite, an `afterAll` of one just left), or in
- * a test that evaluates modules, for the first time or again after vi.resetModules().
+ * Fails a test file that puts load-sized work under a hook or a test. Three things are counted, over the suite hooks
+ * preceding a test (a `beforeAll` of any enclosing suite, an `afterAll` of one just left) and over each test: project
+ * modules evaluated for the first time, files Node reads from packages, and, for suite hooks only, steps of the fake
+ * clock. The limits are in budgetVerdict.ts.
  *
  * Vitest wraps every hook in a wall-clock timeout (`hookTimeout`) and runs a file's top level with no timeout at
  * all, so seconds of work under a hook are a bound a passing run must beat on a busy machine, while the same work
- * at the file's top level never is. This check measures the work itself — thread CPU time and the modules the
- * worker evaluated, never wall time — so machine load cannot turn it red or green. CPU time still grows on a slower
- * processor, so under CI the check warns instead of failing (budgetVerdict.ts).
+ * at the file's top level never is. This check counts the work, never a time, so neither machine load nor the
+ * processor's speed can turn it red or green.
  *
  * It reads Vitest's internal `__vitest_worker__` (5.1.2); the guard below names this file when that changes.
  */
+import * as nodeModule from 'node:module'
 import { afterAll, beforeAll, beforeEach, vi } from 'vitest'
-import { judgeHookBudget } from './budgetVerdict'
-import { createLoadCounter, type EvaluatedModule, type ModuleMap, settledReset } from './moduleLoads'
-
-const COLD_CPU_BUDGET_MS = 250
+import { judgeHookBudget, overLimit } from './budgetVerdict'
+import { countPackageFiles, createLoadCounter, type ModuleMap, settledReset } from './moduleLoads'
 
 interface VitestWorker {
   evaluatedModules: { idToModuleMap: ModuleMap }
@@ -27,50 +26,58 @@ if (!worker?.evaluatedModules?.idToModuleMap) {
     "hookBudget: Vitest's __vitest_worker__.evaluatedModules is missing (Vitest internals changed); update tests/setup/hookBudget.ts",
   )
 }
-// A reset clears every module's exports, so the loads are counted first. `vi` outlives a test file when the worker
-// does, so it keeps the unwrapped function, so wrappers never stack, and the externals already evaluated, which a
-// later file in the worker must not count again.
-const utils = vi as typeof vi & { unwrappedResetModules?: typeof vi.resetModules; evaluatedExternals?: Set<EvaluatedModule> }
+if (!('registerHooks' in nodeModule)) {
+  throw new Error('hookBudget: node:module has no registerHooks, which counts package files; use Node 22.15 or later, or 23.5 or later')
+}
+// A reset clears every module's exports, so the loads are counted first. `vi` can outlive a test file, so it keeps
+// the unwrapped functions and wrappers never stack.
+const utils = vi as typeof vi & {
+  unwrappedResetModules?: typeof vi.resetModules
+  unwrappedSetSystemTime?: typeof vi.setSystemTime
+}
 utils.unwrappedResetModules ??= vi.resetModules
-utils.evaluatedExternals ??= new Set()
-const loadCounter = createLoadCounter(worker.evaluatedModules.idToModuleMap, utils.evaluatedExternals)
+utils.unwrappedSetSystemTime ??= vi.setSystemTime
+const setSystemTime = utils.unwrappedSetSystemTime
+const loadCounter = createLoadCounter(worker.evaluatedModules.idToModuleMap, new Set())
+const packageFiles = countPackageFiles()
 vi.resetModules = settledReset(loadCounter, utils.unwrappedResetModules)
-
-function threadCpuMs(): number {
-  // Node 22 has no process.threadCpuUsage (Node 23.9 added it), so process CPU stands in there. A forks worker
-  // runs one test file per process, so it is that file's work plus the runtime's own threads.
-  const usage = typeof process.threadCpuUsage === 'function' ? process.threadCpuUsage() : process.cpuUsage()
-  return (usage.user + usage.system) / 1000
+let clockSteps = 0
+vi.setSystemTime = function (this: typeof vi, time) {
+  clockSteps++
+  return setSystemTime.call(this, time)
 }
 
 const problems: string[] = []
-let lastMarkCpu = 0
+let filesAtStart = 0
+
+function startUnit(): void {
+  loadCounter.start()
+  filesAtStart = packageFiles()
+  clockSteps = 0
+}
+
+function judgeUnit(what: string, steps: number): void {
+  loadCounter.settle()
+  const work = { modules: loadCounter.total(), packageFiles: packageFiles() - filesAtStart, clockSteps: steps }
+  const problem = overLimit(what, work)
+  if (problem) problems.push(problem)
+}
 
 // From a setup file: beforeAll/beforeEach run before the file's own, afterAll after them,
 // and onTestFinished after the test's afterEach hooks.
-beforeAll(() => {
-  lastMarkCpu = threadCpuMs()
-})
+beforeAll(startUnit)
 
 beforeEach((context) => {
   // Everything since the previous test finished: the suite hooks a test file runs between two tests.
-  const suiteCpu = threadCpuMs() - lastMarkCpu
-  if (suiteCpu > COLD_CPU_BUDGET_MS) {
-    problems.push(`suite hooks before "${context.task.name}" used ${Math.round(suiteCpu)} ms of thread CPU`)
-  }
-  loadCounter.start()
-  const unitStartCpu = threadCpuMs()
+  judgeUnit(`suite hooks before "${context.task.name}"`, clockSteps)
+  startUnit()
   context.onTestFinished(() => {
-    const cpu = threadCpuMs() - unitStartCpu
-    loadCounter.settle()
-    const loads = loadCounter.total()
-    if (loads > 0 && cpu > COLD_CPU_BUDGET_MS) {
-      problems.push(`"${context.task.name}" evaluated ${loads} module(s), using ${Math.round(cpu)} ms of thread CPU`)
-    }
-    lastMarkCpu = threadCpuMs()
+    // A test may draw as many frames as it likes; only its loads are judged.
+    judgeUnit(`"${context.task.name}"`, 0)
+    startUnit()
   })
 })
 
 afterAll(() => {
-  judgeHookBudget(problems, COLD_CPU_BUDGET_MS, process.env.CI)
+  judgeHookBudget(problems)
 })
