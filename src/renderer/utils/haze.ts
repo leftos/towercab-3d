@@ -116,7 +116,7 @@ interface PrivateScene {
 }
 
 /** The haze of one viewport, worked out at the first uniform the stage asks for in a frame, when the sun is in place */
-class ViewHaze {
+export class ViewHaze {
   readonly light = createHazeLight()
   readonly ecefToEnu = new Cesium.Matrix3()
   readonly sunAround = new Cesium.Cartesian2(1, 0)
@@ -169,26 +169,54 @@ class ViewHaze {
   }
 }
 
+const NO_LIGHT = createHazeLight()
+
 /**
- * Builds the post-process stage that draws the haze
+ * The uniforms of `HAZE_LIGHT`
+ *
+ * @param haze - Asked at each read; undefined gives a haze without light, for a shader that then draws none
+ */
+export function hazeUniforms(haze: () => ViewHaze | undefined) {
+  const light = () => haze()?.current().light ?? NO_LIGHT
+  return {
+    u_hazeCameraHeight: () => haze()?.current().cameraHeightM ?? 0,
+    u_hazeToward: () => light().toward,
+    u_hazeAway: () => light().away,
+    u_hazeSunAround: () => haze()?.current().sunAround ?? Cesium.Cartesian2.UNIT_X,
+    u_hazeGlowPower: () => light().glowPower,
+    u_hazeShare: () => light().share,
+    u_hazeGreyness: () => light().greyness,
+  }
+}
+
+/** A scene's haze, for a later stage that lays something over hazed ground */
+interface SceneHaze {
+  haze: ViewHaze
+  /** Whether the haze is drawn in this frame */
+  isDrawn: () => boolean
+}
+
+const hazes = new WeakMap<Cesium.Scene, SceneHaze & { stage: Cesium.PostProcessStage }>()
+
+/** The haze of a scene; undefined before its stage is built and once CesiumJS has destroyed it */
+export function sceneHaze(scene: Cesium.Scene): SceneHaze | undefined {
+  const found = hazes.get(scene)
+  return found?.stage.isDestroyed() ? undefined : found
+}
+
+/**
+ * Builds the post-process stage that draws the haze, which `sceneHaze` finds from then on
  *
  * @param scene - The scene it will be added to
  * @param inputs - Asked in every frame, so that a change shows in the next one
  */
 export function createHazeStage(scene: Cesium.Scene, inputs: () => HazeInputs): Cesium.PostProcessStage {
   const haze = new ViewHaze(scene, inputs)
-  return new Cesium.PostProcessStage({
+  const stage = new Cesium.PostProcessStage({
     name: 'tc3d_haze',
     fragmentShader: HAZE_STAGE_FS,
-    uniforms: {
-      u_ecefToEnu: () => haze.current().ecefToEnu,
-      u_cameraHeight: () => haze.current().cameraHeightM,
-      u_toward: () => haze.current().light.toward,
-      u_away: () => haze.current().light.away,
-      u_sunAround: () => haze.current().sunAround,
-      u_glowPower: () => haze.current().light.glowPower,
-      u_share: () => haze.current().light.share,
-      u_greyness: () => haze.current().light.greyness,
-    },
+    uniforms: { u_ecefToEnu: () => haze.current().ecefToEnu, ...hazeUniforms(() => haze) },
   })
+  hazes.set(scene, { haze, isDrawn: () => isHazeDrawn(scene, inputs()), stage })
+  return stage
 }

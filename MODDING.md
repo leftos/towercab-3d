@@ -234,6 +234,7 @@ The OSM ids above are placeholders.
 | `models[].flashingLight` | object | No | A flashing obstruction light (see [Model Lighting](#model-lighting)): `material`, the name of a glTF material, and `flashesPerMinute`, above 0 and at most 60 (both required) |
 | `models[].replaces` | string[] | No | OSM buildings the model stands in for, as `way/<number>` or `relation/<number>` |
 | `models[].replacesParts` | object[] | No | Parts of OSM buildings the model stands in for, where one outline covers several: each has `id`, `lat` and `lon`, all required (see [How Scenery Draws](#how-scenery-draws)). Not allowed for a `"cab"` |
+| `models[].takesSnow` | boolean | No | Whether snow lying on the ground also whitens the model (default `true`). Soft night glow does not keep snow off; a lamp does (strongest emissive channel above 0.65), except on a cut-out (`alphaMode` `MASK`) material, which takes snow in full. `false` keeps a vehicle or other small scenery clean; aircraft labels then no longer hide behind it. Not allowed for a `"tower"`, whose level faces turn white unless they glow at all, or a `"cab"`, which never does |
 | `removes` | string[] | No | OSM buildings that no longer exist and that no model replaces, in the same form |
 | `cameraPosition` | object | No | `lat`, `lon` and `height` above the field elevation in meters (required), `heightAboveGround` in meters above the ground under the `"tower"` model, or under the `"cab"` in a mod without one (optional, see [Place the camera](#4-place-the-camera)), `heading` (default 0) |
 

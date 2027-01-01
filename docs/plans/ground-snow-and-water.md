@@ -37,7 +37,7 @@ By the orchestrator, open to the owner:
 
 ## 1. How much lies
 
-`groundStateFrom(reports, now)`, pure, in `utils/groundSnow.ts`. It steps through the reports oldest first, at most an hour a step, and gives: snow water (mm), depth (mm), whether the top is loose, wetness, and standing water. The weather store works the state out from the history request (`metarService.fetchHistory`) and each report, and carries it to the insets; nothing is drawn from it yet.
+`groundStateFrom(reports, now)`, pure, in `utils/groundSnow.ts`. It steps through the reports oldest first, at most an hour a step, and gives: snow water (mm), depth (mm), whether the top is loose, wetness, and standing water. The weather store works the state out from the history request (`metarService.fetchHistory`) and each report, and carries it to the insets.
 
 - **Reports:** the ground is bare and dry before the first one, and none at all gives no state, not a bare one. A report's conditions hold until the next, 75 minutes at most; after that nothing falls, and the last temperature goes on melting. A report without a temperature keeps the last known one. Of two with one time the corrected one counts.
 - **Falls:** a rate by type and intensity, which measured amounts replace: the last-hour group first (not that of a SPECI), then the three- and six-hour ones over the time no hourly amount covers. An amount in whose time no precipitation is reported is ignored.
@@ -55,7 +55,7 @@ The rates, densities and times are the constants of `utils/groundSnow.ts`; their
 
 ## 2. Drawing the cover
 
-The cover is a further term of the composite pass that draws the wet ground (`hooks/weather/cloudStage.glsl.ts`), in a file of its own. It has the position and a slope from depth; three things it lacks:
+The cover is a further term of the composite pass that draws the wet ground (`hooks/weather/compositeStage.glsl.ts`), in a file of its own (`snowCover.glsl.ts`). It has the position and a slope from depth; three things it lacks:
 
 1. **Aircraft must stay clean.** Cesium keeps the depth of terrain and 3D Tiles apart from the depth of the whole scene. Where the two differ, the pixel belongs to a model, and gets no snow. The mock proved it, with one catch: the globe's depth copy does not exist in some frames, and a stage that reads it then stops drawing for good unless it has a stand-in.
 2. **Pavement.** One mask an airport, a texture over the field in local metres: runways from the runway ends and widths, taxiways and aprons from the bundled surfaces, with the distance to the nearest edge beside it for banks and shoulders. Taxiways and aprons are one kind in the data, so an apron is told by its breadth.
@@ -63,7 +63,9 @@ The cover is a further term of the composite pass that draws the wet ground (`ho
    An airport without surfaces gets its runways cleared and the rest white. Building the mask blocked the page for 0.4 to 1.5 s in the mock, so it is built in steps or in a worker. The runway ends must be right first: Denver's lie 15 to 18 m too far east.
 3. **Water.** Bays and lakes must not turn white. The colour of the imagery does not tell them: at dusk most of the far bay at Boston turned white, and dark woods stayed bare at noon. The terrain's own water mask does it.
 
-**Roofs:** generic buildings are 3D Tiles, so the pass whitens their level roofs with the ground. Hand-made scenery stands in the globe's depth copy too, since labels hide behind it (`hooks/useLabelOcclusion.ts`), so its roofs turn white in the same pass.
+**Roofs:** generic buildings are 3D Tiles, so the pass whitens their level roofs with the ground. Hand-made scenery other than the tower and cab stands in the globe's depth copy too, so its roofs turn white in the same pass.
+
+The control tower is not in that copy, and a snow shader of its own whitens it. A model with `takesSnow` false is left out of the copy: it stays clean, and aircraft labels no longer hide behind it.
 
 **Look:** white is never pure: it takes the light of the hour, as the clouds do, and is dimmed at night. Noise at two sizes breaks up thin cover. Beyond the mask, to the horizon, the plain cover goes on and fades into the haze. No sparkle: a glint is far smaller than a pixel from a tower.
 

@@ -75,6 +75,7 @@ export interface SceneryModelEntry {
   replaces: string[] // OSM buildings the model stands in for, e.g., ["way/123", "relation/456"]
   replacesParts?: SceneryBuildingPart[] // parts of OSM buildings the model stands in for; a cab has none
   flashingLight?: SceneryFlashingLight // material that flashes as an obstruction light, and its rate
+  takesSnow?: boolean // whether lying snow whitens it (true when missing); a tower and a cab have none
 }
 
 /**
@@ -119,6 +120,7 @@ export interface LoadedSceneryModel {
   replacesKeys: string[] // the OSM buildings it stands in for, as `elementKey()` names them, e.g., ["w123", "r456"]
   replacesParts?: OsmBuildingPart[] // parts of OSM buildings it stands in for
   flashingLight?: SceneryFlashingLight // material that flashes as an obstruction light, and its rate
+  takesSnow?: boolean // false for a model that snow leaves clean, which then hides no label behind it
 }
 
 /**

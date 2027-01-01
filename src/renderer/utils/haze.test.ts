@@ -77,12 +77,12 @@ function shaderColour(light: HazeLight, around: Vector, behind: Vector, seen: nu
   const draw = (channel: Channel, dot: (x: Vector | number, y: Vector) => number) => {
     const key = (['x', 'y', 'z'] as const)[channel]
     return runShader(functions, drawn, {
-      u_toward: light.toward[key],
-      u_away: light.away[key],
-      u_sunAround: [1, 0],
-      u_glowPower: light.glowPower,
-      u_share: light.share,
-      u_greyness: light.greyness,
+      u_hazeToward: light.toward[key],
+      u_hazeAway: light.away[key],
+      u_hazeSunAround: [1, 0],
+      u_hazeGlowPower: light.glowPower,
+      u_hazeShare: light.share,
+      u_hazeGreyness: light.greyness,
       ray: { xy: around },
       color: { rgb: behind[channel] },
       seen,
@@ -178,27 +178,27 @@ describe('createHazeStage', () => {
   it('takes the colour of the day with Globe Lighting off, whatever the sun and the clouds', () => {
     const off = stageAt(60, -6, false, { cloudCover: 1 })
     const day = lightAt(25, 0)
-    expect(off.uniform('u_toward')).toEqual(day.toward)
-    expect(off.uniform('u_away')).toEqual(day.away)
-    expect(off.uniform('u_share')).toBe(day.share)
-    expect(off.uniform('u_greyness')).toBe(0)
+    expect(off.uniform('u_hazeToward')).toEqual(day.toward)
+    expect(off.uniform('u_hazeAway')).toEqual(day.away)
+    expect(off.uniform('u_hazeShare')).toBe(day.share)
+    expect(off.uniform('u_hazeGreyness')).toBe(0)
   })
 
   it("follows the sun's place and height", () => {
     const { uniform } = stageAt(60, -3, true, {})
-    const toward = uniform('u_toward') as Cesium.Cartesian3
+    const toward = uniform('u_hazeToward') as Cesium.Cartesian3
     expect(Cesium.Cartesian3.equalsEpsilon(toward, lightAt(-3, 0).toward, 0, 1e-5)).toBe(true)
-    const around = uniform('u_sunAround') as Cesium.Cartesian2
+    const around = uniform('u_hazeSunAround') as Cesium.Cartesian2
     expect(around.x).toBeCloseTo(-1, 6)
     expect(around.y).toBeCloseTo(0, 6)
   })
 
   it('takes a new cloud cover in the next frame', () => {
     const { all, scene, uniform } = stageAt(60, 0, true, {})
-    expect(uniform('u_greyness')).toBe(0)
+    expect(uniform('u_hazeGreyness')).toBe(0)
     all.cloudCover = 1
     scene.frameState.frameNumber++
-    expect(uniform('u_greyness')).toBe(1)
+    expect(uniform('u_hazeGreyness')).toBe(1)
   })
 })
 
@@ -249,7 +249,7 @@ describe('the haze shader', () => {
 
   it('is the same at a high airport as at sea level', () => {
     const height = (heightM: number, airportElevationM: number | null) =>
-      stageAt(heightM, 0, true, { airportElevationM }).uniform('u_cameraHeight') as number
+      stageAt(heightM, 0, true, { airportElevationM }).uniform('u_hazeCameraHeight') as number
     const sea = height(60, null)
     const denver = height(1700, 1640)
     expect(sea).toBeCloseTo(60, 3)

@@ -9,7 +9,8 @@ import {
   WEATHER_STAGE_PRESETS,
 } from '@/constants'
 import type { CloudForm } from '@/constants/weather'
-import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, WEATHER_COMPOSITE_FS } from '@/hooks/weather/cloudStage.glsl'
+import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS } from '@/hooks/weather/cloudStage.glsl'
+import { weatherCompositeFs } from '@/hooks/weather/compositeStage.glsl'
 import type { CloudLayer, Convective, Obscuration, WeatherQualityPreset } from '@/types'
 import { insetAreaShare } from '@/utils/insetAreaShare'
 import { flashSetting } from '@/utils/lightning'
@@ -48,9 +49,6 @@ import {
   stageHeldClouds,
   stagePresetForViewport,
   startFogEase,
-  type WeatherStageGateInput,
-  weatherStageGates,
-  weatherStageHasWork,
   weatherStageQuality,
 } from '@/utils/weatherStage'
 
@@ -1025,157 +1023,6 @@ describe('stageDrawsFog', () => {
   })
 })
 
-describe('weatherStageGates', () => {
-  const allOn: WeatherStageGateInput = {
-    showWeatherEffects: true,
-    showClouds: true,
-    showFog: true,
-    viewMode: '3d',
-    logDepth: true,
-    showLightning: true,
-    stormActive: false,
-    isInset: false,
-    showPrecipitation: true,
-    groundWet: false,
-    preset: 'high',
-  }
-
-  it('draws clouds and fog with everything on', () => {
-    expect(weatherStageGates(allOn)).toEqual({
-      stage: true,
-      clouds: true,
-      fog: true,
-      lightning: false,
-      wetGround: false,
-      missingLogDepth: false,
-    })
-  })
-
-  it('maps showClouds to clouds and showFog to fog', () => {
-    expect(weatherStageGates({ ...allOn, showClouds: false })).toMatchObject({ stage: true, clouds: false, fog: true })
-    expect(weatherStageGates({ ...allOn, showFog: false })).toMatchObject({
-      stage: true,
-      clouds: true,
-      fog: false,
-    })
-  })
-
-  it('drops the stage when neither clouds nor fog are wanted', () => {
-    expect(weatherStageGates({ ...allOn, showClouds: false, showFog: false }).stage).toBe(false)
-  })
-
-  it.each([
-    ['the master weather switch is off', { showWeatherEffects: false }],
-    ['the view is top-down', { viewMode: 'topdown' as const }],
-  ])('draws nothing when %s', (_reason, change) => {
-    expect(weatherStageGates({ ...allOn, ...change })).toEqual({
-      stage: false,
-      clouds: false,
-      fog: false,
-      lightning: false,
-      wetGround: false,
-      missingLogDepth: false,
-    })
-  })
-
-  it('hides the stage and flags it when the logarithmic depth buffer is off', () => {
-    expect(weatherStageGates({ ...allOn, logDepth: false })).toEqual({
-      stage: false,
-      clouds: false,
-      fog: false,
-      lightning: false,
-      wetGround: false,
-      missingLogDepth: true,
-    })
-  })
-
-  it('does not flag missing log depth when the stage is not wanted anyway', () => {
-    expect(weatherStageGates({ ...allOn, logDepth: false, showWeatherEffects: false }).missingLogDepth).toBe(false)
-  })
-
-  const storm = { ...allOn, stormActive: true }
-  it.each([
-    [true, true],
-    [true, false],
-    [false, true],
-    [false, false],
-  ])('draws flashes in a storm with clouds %s and fog %s', (showClouds, showFog) => {
-    expect(weatherStageGates({ ...storm, showClouds, showFog })).toEqual({
-      stage: true,
-      clouds: showClouds,
-      fog: showFog,
-      lightning: true,
-      wetGround: false,
-      missingLogDepth: false,
-    })
-  })
-
-  const noClouds = { showClouds: false, showFog: false }
-  it.each([
-    ['without a storm', { stormActive: false }],
-    ['with lightning off', { showLightning: false }],
-  ])('draws as without a storm %s', (_reason, change) => {
-    expect(weatherStageGates({ ...storm, ...change })).toEqual(weatherStageGates(allOn))
-    expect(weatherStageGates({ ...storm, ...noClouds, ...change }).stage).toBe(false)
-  })
-
-  it("draws a storm's flashes in an inset", () => {
-    expect(weatherStageGates({ ...storm, ...noClouds, isInset: true })).toMatchObject({ stage: true, lightning: true })
-  })
-
-  it.each([
-    ['the master weather switch is off', { showWeatherEffects: false }],
-    ['the view is top-down', { viewMode: 'topdown' as const }],
-    ['the logarithmic depth buffer is off', { logDepth: false }],
-  ])('draws no storm at all when %s', (_reason, change) => {
-    expect(weatherStageGates({ ...storm, ...change })).toMatchObject({ stage: false, lightning: false })
-    expect(weatherStageGates({ ...storm, ...noClouds, ...change })).toMatchObject({ stage: false, lightning: false })
-  })
-
-  it('flags missing log depth in a storm only when clouds or fog are wanted', () => {
-    expect(weatherStageGates({ ...storm, logDepth: false }).missingLogDepth).toBe(true)
-    expect(weatherStageGates({ ...storm, ...noClouds, logDepth: false }).missingLogDepth).toBe(false)
-  })
-
-  const wet = { ...allOn, groundWet: true }
-  it.each([
-    [true, true],
-    [true, false],
-    [false, true],
-    [false, false],
-  ])('draws wet ground with clouds %s and fog %s', (showClouds, showFog) => {
-    expect(weatherStageGates({ ...wet, showClouds, showFog })).toEqual({
-      stage: true,
-      clouds: showClouds,
-      fog: showFog,
-      lightning: false,
-      wetGround: true,
-      missingLogDepth: false,
-    })
-  })
-
-  it('draws wet ground at medium quality too', () => {
-    expect(weatherStageGates({ ...wet, preset: 'medium' }).wetGround).toBe(true)
-  })
-
-  it.each([
-    ['the ground is dry', { groundWet: false }],
-    ['the master weather switch is off', { showWeatherEffects: false }],
-    ['precipitation is off', { showPrecipitation: false }],
-    ['the view is top-down', { viewMode: 'topdown' as const }],
-    ['the view is an inset', { isInset: true }],
-    ['the logarithmic depth buffer is off', { logDepth: false }],
-    ['the quality is low', { preset: 'low' as const }],
-  ])('draws no wet ground when %s', (_reason, change) => {
-    expect(weatherStageGates({ ...wet, ...change }).wetGround).toBe(false)
-    expect(weatherStageGates({ ...wet, ...noClouds, ...change })).toMatchObject({ stage: false, wetGround: false })
-  })
-
-  it('does not flag missing log depth for wet ground alone', () => {
-    expect(weatherStageGates({ ...wet, ...noClouds, logDepth: false }).missingLogDepth).toBe(false)
-  })
-})
-
 describe('nextWeatherAnchor', () => {
   const oak = { airportIcao: 'KOAK', lat: 37.7213, lon: -122.2208 }
 
@@ -1377,7 +1224,7 @@ describe('horizontalNoiseOffset', () => {
 describe('fog shader', () => {
   it.each([
     ['cloud', CLOUD_STAGE_FS],
-    ['composite', WEATHER_COMPOSITE_FS],
+    ['composite', weatherCompositeFs({ clouds: true, snow: false })],
   ])('caps the fog density at its ground value below the anchor ground in the %s pass', (_pass, source) => {
     // Clamping only the camera height let points below the ground grow exponentially denser fog.
     expect(source).not.toContain('float h0 = max(ro.z, 0.0);')
@@ -1410,29 +1257,5 @@ describe('effectiveVisibilitySM', () => {
 
   it('falls back to the METAR while interpolation has no result yet', () => {
     expect(effectiveVisibilitySM({ metarSM: 3, useInterpolation: true, interpolatedSM: undefined })).toBe(3)
-  })
-})
-
-describe('weatherStageHasWork', () => {
-  const nothing = { layerCount: 0, fogDensity: 0, lightning: false, wetGround: false, hasFrame: true }
-
-  it('is false with no cloud layers, no fog and no lightning', () => {
-    expect(weatherStageHasWork(nothing)).toBe(false)
-  })
-
-  it('is true with clouds, with fog or through a storm with lightning, lit or not', () => {
-    expect(weatherStageHasWork({ ...nothing, layerCount: 1 })).toBe(true)
-    expect(weatherStageHasWork({ ...nothing, fogDensity: 800 })).toBe(true)
-    expect(weatherStageHasWork({ ...nothing, lightning: true })).toBe(true)
-  })
-
-  it('is true with wet ground alone', () => {
-    expect(weatherStageHasWork({ ...nothing, wetGround: true })).toBe(true)
-  })
-
-  it('is false without a frame to draw in, whatever the weather', () => {
-    expect(
-      weatherStageHasWork({ layerCount: 1, fogDensity: 800, lightning: true, wetGround: true, hasFrame: false }),
-    ).toBe(false)
   })
 })

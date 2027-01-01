@@ -16,6 +16,9 @@
  * its dark glass. It keeps its own emissive light, is lit as `applyCabLight` says and always receives shadows, on the
  * sun's light alone (`utils/cabShadow.ts`); it casts them while the camera is inside it, else as the setting says.
  *
+ * Snow whitens the tower through its shader (`SceneryShaders.towerShaderFor`), since the weather stage's snow leaves it
+ * clean with the aircraft; the other models take the stage's, but for those whose manifest says that they take none.
+ *
  * The cab the positioning wizard moves follows it (`cabWizardPlacement.ts`) and is drawn from everywhere; with 3D
  * buildings off it is loaded alone for as long as the wizard is on it.
  */
@@ -39,6 +42,8 @@ import type { OutsideLight } from '@/utils/naturalLight'
 import { hiddenBuildingKeys, hiddenBuildingParts } from '@/utils/sceneryHiding'
 import { applyCabLight, applySceneryLight, SceneryShaders, sceneryNightGlow, watchSkyMap } from '@/utils/sceneryLight'
 import { convertToAssetUrlSync } from '@/utils/tauriApi'
+import { followTowerSnow, towerSnow } from '@/utils/towerSnow'
+import { drawsSeeThroughApart } from '@/utils/waterMark'
 
 export interface UseSceneryModelsOptions {
   /** The current airport's scenery, or null without any */
@@ -71,6 +76,9 @@ interface SceneryEntry {
   key: string
   isTower: boolean
   isCab: boolean
+  /** Whether its shader tells the weather stage's snow which of its pixels glow */
+  marksLamps: boolean
+  flashesPerMinute: number | null
   /** Whether the camera was inside this cab in the last frame; false for other models and before the cab can draw */
   isInside: boolean
   /** Whether this tower has no dark panes to hide and the camera was inside the cab in the last frame */
@@ -310,6 +318,41 @@ function watchCabView(context: ModelLoadContext, entries: readonly SceneryEntry[
   context.removeListeners.push(remove, () => setCabBounds(context.viewer, null))
 }
 
+/** The shader an entry's model draws with now. */
+function shaderOf(shaders: SceneryShaders, entry: SceneryEntry): Cesium.CustomShader {
+  const { isTower, isCab, marksLamps, flashesPerMinute } = entry
+  if (isCab) return shaders.cabShaderFor(flashesPerMinute)
+  if (marksLamps) return shaders.coveredShaderFor(flashesPerMinute)
+  return isTower ? shaders.towerShaderFor(flashesPerMinute) : shaders.shaderFor(flashesPerMinute)
+}
+
+/** Writes the shader of an entry's model where it changes, as most do when snow comes or goes. */
+function setShader(shaders: SceneryShaders, entry: SceneryEntry, model: Cesium.Model): void {
+  const shader = shaderOf(shaders, entry)
+  if (model.customShader !== shader) model.customShader = shader
+}
+
+/** Keeps the snow on the viewer's towers, and off its lamps, in step with what its weather stage draws. */
+function useLyingSnow(
+  viewer: Cesium.Viewer | null,
+  shaderRef: RefObject<SceneryShaders | null>,
+  drawnRef: RefObject<DrawnScenery | null>,
+): void {
+  useEffect(() => {
+    if (!viewer || viewer.isDestroyed()) return
+    return followTowerSnow(viewer.scene, (share) => {
+      const shaders = shaderRef.current
+      if (!shaders) return
+      shaders.setTowerSnow(share)
+      for (const entry of drawnRef.current?.entries ?? []) {
+        if (!entry.model) continue
+        setShader(shaders, entry, entry.model)
+        requestFrame(viewer)
+      }
+    })
+  }, [viewer, shaderRef, drawnRef])
+}
+
 /** Lights a landed model with what holds now and follows its ready and error events. */
 function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Cesium.Model): void {
   const latest = context.latestRef.current
@@ -317,6 +360,7 @@ function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Ce
   const landed: LandedModel = { model, isCab: entry.isCab }
   if (entry.isCab) model.show = false
   setShadows(entry, model, latest.castShadows)
+  setShader(context.shaders, entry, model)
   lightModel(landed, latest.light)
   const onReady = () => {
     if (!isDrawn(context, entry)) return
@@ -339,6 +383,11 @@ function onModelGltf(context: ModelLoadContext, model: LoadedSceneryModel, entry
   modService.reportSceneryFlashingLightMissing(model.modId, model.id, flashingLight.material)
 }
 
+/** Whether the weather stage lays its snow on a model. */
+function liesUnderSnow({ isTower, isCab, takesSnow }: LoadedSceneryModel): boolean {
+  return !isTower && !isCab && takesSnow !== false
+}
+
 /**
  * The load options of one scenery model: its shader, glTF marking and load callbacks.
  * A cab without a flashing light takes a shader that leaves its emissive light alone, so it shows by day and by night.
@@ -351,6 +400,8 @@ function modelLoadOptions(context: ModelLoadContext, model: LoadedSceneryModel):
     key,
     isTower,
     isCab,
+    marksLamps: liesUnderSnow(model) && drawsSeeThroughApart(context.viewer.scene),
+    flashesPerMinute: model.flashingLight?.flashesPerMinute ?? null,
     isInside: false,
     keepsSunOut: false,
     model: null,
@@ -358,14 +409,11 @@ function modelLoadOptions(context: ModelLoadContext, model: LoadedSceneryModel):
     failed: false,
   }
   context.current.entries.push(entry)
-  const flashingLight = model.flashingLight
-  const flashesPerMinute = flashingLight?.flashesPerMinute ?? null
-  const { shaders, latestRef } = context
   return {
     fieldElevationFt: context.fieldElevationFt,
-    shadows: shadowMode(entry, latestRef.current.castShadows),
-    customShader: isCab ? shaders.cabShaderFor(flashesPerMinute) : shaders.shaderFor(flashesPerMinute),
-    onGltf: flashingLight ? (gltf) => onModelGltf(context, model, entry, gltf) : undefined,
+    shadows: shadowMode(entry, context.latestRef.current.castShadows),
+    customShader: shaderOf(context.shaders, entry),
+    onGltf: model.flashingLight ? (gltf) => onModelGltf(context, model, entry, gltf) : undefined,
     onLoaded: (sceneModel) => onModelLoaded(context, entry, sceneModel),
     onFailed: (error) => reportModelError(context, entry, error),
   }
@@ -388,8 +436,9 @@ function loadSceneryModel(
   if (model.isCab) return addWizardCab(model, load)
   return addGroundedModel({
     ...load,
-    // The tower stands round the viewpoint, so it must not count as something that hides an aircraft.
-    inSceneDepth: !model.isTower,
+    // The tower stands round the viewpoint, so it must not count as something that hides an aircraft. The snow lies on
+    // what is in that depth, so a model that takes none stays out of it.
+    inSceneDepth: liesUnderSnow(model),
     position: () => ({ lat, lon }),
     matrixAt: (ground) => towerModelMatrix(lon, lat, ground + height, rotation, scale),
     onGround: undefined,
@@ -432,6 +481,7 @@ function modelLoadContext(
   if (!shaderRef.current) {
     const { light, cabShadowDarkness } = latestRef.current
     shaderRef.current = new SceneryShaders(sceneryNightGlow(light.sunHeight), cabShadowDarkness)
+    shaderRef.current.setTowerSnow(towerSnow(viewer.scene))
   }
   return {
     viewer,
@@ -542,6 +592,7 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
   const flashing =
     scenery?.models.some((model) => model.flashingLight !== undefined && isDrawnIn(buildings, model)) ?? false
   useLampFlash(viewer, shaderRef, flashing)
+  useLyingSnow(viewer, shaderRef, drawnRef)
 
   // Declared after the models' effects, so on unmount the shader goes after the models that draw with it.
   useEffect(() => {

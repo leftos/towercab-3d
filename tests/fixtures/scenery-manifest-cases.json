@@ -2639,5 +2639,147 @@
     "errors": [
       "models[0].replacesParts: not allowed for a model with the role \"cab\""
     ]
+  },
+  {
+    "name": "valid model that takes snow",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "takesSnow": true
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "valid model kept clean of snow",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "takesSnow": false
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "takes snow as text",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "takesSnow": "no"
+        }
+      ]
+    },
+    "errors": [
+      "models[0].takesSnow: \"no\" is not true or false"
+    ]
+  },
+  {
+    "name": "takes snow as a number",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "takesSnow": 0
+        }
+      ]
+    },
+    "errors": [
+      "models[0].takesSnow: 0 is not true or false"
+    ]
+  },
+  {
+    "name": "tower with takes snow",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "role": "tower",
+          "takesSnow": true
+        }
+      ]
+    },
+    "errors": [
+      "models[0].takesSnow: not allowed for a model with the role \"tower\""
+    ]
+  },
+  {
+    "name": "cab with takes snow",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "role": "cab",
+          "takesSnow": false
+        }
+      ]
+    },
+    "errors": [
+      "models[0].takesSnow: not allowed for a model with the role \"cab\""
+    ]
   }
 ]

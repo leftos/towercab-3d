@@ -134,6 +134,7 @@ TEXT = (lambda value: isinstance(value, str) and js_trim(value) != "", "text")
 DESCRIPTION = (lambda value: isinstance(value, str), "text")
 AIRPORT_RULE = (lambda value: isinstance(value, str) and AIRPORT.fullmatch(value) is not None, "3 or 4 letters or digits")
 OBJECT = (lambda value: isinstance(value, dict), "an object")
+YES_OR_NO = (lambda value: isinstance(value, bool), "true or false")
 LIST = (lambda value: isinstance(value, list), "a list")
 MODELS = (lambda value: isinstance(value, list) and len(value) > 0, "a non-empty list")
 ROLE = (lambda value: isinstance(value, str) and value in ("tower", "cab"), '"tower" or "cab"')
@@ -295,6 +296,16 @@ def read_parts(reader, field, raw, role):
     return [read_part(reader, f"{field}[{index}]", part) for index, part in enumerate(parts)]
 
 
+def read_takes_snow(reader, field, raw, role):
+    """A model's takesSnow, or None when it is missing or bad; neither a tower nor a cab may have it."""
+    if raw is MISSING:
+        return None
+    if role is not None:
+        reader.errors.append(f'{field}: not allowed for a model with the role "{role}"')
+        return None
+    return reader.required(YES_OR_NO, field, raw)
+
+
 def read_position(reader, field, raw):
     position = reader.required(OBJECT, field, raw)
     if position is None:
@@ -354,6 +365,9 @@ def read_model(reader, field, raw):
     parts = read_parts(reader, f"{field}.replacesParts", model.get("replacesParts", MISSING), role)
     if parts is not None:
         entry["replacesParts"] = parts
+    takes_snow = read_takes_snow(reader, f"{field}.takesSnow", model.get("takesSnow", MISSING), role)
+    if takes_snow is not None:
+        entry["takesSnow"] = takes_snow
     if role is not None:
         entry["role"] = role
     if author is not None:

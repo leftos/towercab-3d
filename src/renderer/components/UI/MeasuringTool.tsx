@@ -1,274 +1,176 @@
 import * as Cesium from 'cesium'
-import { useCallback, useEffect, useRef } from 'react'
-import { useMeasureStore } from '../../stores/measureStore'
-import { isCoarsePointer } from '../../utils/deviceDetection'
+import { useEffect, useRef } from 'react'
+import { type Measurement, type MeasurePoint, useMeasureStore } from '@/stores/measureStore'
+import { isCoarsePointer } from '@/utils/deviceDetection'
+import { addGroundLine } from '@/utils/groundLine'
 import './MeasuringTool.css'
 
 interface MeasuringToolProps {
   cesiumViewer: Cesium.Viewer | null
 }
 
-function MeasuringTool({ cesiumViewer }: MeasuringToolProps) {
-  const isActive = useMeasureStore((state) => state.isActive)
-  const measurements = useMeasureStore((state) => state.measurements)
+/** Takes away what was drawn */
+type Remove = () => void
+
+function formatDistance(meters: number): string {
+  const nm = meters / 1852
+  const feet = meters * 3.28084
+  const km = meters / 1000
+
+  if (meters < 1000) {
+    return `${Math.round(meters)} m (${Math.round(feet)} ft)`
+  } else if (nm < 1) {
+    return `${km.toFixed(2)} km (${Math.round(feet).toLocaleString()} ft)`
+  } else {
+    return `${nm.toFixed(2)} nm (${km.toFixed(2)} km)`
+  }
+}
+
+function addEntity(viewer: Cesium.Viewer, options: Cesium.Entity.ConstructorOptions): Remove {
+  const entity = viewer.entities.add(options)
+  return () => {
+    viewer.entities.remove(entity)
+  }
+}
+
+function pointOptions(pixelSize: number, color: Cesium.Color): Cesium.PointGraphics.ConstructorOptions {
+  return {
+    pixelSize,
+    color,
+    outlineColor: Cesium.Color.WHITE,
+    outlineWidth: 2,
+    disableDepthTestDistance: Number.POSITIVE_INFINITY,
+  }
+}
+
+function labelOptions(
+  meters: number,
+  look: Pick<Cesium.LabelGraphics.ConstructorOptions, 'font' | 'fillColor' | 'pixelOffset'>,
+): Cesium.LabelGraphics.ConstructorOptions {
+  return {
+    ...look,
+    text: formatDistance(meters),
+    outlineColor: Cesium.Color.BLACK,
+    outlineWidth: 2,
+    style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+    showBackground: true,
+    backgroundColor: new Cesium.Color(0, 0, 0, 0.6),
+    backgroundPadding: new Cesium.Cartesian2(6, 4),
+    verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+    disableDepthTestDistance: Number.POSITIVE_INFINITY,
+  }
+}
+
+function midpointOf(a: MeasurePoint, b: MeasurePoint): Cesium.Cartesian3 {
+  return Cesium.Cartesian3.midpoint(a.cartesian, b.cartesian, new Cesium.Cartesian3())
+}
+
+/** Draws a completed measurement on the globe */
+function drawMeasurement(viewer: Cesium.Viewer, { id, point1, point2, distanceMeters }: Measurement): Remove {
+  const point = pointOptions(10, Cesium.Color.CYAN)
+  const look = { font: '14px sans-serif', fillColor: Cesium.Color.WHITE, pixelOffset: new Cesium.Cartesian2(0, -10) }
+  const label = labelOptions(distanceMeters, look)
+  const removes = [
+    addEntity(viewer, { id: `measure_${id}_p1`, position: point1.cartesian, point }),
+    addEntity(viewer, { id: `measure_${id}_p2`, position: point2.cartesian, point }),
+    addGroundLine(viewer.scene, {
+      positions: [point1.cartesian, point2.cartesian],
+      width: 3,
+      color: Cesium.Color.CYAN,
+      dashLength: 16,
+    }),
+    addEntity(viewer, { id: `measure_${id}_label`, position: midpointOf(point1, point2), label }),
+  ]
+  return () => {
+    for (const remove of removes) remove()
+  }
+}
+
+/** Draws the line and the distance from the first point to where the pointer is */
+function drawPreview(viewer: Cesium.Viewer, from: MeasurePoint, to: MeasurePoint, meters: number | null): Remove[] {
+  const line = addGroundLine(viewer.scene, {
+    positions: [from.cartesian, to.cartesian],
+    width: 2,
+    color: Cesium.Color.YELLOW.withAlpha(0.7),
+    dashLength: 12,
+  })
+  if (meters === null) return [line]
+  const look = { font: '13px sans-serif', fillColor: Cesium.Color.YELLOW, pixelOffset: new Cesium.Cartesian2(0, -8) }
+  const label = labelOptions(meters, look)
+  return [line, addEntity(viewer, { id: 'measure_preview_label', position: midpointOf(from, to), label })]
+}
+
+/** Keeps the completed measurements drawn on the globe */
+function useMeasurementDrawings(viewer: Cesium.Viewer | null, measurements: readonly Measurement[]): void {
+  const drawnRef = useRef(new Map<string, Remove>())
+
+  useEffect(() => {
+    if (!viewer || viewer.isDestroyed()) return
+    const drawn = drawnRef.current
+    const ids = new Set(measurements.map(({ id }) => id))
+    for (const [id, remove] of drawn) {
+      if (ids.has(id)) continue
+      remove()
+      drawn.delete(id)
+    }
+    for (const measurement of measurements) {
+      if (!drawn.has(measurement.id)) drawn.set(measurement.id, drawMeasurement(viewer, measurement))
+    }
+  }, [viewer, measurements])
+
+  useEffect(() => {
+    const drawn = drawnRef.current
+    return () => {
+      if (viewer && !viewer.isDestroyed()) {
+        for (const remove of drawn.values()) remove()
+      }
+      drawn.clear()
+    }
+  }, [viewer])
+}
+
+/** Draws the measurement in progress on the globe: its first point, and the way from there to the pointer */
+function usePreviewDrawing(viewer: Cesium.Viewer | null): void {
   const pendingPoint = useMeasureStore((state) => state.pendingPoint)
   const previewPoint = useMeasureStore((state) => state.previewPoint)
   const previewDistance = useMeasureStore((state) => state.previewDistance)
+
+  useEffect(() => {
+    if (!viewer || viewer.isDestroyed() || !pendingPoint) return
+    const point = pointOptions(12, Cesium.Color.YELLOW)
+    const removes = [addEntity(viewer, { id: 'measure_pending_point', position: pendingPoint.cartesian, point })]
+    if (previewPoint) removes.push(...drawPreview(viewer, pendingPoint, previewPoint, previewDistance))
+    return () => {
+      if (viewer.isDestroyed()) return
+      for (const remove of removes) remove()
+    }
+  }, [viewer, pendingPoint, previewPoint, previewDistance])
+}
+
+/** What to do next, or the distance to the pointer */
+function MeasuringStep() {
+  const pendingPoint = useMeasureStore((state) => state.pendingPoint)
+  const previewPoint = useMeasureStore((state) => state.previewPoint)
+  const previewDistance = useMeasureStore((state) => state.previewDistance)
+
+  if (!pendingPoint) return <p className="measuring-hint">Click on the terrain to start measuring</p>
+  if (!previewPoint) return <p className="measuring-hint">Click the second point (Esc to cancel)</p>
+  if (previewDistance === null) return null
+  return (
+    <div className="measuring-preview">
+      <span className="measuring-label">Preview:</span>
+      <span className="measuring-value preview">{formatDistance(previewDistance)}</span>
+    </div>
+  )
+}
+
+function MeasuringTool({ cesiumViewer }: MeasuringToolProps) {
+  const isActive = useMeasureStore((state) => state.isActive)
+  const measurements = useMeasureStore((state) => state.measurements)
   const stopMeasuring = useMeasureStore((state) => state.stopMeasuring)
   const clearAllMeasurements = useMeasureStore((state) => state.clearAllMeasurements)
-
-  // Refs for Cesium entities - keyed by measurement id
-  const measurementEntitiesRef = useRef<
-    Map<
-      string,
-      {
-        point1: Cesium.Entity
-        point2: Cesium.Entity
-        line: Cesium.Entity
-        label: Cesium.Entity
-      }
-    >
-  >(new Map())
-
-  // Refs for pending/preview entities
-  const pendingPointEntityRef = useRef<Cesium.Entity | null>(null)
-  const previewLineEntityRef = useRef<Cesium.Entity | null>(null)
-  const previewLabelEntityRef = useRef<Cesium.Entity | null>(null)
-
-  // Format distance for display
-  const formatDistance = useCallback((meters: number): string => {
-    const nm = meters / 1852
-    const feet = meters * 3.28084
-    const km = meters / 1000
-
-    if (meters < 1000) {
-      return `${Math.round(meters)} m (${Math.round(feet)} ft)`
-    } else if (nm < 1) {
-      return `${km.toFixed(2)} km (${Math.round(feet).toLocaleString()} ft)`
-    } else {
-      return `${nm.toFixed(2)} nm (${km.toFixed(2)} km)`
-    }
-  }, [])
-
-  // Create/update Cesium entities for completed measurements
-  useEffect(() => {
-    if (!cesiumViewer || cesiumViewer.isDestroyed()) return
-
-    const existingIds = new Set(measurementEntitiesRef.current.keys())
-    const currentIds = new Set(measurements.map((m) => m.id))
-
-    // Remove entities for deleted measurements
-    for (const id of existingIds) {
-      if (!currentIds.has(id)) {
-        const entities = measurementEntitiesRef.current.get(id)
-        if (entities) {
-          cesiumViewer.entities.remove(entities.point1)
-          cesiumViewer.entities.remove(entities.point2)
-          cesiumViewer.entities.remove(entities.line)
-          cesiumViewer.entities.remove(entities.label)
-          measurementEntitiesRef.current.delete(id)
-        }
-      }
-    }
-
-    // Create entities for new measurements
-    for (const m of measurements) {
-      if (!measurementEntitiesRef.current.has(m.id)) {
-        // Calculate midpoint for label
-        const midpoint = Cesium.Cartesian3.midpoint(m.point1.cartesian, m.point2.cartesian, new Cesium.Cartesian3())
-
-        const point1Entity = cesiumViewer.entities.add({
-          id: `measure_${m.id}_p1`,
-          position: m.point1.cartesian,
-          point: {
-            pixelSize: 10,
-            color: Cesium.Color.CYAN,
-            outlineColor: Cesium.Color.WHITE,
-            outlineWidth: 2,
-            disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          },
-        })
-
-        const point2Entity = cesiumViewer.entities.add({
-          id: `measure_${m.id}_p2`,
-          position: m.point2.cartesian,
-          point: {
-            pixelSize: 10,
-            color: Cesium.Color.CYAN,
-            outlineColor: Cesium.Color.WHITE,
-            outlineWidth: 2,
-            disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          },
-        })
-
-        const lineEntity = cesiumViewer.entities.add({
-          id: `measure_${m.id}_line`,
-          polyline: {
-            positions: [m.point1.cartesian, m.point2.cartesian],
-            width: 3,
-            material: new Cesium.PolylineDashMaterialProperty({
-              color: Cesium.Color.CYAN,
-              dashLength: 16,
-            }),
-            clampToGround: true,
-          },
-        })
-
-        const labelEntity = cesiumViewer.entities.add({
-          id: `measure_${m.id}_label`,
-          position: midpoint,
-          label: {
-            text: formatDistance(m.distanceMeters),
-            font: '14px sans-serif',
-            fillColor: Cesium.Color.WHITE,
-            outlineColor: Cesium.Color.BLACK,
-            outlineWidth: 2,
-            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-            showBackground: true,
-            backgroundColor: new Cesium.Color(0, 0, 0, 0.6),
-            backgroundPadding: new Cesium.Cartesian2(6, 4),
-            verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-            pixelOffset: new Cesium.Cartesian2(0, -10),
-            disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          },
-        })
-
-        measurementEntitiesRef.current.set(m.id, {
-          point1: point1Entity,
-          point2: point2Entity,
-          line: lineEntity,
-          label: labelEntity,
-        })
-      }
-    }
-
-    // Cleanup on unmount - capture ref value to avoid stale closure
-    const entitiesMap = measurementEntitiesRef.current
-    return () => {
-      for (const entities of entitiesMap.values()) {
-        if (!cesiumViewer.isDestroyed()) {
-          cesiumViewer.entities.remove(entities.point1)
-          cesiumViewer.entities.remove(entities.point2)
-          cesiumViewer.entities.remove(entities.line)
-          cesiumViewer.entities.remove(entities.label)
-        }
-      }
-      entitiesMap.clear()
-    }
-  }, [cesiumViewer, measurements, formatDistance])
-
-  // Create/update pending point and preview line
-  useEffect(() => {
-    if (!cesiumViewer || cesiumViewer.isDestroyed()) return
-
-    // Cleanup function
-    const cleanup = () => {
-      if (pendingPointEntityRef.current && !cesiumViewer.isDestroyed()) {
-        cesiumViewer.entities.remove(pendingPointEntityRef.current)
-        pendingPointEntityRef.current = null
-      }
-      if (previewLineEntityRef.current && !cesiumViewer.isDestroyed()) {
-        cesiumViewer.entities.remove(previewLineEntityRef.current)
-        previewLineEntityRef.current = null
-      }
-      if (previewLabelEntityRef.current && !cesiumViewer.isDestroyed()) {
-        cesiumViewer.entities.remove(previewLabelEntityRef.current)
-        previewLabelEntityRef.current = null
-      }
-    }
-
-    // Create/update pending point marker
-    if (pendingPoint) {
-      if (!pendingPointEntityRef.current) {
-        pendingPointEntityRef.current = cesiumViewer.entities.add({
-          id: 'measure_pending_point',
-          position: pendingPoint.cartesian,
-          point: {
-            pixelSize: 12,
-            color: Cesium.Color.YELLOW,
-            outlineColor: Cesium.Color.WHITE,
-            outlineWidth: 2,
-            disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          },
-        })
-      } else {
-        pendingPointEntityRef.current.position = new Cesium.ConstantPositionProperty(pendingPoint.cartesian)
-      }
-
-      // Create/update preview line if we have a preview point
-      if (previewPoint) {
-        const midpoint = Cesium.Cartesian3.midpoint(
-          pendingPoint.cartesian,
-          previewPoint.cartesian,
-          new Cesium.Cartesian3(),
-        )
-
-        if (!previewLineEntityRef.current) {
-          previewLineEntityRef.current = cesiumViewer.entities.add({
-            id: 'measure_preview_line',
-            polyline: {
-              positions: [pendingPoint.cartesian, previewPoint.cartesian],
-              width: 2,
-              material: new Cesium.PolylineDashMaterialProperty({
-                color: Cesium.Color.YELLOW.withAlpha(0.7),
-                dashLength: 12,
-              }),
-              clampToGround: true,
-            },
-          })
-        } else if (previewLineEntityRef.current.polyline) {
-          previewLineEntityRef.current.polyline.positions = new Cesium.ConstantProperty([
-            pendingPoint.cartesian,
-            previewPoint.cartesian,
-          ])
-        }
-
-        // Create/update preview distance label
-        if (previewDistance !== null) {
-          if (!previewLabelEntityRef.current) {
-            previewLabelEntityRef.current = cesiumViewer.entities.add({
-              id: 'measure_preview_label',
-              position: midpoint,
-              label: {
-                text: formatDistance(previewDistance),
-                font: '13px sans-serif',
-                fillColor: Cesium.Color.YELLOW,
-                outlineColor: Cesium.Color.BLACK,
-                outlineWidth: 2,
-                style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-                showBackground: true,
-                backgroundColor: new Cesium.Color(0, 0, 0, 0.6),
-                backgroundPadding: new Cesium.Cartesian2(6, 4),
-                verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-                pixelOffset: new Cesium.Cartesian2(0, -8),
-                disableDepthTestDistance: Number.POSITIVE_INFINITY,
-              },
-            })
-          } else {
-            previewLabelEntityRef.current.position = new Cesium.ConstantPositionProperty(midpoint)
-            if (previewLabelEntityRef.current.label) {
-              previewLabelEntityRef.current.label.text = new Cesium.ConstantProperty(formatDistance(previewDistance))
-            }
-          }
-        }
-      } else {
-        // No preview point, remove preview line and label
-        if (previewLineEntityRef.current) {
-          cesiumViewer.entities.remove(previewLineEntityRef.current)
-          previewLineEntityRef.current = null
-        }
-        if (previewLabelEntityRef.current) {
-          cesiumViewer.entities.remove(previewLabelEntityRef.current)
-          previewLabelEntityRef.current = null
-        }
-      }
-    } else {
-      // No pending point, clean up all preview entities
-      cleanup()
-    }
-
-    return cleanup
-  }, [cesiumViewer, pendingPoint, previewPoint, previewDistance, formatDistance])
+  useMeasurementDrawings(cesiumViewer, measurements)
+  usePreviewDrawing(cesiumViewer)
 
   // Don't render UI if not active and no measurements
   if (!isActive && measurements.length === 0) return null
@@ -285,18 +187,7 @@ function MeasuringTool({ cesiumViewer }: MeasuringToolProps) {
       </div>
 
       <div className="measuring-content">
-        {isActive && !pendingPoint && <p className="measuring-hint">Click on the terrain to start measuring</p>}
-
-        {isActive && pendingPoint && !previewPoint && (
-          <p className="measuring-hint">Click the second point (Esc to cancel)</p>
-        )}
-
-        {isActive && pendingPoint && previewPoint && previewDistance !== null && (
-          <div className="measuring-preview">
-            <span className="measuring-label">Preview:</span>
-            <span className="measuring-value preview">{formatDistance(previewDistance)}</span>
-          </div>
-        )}
+        {isActive && <MeasuringStep />}
 
         {measurements.length > 0 && (
           <div className="measuring-list">

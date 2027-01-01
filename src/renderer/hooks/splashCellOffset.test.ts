@@ -1,7 +1,7 @@
 import * as Cesium from 'cesium'
 import { describe, expect, it } from 'vitest'
 import { WET_GROUND_SPLASHES } from '@/constants/weather'
-import { splashCellOffset } from '@/hooks/useCesiumWeatherStages'
+import { splashCellOffset } from '@/hooks/weather/createWeatherStage'
 
 describe('splashCellOffset', () => {
   it('wraps the splash offset into one cell wrap, so 50 km and 50 km less whole wraps give the same uniform', () => {

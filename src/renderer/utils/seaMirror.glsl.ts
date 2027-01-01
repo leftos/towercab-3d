@@ -13,6 +13,8 @@ export const SEA_SKY_HIGH_DEG = 20
  */
 export const SEA_MIRROR_GLOBALS = /* glsl */ `// How much the water mirrors, 0 to 1
 uniform float u_seaMirror;
+// 1 to mark water with alpha 0 (waterMark.ts), else 0
+uniform float u_waterMark;
 // The sky's linear light toward the sun and away from it, low down and higher up
 uniform vec3 u_seaTowardLow;
 uniform vec3 u_seaTowardHigh;
@@ -55,10 +57,14 @@ export const SEA_MIRROR_BODY = /* glsl */ `
     vec3 ray = normalize(positionEyeCoordinates);
     float down = degrees(asin(clamp(-dot(ray, enuToEye[2]), 0.0, 1.0)));
     // The mask is blurred at the shore: under a half it is land.
-    float share = seaMirrorShare(down) * u_seaMirror * smoothstep(0.5, 0.67, maskValue);
+    float water = smoothstep(0.5, 0.67, maskValue);
+    float share = seaMirrorShare(down) * u_seaMirror * water;
+    // A tile's further imagery passes start clear and are blended by their alpha, so only the first can carry the mark.
+    // The step keeps a partly wet pixel from being half covered.
+    float alpha = imageryColor.a * smoothstep(0.1, 0.5, 1.0 - water * u_waterMark * step(0.5, u_initialColor.a));
     if (share <= 0.0)
     {
-        return imageryColor;
+        return vec4(imageryColor.rgb, alpha);
     }
 
     vec2 around = vec2(dot(ray, enuToEye[0]), dot(ray, enuToEye[1]));
@@ -76,5 +82,5 @@ export const SEA_MIRROR_BODY = /* glsl */ `
 #else
     vec3 seen = seaToScreen(mix(seaToLinear(drawn), sky, share));
 #endif
-    return vec4(seen / max(czm_lightColor, vec3(1.0e-4)), imageryColor.a);
+    return vec4(seen / max(czm_lightColor, vec3(1.0e-4)), alpha);
 `

@@ -24,6 +24,7 @@ export function resolveScenery(
     replacesKeys: osmBuildingKeys(model.replaces),
     ...(model.replacesParts && { replacesParts: model.replacesParts.map(osmBuildingPart) }),
     ...(model.flashingLight && { flashingLight: model.flashingLight }),
+    ...(model.takesSnow !== undefined && { takesSnow: model.takesSnow }),
   }))
   const groundModel = models.find((model) => model.isTower) ?? models.find((model) => model.isCab)
   return {

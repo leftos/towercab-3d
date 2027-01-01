@@ -7,33 +7,29 @@ import {
   WEATHER_STAGE_REANCHOR_CHECK_MS,
   type WeatherStageQuality,
 } from '@/constants'
-import { CLOUD_NOISE, CLOUD_NOISE_RETRY_MS, CLOUD_STORM, WET_GROUND_SPLASHES } from '@/constants/weather'
-import { DropAxes, placeCab } from '@/hooks/useCesiumPrecipitation'
-import { drawnSplashRate, drawnWetness, useGroundWetness, type WetGround } from '@/hooks/useGroundWetness'
-import { type Lightning, lightningNow, useLightning } from '@/hooks/useLightning'
+import { CLOUD_NOISE_RETRY_MS, CLOUD_STORM } from '@/constants/weather'
+import { useGroundWetness, type WetGround } from '@/hooks/useGroundWetness'
+import { type Lightning, useLightning } from '@/hooks/useLightning'
+import { type SnowCover, useSnowCover, useSnowOnTowers } from '@/hooks/useSnowCover'
+import type { WeatherStageForm } from '@/hooks/weather/compositeStage.glsl'
 import {
-  CLOUD_STAGE_FS,
-  CLOUD_STAGE_MAX_STEPS,
-  NO_CLOUDS_FS,
-  WEATHER_COMPOSITE_FS,
-} from '@/hooks/weather/cloudStage.glsl'
+  createStage,
+  type EnuFrame,
+  type FlashClouds,
+  type FormInputs,
+  type StageInputs,
+  type StageRefs,
+  type WeatherStage,
+} from '@/hooks/weather/createWeatherStage'
 import {
-  type DriftRefs,
   driftLayersOf,
   fixedToEnuAt,
-  type NoiseFrame,
   type NoiseOrigin,
   noiseOriginAt,
   noisePlacement,
   runDrift,
 } from '@/hooks/weather/mainDrift'
-import {
-  type CloudFrame,
-  cameraInFrame,
-  currentShift,
-  registerRainShare,
-  stageRainShare,
-} from '@/hooks/weather/rainShare'
+import { registerRainShare, stageRainShare } from '@/hooks/weather/rainShare'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useWeatherStore } from '@/stores/weatherStore'
 import type { ViewMode, WeatherQualityPreset, WindState } from '@/types'
@@ -47,20 +43,16 @@ import {
   loadCloudNoise,
 } from '@/utils/cloudNoiseTexture'
 import { setDrawnFogSource } from '@/utils/drawnFog'
-import { cloudForFlash, type FlashSetting, flashSetting } from '@/utils/lightning'
+import { cloudForFlash, flashSetting } from '@/utils/lightning'
 import { SheenCover, type SheenCoverSource } from '@/utils/sheenCover'
-import { ViewWeatherLight } from '@/utils/weatherLight'
+import { markWater } from '@/utils/waterMark'
 import {
   anchorGround,
-  type EnuVector,
   easedFog,
   effectiveObscuration,
   effectiveSkyObscured,
   effectiveVisibilitySM,
-  type FogEase,
   type FogEaseInput,
-  type FogTint,
-  type FormMemory,
   type FrameGround,
   groundShiftStart,
   NO_FOG_EASE,
@@ -77,67 +69,11 @@ import {
   stagePresetForViewport,
   type WeatherAnchor,
   type WeatherReference,
-  weatherStageGates,
-  weatherStageHasWork,
   weatherStageQuality,
 } from '@/utils/weatherStage'
-
-/** Name of the composite the hook adds to `scene.postProcessStages` */
-export const WEATHER_STAGE_NAME = 'tc3dWeatherStage'
-const CLOUD_PASS_NAME = 'tc3dWeatherClouds'
-const COMPOSITE_PASS_NAME = 'tc3dWeatherComposite'
-
-/** The stage's east-north-up frame on the ground under its anchor */
-interface EnuFrame extends CloudFrame, NoiseFrame {
-  anchor: WeatherAnchor
-  /** The ground the frame sits on (ellipsoid height) and whether it was sampled */
-  ground: FrameGround
-}
-
-/** How the shader shapes each layer (`cloudFormUniforms`), a column or component a layer */
-interface FormInputs {
-  /** Distance between clouds, billow size, gain and gloom */
-  formShape: Cesium.Matrix4
-  /** Fill, lumps, column and anvil */
-  formCells: Cesium.Matrix4
-  uneven: Cesium.Cartesian4
-  /** 1 where the layer is cumulonimbus */
-  storm: Cesium.Cartesian4
-}
+import { weatherStageGates, weatherStageHasWork } from '@/utils/weatherStageGates'
 
 const NO_FORM = cloudFormUniforms({ base: 0, thickness: 1, coverage: 0, form: 'stratus', capped: false })
-
-/** The clouds of the highest cumulonimbus layer, for a flash to start in */
-interface FlashClouds {
-  slot: number
-  cellM: number
-  /** How strong the weakest storm with room for a flash is, by the storm map */
-  weakest: number
-}
-
-/** Uniform values derived from the weather store and settings, refreshed when they change */
-interface StageInputs extends FlashSetting, FormInputs {
-  flashClouds: FlashClouds | null
-  /** Always WEATHER_STAGE_MAX_LAYERS entries; unused slots are inactive (w = 0) */
-  layers: Cesium.Cartesian4[]
-  /** Per layer (x..w = layer 0..3), 1 when a higher layer shades it from direct sun (`layerSunShade`) */
-  layerShade: Cesium.Cartesian4
-  /** Every reported layer as it is staged, those above the drawn ones too */
-  staged: readonly CloudLayerUniform[]
-  layerCount: number
-  /** Fog density per meter the fog eases to (`stageFogDensity`), 0 for no fog */
-  fogDensity: number
-  /** Height scale the fog falls off over, meters (`stageFogHeightM`) */
-  fogHeightM: number
-  /** Daylight fog colour the fog eases to (`stageFogTint`) */
-  fogTint: FogTint
-  /** The part of the sky the clouds cover, 0 to 1 */
-  cloudCover: number
-  /** The cover the fog eases to: 1 with the sky obscured, else `cloudCover` */
-  fogCover: number
-  /** Optical depth multiplier of the fog, from the quality knob and `fogIntensity` */
-  fogExtinction: number
-}
 
 /** The base fog height scale before the first input, meters */
 const DEFAULT_FOG_HEIGHT_M = WEATHER_STAGE_PRESETS.high.fogHeightScale
@@ -182,19 +118,6 @@ const NO_INPUTS: StageInputs = {
   ...flashSetting([]),
 }
 
-/** The fog values drawn: the ease in flight (`nextFogEase`) and their values at the last frame */
-interface FogState {
-  ease: FogEase
-  /** Density per meter drawn this frame, stepped in `preRender` */
-  density: number
-  /** Height scale in meters drawn this frame, stepped in `preRender` */
-  heightM: number
-  /** Daylight colour drawn this frame, stepped in `preRender` */
-  tint: FogTint
-  /** Cover drawn this frame, stepped in `preRender` */
-  cover: number
-}
-
 /** The fog inputs before the first run: no visibility yet, so the first input eases in from no fog */
 const INITIAL_FOG_INPUT: FogEaseInput = {
   visibilitySM: undefined,
@@ -205,28 +128,6 @@ const INITIAL_FOG_INPUT: FogEaseInput = {
   targetTint: stageFogTint(null),
   targetCover: 0,
   cloudsOn: true,
-}
-
-/** Mutable state shared by the stage's hooks and its uniform callbacks */
-interface StageRefs extends DriftRefs {
-  frame: { current: EnuFrame | null }
-  inputs: { current: StageInputs }
-  fog: { current: FogState }
-  /** Inputs of the last effect run, which decide the next ease (`nextFogEase`) */
-  fogInput: { current: FogEaseInput }
-  stage: { current: Cesium.PostProcessStageComposite | null }
-  /** The forms the layers were last drawn as (`stageHeldClouds`) */
-  formMemory: { current: FormMemory }
-  /** Stepped by `useGroundWetness`; only read here */
-  wetGround: WetGround
-  /** The cover the wet ground's sheen goes by */
-  sheen: SheenCover
-  /** The noise the clouds are shaped from, on this viewer's context; null while there is none to draw clouds with */
-  noise: { current: CloudNoiseTextures | null }
-  /** The storm map's bytes, for finding a storm on the CPU; null while there is none */
-  stormMap: { current: Uint8Array | null }
-  /** Knobs of this viewport's preset; the uniform callbacks read them live */
-  quality: { current: WeatherStageQuality }
 }
 
 function buildEnuFrame(
@@ -252,7 +153,7 @@ function buildEnuFrame(
 
 /**
  * Enables the stage only while it has a frame and something to draw, a fog still easing out included,
- * or while a storm can flash or the ground is wet
+ * or while a storm can flash, the ground is wet or snow lies on it
  */
 function syncStageEnabled(refs: StageRefs): void {
   const stage = refs.stage.current
@@ -263,6 +164,7 @@ function syncStageEnabled(refs: StageRefs): void {
     fogDensity: Math.max(fogDensity, refs.fog.current.density),
     lightning: refs.lightning.enabled,
     wetGround: refs.wetGround.enabled,
+    snow: refs.snow.enabled,
     hasFrame: refs.frame.current !== null,
   })
 }
@@ -317,246 +219,6 @@ function flashIntoCloud(refs: StageRefs, camera: Cesium.Camera, position: Cesium
 function setFrame(refs: StageRefs, frame: EnuFrame | null): void {
   refs.frame.current = frame
   syncStageEnabled(refs)
-}
-
-/** Seconds after which the splashes repeat: a whole number of their periods, so that the wrap does not show */
-const SPLASH_WRAP_S = WET_GROUND_SPLASHES.periodS * WET_GROUND_SPLASHES.wrapPeriods
-
-/** The splash clock: the flash clock in seconds, wrapped here to keep the shader's float exact */
-function splashTimeS(lightning: Lightning): number {
-  const seconds = lightningNow(lightning) / 1000
-  return ((seconds % SPLASH_WRAP_S) + SPLASH_WRAP_S) % SPLASH_WRAP_S
-}
-
-/** One cell wrap on the ground: cells after which the splash pattern repeats, meters */
-const SPLASH_WRAP_M = WET_GROUND_SPLASHES.cellM * WET_GROUND_SPLASHES.cellWrap
-
-function wrapSplashM(value: number): number {
-  return ((value % SPLASH_WRAP_M) + SPLASH_WRAP_M) % SPLASH_WRAP_M
-}
-
-/**
- * Wraps a splash ground offset to whole cell wraps, meters, in [0, one wrap), giving the shader's uniform.
- *
- * @param offset - Horizontal position of the camera's ground point from the noise origin, in the frame's axes, meters
- * @param target - Vector written with the wrapped offset
- * @returns `target`
- */
-export function splashCellOffset(offset: EnuVector, target: Cesium.Cartesian2): Cesium.Cartesian2 {
-  target.x = wrapSplashM(offset.x)
-  target.y = wrapSplashM(offset.y)
-  return target
-}
-
-/** Distance along the view line at which the splash ground is sampled, meters: the ground in view lies here */
-const SPLASH_GROUND_SAMPLE_M = 12
-
-/**
- * The composite's splash ground uniform: the height of the terrain where the view line meets the ground,
- * in the frame's axes and carrying the frame's ground shift, meters, and 1 when it is known, else 0. The
- * terrain is sampled SPLASH_GROUND_SAMPLE_M along the view line, where the ground in view lies, so the
- * sample stays in the tiles the camera looks at. A frame allocates nothing.
- */
-function splashGroundUniform(viewer: Cesium.Viewer, wetGround: WetGround, frame: { current: EnuFrame | null }) {
-  const point = new Cesium.Cartesian3()
-  const cartographic = new Cesium.Cartographic()
-  const inFrame = new Cesium.Cartesian3()
-  const ground = new Cesium.Cartesian2()
-  return (): Cesium.Cartesian2 => {
-    ground.x = 0
-    ground.y = 0
-    if (drawnSplashRate(wetGround) <= 0) return ground
-    const current = frame.current
-    if (!current) return ground
-    const camera = viewer.camera
-    Cesium.Cartesian3.multiplyByScalar(camera.directionWC, SPLASH_GROUND_SAMPLE_M, point)
-    Cesium.Cartesian3.add(camera.positionWC, point, point)
-    if (!Cesium.Cartographic.fromCartesian(point, Cesium.Ellipsoid.WGS84, cartographic)) return ground
-    const height = viewer.scene.globe.getHeight(cartographic)
-    if (height === undefined || !Number.isFinite(height)) return ground
-    Cesium.Matrix4.multiplyByPoint(current.fixedToEnu, point, inFrame)
-    ground.x = inFrame.z - (cartographic.height - height) + currentShift(current)
-    ground.y = 1
-    return ground
-  }
-}
-
-/** The composite pass's own uniforms: the clouds, the glow of a flash on the sky, and the wet ground */
-function compositeUniforms(
-  viewer: Cesium.Viewer,
-  { inputs, wetGround, lightning, frame: frameRef, quality }: StageRefs,
-  light: ViewWeatherLight,
-) {
-  const scratchLook = new Cesium.Cartesian4()
-  const cabAxes = new DropAxes()
-  const camFromTower = new Cesium.Cartesian3()
-  const cab = new Cesium.Cartesian4()
-  const updateCab = () => placeCab(cabAxes, viewer, camFromTower, cab)
-  return {
-    cloudTexture: CLOUD_PASS_NAME,
-    u_depthAwareUpsample: () => (quality.current.depthAwareUpsample ? 1 : 0),
-    u_skyGlowPeak: () => inputs.current.skyGlowPeak,
-    u_wetness: () => drawnWetness(wetGround),
-    u_wetLook: () => {
-      const { darken, sheen, mirror, puddles } = wetGround.look
-      return Cesium.Cartesian4.fromElements(darken, sheen, mirror, puddles, scratchLook)
-    },
-    u_sheenToward: () => light.current().sheenToward,
-    u_sheenAway: () => light.current().sheenAway,
-    u_splashRate: () => drawnSplashRate(wetGround),
-    u_splashTime: () => splashTimeS(lightning),
-    u_splashGround: splashGroundUniform(viewer, wetGround, frameRef),
-    u_cab: () => {
-      updateCab()
-      return cab
-    },
-    u_camFromTower: () => {
-      updateCab()
-      return camFromTower
-    },
-  }
-}
-
-/** The cloud pass's layers, and how far the wind has moved the noise in each */
-function cloudLayerUniforms({ inputs, drift }: StageRefs) {
-  const layerUniform = (index: number) => () => inputs.current.layers[index]
-  const driftUniform = (offsets: readonly number[]) => {
-    const scratch = new Cesium.Cartesian4()
-    return () => Cesium.Cartesian4.fromElements(offsets[0], offsets[1], offsets[2], offsets[3], scratch)
-  }
-  return {
-    u_layer0: layerUniform(0),
-    u_layer1: layerUniform(1),
-    u_layer2: layerUniform(2),
-    u_layer3: layerUniform(3),
-    u_layerShade: () => inputs.current.layerShade,
-    u_formShape: () => inputs.current.formShape,
-    u_formCells: () => inputs.current.formCells,
-    u_formUneven: () => inputs.current.uneven,
-    u_formStorm: () => inputs.current.storm,
-    u_layerCount: () => inputs.current.layerCount,
-    u_layerDriftX: driftUniform(drift.current.offsetEastM),
-    u_layerDriftY: driftUniform(drift.current.offsetNorthM),
-  }
-}
-
-/** The cloud pass's noise: its textures, and how strongly the detail tears the edges; Low leaves them smooth */
-function cloudNoiseUniforms(noise: CloudNoiseTextures, quality: { current: WeatherStageQuality }) {
-  return {
-    u_shapeNoise: () => noise.shape,
-    u_detailNoise: () => noise.detail,
-    u_cellMap: () => noise.cells,
-    u_stormMap: () => noise.storms,
-    u_erosion: () => (quality.current === WEATHER_STAGE_PRESETS.low ? 0 : CLOUD_NOISE.erosion),
-  }
-}
-
-/**
- * Builds the cloud and composite passes. Without noise textures the cloud pass is
- * an empty one, since a 3D sampler cannot be left unbound. Cesium reads uniforms only while the
- * stage is enabled, and `syncStageEnabled` enables it only with a frame, so
- * the uniform callbacks can count on one.
- *
- * The cloud pass resolution is fixed here; the other knobs are read live from `refs.quality`.
- *
- * @param resolutionScale - Cloud pass resolution relative to the canvas, the preset's `resolutionScale`
- */
-function createStage(
-  viewer: Cesium.Viewer,
-  refs: StageRefs,
-  resolutionScale: number,
-): Cesium.PostProcessStageComposite {
-  const { frame: frameRef, inputs: inputsRef, fog: fogRef, quality: qualityRef, lightning } = refs
-  const scratchCam = new Cesium.Cartesian3()
-  const scratchSplashCam = new Cesium.Cartesian3()
-  const scratchSplashOffset = new Cesium.Cartesian2()
-  const scratchFlash = new Cesium.Cartesian3()
-  const frame = (): EnuFrame => {
-    if (!frameRef.current) {
-      throw new Error('[WeatherStage] Stage drawn without a frame; syncStageEnabled should have disabled it')
-    }
-    return frameRef.current
-  }
-
-  const light = new ViewWeatherLight(viewer.scene, () => ({
-    rotation: frame().ecefToEnuRotation,
-    fog: fogRef.current,
-    cloudCover: inputsRef.current.cloudCover,
-    sheenCover: refs.sheen.at(performance.now()),
-    rainMmH: refs.wetGround.rainRamp.rateMmH,
-  }))
-
-  const shared = {
-    u_camPosEnu: () => cameraInFrame(frame(), viewer.camera, scratchCam),
-    u_ecefToEnu: () => frame().ecefToEnuRotation,
-    // The shader takes the fog as a visibility (density = 1 / visibility); 0 draws no fog.
-    u_visibility: () => (fogRef.current.density > 0 ? 1 / fogRef.current.density : 0),
-    u_fogExtinction: () => inputsRef.current.fogExtinction,
-    u_fogHeightScale: () => fogRef.current.heightM,
-    u_fogToward: () => light.current().fogToward,
-    u_fogAway: () => light.current().fogAway,
-    u_sunAround: () => light.current().sunAround,
-    u_glowPower: () => light.current().glowPower,
-    u_lightLevel: () => light.current().level,
-    u_flash: () => lightning.strength,
-    u_flashPos: () => {
-      Cesium.Matrix4.multiplyByPoint(frame().fixedToEnu, lightning.position, scratchFlash)
-      scratchFlash.z = inputsRef.current.flashHeightM
-      return scratchFlash
-    },
-  }
-
-  const noise = refs.noise.current
-  const clouds = new Cesium.PostProcessStage({
-    name: CLOUD_PASS_NAME,
-    fragmentShader: noise ? CLOUD_STAGE_FS : NO_CLOUDS_FS,
-    textureScale: Cesium.Math.clamp(resolutionScale, 0.25, 1),
-    uniforms: {
-      ...shared,
-      ...(noise ? cloudNoiseUniforms(noise, qualityRef) : {}),
-      ...cloudLayerUniforms(refs),
-      u_cloudLitToward: () => light.current().clouds.litToward,
-      u_cloudLitAway: () => light.current().clouds.litAway,
-      u_cloudShade: () => light.current().clouds.shade,
-      u_fogGreyToward: () => light.current().fogGreyToward,
-      u_fogGreyAway: () => light.current().fogGreyAway,
-      u_sunDirection: () => light.current().sunDirection,
-      u_steps: () => Cesium.Math.clamp(Math.round(qualityRef.current.steps), 4, CLOUD_STAGE_MAX_STEPS),
-      u_densityScale: () => qualityRef.current.densityScale,
-      u_radius: () => qualityRef.current.radius,
-      u_noiseEast: () => frame().noiseEast,
-      u_noiseNorth: () => frame().noiseNorth,
-      u_noisePlace: () => frame().noisePlace,
-    },
-  })
-
-  const composite = new Cesium.PostProcessStage({
-    name: COMPOSITE_PASS_NAME,
-    fragmentShader: WEATHER_COMPOSITE_FS,
-    uniforms: {
-      ...shared,
-      ...compositeUniforms(viewer, refs, light),
-      u_noiseOffset: () => frame().noiseOffset,
-      u_splashOffset: () => {
-        const current = frame()
-        Cesium.Matrix4.multiplyByPoint(current.fixedToEnu, viewer.camera.positionWC, scratchSplashCam)
-        return splashCellOffset(
-          {
-            x: scratchSplashCam.x + current.noiseOffset.x,
-            y: scratchSplashCam.y + current.noiseOffset.y,
-            z: 0,
-          },
-          scratchSplashOffset,
-        )
-      },
-    },
-  })
-
-  return new Cesium.PostProcessStageComposite({
-    name: WEATHER_STAGE_NAME,
-    stages: [clouds, composite],
-    inputPreviousStageTexture: false,
-  })
 }
 
 /** What the anchor follows; read every WEATHER_STAGE_REANCHOR_CHECK_MS */
@@ -754,47 +416,62 @@ function useCloudNoise(viewer: Cesium.Viewer | null, refs: StageRefs): CloudNois
   return textures
 }
 
+/** What the stage is built with; the rest of it is read live */
+interface StageBuild extends WeatherStageForm {
+  resolutionScale: number
+  noise: CloudNoiseTextures | null
+}
+
 /**
  * Adds the stage to the scene while it is on, and keeps it last among the
  * scene's post-process stages: stages added later (the silhouette stage is
  * added a few frames after the viewer) would draw over the clouds and fog.
- * Removing destroys a stage, so a fresh one is added at the end. A new cloud
- * pass resolution rebuilds the stage, since Cesium reads it at creation, and so
- * does the arrival of the cloud noise, which brings the cloud shader.
+ * Removing destroys a stage, so a fresh one is added at the end. Another form
+ * (clouds or snow come or go) rebuilds the stage, and so do, while it has a cloud
+ * pass, another resolution, since Cesium reads it at creation, and other noise textures.
+ *
+ * Water is marked for the snow (`waterMark.ts`) only while the stage draws snow.
  */
 function useWeatherStageComposite(
   viewer: Cesium.Viewer | null,
   stageOn: boolean,
   refs: StageRefs,
-  resolutionScale: number,
-  noise: CloudNoiseTextures | null,
+  { clouds, snow, resolutionScale, noise }: StageBuild,
 ): void {
-  // noise re-runs the effect whenever refs.noise holds other textures for the cloud pass to be built with.
+  const cloudScale = clouds ? resolutionScale : null
+  const cloudNoise = clouds ? noise : null
+  // cloudScale and cloudNoise re-run the effect for a cloud pass alone, which is built with refs.noise.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above
   useEffect(() => {
     if (!viewer || viewer.isDestroyed() || !stageOn) return
-    const stages = viewer.scene.postProcessStages
+    const { scene } = viewer
+    const stages = scene.postProcessStages
     const addStage = () => {
-      refs.stage.current = stages.add(createStage(viewer, refs, resolutionScale)) as Cesium.PostProcessStageComposite
+      refs.stage.current = stages.add(createStage(viewer, refs, { clouds, snow }, resolutionScale)) as WeatherStage
       syncStageEnabled(refs)
     }
     addStage()
-    const easeFog = viewer.scene.preRender.addEventListener(() => stepFog(refs))
-    const keepLast = viewer.scene.preRender.addEventListener(() => {
+    const easeFog = scene.preRender.addEventListener(() => stepFog(refs))
+    const keepLast = scene.preRender.addEventListener(() => {
       const current = refs.stage.current
       if (!current || stages.get(stages.length - 1) === current) return
       stages.remove(current)
       addStage()
     })
+    const mark = scene.preRender.addEventListener(() =>
+      markWater(scene, refs.snow.enabled && refs.stage.current?.enabled === true),
+    )
     return () => {
       easeFog()
       keepLast()
+      mark()
+      markWater(scene, false)
       if (refs.stage.current && !viewer.isDestroyed()) {
         stages.remove(refs.stage.current)
       }
       refs.stage.current = null
     }
-  }, [viewer, stageOn, refs, resolutionScale, noise])
+  }, [viewer, stageOn, refs, clouds, snow, cloudScale, cloudNoise])
 }
 
 /**
@@ -848,6 +525,7 @@ export function useDrawnFogSource(viewer: Cesium.Viewer | null, fogDrawn: boolea
 function initialStageRefs(
   lightning: Lightning,
   wetGround: WetGround,
+  snow: SnowCover,
   wind: WindState,
   quality: WeatherStageQuality,
   isInset: boolean,
@@ -877,6 +555,7 @@ function initialStageRefs(
     driftLayers: { current: driftLayersOf([]) },
     lightning,
     wetGround,
+    snow,
     noise: { current: null },
     stormMap: { current: null },
     quality: { current: quality },
@@ -893,7 +572,7 @@ function sheenSource({ fog, inputs, wetGround }: StageRefs): SheenCoverSource {
 
 /**
  * Draws METAR cloud layers and visibility fog as one Cesium post-process
- * composite that stops every ray at the scene depth, so aircraft, buildings and
+ * stage that stops every ray at the scene depth, so aircraft, buildings and
  * terrain in front of a cloud or fog hide it. A thunderstorm's flashes
  * (`useLightning`, gated by `showLightning`) are drawn by the same passes: they
  * light the clouds from inside, the ground and aircraft from the flash's side, and
@@ -918,7 +597,9 @@ function sheenSource({ fog, inputs, wetGround }: StageRefs): SheenCoverSource {
  * resolution rebuilds the stage. The clouds are shaped from noise loaded once per
  * window (`useCloudNoise`): until it is there, or when it cannot be had, no clouds
  * are drawn and the rest goes on. Rain wets the ground (`useGroundWetness`), drawn
- * under the flashes and the fog. Draws nothing in the top-down view, and is
+ * under the flashes and the fog, and lying snow covers it (`useSnowCover`). The
+ * top-down view draws the snow alone. The stage has a cloud pass only while a layer
+ * is drawn, and the snow in its shader only while snow lies. It is
  * disabled while there is no anchor or nothing to draw. Without a logarithmic
  * depth buffer on the scene the stage stays out (no clouds or METAR fog are
  * drawn) and one warning is logged. The stage is kept last among the scene's
@@ -967,6 +648,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const { viewMode, isInset, insetAreaShare, airportIcao, cloudCover } = options
   const { lightning, stormActive } = useLightning(viewer, options.airportIcao, isInset)
   const { wetGround, groundWet } = useGroundWetness(viewer, options.airportIcao)
+  const { snow, snowDepthMm } = useSnowCover()
   const preset = useStagePreset(isInset, insetAreaShare)
   const gates = weatherStageGates({
     showWeatherEffects,
@@ -979,11 +661,13 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     isInset,
     showPrecipitation,
     groundWet,
+    snowLies: snowDepthMm > 0,
     preset,
   })
+  useSnowOnTowers(viewer, gates.snow ? snowDepthMm : 0)
 
   const quality = weatherStageQuality(preset)
-  const refs = useRef<StageRefs>(initialStageRefs(lightning, wetGround, wind, quality, isInset)).current
+  const refs = useRef<StageRefs>(initialStageRefs(lightning, wetGround, snow, wind, quality, isInset)).current
   useLayoutEffect(() => {
     refs.quality.current = quality
   }, [quality, refs])
@@ -1001,6 +685,9 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   useLayoutEffect(() => {
     wetGround.enabled = gates.wetGround
   }, [wetGround, gates.wetGround])
+  useLayoutEffect(() => {
+    snow.enabled = gates.snow
+  }, [snow, gates.snow])
   useEffect(() => (viewer && !viewer.isDestroyed() ? runDrift(viewer, refs) : undefined), [viewer, refs])
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return
@@ -1011,6 +698,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const anchor = useWeatherAnchor(viewer, options)
   const noise = useCloudNoise(viewer, refs)
   const cloudsOn = gates.clouds && noise !== null
+  const [hasLayer, setHasLayer] = useState(false)
 
   useEffect(() => {
     const { staged, memory } = stageHeldClouds(refs.formMemory.current, {
@@ -1065,6 +753,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
       fogExtinction: stageFogExtinction(quality.fogExtinction, fogIntensity),
       ...flashSetting(drawn),
     }
+    setHasLayer(drawn.length > 0)
     syncStageEnabled(refs)
   }, [
     cloudsOn,
@@ -1097,6 +786,11 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   }, [gates.missingLogDepth])
 
   useWeatherStageFrame(viewer, anchor, gates.stage, refs)
-  useWeatherStageComposite(viewer, gates.stage, refs, quality.resolutionScale, noise)
+  useWeatherStageComposite(viewer, gates.stage, refs, {
+    clouds: cloudsOn && hasLayer,
+    snow: gates.snow,
+    resolutionScale: quality.resolutionScale,
+    noise,
+  })
   return useDrawnFogSource(viewer, stageDrawsFog(gates.fog, anchor !== null), refs)
 }

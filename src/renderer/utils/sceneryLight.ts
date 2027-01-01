@@ -32,6 +32,7 @@ import {
   lightFactors,
   type OutsideLight,
 } from '@/utils/naturalLight'
+import { SNOW_SLOPE, SNOW_WHITE } from '@/utils/snowLook'
 import { AIRCRAFT_DAY_LIGHT, applySurfaceLight, DAY_LIGHT } from '@/utils/surfaceLight'
 
 /** Shader uniform holding the share of the emissive light that shows, 0 to 1. */
@@ -39,6 +40,9 @@ export const NIGHT_GLOW_UNIFORM = 'u_nightGlow'
 
 /** Shader uniform holding 1 while a flashing lamp is lit and 0 while it is dark. */
 export const LAMP_ON_UNIFORM = 'u_lampOn'
+
+/** Shader uniform holding the share of snow on a control tower's level faces, 0 to 1. */
+export const TOWER_SNOW_UNIFORM = 'u_towerSnow'
 
 /** How much brighter than a scenery model's a cab's sky is. */
 const CAB_SKY_GAIN = 2.2
@@ -91,7 +95,88 @@ export function sceneryNightGlow(sunHeight: number | null): number {
  * @returns A new shader
  */
 export function createSceneryShader(nightGlow: number): Cesium.CustomShader {
-  return emissiveShader(nightGlow, '', SCENERY_WINDOW_GLOW, {})
+  return emissiveShader(nightGlow, PLAIN_LINES, SCENERY_WINDOW_GLOW, {})
+}
+
+/** Lines a shader adds to `emissiveShader`: before its main function, and first and last in it. */
+interface AddedLines {
+  header: string
+  first: string
+  last: string
+}
+
+const PLAIN_LINES: AddedLines = { header: '', first: '', last: '' }
+
+/** Tells a lamp or a lit window by its material, before the night takes its share of the light. */
+const GLOWS_LINE = `
+  bool glows = any(notEqual(material.emissive, vec3(0.0)));`
+
+/**
+ * Snow on a control tower, which the weather stage's snow leaves clean: it whitens what looks up, in the model's own
+ * light, so that its shadows fall on the snow. A face whose material glows, a lamp or a window, stays clean by day too.
+ * CesiumJS turns the material's normal alone on the back of a double-sided face, and lays the normal map in it, which would
+ * speckle the snow's edge; so the smooth normal is turned with it.
+ */
+const TOWER_SNOW_LINES: AddedLines = {
+  header: '',
+  first: GLOWS_LINE,
+  last: `
+  if (!glows) {
+    vec3 up = czm_viewRotation * normalize(fsInput.attributes.positionWC);
+    vec3 smoothNormal = normalize(fsInput.attributes.normalEC);
+    if (dot(material.normalEC, smoothNormal) < 0.0) {
+      smoothNormal = -smoothNormal;
+    }
+    float lying = ${TOWER_SNOW_UNIFORM} * smoothstep(${SNOW_SLOPE.join(', ')}, dot(smoothNormal, up));
+    material.diffuse = mix(material.diffuse, vec3(${SNOW_WHITE.join(', ')}), lying);
+    material.specular = mix(material.specular, vec3(0.0), lying);
+    material.roughness = mix(material.roughness, 1.0, lying);
+  }`,
+}
+
+/**
+ * The strongest channel of a material's emissive light over which scenery's surface is a lamp to the snow: obstruction
+ * lights, flood lenses and lamps glow above it, while roofs, skylights, canopies and a lit parking deck that face up
+ * glow below it.
+ */
+const SNOW_LAMP_GLOW = 0.65
+
+/** Tells a lamp by how strongly it glows. A lamp that is switched by its mark carries negative light up to here. */
+const LAMP_LINE = `
+  vec3 light = abs(material.emissive);
+  bool lamp = max(light.r, max(light.g, light.b)) > ${SNOW_LAMP_GLOW};`
+
+/**
+ * Scenery that the weather stage's snow lies on tells it in the alpha how far it is open to the snow (`waterMark.ts`). An
+ * opaque material is shut to it where it is a lamp, by day too, and open elsewhere, faint glow or not. A cut-out one is
+ * open in full wherever it is drawn, glowing or not: what its cutoff cuts away is still cut away. A see-through one, which
+ * CesiumJS draws by a shader it derives under `CESIUM_REDIRECTED_COLOR_OUTPUT` (`drawsSeeThroughApart`), keeps its
+ * alpha, as it would vanish by another.
+ */
+const COVERED_LINES: AddedLines = {
+  header: '',
+  first: LAMP_LINE,
+  last: `
+#ifndef CESIUM_REDIRECTED_COLOR_OUTPUT
+#ifdef ALPHA_MODE_MASK
+  if (material.alpha >= u_alphaCutoff) {
+    material.alpha = 1.0;
+  }
+#else
+  material.alpha = lamp ? 0.0 : 1.0;
+#endif
+#endif`,
+}
+
+/** Creates the shader of scenery under the weather stage's snow: `createSceneryShader`'s, with `COVERED_LINES`. */
+function createCoveredShader(nightGlow: number): Cesium.CustomShader {
+  return emissiveShader(nightGlow, COVERED_LINES, SCENERY_WINDOW_GLOW, {})
+}
+
+/** Creates the shader of a control tower with snow on it: `createSceneryShader`'s, with `TOWER_SNOW_LINES`. */
+function createSnowyTowerShader(nightGlow: number, share: number): Cesium.CustomShader {
+  const uniforms = { [TOWER_SNOW_UNIFORM]: { type: Cesium.UniformType.FLOAT, value: share } }
+  return emissiveShader(nightGlow, TOWER_SNOW_LINES, SCENERY_WINDOW_GLOW, uniforms)
 }
 
 /**
@@ -106,12 +191,11 @@ function windowBranch(windowGlow: number | null): string {
 }
 
 /**
- * The shader of `createSceneryShader`, with lines before its main function, a share for its windows and uniforms
- * beside its own.
+ * The shader of `createSceneryShader`, with added lines, a share for its windows and uniforms beside its own.
  */
 function emissiveShader(
   nightGlow: number,
-  header: string,
+  { header, first, last }: AddedLines,
   windowGlow: number | null,
   uniforms: Record<string, Cesium.UniformSpecifier>,
 ): Cesium.CustomShader {
@@ -122,11 +206,11 @@ function emissiveShader(
       [LAMP_ON_UNIFORM]: { type: Cesium.UniformType.FLOAT, value: 1 },
     },
     fragmentShaderText: `${header}
-void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {${first}
   if (any(lessThan(material.emissive, vec3(0.0)))) {
     material.emissive = abs(material.emissive) * ${LAMP_ON_UNIFORM};
   }${windowBranch(windowGlow)}
-  material.emissive *= ${NIGHT_GLOW_UNIFORM};
+  material.emissive *= ${NIGHT_GLOW_UNIFORM};${last}
 }`,
   })
 }
@@ -150,12 +234,13 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {}`,
 
 /** Creates the shader of a cab with a flashing light: the cab's windows keep their strength. */
 function createFlashingCabShader(nightGlow: number, cabShadow: number): Cesium.CustomShader {
-  return emissiveShader(nightGlow, CAB_HEADER, null, cabShadowUniforms(cabShadow))
+  return emissiveShader(nightGlow, { ...PLAIN_LINES, header: CAB_HEADER }, null, cabShadowUniforms(cabShadow))
 }
 
 /**
  * Owns the scenery shaders of one viewport: one shared steady shader for models without flashing
- * lights, and one shared shader per flashing rate. Cabs have a set of their own, marked for their shadows.
+ * lights, and one shared shader per flashing rate. Cabs have a set of their own, marked for their shadows, and so have
+ * control towers and other covered scenery while snow lies.
  */
 export class SceneryShaders {
   private glow: number
@@ -164,6 +249,11 @@ export class SceneryShaders {
   private cabSteady: Cesium.CustomShader | null = null
   private readonly timed = new Map<number, Cesium.CustomShader>()
   private readonly cabTimed = new Map<number, Cesium.CustomShader>()
+  /** The shaders of towers with snow on them by flashing rate, null for a steady one */
+  private readonly snowyTowers = new Map<number | null, Cesium.CustomShader>()
+  /** Those of the scenery that the weather stage lays its snow on */
+  private readonly covered = new Map<number | null, Cesium.CustomShader>()
+  private lyingSnow = 0
 
   constructor(nightGlow: number, cabShadow: number) {
     this.glow = nightGlow
@@ -199,6 +289,38 @@ export class SceneryShaders {
   }
 
   /**
+   * The shader a control tower with this flashing rate draws with: that of other models, or with snow on it one that
+   * whitens what looks up. A tower drawn when snow comes or goes needs its shader set again.
+   *
+   * @param flashesPerMinute - The tower's flashing rate, or null when it has no flashing light
+   */
+  towerShaderFor(flashesPerMinute: number | null): Cesium.CustomShader {
+    if (this.lyingSnow <= 0) return this.shaderFor(flashesPerMinute)
+    return this.timedShader(this.snowyTowers, flashesPerMinute, (glow) => createSnowyTowerShader(glow, this.lyingSnow))
+  }
+
+  /**
+   * The shader a model that the weather stage's snow lies on draws with: that of other models, or while snow lies one that
+   * keeps the snow off its lamps. A model drawn when snow comes or goes needs its shader set again.
+   *
+   * @param flashesPerMinute - The model's flashing rate, or null when it has no flashing light
+   */
+  coveredShaderFor(flashesPerMinute: number | null): Cesium.CustomShader {
+    if (this.lyingSnow <= 0) return this.shaderFor(flashesPerMinute)
+    return this.timedShader(this.covered, flashesPerMinute, createCoveredShader)
+  }
+
+  /**
+   * Sets the snow on every tower shader and keeps it for shaders created later; those of covered scenery follow it.
+   *
+   * @param share - Share of snow on level faces, 0 for none
+   */
+  setTowerSnow(share: number): void {
+    this.lyingSnow = share
+    for (const shader of this.snowyTowers.values()) shader.setUniform(TOWER_SNOW_UNIFORM, share)
+  }
+
+  /**
    * Sets the darkness of the shadows inside a cab on every cab shader and keeps it for shaders created later.
    *
    * @param darkness - Cesium's darkness, from `cabShadowDarkness`
@@ -230,7 +352,8 @@ export class SceneryShaders {
    */
   stepLamps(nowMs: number): boolean {
     let changed = false
-    for (const [rate, shader] of [...this.timed, ...this.cabTimed]) {
+    for (const [rate, shader] of [...this.timed, ...this.cabTimed, ...this.snowyTowers, ...this.covered]) {
+      if (rate === null) continue
       const lit = lampLit(nowMs, rate) ? 1 : 0
       if (shader.uniforms[LAMP_ON_UNIFORM].value === lit) continue
       shader.setUniform(LAMP_ON_UNIFORM, lit)
@@ -247,11 +370,13 @@ export class SceneryShaders {
     this.cabSteady = null
     this.timed.clear()
     this.cabTimed.clear()
+    this.snowyTowers.clear()
+    this.covered.clear()
   }
 
-  private timedShader(
-    shaders: Map<number, Cesium.CustomShader>,
-    rate: number,
+  private timedShader<Rate extends number | null>(
+    shaders: Map<Rate, Cesium.CustomShader>,
+    rate: Rate,
     create: (nightGlow: number) => Cesium.CustomShader,
   ): Cesium.CustomShader {
     let shader = shaders.get(rate)
@@ -264,7 +389,9 @@ export class SceneryShaders {
 
   /** The shaders that follow the night glow: all but the steady cab's. */
   private glowing(): Cesium.CustomShader[] {
-    return [...(this.steady ? [this.steady] : []), ...this.timed.values(), ...this.cabTimed.values()]
+    const steady = this.steady ? [this.steady] : []
+    const timed = [this.timed, this.cabTimed, this.snowyTowers, this.covered]
+    return [...steady, ...timed.flatMap((shaders) => [...shaders.values()])]
   }
 }
 

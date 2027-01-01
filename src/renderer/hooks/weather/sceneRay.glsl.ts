@@ -9,7 +9,8 @@
 export const SCENE_DISTANCE = /* glsl */ `const float SKY_DISTANCE = 1.0e6;
 
 float sceneDistance(vec2 uv) {
-  float rawDepth = texture(depthTexture, uv).r;
+  // Direct3D's compiler moves a read that needs derivatives, and all it hangs on, out of the branch it stands in.
+  float rawDepth = textureLod(depthTexture, uv, 0.0).r;
   if (rawDepth >= 1.0) {
     return SKY_DISTANCE;
   }
@@ -20,9 +21,15 @@ float sceneDistance(vec2 uv) {
 }`
 
 /** Direction a pixel looks in, in a local east-north-up frame; needs the uniform `u_ecefToEnu` */
-export const VIEW_RAY_ENU = /* glsl */ `vec3 viewRayEnu(vec2 uv) {
-  vec4 p = czm_inverseProjection * vec4(uv * 2.0 - 1.0, 0.0, 1.0);
-  vec3 dirEye = normalize(p.xyz / p.w);
-  vec3 dirWc = mat3(czm_inverseView) * dirEye;
-  return normalize(u_ecefToEnu * dirWc);
+export const VIEW_RAY_ENU = /* glsl */ `// The same direction, as long as it takes to go 1 m deeper into the picture: it changes evenly across the
+// picture.
+vec3 viewRayZ(vec2 uv) {
+  mat3 eyeToEnu = u_ecefToEnu * mat3(czm_inverseView);
+  vec2 ndc = uv * 2.0 - 1.0;
+  return (ndc.x * czm_inverseProjection[0][0] + czm_inverseProjection[3][0]) * eyeToEnu[0]
+    + (ndc.y * czm_inverseProjection[1][1] + czm_inverseProjection[3][1]) * eyeToEnu[1] - eyeToEnu[2];
+}
+
+vec3 viewRayEnu(vec2 uv) {
+  return normalize(viewRayZ(uv));
 }`

@@ -50,6 +50,7 @@ const OBJECT: Rule<Json> = {
   test: (value): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value),
   expected: 'an object',
 }
+const YES_OR_NO: Rule<boolean> = { test: (value) => typeof value === 'boolean', expected: 'true or false' }
 const LIST: Rule<unknown[]> = { test: (value) => Array.isArray(value), expected: 'a list' }
 const MODELS: Rule<unknown[]> = {
   test: (value): value is unknown[] => Array.isArray(value) && value.length > 0,
@@ -209,6 +210,16 @@ function readParts(reader: FieldReader, field: string, raw: unknown, role: strin
   return reader.required(LIST, field, raw)?.map((part, index) => readPart(reader, `${field}[${index}]`, part))
 }
 
+/** A model's `takesSnow`, or undefined when it is missing or bad; neither a tower nor a cab may have it. */
+function readTakesSnow(reader: FieldReader, field: string, raw: unknown, role: string | undefined) {
+  if (raw === undefined) return undefined
+  if (role !== undefined) {
+    reader.errors.push(`${field}: not allowed for a model with the role "${role}"`)
+    return undefined
+  }
+  return reader.required(YES_OR_NO, field, raw)
+}
+
 function readPosition(reader: FieldReader, field: string, raw: unknown) {
   const position = reader.required(OBJECT, field, raw)
   if (!position) return undefined
@@ -264,7 +275,8 @@ function readModel(reader: FieldReader, field: string, raw: unknown) {
     replaces: readBuildings(reader, `${field}.replaces`, model.replaces),
   }
   const replacesParts = readParts(reader, `${field}.replacesParts`, model.replacesParts, role)
-  return { ...entry, ...(replacesParts && { replacesParts }) }
+  const takesSnow = readTakesSnow(reader, `${field}.takesSnow`, model.takesSnow, role)
+  return { ...entry, ...(replacesParts && { replacesParts }), ...(takesSnow !== undefined && { takesSnow }) }
 }
 
 /**

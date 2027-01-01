@@ -838,6 +838,10 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Needs Rain and snow and Raindrops on the cab windows on, and [Weather quality](#weather-settings) at Medium or High
 - Not drawn in insets or the top-down view
 
+**Snow on the Ground:**
+- At an airport, snow left by the last day's reports lies on the ground and on level roofs, in every view (the top-down one and insets too) and at every Weather quality. Aircraft, vehicles and the tower cab stay clean; runways and taxiways are covered like the grass
+- Needs Rain and snow on, and is not drawn with the Logarithmic depth buffer graphics setting off
+
 **Wet Ground:**
 - In rain (drizzle and hail included) the ground gets darker, with a sheen of the sky, puddles, and mirrored buildings, aircraft and lit windows; the effect follows the light of the hour. Snow and ice pellets do not wet it
 - While rain, drizzle or hail falls, the sheen has the fog's colour. Once it stops, wet ground seen at a low angle takes on part of the clear sky's colour under a few clouds or none, less of it as the clouds gather, and none under a broken, overcast or obscured sky
@@ -1158,7 +1162,7 @@ A setting that depends on another stays in view, disabled, with the reason: "Nee
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Rain and snow** | Rain and snow from the METAR, and wet ground and droplets on the cab glass in rain | On |
+| **Rain and snow** | Rain and snow from the METAR, snow lying on the ground, and wet ground and droplets on the cab glass in rain | On |
 | **Raindrops on the cab windows** | Raindrops on the tower cab windows while it rains; not at Low Weather quality, and needs Rain and snow. Kept per browser | On |
 | **Rain and snow density** | Multiplier for the number of drops and flakes (0.5x-2x); needs Rain and snow | 1x |
 | **Lightning** | Lightning flashes during storms | On |

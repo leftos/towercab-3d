@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { WEATHER_STAGE_PRESETS } from '@/constants'
 import { CLOUD_NOISE, CLOUD_STORM, WET_GROUND_SPLASHES } from '@/constants/weather'
-import stageHookSource from '@/hooks/useCesiumWeatherStages.ts?raw'
-import {
-  CLOUD_STAGE_FS,
-  CLOUD_STAGE_MAX_STEPS,
-  NO_CLOUDS_FS,
-  WEATHER_COMPOSITE_FS,
-} from '@/hooks/weather/cloudStage.glsl'
+import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS } from '@/hooks/weather/cloudStage.glsl'
+import { weatherCompositeFs } from '@/hooks/weather/compositeStage.glsl'
+import stageSource from '@/hooks/weather/createWeatherStage.ts?raw'
 import { deckEdgeElevationDeg, EARTH_RADIUS_M, horizonDipDeg } from '@/utils/cloudDeckGeometry'
+
+const WEATHER_COMPOSITE_FS = weatherCompositeFs({ clouds: true, snow: false })
 
 /** Source of the GLSL function whose signature starts with `signature`, up to its closing brace. */
 function glslFunction(source: string, signature: string): string {
@@ -51,7 +49,7 @@ describe('cloud deck shader', () => {
     expect(maxSteps).toBe(256)
     expect(maxSteps).toBe(CLOUD_STAGE_MAX_STEPS)
     expect(maxSteps).toBeGreaterThanOrEqual(WEATHER_STAGE_PRESETS.high.steps)
-    expect(stageHookSource).toContain('Math.round(qualityRef.current.steps), 4, CLOUD_STAGE_MAX_STEPS)')
+    expect(stageSource).toContain('Math.round(qualityRef.current.steps), 4, CLOUD_STAGE_MAX_STEPS)')
   })
 
   it('spreads the High deck 100 km with 120 steps, leaving under 0.16 deg of sky above the horizon from the tower', () => {
@@ -235,11 +233,6 @@ describe('cloud noise in the shader', () => {
     expect(CLOUD_STAGE_FS.match(/fbm\(/g)).toHaveLength(2)
     expect(glslFunction(WEATHER_COMPOSITE_FS, 'float puddles(')).toContain('valueNoise(')
     expect(WEATHER_COMPOSITE_FS).not.toContain('sampler3D')
-  })
-
-  it('has a cloud pass without clouds that needs no noise', () => {
-    expect(NO_CLOUDS_FS).toContain('out_FragColor = vec4(0.0);')
-    expect(NO_CLOUDS_FS).not.toContain('uniform')
   })
 })
 

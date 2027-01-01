@@ -30,7 +30,7 @@ import {
   type CloudForm,
   METAR_VISIBILITY_OPTICAL_DEPTH,
 } from '@/constants/weather'
-import type { CloudLayer, Convective, Obscuration, ViewMode, WeatherQualityPreset } from '@/types'
+import type { CloudLayer, Convective, Obscuration, WeatherQualityPreset } from '@/types'
 import { haversineDistanceNm } from '@/utils/aircraft/geoMath'
 import { type CloudLayerUniform, CONVECTIVE_FORMS, cloudFormOf, type HeldForm, isStormForm } from '@/utils/cloudForm'
 import { nmToMeters } from '@/utils/coordinates'
@@ -678,71 +678,6 @@ export function sceneFogValues(input: {
   }
 }
 
-/** Settings and scene state that decide whether and what the stage draws */
-export interface WeatherStageGateInput {
-  showWeatherEffects: boolean
-  showClouds: boolean
-  showFog: boolean
-  viewMode: ViewMode
-  /** Whether the scene uses the logarithmic depth buffer the stage's depth path needs */
-  logDepth: boolean
-  showLightning: boolean
-  /** Whether a thunderstorm is going on, its onset and cessation delays applied */
-  stormActive: boolean
-  isInset: boolean
-  showPrecipitation: boolean
-  /** Whether the ground is wet at all (`useGroundWetness`); it is from the first frame of rain on */
-  groundWet: boolean
-  /** The quality preset this viewport's stage uses (`stagePresetForViewport`) */
-  preset: WeatherQualityPreset
-}
-
-/** What the stage draws */
-export interface WeatherStageGates {
-  /** Whether the stage is in the scene at all */
-  stage: boolean
-  clouds: boolean
-  fog: boolean
-  /** Whether a storm's flashes are drawn */
-  lightning: boolean
-  /** Whether the ground is drawn wet */
-  wetGround: boolean
-  /** Clouds or fog are wanted but hidden because the logarithmic depth buffer is off */
-  missingLogDepth: boolean
-}
-
-/**
- * Settings gating of the stage: `showClouds` gates the clouds and
- * `showFog` the fog, under the `showWeatherEffects` master switch; the
- * top-down view draws none, and without the logarithmic depth buffer the
- * stage hides itself. A thunderstorm brings the stage in for its flashes even
- * with clouds and fog off, unless `showLightning` is off; an inset draws the main
- * window's flashes. Wet ground brings it in likewise, under `showPrecipitation`,
- * above Low quality and never in an inset.
- *
- * @param input - Settings, view mode and depth buffer state
- * @returns What the stage draws
- */
-export function weatherStageGates(input: WeatherStageGateInput): WeatherStageGates {
-  const active = input.showWeatherEffects && input.viewMode !== 'topdown'
-  const wanted = active && (input.showClouds || input.showFog)
-  const lightning = active && flashesWanted(input)
-  const wetGround = active && wetGroundWanted(input)
-  if (!input.logDepth || !(wanted || lightning || wetGround)) {
-    return { stage: false, clouds: false, fog: false, lightning: false, wetGround: false, missingLogDepth: wanted }
-  }
-  const { showClouds: clouds, showFog: fog } = input
-  return { stage: true, clouds, fog, lightning, wetGround, missingLogDepth: false }
-}
-
-function wetGroundWanted(input: WeatherStageGateInput): boolean {
-  return input.showPrecipitation && input.groundWet && !input.isInset && input.preset !== 'low'
-}
-
-function flashesWanted(input: WeatherStageGateInput): boolean {
-  return input.showLightning && input.stormActive
-}
-
 /**
  * Whether the stage actually draws the fog now: the fog gate is on and the
  * stage has an anchor frame to draw in.
@@ -996,26 +931,4 @@ export function effectiveObscuration(input: {
     return input.interpolatedObscuration
   }
   return input.metarObscuration
-}
-
-/**
- * Whether the stage has anything to draw; without a frame (no anchor yet),
- * or with no cloud layers, no fog, no storm that can flash and no wet ground, it is disabled so its passes cost nothing.
- * Through such a storm it stays enabled between flashes: Cesium frees a disabled
- * stage's shaders, so enabling it per flash would compile them each time.
- *
- * @param work.layerCount - Cloud layers the stage draws
- * @param work.fogDensity - Fog density per meter, 0 for no fog
- * @param work.lightning - Whether a storm's flashes are drawn (`weatherStageGates`), lit now or not
- * @param work.wetGround - Whether wet ground is drawn (`weatherStageGates`)
- * @param work.hasFrame - Whether the stage's east-north-up frame is set
- */
-export function weatherStageHasWork(work: {
-  layerCount: number
-  fogDensity: number
-  lightning: boolean
-  wetGround: boolean
-  hasFrame: boolean
-}): boolean {
-  return work.hasFrame && (work.layerCount > 0 || work.fogDensity > 0 || work.lightning || work.wetGround)
 }

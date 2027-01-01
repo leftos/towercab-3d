@@ -101,15 +101,11 @@ vi.mock('cesium', async (importOriginal) => {
 import { KNOTS_TO_MS, STATUTE_MILES_TO_METERS, WEATHER_STAGE_GROUND_BLEND_MS, WET_GROUND_LOOK } from '@/constants'
 import { CLOUD_NOISE, CLOUD_NOISE_RETRY_MS, WEATHER_STAGE_FOG_EASE_MS, WET_GROUND_SPLASHES } from '@/constants/weather'
 import { hookState } from '@/hooks/hookRenderer.testing'
-import {
-  splashCellOffset,
-  useCesiumWeatherStages,
-  useDrawnFogSource,
-  WEATHER_STAGE_NAME,
-} from '@/hooks/useCesiumWeatherStages'
+import { useCesiumWeatherStages, useDrawnFogSource } from '@/hooks/useCesiumWeatherStages'
 import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle, lightningStrength, type MainLightning } from '@/hooks/useLightning'
 import { cloudNoise } from '@/hooks/weather/cloudNoise.testing'
+import { splashCellOffset, WEATHER_STAGE_NAME } from '@/hooks/weather/createWeatherStage'
 import { noiseOriginAt } from '@/hooks/weather/mainDrift'
 import { rainShare } from '@/hooks/weather/rainShare'
 import { type FakeViewer, fakeViewer, OPTIONS } from '@/hooks/weather/stageViewer.testing'
@@ -206,7 +202,7 @@ beforeEach(() => {
 
 describe('useCesiumWeatherStages', () => {
   it('gives the main view the cloud pass resolution of its quality preset', async () => {
-    cloudNoise.loaded = 'pending'
+    weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
     const viewer = fakeViewer()
     await renderSettled(viewer)
     expect(cloudTextures()).toEqual([0.5])
@@ -222,6 +218,7 @@ describe('useCesiumWeatherStages cloud upsample', () => {
     cesiumFakes.created.findLast((created) => created.uniforms && 'cloudTexture' in created.uniforms)?.uniforms
 
   it('holds the clouds to the scene at High alone, following the preset live', async () => {
+    weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
     const viewer = fakeViewer()
     const read: unknown[] = []
     await renderSettled(viewer)
@@ -345,8 +342,7 @@ describe('useCesiumWeatherStages cloud noise', () => {
     const viewer = fakeViewer()
     expect(await renderSettled(viewer)).toBe(true)
     expect(composite()?.enabled).toBe(true)
-    expect(cloudPass()?.uniforms).not.toHaveProperty('u_shapeNoise')
-    expect(uniform('u_layerCount')).toBe(0)
+    expect(cloudPass()).toBeUndefined()
 
     cloudNoise.arrive({})
     await renderSettled(viewer)
@@ -359,7 +355,7 @@ describe('useCesiumWeatherStages cloud noise', () => {
     weather.currentMetar = { icaoId: 'KOAK', visib: 2 }
     expect(await renderSettled(fakeViewer())).toBe(true)
     expect(composite()?.enabled).toBe(true)
-    expect(uniform('u_layerCount')).toBe(0)
+    expect(cloudPass()).toBeUndefined()
     expect(cloudNoise.made).toHaveLength(0)
   })
 
@@ -439,7 +435,7 @@ describe('useCesiumWeatherStages cloud noise', () => {
     it('draws the clouds once a later load succeeds, without a reload', async () => {
       const viewer = fakeViewer()
       await renderSettled(viewer)
-      expect(uniform('u_layerCount')).toBe(0)
+      expect(cloudPass()).toBeUndefined()
       cloudNoise.loaded = {}
       await vi.advanceTimersByTimeAsync(CLOUD_NOISE_RETRY_MS)
       await renderSettled(viewer)
@@ -781,6 +777,9 @@ describe('useCesiumWeatherStages lightning', () => {
 
   it('keeps the flash through a stage rebuilt for another quality preset', async () => {
     const viewer = await litViewer()
+    settings.weather.showClouds = true
+    weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
+    settle(viewer)
     const before = flashPos()
     const first = weatherStage(viewer)
     settings.weather.stageQuality = 'low'
@@ -1547,6 +1546,7 @@ describe('useCesiumWeatherStages drawn fog', () => {
   })
 
   it('carries the fog colour toward and away from the sun on both passes', async () => {
+    weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
     weather.currentMetar = { icaoId: 'KOAK', visib: 2, skyObscured: false, obscuration: 'haze' }
     const viewer = fakeViewer()
     await renderSettled(viewer)

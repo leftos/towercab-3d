@@ -6,6 +6,7 @@ import { CLOUD_POWER } from '@/utils/naturalLight'
 import { glowPowerAt, MAX_CAMERA_HEIGHT_M, SUN_STEP_DEG } from '@/utils/naturalSky'
 import { createSkyColours, decode, type SkyColours, skyColourAt, writeSkyColours } from '@/utils/naturalSkyColours'
 import { SEA_MIRROR_BODY, SEA_MIRROR_GLOBALS, SEA_SKY_HIGH_DEG, SEA_SKY_LOW_DEG } from '@/utils/seaMirror.glsl'
+import { waterMark } from '@/utils/waterMark'
 import { coverShare } from '@/utils/weatherLight'
 
 /** Sun height up to which the water mirrors all it can, and the one from which it mirrors nothing, degrees */
@@ -215,6 +216,7 @@ export function addSeaMirror(scene: Cesium.Scene, inputs: () => HazeInputs): boo
   const tiles = globe._surface._tileProvider
   tiles.materialUniformMap = {
     ...tiles.materialUniformMap,
+    u_waterMark: () => waterMark(scene),
     u_seaMirror: () => mirror.current().strength,
     u_seaTowardLow: () => mirror.current().light.towardLow,
     u_seaTowardHigh: () => mirror.current().light.towardHigh,

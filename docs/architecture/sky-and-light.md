@@ -8,7 +8,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 
 | Task | Files, in order | Deep doc |
 |---|---|---|
-| Read the frame's depth (what each depth texture holds) | `hooks/useCesiumPrecipitation.ts` → `hooks/weather/cabGlass.ts` → `hooks/weather/cloudStage.glsl.ts` → `hooks/useLabelOcclusion.ts` | "Reading the Frame's Depth" below |
+| Read the frame's depth (what each depth texture holds) | `hooks/useCesiumPrecipitation.ts` → `hooks/weather/cabGlass.ts` → `hooks/weather/cloudStage.glsl.ts` → `hooks/useLabelOcclusion.ts` → `hooks/useSnowCover.ts` → `hooks/weather/snowCover.glsl.ts` | "Reading the Frame's Depth" below |
 | What the sky shows (colours, sun, moon, stars, and what hides them) | `hooks/useNaturalSky.ts` → `utils/naturalSky.ts` → `utils/naturalSky.glsl.ts` → `utils/naturalSkyColours.ts` → `utils/naturalStars.ts` and `utils/starCatalogue.ts` (stars) → `components/CesiumViewer/CesiumViewer.tsx` (the effect that hides the stars under an overcast) → `hooks/weather/cloudStage.glsl.ts` → `hooks/useNaturalSky.test.ts`, `utils/naturalSky.test.ts`, `utils/naturalSkyColours.test.ts` | "The Sky" below |
 | How far hills and buildings fade into the distance (haze, engine fog) | `hooks/useHaze.ts` → `utils/haze.ts` → `utils/hazeStage.glsl.ts` → `utils/naturalSkyColours.ts` → `hooks/useCesiumWeather.ts` → `utils/weatherStage.ts` (`sceneFogValues`) → `utils/haze.test.ts`, `hooks/useHaze.test.ts` | "The Haze" below |
 | Draw on water (the sea's colour, the terrain's water mask) | `hooks/useCesiumViewer.ts` → `terrain/FlatteningTerrainProvider.ts` → `hooks/useSeaMirror.ts` → `utils/seaMirror.ts` → `utils/seaMirror.glsl.ts` → `utils/naturalSkyColours.ts` → `hooks/useHaze.ts` → `utils/seaMirror.test.ts` | "The Sea" below |
@@ -73,8 +73,8 @@ Two depth pictures of a frame are read, and they differ in what they hold.
 
 | Depth | Holds | Read by |
 |-------|-------|---------|
-| Scene depth: `globeDepth.depthStencilTexture`, and a post-process stage's `depthTexture` | Terrain, 3D Tiles and the opaque parts of every model, aircraft included; 1.0 where nothing is drawn | `hooks/useCesiumPrecipitation.ts` (drops), `hooks/weather/cabGlass.ts` (droplets), `hooks/weather/cloudStage.glsl.ts` |
-| Globe depth copy: the colour texture of `globeDepth._copyDepthFramebuffer`, packed, 0 where nothing is drawn | What is drawn before the other models: terrain, 3D buildings and the scenery models other than the tower and cab; no aircraft | `hooks/useLabelOcclusion.ts` |
+| Scene depth: `globeDepth.depthStencilTexture`, and a post-process stage's `depthTexture` | Terrain, 3D Tiles and the opaque parts of every model, aircraft included; 1.0 where nothing is drawn | `hooks/useCesiumPrecipitation.ts` (drops), `hooks/weather/cabGlass.ts` (droplets), `hooks/weather/cloudStage.glsl.ts`, `hooks/weather/compositeStage.glsl.ts`, `hooks/weather/snowCover.glsl.ts` (snow) |
+| Globe depth copy: the colour texture of `globeDepth._copyDepthFramebuffer`, packed, 0 where nothing is drawn | What is drawn before the other models: terrain, 3D buildings and the scenery models other than the tower, the cab and those with `takesSnow` false; no aircraft | `hooks/useLabelOcclusion.ts`, `hooks/weather/snowCover.glsl.ts` (through `hooks/useSnowCover.ts`) |
 
 ## Environment-Map Lighting
 

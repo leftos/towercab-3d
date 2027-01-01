@@ -19,7 +19,9 @@ import {
   NIGHT_GLOW_UNIFORM,
   SceneryShaders,
   sceneryNightGlow,
+  TOWER_SNOW_UNIFORM,
 } from '@/utils/sceneryLight'
+import { SNOW_WHITE } from '@/utils/snowLook'
 
 const DAY = 30
 const NIGHT = -30
@@ -196,6 +198,140 @@ describe('the shaders of a tower cab', () => {
     })
     expect(steady.fragmentShaderText).not.toContain('emissive')
     expect(flashing.uniforms[NIGHT_GLOW_UNIFORM].value).toBe(1)
+    expect(shaders.stepLamps(1000)).toBe(true)
+    expect(flashing.uniforms[LAMP_ON_UNIFORM].value).toBe(0)
+    shaders.destroy()
+    expect([steady, flashing].map((shader) => shader.isDestroyed())).toEqual([true, true])
+  })
+})
+
+describe('the shaders of a control tower', () => {
+  it.each([null, 30])('are those of other scenery without snow, at rate %s', (rate) => {
+    const shaders = new SceneryShaders(0.5, 0.4)
+    expect(shaders.towerShaderFor(rate)).toBe(shaders.shaderFor(rate))
+    shaders.setTowerSnow(0.9)
+    expect(shaders.towerShaderFor(rate)).not.toBe(shaders.shaderFor(rate))
+    expect(shaders.shaderFor(rate).fragmentShaderText).not.toMatch(/snow/i)
+    expect(shaders.cabShaderFor(rate).fragmentShaderText).not.toMatch(/snow/i)
+    shaders.setTowerSnow(0)
+    expect(shaders.towerShaderFor(rate)).toBe(shaders.shaderFor(rate))
+    shaders.destroy()
+  })
+
+  it('whiten what looks up by the share of snow, in the white of the ground', () => {
+    const shaders = new SceneryShaders(0.5, 0.4)
+    shaders.setTowerSnow(0.9)
+    const shader = shaders.towerShaderFor(null)
+    const text = shader.fragmentShaderText
+    expect(shader.uniforms[TOWER_SNOW_UNIFORM].value).toBe(0.9)
+    expect(text).toContain(`${TOWER_SNOW_UNIFORM} * smoothstep(0.45, 0.75, dot(`)
+    const [, white] = text.match(/mix\(material\.diffuse, vec3\(([^)]*)\), lying\)/) ?? []
+    const shown = white.split(', ').map(Number)
+    for (const [index, channel] of shown.entries()) expect(channel).toBeCloseTo(SNOW_WHITE[index], 6)
+    expect(text).toContain('material.roughness = mix(material.roughness, 1.0, lying);')
+    expect(text).toContain('material.specular = mix(material.specular, vec3(0.0), lying);')
+    shaders.setTowerSnow(0.3)
+    expect(shaders.towerShaderFor(null)).toBe(shader)
+    expect(shader.uniforms[TOWER_SNOW_UNIFORM].value).toBe(0.3)
+    shaders.destroy()
+  })
+
+  it('turn the smooth normal with the side that is seen, and read no normal map', () => {
+    const shaders = new SceneryShaders(0.5, 0.4)
+    shaders.setTowerSnow(0.9)
+    const text = shaders.towerShaderFor(null).fragmentShaderText
+    const turned = text.search(
+      /if \(dot\(material\.normalEC, smoothNormal\) < 0\.0\) \{\s*smoothNormal = -smoothNormal;/,
+    )
+    expect(text).toContain('vec3 smoothNormal = normalize(fsInput.attributes.normalEC);')
+    expect(turned).toBeGreaterThanOrEqual(0)
+    expect(text.indexOf('dot(smoothNormal, up)')).toBeGreaterThan(turned)
+    expect(text.match(/material\.normalEC/g)).toHaveLength(1)
+    shaders.destroy()
+  })
+
+  it('leave a glowing face as it is, told by its material before the night takes its share', () => {
+    const shaders = new SceneryShaders(0, 0.4)
+    shaders.setTowerSnow(0.9)
+    const text = shaders.towerShaderFor(30).fragmentShaderText
+    const told = text.indexOf('bool glows = any(notEqual(material.emissive, vec3(0.0)));')
+    expect(told).toBeGreaterThanOrEqual(0)
+    expect(told).toBeLessThan(text.indexOf(`material.emissive *= ${NIGHT_GLOW_UNIFORM};`))
+    expect(text.indexOf('if (!glows) {')).toBeGreaterThan(told)
+    expect(text.indexOf('material.diffuse =')).toBeGreaterThan(text.indexOf('if (!glows) {'))
+    shaders.destroy()
+  })
+
+  it('follow the night and the lamps like the others, and go with them', () => {
+    const shaders = new SceneryShaders(0, 0.4)
+    shaders.setTowerSnow(0.9)
+    const [steady, flashing] = [shaders.towerShaderFor(null), shaders.towerShaderFor(30)]
+    shaders.setNightGlow(1)
+    expect([steady, flashing].map((shader) => shader.uniforms[NIGHT_GLOW_UNIFORM].value)).toEqual([1, 1])
+    expect(shaders.stepLamps(1000)).toBe(true)
+    expect(flashing.uniforms[LAMP_ON_UNIFORM].value).toBe(0)
+    shaders.destroy()
+    expect([steady, flashing].map((shader) => shader.isDestroyed())).toEqual([true, true])
+  })
+})
+
+describe('the shaders of scenery that the snow lies on', () => {
+  it.each([null, 30])('are those of other scenery until snow lies, and again after it, at rate %s', (rate) => {
+    const shaders = new SceneryShaders(0.5, 0.4)
+    const plain = shaders.shaderFor(rate)
+    expect(shaders.coveredShaderFor(rate)).toBe(plain)
+    shaders.setTowerSnow(0.9)
+    const covered = shaders.coveredShaderFor(rate)
+    expect(covered).not.toBe(plain)
+    expect(covered).not.toBe(shaders.towerShaderFor(rate))
+    expect(shaders.coveredShaderFor(rate)).toBe(covered)
+    expect(shaders.shaderFor(rate)).toBe(plain)
+    expect(plain.fragmentShaderText).not.toContain('material.alpha')
+    shaders.setTowerSnow(0)
+    expect(shaders.coveredShaderFor(rate)).toBe(plain)
+    shaders.destroy()
+  })
+
+  it('close lamps alone to the snow, by their strongest channel, before the night takes its share', () => {
+    const shaders = new SceneryShaders(0, 0.4)
+    shaders.setTowerSnow(0.9)
+    const text = shaders.coveredShaderFor(30).fragmentShaderText
+    // A lamp that is switched by its mark carries negative light until the shader takes it out.
+    const told = text.search(
+      /vec3 light = abs\(material\.emissive\);\s*bool lamp = max\(light\.r, max\(light\.g, light\.b\)\) > 0\.65;/,
+    )
+    expect(told).toBeGreaterThanOrEqual(0)
+    expect(told).toBeLessThan(text.indexOf(`material.emissive *= ${NIGHT_GLOW_UNIFORM};`))
+    expect(text).not.toContain('notEqual(material.emissive')
+    shaders.destroy()
+  })
+
+  it('open a cut-out material in full where it is drawn, and leave a see-through one alone', () => {
+    const shaders = new SceneryShaders(0, 0.4)
+    shaders.setTowerSnow(0.9)
+    const text = shaders.coveredShaderFor(30).fragmentShaderText
+    const written = [
+      /#ifndef CESIUM_REDIRECTED_COLOR_OUTPUT/,
+      /#ifdef ALPHA_MODE_MASK/,
+      /if \(material\.alpha >= u_alphaCutoff\) \{/,
+      /material\.alpha = 1\.0;/,
+      /\}/,
+      /#else/,
+      /material\.alpha = lamp \? 0\.0 : 1\.0;/,
+      /#endif/,
+      /#endif/,
+    ]
+    expect(text).toMatch(new RegExp(written.map((line) => line.source).join('\\s*')))
+    expect(text.match(/material\.alpha =/g)).toHaveLength(2)
+    shaders.destroy()
+  })
+
+  it('follow the night and the lamps like the others, and go with them', () => {
+    const shaders = new SceneryShaders(0, 0.4)
+    shaders.setTowerSnow(0.9)
+    const [steady, flashing] = [shaders.coveredShaderFor(null), shaders.coveredShaderFor(30)]
+    shaders.setNightGlow(1)
+    expect([steady, flashing].map((shader) => shader.uniforms[NIGHT_GLOW_UNIFORM].value)).toEqual([1, 1])
     expect(shaders.stepLamps(1000)).toBe(true)
     expect(flashing.uniforms[LAMP_ON_UNIFORM].value).toBe(0)
     shaders.destroy()

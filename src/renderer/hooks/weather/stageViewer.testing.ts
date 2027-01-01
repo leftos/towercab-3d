@@ -37,7 +37,16 @@ export function fakeViewer() {
       frustum: { fovy: Math.PI / 4, aspectRatio: 1.5 },
     },
     scene: {
-      context: { uniformState: { sunDirectionWC: new Cesium.Cartesian3(0, 0, 1) } },
+      context: {
+        defaultTexture: { name: 'white' } as object,
+        uniformState: {
+          sunDirectionWC: new Cesium.Cartesian3(0, 0, 1),
+          globeDepthTexture: undefined as object | undefined,
+        },
+      },
+      mode: Cesium.SceneMode.SCENE3D,
+      light: { color: new Cesium.Color(1, 1, 1) },
+      highDynamicRange: false,
       postProcessStages: stages,
       preRender: new Cesium.Event(),
       terrainProviderChanged: new Cesium.Event(),

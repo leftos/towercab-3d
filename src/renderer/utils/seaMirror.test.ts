@@ -6,6 +6,7 @@ import { MAX_CAMERA_HEIGHT_M } from '@/utils/naturalSky'
 import { BEFORE_TONEMAPPING } from '@/utils/naturalSky.glsl'
 import { addSeaMirror, createSeaSky, patchWaterShader, writeSeaSky } from '@/utils/seaMirror'
 import { SEA_MIRROR_BODY, SEA_MIRROR_GLOBALS } from '@/utils/seaMirror.glsl'
+import { markWater } from '@/utils/waterMark'
 
 /** The globe's fragment shader of the installed CesiumJS */
 const { _shadersGlobeFS: GLOBE_FS, VERSION } = Cesium as unknown as { _shadersGlobeFS: string; VERSION: string }
@@ -143,6 +144,26 @@ describe('writeSeaSky', () => {
   })
 })
 
+describe('the mark on water', () => {
+  it('is asked for by the uniform while it is wanted', () => {
+    const { scene, read } = createSea()
+    expect(read('u_waterMark')).toBe(0)
+    markWater(scene as unknown as Cesium.Scene, true)
+    expect(read('u_waterMark')).toBe(1)
+    markWater(scene as unknown as Cesium.Scene, false)
+    expect(read('u_waterMark')).toBe(0)
+  })
+
+  it('takes the alpha down on water alone, and by nothing while it is not wanted', () => {
+    expect(SEA_MIRROR_GLOBALS).toContain('uniform float u_waterMark;')
+    expect(SEA_MIRROR_BODY).toContain(
+      'float alpha = imageryColor.a * smoothstep(0.1, 0.5, 1.0 - water * u_waterMark * step(0.5, u_initialColor.a));',
+    )
+    expect(SEA_MIRROR_BODY.match(/return vec4\([^;]*, alpha\);/g)).toHaveLength(2)
+    expect(SEA_MIRROR_BODY.match(/return /g)).toHaveLength(2)
+  })
+})
+
 describe("the patch of CesiumJS's shader", () => {
   it('replaces the one function and leaves the rest of the text', () => {
     const sources = ['float before;', GLOBE_FS]
@@ -163,7 +184,9 @@ describe("the patch of CesiumJS's shader", () => {
 
   it('takes no colour below black, which the imagery can have, into the mix', () => {
     expect(SEA_MIRROR_BODY).toContain('vec3 drawn = max(imageryColor.rgb * czm_lightColor, vec3(0.0));')
-    expect(SEA_MIRROR_BODY.match(/imageryColor\.rgb/g)).toHaveLength(1)
+    expect(SEA_MIRROR_BODY.match(/imageryColor\.rgb \*/g)).toHaveLength(1)
+    expect(SEA_MIRROR_BODY).toContain('return vec4(imageryColor.rgb, alpha);')
+    expect(SEA_MIRROR_BODY.match(/imageryColor\.rgb/g)).toHaveLength(2)
   })
 
   it('mixes the light as it will be seen in high dynamic range, and only there', () => {

@@ -201,6 +201,17 @@ describe('parseSceneryManifest', () => {
     expect(Object.keys(partsOf({}))).not.toContain('replacesParts')
   })
 
+  it('keeps whether a model takes snow, and adds nothing where the manifest is silent', () => {
+    const modelOf = (overrides: Record<string, unknown>) => {
+      const parsed = parseSceneryManifest(manifest({ models: [model(overrides)] }))
+      if (!parsed.ok) throw new Error(parsed.errors.join('; '))
+      return parsed.manifest.models[0]
+    }
+    expect(modelOf({ takesSnow: false }).takesSnow).toBe(false)
+    expect(modelOf({ takesSnow: true }).takesSnow).toBe(true)
+    expect(Object.keys(modelOf({}))).not.toContain('takesSnow')
+  })
+
   it('lists every bad field', () => {
     expect(errorsOf(manifest({ name: 1, models: [model(), model({ id: 'b', scale: -1 })] }))).toEqual([
       'name: 1 is not text',
