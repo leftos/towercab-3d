@@ -1271,6 +1271,8 @@ TowerCab 3D takes the first of these that it finds among your FSLTL and AIG mode
 
 When none of these fits, VMR files in the `mods/` folder are tried, then the built-in models.
 
+If a livery fails to convert, another livery or the next best match is drawn in its place, and TowerCab 3D tries the failed one again later. An aircraft already drawn keeps its model while a better livery converts.
+
 ### Features
 
 - **Landing Gear Animation**: Gear is down on the ground and extends when descending below 2,000ft AGL; it retracts shortly after liftoff once the aircraft is climbing

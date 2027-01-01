@@ -74,7 +74,6 @@ function busy(retryAfter: string): Response {
 /** The private state the tests read */
 interface ServiceInternals {
   activeConversions: number
-  failedConversions: Set<string>
 }
 
 /** A fresh service, so no test sees another's caches or counters */
@@ -112,7 +111,7 @@ describe('MSFSModelConversionService remote conversions', () => {
     expect(internals(service).activeConversions).toBe(0)
   })
 
-  it('retries a refused model after Retry-After, three times, without marking it failed', async () => {
+  it('retries a refused model after Retry-After, three times, then lets it wait 5 minutes', async () => {
     vi.useFakeTimers()
     const service = await freshService()
     fetchMock.mockImplementation(async () => busy('5'))
@@ -135,8 +134,93 @@ describe('MSFSModelConversionService remote conversions', () => {
 
     await vi.advanceTimersByTimeAsync(60000)
     expect(fetchMock).toHaveBeenCalledTimes(4)
-    expect(internals(service).failedConversions.has('fsltl_Busy')).toBe(false)
     expect(internals(service).activeConversions).toBe(0)
+    expect(service.conversionBlockedUntil('Busy', 'fsltl')).toBe(Date.now() - 60_000 + 5 * 60_000)
+    expect(service.conversionBlockedUntil('Untried', 'fsltl')).not.toBeNull()
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(service.conversionBlockedUntil('Busy', 'fsltl')).toBeNull()
+
+    // The busy host counted as no failure: the first real one blocks for 10 minutes
+    fetchMock.mockImplementation(async () => new Response('', { status: 500 }))
+    await service.convertModel(model('Busy'))
+    expect(service.conversionBlockedUntil('Busy', 'fsltl')).toBe(Date.now() + 10 * 60_000)
+  })
+
+  const unreachable = [
+    ['the fetch throws', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['the answer is a 502', async () => new Response('', { status: 502 })],
+    ['the answer is a 504', async () => new Response('', { status: 504 })],
+  ] as const
+
+  it.each(unreachable)('pauses the host, longer each time, while %s', async (_label, answer) => {
+    vi.useFakeTimers()
+    const service = await freshService()
+    fetchMock.mockImplementation(answer)
+
+    for (const seconds of [30, 60, 120, 240, 300, 300]) {
+      const result = await service.convertModel(model('Lost'))
+
+      expect(result.success).toBe(false)
+      expect(service.conversionBlockedUntil('Lost', 'fsltl')).toBe(Date.now() + seconds * 1000)
+      expect(service.conversionBlockedUntil('Untried', 'fsltl')).toBe(Date.now() + seconds * 1000)
+      expect(service.isConverting('Lost', 'fsltl')).toBe(false)
+      await vi.advanceTimersByTimeAsync(seconds * 1000)
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(6)
+
+    fetchMock.mockImplementation(async () => converted('Found'))
+    await service.convertModel(model('Found'))
+    fetchMock.mockImplementation(answer)
+    await service.convertModel(model('Lost'))
+
+    expect(service.conversionBlockedUntil('Lost', 'fsltl')).toBe(Date.now() + 30_000)
+    expect(service.conversionBlockedUntil('Found', 'fsltl')).toBeNull()
+  })
+
+  it('answers what is queued, sending none of it, once the host pauses', async () => {
+    const service = await freshService()
+    fetchMock.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')))
+
+    const results = await Promise.all(['A', 'B', 'C'].map((name) => service.convertModel(model(name))))
+
+    expect(results.map((result) => result.success)).toEqual([false, false, false])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(['A', 'B', 'C'].map((name) => service.isConverting(name, 'fsltl'))).toEqual([false, false, false])
+  })
+
+  it.each([
+    ['the answer is a 404', () => new Response('', { status: 404 })],
+    ['the answer is a 500', () => new Response('', { status: 500 })],
+    ['the host says it did not succeed', () => new Response('{"success":false,"error":"bad"}', { status: 200 })],
+    ['the answer is a web page', () => new Response('<!doctype html>', { status: 200 })],
+  ])('blocks the model for 10 minutes when %s', async (_label, answer) => {
+    vi.useFakeTimers()
+    const service = await freshService()
+    fetchMock.mockImplementation(async () => answer())
+
+    const result = await service.convertModel(model('Broken'))
+
+    expect(result.success).toBe(false)
+    expect(service.conversionBlockedUntil('Broken', 'fsltl')).toBe(Date.now() + 10 * 60_000)
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(service.conversionBlockedUntil('Broken', 'fsltl')).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('forgets the failures of a model that then converts', async () => {
+    vi.useFakeTimers()
+    const service = await freshService()
+    fetchMock.mockImplementation(async () => new Response('', { status: 500 }))
+    await service.convertModel(model('Mended'))
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+
+    fetchMock.mockImplementation(async () => converted('Mended'))
+    await service.convertModel(model('Mended'))
+    await service.clearCache()
+    fetchMock.mockImplementation(async () => new Response('', { status: 500 }))
+    await service.convertModel(model('Mended'))
+
+    expect(service.conversionBlockedUntil('Mended', 'fsltl')).toBe(Date.now() + 10 * 60_000)
   })
 
   it('sends at most one convert request at a time from a remote browser', async () => {
@@ -251,6 +335,7 @@ describe('MSFSModelConversionService remote model index', () => {
           indexRequests++
           return answer()
         }
+        if (input === '/api/msfs/convert') return { ok: false, status: 500 } as unknown as Response
         const { path: _hostPath, ...listed } = scanned('fsltl_Ready-1a2b3c4d.glb', 'fsltl_Ready', CURRENT_VERSION)
         return { ok: true, status: 200, json: async () => [listed] } as unknown as Response
       }),
@@ -291,6 +376,22 @@ describe('MSFSModelConversionService remote model index', () => {
 
     expect(names()).toEqual(['Only'])
     expect(indexRequests).toBe(1)
+  })
+
+  it.each([
+    ['keeps the blocks when the same names come again', ['Same'], true],
+    ['lifts the blocks when other names come', ['Same', 'New'], false],
+  ])('%s', async (_label, later, blocked) => {
+    const { service } = await indexedService()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    answers = [index(['Same'], false), index(later, true)]
+    await service.initialize()
+    await service.convertModel(model('Broken'))
+
+    await vi.advanceTimersByTimeAsync(RETRY_MS)
+
+    expect(indexRequests).toBe(2)
+    expect(service.conversionBlockedUntil('Broken', 'fsltl') !== null).toBe(blocked)
   })
 
   it('keeps the cached matches when the same names come again', async () => {
@@ -474,6 +575,20 @@ describe('MSFSModelConversionService host cache', () => {
     await service.convertModel(model('Disk Model'))
 
     expect(host.invoke).toHaveBeenCalledWith('convert_msfs_model', expect.anything())
+  })
+
+  it.each([
+    ['says it did not succeed', async () => ({ success: false, error: 'stopped', durationMs: 0 })],
+    ['rejects', async () => Promise.reject(new Error('converter crashed'))],
+  ])('blocks the model for 10 minutes when the converter %s', async (_label, convert) => {
+    vi.useFakeTimers()
+    const service = await freshService()
+    host.invoke.mockImplementation(async (command) => (command === 'convert_msfs_model' ? convert() : null))
+
+    await service.convertModel(model('Disk Model'))
+
+    expect(service.conversionBlockedUntil('Disk Model', 'fsltl')).toBe(Date.now() + 10 * 60_000)
+    vi.useRealTimers()
   })
 
   it('sends the index source and no source path to convert_msfs_model', async () => {

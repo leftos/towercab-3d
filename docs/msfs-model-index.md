@@ -110,18 +110,32 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 - **Remote requests**: the model is looked up in the host's index first (enabled sources installed in the current Community folder), and a GLB already in the cache that passes the cache scan's check and is of the current converter version is answered without a converter. Any other cached file is converted again.
 
   A model not found while such a source is not yet listed in this session is HTTP 503 with `Retry-After: 30`. A refusal for load is HTTP 503 with `Retry-After: 30`. Remote conversions always use the host's `msfsModels.textureScale`, whatever the request says.
-- **Browser retries**: on a 503 the frontend re-queues that model after `Retry-After` seconds (30 when absent), up to 3 times, then gives up for now without marking the model failed. A remote browser converts 1 model at a time; the desktop converts 2.
+- **Browser retries**: on a 503 the frontend re-queues that model after `Retry-After` seconds (30 when absent), up to 3 times, then gives up for now and pauses the host for 5 minutes. A remote browser converts 1 model at a time; the desktop converts 2.
+
+  A lost connection (no answer, HTTP 502 or 504, or a body cut off) pauses the host for 30 seconds, doubling each further time up to 5 minutes until the host answers a conversion again (`HostPause` in `services/conversionFailures.ts`).
+
+  During a pause the browser asks the host for no conversion and draws converted or built-in models. Neither a refusal nor a lost connection counts as a failure of the model.
 
 ## Model Matching Flow
 
 `AircraftModelService.checkMsfsModel` tries, in the order `matchCandidates` in `utils/aircraft/matchModel.ts` gives them, the first that matches winning:
 
 1. **Registration match**: the callsign equals a private livery's `atc_id` for the type.
-2. **Type + airline**: an installed livery of the exact type and airline. Those a user VMR rule names come first, in the rule's order, then the first one indexed.
+2. **Type + airline**: an installed livery of the exact type and airline. Those a user VMR rule names come first, in the rule's order, then the others in index order. While one converts, a later one of these that is already converted is drawn.
 3. **User VMR rules**: the rule's alternatives, the first one with a cached or convertible model. A converted GLB of a named model answers even when no source lists it or a source's conversion of it failed.
 4. **Closest for the airline**: the airline's model closest in wingspan and length, with a scale factor.
 5. **Generic**: the type's ZZZZ (no-airline) livery.
 6. **Closest of any airline**: closest by size, skipping liveries registered to a private aircraft (no airline code, non-empty registration).
+
+Of the exact type-and-airline liveries only the first 3 in step 2's order may be converted, whichever step finds them; any other is drawn only if already converted (`mayConvert` on each of `matchCandidates`' candidates).
+
+A livery whose conversion fails is blocked for 10 minutes, twice as long after each further failure, and the match goes on to the next candidate (`ConversionFailures` in `services/conversionFailures.ts`). A cached answer that passed over a blocked livery is judged again when the block ends.
+
+A successful conversion forgets that livery's failures, and a newly read model index clears them all; a remote browser counts the host's index as new when its model names differ.
+
+While a better livery converts, a cache key that has had a model to draw, from any step or a built-in one, keeps it (`drawnAnswers`); only one that never had a model waits. The kept answer is dropped with the match cache, or once its converted file is gone.
+
+An aircraft of unknown type with an airline callsign (not a GA one) gets the airline's narrowbody livery through the same blocks, conversion wait and kept answer (`unknownTypeModel`, `checkAirlineModel`), else B738; one without gets PA28 (GA) or B738.
 
 The result is cached per callsign (`{type}@{CALLSIGN}`) for an aircraft with no airline code or with a private livery of its own, so it does not share a livery with others of its type.
 

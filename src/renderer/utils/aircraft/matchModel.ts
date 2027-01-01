@@ -21,6 +21,9 @@ const NARROWBODY_TYPES = [
   'B73X',
 ]
 
+/** Most liveries of one type and airline that may be converted, so a fault that breaks every conversion stops there */
+const MAX_EXACT_LIVERIES = 3
+
 /** Largest normalized size difference a size match may have (0.5 = 50%) */
 const MAX_SIZE_DIFFERENCE = 0.5
 
@@ -41,10 +44,11 @@ export interface MatchRequest {
   callsign: string | null | undefined
 }
 
-/** Lookup maps over the enabled sources; each keeps the first model met in priority order */
+/** Lookup maps over the enabled sources; each map of one model keeps the first met in priority order */
 export interface ModelIndex {
   byName: Map<string, SourceModelInfo>
-  byTypeAndAirline: Map<string, SourceModelInfo>
+  /** Every livery of a type and airline, the sources in priority order */
+  byTypeAndAirline: Map<string, SourceModelInfo[]>
   /** Private liveries by type and upper-case registration */
   byRegistration: Map<string, SourceModelInfo>
   /** One map per source, by type and airline */
@@ -55,11 +59,14 @@ export interface ModelIndex {
   firstOfType: Map<string, SourceModelInfo>
 }
 
-/** One model to try. A rule candidate's model is null when the index does not hold its name. */
-export type MatchCandidate =
+/** A model a step of the match found. A rule's model is null when the index does not hold its name. */
+type FoundModel =
   | { step: 'rule'; modelName: string; model: SourceModelInfo | null }
   | { step: 'registration' | 'exact' | 'generic'; model: SourceModelInfo }
   | { step: 'closestAirline' | 'closestAny'; model: SourceModelInfo; scale: Scale }
+
+/** One model to try, and whether it may be converted; one that may not is drawn only from a file already converted */
+export type MatchCandidate = FoundModel & { mayConvert: boolean }
 
 function pairKey(aircraftType: string, other: string): string {
   return `${aircraftType}\n${other}`
@@ -83,7 +90,9 @@ function addModel(index: ModelIndex, ofSource: Map<string, SourceModelInfo>, mod
 
   if (airlineCode === null) return
   const key = pairKey(aircraftType, airlineCode)
-  keepFirst(index.byTypeAndAirline, key, model)
+  const liveries = index.byTypeAndAirline.get(key) ?? []
+  index.byTypeAndAirline.set(key, liveries)
+  liveries.push(model)
   keepFirst(ofSource, key, model)
   const ofAirline = index.firstOfTypeByAirline.get(airlineCode) ?? new Map<string, SourceModelInfo>()
   index.firstOfTypeByAirline.set(airlineCode, ofAirline)
@@ -147,28 +156,26 @@ export function registrationModel(index: ModelIndex, aircraftType: string, calls
 
 /**
  * The airline's liveries of the exact type: those the alternatives name, in their order, then the
- * first indexed one
+ * others in index order
  */
-function* exactCandidates(request: MatchRequest, index: ModelIndex, alternatives: string[]): Generator<MatchCandidate> {
+function exactLiveries(request: MatchRequest, index: ModelIndex, alternatives: string[]): SourceModelInfo[] {
   const { aircraftType, airlineCode } = request
-  if (!airlineCode) return
+  if (!airlineCode) return []
   const named = alternatives
     .map((name) => index.byName.get(name))
-    .filter((model) => model?.aircraftType === aircraftType && model.airlineCode === airlineCode)
-  const exact = new Set([...named, index.byTypeAndAirline.get(pairKey(aircraftType, airlineCode))])
-  for (const model of exact) {
-    if (model) yield { step: 'exact', model }
-  }
+    .filter((model) => model !== undefined)
+    .filter((model) => model.aircraftType === aircraftType && model.airlineCode === airlineCode)
+  return [...new Set([...named, ...(index.byTypeAndAirline.get(pairKey(aircraftType, airlineCode)) ?? [])])]
 }
 
 /** The private livery of the callsign, the airline's liveries of the exact type, then the alternatives */
-function* namedCandidates(request: MatchRequest, index: ModelIndex, alternatives: string[]): Generator<MatchCandidate> {
+function* namedCandidates(request: MatchRequest, index: ModelIndex, alternatives: string[]): Generator<FoundModel> {
   const { aircraftType, callsign } = request
   if (callsign) {
     const model = registrationModel(index, aircraftType, callsign)
     if (model) yield { step: 'registration', model }
   }
-  yield* exactCandidates(request, index, alternatives)
+  for (const model of exactLiveries(request, index, alternatives)) yield { step: 'exact', model }
   for (const modelName of alternatives) {
     yield { step: 'rule', modelName, model: index.byName.get(modelName) ?? null }
   }
@@ -179,17 +186,28 @@ function* standInCandidates(
   request: MatchRequest,
   index: ModelIndex,
   dimensionsOf: DimensionsOf,
-): Generator<MatchCandidate> {
+): Generator<FoundModel> {
   const { aircraftType, airlineCode } = request
   if (airlineCode) {
     const ofAirline = index.firstOfTypeByAirline.get(airlineCode)
     const match = ofAirline ? closestBySize(ofAirline.values(), aircraftType, dimensionsOf) : null
     if (match) yield { step: 'closestAirline', ...match }
   }
-  const generic = index.byTypeAndAirline.get(pairKey(aircraftType, 'ZZZZ'))
+  const generic = index.byTypeAndAirline.get(pairKey(aircraftType, 'ZZZZ'))?.[0]
   if (generic) yield { step: 'generic', model: generic }
   const any = closestBySize(index.firstOfType.values(), aircraftType, dimensionsOf)
   if (any) yield { step: 'closestAny', ...any }
+}
+
+/** Every step of the match in turn */
+function* foundModels(
+  request: MatchRequest,
+  index: ModelIndex,
+  alternatives: string[],
+  dimensionsOf: DimensionsOf,
+): Generator<FoundModel> {
+  yield* namedCandidates(request, index, alternatives)
+  yield* standInCandidates(request, index, dimensionsOf)
 }
 
 /**
@@ -203,8 +221,11 @@ export function* matchCandidates(
   alternatives: string[],
   dimensionsOf: DimensionsOf,
 ): Generator<MatchCandidate> {
-  yield* namedCandidates(request, index, alternatives)
-  yield* standInCandidates(request, index, dimensionsOf)
+  // Compared as the model itself: a title may belong to another model of another source
+  const overLimit = new Set(exactLiveries(request, index, alternatives).slice(MAX_EXACT_LIVERIES))
+  for (const found of foundModels(request, index, alternatives, dimensionsOf)) {
+    yield { ...found, mayConvert: !(found.model && overLimit.has(found.model)) }
+  }
 }
 
 /** A narrowbody model of the airline for an unknown aircraft type: by source first, then by type */

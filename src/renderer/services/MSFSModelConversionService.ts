@@ -19,6 +19,13 @@
  * @see AircraftModelService - Uses this for FSLTL/AIG model lookup
  */
 
+import {
+  askHostToConvert,
+  ConversionFailures,
+  HostPause,
+  MAX_REFUSAL_RETRIES,
+  refusalDelaySeconds,
+} from '@/services/conversionFailures'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import type { MSFSModelSettings, MSFSModelSource } from '@/types'
 import {
@@ -221,8 +228,11 @@ class MSFSModelConversionServiceClass {
   /** Conversion status per model (prevents duplicate conversions) */
   private conversionStatus = new Map<string, ConversionStatus>()
 
-  /** Models that failed to convert (skip these on subsequent requests) */
-  private failedConversions = new Set<string>()
+  /** Models not to convert for now */
+  private failures = new ConversionFailures(() => Date.now())
+
+  /** A remote browser's wait for a host that cannot be reached or stays busy */
+  private hostPause = new HostPause(() => Date.now())
 
   /** Total size of cached models in bytes */
   private totalCacheSize = 0
@@ -232,12 +242,6 @@ class MSFSModelConversionServiceClass {
 
   /** Current number of active conversions */
   private activeConversions = 0
-
-  /** Times a model the host refused for load (HTTP 503) is asked for again */
-  private readonly MAX_REFUSAL_RETRIES = 3
-
-  /** Seconds to wait after a refusal that carries no usable `Retry-After` */
-  private readonly DEFAULT_RETRY_AFTER_S = 30
 
   /** Queue of pending conversion requests */
   private conversionQueue: QueuedConversion[] = []
@@ -394,9 +398,10 @@ class MSFSModelConversionServiceClass {
    */
   private applyRemoteModelIndex(index: RemoteModelIndex): boolean {
     const changed = !sameNames(this.fsltlModels, index.fsltl) || !sameNames(this.aigModels, index.aig)
-    this.setSourceModels('fsltl', index.fsltl)
-    this.setSourceModels('aig', index.aig)
+    this.replaceSourceModels('fsltl', index.fsltl)
+    this.replaceSourceModels('aig', index.aig)
     if (changed) {
+      this.failures.clear()
       console.log(
         `[MSFSConversion] Loaded ${index.fsltl.size + index.aig.size} models from remote (${index.fsltl.size} FSLTL, ${index.aig.size} AIG)${index.complete ? '' : ', host still listing'}`,
       )
@@ -856,8 +861,13 @@ class MSFSModelConversionServiceClass {
     return this.builtIndex.index
   }
 
-  /** Replace one source's models */
+  /** Replace one source's models from a new index, which can bring a mended file: nothing stays blocked */
   private setSourceModels(source: MSFSModelSource, models: Map<string, SourceModelInfo>): void {
+    this.replaceSourceModels(source, models)
+    this.failures.clear()
+  }
+
+  private replaceSourceModels(source: MSFSModelSource, models: Map<string, SourceModelInfo>): void {
     if (source === 'fsltl') this.fsltlModels = models
     else this.aigModels = models
     this.builtIndex = null
@@ -1025,7 +1035,7 @@ class MSFSModelConversionServiceClass {
     const { sourceInfo, resolve } = item
     this.activeConversions++
     const modelKey = this.getModelKey(sourceInfo)
-    // A conversion waiting to retry after a refusal is still in progress
+    // A conversion waiting to be asked for again is still in progress
     let retrying = false
 
     try {
@@ -1069,6 +1079,7 @@ class MSFSModelConversionServiceClass {
 
         // Add to cache
         this.addToCacheEntry(modelKey, result.outputPath, fileSize, true)
+        this.failures.succeeded(modelKey)
 
         resolve({
           success: true,
@@ -1076,25 +1087,18 @@ class MSFSModelConversionServiceClass {
           fileSize,
         })
       } else {
-        // Track as failed so we skip it on subsequent requests
-        this.failedConversions.add(modelKey)
         console.warn(
           `[MSFSConversion] Conversion failed for ${modelKey} (${result.durationMs}ms): ${result.error || 'No output file'}`,
         )
         console.warn(
           `[MSFSConversion] Source: ${sourceInfo.source}, Folder: ${sourceInfo.folderName}, Output dir: ${outputDir}`,
         )
-        resolve({
-          success: false,
-          error: result.error || 'Unknown conversion error',
-        })
+        this.failConversion(item, modelKey, result.error || 'Unknown conversion error')
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       console.error(`[MSFSConversion] Failed to convert ${modelKey}:`, message)
-      // Track as failed so we skip it on subsequent requests
-      this.failedConversions.add(modelKey)
-      resolve({ success: false, error: message })
+      this.failConversion(item, modelKey, message)
     } finally {
       this.activeConversions--
       if (!retrying) {
@@ -1106,86 +1110,67 @@ class MSFSModelConversionServiceClass {
     }
   }
 
+  /** Block the model and answer the callers waiting for it */
+  private failConversion(item: QueuedConversion, modelKey: string, error: string): void {
+    this.failures.record(modelKey)
+    item.resolve({ success: false, error })
+  }
+
   /**
-   * Execute model conversion via remote HTTP API (for browser mode).
-   * Returns 'retry' when the host refused for load (HTTP 503) and the conversion is queued
-   * again after its `Retry-After`; the caller frees the slot meanwhile.
+   * Execute model conversion via remote HTTP API (for browser mode). Returns 'retry' when the
+   * conversion is queued again; the caller frees the slot meanwhile. A paused host is sent nothing.
    */
   private async executeRemoteConversion(item: QueuedConversion, modelKey: string): Promise<'done' | 'retry'> {
-    const { sourceInfo, resolve } = item
-    try {
-      const settings = this.getSettings()
-
-      const response = await fetch('/api/msfs/convert', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model_name: sourceInfo.modelName,
-          texture_scale: settings.textureScale,
-        }),
-      })
-
-      if (response.status === 503) {
-        return this.handleRefusal(item, modelKey, response.headers.get('Retry-After'))
-      }
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`)
-      }
-
-      const result = (await response.json()) as {
-        success: boolean
-        output_path?: string
-        error?: string
-      }
-
-      if (result.success && result.output_path) {
-        console.log(`[MSFSConversion] Remote conversion succeeded for ${modelKey}`)
-
-        // Build URL to the converted model (URL-encode to handle spaces and special characters)
-        const modelUrl = `/api/msfs/${encodeURIComponent(result.output_path)}`
-
-        // Add to cache (remote files don't have local size info)
-        this.memoryCache.set(modelKey, {
-          path: modelUrl,
-          fileSize: 0,
-          lastAccessed: Date.now(),
-          isDiskCache: true,
-        })
-
-        resolve({
-          success: true,
-          glbPath: modelUrl,
-        })
-      } else {
-        this.failedConversions.add(modelKey)
-        console.warn(`[MSFSConversion] Remote conversion failed for ${modelKey}: ${result.error}`)
-        resolve({
-          success: false,
-          error: result.error || 'Unknown conversion error',
-        })
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      console.error(`[MSFSConversion] Remote conversion failed for ${modelKey}:`, message)
-      this.failedConversions.add(modelKey)
-      resolve({ success: false, error: message })
+    if (this.hostPause.endsAt() !== null) {
+      item.resolve({ success: false, error: 'Host paused' })
+      return 'done'
     }
-    return 'done'
+    const answer = await askHostToConvert(item.sourceInfo.modelName, this.getSettings().textureScale)
+    switch (answer.kind) {
+      case 'refused':
+        return this.handleRefusal(item, modelKey, answer.retryAfter)
+      case 'unreachable': {
+        const seconds = this.hostPause.unreachable()
+        console.warn(`[MSFSConversion] No connection to the host (${answer.reason}); asking nothing for ${seconds}s`)
+        item.resolve({ success: false, error: answer.reason })
+        return 'done'
+      }
+      case 'failed':
+        this.hostPause.answered()
+        console.warn(`[MSFSConversion] Remote conversion failed for ${modelKey}: ${answer.error}`)
+        this.failConversion(item, modelKey, answer.error)
+        return 'done'
+      case 'converted':
+        this.hostPause.answered()
+        this.takeRemoteModel(item, modelKey, answer.outputPath)
+        return 'done'
+    }
+  }
+
+  private takeRemoteModel(item: QueuedConversion, modelKey: string, outputPath: string): void {
+    console.log(`[MSFSConversion] Remote conversion succeeded for ${modelKey}`)
+
+    // Build URL to the converted model (URL-encode to handle spaces and special characters)
+    const modelUrl = `/api/msfs/${encodeURIComponent(outputPath)}`
+
+    // Add to cache (remote files don't have local size info)
+    this.memoryCache.set(modelKey, { path: modelUrl, fileSize: 0, lastAccessed: Date.now(), isDiskCache: true })
+    this.failures.succeeded(modelKey)
+    item.resolve({ success: true, glbPath: modelUrl })
   }
 
   /**
    * The host refused a conversion for load: queue it again after `Retry-After` seconds, up to
-   * MAX_REFUSAL_RETRIES times, then give up for now. A refusal never marks the model failed.
+   * MAX_REFUSAL_RETRIES times, then pause the host. A refusal never counts as a failure.
    */
   private handleRefusal(item: QueuedConversion, modelKey: string, retryAfter: string | null): 'done' | 'retry' {
-    if (item.refusals >= this.MAX_REFUSAL_RETRIES) {
+    if (item.refusals >= MAX_REFUSAL_RETRIES) {
       console.warn(`[MSFSConversion] Host stayed busy for ${modelKey}; giving up for now`)
+      this.hostPause.busy()
       item.resolve({ success: false, error: 'Host busy' })
       return 'done'
     }
-    const seconds = Number.parseInt(retryAfter ?? '', 10)
-    const delaySeconds = Number.isFinite(seconds) && seconds >= 0 ? seconds : this.DEFAULT_RETRY_AFTER_S
+    const delaySeconds = refusalDelaySeconds(retryAfter)
     console.info(`[MSFSConversion] Host busy for ${modelKey}; retrying in ${delaySeconds}s`)
     setTimeout(() => {
       this.conversionQueue.push({ ...item, refusals: item.refusals + 1 })
@@ -1377,12 +1362,14 @@ class MSFSModelConversionServiceClass {
   }
 
   /**
-   * Check if a model conversion has previously failed
-   * Used to skip failed models and try next alternatives
+   * When the model may be converted again, or null when it may now: the end of its own block or, for
+   * a model not yet converted, of the host's pause, whichever is later
    */
-  hasConversionFailed(modelName: string, source: MSFSModelSource): boolean {
+  conversionBlockedUntil(modelName: string, source: MSFSModelSource): number | null {
     const modelKey = `${source}_${modelName}`
-    return this.failedConversions.has(modelKey)
+    const own = this.failures.blockedUntil(modelKey)
+    const pause = this.memoryCache.has(modelKey) ? null : this.hostPause.endsAt()
+    return Math.max(own ?? 0, pause ?? 0) || null
   }
 
   /**

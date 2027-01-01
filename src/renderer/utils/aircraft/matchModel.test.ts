@@ -67,6 +67,7 @@ describe('matchCandidates', () => {
 
   const WHITE = model('WHITE', 'A320', null)
   const SECOND = model('SECOND', 'A320', 'UAL')
+  const THIRD = model('THIRD', 'A320', 'UAL')
   const NO_AIRLINE: MatchRequest = { ...A320_UAL, airlineCode: null }
 
   it.each([
@@ -89,6 +90,25 @@ describe('matchCandidates', () => {
       'the rule names the second of two exact liveries: that one, then the first, then the name as a rule',
       { models: [EXACT, SECOND], rules: ['SECOND'] },
       ['exact:SECOND', 'exact:EXACT', 'rule:SECOND', 'closestAirline:EXACT', 'closestAny:EXACT'],
+    ],
+    [
+      'three exact liveries and no rule: every one, in index order',
+      { models: [EXACT, SECOND, THIRD], rules: [] },
+      ['exact:EXACT', 'exact:SECOND', 'exact:THIRD', 'closestAirline:EXACT', 'closestAny:EXACT'],
+    ],
+    [
+      'the rule names two exact liveries: those in the rule order, then the others',
+      { models: [EXACT, SECOND, THIRD], rules: ['THIRD', 'SECOND', 'THIRD'] },
+      [
+        'exact:THIRD',
+        'exact:SECOND',
+        'exact:EXACT',
+        'rule:THIRD',
+        'rule:SECOND',
+        'rule:THIRD',
+        'closestAirline:EXACT',
+        'closestAny:EXACT',
+      ],
     ],
     [
       'the rule names a livery of the exact type and another airline: a rule, not exact',
@@ -152,14 +172,61 @@ describe('matchCandidates', () => {
     const fsltl = [model('F', 'A320', 'UAL')]
     const aig = [model('A', 'A320', 'UAL', { source: 'aig' })]
 
-    expect(steps([fsltl, aig])).toEqual(['exact:F', 'closestAirline:F', 'closestAny:F'])
-    expect(steps([aig, fsltl])).toEqual(['exact:A', 'closestAirline:A', 'closestAny:A'])
+    expect(steps([fsltl, aig])).toEqual(['exact:F', 'exact:A', 'closestAirline:F', 'closestAny:F'])
+    expect(steps([aig, fsltl])).toEqual(['exact:A', 'exact:F', 'closestAirline:A', 'closestAny:A'])
   })
 
   it('knows nothing of a source switched off, one that is not passed', () => {
     const fsltl = [model('F', 'A320', 'UAL')]
 
     expect(steps([fsltl], A320_UAL, ['A'])).toEqual(['exact:F', 'rule:-', 'closestAirline:F', 'closestAny:F'])
+  })
+
+  /** Each candidate as "step:model", a model that may not be converted marked */
+  function marked(sources: SourceModelInfo[][], rules: string[]): string[] {
+    const candidates = [...matchCandidates(A320_UAL, buildModelIndex(sources), rules, dimensionsOf)]
+    return candidates.map((c) => `${c.step}:${c.model?.modelName ?? '-'}${c.mayConvert ? '' : ' as converted'}`)
+  }
+
+  it('yields every exact livery, those the rules name first, and lets three of them be converted', () => {
+    const fourth = model('FOURTH', 'A320', 'UAL')
+    const exact = marked([[EXACT, SECOND, THIRD, fourth]], ['FOURTH']).filter((s) => s.startsWith('exact:'))
+
+    expect(exact).toEqual(['exact:FOURTH', 'exact:EXACT', 'exact:SECOND', 'exact:THIRD as converted'])
+  })
+
+  it('lets a livery over the limit be converted in no step', () => {
+    const fourth = model('FOURTH', 'A320', 'UAL')
+    const names = ['SECOND', 'THIRD', 'FOURTH', 'RULE', 'MISSING']
+
+    expect(marked([[EXACT, SECOND, THIRD, fourth, RULE]], names)).toEqual([
+      'exact:SECOND',
+      'exact:THIRD',
+      'exact:FOURTH',
+      'exact:EXACT as converted',
+      'rule:SECOND',
+      'rule:THIRD',
+      'rule:FOURTH',
+      'rule:RULE',
+      'rule:-',
+      'closestAirline:EXACT as converted',
+      'closestAny:EXACT as converted',
+    ])
+  })
+
+  it('lets a rule model be converted whose title a livery over the limit shares', () => {
+    const other = model('SHARED', 'A21N', 'DAL')
+    const cut = model('SHARED', 'A320', 'UAL', { source: 'aig' })
+    const found = marked([[other], [EXACT, SECOND, THIRD, cut]], ['SHARED'])
+
+    expect(found).toContain('exact:SHARED as converted')
+    expect(found).toContain('rule:SHARED')
+  })
+
+  it('takes the first generic livery of a type that has several', () => {
+    const second = model('GENERIC2', 'A320', 'ZZZZ')
+
+    expect(steps([[GENERIC, second]])).toEqual(['generic:GENERIC', 'closestAny:GENERIC'])
   })
 
   it('gives a tie in distance to the model met first', () => {

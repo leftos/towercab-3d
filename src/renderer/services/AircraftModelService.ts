@@ -433,6 +433,8 @@ interface MsfsLookup {
   dimensions: AircraftDimensions
   cacheKey: string
   aircraftPosition?: { lat: number; lon: number }
+  /** The earliest end of a block that kept a model out of this lookup, else null */
+  blockedUntil: number | null
 }
 
 function msfsResult(
@@ -444,6 +446,9 @@ function msfsResult(
 ): ModelInfo {
   return { modelUrl, scale, matchType, matchedModel: modelName, dimensions, rotationOffset: 180, isFsltl: true }
 }
+
+/** The dimensions assumed for an aircraft whose own are unknown */
+const B738_DIMENSIONS: AircraftDimensions = { wingspan: 35.78, length: 39.47 }
 
 /** A converted model drawn at its own size */
 function exactResult(cachedPath: string, modelName: string, dimensions: AircraftDimensions): ModelInfo {
@@ -459,15 +464,50 @@ function pendingResult(sourceInfo: SourceModelInfo, scale: ModelScale, dimension
   }
 }
 
-/** The converted file of a model name in the enabled sources, in priority order */
-function findCachedModel(modelName: string): string | null {
+/** What asks the conversion service for a converted model */
+type ConvertedModel = Pick<SourceModelInfo, 'modelName' | 'source'>
+
+/** The converted model each answer drawn from one came from; built-in and custom-rule answers have none */
+const convertedFrom = new WeakMap<ModelInfo, ConvertedModel>()
+
+/** A model drawn from its converted file, at a closest match's scale or as it is (null), or null without a file */
+function convertedResult(
+  { modelName, source }: ConvertedModel,
+  scale: ModelScale | null,
+  dimensions: AircraftDimensions,
+): ModelInfo | null {
+  const cachedPath = MSFSModelConversionService.getCachedModel(modelName, source)
+  if (!cachedPath) return null
+  const info = scale
+    ? msfsResult('closest', modelName, convertToAssetUrlSync(cachedPath), scale, dimensions)
+    : exactResult(cachedPath, modelName, dimensions)
+  convertedFrom.set(info, { modelName, source })
+  return info
+}
+
+/** Whether an answer's model can still be loaded: a converted one only while its file is known at the same address */
+function isStillLoadable(info: ModelInfo): boolean {
+  const from = convertedFrom.get(info)
+  if (!from) return true
+  const cachedPath = MSFSModelConversionService.getCachedModel(from.modelName, from.source)
+  return cachedPath !== null && convertToAssetUrlSync(cachedPath) === info.modelUrl
+}
+
+/** The converted model of a name in the enabled sources, in priority order */
+function findConvertedModel(modelName: string, dimensions: AircraftDimensions): ModelInfo | null {
   const { priority, enableFsltl, enableAig } = MSFSModelConversionService.getSettings()
   for (const source of priority) {
     if (!(source === 'fsltl' ? enableFsltl : enableAig)) continue
-    const cachedPath = MSFSModelConversionService.getCachedModel(modelName, source)
-    if (cachedPath) return cachedPath
+    const info = convertedResult({ modelName, source }, null, dimensions)
+    if (info) return info
   }
   return null
+}
+
+/** A cached answer, and when a livery blocked on the way to it is free again (null: none was) */
+interface CachedAnswer {
+  info: ModelInfo
+  judgeAgainAt: number | null
 }
 
 class AircraftModelServiceClass {
@@ -475,10 +515,39 @@ class AircraftModelServiceClass {
    * Cache of ModelInfo results by cache key: `{type}_{airline}`, `{type}@{CALLSIGN}` for an aircraft
    * with no airline code or with a private livery of its own, or the bare type when neither is known
    */
-  private modelInfoCache = new Map<string, ModelInfo>()
+  private modelInfoCache = new Map<string, CachedAnswer>()
 
   /** Keys with pending MSFS conversions - will be invalidated when conversion completes */
   private pendingConversions = new Set<string>()
+
+  /**
+   * The last answer of each cache key that had a model to draw. It outlives the dropping of pending
+   * entries, and stands until the cache is cleared or its converted file is gone.
+   */
+  private drawnAnswers = new Map<string, ModelInfo>()
+
+  /** The cached answer of a key, unless it is to be worked out anew because a block has ended */
+  private cachedAnswer(key: string): ModelInfo | null {
+    const entry = this.modelInfoCache.get(key)
+    if (!entry || (entry.judgeAgainAt !== null && Date.now() >= entry.judgeAgainAt)) return null
+    return entry.info
+  }
+
+  /** The model a key last drew, dropped once it can no longer be loaded */
+  private drawnAnswer(key: string): ModelInfo | null {
+    const drawn = this.drawnAnswers.get(key)
+    if (drawn && isStillLoadable(drawn)) return drawn
+    this.drawnAnswers.delete(key)
+    return null
+  }
+
+  /** Cache what a lookup found; a pending answer gives way to the model the key last drew */
+  private remember(key: string, found: ModelInfo, judgeAgainAt: number | null): ModelInfo {
+    const info = found.modelUrl ? found : (this.drawnAnswer(key) ?? found)
+    if (info.modelUrl) this.drawnAnswers.set(key, info)
+    this.modelInfoCache.set(key, { info, judgeAgainAt })
+    return info
+  }
 
   /**
    * The cache key of a model lookup. A registration match depends on the callsign, so an aircraft
@@ -515,6 +584,7 @@ class AircraftModelServiceClass {
    */
   clearCache(): void {
     this.modelInfoCache.clear()
+    this.drawnAnswers.clear()
     this.pendingConversions.clear()
   }
 
@@ -529,26 +599,25 @@ class AircraftModelServiceClass {
       const dims = aircraftDimensionsService.getDimensions(icao)
       if (dims) return dims
     }
-    // Fallback to B738 dimensions
-    return { wingspan: 35.78, length: 39.47 }
+    return B738_DIMENSIONS
   }
 
   /**
    * Try a source model: cached, already converting, or start its conversion
    *
    * @param scale Scale of a closest match, or null to draw the model as it is
-   * @returns Model info, or null when the model failed to convert before
+   * @returns Model info, or null while the model is kept out by a failure or a pause of the host
    */
   private trySourceModel(sourceInfo: SourceModelInfo, scale: ModelScale | null, lookup: MsfsLookup): ModelInfo | null {
     const { modelName, source } = sourceInfo
-    if (MSFSModelConversionService.hasConversionFailed(modelName, source)) return null
-
-    const cachedPath = MSFSModelConversionService.getCachedModel(modelName, source)
-    if (cachedPath) {
-      return scale
-        ? msfsResult('closest', modelName, convertToAssetUrlSync(cachedPath), scale, lookup.dimensions)
-        : exactResult(cachedPath, modelName, lookup.dimensions)
+    const until = MSFSModelConversionService.conversionBlockedUntil(modelName, source)
+    if (until !== null) {
+      lookup.blockedUntil = Math.min(until, lookup.blockedUntil ?? until)
+      return null
     }
+
+    const converted = convertedResult(sourceInfo, scale, lookup.dimensions)
+    if (converted) return converted
 
     if (MSFSModelConversionService.isConverting(modelName, source)) {
       this.pendingConversions.add(lookup.cacheKey)
@@ -573,16 +642,40 @@ class AircraftModelServiceClass {
 
   /** Try one candidate of the match, giving null when it cannot be used */
   private tryCandidate(candidate: MatchCandidate, lookup: MsfsLookup): ModelInfo | null {
+    const { mayConvert } = candidate
     if (candidate.step === 'rule') {
       // A pre-converted model answers for a rule's name even when no source lists it
-      const cachedPath = findCachedModel(candidate.modelName)
-      if (cachedPath) return exactResult(cachedPath, candidate.modelName, lookup.dimensions)
-      return candidate.model ? this.trySourceModel(candidate.model, null, lookup) : null
+      const converted = findConvertedModel(candidate.modelName, lookup.dimensions)
+      if (converted) return converted
+      return candidate.model ? this.tryModel(candidate.model, null, mayConvert, lookup) : null
     }
 
-    const result = this.trySourceModel(candidate.model, 'scale' in candidate ? candidate.scale : null, lookup)
+    const scale = 'scale' in candidate ? candidate.scale : null
+    const result = this.tryModel(candidate.model, scale, mayConvert, lookup)
     if (result && candidate.step === 'generic') result.matchType = 'fallback'
     return result
+  }
+
+  /** A model that may not be converted is drawn only from a file it has, and neither converts nor waits */
+  private tryModel(
+    model: SourceModelInfo,
+    scale: ModelScale | null,
+    mayConvert: boolean,
+    lookup: MsfsLookup,
+  ): ModelInfo | null {
+    return mayConvert ? this.trySourceModel(model, scale, lookup) : convertedResult(model, scale, lookup.dimensions)
+  }
+
+  /**
+   * The first converted livery among the exact candidates still to come, drawn while a better one
+   * converts. Nothing is converted for it.
+   */
+  private convertedExact(candidates: Iterator<MatchCandidate>, dimensions: AircraftDimensions): ModelInfo | null {
+    for (let next = candidates.next(); !next.done && next.value.step === 'exact'; next = candidates.next()) {
+      const converted = convertedResult(next.value.model, null, dimensions)
+      if (converted) return converted
+    }
+    return null
   }
 
   /**
@@ -592,7 +685,8 @@ class AircraftModelServiceClass {
    * @param cacheKey Cache key for tracking pending conversions
    * @param callsign Optional callsign for registration matching
    * @param aircraftPosition Optional position for conversion queue prioritization
-   * @returns Model info with converted GLB, or null if no MSFS model available
+   * @returns Model info with converted GLB, or null if no MSFS model available, and the earliest end
+   * of a block that kept a better model out
    */
   private checkMsfsModel(
     aircraftType: string,
@@ -600,11 +694,12 @@ class AircraftModelServiceClass {
     cacheKey: string,
     callsign?: string | null,
     aircraftPosition?: { lat: number; lon: number },
-  ): ModelInfo | null {
+  ): { info: ModelInfo | null; blockedUntil: number | null } {
     const lookup: MsfsLookup = {
-      dimensions: aircraftDimensionsService.getDimensions(aircraftType) ?? { wingspan: 35.78, length: 39.47 },
+      dimensions: aircraftDimensionsService.getDimensions(aircraftType) ?? B738_DIMENSIONS,
       cacheKey,
       aircraftPosition,
+      blockedUntil: null,
     }
 
     let alternatives = userVMRService.getAlternatives(aircraftType, airlineCode)
@@ -613,16 +708,15 @@ class AircraftModelServiceClass {
       alternatives = alternatives.filter((name) => !name.toUpperCase().includes('_ZZZZ'))
     }
 
-    for (const candidate of MSFSModelConversionService.matchCandidates(
-      aircraftType,
-      airlineCode,
-      callsign,
-      alternatives,
-    )) {
+    const candidates = MSFSModelConversionService.matchCandidates(aircraftType, airlineCode, callsign, alternatives)
+    for (const candidate of candidates) {
       const result = this.tryCandidate(candidate, lookup)
-      if (result) return result
+      if (!result) continue
+      const converting = candidate.step === 'exact' && result.matchType === 'pending'
+      const standIn = converting ? this.convertedExact(candidates, lookup.dimensions) : null
+      return { info: standIn ?? result, blockedUntil: lookup.blockedUntil }
     }
-    return null
+    return { info: null, blockedUntil: lookup.blockedUntil }
   }
 
   /**
@@ -637,189 +731,106 @@ class AircraftModelServiceClass {
     callsign?: string | null,
     aircraftPosition?: { lat: number; lon: number },
   ): ModelInfo {
-    const uniformScale = { x: 1, y: 1, z: 1 }
-    const b738Dims = { wingspan: 35.78, length: 39.47 }
-    const isGA = this.isGACallsign(callsign)
     const airlineCode = this.extractAirlineCode(callsign)
-
-    // No aircraft type - try airline-specific narrowbody fallback, then generic
-    if (!aircraftType) {
-      // For airline callsigns, the narrowbody fallback scans a dozen types across the whole
-      // index, so both its result and its miss are cached under a special key
-      let unknownAirlineKey: string | null = null
-      if (airlineCode && !isGA) {
-        const airlineKey = `_UNKNOWN_${airlineCode}`
-        unknownAirlineKey = airlineKey
-        const cached = this.modelInfoCache.get(airlineKey)
-        if (cached) {
-          return cached
-        }
-
-        const airlineFallback = MSFSModelConversionService.findAirlineFallbackModel(airlineCode)
-        if (airlineFallback) {
-          // Try to get or convert the model
-          const cachedPath = MSFSModelConversionService.getCachedModel(
-            airlineFallback.modelName,
-            airlineFallback.source,
-          )
-          if (cachedPath) {
-            const result: ModelInfo = {
-              modelUrl: convertToAssetUrlSync(cachedPath),
-              scale: uniformScale,
-              matchType: 'fallback',
-              matchedModel: airlineFallback.modelName,
-              dimensions: b738Dims,
-              rotationOffset: 180,
-              isFsltl: true,
-            }
-            this.modelInfoCache.set(airlineKey, result)
-            return result
-          }
-
-          // Not cached - start conversion if not already converting
-          if (
-            !MSFSModelConversionService.isConverting(airlineFallback.modelName, airlineFallback.source) &&
-            !MSFSModelConversionService.hasConversionFailed(airlineFallback.modelName, airlineFallback.source)
-          ) {
-            MSFSModelConversionService.convertModel(airlineFallback, aircraftPosition)
-              .then(() => {
-                this.modelInfoCache.delete(airlineKey)
-                window.dispatchEvent(
-                  new CustomEvent('model-conversion-complete', { detail: { modelName: airlineFallback.modelName } }),
-                )
-              })
-              .catch(() => {
-                this.modelInfoCache.delete(airlineKey)
-              })
-          }
-
-          // Return pending result
-          const pendingResult: ModelInfo = {
-            modelUrl: '',
-            scale: uniformScale,
-            matchType: 'pending',
-            matchedModel: airlineFallback.modelName,
-            dimensions: b738Dims,
-            rotationOffset: 180,
-            isFsltl: true,
-            pendingMsfsModel: airlineFallback,
-            msfsConversionPending: true,
-          }
-          this.modelInfoCache.set(airlineKey, pendingResult)
-          return pendingResult
-        }
-      }
-
-      // Fall back to generic model (PA28 for GA, B738 otherwise)
-      const fallbackModel = isGA ? GA_FALLBACK_MODEL : FALLBACK_MODEL
-      const fallbackDims = this.getModelDimensions(fallbackModel)
-      const fallbackResult: ModelInfo = {
-        modelUrl: `./${fallbackModel}.glb`,
-        scale: uniformScale,
-        matchType: 'fallback',
-        dimensions: fallbackDims,
-      }
-      // The airline has no narrowbody model: cache the generic answer so it is not rescanned
-      if (unknownAirlineKey) this.modelInfoCache.set(unknownAirlineKey, fallbackResult)
-      return fallbackResult
-    }
+    const isGA = this.isGACallsign(callsign)
+    if (!aircraftType) return this.unknownTypeModel(airlineCode, isGA, aircraftPosition)
 
     // Extract base aircraft type (strips equipment suffixes like "/L" from "B738/L")
     const normalized = extractBaseAircraftType(aircraftType)
     const cacheKey = this.getCacheKey(normalized, airlineCode, callsign)
 
     // Check cache first - avoids expensive lookups every frame
-    const cached = this.modelInfoCache.get(cacheKey)
+    const cached = this.cachedAnswer(cacheKey)
     if (cached) {
       return cached
     }
 
-    // 1. Check MSFS models (highest priority - handles VMR rules + on-demand conversion)
-    const msfsModel = this.checkMsfsModel(normalized, airlineCode, cacheKey, callsign, aircraftPosition)
-    if (msfsModel) {
-      this.modelInfoCache.set(cacheKey, msfsModel)
-      return msfsModel
-    }
+    // MSFS models come first (VMR rules and on-demand conversion), then custom rules, then the built-in models
+    const msfs = this.checkMsfsModel(normalized, airlineCode, cacheKey, callsign, aircraftPosition)
+    const info = msfs.info ?? this.customModel(normalized, airlineCode) ?? this.builtInModel(normalized, isGA)
+    return this.remember(cacheKey, info, msfs.blockedUntil)
+  }
 
-    // 2. Check custom VMR rules from mods folder
-    const customVMRMatch = customVMRService.findBestModel(normalized, airlineCode)
-    if (customVMRMatch) {
-      const targetDims = aircraftDimensionsService.getDimensions(normalized)
-      const result: ModelInfo = {
-        modelUrl: customVMRMatch.modelPath,
-        scale: {
-          x: customVMRMatch.scale,
-          y: customVMRMatch.scale,
-          z: customVMRMatch.scale,
-        },
-        matchType: 'exact',
-        matchedModel: customVMRMatch.modelName,
-        dimensions: targetDims ?? b738Dims,
-        rotationOffset: customVMRMatch.rotationOffset?.y,
-        isFsltl: true,
-      }
-      this.modelInfoCache.set(cacheKey, result)
-      return result
-    }
+  /** The model of an aircraft of unknown type: its airline's narrowbody livery, else a generic model */
+  private unknownTypeModel(
+    airlineCode: string | null,
+    isGA: boolean,
+    aircraftPosition?: { lat: number; lon: number },
+  ): ModelInfo {
+    if (!airlineCode || isGA) return this.genericModel(isGA)
 
-    // 3. Check explicit mapping for built-in models
-    const mappedModel = TYPE_TO_MODEL[normalized]
-    if (mappedModel && AVAILABLE_MODELS.has(mappedModel)) {
-      const modelDims = this.getModelDimensions(mappedModel)
-      const result: ModelInfo = {
-        modelUrl: `./${mappedModel}.glb`,
-        scale: uniformScale,
-        matchType: 'exact',
-        matchedModel: mappedModel,
-        dimensions: modelDims,
-      }
-      this.modelInfoCache.set(cacheKey, result)
-      return result
-    }
+    // The narrowbody search scans a dozen types across the whole index, so its result and its miss are both cached
+    const cacheKey = `_UNKNOWN_${airlineCode}`
+    const cached = this.cachedAnswer(cacheKey)
+    if (cached) return cached
 
-    // 4. Try direct match (lowercase)
-    const directMatch = normalized.toLowerCase()
-    if (AVAILABLE_MODELS.has(directMatch)) {
-      const directDims = this.getModelDimensions(directMatch)
-      const result: ModelInfo = {
-        modelUrl: `./${directMatch}.glb`,
-        scale: uniformScale,
-        matchType: 'exact',
-        matchedModel: directMatch,
-        dimensions: directDims,
-      }
-      this.modelInfoCache.set(cacheKey, result)
-      return result
-    }
+    const airline = this.checkAirlineModel(airlineCode, cacheKey, aircraftPosition)
+    return this.remember(cacheKey, airline.info ?? this.genericModel(false), airline.blockedUntil)
+  }
 
-    // 5. No direct built-in model - try to find closest built-in match by dimensions
-    const targetDims = aircraftDimensionsService.getDimensions(normalized)
-    if (targetDims?.wingspan && targetDims.length) {
-      const { model, scale } = findClosestModel(targetDims.wingspan, targetDims.length)
-      const closestDims = this.getModelDimensions(model)
-      const result: ModelInfo = {
-        modelUrl: `./${model}.glb`,
-        scale,
-        matchType: 'closest',
-        matchedModel: model,
-        dimensions: closestDims,
-      }
-      this.modelInfoCache.set(cacheKey, result)
-      return result
-    }
+  /** The airline's narrowbody livery, as checkMsfsModel gives the model of a known type */
+  private checkAirlineModel(
+    airlineCode: string,
+    cacheKey: string,
+    aircraftPosition?: { lat: number; lon: number },
+  ): { info: ModelInfo | null; blockedUntil: number | null } {
+    const lookup: MsfsLookup = { dimensions: B738_DIMENSIONS, cacheKey, aircraftPosition, blockedUntil: null }
+    const model = MSFSModelConversionService.findAirlineFallbackModel(airlineCode)
+    const info = model ? this.trySourceModel(model, null, lookup) : null
+    if (info?.matchType === 'exact') info.matchType = 'fallback'
+    return { info, blockedUntil: lookup.blockedUntil }
+  }
 
-    // 6. Final fallback - use built-in model (PA28 for GA, B738 otherwise)
-    const fallbackModel = isGA ? GA_FALLBACK_MODEL : FALLBACK_MODEL
-    const finalFallbackDims = this.getModelDimensions(fallbackModel)
-    const result: ModelInfo = {
-      modelUrl: `./${fallbackModel}.glb`,
-      scale: uniformScale,
+  /** The built-in model of an aircraft of unknown type: PA28 for GA, B738 otherwise */
+  private genericModel(isGA: boolean): ModelInfo {
+    const model = isGA ? GA_FALLBACK_MODEL : FALLBACK_MODEL
+    return {
+      modelUrl: `./${model}.glb`,
+      scale: { x: 1, y: 1, z: 1 },
       matchType: 'fallback',
-      matchedModel: fallbackModel,
-      dimensions: finalFallbackDims,
+      dimensions: this.getModelDimensions(model),
     }
-    this.modelInfoCache.set(cacheKey, result)
-    return result
+  }
+
+  /** The model a custom VMR rule of the mods folder gives, or null */
+  private customModel(aircraftType: string, airlineCode: string | null): ModelInfo | null {
+    const match = customVMRService.findBestModel(aircraftType, airlineCode)
+    if (!match) return null
+    return {
+      modelUrl: match.modelPath,
+      scale: { x: match.scale, y: match.scale, z: match.scale },
+      matchType: 'exact',
+      matchedModel: match.modelName,
+      dimensions: aircraftDimensionsService.getDimensions(aircraftType) ?? B738_DIMENSIONS,
+      rotationOffset: match.rotationOffset?.y,
+      isFsltl: true,
+    }
+  }
+
+  /** The bundled model of a type: its own, the nearest in size, or the generic one */
+  private builtInModel(aircraftType: string, isGA: boolean): ModelInfo {
+    const own = [TYPE_TO_MODEL[aircraftType], aircraftType.toLowerCase()].find(
+      (name) => name && AVAILABLE_MODELS.has(name),
+    )
+    if (own) return this.bundledModel('exact', own, { x: 1, y: 1, z: 1 })
+
+    const target = aircraftDimensionsService.getDimensions(aircraftType)
+    if (target?.wingspan && target.length) {
+      const { model, scale } = findClosestModel(target.wingspan, target.length)
+      return this.bundledModel('closest', model, scale)
+    }
+
+    return this.bundledModel('fallback', isGA ? GA_FALLBACK_MODEL : FALLBACK_MODEL, { x: 1, y: 1, z: 1 })
+  }
+
+  private bundledModel(matchType: ModelInfo['matchType'], model: string, scale: ModelScale): ModelInfo {
+    return {
+      modelUrl: `./${model}.glb`,
+      scale,
+      matchType,
+      matchedModel: model,
+      dimensions: this.getModelDimensions(model),
+    }
   }
 
   /**
