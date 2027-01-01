@@ -71,9 +71,7 @@
 
 ### No milestone
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext
-  - [ ] TC3D-998 Try out the look of blowing and drifting snow in the app, with pictures for the owner · release vNext
   - [ ] TC3D-999 Draw the chosen blowing and drifting snow · release vNext
-- [ ] TC3D-688 Remove the still speckle in low clouds at High weather quality · release vNext
 - [ ] TC3D-786 Build up rain and snow on the ground, and let taxiing and departing aircraft kick it up · release vNext
   - [ ] TC3D-797 Clear runways and taxiways of snow, with traces and banks · release vNext
   - [ ] TC3D-799 Throw sheets of water from the wheels in standing water · release vNext
@@ -129,7 +127,6 @@
 
 ### No milestone
 - [ ] TC3D-365 Crate connect: close two failed-connect state windows
-- [ ] TC3D-664 Send the session's airports to remote browsers when the vNAS session changes · release vNext
 - [ ] TC3D-705 Keep a failed or replaced vNAS sign-in from ending the newer one · release vNext
 - [ ] TC3D-916 Keep vNAS updates for the other windows when one browser leaves an airport · release vNext+1
 
@@ -152,7 +149,6 @@
 - [ ] TC3D-684 End the whole converter process tree on macOS and Linux
 - [ ] TC3D-853 Move the converted model cache into the Rust host · release vNext
   - [ ] TC3D-960 Let the host keep the model cache: limit, sweep, Clear Cache and figures · release vNext
-    - [ ] TC3D-973 Trim the model cache in the host by last use, sparing what is on screen · release vNext
     - [ ] TC3D-974 Show the model cache figures of the host and sweep old files at the start · release vNext
   - [ ] TC3D-961 Name converted models by texture quality and source age · release vNext
   - [ ] TC3D-962 Move converted models when another cache folder is chosen · release vNext
@@ -162,6 +158,7 @@
 - [ ] TC3D-866 Say why FSLTL or AIG counts as not installed when its folder is there · release vNext
 - [ ] TC3D-953 Keep checksums of the FSLTL and AIG models that were checked, and list what a mod update changed · ships when ready
 - [ ] TC3D-964 Let a model from the mods folder win over a stand-in of another type · release vNext+1
+- [ ] TC3D-1010 Stand the nose wheels of converted aircraft straight · release vNext
 
 ## Aircraft motion model
 
@@ -223,6 +220,8 @@
 - [ ] TC3D-894 Load RealTraffic aircraft on both sides of the 180th meridian · release vNext+1
 - [ ] TC3D-902 Draw a slow hovering helicopter at its height, not on the ground · release vNext+1
 - [ ] TC3D-985 Keep a replay's delay right when the clock is set back as an aircraft returns · release vNext+1
+- [ ] TC3D-1009 Name the phase and runway rightly on close taxiways, at hold lines and after a backtrack · release vNext+1
+- [ ] TC3D-1011 Leave out a runway with unreadable numbers when the data is loaded · release vNext+1
 
 ## Remote server hardening
 
@@ -246,6 +245,10 @@
 - [ ] TC3D-924 Stop the main view following when the traffic source changes with an inset active · release vNext+1
 - [ ] TC3D-926 Give the RealTraffic session back when an update starts during the first sign-in · release vNext+1
 - [ ] TC3D-991 Keep a browser on another device from overwriting bookmarks and default views saved meanwhile · release vNext
+  - [ ] TC3D-1005 Send the host only the settings a page changed, and merge them there · release vNext
+  - [ ] TC3D-1006 Show bookmarks and default views saved on another device without a reload · release vNext
+- [ ] TC3D-1007 Keep favourite and recent airports and switched-off mods that two devices changed · release vNext+1
+- [ ] TC3D-1008 Save a bookmark made just before a browser tab closes on an iPad · release vNext+1
 
 ## Settings drawer
 
@@ -332,8 +335,6 @@
 - [ ] TC3D-937 Take stills of mock pages on the builder through a tracked script
 - [ ] TC3D-966 Keep hand-added aircraft sizes when the dimensions file is regenerated
 - [ ] TC3D-982 Profile the test suites and make them faster · ships when ready
-  - [ ] TC3D-987 Split the helicopter motion tests into files that run side by side · ships when ready
-  - [ ] TC3D-988 Split the surface scenario and random replay tests into files that run side by side · ships when ready
 - [ ] TC3D-984 Time rust-lld against the MSVC linker on the test builds · ships when ready
 
 ## Dependency updates
@@ -357,8 +358,6 @@
 - [ ] TC3D-210 Replace the terrain flattening with the greenfield airfield surface · release vNext
 - [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext
   - [ ] TC3D-932 Draw the tug at the nose, and turn the nose wheels with it · release vNext
-    - [ ] TC3D-957 Turn the nose wheels with the pushback tug · release vNext
-    - [ ] TC3D-1004 Draw the pushback tugs in their own colours from straight above · release vNext
   - [ ] TC3D-945 Send a new inset or browser the recent reports of each aircraft, so that it shows the tugs already there · release vNext
   - [ ] TC3D-933 Light the tugs' lamps and beacon at night · release vNext
   - [ ] TC3D-934 Record real pushbacks and set the tug's thresholds from them · release vNext+1
@@ -442,7 +441,6 @@
 - [ ] TC3D-944 Forget an inset's look-at target in the main window once its turn has ended · release vNext+1
 - [ ] TC3D-996 Show the log lines of insets in the main window's console again · release vNext+1
 - [ ] TC3D-1000 Keep an inset's scenery error listed when official scenery is read again unchanged · release vNext+1
-- [ ] TC3D-1001 Let a hand turn end a flight, and a bookmark or reset during one win · release vNext
 - [ ] TC3D-1002 Remove the light and dark bands on a distant aircraft's fuselage when zoomed in from the cab
 
 ## No project
@@ -463,7 +461,7 @@
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
-- [pushback-tug.md](pushback-tug.md) — TC3D-363, TC3D-932, TC3D-933, TC3D-934, TC3D-935, TC3D-945
+- [pushback-tug.md](pushback-tug.md) — TC3D-363, TC3D-932, TC3D-933, TC3D-934, TC3D-935, TC3D-945, TC3D-1010
 - [releases.md](releases.md) — Babylon to Cesium migration
 - [remote-server-security.md](remote-server-security.md) — TC3D-175
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
