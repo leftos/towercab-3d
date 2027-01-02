@@ -13,6 +13,9 @@ import type { InsetGraphicsSettings } from '../types/settings'
 import { applyCesiumDebugPatch } from '../utils/cesiumDebugPatch'
 import { keepSkyAboveEllipsoid, neutralEnvironmentMapOptions } from '../utils/environmentMap'
 
+/** How many times its `tileCacheSize` the main view's globe holds before it drops map tiles */
+export const MAIN_VIEW_TILE_FACTOR = 10
+
 export interface CesiumViewerSettings {
   /** Cesium Ion access token for terrain/imagery */
   cesiumIonToken: string
@@ -292,7 +295,7 @@ export function useCesiumViewer(
     newViewer.scene.globe.tileCacheSize = graphics.tileCacheSize
 
     // Cesium's TileReplacementQueue.trimTiles() evicts tiles every frame when the count exceeds
-    // tileCacheSize. The main view trims at 10x the limit, to evict far less often. Insets trim at
+    // tileCacheSize. The main view trims at a multiple of it, to evict far less often. Insets trim at
     // the limit itself, so that several of them do not each hold ten times the main view's tiles.
     if (!isInset) {
       const surface = (
@@ -304,8 +307,7 @@ export function useCesiumViewer(
         const queue = surface._tileReplacementQueue
         const originalTrimTiles = queue.trimTiles.bind(queue)
         queue.trimTiles = (maximumTiles: number) => {
-          // Use 10x the limit to dramatically reduce eviction
-          originalTrimTiles(maximumTiles * 10)
+          originalTrimTiles(maximumTiles * MAIN_VIEW_TILE_FACTOR)
         }
       }
     }

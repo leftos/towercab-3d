@@ -3,13 +3,20 @@
  * Provides frame-by-frame timing data for performance optimization
  */
 
-import { HAS_DEV_TOOLS } from '@/constants/devTools'
-import type { FrameWindowSummary, PerformanceMetrics } from '@/types'
-import { FrameWindow, NumberWindow } from '@/utils/frameStats'
+import type { Viewer } from 'cesium'
+import type {
+  DrawnCounts,
+  FramePeriod,
+  FrameSample,
+  FrameWindowSummary,
+  PerformanceMetrics,
+  TimingFigure,
+  TimingSummary,
+} from '@/types'
+import { FrameWindow, NumberWindow, SeriesWindows } from '@/utils/frameStats'
 
-class PerformanceMonitor {
-  private timers: Map<string, number> = new Map()
-  private metrics: PerformanceMetrics = {
+function emptyMetrics(): PerformanceMetrics {
+  return {
     interpolation: 0,
     aircraftUpdate: 0,
     cesiumRender: 0,
@@ -29,6 +36,49 @@ class PerformanceMonitor {
     gpuRenderer: '',
     tugUpdate: 0,
   }
+}
+
+function emptyPeriod(): FramePeriod {
+  return {
+    frameInterval: 0,
+    work: 0,
+    idle: 0,
+    blockedJs: 0,
+    present: 0,
+    cesium: 0,
+    cesiumUpdate: 0,
+    cesiumDraw: 0,
+    interpolation: 0,
+    aircraft: 0,
+    labels: 0,
+    tugs: 0,
+    other: 0,
+  }
+}
+
+const PERIOD_KEYS = Object.keys(emptyPeriod()) as (keyof FramePeriod)[]
+
+/** The timers of work that runs inside a frame, and the series each fills */
+const PART_OF_TIMER: Readonly<Record<string, 'aircraft' | 'labels' | 'tugs' | undefined>> = {
+  aircraftUpdate: 'aircraft',
+  labels: 'labels',
+  tugUpdate: 'tugs',
+}
+
+/** Whether this browser tells of long tasks, without which blocked JavaScript cannot be measured */
+function measuresLongTasks(): boolean {
+  return typeof PerformanceObserver !== 'undefined' && !!PerformanceObserver.supportedEntryTypes?.includes('longtask')
+}
+
+/** The frame rates of a frame interval's mean and p95 */
+function ratesOf(interval: TimingFigure | null): TimingFigure | null {
+  if (!interval || interval.mean <= 0 || interval.p95 <= 0) return null
+  return { mean: 1000 / interval.mean, p95: 1000 / interval.p95 }
+}
+
+class PerformanceMonitor {
+  private timers: Map<string, number> = new Map()
+  private metrics = emptyMetrics()
 
   // Cesium phase timestamps for detailed timing
   private cesiumPreUpdateTime = 0
@@ -41,11 +91,29 @@ class PerformanceMonitor {
   private readonly MAX_FRAME_SAMPLES = 60
   private previousFrameEndTime = 0
 
-  // Per-frame (not averaged) values behind `getFrameWindow()`. Separate from the 60-sample
-  // means above, whose fields keep their meaning for the HUD.
+  // Per-frame (not averaged) values behind `getFrameWindow()`
   private readonly frameWindow = new FrameWindow()
   private readonly gpuCesiumWindow = new NumberWindow()
   private lastFrameInterval = 0
+  /** Filled again for each frame, since the window copies it */
+  private readonly sample: FrameSample = {
+    frameInterval: 0,
+    totalFrame: 0,
+    cesiumUpdate: 0,
+    cesiumDraw: 0,
+    tugUpdate: 0,
+  }
+
+  // Values behind `getTimingSummary()`. A period is a frame's work and the idle time after it, so it is complete
+  // only when the next frame starts; then its parts add up to its interval exactly.
+  private readonly periods = new SeriesWindows(PERIOD_KEYS)
+  private readonly period = emptyPeriod()
+  private isPeriodOpen = false
+  private isDrawing = false
+  /** Time the other timers took between Cesium's preRender and postRender marks in this frame */
+  private timedWhileDrawing = 0
+  private readonly drawn: DrawnCounts = { models: null, labels: null }
+  private viewer: Viewer | null = null
 
   // Longtask attribution: a PerformanceObserver records main-thread tasks >50ms so we can
   // tell how much of the inter-frame "idle" gap is actually JS blocking vs GPU/present wait.
@@ -54,6 +122,17 @@ class PerformanceMonitor {
 
   constructor() {
     this.initLongTaskObserver()
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => this.forgetLastFrame())
+    }
+  }
+
+  /** Drops the open period and the last frame's times, so that the time a page was hidden counts as no frame */
+  private forgetLastFrame(): void {
+    this.isPeriodOpen = false
+    this.previousFrameStartTime = 0
+    this.previousFrameEndTime = 0
+    this.longTaskStamps = []
   }
 
   private initLongTaskObserver(): void {
@@ -86,13 +165,17 @@ class PerformanceMonitor {
 
   /**
    * End timing and record the duration
+   *
+   * @param name - The name given to `startTimer`
+   * @param drawnCount - How many aircraft the work drew, for the 'aircraftUpdate' and 'labels' timers
    */
-  endTimer(name: string): number {
+  endTimer(name: string, drawnCount?: number): number {
     const start = this.timers.get(name)
     if (start === undefined) return 0
 
     const duration = performance.now() - start
     this.timers.delete(name)
+    this.recordPart(name, duration, drawnCount)
 
     // Update metrics
     switch (name) {
@@ -111,6 +194,16 @@ class PerformanceMonitor {
     }
 
     return duration
+  }
+
+  private recordPart(name: string, duration: number, drawnCount: number | undefined): void {
+    const part = PART_OF_TIMER[name]
+    if (!part) return
+    this.period[part] += duration
+    if (this.isDrawing) this.timedWhileDrawing += duration
+    if (drawnCount === undefined) return
+    if (part === 'aircraft') this.drawn.models = drawnCount
+    if (part === 'labels') this.drawn.labels = drawnCount
   }
 
   /**
@@ -134,6 +227,7 @@ class PerformanceMonitor {
    */
   markCesiumPreRender(): void {
     this.cesiumPreRenderTime = performance.now()
+    this.isDrawing = true
   }
 
   /**
@@ -145,6 +239,7 @@ class PerformanceMonitor {
     if (this.cesiumPreRenderTime > 0) {
       this.metrics.cesiumDraw = now - this.cesiumPreRenderTime
     }
+    this.isDrawing = false
     // Total Cesium time = update + draw
     this.metrics.cesiumRender = this.metrics.cesiumUpdate + this.metrics.cesiumDraw
     if (primitiveCount !== undefined) {
@@ -168,6 +263,8 @@ class PerformanceMonitor {
     // The tugs are not run in every frame, and one without them took no time for them
     this.metrics.tugUpdate = 0
 
+    // Longtasks that ran since the last frame ended
+    let blockedThisFrame = 0
     // Calculate frame interval (start-to-start) - the true frame rate
     if (this.previousFrameStartTime > 0) {
       const frameInterval = now - this.previousFrameStartTime
@@ -195,14 +292,7 @@ class PerformanceMonitor {
       const avgIdleTime = this.idleTimes.reduce((a, b) => a + b, 0) / this.idleTimes.length
       this.metrics.idleTime = avgIdleTime
 
-      // Attribute longtasks that ran during the just-ended idle window to "blocked JS".
-      let blockedThisFrame = 0
-      for (const stamp of this.longTaskStamps) {
-        if (stamp.start >= this.previousFrameEndTime) {
-          blockedThisFrame += stamp.duration
-        }
-      }
-      this.longTaskStamps.length = 0
+      blockedThisFrame = this.takeBlockedJs()
       this.blockedJsTimes.push(blockedThisFrame)
       if (this.blockedJsTimes.length > this.MAX_FRAME_SAMPLES) {
         this.blockedJsTimes.shift()
@@ -210,7 +300,48 @@ class PerformanceMonitor {
       this.metrics.blockedJsMs = this.blockedJsTimes.reduce((a, b) => a + b, 0) / this.blockedJsTimes.length
     }
 
+    this.closePeriod(now, blockedThisFrame)
     this.previousFrameStartTime = now
+  }
+
+  /** The time of the longtasks that started since the last frame ended, which are then forgotten */
+  private takeBlockedJs(): number {
+    let blocked = 0
+    for (const stamp of this.longTaskStamps) {
+      if (stamp.start >= this.previousFrameEndTime) blocked += stamp.duration
+    }
+    this.longTaskStamps.length = 0
+    return blocked
+  }
+
+  /** Puts the last frame, with the idle time up to `now`, in the window, and starts on the next one. */
+  private closePeriod(now: number, blockedJs: number): void {
+    const { period } = this
+    if (this.isPeriodOpen) {
+      period.frameInterval = now - this.previousFrameStartTime
+      period.idle = now - this.previousFrameEndTime
+      period.blockedJs = blockedJs
+      period.present = Math.max(0, period.idle - blockedJs)
+      this.periods.push(period)
+    }
+    this.isPeriodOpen = false
+    this.isDrawing = false
+    this.timedWhileDrawing = 0
+    period.aircraft = 0
+    period.labels = 0
+    period.tugs = 0
+  }
+
+  /** Splits a frame's work into its parts; `closePeriod` adds the idle time once the next frame starts. */
+  private openPeriod(work: number): void {
+    const { period, metrics } = this
+    period.work = work
+    period.interpolation = metrics.interpolation
+    period.cesiumUpdate = metrics.cesiumUpdate
+    period.cesiumDraw = Math.max(0, metrics.cesiumDraw - this.timedWhileDrawing)
+    period.cesium = period.cesiumUpdate + period.cesiumDraw
+    period.other = Math.max(0, work - period.cesium - period.aircraft - period.labels - period.tugs)
+    this.isPeriodOpen = true
   }
 
   /**
@@ -231,7 +362,6 @@ class PerformanceMonitor {
    * @param cesium - Results from the Cesium context, in milliseconds
    */
   pushGpuSamples(cesium: readonly number[]): void {
-    if (!HAS_DEV_TOOLS) return
     for (const milliseconds of cesium) this.gpuCesiumWindow.push(milliseconds)
   }
 
@@ -248,28 +378,21 @@ class PerformanceMonitor {
     const operationsTime = now - this.frameStartTime
     this.metrics.totalFrame = operationsTime
 
-    // Calculate unaccounted time (total operations minus measured components)
-    // This helps identify unmeasured work or measurement overhead
-    const measuredTime = this.metrics.interpolation + this.metrics.aircraftUpdate + this.metrics.cesiumRender
-    this.metrics.unaccountedTime = Math.max(0, operationsTime - measuredTime)
+    // Interpolation is no part of the work: its animation loop runs between frames
+    this.openPeriod(operationsTime)
+    this.metrics.unaccountedTime = this.period.other
 
     this.previousFrameEndTime = now
 
-    // Dev-only: a release keeps no frame history for the agent harness.
-    if (HAS_DEV_TOOLS) {
-      this.frameWindow.push({
-        frameInterval: this.lastFrameInterval,
-        totalFrame: this.metrics.totalFrame,
-        cesiumUpdate: this.metrics.cesiumUpdate,
-        cesiumDraw: this.metrics.cesiumDraw,
-        tugUpdate: this.metrics.tugUpdate,
-      })
-    }
+    this.sample.frameInterval = this.lastFrameInterval
+    this.sample.totalFrame = this.metrics.totalFrame
+    this.sample.cesiumUpdate = this.metrics.cesiumUpdate
+    this.sample.cesiumDraw = this.metrics.cesiumDraw
+    this.sample.tugUpdate = this.metrics.tugUpdate
+    this.frameWindow.push(this.sample)
   }
 
-  /**
-   * Get current performance metrics
-   */
+  /** The last frame's timings, and rates over the last 60 frames */
   getMetrics(): PerformanceMetrics {
     return { ...this.metrics }
   }
@@ -283,31 +406,44 @@ class PerformanceMonitor {
   }
 
   /**
+   * Mean and p95 of every series over the last 300 frames, and of the last 300 GPU results. Blocked JavaScript and
+   * what is left of the idle time beside it are null in a browser that cannot measure the former.
+   */
+  getTimingSummary(): TimingSummary {
+    const figures = this.periods.summarize((window) => window.figure())
+    const unmeasured = measuresLongTasks() ? {} : { blockedJs: null, present: null }
+    return { ...figures, ...unmeasured, fps: ratesOf(figures.frameInterval), gpu: this.gpuCesiumWindow.figure() }
+  }
+
+  /** How many aircraft the last frame drew as models, and how many with a label */
+  getDrawnCounts(): DrawnCounts {
+    return { ...this.drawn }
+  }
+
+  /** Sets the main viewport's viewer, whose frames are timed; null once it is gone */
+  setViewer(viewer: Viewer | null): void {
+    this.viewer = viewer
+  }
+
+  /** The viewer whose frames are timed, or null while there is none */
+  getViewer(): Viewer | null {
+    return this.viewer && !this.viewer.isDestroyed() ? this.viewer : null
+  }
+
+  /**
    * Reset all metrics
    */
   reset(): void {
-    this.metrics = {
-      interpolation: 0,
-      aircraftUpdate: 0,
-      cesiumRender: 0,
-      cesiumUpdate: 0,
-      cesiumDraw: 0,
-      cesiumPrimitives: 0,
-      cesiumTilesLoaded: 0,
-      cesiumTilesLoading: 0,
-      totalFrame: 0,
-      fps: 0,
-      frameInterval: 0,
-      idleTime: 0,
-      unaccountedTime: 0,
-      gpuCesiumMs: -1,
-      gpuSupported: false,
-      blockedJsMs: 0,
-      gpuRenderer: '',
-      tugUpdate: 0,
-    }
+    this.metrics = emptyMetrics()
     this.frameWindow.clear()
     this.gpuCesiumWindow.clear()
+    this.periods.clear()
+    this.isPeriodOpen = false
+    this.isDrawing = false
+    this.timedWhileDrawing = 0
+    this.drawn.models = null
+    this.drawn.labels = null
+    this.previousFrameEndTime = 0
     this.lastFrameInterval = 0
     this.frameTimes = []
     this.idleTimes = []

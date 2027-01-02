@@ -166,6 +166,8 @@ export function useFrameListeners(viewer: Cesium.Viewer | null, options: FrameLi
       rendererLogged: false,
     }
 
+    if (!isInset) performanceMonitor.setViewer(viewer)
+
     // Track Cesium update phase (scene graph updates, culling, animations)
     const removePreUpdate = viewer.scene.preUpdate.addEventListener(() => {
       performanceMonitor.startFrame()
@@ -199,6 +201,7 @@ export function useFrameListeners(viewer: Cesium.Viewer | null, options: FrameLi
       removePreRender()
       removePostRender()
       timers.cesium?.dispose()
+      if (performanceMonitor.getViewer() === viewer) performanceMonitor.setViewer(null)
     }
   }, [viewer, isInset])
 }

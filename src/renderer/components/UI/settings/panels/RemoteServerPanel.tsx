@@ -13,6 +13,7 @@ import {
 import { syncTray, toggleServer } from '@/components/UI/settings/remoteServer'
 import { draftFor } from '@/components/UI/settings/SettingControls'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
+import { copyText } from '@/utils/copyText'
 import { httpServerApi, isTauri, type ServerStatus } from '@/utils/tauriApi'
 import '@/components/UI/settings/SettingsDrawer.css'
 
@@ -64,7 +65,7 @@ function buttonText(running: boolean, busy: boolean): string {
   return running ? 'Stop server' : 'Start server'
 }
 
-function copyText({ url, copied }: CopyResult): string {
+function copyOutcome({ url, copied }: CopyResult): string {
   return copied ? `Copied ${url}` : 'Could not copy the address. Select it and copy it by hand.'
 }
 
@@ -87,7 +88,7 @@ function ServerUrls({ status, copy, onCopy }: ServerUrlsProps) {
         ))}
       </div>
       <p className={copy && !copy.copied ? 'drawer-status drawer-error' : 'drawer-status'} role="status">
-        {copy && copyText(copy)}
+        {copy && copyOutcome(copy)}
       </p>
       <p className="drawer-hint">
         On the other device, open the address marked “for other devices” in its browser. The localhost address works
@@ -182,15 +183,9 @@ export function RemoteServerPanelView(props: RemoteServerPanelViewProps) {
   )
 }
 
-/** Copies an address and tells how it ended; a browser without a secure page has no clipboard at all */
+/** Copies an address and tells how it ended */
 export async function copyUrl(url: string): Promise<CopyResult> {
-  try {
-    await navigator.clipboard.writeText(url)
-    return { url, copied: true }
-  } catch (error) {
-    console.error('[Settings] Could not copy:', error)
-    return { url, copied: false }
-  }
+  return { url, copied: await copyText(url) }
 }
 
 /** The saved port, the text in the port field, and the port whose last save failed */

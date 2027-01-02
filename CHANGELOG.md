@@ -28,6 +28,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Puddles on wet ground now grow with the rain of the last hours; after long or heavy rain they stand as large, shining pools.
 - An airport picked from the main menu is now flown to, as from one airport to another; before, the view jumped there.
 - Low clouds near the horizon at High **Weather quality** are now smooth, without the fine speckle.
+- The performance monitor (**F1**) now also shows the slowest frames, your setup, settings and memory, and **Copy text** copies it all for a report.
 
 ### Fixed
 - Runways at US airports now lie where the FAA says; at many airports the ends stood 15 m or more beside the real runway.
@@ -58,6 +59,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - A 777-300 without a model of its own is now drawn with one of its own length, not a 777-200's.
 - A click in an inset now gives it the keyboard again, so its camera keys work at once.
 - One tap on the + or - button of a touch screen now zooms by one step, not two.
+- The server addresses in Settings can now also be copied in a browser on another device.
 - The height shown in the top-down view is now really in feet; it was metres with the label ft.
 - Saving a tower position with Shift now works, also from a browser, and the camera stands at the same place after a restart.
 - **M** now turns the measuring tool on and off, as the keyboard help always said.

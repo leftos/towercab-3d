@@ -199,6 +199,7 @@ updateStore
 - `stores/measureStore.ts`
 - `stores/uiFeedbackStore.ts`
 - `stores/updateStore.ts`
+- `utils/copyText.ts`: puts a text on the clipboard, over plain http too (the performance monitor, the server addresses in Settings)
 - `utils/formatting.ts`: time/angle formatting utilities
 
 ## Footguns
