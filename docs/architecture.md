@@ -168,6 +168,8 @@ Zustand stores hold the state; the area doc says what is in each and who uses it
 
 ## Test locations
 
+Before writing a test or making one faster, read [TESTING_CONVENTIONS.md](TESTING_CONVENTIONS.md) and, for Vitest, [TS_CONVENTIONS.md](TS_CONVENTIONS.md).
+
 - `tests/motion/`: the motion suite, how traffic is drawn (`.claude/rules/motion-tests.md`).
 - `tests/`: tests that cross files; a unit's own test stands beside it as `*.test.ts`.
 - `src-tauri/src/`: `tests` modules, and `scenery/tests.rs`. `scripts/`: `test_*.py` beside the Python scripts.

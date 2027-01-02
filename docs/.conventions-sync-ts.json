@@ -1,0 +1,53 @@
+{
+  "rules": {
+    "affected-then-whole": {
+      "repo": "94b81fde18132596",
+      "user": "08d26223f71acc71"
+    },
+    "await-retrying-assertions": {
+      "repo": "71966e5d457fed42",
+      "user": "3655b527689f4df3"
+    },
+    "cheapest-dom": {
+      "repo": "61b2e2a68c0d581e",
+      "user": "b7bbe27b70767b78"
+    },
+    "large-package-one-file": {
+      "repo": "36bfa7ca88c2e3aa",
+      "user": "0b293d906f4eb78c"
+    },
+    "map-and-webgl-layers": {
+      "repo": "5c05ece9622e4862",
+      "user": "2cefeb1c35550279"
+    },
+    "module-reset-per-test": {
+      "repo": "a065ce724b9170e9",
+      "user": "7f49232b9a7e2722"
+    },
+    "msw-unhandled-fails": {
+      "repo": "5cbb372584f8c1ea",
+      "user": "13a02c6f3606de17"
+    },
+    "no-compile-cache-for-workers": {
+      "repo": "1f0e955dba45d10d",
+      "user": "e7a1fd98a49bf56b"
+    },
+    "query-by-role": {
+      "repo": "e3dfb4362fc8c234",
+      "user": "442f268bc0a46ae2"
+    },
+    "read-the-phase-line": {
+      "repo": "a275ee12a44f2ac7",
+      "user": "f1ce672e6848bfa2"
+    },
+    "stored-order-misses-top-level": {
+      "repo": "3d991833d983fce6",
+      "user": "e029d5a186988b6e"
+    },
+    "vitest-doctor-isolation": {
+      "repo": "8fb69f49d8e36c5b",
+      "user": "39431d8c2c6ea49f"
+    }
+  },
+  "user_revision": 1
+}
