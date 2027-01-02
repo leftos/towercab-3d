@@ -4,6 +4,7 @@ mod folder_change;
 mod glb;
 mod listing_failures;
 mod out_of_reach;
+mod paintless;
 mod parsing;
 mod reindex;
 mod remote;
@@ -251,7 +252,12 @@ fn livery_folder(package: &std::path::Path, name: &str, icao_type: &str, title: 
         &dir.join("model").join(format!("{icao_type}_LOD0.gltf")),
         "",
     );
-    fs::create_dir_all(dir.join("texture.TX")).expect("create texture folder");
+    paint(&dir, "texture.TX");
+}
+
+/// Put a picture in a texture folder of an aircraft folder, making the folder
+fn paint(aircraft: &std::path::Path, texture_folder: &str) {
+    write_fixture(&aircraft.join(texture_folder).join("paint.png.dds"), "");
 }
 
 fn index_aig(package: &std::path::Path, cache_dir: &std::path::Path) -> Vec<SourceModelInfo> {
@@ -289,7 +295,7 @@ fn crj_fixture(package: &std::path::Path, challenger_first: bool) {
         &crj200.join("aircraft.cfg"),
         "[General]\nicao_type_designator=CRJ2\n[fltsim.0]\ntitle=SkyWest Charter CRJ-200\ntexture=SCW\nmodel=200\n",
     );
-    fs::create_dir_all(crj200.join("texture.SCW")).expect("create livery folder");
+    paint(&crj200, "texture.SCW");
 }
 
 /// Whether `path` has a component equal to `name`.

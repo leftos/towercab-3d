@@ -40,6 +40,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - The Fokker 50, 70 and 100, the CRJ1000, the Islander and the Beluga are now drawn by their real size.
 - AIG's Dash 8-311 and FSLTL's Bonanza now appear in their own paint; their models could not be converted before.
 - Parts of FSLTL and AIG aircraft whose texture is missing are no longer bright magenta: solid parts are grey, see-through ones are left out.
+- A livery whose paint is missing from your FSLTL or AIG folder is now passed over, and the aircraft wears another one.
 - One failed conversion or a lost connection no longer hides a livery until you restart; another livery of the airline stands in meanwhile.
 - AIG's A380 has a wing on each side again, and its 787, A350, A330, 757 and 777 have all their flaps and slats in place.
 - Converted FSLTL and AIG models are still drawn when the Community folder cannot be reached, as with an unplugged drive; the app says so.

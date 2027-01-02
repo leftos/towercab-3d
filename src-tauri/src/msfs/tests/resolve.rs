@@ -8,7 +8,7 @@ use crate::msfs::listing::list_models_unified;
 use crate::msfs::resolve::{closest_candidate, ModelCandidate};
 use crate::msfs::source::{AIG_SOURCE, FSLTL_SOURCE};
 use crate::msfs::tests::{
-    aig_config, airplanes, crj_fixture, has_component, model_named, write_fixture, TempFolder,
+    paint, aig_config, airplanes, crj_fixture, has_component, model_named, write_fixture, TempFolder,
 };
 use crate::normalize_path_string;
 
@@ -110,7 +110,7 @@ fn livery_texture_dirs_exclude_sibling_liveries() {
     );
     write_fixture(&aircraft.join("model").join("B738_LOD0.gltf"), "");
     for dir in ["texture.AAL", "texture.ASA", "oci.texture_B738"] {
-        fs::create_dir_all(aircraft.join(dir)).expect("create texture folder");
+        paint(&aircraft, dir);
     }
 
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
@@ -144,13 +144,13 @@ fn livery_texture_dirs_exclude_base_model_texture_folders() {
         "[General]\nicao_type_designator=A320\n[fltsim.0]\ntitle=T Base Livery\ntexture=AAA\n",
     );
     write_fixture(&base.join("model").join("A320_LOD0.gltf"), "");
-    fs::create_dir_all(base.join("texture.AAA")).expect("create base livery folder");
+    paint(&base, "texture.AAA");
     let livery_only = airplanes(tmp.path()).join("AIGAIM_T_A320X");
     write_fixture(
         &livery_only.join("aircraft.cfg"),
         "[General]\nicao_type_designator=A320\n[fltsim.0]\ntitle=T Other Livery\ntexture=BBB\n",
     );
-    fs::create_dir_all(livery_only.join("texture.BBB")).expect("create livery folder");
+    paint(&livery_only, "texture.BBB");
 
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
 
@@ -188,6 +188,7 @@ fn texture_cfg_fallback_retried_from_aircraft_folder() {
         &aircraft.join("texture.A").join("texture.cfg"),
         "[fltsim]\nfallback.1=..\\..\\..\\texture\n",
     );
+    paint(&aircraft, "texture.A");
     write_fixture(&tmp.path().join("Texture").join("file.dds"), "");
 
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
@@ -212,7 +213,7 @@ fn aircraft_cfg_windows_1252_texture_name_finds_its_folder() {
     fs::write(aircraft.join("aircraft.cfg"), cfg).expect("write aircraft.cfg");
     write_fixture(&aircraft.join("model").join("AT45_LOD0.gltf"), "");
     for dir in ["texture.AAA", "texture.GCI \u{2013} Guardia"] {
-        fs::create_dir_all(aircraft.join(dir)).expect("create texture folder");
+        paint(&aircraft, dir);
     }
 
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
@@ -255,6 +256,9 @@ fn per_livery_model_entry_picks_its_own_gltf() {
     write_fixture(&aircraft.join("model.100").join("E170_100_LOD0.gltf"), "");
     write_fixture(&aircraft.join("model.200").join("E170_200_LOD0.gltf"), "");
 
+    paint(&aircraft, "texture.TWO");
+    paint(&aircraft, "texture.ONE");
+
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
 
     assert!(model_named(&models, "T Two Hundred")
@@ -277,6 +281,9 @@ fn empty_model_entry_uses_plain_model_folder() {
     );
     write_fixture(&aircraft.join("model").join("E190_LOD0.gltf"), "");
     write_fixture(&aircraft.join("model.dome").join("E190_Dome_LOD0.gltf"), "");
+
+    paint(&aircraft, "texture.PLN");
+    paint(&aircraft, "texture.DOM");
 
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
 
@@ -303,7 +310,7 @@ fn cargo_named_model_is_the_liverys_model() {
     write_fixture(&aircraft.join("model").join("C208_LOD0.gltf"), "");
     write_fixture(&aircraft.join("model.cp").join("T Cargo Pod_LOD0.gltf"), "");
     for dir in ["texture.POD", "texture"] {
-        fs::create_dir_all(aircraft.join(dir)).expect("create texture folder");
+        paint(&aircraft, dir);
     }
 
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
@@ -342,7 +349,7 @@ fn own_model_folder_resolves_its_model_cfg_first() {
     );
     write_fixture(&aircraft.join("pod").join("Pod_LOD0.gltf"), "");
     for dir in ["texture.POD", "texture.OTHER"] {
-        fs::create_dir_all(aircraft.join(dir)).expect("create texture folder");
+        paint(&aircraft, dir);
     }
 
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
@@ -379,6 +386,8 @@ fn index_paths_model_cfg_missing_xml_resolves_lexically() {
     );
     write_fixture(&aircraft.join("pod").join("Pod_LOD0.gltf"), "");
 
+    paint(&aircraft, "texture.POD");
+
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
 
     let expected = normalize_path_string(&aircraft.join("pod").join("Pod_LOD0.gltf"));
@@ -404,6 +413,8 @@ fn index_paths_model_cfg_keeps_cfg_case_on_windows() {
     );
     write_fixture(&aircraft.join("pod").join("Pod_LOD0.gltf"), "");
 
+    paint(&aircraft, "texture.POD");
+
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
 
     let expected = normalize_path_string(&aircraft.join("POD").join("Pod_LOD0.gltf"));
@@ -427,6 +438,8 @@ fn index_paths_base_container_keeps_cfg_case_on_windows() {
         "[General]\nicao_type_designator=A321\n[VARIATION]\nbase_container=..\\aigaim_t_b738\n\
          [fltsim.0]\ntitle=T Follower\ntexture=TX\n",
     );
+
+    paint(&follower, "texture.TX");
 
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
 
@@ -458,6 +471,8 @@ fn index_paths_model_cfg_fallback_takes_first_by_lowercased_name() {
     write_fixture(&aircraft.join("pod").join("Pod_a.gltf"), "");
     write_fixture(&aircraft.join("pod").join("Pod__.gltf"), "");
 
+    paint(&aircraft, "texture.POD");
+
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
 
     let expected = normalize_path_string(&aircraft.join("pod").join("Pod__.gltf"));
@@ -474,6 +489,8 @@ fn index_paths_model_dir_lod_tie_takes_first_by_lowercased_name() {
     );
     write_fixture(&aircraft.join("model").join("C208A_LOD0.gltf"), "");
     write_fixture(&aircraft.join("model").join("C208_LOD0.gltf"), "");
+
+    paint(&aircraft, "texture.TX");
 
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
 
@@ -501,6 +518,8 @@ fn index_paths_model_cfg_absolute_xml_path() {
     );
     write_fixture(&xml_path.with_file_name("Pod_LOD0.gltf"), "");
 
+    paint(&aircraft, "texture.POD");
+
     let models = list_models_unified(tmp.path(), &aig_config(), None, "");
 
     let expected = normalize_path_string(&xml_path.with_file_name("Pod_LOD0.gltf"));
@@ -520,7 +539,7 @@ fn gulfstream_fixture(package: &std::path::Path) -> SourceModelInfo {
         if own != "G350" {
             write_fixture(&dir.join("model").join(format!("{own}_LOD0.gltf")), "");
         }
-        fs::create_dir_all(dir.join(format!("texture.{own}"))).expect("create livery folder");
+        paint(&dir, &format!("texture.{own}"));
         fs::create_dir_all(dir.join(format!("oci.texture_{own}"))).expect("create oci folder");
     }
     fs::create_dir_all(airplanes(package).join("AIGAIM_T_G400").join("texture"))

@@ -3,9 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
-use crate::msfs::SourceModelInfo;
 use crate::msfs::cache::FolderFingerprint;
 use crate::msfs::listing::FolderScanRecords;
+use crate::msfs::SourceModelInfo;
 
 /// What a listing run must do with the cached index, decided from the folder fingerprints
 pub(super) enum IndexPlan {
@@ -165,6 +165,11 @@ pub(super) fn stored_folder_fingerprints(
         if let Some(references) = records.referenced_folders.get(name) {
             fingerprint.referenced_folders = references.clone();
         }
+        fingerprint.empty_texture_folders = records
+            .empty_texture_folders
+            .get(name)
+            .cloned()
+            .unwrap_or_default();
         let cfg_unreadable = records.unreadable_cfgs.contains(name)
             || (records.missing_cfgs.contains(name) && fingerprint.cfg_size.is_some());
         if cfg_unreadable {

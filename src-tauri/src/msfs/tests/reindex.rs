@@ -10,7 +10,7 @@ use crate::msfs::cache::{
 use crate::msfs::listing::list_models_unified;
 use crate::msfs::plan::{borrowing_folders, plan_index, IndexPlan};
 use crate::msfs::tests::{
-    add_marker, age_stored_folder_mtime, aig_config, airplanes, has_component, index_aig,
+    paint, add_marker, age_stored_folder_mtime, aig_config, airplanes, has_component, index_aig,
     index_aig_with_hook, livery_folder, marker_model, model_named, read_cache, write_cache,
     write_fixture, TempFolder,
 };
@@ -43,7 +43,7 @@ fn a_livery_added_inside_an_indexed_folder_is_indexed_on_the_next_scan() {
 
     let first = index_aig(&package, &cache_dir);
     model_named(&first, "T One");
-    fs::create_dir_all(aircraft.join("texture.NEW")).expect("create new texture folder");
+    paint(&aircraft, "texture.NEW");
     write_fixture(
         &aircraft.join("aircraft.cfg"),
         "[General]\nicao_type_designator=B738\n[fltsim.0]\ntitle=T One\ntexture=TX\n\
@@ -147,6 +147,7 @@ fn a_change_reindexes_folders_of_the_same_type_and_its_borrowers() {
         &borrower.join("texture.BB").join("texture.cfg"),
         "[fltsim]\nfallback.1=..\\..\\AIGAIM_T_B738\\texture.TX\n",
     );
+    paint(&borrower, "texture.BB");
     let first = index_aig(&package, &cache_dir);
     assert!(
         model_named(&first, "T Borrows")
@@ -224,8 +225,7 @@ fn a_partial_index_equals_a_full_index() {
     livery_folder(&package, "AIGAIM_T_B738", "B738", "T B738 One");
     livery_folder(&package, "AIGAIM_T_B738X", "B738", "T B738 Two");
     index_aig(&package, &cache_dir);
-    fs::create_dir_all(airplanes(&package).join("AIGAIM_T_A320").join("texture.TW"))
-        .expect("create texture folder");
+    paint(&airplanes(&package).join("AIGAIM_T_A320"), "texture.TW");
     write_fixture(
         &airplanes(&package)
             .join("AIGAIM_T_A320")
@@ -309,7 +309,7 @@ fn a_folder_changed_during_a_scan_is_seen_next_time() {
     livery_folder(&package, "AIGAIM_T_A320", "A320", "T Before");
     let aircraft = airplanes(&package).join("AIGAIM_T_A320");
     let hook = || {
-        fs::create_dir_all(aircraft.join("texture.NEW")).expect("create new texture folder");
+        paint(&aircraft, "texture.NEW");
         write_fixture(
             &aircraft.join("aircraft.cfg"),
             "[General]\nicao_type_designator=A320\n[fltsim.0]\ntitle=T Before\ntexture=TX\n\
@@ -387,12 +387,10 @@ fn a_folder_mtime_change_alone_reindexes_the_folder() {
     write_fixture(&aircraft.join("model").join("E190_LOD0.gltf"), "");
     let first = index_aig(&package, &cache_dir);
     assert!(
-        model_named(&first, "T Needs Texture")
-            .texture_dirs
-            .is_empty(),
+        first.iter().all(|model| model.model_name != "T Needs Texture"),
         "no texture folder exists yet"
     );
-    fs::create_dir_all(aircraft.join("texture.NEW")).expect("create texture folder");
+    paint(&aircraft, "texture.NEW");
     age_stored_folder_mtime(&cache_dir, "AIGAIM_T_E190");
 
     let second = index_aig(&package, &cache_dir);
@@ -468,7 +466,7 @@ fn a_borrower_is_reindexed_when_the_folder_it_names_gets_its_model_back() {
         &owner.join("aircraft.cfg"),
         "[General]\nicao_type_designator=B738\n[fltsim.0]\ntitle=T Owner\ntexture=TX\n",
     );
-    fs::create_dir_all(owner.join("texture.TX")).expect("create owner texture folder");
+    paint(&owner, "texture.TX");
     let borrower = airplanes(&package).join("AIGAIM_T_A320");
     write_fixture(
         &borrower.join("aircraft.cfg"),
@@ -479,7 +477,7 @@ fn a_borrower_is_reindexed_when_the_folder_it_names_gets_its_model_back() {
         &borrower.join("model.cp").join("model.cfg"),
         "[models]\nnormal=..\\..\\AIGAIM_T_B738\\model\\B738.xml\n",
     );
-    fs::create_dir_all(borrower.join("texture.TX")).expect("create borrower texture folder");
+    paint(&borrower, "texture.TX");
 
     let first = index_aig(&package, &cache_dir);
     assert!(

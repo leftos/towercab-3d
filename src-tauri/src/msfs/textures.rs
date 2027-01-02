@@ -149,6 +149,25 @@ fn fallback_inside_package(target: &Path, root: &Path, cfg_path: &Path) -> Optio
     Some(canonical)
 }
 
+/// The extensions, in any case, of the files that paint a texture folder
+const PICTURE_EXTENSIONS: [&str; 6] = ["dds", "png", "jpg", "jpeg", "bmp", "tga"];
+
+/// Whether the folder itself holds a picture file.
+pub(super) fn holds_picture(dir: &Path) -> std::io::Result<bool> {
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        let picture = path.extension().is_some_and(|extension| {
+            PICTURE_EXTENSIONS
+                .iter()
+                .any(|known| extension.eq_ignore_ascii_case(known))
+        });
+        if picture && path.is_file() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// A texture folder followed by its `texture.cfg` fallbacks, as index strings
 pub(super) fn texture_dirs_with_fallbacks(texture_dir: &Path, package_root: &Path) -> Vec<String> {
     std::iter::once(texture_dir.to_path_buf())

@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::msfs::SourceModelInfo;
 use crate::msfs::fs_paths::sorted_aircraft_folders;
+use crate::msfs::SourceModelInfo;
 use crate::normalize_path_string;
 
 // =============================================================================
@@ -66,6 +66,8 @@ pub(super) struct FolderFingerprint {
     pub(super) referenced_folders: BTreeSet<String>,
     /// Whether a part of the folder could not be read, so the next listing re-reads the folder
     pub(super) incomplete: bool,
+    /// Texture folders that held no picture: lower-case name and modification time
+    pub(super) empty_texture_folders: BTreeMap<String, u64>,
 }
 
 impl FolderFingerprint {
@@ -75,12 +77,13 @@ impl FolderFingerprint {
             && self.cfg_mtime_ns == other.cfg_mtime_ns
             && self.cfg_size == other.cfg_size
             && self.incomplete == other.incomplete
+            && self.empty_texture_folders == other.empty_texture_folders
     }
 }
 
-/// Bump when the cache format or the indexed contents change. v14: a glTF with `cargo` in its name
-/// can be a folder's main model.
-pub(super) const MODEL_CACHE_VERSION: u32 = 14;
+/// Bump when the cache format or the indexed contents change.
+/// v15: a livery without paint of its own is left out.
+pub(super) const MODEL_CACHE_VERSION: u32 = 15;
 
 /// Distinguishes the temp file of each save, so two saves in one process never share one
 static CACHE_SAVE_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -164,6 +167,7 @@ fn fingerprint_folder(dir: &Path) -> FolderFingerprint {
         aircraft_type: String::new(),
         referenced_folders: BTreeSet::new(),
         incomplete: false,
+        empty_texture_folders: BTreeMap::new(),
     }
 }
 
@@ -183,6 +187,52 @@ pub(super) fn fingerprint_folders(
             (name, fingerprint_folder(&dir))
         })
         .collect())
+}
+
+/// Look again at the times of the texture folders the cached records found without a picture, and
+/// record them in the current fingerprints; a folder that is gone gets no entry
+pub(super) fn recheck_empty_texture_folders(
+    current: &mut BTreeMap<String, FolderFingerprint>,
+    cached: &BTreeMap<String, FolderFingerprint>,
+    airplanes: &Path,
+) {
+    for (folder, record) in cached {
+        if record.empty_texture_folders.is_empty() {
+            continue;
+        }
+        let Some(fingerprint) = current.get_mut(folder) else {
+            continue;
+        };
+        fingerprint.empty_texture_folders =
+            texture_folder_times(&airplanes.join(folder), &record.empty_texture_folders);
+    }
+}
+
+/// The modification times of the aircraft folder's texture folders whose lower-case name is in
+/// `names`
+fn texture_folder_times(aircraft: &Path, names: &BTreeMap<String, u64>) -> BTreeMap<String, u64> {
+    let entries = match fs::read_dir(aircraft) {
+        Ok(entries) => entries,
+        Err(e) => {
+            tracing::warn!("[MSFSDetection] Cannot list {}: {}", aircraft.display(), e);
+            return BTreeMap::new();
+        }
+    };
+    let mut times = BTreeMap::new();
+    for entry in entries {
+        match entry {
+            Ok(entry) => {
+                let name = entry.file_name().to_string_lossy().to_lowercase();
+                if names.contains_key(&name) {
+                    times.insert(name, dir_mtime_ns(&entry.path()));
+                }
+            }
+            Err(e) => {
+                tracing::warn!("[MSFSDetection] Cannot list {}: {}", aircraft.display(), e);
+            }
+        }
+    }
+    times
 }
 
 /// Get the cache file path for a model source
@@ -213,7 +263,10 @@ fn parse_model_index_cache(content: &str) -> Result<ModelIndexCache, serde_json:
 
 /// Load a source's model index cache file: None when there is none, it cannot be parsed or it has
 /// another version, an error when it could not be read
-pub(super) fn load_model_cache(cache_dir: &Path, source: &str) -> std::io::Result<Option<ModelIndexCache>> {
+pub(super) fn load_model_cache(
+    cache_dir: &Path,
+    source: &str,
+) -> std::io::Result<Option<ModelIndexCache>> {
     let cache_path = get_cache_path(cache_dir, source);
     let content = match fs::read_to_string(&cache_path) {
         Ok(content) => content,

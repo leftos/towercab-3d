@@ -6,19 +6,19 @@ use std::sync::Arc;
 
 use tauri::Emitter;
 
-use crate::msfs::SourceModelInfo;
 use crate::msfs::cache::{
-    cache_package_path, dir_mtime_ns, fingerprint_folders, save_model_cache, ModelIndexCache,
-    MODEL_CACHE_VERSION,
+    cache_package_path, dir_mtime_ns, fingerprint_folders, recheck_empty_texture_folders,
+    save_model_cache, ModelIndexCache, MODEL_CACHE_VERSION,
 };
 use crate::msfs::folder::{referenced_folders, AircraftFolder};
 use crate::msfs::fs_paths::sorted_aircraft_folders;
 use crate::msfs::plan::{
     dirty_folders, plan_index, stored_folder_fingerprints, IndexPlan, PartialScan,
 };
-use crate::msfs::resolve::{IndexContext, ModelRegistry};
+use crate::msfs::resolve::{FolderModels, IndexContext, ModelRegistry};
 use crate::msfs::source::{community_in_reach, offered_models, SavedPackage, SourceConfig};
 use crate::msfs::store::{ModelIndexStore, SourceIndex};
+use crate::msfs::SourceModelInfo;
 use crate::normalize_path_string;
 use crate::settings::MsfsModelSettings;
 
@@ -63,6 +63,8 @@ pub(super) struct FolderScanRecords {
     pub(super) missing_cfgs: BTreeSet<String>,
     /// Folders with a part other than aircraft.cfg that could not be read
     pub(super) incomplete_folders: BTreeSet<String>,
+    /// Each folder's texture folders found without a picture, with their modification times
+    pub(super) empty_texture_folders: BTreeMap<String, BTreeMap<String, u64>>,
 }
 
 /// What one scan of a package produced
@@ -114,6 +116,7 @@ pub(super) fn folder_scan_records(folders: &[AircraftFolder]) -> FolderScanRecor
         unreadable_cfgs,
         missing_cfgs,
         incomplete_folders,
+        empty_texture_folders: BTreeMap::new(),
     }
 }
 
@@ -126,6 +129,26 @@ struct ScanReport<'a> {
     app: Option<&'a tauri::AppHandle>,
     event_name: &'a str,
     after_folders: Option<&'a dyn Fn()>,
+}
+
+/// What the cached index holds of a folder a partial scan does not resolve again
+fn reused_folder(partial: Option<&PartialScan>, name: &str) -> FolderModels {
+    let Some(partial) = partial else {
+        return FolderModels::default();
+    };
+    FolderModels {
+        models: partial
+            .stored_models
+            .iter()
+            .filter(|model| model.folder_name == name)
+            .cloned()
+            .collect(),
+        empty_texture_folders: partial
+            .cached_folders
+            .get(name)
+            .map(|record| record.empty_texture_folders.clone())
+            .unwrap_or_default(),
+    }
 }
 
 /// Read every aircraft folder, register the models each offers, and resolve the liveries of dirty
@@ -157,7 +180,7 @@ fn scan_package(
     }
     let parse_duration = parse_start.elapsed();
 
-    let records = folder_scan_records(&folders);
+    let mut records = folder_scan_records(&folders);
     let dirty: Option<BTreeSet<String>> = partial.map(|partial| {
         dirty_folders(
             partial.cached_folders,
@@ -173,7 +196,6 @@ fn scan_package(
         config,
         package_root: &package_root,
     };
-    let stored: &[SourceModelInfo] = partial.map_or(&[], |partial| partial.stored_models);
     let mut models = Vec::new();
     let mut reindexed = 0;
     let mut last_reported_pct = 0;
@@ -182,17 +204,16 @@ fn scan_package(
             Some(dirty) => dirty.contains(&folder.name),
             None => true,
         };
-        if fresh {
+        let offered = if fresh {
             reindexed += 1;
-            models.extend(context.folder_models(folder));
+            context.folder_models(folder)
         } else {
-            models.extend(
-                stored
-                    .iter()
-                    .filter(|model| model.folder_name == folder.name)
-                    .cloned(),
-            );
-        }
+            reused_folder(partial, &folder.name)
+        };
+        models.extend(offered.models);
+        records
+            .empty_texture_folders
+            .insert(folder.name.clone(), offered.empty_texture_folders);
         report_index_progress(
             report.app,
             report.event_name,
@@ -315,11 +336,14 @@ pub(super) fn index_source_with_hooks(
     let _scan = source.scan.lock();
     let start_time = std::time::Instant::now();
     // Taken before anything is read, so a folder that changes during the scan differs next time
-    let Ok(fingerprints) = fingerprint_folders(package, config.folder_prefix) else {
+    let Ok(mut fingerprints) = fingerprint_folders(package, config.folder_prefix) else {
         return Vec::new();
     };
     let airplanes_mtime_ns = dir_mtime_ns(&airplanes);
     let cached = source.index_of(&package_path);
+    if let Some(cache) = &cached {
+        recheck_empty_texture_folders(&mut fingerprints, &cache.folders, &airplanes);
+    }
     let plan = cached.as_ref().map_or(IndexPlan::Full, |cache| {
         plan_index(
             &cache.folders,
