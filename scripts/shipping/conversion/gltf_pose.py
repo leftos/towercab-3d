@@ -326,17 +326,66 @@ def _pitch_at(source: _Source, clip: dict, node: int, share: float) -> float | N
     What another surface clip moves below the node, a trim tab say, is no part of the surface, unless
     nothing that can be measured is left without it.
     """
-    nodes = list(source.gltf['nodes'])
-    above = set(_ancestors(source, node))
-    for channel in clip.get('channels', []):
-        target, path = channel['target']['node'], channel['target']['path']
-        if target not in above and path in VALUE_FORMATS:
-            value = _value_at(source, clip['samplers'][channel['sampler']], path, share)
-            if value is not None:
-                nodes[target] = {**nodes[target], path: value}
+    nodes = _nodes_at(source, clip, share, set(_ancestors(source, node)))
     others = {channel['target']['node'] for other in source.surfaces if other is not clip for channel in other.get('channels', [])}
     pitch = _pitch(_points_under(source, nodes, node, others - {node}))
     return pitch if pitch is not None else _pitch(_points_under(source, nodes, node, set()))
+
+
+def _nodes_at(source: _Source, clip: dict, share: float, left_out: set[int]) -> list[dict]:
+    """The nodes of the document as the clip puts them at a share of its time, those in `left_out` as they stand."""
+    nodes = list(source.gltf['nodes'])
+    for channel in clip.get('channels', []):
+        target, path = channel['target']['node'], channel['target']['path']
+        if target not in left_out and path in VALUE_FORMATS:
+            value = _value_at(source, clip['samplers'][channel['sampler']], path, share)
+            if value is not None:
+                nodes[target] = {**nodes[target], path: value}
+    return nodes
+
+
+def joint_motions(gltf: dict, bin_data: bytearray, clip: dict, share: float, skin: dict) -> np.ndarray:
+    """How a clip moves each joint of a skin from its start to a share of its time.
+
+    Args:
+        gltf: The glTF document.
+        bin_data: The document's one buffer.
+        clip: The animation.
+        share: The share of the clip's time, from 0 to 1.
+        skin: The skin; its vertices are in the frame of the parent of its skeleton, else of its first joint.
+
+    Returns:
+        A matrix for each joint, in the frame of the skin's vertices.
+
+    Raises:
+        KeyError, IndexError, ValueError, np.linalg.LinAlgError: When the clip or a node cannot be read or turned back.
+    """
+    parents = {child: index for index, node in enumerate(gltf['nodes']) for child in node.get('children', [])}
+    source = _Source(gltf, bin_data, '', parents, [])
+    start, end = (_nodes_at(source, clip, at, set()) for at in (0.0, share))
+    placing = parents.get(skin.get('skeleton', skin['joints'][0]))
+    frame = np.eye(4) if placing is None else _world_matrix(source, start, placing)
+    moved = [_world_matrix(source, end, joint) @ np.linalg.inv(_world_matrix(source, start, joint)) for joint in skin['joints']]
+    return np.linalg.inv(frame) @ np.stack(moved) @ frame
+
+
+def _world_matrix(source: _Source, nodes: list, index: int) -> np.ndarray:
+    """The matrix that takes the frame of a node to model space."""
+    matrix = _local_matrix(nodes[index])
+    for above in _ancestors(source, index):
+        matrix = _local_matrix(nodes[above]) @ matrix
+    return matrix
+
+
+def read_accessor(gltf: dict, bin_data: bytearray, accessor_index: int) -> np.ndarray:
+    """The elements of an accessor as rows of floats.
+
+    Raises:
+        KeyError, IndexError, ValueError: When it is sparse, of an unknown type, or reads past the buffer.
+    """
+    if 'sparse' in gltf['accessors'][accessor_index]:
+        raise ValueError(f"accessor {accessor_index} is sparse")
+    return _read(_Source(gltf, bin_data, '', {}, []), accessor_index)
 
 
 def _ancestors(source: _Source, node: int) -> list[int]:

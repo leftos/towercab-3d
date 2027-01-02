@@ -16,6 +16,8 @@ Load the source GLTF JSON and binary buffer.
 
 AIG's models carry chocks, open doors with stairs, tie-down ropes and covers, which MSFS shows only while the aircraft stands still with its lights off. The rule is in the package's behaviour file, not in the glTF, and the app draws none of these parts.
 
+FSLTL's Citation CJ4 and King Air 350 carry a fuel hose and a power cable of the same kind.
+
 `leave_out_ground_parts` in `gltf_ground_parts.py` takes the mesh and morph weights from every node whose name starts with one of `GROUND_PART_PREFIXES` (in any case), and from its descendants, before the images and materials are read. The nodes stay, so node indices and clips stay valid; the last step drops what nothing names ("Buffer Assembly").
 
 ### 2. Animation Detection
@@ -289,6 +291,8 @@ A control surface clip (`aileron`, `elevator` or `rudder` in its name, trim tabs
 Many elevator clips only droop, so an end is neutral. The converter measures the pitch of the surface under the node at the start, middle and end: the node takes the more level end when its pitch is under `LEVEL_PITCH` and the middle is not more level by over `MIDDLE_OVERRULES_END_BY`. A surface too small to measure takes the middle.
 
 A surface clip whose data cannot be read or measured keeps its first pose, with a warning.
+
+The flaperons of AIG's 787 are skinned parts, which a clip moves through joints alone, so posing nodes leaves them as modelled, far up. `pose_skinned_meshes` in `gltf_skin_pose.py` runs while the skins are still there: it moves the vertices and normals of every mesh skinned to a joint of the clips in `LEVEL_SHARES` by the motion of its joints, to the share of the clip where the flaperon is in line with the flaps. The moved lists are new ones, so a primitive that shares the old ones keeps them. A mesh that cannot be read stays as it is, with a warning.
 
 ### Steering Animation Neutral Position (Fixed)
 

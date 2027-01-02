@@ -1,10 +1,10 @@
-"""The parts MSFS shows only on a parked aircraft: chocks, open doors with stairs, tie-down ropes and covers.
+"""The parts MSFS shows only on a parked aircraft: chocks, open doors with stairs, tie-down ropes, covers, a fuel hose and a power cable.
 
 A package's behaviour file shows them while the aircraft stands still with its lights off, and the app draws none of them.
 """
 
 # The starts of the names of such nodes, lower case
-GROUND_PART_PREFIXES = ("custom_part_vis_blocks_vc", "custom_part_vis_covers")
+GROUND_PART_PREFIXES = ("custom_part_vis_blocks_vc", "custom_part_vis_covers", "ground_fuelpipe", "ground_gpupipe")
 
 
 def leave_out_ground_parts(gltf: dict) -> None:

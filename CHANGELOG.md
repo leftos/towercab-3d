@@ -50,6 +50,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - The Dash 8, A330, A380 and some other converted aircraft no longer stand up to 0.7 m above the ground.
 - The wheels of FSLTL's new Twin Otter now turn as it taxis.
 - AIG's business jets and light aircraft no longer fly with chocks, open doors, stairs and tie-down ropes.
+- AIG's 787 no longer stands and flies with a flap on each wing turned up.
+- FSLTL's Citation CJ4 and King Air 350 no longer carry a fuel hose and a power cable.
 - AIG's Learjets are now drawn at their real size; they were up to 23% too large.
 - Twelve FSLTL liveries, such as Volaris El Salvador and Sky Express, now show their paint instead of plain grey.
 - An airline's aircraft now wears its normal livery where you have it, not a special one that happened to come first, as with Air Serbia's A320.
