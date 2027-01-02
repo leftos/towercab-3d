@@ -4,9 +4,9 @@ import type { WaterShape } from '@/utils/waterShapes'
 /**
  * What lakes and rivers are in a water mask, whose sea is 255 and whose land is 0
  *
- * `seaMirror.glsl.ts` marks it as water for the snow, but it stays under the value from which water mirrors the sky.
+ * It decides what `seaMirror.glsl.ts` makes of them: at the sea's value they mirror the sky and carry the snow's mark.
  */
-export const LAKE_MASK = 102
+export const LAKE_MASK = 255
 
 /** Texels along a side of the mask made for a tile that came as all land, as many as the terrain's own shore tiles have */
 const MASK_SIZE = 256

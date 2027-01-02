@@ -33,6 +33,7 @@ import { resolveViewportGraphics } from '@/utils/viewportGraphics'
 import { useAgentHarness } from '../../hooks/useAgentHarness'
 import { useAircraftInterpolation } from '../../hooks/useAircraftInterpolation'
 import { useAircraftModels } from '../../hooks/useAircraftModels'
+import { useAirportWater } from '../../hooks/useAirportWater'
 import { useAutoAirportSwitch } from '../../hooks/useAutoAirportSwitch'
 import { useBuildingEffects } from '../../hooks/useBuildingEffects'
 import { useBuildingLitHour } from '../../hooks/useBuildingLitHour'
@@ -338,8 +339,8 @@ function CesiumViewer({
     blendDistance: terrainBlendDistance,
   })
 
-  // Without shapes the terrain keeps the water it came with
-  useWaterShapes(viewer, null)
+  // Until the airport's shapes are there, and where it has none, the terrain keeps the water it came with
+  useWaterShapes(viewer, useAirportWater(currentAirport?.icao ?? null))
 
   // =========================================================================
   // 3. Lighting and Shadow Configuration

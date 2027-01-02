@@ -67,9 +67,9 @@ ${BEFORE_TONEMAPPING}#endif
 export const SEA_MIRROR_BODY = /* glsl */ `
     vec3 ray = normalize(positionEyeCoordinates);
     float down = degrees(asin(clamp(-dot(ray, enuToEye[2]), 0.0, 1.0)));
-    // The mask is blurred at the shore: under a half nothing mirrors, neither land nor the lakes (LAKE_MASK in waterPaint.ts).
+    // The mask is blurred at the shore: under a half nothing mirrors. Lakes and rivers (LAKE_MASK in waterPaint.ts) mirror as sea does.
     float water = smoothstep(0.5, 0.67, maskValue);
-    // The mark for the snow takes in the lakes, half way down their blurred edge.
+    // The mark for the snow reaches further out on the blurred shore than the mirror does.
     float marked = smoothstep(0.15, 0.25, maskValue);
     float share = seaMirrorShare(down) * u_seaMirror * water;
     // A tile's further imagery passes start clear and are blended by their alpha, so only the first can carry the mark.

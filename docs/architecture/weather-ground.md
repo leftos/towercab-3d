@@ -30,7 +30,7 @@ Snow is a term of the weather composite pass, over the finished picture (`SNOW_C
 
 It is drawn under Weather effects and Rain and snow, in every view and at every quality. Far snow fades into the haze, and into CesiumJS's own fog only while that fog is drawn.
 
-Terrain, 3D buildings and the scenery in the globe's depth copy turn white where level. Where the scene's depth is nearer than that copy a model stands in front and stays clean: aircraft, vehicles, cabs, control towers, and scenery whose manifest sets `takesSnow` false. Runways, taxiways and inland lakes are covered like any ground; a lake or river painted into the water mask stays clean like the sea, but no shapes are given ("The Sea" in [sky-and-light](sky-and-light.md)).
+Terrain, 3D buildings and the scenery in the globe's depth copy turn white where level. Where the scene's depth is nearer than that copy a model stands in front and stays clean: aircraft, vehicles, cabs, control towers, and scenery whose manifest sets `takesSnow` false. Runways and taxiways are covered like any ground. Lakes and rivers painted into the water mask stay clean like the sea ("The Sea" in [sky-and-light](sky-and-light.md)); without an airport's shapes, only the water the terrain came with stays clean.
 
 A control tower has a snow shader of its own (`TOWER_SNOW_LINES` in `utils/sceneryLight.ts`), which `utils/towerSnow.ts` switches on with the stage's snow; its glowing faces stay clean.
 

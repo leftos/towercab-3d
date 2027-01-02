@@ -98,7 +98,7 @@ The commands are the desktop window's alone: no HTTP route runs them, though `GE
 
 ### Lakes and rivers on the host
 
-`scenery_water(code)` and `GET /api/water/:icao` both call `SceneryHost::water`, which answers the JSON text of an airport's water file, or nothing when there is none. The page asks for neither.
+`scenery_water(code)` and `GET /api/water/:icao` both call `SceneryHost::water`, which answers the JSON text of an airport's water file, or nothing when there is none. The page asks through `services/waterService.ts`, the command on the desktop and the route in a browser ([Lakes and rivers](terrain-and-imagery.md#lakes-and-rivers-usewatershapes-after-step-2a)).
 
 The release and the airport's place in the archive come from the saved list; a water call fetches no list. The file is the entry's byte range of `water.bin` in the release `water-{N}`, and only status 206 is taken, since a server that ignores the range answers 200 with the whole archive.
 
@@ -108,7 +108,7 @@ A kept file with the listed checksum is answered without a fetch. When the liste
 
 In debug builds, `TC3D_WATER_DIR` names a folder of `water-{ICAO}.json.gz` files as `build-water.py` cuts them, which is read in place of the list and the download.
 
-**In the page:** `stores/sceneryStore.ts` owns the calls, so closing the screen changes no download. The app starts it and fetches the list at each start, and the Official scenery page fetches it again when the screen opens. The page is `components/UI/mods/OfficialSceneryPage.tsx`, its card and page states and its focus rule are in `utils/sceneryCards.ts`, and `hooks/useSceneryPictures.ts` gets the pictures.
+**In the page:** `stores/sceneryStore.ts` owns the scenery calls, so closing the screen changes no download. The app starts it and fetches the list at each start, and the Official scenery page fetches it again when the screen opens. The page is `components/UI/mods/OfficialSceneryPage.tsx`, its card and page states and its focus rule are in `utils/sceneryCards.ts`, and `hooks/useSceneryPictures.ts` gets the pictures.
 
 **Offers** (desktop only): `components/UI/SceneryBanner.tsx` offers the selected airport's scenery and follows the download started there, `components/UI/ScenerySplash.tsx` tells of official scenery, and `AirportSelector` marks airports that have it listed or installed. What each shows is decided in `utils/sceneryOffers.ts` (`sceneryBannerView`, `scenerySplashDecision`, `hasOfficialScenery`).
 

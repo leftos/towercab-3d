@@ -858,6 +858,8 @@ TowerCab 3D displays real-time weather based on METAR reports.
 
 **Snow on the Ground:**
 - At an airport, snow left by the last day's reports lies on the ground and on level roofs, in every view (the top-down one and insets too) and at every Weather quality. Aircraft, vehicles and the tower cab stay clean; runways and taxiways are covered like the grass
+- Lakes and rivers stay free of snow, like the sea. Their shapes are downloaded the first time you visit an airport, and the PC running TowerCab 3D keeps them. Without internet on that first visit, or where there are none to download, snow may lie on them like on the ground
+- The ground loads again once when the shapes arrive. Far off, very small lakes and narrow rivers may look broken up
 - Needs Rain and snow on, and is not drawn with the Logarithmic depth buffer graphics setting off
 
 **Drifting and Blowing Snow:**
@@ -1150,7 +1152,7 @@ Cloud cover in the weather report darkens all of these too, unless weather effec
 
 Clouds, METAR fog, rain, snow and wet ground follow the hour too; under cloud cover, clouds and fog get darker from dusk on, and by day cover does not change their light. With Day and night light off everything keeps its daylight look, and scenery lamps do not glow.
 
-**The sea:** With Day and night light on, water mirrors some of the sky when the sun is low, most toward the horizon and at full strength once the sun is 5 degrees up or lower, except in the top-down view; clouds make the reflection darker and greyer.
+**Water:** With Day and night light on, the sea, lakes and rivers mirror some of the sky when the sun is low, most toward the horizon and at full strength once the sun is 5 degrees up or lower, except in the top-down view; clouds make the reflection darker and greyer.
 
 **3D buildings at night:** With Day and night light on, the sun does not light 3D buildings while it is at or below the horizon, and its direct light fades in over about the first 3 degrees above it. After dusk the sky light on them turns a bluish grey, like the ground, and they reflect little of it. Lit windows still glow.
 
@@ -1255,7 +1257,7 @@ The main view takes 50 to 5000 tiles. Insets take Same as main view, 50 tiles or
 
 The last icon in the column. It shows the app version, on the desktop and in remote browsers alike.
 
-Then comes **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", the licence line for the building types near airports, the Copernicus DEM notice for runway heights, the X-Plane (GNU GPL) line for taxiways and aprons, and any source credits that come with the building-type data (plain text).
+Then comes **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", the licence line for the building types, lakes and rivers near airports, the Copernicus DEM notice for runway heights, the X-Plane (GNU GPL) line for taxiways and aprons, and any source credits that come with the building-type data (plain text).
 
 After those comes every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
 

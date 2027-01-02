@@ -52,7 +52,7 @@ describe('buildMapCreditList', () => {
       { kind: 'fixed', text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
       {
         kind: 'fixed',
-        text: 'Building types near airports are derived from OpenStreetMap and are available under the ODbL.',
+        text: 'Building types, lakes and rivers near airports are derived from OpenStreetMap and are available under the ODbL.',
         href: 'https://opendatacommons.org/licenses/odbl/1-0/',
       },
       {
@@ -119,7 +119,7 @@ describe('buildMapCreditList', () => {
       { kind: 'fixed', text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
       {
         kind: 'fixed',
-        text: 'Building types near airports are derived from OpenStreetMap and are available under the ODbL.',
+        text: 'Building types, lakes and rivers near airports are derived from OpenStreetMap and are available under the ODbL.',
         href: 'https://opendatacommons.org/licenses/odbl/1-0/',
       },
       {
@@ -162,7 +162,7 @@ describe('buildMapCreditList', () => {
       { kind: 'fixed', text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
       {
         kind: 'fixed',
-        text: 'Building types near airports are derived from OpenStreetMap and are available under the ODbL.',
+        text: 'Building types, lakes and rivers near airports are derived from OpenStreetMap and are available under the ODbL.',
         href: 'https://opendatacommons.org/licenses/odbl/1-0/',
       },
       {

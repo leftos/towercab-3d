@@ -165,9 +165,10 @@ describe('the mark on water', () => {
 
   it.each([
     { name: 'land', texel: 0, mirrored: 0, marked: 0 },
-    { name: 'a lake', texel: LAKE_MASK, mirrored: 0, marked: 1 },
+    { name: 'a lake', texel: LAKE_MASK, mirrored: 1, marked: 1 },
     { name: 'the sea', texel: 255, mirrored: 1, marked: 1 },
-    { name: "half a lake's edge", texel: LAKE_MASK / 2, mirrored: 0, marked: 0.5 },
+    { name: 'a blurred shore under half way', texel: 102, mirrored: 0, marked: 1 },
+    { name: 'the outer fringe of a blurred shore', texel: 51, mirrored: 0, marked: 0.5 },
   ])('tells what mirrors from what is marked: $name', ({ texel, mirrored, marked }) => {
     const lines = SEA_MIRROR_BODY.match(/float (water|marked) = .*;/g) ?? []
     const smoothstep = (low: number, high: number, x: number) => {

@@ -4,7 +4,9 @@
 
 ### `building-types/`, `aerodromes.json.gz` and `water-<ICAO>.json.gz`
 
-Databases derived from OpenStreetMap: the per-airport building-type lookup (OSM tags around each building near a towered airport, with contributions from Overture Maps Foundation places data and the FAA Digital Obstacle File), the aerodrome boundaries of towered airports, and the lakes and rivers around them, cut into files outside this repository, which `scripts/scenery/publish.ts` publishes as `water.bin` in `water-{N}` releases of `leftos/towercab-3d-scenery`. The app does not read them.
+Databases derived from OpenStreetMap: the per-airport building-type lookup (OSM tags around each building near a towered airport, with contributions from Overture Maps Foundation places data and the FAA Digital Obstacle File), the aerodrome boundaries of towered airports, and the lakes and rivers around them, cut into files outside this repository, which `scripts/scenery/publish.ts` publishes as `water.bin` in `water-{N}` releases of `leftos/towercab-3d-scenery`.
+
+The app downloads an airport's lakes and rivers when the airport is selected and draws them as water.
 
 - **Files:** `src/renderer/public/building-types/` (`<ICAO>.json`, `index.json`, with its own `LICENSE-ODbL-1.0.txt`, `README.txt` and the Overture licence texts below), `src-tauri/resources/aerodromes.json.gz`; `water-<ICAO>.json.gz` and their `index.json` in the water build's output folder; `water.bin` in the `water-{N}` releases
 - **Source:** [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors; the [FAA Digital Obstacle File](https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/dof/) (a US government work, no licence needed); [Overture Maps Foundation](https://overturemaps.org) places data for the lookup
