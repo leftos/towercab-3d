@@ -107,6 +107,12 @@ export interface DrawnFog {
   densityPerMeter: number
   /** Camera position the fog is drawn from, earth-fixed, in meters */
   cameraPosition: Cesium.Cartesian3
+  /** Height in which the fog thins to 1 / e, meters */
+  heightScaleM: number
+  /** Optical depth of the fog at the ground over 1 / densityPerMeter */
+  extinction: number
+  /** The camera's height over the ground the fog lies on, meters */
+  cameraHeightM: number
 }
 
 /**

@@ -7,6 +7,7 @@ import { useBinocularKeys } from '@/hooks/useBinocularKeys'
 import { useFrameListeners } from '@/hooks/useFrameListeners'
 import { useHaze } from '@/hooks/useHaze'
 import { useInsetTurns } from '@/hooks/useInsetTurns'
+import { useLamps } from '@/hooks/useLamps'
 import { usePushbackTugs } from '@/hooks/usePushbackTugs'
 import { useReferencePosition } from '@/hooks/useReferencePosition'
 import { useTowerGround } from '@/hooks/useTowerGround'
@@ -437,6 +438,14 @@ function CesiumViewer({
     outsideLight,
   )
   usePushbackTugs({ viewer, drawnRef, outsideLight, airportIcao: currentAirport?.icao ?? null })
+  useLamps(viewer, {
+    drawnRef,
+    interpolatedAircraft,
+    runways: currentRunways,
+    airportIcao: currentAirport?.icao ?? null,
+    isTopDown: viewMode === 'topdown',
+    sunElevation: enableLighting ? sunElevation : null,
+  })
 
   // =========================================================================
   // 7. Datablock Label Rendering

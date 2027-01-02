@@ -1570,6 +1570,8 @@ describe('useDrawnFogSource', () => {
     const viewer = fakeViewer()
     const refs = {
       stage: { current: { enabled: true } },
+      frame: { current: null },
+      inputs: { current: { fogExtinction: 3 } },
       fog: { current: { density: stageFogDensity(2, 1) } },
     } as unknown as Parameters<typeof useDrawnFogSource>[2]
     hookState.begin()
