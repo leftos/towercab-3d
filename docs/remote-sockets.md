@@ -4,7 +4,7 @@ This document covers what travels between the host and remote browsers over WebS
 
 ## Observations Broadcasting
 
-All data sources (VATSIM, vNAS, RealTraffic) are unified into a single broadcast channel.
+All data sources (VATSIM, vNAS, RealTraffic) are unified into a single broadcast channel. The main window puts its aircraft into it with the commands in `src-tauri/src/server/relay_commands.rs`.
 
 A main window watching a buffer replay still broadcasts each live update as it arrives, so insets and remote browsers stay live; with an imported file open it broadcasts none (`docs/architecture/aircraft-replay.md`, "Live updates during a buffer replay").
 
@@ -67,6 +67,7 @@ pub enum ObservationMessage {
     Observations { data: Vec<ObservationData> },
     Removals { callsigns: Vec<String> },
     SourceDrops { drops: Vec<SourceDropData>, sent_at: u64 },
+    History { socket: u64, aircraft: AircraftHistoryData, sent_at: u64 },   // "history"; "socket" is not on the wire
     Subscriptions { facilities: Vec<String> },
     SessionFacilities { session_facilities: Vec<String>, subscribed_facilities: Vec<String> },   // "session_facilities" on the wire
     Init { session_facilities: Vec<String>, subscribed_facilities: Vec<String>, vnas_state: String, cache_generation: u64 },
@@ -80,6 +81,8 @@ pub enum ObservationMessage {
 ### Connection Life
 
 The host greets each observations socket with `init`, `airport_sync` and `heartbeat`, then sends a WebSocket ping and a `heartbeat` every 10 s. The heartbeat is for the page, whose script cannot see pings.
+
+Each socket has a number, which the page is never told. Once the greeting is sent, the host emits `observations-socket-ready` with it to the main window ("Pushback History").
 
 The host closes a socket (`SocketEnd` in `src-tauri/src/server/observations.rs`) in these cases, besides the page's own close and a broken connection:
 
@@ -117,6 +120,16 @@ The `source_drops` message is `{ drops: [{ callsign, source, seed, at }], sent_a
 
 After a lost or overtaken message, the browser keeps preferring the last vNAS data until the preference for recent vNAS (`VNAS_PREFERENCE_THRESHOLD_MS`) ends.
 
+### Pushback History
+
+A browser that connects, or connects again, is sent the earlier reports of each aircraft being pushed back, so that it shows the tugs already there. The main window answers `observations-socket-ready` with one `send_aircraft_history` command per aircraft (`sendHistoryToBrowser` in `SettingsSharedWorkerService.ts`). Which aircraft and which samples are as for a new inset (`docs/inset-architecture.md`, "A new inset's history").
+
+The `history` message is `{ aircraft: { callsign, observations, lastListedAt }, sent_at }`, with observations in the unified format above. It takes the broadcast channel of the live reports: every socket receives it, and only the one it is for sends it to its page.
+
+Nothing keeps two commands to the host in order, so the main window's later observations, removals and source drops wait until the host has taken the history. A history that fails is logged and lets them through.
+
+`toPushHistory` in `useRemoteObservations.ts` moves each receive time and `lastListedAt` to the browser's clock, so that each keeps its age. `addHistory` merges the history and hands it on to the browser's insets. A browser playing its own replay or file applies nothing.
+
 ### Data Flow
 
 ```
@@ -145,6 +158,10 @@ Host Frontend                  Rust Backend               Remote Client
       │                             │───── heartbeat ─────────>│
       │                             │  (then every 10 s,       │
       │                             │   with a ping)           │
+      │<── observations-socket-ready│                          │
+      │    (Tauri event)            │                          │
+      │ send_aircraft_history() ───>│                          │
+      │ (one per pushed aircraft)   │───── history ───────────>│
       │                             │                          │
       │                             │───── observations ──────>│
       │                             │  (batch of aircraft)     │
@@ -200,6 +217,10 @@ function applyMessage(message: WebSocketMessage): void {
 
     case 'source_drops':
       applySourceDrops(toSourceDrops(message, Date.now()))
+      break
+
+    case 'history':
+      addHistory(toPushHistory(message, Date.now()))
       break
 
     case 'subscriptions':

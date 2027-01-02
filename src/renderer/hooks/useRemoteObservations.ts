@@ -13,6 +13,7 @@
  * - `observations`: Batch of aircraft position updates
  * - `removals`: Aircraft that have disconnected
  * - `source_drops`: Sources whose data ended, with what each aircraft carries on from
+ * - `history`: After connect, the earlier reports of one aircraft being pushed back
  * - `subscriptions`: Current vNAS subscriptions (when changed)
  * - `session_facilities`: The session's airports with the subscriptions, when the airports change
  * - `airport_sync`: Airport synchronization for RealTraffic mode
@@ -29,7 +30,8 @@
 
 import { useEffect } from 'react'
 import { openRemoteSocket, type RemoteSocket } from '@/services/remoteSocket'
-import type { RemoteObservationData, RemoteSourceDrop } from '@/types'
+import type { PushHistory } from '@/stores/timeline/pushHistory'
+import type { RemoteAircraftHistory, RemoteObservationData, RemoteSourceDrop } from '@/types/remote'
 import { SOURCE_DISPLAY_DELAYS } from '../constants/aircraft-timeline'
 import { useAircraftTimelineStore } from '../stores/aircraftTimelineStore'
 import type { SourceDrop } from '../stores/heldUpdates'
@@ -103,6 +105,29 @@ export function toSourceDrops(message: { drops: RemoteSourceDrop[]; sent_at: num
   }))
 }
 
+/**
+ * Map a history message from the host's WebSocket into what `addHistory` takes. Each receipt, and the time VATSIM last
+ * listed the aircraft, is moved to this browser's clock so that it keeps the age it had when the host sent it; the
+ * observed times stay the source's own.
+ *
+ * @param message - The message as the host sent it
+ * @param now - Local receive time in ms
+ * @returns The history of the one aircraft
+ */
+function toPushHistory({ aircraft, sent_at }: Omit<HistoryMessage, 'type'>, now: number): PushHistory {
+  const onThisClock = (hostTime: number) => now - (sent_at - hostTime)
+  const { callsign, lastListedAt } = aircraft
+  const reports = aircraft.observations.map((obs) => toTimelineObservation(obs, onThisClock(obs.receivedAt)))
+  const history = {
+    callsign,
+    observations: reports.map(({ observation }) => observation),
+    // Every report names the same flight plan and type
+    metadata: reports[0].metadata,
+    lastListedAt: lastListedAt === null ? null : onThisClock(lastListedAt),
+  }
+  return { sentAt: now, aircraft: [history] }
+}
+
 // Types for WebSocket messages (match Rust types in server/observations.rs)
 
 interface InitMessage {
@@ -127,6 +152,12 @@ interface RemovalsMessage {
 interface SourceDropsMessage {
   type: 'source_drops'
   drops: RemoteSourceDrop[]
+  sent_at: number
+}
+
+interface HistoryMessage {
+  type: 'history'
+  aircraft: RemoteAircraftHistory
   sent_at: number
 }
 
@@ -162,6 +193,7 @@ type WebSocketMessage =
   | ObservationsMessage
   | RemovalsMessage
   | SourceDropsMessage
+  | HistoryMessage
   | SubscriptionsMessage
   | SessionFacilitiesMessage
   | AirportSyncMessage
@@ -212,6 +244,10 @@ function applyMessage(message: WebSocketMessage): void {
 
     case 'source_drops':
       useAircraftTimelineStore.getState().applySourceDrops(toSourceDrops(message, Date.now()))
+      break
+
+    case 'history':
+      useAircraftTimelineStore.getState().addHistory(toPushHistory(message, Date.now()))
       break
 
     case 'subscriptions':

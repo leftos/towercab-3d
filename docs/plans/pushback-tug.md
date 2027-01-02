@@ -37,7 +37,7 @@ These are written procedures and accident reports. No video was watched for this
 - **A push rule exists.** `isPushingBack` (`utils/aircraft/pushback.ts`) is true between 0.5 and 8 kt with the track more than 90 degrees off the heading. It is a one-frame test for the phase label and the wheel spin, with no memory, so it flickers where a tug may not.
 - **The nose wheel is read from the model.** `ModelGroundData` holds the lowest point of the model, gear up and gear down, and the nose wheel with its steering ("Where the nose wheel is").
 - **Aircraft are pooled primitives.** `useAircraftModels` poses up to `AIRCRAFT_POOL_SIZE` (100) `Cesium.Model` primitives in `preRender`; `utils/aircraft/modelPool.ts` holds the bookkeeping, and a hidden model skips most updates.
-- **Every window works out motion itself.** Insets and remote browsers get raw observations and run the same timeline store and hook, so each works its tugs out from observations. A window that opens in mid-push lacks the earlier ones: a new inset is sent them (`aircraft-history`, `docs/inset-architecture.md`), a browser is not (TC3D-1033).
+- **Every window works out motion itself.** Insets and remote browsers get raw observations and run the same timeline store and hook, so each works its tugs out from observations. A window that opens in mid-push lacks the earlier ones: a new inset is sent them (`aircraft-history`, `docs/inset-architecture.md`), and so is a browser that connects (`history`, `docs/remote-sockets.md`).
 - **The drawn state has no source.** `InterpolatedAircraftState` does not say which feed drew it, and `TimelineInterpolationResult.source` is the newest report's, which reads `vatsim` just after a VATSIM report even while vNAS samples are drawn. The tug must look at the samples.
 - **RealTraffic's heading may be its track.** With no true heading in the data, `RealTrafficService` uses the track and the sample carries `headingIsTrue: false`. The relay carries the flag to remote browsers. Its reports come 2 to 3 s apart, not every second.
 - **Drawn motion runs behind.** A vNAS aircraft is drawn about 1.15 s late, so one newer sample is usually already known. The timeline keeps 5 minutes of samples, up to 400.
@@ -108,8 +108,8 @@ How often a parked aircraft would raise a false tug, worked out with random posi
 
 - **Scrub:** the phase follows from the displayed instant alone, forwards or backwards, and no fade plays on the frame after a jump.
 - **Replay of the live buffer, and imported timelines:** the samples keep their source, so tugs appear as they did live. The old replay format marks every sample `replay`, with no source and VATSIM's 15 s spacing, and shows none.
-- **First seen in mid-push:** a new inset is sent the earlier samples, so it finds the same push. Any other window's tug fades in hitched once the samples received reach the distance. There is no need to have seen the aircraft stand first.
-- **First seen after the push:** a new inset is sent the samples while the tug is not gone for good. Any other window knows of no backward step, so no tug.
+- **First seen in mid-push:** a new inset or browser is sent the earlier samples, so it finds the same push. Any other window's tug fades in hitched once the samples received reach the distance. There is no need to have seen the aircraft stand first.
+- **First seen after the push:** a new inset or browser is sent the samples while the tug is not gone for good. Any other window knows of no backward step, so no tug.
 
 ## Which aircraft, and which tug
 

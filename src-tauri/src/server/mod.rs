@@ -13,6 +13,7 @@ mod observations;
 mod paths;
 mod presence;
 mod proxy;
+pub(crate) mod relay_commands;
 mod remote_log;
 mod static_files;
 #[cfg(test)]
@@ -22,7 +23,7 @@ mod test_support;
 mod tower_positions;
 mod vmr_rules;
 
-pub use observations::{ObservationData, ObservationMessage, SourceDropData};
+pub use observations::ObservationMessage;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;

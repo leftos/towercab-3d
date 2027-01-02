@@ -83,7 +83,7 @@ Main App                    SharedWorker                 Inset
 - `imagery-update`: Imagery provider settings
 - `airport-update`: Current airport ICAO, name, position, elevation, time zone (the building lights follow its local hour), tower height (`insetTowerHeight`: the view origin's where the tower position has one) and scenery
 - `register-inset`: Inset registers with viewportId; the worker passes it on to the main window
-- `aircraft-history`: Earlier samples of the aircraft being pushed back (`PushHistory`), to one new inset; not cached
+- `aircraft-history`: Earlier samples of the aircraft being pushed back (`PushHistory`), to one new inset, or to each inset of a browser page that the host has just sent them; not cached
 - `observations-update`: Raw aircraft observations with their metadata
 - `aircraft-removals`: Aircraft that have left
 - `source-drops`: A source's data ended for some aircraft (`SourceDrop[]`: callsign, source, VATSIM seed, time); not cached
@@ -140,6 +140,8 @@ Without its earlier samples a new inset would find no push in an aircraft first 
 `historiesOfPushes` picks each aircraft whose live list holds a push, that a frame drawn now would show, and whose tug is not gone for good. Its history is that list without ADS-B samples, with its metadata. Nothing is sent when there is none, during a replay or with a file open. Other aircraft start without their past.
 
 The inset's `addHistory`, in live playback alone, merges each history past the admission of live reports, for which its samples are too old (`admitHistories`). A sample both hold is there once, and the inset's own copy stays.
+
+A remote browser is sent the same histories by the host (`remote-sockets.md`, "Pushback History"). Its `addHistory` hands each on to the page's insets over the port of the live reports (`registerHistoryBroadcastCallback`).
 
 ### Source Drops
 

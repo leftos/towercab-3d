@@ -45,7 +45,7 @@ type SharedWorkerMessageType =
   | 'observations-update' // Raw observations for timeline-based interpolation
   | 'aircraft-removals' // Aircraft that have been removed
   | 'aircraft-cleared' // The main window cleared all its aircraft (no payload)
-  | 'aircraft-history' // Earlier samples of the aircraft being pushed back, for one new inset
+  | 'aircraft-history' // Earlier samples of the aircraft being pushed back, for a new inset or after a browser connects
   | 'source-drops' // A source's data ended for some aircraft, each with its VATSIM seed
   | 'model-info-update' // Model assignments for callsigns
   | 'settings-update'

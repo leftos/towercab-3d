@@ -12,6 +12,8 @@ struct RelayState {
     waiting: Arc<std::sync::Mutex<Option<broadcast::Receiver<ObservationMessage>>>>,
     open_sockets: Arc<AtomicUsize>,
     requests: mpsc::Sender<ClientRequest>,
+    /// Gets the number of a socket that has had its greeting
+    greeted: mpsc::UnboundedSender<u64>,
     /// Gets one entry for each frame the relay took from the page
     heard: mpsc::UnboundedSender<()>,
     /// Gets the reason the relay ended and the sockets still registered then
@@ -24,10 +26,13 @@ async fn relay_test_handler(
     State(state): State<RelayState>,
 ) -> Response<Body> {
     let waiting = state.waiting.lock().expect("lock the receiver").take();
+    let greeted = state.greeted.clone();
     let feed = SocketFeed {
+        id: next_socket_id(),
         greeting: vec![ObservationMessage::VnasState {
             state: "greeting".to_string(),
         }],
+        on_greeted: Box::new(move |id| greeted.send(id).expect("the test listens")),
         messages: waiting.unwrap_or_else(|| state.messages.subscribe()),
         stopped: state.stopped.subscribe(),
         requests: state.requests.clone(),
@@ -67,6 +72,7 @@ struct RelayTest {
     stopped: watch::Sender<bool>,
     open_sockets: Arc<AtomicUsize>,
     requests: mpsc::Receiver<ClientRequest>,
+    greeted: mpsc::UnboundedReceiver<u64>,
     heard: mpsc::UnboundedReceiver<()>,
     ended: mpsc::UnboundedReceiver<(SocketEnd, usize)>,
     clock: HeldClock,
@@ -98,6 +104,7 @@ impl RelayTest {
     ) -> Self {
         let clock = HeldClock::hold();
         let (requests_tx, requests) = mpsc::channel(MAX_WAITING_REQUESTS);
+        let (greeted_tx, greeted) = mpsc::unbounded_channel();
         let (heard_tx, heard) = mpsc::unbounded_channel();
         let (ended_tx, ended) = mpsc::unbounded_channel();
         let state = RelayState {
@@ -106,6 +113,7 @@ impl RelayTest {
             waiting: Arc::new(std::sync::Mutex::new(waiting)),
             open_sockets: Arc::default(),
             requests: requests_tx,
+            greeted: greeted_tx,
             heard: heard_tx,
             ended: ended_tx,
         };
@@ -121,6 +129,7 @@ impl RelayTest {
             stopped,
             open_sockets,
             requests,
+            greeted,
             heard,
             ended,
             clock,
@@ -151,6 +160,21 @@ impl RelayTest {
             .expect("the relay runs");
     }
 
+    /// Waits until the relay reports that the greeting is sent, and returns the socket's number.
+    async fn greeted_socket(&mut self) -> u64 {
+        timeout(RELAY_GUARD, self.greeted.recv())
+            .await
+            .expect("the greeting is sent within the hang guard")
+            .expect("the relay runs")
+    }
+
+    /// Reads one text frame as JSON.
+    async fn next_message(&mut self) -> serde_json::Value {
+        let (opcode, payload) = self.client.next_frame().await.expect("a message");
+        assert_eq!(opcode, 0x1, "a text frame");
+        serde_json::from_slice(&payload).expect("JSON")
+    }
+
     fn assert_open(&mut self) {
         assert!(self.ended.try_recv().is_err(), "the socket ended");
         assert_eq!(self.open_sockets.load(Ordering::SeqCst), 1);
@@ -169,6 +193,75 @@ impl RelayTest {
 
 const SOCKET_PATH: &str = "/api/observations/ws";
 const PONG: u8 = 0xA;
+
+fn removal(callsign: &str) -> ObservationMessage {
+    ObservationMessage::Removals {
+        callsigns: vec![callsign.to_string()],
+    }
+}
+
+fn history_for(socket: u64) -> ObservationMessage {
+    ObservationMessage::History {
+        socket,
+        aircraft: AircraftHistoryData {
+            callsign: "UAL1".to_string(),
+            observations: Vec::new(),
+            last_listed_at: Some(3),
+        },
+        sent_at: 4,
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_history_reaches_its_own_socket_and_leaves_the_other_open() {
+    let (messages, _) = broadcast::channel(16);
+    let mut first = RelayTest::start_from(messages.clone(), None).await;
+    let mut second = RelayTest::start_from(messages.clone(), None).await;
+    let (own, other) = (first.greeted_socket().await, second.greeted_socket().await);
+    assert_ne!(own, other);
+
+    for message in [history_for(own), removal("AFTER")] {
+        messages.send(message).expect("a subscriber");
+    }
+
+    assert_eq!(first.next_message().await["type"], "history");
+    assert_eq!(
+        first.next_message().await["callsigns"],
+        serde_json::json!(["AFTER"])
+    );
+    assert_eq!(
+        second.next_message().await["callsigns"],
+        serde_json::json!(["AFTER"])
+    );
+    first.assert_open();
+    second.assert_open();
+    first.server.abort();
+    second.server.abort();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_history_keeps_its_place_among_the_reports_after_the_greeting() {
+    let (messages, _) = broadcast::channel(16);
+    let (stopped, _) = watch::channel(false);
+    let mut test = RelayTest::connect(messages, None, stopped).await;
+    let socket = test.greeted_socket().await;
+
+    for message in [removal("BEFORE"), history_for(socket), removal("AFTER")] {
+        test.messages.send(message).expect("a subscriber");
+    }
+
+    assert_eq!(test.next_message().await["state"], "greeting");
+    assert_eq!(
+        test.next_message().await["callsigns"],
+        serde_json::json!(["BEFORE"])
+    );
+    assert_eq!(test.next_message().await["aircraft"]["callsign"], "UAL1");
+    assert_eq!(
+        test.next_message().await["callsigns"],
+        serde_json::json!(["AFTER"])
+    );
+    test.server.abort();
+}
 
 #[tokio::test(start_paused = true)]
 async fn socket_of_a_page_that_answers_pings_stays_open() {

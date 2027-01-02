@@ -45,7 +45,7 @@ import { isAbsentFromRecording, isBeyondDrawRange } from '@/stores/timeline/fram
 import { lapsesBefore, lapsesBeforeEnds, lapsesBy } from '@/stores/timeline/heldLapses'
 import { interpolateTimeline } from '@/stores/timeline/interpolateTimeline'
 import { forgetReplayOnly } from '@/stores/timeline/loneReport'
-import { admitHistories } from '@/stores/timeline/pushHistory'
+import { admitHistories, type PushHistory } from '@/stores/timeline/pushHistory'
 import {
   bufferDurationMs,
   drawnTimelines,
@@ -118,11 +118,14 @@ type RemovalBroadcastCallback = (callsigns: string[]) => void
 
 type DropBroadcastCallback = (drops: SourceDrop[]) => void
 
+type HistoryBroadcastCallback = (history: PushHistory) => void
+
 type ClearBroadcastCallback = () => void
 
 let observationBroadcastCallback: ObservationBroadcastCallback | null = null
 let removalBroadcastCallback: RemovalBroadcastCallback | null = null
 let dropBroadcastCallback: DropBroadcastCallback | null = null
+let historyBroadcastCallback: HistoryBroadcastCallback | null = null
 let clearBroadcastCallback: ClearBroadcastCallback | null = null
 
 /**
@@ -143,6 +146,14 @@ export function registerBroadcastCallbacks(
  */
 export function registerDropBroadcastCallback(onDrops: DropBroadcastCallback | null): void {
   dropBroadcastCallback = onDrops
+}
+
+/**
+ * Register the callback that hands a history this window added (`addHistory`) on to its insets; null to tell none. Only a
+ * browser's page is sent a history and has insets; insets register none.
+ */
+export function registerHistoryBroadcastCallback(onHistory: HistoryBroadcastCallback | null): void {
+  historyBroadcastCallback = onHistory
 }
 
 /**
@@ -365,8 +376,10 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     }
   },
 
-  addHistory: ({ aircraft }) => {
-    if (isLivePlayback()) storeUpdates(aircraft, admitHistories)
+  addHistory: (history) => {
+    if (!isLivePlayback()) return
+    storeUpdates(history.aircraft, admitHistories)
+    historyBroadcastCallback?.(history)
   },
 
   releaseHeldUpdates: () => {
