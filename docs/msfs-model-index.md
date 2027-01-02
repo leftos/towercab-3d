@@ -124,6 +124,10 @@ The Community folder is out of reach when it cannot be opened and listed (`commu
 
 `detect_msfs_installations` then reports `community_reachable` false and counts a source as found when it has such a model, switched off or not. An error of the converted models' list leaves both not found, and a browser's index incomplete.
 
+While the folder is out of reach, the desktop page looks for a model's converted file on disk and, finding none, blocks it as after a failed conversion instead of converting (`convertUncached` in `services/MSFSModelConversionService.ts`); a browser asks the host all the same. `App.tsx` says so on the view once loaded, when a source is switched on.
+
+The desktop page learns it from `detect_msfs_installations` (`services/msfsDetection.ts`), only at the start and when a folder is chosen, and counts a failed call as out of reach. A browser learns it from `communityReachable` in the host's index.
+
 The saved index is then found by `spelled_path`, the package path as the settings spell it, since a mapped network drive that is away has no canonical path; a file without it is matched by its canonical `package_path`. A listing that reuses an index writes the spelled path into it when it differs.
 
 ## Conversion Owner

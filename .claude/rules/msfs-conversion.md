@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/renderer/services/MSFSModelConversionService.ts"
+  - "src/renderer/services/msfsDetection.ts"
   - "src/renderer/services/AircraftModelService.ts"
   - "src/renderer/utils/aircraft/matchModel.ts"
   - "src/renderer/services/ModService.ts"

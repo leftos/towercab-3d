@@ -34,6 +34,7 @@ import {
   loadListPatiently,
 } from '@/services/hostModelCache'
 import { CacheGeneration } from '@/services/modelCacheGeneration'
+import { detectAndIndex } from '@/services/msfsDetection'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import type { MSFSModelSettings, MSFSModelSource } from '@/types'
 import {
@@ -97,6 +98,8 @@ export interface ConversionStatus {
 
 /** Detection result for MSFS installations */
 export interface MSFSDetectionResult {
+  /** False when the Community folder cannot be opened and listed */
+  communityReachable: boolean
   /** FSLTL installation found */
   fsltlFound: boolean
   /** Path to FSLTL base folder */
@@ -130,6 +133,8 @@ interface RemoteModelIndex {
   aig: Map<string, SourceModelInfo>
   /** False while the host has yet to list an enabled source */
   complete: boolean
+  /** False while the host cannot reach its Community folder */
+  communityReachable: boolean
 }
 
 /** What came of asking the host for its model index once */
@@ -254,6 +259,9 @@ class MSFSModelConversionServiceClass {
   /** Last detection result */
   private lastDetection: MSFSDetectionResult | null = null
 
+  /** Whether the host last said it cannot reach its Community folder */
+  private isFolderUnreachable = false
+
   /** FSLTL model index: modelName -> SourceModelInfo */
   private fsltlModels = new Map<string, SourceModelInfo>()
 
@@ -324,16 +332,11 @@ class MSFSModelConversionServiceClass {
     // This phase is ~70% of MSFS init
     // Only index enabled sources to avoid unnecessary scanning
     if (settings.communityPath) {
-      await this.detectInstallationsSelective(
-        settings.communityPath,
-        settings.enableFsltl,
-        settings.enableAig,
-        (status, subProgress) => {
-          // Map sub-progress (0-100) to 30-100 range
-          const progress = 30 + Math.round((subProgress ?? 50) * 0.7)
-          onProgress?.(status, progress)
-        },
-      )
+      const wanted = { fsltl: settings.enableFsltl, aig: settings.enableAig }
+      await this.detect(settings.communityPath, wanted, (status, subProgress) => {
+        // Map sub-progress (0-100) to 30-100 range
+        onProgress?.(status, 30 + Math.round((subProgress ?? 50) * 0.7))
+      })
     }
 
     this.initCompleted = true
@@ -377,12 +380,19 @@ class MSFSModelConversionServiceClass {
         // A 404 comes from a server without the route, which has no host behind it
         return { index: null, askAgain: response.status >= 500 }
       }
-      const data = (await response.json()) as { fsltl: RemoteModel[]; aig: RemoteModel[]; complete?: boolean }
+      const data = (await response.json()) as {
+        fsltl: RemoteModel[]
+        aig: RemoteModel[]
+        complete?: boolean
+        communityReachable?: boolean
+      }
       const index = {
         fsltl: remoteSourceModels('fsltl', data.fsltl),
         aig: remoteSourceModels('aig', data.aig),
         // An older host does not say, and never lists more later
         complete: data.complete ?? true,
+        // An older host does not say, and does not look
+        communityReachable: data.communityReachable ?? true,
       }
       return { index, askAgain: !index.complete }
     } catch (error) {
@@ -399,6 +409,7 @@ class MSFSModelConversionServiceClass {
     const changed = !sameNames(this.fsltlModels, index.fsltl) || !sameNames(this.aigModels, index.aig)
     this.replaceSourceModels('fsltl', index.fsltl)
     this.replaceSourceModels('aig', index.aig)
+    this.isFolderUnreachable = !index.communityReachable
     if (changed) {
       this.failures.clear()
       console.log(
@@ -517,133 +528,36 @@ class MSFSModelConversionServiceClass {
   // ===========================================================================
 
   /**
-   * Detect FSLTL and AIG installations from Community folder path
+   * Detect FSLTL and AIG installations in the Community folder and index both
    * @param onProgress Optional callback to report progress (status, percentage 0-100)
    */
   async detectInstallations(
     communityPath: string,
     onProgress?: (status: string, progress?: number) => void,
   ): Promise<MSFSDetectionResult> {
-    if (!isTauri()) {
-      // In browser mode, we can't access the file system directly
-      return { fsltlFound: false, aigFound: false }
-    }
-
-    try {
-      const { invoke } = await import('@tauri-apps/api/core')
-
-      onProgress?.('Searching the Community folder...', 0)
-      const result = await invoke<MSFSDetectionResult>('detect_msfs_installations', {
-        communityPath,
-      })
-
-      this.lastDetection = result
-      console.log('[MSFSConversion] Detection result:', result)
-      onProgress?.('Community folder searched', 20)
-
-      // Calculate progress ranges based on what's found
-      const hasFsltl = result.fsltlFound && result.fsltlPath
-      const hasAig = result.aigFound && result.aigPath
-
-      // Allocate 20-100% range: split evenly if both present
-      let fsltlEnd = 100
-      let aigStart = 20
-
-      if (hasFsltl && hasAig) {
-        fsltlEnd = 60 // 20-60 for FSLTL
-        aigStart = 60 // 60-100 for AIG
-      }
-
-      // Build model indexes if found
-      if (hasFsltl) {
-        await this.buildFsltlIndex(result.fsltlPath!, (status, subPct) => {
-          const pct = 20 + Math.round((subPct / 100) * (fsltlEnd - 20))
-          onProgress?.(status, pct)
-        })
-        onProgress?.('FSLTL models read', fsltlEnd)
-      }
-
-      if (hasAig) {
-        await this.buildAigIndex(result.aigPath!, (status, subPct) => {
-          const pct = aigStart + Math.round((subPct / 100) * (100 - aigStart))
-          onProgress?.(status, pct)
-        })
-        onProgress?.('AIG models read', 100)
-      }
-
-      return result
-    } catch (error) {
-      console.error('[MSFSConversion] Detection failed:', error)
-      return { fsltlFound: false, aigFound: false }
-    }
+    return this.detect(communityPath, { fsltl: true, aig: true }, onProgress)
   }
 
-  /**
-   * Detect FSLTL and AIG installations, but only index enabled sources
-   * Used at startup to avoid scanning disabled sources
-   * @param onProgress Optional callback to report progress (status, percentage 0-100)
-   */
-  async detectInstallationsSelective(
+  /** Detect the installations and index the wanted sources */
+  private detect(
     communityPath: string,
-    enableFsltl: boolean,
-    enableAig: boolean,
+    wanted: Record<MSFSModelSource, boolean>,
     onProgress?: (status: string, progress?: number) => void,
   ): Promise<MSFSDetectionResult> {
-    if (!isTauri()) {
-      return { fsltlFound: false, aigFound: false }
+    const host = {
+      record: (result: MSFSDetectionResult) => {
+        this.lastDetection = result
+        this.isFolderUnreachable = !result.communityReachable
+      },
+      indexSource: (source: MSFSModelSource, path: string, report: (status: string, progress: number) => void) =>
+        source === 'fsltl' ? this.buildFsltlIndex(path, report) : this.buildAigIndex(path, report),
     }
+    return detectAndIndex(communityPath, wanted, host, onProgress)
+  }
 
-    try {
-      const { invoke } = await import('@tauri-apps/api/core')
-
-      onProgress?.('Searching the Community folder...', 0)
-      const result = await invoke<MSFSDetectionResult>('detect_msfs_installations', {
-        communityPath,
-      })
-
-      this.lastDetection = result
-      console.log('[MSFSConversion] Detection result:', result)
-      onProgress?.('Community folder searched', 20)
-
-      // Only index enabled sources
-      const willIndexFsltl = enableFsltl && result.fsltlFound && result.fsltlPath
-      const willIndexAig = enableAig && result.aigFound && result.aigPath
-
-      // Allocate 20-100% range: split evenly if both will be indexed
-      let fsltlEnd = 100
-      let aigStart = 20
-
-      if (willIndexFsltl && willIndexAig) {
-        fsltlEnd = 60 // 20-60 for FSLTL
-        aigStart = 60 // 60-100 for AIG
-      }
-
-      // Build model indexes only if enabled
-      if (willIndexFsltl) {
-        await this.buildFsltlIndex(result.fsltlPath!, (status, subPct) => {
-          const pct = 20 + Math.round((subPct / 100) * (fsltlEnd - 20))
-          onProgress?.(status, pct)
-        })
-        onProgress?.('FSLTL models read', fsltlEnd)
-      } else if (!enableFsltl && result.fsltlFound) {
-        onProgress?.('FSLTL is switched off', fsltlEnd)
-      }
-
-      if (willIndexAig) {
-        await this.buildAigIndex(result.aigPath!, (status, subPct) => {
-          const pct = aigStart + Math.round((subPct / 100) * (100 - aigStart))
-          onProgress?.(status, pct)
-        })
-        onProgress?.('AIG models read', 100)
-      } else if (!enableAig && result.aigFound) {
-        onProgress?.('AIG is switched off', 100)
-      }
-
-      return result
-    } catch (error) {
-      console.error('[MSFSConversion] Detection failed:', error)
-      return { fsltlFound: false, aigFound: false }
-    }
+  /** Whether the host's Community folder cannot be reached, so nothing more can be converted */
+  isCommunityUnreachable(): boolean {
+    return this.isFolderUnreachable
   }
 
   /**
@@ -951,9 +865,21 @@ class MSFSModelConversionServiceClass {
       this.conversionStatus.set(modelKey, { converting: false })
       return { success: true, glbPath: onDisk.path }
     }
+    // A browser asks its host all the same, which answers with the file when it has it
+    if (isTauri() && this.isFolderUnreachable) return this.skipConversion(modelKey)
 
     // Start new conversion (or queue if at max concurrent)
     return this.queueConversion(sourceInfo, aircraftPosition)
+  }
+
+  /**
+   * Leave a model unconverted while the converter's sources are out of reach. It is blocked as after a
+   * failed conversion, so that it is looked up on disk again when the block ends.
+   */
+  private skipConversion(modelKey: string): ConversionResult {
+    this.failures.record(modelKey)
+    this.conversionStatus.set(modelKey, { converting: false })
+    return { success: false, error: 'Community folder out of reach' }
   }
 
   /**

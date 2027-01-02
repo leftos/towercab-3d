@@ -24,6 +24,9 @@ export interface ModelSourceCounts {
 
 export const NO_INSTALLATIONS_ERROR = 'No FSLTL or AIG installation found in this folder'
 
+export const UNREACHABLE_FOLDER_ERROR =
+  'This folder cannot be reached. Models converted before are still drawn. Connect the drive and restart the app, or choose another folder.'
+
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
 }
@@ -75,15 +78,22 @@ interface SourceRowProps {
   found: boolean
   count: number
   indexing: boolean
+  /** The Community folder is out of reach: only converted models are there, and the switch works either way */
+  convertedOnly: boolean
   onMove: (index: number, direction: MoveDirection) => void
   onToggle: (source: MSFSModelSource, enabled: boolean) => void
 }
 
+function sourceCountText({ convertedOnly, found, indexing, count }: SourceRowProps): string {
+  if (!found && !convertedOnly) return 'Not installed'
+  if (indexing) return 'Reading...'
+  return convertedOnly ? 'Converted models only' : `Models: ${count}`
+}
+
 function SourceRow(props: SourceRowProps) {
-  const { source, index, last, enabled, found, count, indexing, onMove, onToggle } = props
+  const { source, index, last, enabled, found, indexing, convertedOnly, onMove, onToggle } = props
   const upUnavailable = index === 0 || indexing
   const downUnavailable = last || indexing
-  const countText = !found ? 'Not installed' : indexing ? 'Reading...' : `Models: ${count}`
   return (
     <div className="msfs-source-item">
       <div className="msfs-source-arrows">
@@ -117,12 +127,12 @@ function SourceRow(props: SourceRowProps) {
           type="checkbox"
           checked={enabled}
           onChange={(event) => handleSourceSwitch(source, event.target.checked, indexing, onToggle)}
-          disabled={!found}
+          disabled={!found && !convertedOnly}
           aria-disabled={indexing || undefined}
         />
         <span>{source.toUpperCase()}</span>
       </label>
-      <span className={`msfs-source-count ${indexing ? 'indexing' : ''}`}>{countText}</span>
+      <span className={`msfs-source-count ${indexing ? 'indexing' : ''}`}>{sourceCountText(props)}</span>
       <span className="msfs-source-priority">#{index + 1}</span>
     </div>
   )
@@ -145,6 +155,35 @@ export interface ModelSourcesPanelViewProps {
   onToggleSource: (source: MSFSModelSource, enabled: boolean) => void
 }
 
+type CommunityFolderRowProps = Pick<
+  ModelSourcesPanelViewProps,
+  'communityPath' | 'detecting' | 'progress' | 'error' | 'macOS' | 'onBrowse'
+> & { unreachable: boolean }
+
+/** The chosen Community folder, with why it cannot be used under it */
+function CommunityFolderRow(props: CommunityFolderRowProps) {
+  const { communityPath, detecting, progress, error, macOS, onBrowse, unreachable } = props
+  return (
+    <div className="drawer-row">
+      <span className="drawer-label">MSFS Community folder</span>
+      <div className="drawer-control">
+        <div className="fsltl-path-row">
+          <span className="fsltl-path" title={communityPath || ''}>
+            {communityPath || 'Not selected'}
+          </span>
+          <ActionButton unavailable={detecting} onClick={onBrowse}>
+            {detecting ? 'Detecting...' : 'Browse...'}
+          </ActionButton>
+        </div>
+        {detecting && progress.status && <DetectionProgress progress={progress} />}
+      </div>
+      <p className="drawer-hint">{communityHint(macOS)}</p>
+      {!communityPath && <StatusLine error={error} />}
+      {unreachable && <StatusLine error={UNREACHABLE_FOLDER_ERROR} />}
+    </div>
+  )
+}
+
 /** The community folder, its detection progress, and the sources in priority order */
 export function ModelSourcesPanelView(props: ModelSourcesPanelViewProps) {
   const {
@@ -154,33 +193,17 @@ export function ModelSourcesPanelView(props: ModelSourcesPanelViewProps) {
     enableAig,
     detection,
     detecting,
-    progress,
     modelCounts,
     indexingSource,
     error,
-    macOS,
-    onBrowse,
     onMoveSource,
     onToggleSource,
   } = props
+  // While a folder is read, the detection at hand is still the one of the folder before
+  const convertedOnly = Boolean(communityPath) && !detecting && detection?.communityReachable === false
   return (
     <>
-      <div className="drawer-row">
-        <span className="drawer-label">MSFS Community folder</span>
-        <div className="drawer-control">
-          <div className="fsltl-path-row">
-            <span className="fsltl-path" title={communityPath || ''}>
-              {communityPath || 'Not selected'}
-            </span>
-            <ActionButton unavailable={detecting} onClick={onBrowse}>
-              {detecting ? 'Detecting...' : 'Browse...'}
-            </ActionButton>
-          </div>
-          {detecting && progress.status && <DetectionProgress progress={progress} />}
-        </div>
-        <p className="drawer-hint">{communityHint(macOS)}</p>
-        {!communityPath && <StatusLine error={error} />}
-      </div>
+      <CommunityFolderRow {...props} unreachable={convertedOnly} />
       {communityPath && (
         <div className="drawer-row">
           <span className="drawer-label">Model sources</span>
@@ -198,6 +221,7 @@ export function ModelSourcesPanelView(props: ModelSourcesPanelViewProps) {
                     found={found}
                     count={source === 'fsltl' ? modelCounts.fsltl : modelCounts.aig}
                     indexing={indexingSource === source}
+                    convertedOnly={convertedOnly}
                     onMove={onMoveSource}
                     onToggle={onToggleSource}
                   />
@@ -239,7 +263,8 @@ export async function browseCommunityFolder(callbacks: BrowseCommunityCallbacks)
       aircraftModelService.clearCache()
       console.log('[MSFSSettings] Model cache invalidated - aircraft will re-match with MSFS models')
     }
-    if (!result.fsltlFound && !result.aigFound) return NO_INSTALLATIONS_ERROR
+    // Out of reach, nothing found says nothing of what is installed
+    if (result.communityReachable && !result.fsltlFound && !result.aigFound) return NO_INSTALLATIONS_ERROR
     return null
   } catch (err) {
     return messageOf(err, 'Could not use that folder. Choose it again.')
@@ -289,7 +314,11 @@ async function indexSourceIfNeeded(source: MSFSModelSource, callbacks: ToggleSou
     const updated = MSFSModelConversionService.getModelCounts()
     callbacks.setModelCounts(updated)
     const indexedCount = source === 'fsltl' ? updated.fsltl : updated.aig
-    if (!indexed || indexedCount === 0) return indexUnavailableMessage(source)
+    if (!indexed || indexedCount === 0) {
+      // Out of reach, a source may have no converted model; the red line under the folder says why
+      const isUnreachable = MSFSModelConversionService.getDetectionResult()?.communityReachable === false
+      return isUnreachable ? null : indexUnavailableMessage(source)
+    }
     const { aircraftModelService } = await import('@/services/AircraftModelService')
     aircraftModelService.clearCache()
     console.log(`[MSFSSettings] Model cache invalidated after ${source} indexing`)

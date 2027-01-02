@@ -908,3 +908,86 @@ describe('MSFSModelConversionService and Clear Cache', () => {
     expect(held.log).toEqual([CLEAR, `${CLEAR} ended`, find('A'), `${find('A')} ended`])
   })
 })
+
+describe('MSFSModelConversionService and a Community folder out of reach', () => {
+  const answer = (communityReachable: boolean) => ({ communityReachable, fsltlFound: false, aigFound: false })
+
+  beforeEach(() => {
+    host.isTauri = true
+    host.invoke.mockReset()
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    host.isTauri = false
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  /** A desktop service that has detected a folder in or out of reach */
+  async function detected(reachable: boolean) {
+    const service = await freshService()
+    host.invoke.mockResolvedValueOnce(answer(reachable))
+    await service.detectInstallations('E:/Community')
+    return service
+  }
+
+  it('blocks no model for the folder alone', async () => {
+    const service = await detected(false)
+
+    expect(service.isCommunityUnreachable()).toBe(true)
+    expect(service.conversionBlockedUntil('Away', 'fsltl')).toBeNull()
+  })
+
+  it('converts again once a folder in reach is chosen', async () => {
+    const service = await detected(false)
+    host.invoke.mockResolvedValueOnce(answer(true))
+    await service.detectInstallations('C:/Community')
+    host.invoke.mockResolvedValue(null)
+
+    await service.convertModel(model('Back'))
+
+    expect(service.isCommunityUnreachable()).toBe(false)
+    expect(host.invoke).toHaveBeenCalledWith('convert_msfs_model', expect.anything())
+  })
+
+  it('counts a detection that fails as a call as out of reach', async () => {
+    const service = await freshService()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    host.invoke.mockRejectedValue(new Error('no host'))
+
+    await service.detectInstallations('E:/Community')
+
+    expect(service.getDetectionResult()?.communityReachable).toBe(false)
+    expect(service.isCommunityUnreachable()).toBe(true)
+  })
+
+  it('takes a folder as in reach while none is chosen', async () => {
+    const service = await freshService()
+    expect(service.isCommunityUnreachable()).toBe(false)
+  })
+
+  it.each([
+    ['says it is out of reach', { communityReachable: false }, true],
+    ['says it is in reach', { communityReachable: true }, false],
+    ['does not say, as an older host', {}, false],
+    ['cannot be read', null, false],
+  ])('in a browser, reads the folder from an index that %s', async (_label, body, unreachable) => {
+    host.isTauri = false
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input !== '/api/msfs/index') return new Response('[]', { status: 200 })
+        if (!body) return new Response('', { status: 404 })
+        return new Response(JSON.stringify({ fsltl: [], aig: [], ...body }), { status: 200 })
+      }),
+    )
+    const service = await freshService()
+    stubMatchCache(service)
+
+    await loaders(service).fetchRemoteModelIndex()
+
+    expect(service.isCommunityUnreachable()).toBe(unreachable)
+  })
+})

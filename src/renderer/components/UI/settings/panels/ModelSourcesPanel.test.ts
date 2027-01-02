@@ -10,6 +10,7 @@ import {
   moveModelSource,
   NO_INSTALLATIONS_ERROR,
   toggleModelSource,
+  UNREACHABLE_FOLDER_ERROR,
 } from '@/components/UI/settings/panels/ModelSourcesPanel'
 import { aircraftModelService } from '@/services/AircraftModelService'
 import * as fsltlApi from '@/services/fsltlApi'
@@ -40,7 +41,7 @@ const VIEW_DEFAULTS: ModelSourcesPanelViewProps = {
   priority: ['fsltl', 'aig'],
   enableFsltl: true,
   enableAig: true,
-  detection: { fsltlFound: true, aigFound: true },
+  detection: { communityReachable: true, fsltlFound: true, aigFound: true },
   detecting: false,
   progress: { status: '', progress: 0 },
   modelCounts: { fsltl: 12, aig: 5 },
@@ -127,14 +128,17 @@ describe('the model sources panel', () => {
   })
 
   it('names an installation that was not found and disables its switch', () => {
-    const markup = html({ detection: { fsltlFound: true, aigFound: false } })
+    const markup = html({ detection: { communityReachable: true, fsltlFound: true, aigFound: false } })
     expect(markup).toMatch(/msfs-source-count[^>]*>[^<]*\b12</)
     expect(markup.match(/Not installed/g)).toHaveLength(1)
     expect(disabledInputs(markup)).toHaveLength(1)
   })
 
   it('says neither source is installed when none was found', () => {
-    const markup = html({ detection: { fsltlFound: false, aigFound: false }, modelCounts: { fsltl: 0, aig: 0 } })
+    const markup = html({
+      detection: { communityReachable: true, fsltlFound: false, aigFound: false },
+      modelCounts: { fsltl: 0, aig: 0 },
+    })
     expect(markup.match(/Not installed/g)).toHaveLength(2)
     expect(disabledInputs(markup)).toHaveLength(2)
   })
@@ -161,7 +165,10 @@ describe('the model sources panel', () => {
   })
 
   it('keeps a found source switch focusable while indexing and natively disables one not found', () => {
-    const markup = html({ detection: { fsltlFound: true, aigFound: false }, indexingSource: 'fsltl' })
+    const markup = html({
+      detection: { communityReachable: true, fsltlFound: true, aigFound: false },
+      indexingSource: 'fsltl',
+    })
     expect(switches(markup)).toEqual([
       { name: 'FSLTL', disabled: false, unavailable: true },
       { name: 'AIG', disabled: true, unavailable: false },
@@ -179,6 +186,32 @@ describe('the model sources panel', () => {
   it('points macOS users at a folder copied from Windows', () => {
     expect(html({ macOS: true })).toMatch(/drawer-hint">[^<]*macOS[^<]*</)
     expect(html({ macOS: true })).not.toContain('Select your MSFS Community folder')
+  })
+})
+
+describe('the model sources panel with the Community folder out of reach', () => {
+  const away = { communityReachable: false, fsltlFound: true, aigFound: false }
+
+  const redLines = (markup: string) => markup.split(UNREACHABLE_FOLDER_ERROR).length - 1
+
+  it('says both sources give converted models only, with usable switches and a red line', () => {
+    const markup = html({ detection: away })
+    expect(markup.match(/Converted models only/g)).toHaveLength(2)
+    expect(markup).not.toContain('Not installed')
+    expect(disabledInputs(markup)).toHaveLength(0)
+    expect(redLines(markup)).toBe(1)
+    expect(markup).toContain(`<p class="drawer-status drawer-error" role="status">${UNREACHABLE_FOLDER_ERROR}</p>`)
+  })
+
+  it('says nothing of the folder before while the one chosen in its place is read', () => {
+    const markup = html({ detection: away, detecting: true })
+    expect(redLines(markup)).toBe(0)
+    expect(markup).not.toContain('Converted models only')
+  })
+
+  it('has no red line once a folder in reach is detected', () => {
+    expect(redLines(html())).toBe(0)
+    expect(html()).not.toContain('Converted models only')
   })
 })
 
@@ -236,7 +269,7 @@ describe('the model sources handlers', () => {
     vi.mocked(MSFSModelConversionService.detectInstallations).mockImplementation(async (_folder, onProgress) => {
       order.push('detect')
       onProgress?.('Scanning Community folder...', 20)
-      return { fsltlFound: true, aigFound: false }
+      return { communityReachable: true, fsltlFound: true, aigFound: false }
     })
     vi.mocked(MSFSModelConversionService.getModelCounts).mockReturnValue({ fsltl: 7, aig: 0 })
     vi.mocked(aircraftModelService.clearCache).mockImplementation(() => {
@@ -247,7 +280,7 @@ describe('the model sources handlers', () => {
     expect(update).toHaveBeenCalledWith({ communityPath: 'C:/Community' })
     expect(sets.setDetecting).toHaveBeenCalledWith(true)
     expect(sets.setProgress).toHaveBeenCalledWith({ status: 'Scanning Community folder...', progress: 20 })
-    expect(sets.setDetection).toHaveBeenCalledWith({ fsltlFound: true, aigFound: false })
+    expect(sets.setDetection).toHaveBeenCalledWith({ communityReachable: true, fsltlFound: true, aigFound: false })
     expect(sets.setModelCounts).toHaveBeenCalledWith({ fsltl: 7, aig: 0 })
     expect(order).toEqual(['save', 'detect', 'clear'])
   })
@@ -255,12 +288,40 @@ describe('the model sources handlers', () => {
   it('says so when no installation was found, leaving the cache alone', async () => {
     vi.mocked(fsltlApi.pickFolder).mockResolvedValue('C:/Community')
     vi.spyOn(useGlobalSettingsStore.getState(), 'updateMsfsModels').mockResolvedValue(undefined)
-    vi.mocked(MSFSModelConversionService.detectInstallations).mockResolvedValue({ fsltlFound: false, aigFound: false })
+    vi.mocked(MSFSModelConversionService.detectInstallations).mockResolvedValue({
+      communityReachable: true,
+      fsltlFound: false,
+      aigFound: false,
+    })
     vi.mocked(MSFSModelConversionService.getModelCounts).mockReturnValue({ fsltl: 0, aig: 0 })
     const sets = callbacks()
     expect(await browseCommunityFolder(sets)).toBe(NO_INSTALLATIONS_ERROR)
     expect(aircraftModelService.clearCache).not.toHaveBeenCalled()
-    expect(sets.setDetection).toHaveBeenCalledWith({ fsltlFound: false, aigFound: false })
+    expect(sets.setDetection).toHaveBeenCalledWith({ communityReachable: true, fsltlFound: false, aigFound: false })
+  })
+
+  it('says nothing of installations when the chosen folder cannot be reached', async () => {
+    vi.mocked(fsltlApi.pickFolder).mockResolvedValue('E:/Community')
+    vi.spyOn(useGlobalSettingsStore.getState(), 'updateMsfsModels').mockResolvedValue(undefined)
+    const result = { communityReachable: false, fsltlFound: false, aigFound: false }
+    vi.mocked(MSFSModelConversionService.detectInstallations).mockResolvedValue(result)
+    vi.mocked(MSFSModelConversionService.getModelCounts).mockReturnValue({ fsltl: 0, aig: 0 })
+    const sets = callbacks()
+    expect(await browseCommunityFolder(sets)).toBeNull()
+    expect(sets.setDetection).toHaveBeenCalledWith(result)
+  })
+
+  it('shows no error for a source with no converted model while the folder is out of reach', async () => {
+    vi.spyOn(useGlobalSettingsStore.getState(), 'updateMsfsModels').mockResolvedValue(undefined)
+    vi.mocked(MSFSModelConversionService.getDetectionResult).mockReturnValueOnce({
+      communityReachable: false,
+      fsltlFound: true,
+      aigFound: false,
+    })
+    vi.mocked(MSFSModelConversionService.getModelCounts).mockReturnValue({ fsltl: 2, aig: 0 })
+    vi.mocked(MSFSModelConversionService.indexSourceOnDemand).mockResolvedValue(false)
+    expect(await toggleModelSource('aig', true, toggleCallbacks())).toBeNull()
+    expect(aircraftModelService.clearCache).not.toHaveBeenCalled()
   })
 
   it('shows why the folder could not be saved', async () => {

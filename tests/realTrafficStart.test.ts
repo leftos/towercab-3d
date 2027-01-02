@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** A window before the app's modules load, which read it */
 vi.hoisted(() => {
@@ -8,7 +8,7 @@ vi.hoisted(() => {
 
 vi.mock('@/services/RealTrafficService', () => ({ realTrafficService: { authenticate: vi.fn(), deauthenticate: vi.fn() } }))
 
-import { finishLoading, REALTRAFFIC_STEP_TEXT, startRealTraffic } from '@/App'
+import { finishLoading, loadingMessages, REALTRAFFIC_STEP_TEXT, startRealTraffic } from '@/App'
 import { useRealTrafficStore } from '@/stores/realTrafficStore'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 
@@ -54,8 +54,14 @@ describe('the end of the loading screen', () => {
     useUIFeedbackStore.setState({ showFeedback })
   })
 
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const FOLDER = 'the folder cannot be reached'
+
   it.each(['notConnected', 'noKey'] as const)('says %s once the view is open', (state) => {
-    finishLoading(REALTRAFFIC_STEP_TEXT[state], setIsLoading)
+    finishLoading(loadingMessages(REALTRAFFIC_STEP_TEXT[state], undefined), setIsLoading)
 
     expect(setIsLoading).toHaveBeenCalledExactlyOnceWith(false)
     expect(showFeedback).toHaveBeenCalledExactlyOnceWith(REALTRAFFIC_STEP_TEXT[state], 'error', 8000)
@@ -66,9 +72,30 @@ describe('the end of the loading screen', () => {
     ['RealTraffic is connected', REALTRAFFIC_STEP_TEXT.connected],
     ['RealTraffic is not the source', undefined],
   ])('says nothing when %s', (_case, text) => {
-    finishLoading(text, setIsLoading)
+    finishLoading(loadingMessages(text, undefined), setIsLoading)
 
     expect(setIsLoading).toHaveBeenCalledExactlyOnceWith(false)
     expect(showFeedback).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['RealTraffic is connected', REALTRAFFIC_STEP_TEXT.connected],
+    ['RealTraffic is not the source', undefined],
+  ])('says one thing of the folder when %s', (_case, text) => {
+    finishLoading(loadingMessages(text, FOLDER), setIsLoading)
+
+    expect(showFeedback).toHaveBeenCalledExactlyOnceWith(FOLDER, 'error', 8000)
+  })
+
+  it("says RealTraffic's message first and the folder's 8 seconds later", () => {
+    vi.useFakeTimers()
+
+    finishLoading(loadingMessages(REALTRAFFIC_STEP_TEXT.notConnected, FOLDER), setIsLoading)
+
+    expect(showFeedback).toHaveBeenCalledExactlyOnceWith(REALTRAFFIC_STEP_TEXT.notConnected, 'error', 8000)
+    vi.advanceTimersByTime(7999)
+    expect(showFeedback).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1)
+    expect(showFeedback).toHaveBeenLastCalledWith(FOLDER, 'error', 8000)
   })
 })

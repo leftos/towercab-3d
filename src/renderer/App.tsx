@@ -1,5 +1,6 @@
 import type { Viewer } from 'cesium'
 import { useCallback, useEffect, useState } from 'react'
+import { folderMessage } from '@/services/msfsDetection'
 import { useMeasureStore } from '@/stores/measureStore'
 import { isMeasureToggleKey } from '@/utils/measureKey'
 import CesiumViewer from './components/CesiumViewer/CesiumViewer'
@@ -125,15 +126,23 @@ export async function startRealTraffic(licenseKey: string): Promise<string> {
   return REALTRAFFIC_STEP_TEXT.connected
 }
 
+/** What is said on the view after the loading screen, in order: RealTraffic's failure, then the folder's */
+export function loadingMessages(realTrafficText: string | undefined, folderText: string | undefined): string[] {
+  const failure = realTrafficText === REALTRAFFIC_STEP_TEXT.connected ? undefined : realTrafficText
+  return [failure, folderText].filter((text) => text !== undefined)
+}
+
 /**
- * Closes the loading screen and then says on the view why RealTraffic has no traffic: the loading screen
- * is gone too soon to be read.
+ * Closes the loading screen and then shows the messages on the view, one after the other: the loading screen
+ * is gone too soon to be read, and the view holds one message at a time.
  */
-export function finishLoading(realTrafficText: string | undefined, setIsLoading: (isLoading: boolean) => void): void {
+export function finishLoading(messages: readonly string[], setIsLoading: (isLoading: boolean) => void): void {
   setIsLoading(false)
-  if (realTrafficText && realTrafficText !== REALTRAFFIC_STEP_TEXT.connected) {
-    useUIFeedbackStore.getState().showFeedback(realTrafficText, 'error', 8000)
-  }
+  messages.forEach((message, index) => {
+    const show = () => useUIFeedbackStore.getState().showFeedback(message, 'error', 8000)
+    if (index === 0) show()
+    else setTimeout(show, index * 8000)
+  })
 }
 
 function App() {
@@ -364,7 +373,10 @@ function App() {
         updateProgress(7, 0, 'Opening the view...')
         updateProgress(7, 100, 'Ready')
 
-        finishLoading(realTrafficText, setIsLoading)
+        const { msfsModels } = useGlobalSettingsStore.getState()
+        const communityPath = isRemoteMode() ? null : msfsModels.communityPath
+        const folderText = folderMessage(MSFSModelConversionService.isCommunityUnreachable(), communityPath, msfsModels)
+        finishLoading(loadingMessages(realTrafficText, folderText), setIsLoading)
 
         // Show token prompt if no Cesium Ion token is set (check global settings)
         const globalToken = useGlobalSettingsStore.getState().cesiumIonToken
