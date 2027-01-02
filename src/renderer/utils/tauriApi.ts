@@ -543,8 +543,20 @@ export async function convertToAssetUrl(
 }
 
 /**
+ * Tauri's address of a file with its folders as real segments, so that a model's own files resolve beside it. Tauri
+ * encodes the whole path as one segment and opens what it decodes to, so both addresses name the same file.
+ * The slashes a macOS or network path starts with stay encoded: CesiumJS makes one slash of several.
+ */
+function withFolderSegments(address: string): string {
+  return address.replace(
+    /^([a-z]+:\/\/[^/]*\/(?:%2F)*)(.*)$/i,
+    (_, start: string, path: string) => start + path.replaceAll(/%2F/gi, '/'),
+  )
+}
+
+/**
  * Synchronous version for cases where async isn't possible
- * In Tauri mode: uses asset protocol for direct file access
+ * In Tauri mode: uses asset protocol for direct file access, at an address whose folders are real segments
  * In browser mode: uses HTTP API URLs — a path under a `mods/` folder maps to
  * `/api/mods/file/...`, any other `.glb` path to the `/api/msfs/<filename>` cache route
  */
@@ -565,7 +577,7 @@ export function convertToAssetUrlSync(filePath: string): string {
       window as unknown as { __TAURI_INTERNALS__?: { convertFileSrc: (path: string, protocol?: string) => string } }
     ).__TAURI_INTERNALS__
     if (internals?.convertFileSrc) {
-      return internals.convertFileSrc(filePath)
+      return withFolderSegments(internals.convertFileSrc(filePath.replace(/\\/g, '/')))
     }
   }
 

@@ -283,6 +283,16 @@ describe('notes on models that did not load', () => {
     expect(JSON.stringify(notes)).not.toContain('secret')
   })
 
+  it.each(['http://asset.localhost/C%3A%5Cmodels%5Cfour%5Cmodel.glb', 'http://asset.localhost/C%3A/models/four/model.glb'])(
+    'name the file and folder of %s',
+    (url) => {
+      const { film, scene } = createPage()
+      Object.assign(scene.primitives, { length: 1, get: () => dead(url) })
+      filmNoteModels(film)
+      expect(filmTakeNotes(film).map(({ text }: { text: string }) => text.split(' ')[0])).toEqual(['four/model.glb'])
+    },
+  )
+
   it('are none for a page with no aircraft and no models', () => {
     const { film } = createPage()
     filmNoteModels(film)
