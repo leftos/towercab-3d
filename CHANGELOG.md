@@ -18,7 +18,6 @@ All notable changes to TowerCab 3D will be documented in this file.
 - The size limit for converted models now always holds: those used longest ago are deleted first, never one that is on screen.
 - A livery you have installed for an aircraft's registration, or its exact type and airline, now wins over a VMR rule; rules fill the gaps.
 - Weather now loads with that of the stations around the airport, so an airport close by shows its own at once.
-- Converted FSLTL and AIG models take up over a quarter less disk space, and their paint looks smoother from afar.
 - Each device now keeps its own last view of every airport, insets included; a browser no longer takes over or replaces the desktop's.
 - An airport you have no view of on this device now opens at its saved default view, also from the menu.
 - Bookmarks and default views saved on one device now show on your other open ones at once, with no reload.
@@ -39,23 +38,9 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Choosing another model cache folder now takes effect at once; aircraft used to keep models from the old one until a restart.
 - A private aircraft whose own livery is not installed is now drawn as its own type, no longer in an airline's paint or as another type.
 - The Fokker 50, 70 and 100, the CRJ1000, the Islander and the Beluga are now drawn by their real size.
-- AIG's Dash 8-311 and FSLTL's Bonanza now appear in their own paint; their models could not be converted before.
-- Parts of FSLTL and AIG aircraft whose texture is missing are no longer bright magenta: solid parts are grey, see-through ones are left out.
 - A livery whose paint is missing from your FSLTL or AIG folder is now passed over, and the aircraft wears another one.
 - One failed conversion or a lost connection no longer hides a livery until you restart; another livery of the airline stands in meanwhile.
-- AIG's A380 has a wing on each side again, and its 787, A350, A330, 757 and 777 have all their flaps and slats in place.
 - Converted FSLTL and AIG models are still drawn when the Community folder cannot be reached, as with an unplugged drive; the app says so.
-- Rudders, elevators and ailerons of FSLTL and AIG aircraft no longer stand turned to one side; each model converts once more for this.
-- The nose wheel of FSLTL and AIG aircraft now stands straight; on more than a third of the models it was turned to one side.
-- The new aircraft of FSLTL 1.7.4, such as its A321neo, 777-300ER and Embraers, no longer carry white boxes or float above the ground.
-- The Dash 8, A330, A380 and some other converted aircraft no longer stand up to 0.7 m above the ground.
-- The wheels of FSLTL's new Twin Otter now turn as it taxis.
-- AIG's business jets and light aircraft no longer fly with chocks, open doors, stairs and tie-down ropes.
-- AIG's 787 no longer stands and flies with a flap on each wing turned up.
-- FSLTL's Citation CJ4 and King Air 350 no longer carry a fuel hose and a power cable.
-- AIG's Learjets are now drawn at their real size; they were up to 23% too large.
-- Twelve FSLTL liveries, such as Volaris El Salvador and Sky Express, now show their paint instead of plain grey.
-- An airline's aircraft now wears its normal livery where you have it, not a special one that happened to come first, as with Air Serbia's A320.
 - A 777-300 without a model of its own is now drawn with one of its own length, not a 777-200's.
 - A click in an inset now gives it the keyboard again, so its camera keys work at once.
 - One tap on the + or - button of a touch screen now zooms by one step, not two.
@@ -93,6 +78,33 @@ All notable changes to TowerCab 3D will be documented in this file.
 - An aircraft followed during a flight no longer changes the view you come back to.
 - Dragging the view while the camera flies to an airport no longer changes the view you saved there; the flight just goes on.
 - A bookmark, a view reset or **Back to cab** used while the camera flies to an airport now takes effect at once and stays.
+
+## [0.4.1-alpha] - 2027-01-02
+
+### Highlights
+- The new aircraft of FSLTL 1.7.4, such as its A321neo, 777-300ER and Embraers, no longer carry white boxes or float above the ground.
+- FSLTL and AIG aircraft have all their wings, flaps and rudders in place, straight nose wheels, and their wheels on the ground.
+- AIG's business jets and light aircraft no longer fly with chocks, open doors, stairs and tie-down ropes.
+- Your FSLTL and AIG aircraft convert once more after this update, so some show a stand-in for a while.
+
+### Changed
+- Converted FSLTL and AIG models take up over a quarter less disk space, and their paint looks smoother from afar.
+
+### Fixed
+- The new aircraft of FSLTL 1.7.4, such as its A321neo, 777-300ER and Embraers, no longer carry white boxes or float above the ground.
+- The Dash 8, A330, A380 and some other converted aircraft no longer stand up to 0.7 m above the ground.
+- AIG's A380 has a wing on each side again, and its 787, A350, A330, 757 and 777 have all their flaps and slats in place.
+- Rudders, elevators and ailerons of FSLTL and AIG aircraft no longer stand turned to one side.
+- The nose wheel of FSLTL and AIG aircraft now stands straight; on more than a third of the models it was turned to one side.
+- The wheels of FSLTL's new Twin Otter now turn as it taxis.
+- AIG's business jets and light aircraft no longer fly with chocks, open doors, stairs and tie-down ropes.
+- AIG's 787 no longer stands and flies with a flap on each wing turned up.
+- FSLTL's Citation CJ4 and King Air 350 no longer carry a fuel hose and a power cable.
+- AIG's Learjets are now drawn at their real size; they were up to 23% too large.
+- Twelve FSLTL liveries, such as Volaris El Salvador and Sky Express, now show their paint instead of plain grey.
+- AIG's Dash 8-311 and FSLTL's Bonanza now appear in their own paint; their models could not be converted before.
+- Parts of FSLTL and AIG aircraft whose texture is missing are no longer bright magenta: solid parts are grey, see-through ones are left out.
+- An airline's aircraft now wears its normal livery where you have it, not a special one that happened to come first, as with Air Serbia's A320.
 
 ## [0.4.0-alpha] - 2026-12-30
 
