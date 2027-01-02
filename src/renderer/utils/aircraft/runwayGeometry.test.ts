@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Runway } from '@/types/airport'
 import { haversineDistanceFt } from '@/utils/aircraft/geoMath'
-import { isOnRunway, occupiedRunway, runwayBearing } from '@/utils/aircraft/runwayGeometry'
+import { isOnRunway, occupiedRunway, runwayBearing, runwayUnder } from '@/utils/aircraft/runwayGeometry'
 
 const LAT = 37.62
 const LON = -122.38
@@ -176,5 +176,58 @@ describe('where an aircraft stands on a runway', () => {
 
   it('no runways, null', () => {
     expect(occupiedEnd(1500, 0, 90, [])).toBeNull()
+  })
+})
+
+describe('what of a runway is under an aircraft, with a margin of 40 ft', () => {
+  // A length short of the distance between the ends adds no pavement past them
+  const short = runway({ lengthFt: 3000 / FT - 500 })
+  const under = (x: number, y: number, headingDeg: number, runways: Runway[] = [short]) => {
+    const { lat, lon } = at(x, y)
+    return runwayUnder(lat, lon, headingDeg, runways, 40)
+  }
+
+  it('along, either way', () => {
+    expect(under(1500, 0, 90)).toBe('along')
+    expect(under(1500, 0, 270)).toBe('along')
+  })
+
+  it('across', () => {
+    expect(under(1500, 0, 0)).toBe('across')
+  })
+
+  it('beside by one foot more than the margin, nothing', () => {
+    // Half of the 150 ft width, and the margin
+    expect(under(1500, 114 * FT, 90)).toBe('along')
+    expect(under(1500, 116 * FT, 90)).toBeNull()
+    expect(under(1500, -116 * FT, 90)).toBeNull()
+  })
+
+  it('past an end by one foot more than the margin, nothing', () => {
+    expect(under(3000 + 39 * FT, 0, 90)).toBe('along')
+    expect(under(3000 + 41 * FT, 0, 90)).toBeNull()
+    expect(under(-39 * FT, 0, 90)).toBe('along')
+    expect(under(-41 * FT, 0, 90)).toBeNull()
+  })
+
+  it('of two crossing runways, along where it points along either', () => {
+    const cross: Runway = {
+      ...short,
+      ident: '18/36',
+      lowEnd: { ...short.lowEnd, ...at(1500, -1500) },
+      highEnd: { ...short.highEnd, ...at(1500, 1500) },
+    }
+    for (const pair of [
+      [short, cross],
+      [cross, short],
+    ]) {
+      expect(under(1500, 0, 90, pair)).toBe('along')
+      expect(under(1500, 0, 0, pair)).toBe('along')
+      expect(under(1500, 0, 45, pair)).toBe('across')
+    }
+  })
+
+  it('no runways, nothing', () => {
+    expect(under(1500, 0, 90, [])).toBeNull()
   })
 })
