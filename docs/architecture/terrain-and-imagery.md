@@ -1,6 +1,6 @@
 # Terrain and imagery
 
-The globe: terrain quality and tile caches, flattening the ground of an airport, painting lakes and rivers into the water mask, where runway heights come from, the imagery provider and the map credits. What stands on the ground samples it again when it changes: scenery ([scenery-and-cab.md](scenery-and-cab.md)) and the camera ([camera-and-viewports.md](camera-and-viewports.md)). Back to the [index](../architecture.md).
+The globe: terrain quality and tile caches, flattening the ground of an airport, painting lakes and rivers into the water mask, where runway positions and heights come from, the imagery provider and the map credits. What stands on the ground samples it again when it changes: scenery ([scenery-and-cab.md](scenery-and-cab.md)) and the camera ([camera-and-viewports.md](camera-and-viewports.md)). Back to the [index](../architecture.md).
 
 ## Tasks
 
@@ -13,7 +13,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Imagery provider, its fallback and its colours | `components/UI/settings/registry/connections.ts` → `stores/globalSettingsStore.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useImageryProvider.ts` → `utils/imagerySwitch.ts` → `hooks/useInsetStoreSync.ts` → `tests/imagerySwitch.test.ts`, `tests/googleCredits.test.ts` | "Imagery provider" below |
 | Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/settings/registry/about.ts` → `components/UI/settings/panels/AboutPanel.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `utils/googleCredits.ts` → `hooks/useMapCreditBand.ts` → `assets/styles/global.css` → `components/UI/TouchControls.css` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
 | Change how runways and pavement are flattened, or what clears the terrain | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `services/AirportSurfacesService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` → `components/CesiumViewer/CesiumViewer.tsx` (Clear terrain cache) → `terrain/FlatteningTerrainProvider.test.ts` | [plans/terrain-flattening-review.md](../plans/terrain-flattening-review.md) |
-| Change where runway end heights come from | `services/RunwayService.ts` → `utils/fieldElevation.ts` → `services/AirportPolygonService.ts` → `public/runway-elevations.json` → `scripts/shipping/data-generation/build-runway-elevations.py` → `services/RunwayService.test.ts`, `services/AirportPolygonService.test.ts` | "Runway Heights" |
+| Change where runway end positions or heights come from | `services/RunwayService.ts` → `utils/fieldElevation.ts` → `services/AirportPolygonService.ts` → `utils/aircraft/runwayGeometry.ts` → `utils/aircraft/flightPhaseDetector.ts` → `hooks/usePushbackTugs.ts` → `components/UI/ControlsBar.tsx` → `public/runway-positions.json` → `public/runway-elevations.json` → `scripts/shipping/data-generation/build-runway-positions.py` → `scripts/shipping/data-generation/build-runway-elevations.py` → `scripts/shipping/data-generation/data_common.py` → `services/RunwayService.test.ts`, `services/AirportPolygonService.test.ts`, `scripts/shipping/data-generation/test_build_runway_positions.py` | "Runway Positions and Heights" |
 
 ## Tile caches
 
@@ -26,7 +26,13 @@ Tile Caching Strategy
 
 A release has the in-memory cache and, where the page can register one, the service worker. A development server's page on `localhost` or `127.0.0.1` unregisters the service worker and uses the dev server's web cache on disk instead, which the Clear terrain cache button does not empty ("Stills, films and dev runs download the web through this machine's cache" in [DRIVING_CONVENTIONS.md](../DRIVING_CONVENTIONS.md)).
 
-## Runway Heights
+## Runway Positions and Heights
+
+`public/runway-positions.json` holds the FAA's position of both ends (the end of the pavement) of the US runways that OurAirports places more than 2 m off, or without coordinates. `RunwayService` applies it after parsing the runway file, and logs an error if the table cannot be read.
+
+A runway moves only when the table has both its ends and every coordinate the file gives it lies along the table's line (`ACROSS_LINE_METERS`, `PAST_END_METERS`); otherwise neither end moves, and one warning covers the runways that lie elsewhere. A moved runway's length is the distance between its ends, its headings follow the line between them, and its displaced thresholds are 0. A runway that neither source gives any coordinates is dropped.
+
+`scripts/shipping/data-generation/build-runway-positions.py` builds the table from FAA NASR, comparing it with the live and bundled runway files; its docstring holds the run command. Its test: `uv run --no-project --python 3.12 python -m unittest discover -s scripts/shipping/data-generation -p "test_build_runway_positions.py" -v`.
 
 A runway end's `elevationFt` is null when unknown; 0 is a height at sea level. The first of these that answers gives the height an end is flattened to:
 
@@ -37,7 +43,7 @@ A runway end's `elevationFt` is null when unknown; 0 is a height at sea level. T
 
 With none of these, `AirportPolygonService` does not flatten the runway and logs one warning that names it.
 
-`scripts/shipping/data-generation/build-runway-elevations.py` builds the table from FAA NASR, USGS, Copernicus GLO-30, the other end and the field elevation, and refuses terrain readings of the sea; its docstring holds the run command. Its test needs no geodata package: `uv run --no-project --python 3.12 python -m unittest discover -s scripts/shipping/data-generation -p "test_build_runway_elevations.py" -v`.
+`scripts/shipping/data-generation/build-runway-elevations.py` builds the table of heights from FAA NASR, USGS, Copernicus GLO-30, the other end and the field elevation, and refuses terrain readings of the sea; its docstring holds the run command. Its test needs no geodata package: `uv run --no-project --python 3.12 python -m unittest discover -s scripts/shipping/data-generation -p "test_build_runway_elevations.py" -v`.
 
 ## Imagery provider
 
@@ -106,7 +112,7 @@ Terrain Sampling Failure
 ## File map
 
 - `hooks/useWaterShapes.ts`: hands the shapes to the viewer's terrain provider and reloads the tiles they change
-- `services/RunwayService.ts`: runway data for flight phase
+- `services/RunwayService.ts`: runway ends and their heights, for flattening, flight phases, the pushback tugs and the look-at list
 - `terrain/paintedWaterProvider.ts`: the terrain provider wrapper that paints arriving tiles
 - `terrain/waterPaint.ts`: rasterises shapes into a tile's water mask
 - `utils/waterShapes.ts`: the water shape type and the decoder of an airport's water file

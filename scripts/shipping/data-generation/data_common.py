@@ -1,5 +1,6 @@
-"""Helpers shared by the OSM data-generation scripts (extract-aerodromes.py, build-building-types.py, build-water.py)."""
+"""Helpers shared by the data-generation scripts (the OSM extracts and the runway tables)."""
 
+import csv
 import itertools
 import json
 import math
@@ -29,6 +30,26 @@ EXTRACT_BATCH = 25
 # The relation types the smart strategy keeps whole, and the file recording each extract's bounding box.
 SMART_RELATION_TYPES = "multipolygon,building"
 EXTRACTS_MANIFEST = "extracts.json"
+
+
+# =============================================================================
+# CSV inputs
+# =============================================================================
+
+
+def read_rows(path: Path, encoding: str = "utf-8-sig") -> list[dict[str, str]]:
+    with path.open(encoding=encoding, newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def number(text: str | None) -> float | None:
+    """The number in a CSV cell, or None for an empty cell; throws on other text."""
+    return float(text) if text and text.strip() else None
+
+
+def norm(ident: str) -> str:
+    """A runway end ident without its leading zero, so that "9" and "09" are the same end."""
+    return ident.lstrip("0")
 
 
 # =============================================================================

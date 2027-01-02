@@ -10,46 +10,126 @@
 
 import { RUNWAYS_DB_URL } from '../constants/api'
 import type { RawRunwayCSV, Runway, RunwayEnd } from '../types/airport'
+import { calculateBearing, haversineDistanceFt, headingDifference } from '../utils/aircraft/geoMath'
+import { feetToMeters } from '../utils/cameraGeometry'
 import { loadDataWithFallback } from '../utils/dataLoader'
 
-/** Where the table of heights for the ends the runway file leaves empty is served, relative to the page. */
-const ELEVATIONS_PATH = './runway-elevations.json'
+/** The table of heights for the ends the runway file leaves empty, served beside the page. */
+const ELEVATIONS_FILE = 'runway-elevations.json'
 
-/** Timeout for fetching the table in milliseconds */
-const ELEVATIONS_TIMEOUT = 30000
+/** The table of positions for the ends the runway file places off the pavement, served beside the page. */
+const POSITIONS_FILE = 'runway-positions.json'
 
-/** Heights in feet MSL by airport ident and runway end ident. */
-type ElevationTable = Record<string, Record<string, number>>
+/** Timeout for fetching a table in milliseconds */
+const TABLE_TIMEOUT = 30000
+
+/**
+ * The ends of the runway the table holds lie no farther than this across from the line through the table's ends, and no
+ * farther past either of them along it; a runway file's runway that has an end elsewhere is another one.
+ */
+const ACROSS_LINE_METERS = 200
+const PAST_END_METERS = 2000
+
+/** Values by airport ident and runway end ident. */
+type EndTable<T> = Record<string, Record<string, T>>
+
+/** Heights in feet MSL. */
+type ElevationTable = EndTable<number>
+
+/** Latitude and longitude in degrees of the end of the pavement. */
+type Position = [number, number]
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** The table's heights by airport; throws when the body does not have the table's shape. */
-function parseElevationTable(body: unknown): ElevationTable {
+function isHeight(value: unknown): value is number {
+  return Number.isFinite(value)
+}
+
+function isPosition(value: unknown): value is Position {
+  return Array.isArray(value) && value.length === 2 && value.every((degrees) => Number.isFinite(degrees))
+}
+
+/** The table's values by airport; throws when the body does not have the table's shape. */
+function parseTable<T>(body: unknown, isValue: (value: unknown) => value is T): EndTable<T> {
   const airports = isRecord(body) ? body.airports : undefined
   if (!isRecord(airports)) throw new Error('malformed table: no airports record')
   for (const [icao, ends] of Object.entries(airports)) {
-    if (!isRecord(ends) || !Object.values(ends).every((height) => Number.isFinite(height))) {
-      throw new Error(`malformed table: ${icao} is not a record of heights`)
+    if (!isRecord(ends) || !Object.values(ends).every(isValue)) {
+      throw new Error(`malformed table: ${icao} is not a record of end values`)
     }
   }
-  return airports as ElevationTable
+  return airports as EndTable<T>
 }
 
-/** Fetches the table of heights; a table that cannot be read is logged as an error and null. */
-async function loadElevationTable(): Promise<ElevationTable | null> {
+/** Fetches a table; one that cannot be read is logged as an error, with what follows from that, and null. */
+async function loadTable<T>(
+  fileName: string,
+  isValue: (value: unknown) => value is T,
+  consequence: string,
+): Promise<EndTable<T> | null> {
   try {
-    const response = await fetch(ELEVATIONS_PATH, { signal: AbortSignal.timeout(ELEVATIONS_TIMEOUT) })
+    const response = await fetch(`./${fileName}`, { signal: AbortSignal.timeout(TABLE_TIMEOUT) })
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-    return parseElevationTable(await response.json())
+    return parseTable(await response.json(), isValue)
   } catch (error) {
-    console.error(
-      '[RunwayService] Could not read runway-elevations.json; runway ends without a height in the runway file stay unknown:',
-      error,
-    )
+    console.error(`[RunwayService] Could not read ${fileName}; ${consequence}:`, error)
     return null
   }
+}
+
+/** An end ident without its leading zero, as the positions table is keyed: "6L" and "06L" are one end. */
+function normIdent(ident: string): string {
+  return ident.replace(/^0+/, '')
+}
+
+/** Whether an end has coordinates, which 0, 0 stands for having none. */
+function hasCoordinates({ lat, lon }: RunwayEnd): boolean {
+  return lat !== 0 || lon !== 0
+}
+
+/** Whether an end lies along the line between two positions: near it across, and not far past either end. */
+function isAlong({ lat, lon }: RunwayEnd, [lowLat, lowLon]: Position, [highLat, highLon]: Position): boolean {
+  const lineDeg = calculateBearing(lowLat, lowLon, highLat, highLon)
+  const offRad = (headingDifference(lineDeg, calculateBearing(lowLat, lowLon, lat, lon)) * Math.PI) / 180
+  const distance = feetToMeters(haversineDistanceFt(lowLat, lowLon, lat, lon))
+  const along = distance * Math.cos(offRad)
+  const lineLength = feetToMeters(haversineDistanceFt(lowLat, lowLon, highLat, highLon))
+  return (
+    Math.abs(distance * Math.sin(offRad)) <= ACROSS_LINE_METERS &&
+    along >= -PAST_END_METERS &&
+    along <= lineLength + PAST_END_METERS
+  )
+}
+
+/** Puts an end on the table's position. That is the pavement's end, so no pavement lies beyond it. */
+function moveEnd(end: RunwayEnd, [lat, lon]: Position): void {
+  end.lat = lat
+  end.lon = lon
+  end.displacedThresholdFt = 0
+}
+
+/**
+ * Puts both ends of a runway on the table's positions, each by its own ident, or neither; false when the table's line is
+ * another runway's.
+ *
+ * @param runway The runway as the runway file has it, changed in place; its length and headings become the new line's
+ * @param ends The airport's positions by end ident without its leading zero
+ */
+function moveRunway(runway: Runway, ends: Map<string, Position>): boolean {
+  const { lowEnd, highEnd } = runway
+  const low = ends.get(normIdent(lowEnd.ident))
+  const high = ends.get(normIdent(highEnd.ident))
+  if (!low || !high) return true
+  if (![lowEnd, highEnd].every((end) => !hasCoordinates(end) || isAlong(end, low, high))) return false
+  moveEnd(lowEnd, low)
+  moveEnd(highEnd, high)
+  // The file's heading may be a guess from the ident, or that of the other end where the ends are swapped
+  lowEnd.headingTrue = calculateBearing(...low, ...high)
+  highEnd.headingTrue = calculateBearing(...high, ...low)
+  runway.lengthFt = Math.round(haversineDistanceFt(...low, ...high))
+  return true
 }
 
 /** The height in a runway file cell, or null when the cell holds none. */
@@ -90,12 +170,15 @@ class RunwayService {
     try {
       console.log('[RunwayService] Loading runway database...')
       // Try to fetch fresh data, fall back to bundled runways.csv
-      const [csvText, elevations] = await Promise.all([
+      const [csvText, elevations, positions] = await Promise.all([
         loadDataWithFallback(RUNWAYS_DB_URL, 'runways.csv'),
-        loadElevationTable(),
+        loadTable(ELEVATIONS_FILE, isHeight, 'runway ends without a height in the runway file stay unknown'),
+        loadTable(POSITIONS_FILE, isPosition, 'runway ends stay where the runway file places them'),
       ])
-      const runwayCount = this.parseCSV(csvText).length
+      this.parseCSV(csvText)
       if (elevations) this.fillMissingElevations(elevations)
+      if (positions) this.applyPositions(positions)
+      const runwayCount = this.dropUnplacedRunways()
 
       console.log(`[RunwayService] Parsed ${runwayCount} runways`)
       this.loaded = true
@@ -119,12 +202,42 @@ class RunwayService {
     }
   }
 
+  /** Moves the runways the table holds onto its positions; those it places elsewhere are warned about once. */
+  private applyPositions(positions: EndTable<Position>): void {
+    const elsewhere: string[] = []
+    for (const [icao, runways] of this.runwaysByAirport) {
+      const table = positions[icao]
+      if (!table) continue
+      const ends = new Map(Object.entries(table).map(([ident, position]) => [normIdent(ident), position]))
+      for (const runway of runways) {
+        if (!moveRunway(runway, ends)) elsewhere.push(`${icao} ${runway.ident}`)
+      }
+    }
+    if (elsewhere.length === 0) return
+    console.warn(
+      `[RunwayService] ${elsewhere.length} runway(s) do not lie along the line ${POSITIONS_FILE} gives them` +
+        ` and stay as the runway file places them, the first ${elsewhere[0]}`,
+    )
+  }
+
+  /** Drops the runways neither the runway file nor the table gives coordinates; returns how many are left. */
+  private dropUnplacedRunways(): number {
+    let count = 0
+    for (const [icao, runways] of this.runwaysByAirport) {
+      const placed = runways.filter(({ lowEnd, highEnd }) => hasCoordinates(lowEnd) || hasCoordinates(highEnd))
+      if (placed.length === 0) this.runwaysByAirport.delete(icao)
+      else this.runwaysByAirport.set(icao, placed)
+      count += placed.length
+    }
+    return count
+  }
+
   /**
-   * Parse CSV text into Runway objects
+   * Parse CSV text into runways and index them by airport
    */
-  private parseCSV(csvText: string): Runway[] {
+  private parseCSV(csvText: string): void {
     const lines = csvText.split('\n')
-    if (lines.length < 2) return []
+    if (lines.length < 2) return
 
     // Parse header to get column indices
     const header = this.parseCSVLine(lines[0])
@@ -147,10 +260,8 @@ class RunwayService {
     if (missingCols.length > 0) {
       console.error(`[RunwayService] CSV missing required columns: ${missingCols.join(', ')}`)
       console.error('[RunwayService] Available columns:', header.join(', '))
-      return []
+      return
     }
-
-    const runways: Runway[] = []
 
     for (let i = 1; i < lines.length; i++) {
       const line = lines[i].trim()
@@ -182,20 +293,11 @@ class RunwayService {
         he_displaced_threshold_ft: values[colIndex.he_displaced_threshold_ft] || '',
       }
 
-      // Skip runways without threshold coordinates (many smaller airports lack this)
-      const hasLowEndCoords = raw.le_latitude_deg && raw.le_longitude_deg
-      const hasHighEndCoords = raw.he_latitude_deg && raw.he_longitude_deg
-
-      // We need at least one end with coordinates to be useful
-      if (!hasLowEndCoords && !hasHighEndCoords) continue
-
       // Skip closed runways
       if (raw.closed === '1') continue
 
       const runway = this.parseRunway(raw)
       if (runway) {
-        runways.push(runway)
-
         // Index by airport ICAO
         const icao = raw.airport_ident.toUpperCase()
         const existing = this.runwaysByAirport.get(icao) || []
@@ -203,8 +305,6 @@ class RunwayService {
         this.runwaysByAirport.set(icao, existing)
       }
     }
-
-    return runways
   }
 
   /**
@@ -323,9 +423,7 @@ class RunwayService {
    */
   getRunwaysWithCoordinates(icao: string): Runway[] {
     const runways = this.getRunwaysForAirport(icao)
-    return runways.filter(
-      (r) => (r.lowEnd.lat !== 0 || r.lowEnd.lon !== 0) && (r.highEnd.lat !== 0 || r.highEnd.lon !== 0),
-    )
+    return runways.filter((r) => hasCoordinates(r.lowEnd) && hasCoordinates(r.highEnd))
   }
 
   /**

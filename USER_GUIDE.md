@@ -921,7 +921,7 @@ With **Flattened airport runways** on, the app:
 ### Coverage
 
 Terrain flattening data is available for airports worldwide:
-- **Runways**: Positions and elevations from the OurAirports database. A runway end it gives no elevation takes one from a table shipped with the app (FAA, USGS and Copernicus data), in the desktop app and remote browsers alike. Failing both, it takes the other end's, then the airport's field elevation. A runway with none of these is not flattened
+- **Runways**: Positions and elevations from the OurAirports database. A US runway it places off the pavement takes the FAA's positions from a table shipped with the app. A runway end it gives no elevation takes one from a table shipped with the app (FAA, USGS and Copernicus data), in the desktop app and remote browsers alike. Failing both, it takes the other end's, then the airport's field elevation. A runway with none of these is not flattened
 - **Taxiways/Aprons**: Polygon data from the X-Plane Scenery Gateway airports shipped with X-Plane 12
 
 ### Settings

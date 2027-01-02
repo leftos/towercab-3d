@@ -29,6 +29,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Low clouds near the horizon at High **Weather quality** are now smooth, without the fine speckle.
 
 ### Fixed
+- Runways at US airports now lie where the FAA says; at many airports the ends stood 15 m or more beside the real runway.
 - A browser on another device now gets your converted aircraft models without a cache folder being chosen, and sees no other file in that folder.
 - Clear cache now puts aircraft back to their built-in models at once, until their own liveries are converted again.
 - After Clear cache or a new cache folder, browsers on other devices now drop the old models too, with no reload.

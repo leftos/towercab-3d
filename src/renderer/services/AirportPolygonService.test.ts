@@ -115,3 +115,38 @@ describe('AirportPolygonService runway heights', () => {
     }
   })
 })
+
+describe('AirportPolygonService runway from the positions table', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('an E/W runway without coordinates and heading is flattened as wide as its width and buffer say', async () => {
+    const header =
+      'airport_ident,width_ft,le_ident,le_latitude_deg,le_longitude_deg,he_ident,he_latitude_deg,he_longitude_deg'
+    const positions = { KORD: { E: [41.96, -87.93], W: [41.96, -87.89] } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input) => {
+        if (String(input) === './runway-positions.json') return new Response(JSON.stringify({ airports: positions }))
+        if (String(input) === './runway-elevations.json') return new Response('{"airports":{}}')
+        return new Response(`${header}\nKORD,150,E,,,W,,\n`)
+      }),
+    )
+    const { runwayService } = await import('@/services/RunwayService')
+    await runwayService.loadRunways()
+
+    const [polygon] = polygonsOf(runwayService.getRunwaysForAirport('KORD'), 650)
+    // Every corner of an east-west runway's ground lies half of 150 ft and 75 m of buffer north or south of its line
+    const offsets = polygon.vertices.map(([, lat]) => Math.abs(lat - 41.96) * 111_195)
+    const halfWidthMeters = (150 * FEET_TO_METERS) / 2 + 75
+    expect(Math.min(...offsets)).toBeGreaterThan(halfWidthMeters - 1)
+    expect(Math.max(...offsets)).toBeLessThan(halfWidthMeters + 1)
+  })
+})

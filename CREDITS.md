@@ -33,6 +33,14 @@ Heights for the runway ends that the OurAirports runway file leaves without one,
 - **Copernicus notice:** © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved
 - **Recreate:** `scripts/shipping/data-generation/build-runway-elevations.py` regenerates the table; its docstring holds the inputs and the command.
 
+### `runway-positions.json`
+
+Positions of the US runway ends that the OurAirports runway file places off the pavement, or without coordinates.
+
+- **File:** `src/renderer/public/runway-positions.json`
+- **Source:** [FAA NASR](https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/) (a US government work, public domain)
+- **Recreate:** `scripts/shipping/data-generation/build-runway-positions.py` regenerates the table; its docstring holds the inputs and the command.
+
 ### `stars/`
 
 The bright stars drawn at night.

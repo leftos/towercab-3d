@@ -21,7 +21,7 @@ export interface RunwayEnd {
   headingTrue: number
   /** Elevation in feet MSL; null when unknown, 0 is a height at sea level */
   elevationFt: number | null
-  /** Displaced threshold distance in feet (0 if none) */
+  /** Length of pavement beyond this position, behind a displaced threshold, in feet (0 if none, or when the position is the pavement's end) */
   displacedThresholdFt: number
 }
 

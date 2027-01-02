@@ -26,7 +26,6 @@ Run:
 """
 
 import argparse
-import csv
 import json
 import math
 import threading
@@ -38,7 +37,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 
-from data_common import encode_json
+from data_common import encode_json, norm, number, read_rows
 
 FEET_PER_METRE = 1 / 0.3048
 WORKERS = 6
@@ -94,16 +93,6 @@ class Source(NamedTuple):
 # =============================================================================
 
 
-def read_rows(path: Path, encoding: str = "utf-8-sig") -> list[dict[str, str]]:
-    with path.open(encoding=encoding, newline="") as handle:
-        return list(csv.DictReader(handle))
-
-
-def number(text: str | None) -> float | None:
-    """The number in a CSV cell, or None for an empty cell; throws on other text."""
-    return float(text) if text and text.strip() else None
-
-
 def row_ends(row: Mapping[str, str]) -> list[End]:
     """The ends of one runway row that have no height; none for a closed or undrawable runway."""
     points = [(number(row[f"{side}_latitude_deg"]), number(row[f"{side}_longitude_deg"])) for side in ("le", "he")]
@@ -127,11 +116,6 @@ def missing_ends(live: Iterable[Mapping[str, str]], bundled: Iterable[Mapping[st
             for end in row_ends(row):
                 found.setdefault((end.airport, end.end), end)
     return [found[key] for key in sorted(found)]
-
-
-def norm(ident: str) -> str:
-    """An end ident without its leading zero, so that "9" and "09" are the same end."""
-    return ident.lstrip("0")
 
 
 def load_nasr(nasr_dir: Path) -> dict[tuple[str, str], float | None]:

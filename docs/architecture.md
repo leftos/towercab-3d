@@ -24,7 +24,7 @@ Find the area of the change, then read its doc: it holds the area's tasks, detai
 | Scenery and the tower cab | Scenery mods, their models, the cab and its wizard, mods, the official store | `components/UI/mods/`, `services/`, `src-tauri/src/scenery/`, `scripts/scenery/` | [`architecture/scenery-and-cab.md`](architecture/scenery-and-cab.md) |
 | Camera and viewports | Camera state, tower point, bookmarks, views and insets, frame loops | `components/CesiumViewer/`, `components/Viewport/`, `stores/viewport/` | [`architecture/camera-and-viewports.md`](architecture/camera-and-viewports.md) |
 | Settings | What is saved and by whom, quality levels, settings files, the Settings drawer | `components/UI/settings/`, `services/`, `stores/` | [`architecture/settings.md`](architecture/settings.md) |
-| Terrain and imagery | Terrain tiles, flattening, runway heights, imagery, map credits | `terrain/`, `hooks/`, `services/` | [`architecture/terrain-and-imagery.md`](architecture/terrain-and-imagery.md) |
+| Terrain and imagery | Terrain tiles, flattening, runway positions and heights, imagery, map credits | `terrain/`, `hooks/`, `services/` | [`architecture/terrain-and-imagery.md`](architecture/terrain-and-imagery.md) |
 | User interface | The rest of the UI: bars, panels, dialogs, command input | `components/UI/` | [`architecture/ui.md`](architecture/ui.md) |
 | Remote server and browsers | The HTTP server, what remote browsers receive, touch input | `src-tauri/src/server/` | [`remote-access-architecture.md`](remote-access-architecture.md) |
 | MSFS models | FSLTL and AIG models: index, conversion, matching | `src-tauri/src/msfs/`, `src-tauri/src/conversion.rs`, `src-tauri/src/model_cache.rs`, `scripts/shipping/conversion/` | [`msfs-model-conversion.md`](msfs-model-conversion.md) |
@@ -196,6 +196,6 @@ External services:
 - **VATSIM data feed**: `https://data.vatsim.net/v3/vatsim-data.json`, polled every second.
 - **RealTraffic**: optional real-world ADS-B traffic with about 2-3 s updates, with a license key subscription.
 - **Airport database**: the `mwgg/Airports` raw JSON on GitHub, fetched at startup.
-- **Runway database**: the OurAirports `runways.csv`, fetched live with a bundled fallback; missing end heights come from `runway-elevations.json` ("Runway Heights" in [terrain-and-imagery](architecture/terrain-and-imagery.md)).
+- **Runway database**: the OurAirports `runways.csv`, fetched live with a bundled fallback; misplaced US ends are moved by `runway-positions.json`, and missing end heights come from `runway-elevations.json` ("Runway Positions and Heights" in [terrain-and-imagery](architecture/terrain-and-imagery.md)).
 - **Aviation Weather**: `https://aviationweather.gov/api/data/metar` for METAR, refreshed every 5 minutes.
 - **FSLTL and AIG models**: optional MSFS aircraft models from the Community folder, converted on the fly ([msfs-model-conversion.md](msfs-model-conversion.md)).
