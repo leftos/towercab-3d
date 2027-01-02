@@ -40,6 +40,43 @@ import { CLOUD_CELL_MAP_CELLS, CLOUD_DETAIL_SIZE, CLOUD_SHAPE_SIZE, STORM_MAP_RE
  * point. A cleared depth of 1.0 means nothing was drawn (sky).
  */
 
+/** How much is seen through the fog; needs the uniforms u_visibility, u_fogExtinction and u_fogHeightScale */
+export const FOG_TRANSMITTANCE = /* glsl */ `// Length of the segment from ro over distance d along rd that lies below the anchor ground (z < 0).
+float fogBelowGroundLength(vec3 ro, vec3 rd, float d) {
+  float h1 = ro.z + rd.z * d;
+  if (ro.z >= 0.0 && h1 >= 0.0) {
+    return 0.0;
+  }
+  if (ro.z < 0.0 && h1 < 0.0) {
+    return d;
+  }
+  float tGround = -ro.z / rd.z;
+  return ro.z < 0.0 ? tGround : d - tGround;
+}
+
+// Transmittance of height fog between the camera and distance d along rd.
+// Density is (1 / visibility) * exp(-max(height, 0) / u_fogHeightScale): never denser than at
+// the anchor ground, so terrain below it is not drowned. Below the ground the density is
+// constant; above it the integral is analytic, starting at the camera or at the ground.
+// u_fogExtinction is the optical depth at ground level over the visibility distance: ln 20, which
+// leaves 5 percent of the contrast there, times the fog intensity setting.
+float fogTransmittance(vec3 ro, vec3 rd, float d) {
+  if (u_visibility <= 0.0) {
+    return 1.0;
+  }
+  float below = fogBelowGroundLength(ro, rd, d);
+  float above = d - below;
+  float integral = below / u_visibility;
+  float base = exp(-max(ro.z, 0.0) / u_fogHeightScale) / u_visibility;
+  float k = rd.z / u_fogHeightScale;
+  if (abs(k * above) < 1.0e-4) {
+    integral += base * above;
+  } else {
+    integral += base * (1.0 - exp(min(-k * above, 80.0))) / k;
+  }
+  return exp(-u_fogExtinction * integral);
+}`
+
 /** What both passes of the stage start with: their uniforms, the pixel's distance and ray, and the fog */
 export const COMMON = /* glsl */ `
 uniform sampler2D colorTexture;
@@ -83,41 +120,7 @@ vec3 fogColor(vec3 rd) {
   return mix(u_fogAway, u_fogToward, sunFacing(rd));
 }
 
-// Length of the segment from ro over distance d along rd that lies below the anchor ground (z < 0).
-float fogBelowGroundLength(vec3 ro, vec3 rd, float d) {
-  float h1 = ro.z + rd.z * d;
-  if (ro.z >= 0.0 && h1 >= 0.0) {
-    return 0.0;
-  }
-  if (ro.z < 0.0 && h1 < 0.0) {
-    return d;
-  }
-  float tGround = -ro.z / rd.z;
-  return ro.z < 0.0 ? tGround : d - tGround;
-}
-
-// Transmittance of height fog between the camera and distance d along rd.
-// Density is (1 / visibility) * exp(-max(height, 0) / u_fogHeightScale): never denser than at
-// the anchor ground, so terrain below it is not drowned. Below the ground the density is
-// constant; above it the integral is analytic, starting at the camera or at the ground.
-// u_fogExtinction is the optical depth at ground level over the visibility distance: ln 20, which
-// leaves 5 percent of the contrast there, times the fog intensity setting.
-float fogTransmittance(vec3 ro, vec3 rd, float d) {
-  if (u_visibility <= 0.0) {
-    return 1.0;
-  }
-  float below = fogBelowGroundLength(ro, rd, d);
-  float above = d - below;
-  float integral = below / u_visibility;
-  float base = exp(-max(ro.z, 0.0) / u_fogHeightScale) / u_visibility;
-  float k = rd.z / u_fogHeightScale;
-  if (abs(k * above) < 1.0e-4) {
-    integral += base * above;
-  } else {
-    integral += base * (1.0 - exp(min(-k * above, 80.0))) / k;
-  }
-  return exp(-u_fogExtinction * integral);
-}
+${FOG_TRANSMITTANCE}
 `
 
 /** A hash of a place, 0 to 1: the grain of the march, and what value noise is made of */

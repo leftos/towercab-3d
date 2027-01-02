@@ -281,6 +281,41 @@ export interface AgentHarness {
 
   /** The main viewport's pushback tugs, read live on each access */
   readonly tugs: TugsHandle
+
+  /**
+   * Puts lamps on the stage of the main viewport in place of those there were; null takes them away.
+   *
+   * @param lamps - The lamps, later ones drawn over earlier ones, and those of aircraft over those of the airport
+   * @param groupGains - How many times their light the lamps of runways, of taxiways and of aircraft have, in this order;
+   *   1 each where it is left out
+   * @returns Done once the terrain under them is known and they are drawn from the next frame on
+   */
+  stageLamps: (lamps: readonly StagedLamp[] | null, groupGains?: readonly number[]) => Promise<void>
+}
+
+/** The lamps of airports and of aircraft that can be staged */
+export type StagedLampKind =
+  | 'runwayEdge'
+  | 'runwayThreshold'
+  | 'runwayCentre'
+  | 'taxiwayCentre'
+  | 'navRed'
+  | 'navGreen'
+  | 'navWhite'
+  | 'beacon'
+  | 'strobe'
+  | 'taxi'
+  | 'landing'
+
+/** A lamp on the stage */
+export interface StagedLamp {
+  lat: number
+  lon: number
+  /** Height above the ground in meters */
+  heightM: number
+  kind: StagedLampKind
+  /** Where its beam points, degrees clockwise from true north */
+  heading: number
 }
 
 /** State of the airport scenery drawn by `useSceneryModels` */

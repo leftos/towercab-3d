@@ -4,7 +4,13 @@ import type { DrawnFog } from '@/types'
 import { drawnFog, setDrawnFogSource } from '@/utils/drawnFog'
 
 function fogAt(densityPerMeter: number): DrawnFog {
-  return { densityPerMeter, cameraPosition: new Cartesian3(0, 0, 0) }
+  return {
+    densityPerMeter,
+    cameraPosition: new Cartesian3(0, 0, 0),
+    heightScaleM: 300,
+    extinction: 3,
+    cameraHeightM: 0,
+  }
 }
 
 describe('drawnFog', () => {

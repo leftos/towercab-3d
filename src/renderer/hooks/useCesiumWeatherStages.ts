@@ -73,6 +73,8 @@ import {
 } from '@/utils/weatherStage'
 import { weatherStageGates, weatherStageHasWork } from '@/utils/weatherStageGates'
 
+const scratchFogCamera = new Cesium.Cartesian3()
+
 const NO_FORM = cloudFormUniforms({ base: 0, thickness: 1, coverage: 0, form: 'stratus', capped: false })
 
 /** The base fog height scale before the first input, meters */
@@ -518,7 +520,15 @@ export function useDrawnFogSource(viewer: Cesium.Viewer | null, fogDrawn: boolea
       const stage = refs.stage.current
       const fog = refs.fog.current
       if (viewer.isDestroyed() || !stage?.enabled || fog.density <= 0) return null
-      return { densityPerMeter: fog.density, cameraPosition: viewer.camera.positionWC }
+      const cameraPosition = viewer.camera.positionWC
+      const frame = refs.frame.current
+      return {
+        densityPerMeter: fog.density,
+        cameraPosition,
+        heightScaleM: fog.heightM,
+        extinction: refs.inputs.current.fogExtinction,
+        cameraHeightM: frame ? Cesium.Matrix4.multiplyByPoint(frame.fixedToEnu, cameraPosition, scratchFogCamera).z : 0,
+      }
     })
   }, [viewer, fogDrawn, refs])
   return fogDrawn
