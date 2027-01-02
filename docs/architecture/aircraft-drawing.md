@@ -102,6 +102,8 @@ The main view also reports how each load ended (`tellLoadEnded` in `hooks/useAir
 
 `parseGroundDataFromUrl` (`utils/gltfAnimationParser.ts`) downloads a model file once and caches a `ModelGroundData` by URL: the lowest point with the gear up and down, and the nose wheel (`noseWheel`) with its steering. `useAircraftModels` uses the heights, and `usePushbackTugs` places a tug by the nose wheel of the model on screen and turns it by its steering ("The pushback tugs" below).
 
+The heights of a glTF 2.0 file are those of its lowest vertex in the gear's pose (`computeMinYAtGearState`, `utils/gltf/groundDataComputation.ts`), since the box of a part posed turned reaches below the part. A part whose positions cannot be read counts with its box. A glTF 1.0 file's heights come from its accessors' `min` and `max` (`parseGroundDataGltf1`).
+
 The nose wheel (`utils/gltf/noseWheelReader.ts`) of a glTF 2.0 file is found with the gear down, by the first of three rules that answers (`findNoseWheels`, `utils/gltf/noseWheel.ts`):
 
 1. The node a centre wheel clip turns.

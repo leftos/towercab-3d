@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 MSFS_EXTENSION_PREFIX = 'ASOBO_'
 DDS_EXTENSION = 'MSFT_texture_dds'
+INVISIBLE_EXTENSION = 'ASOBO_material_invisible'
 
 
 def is_frost(material: dict) -> bool:
@@ -11,15 +12,20 @@ def is_frost(material: dict) -> bool:
     return material.get('name', '').upper().startswith('FROST')
 
 
+def is_undrawn(material: dict) -> bool:
+    """Whether a parked aircraft in MSFS shows nothing of the material: frost, and what MSFS marks as invisible."""
+    return is_frost(material) or INVISIBLE_EXTENSION in material.get('extensions', {})
+
+
 def images_keeping_alpha(gltf: dict) -> set[int]:
-    """The images whose alpha is transparency: the base colour of a BLEND or MASK material that is not frost.
+    """The images whose alpha is transparency: the base colour of a BLEND or MASK material that is drawn.
 
     In OPAQUE paint MSFS uses alpha to switch between day and night, so an image only such paint
     uses is not among them. Call it before the images are converted and the materials cleaned.
     """
     images = set()
     for material in gltf.get('materials', []):
-        if material.get('alphaMode', 'OPAQUE') == 'OPAQUE' or is_frost(material):
+        if material.get('alphaMode', 'OPAQUE') == 'OPAQUE' or is_undrawn(material):
             continue
         texture = material.get('pbrMetallicRoughness', {}).get('baseColorTexture', {}).get('index')
         if texture is not None:
@@ -36,19 +42,19 @@ def image_of_texture(gltf: dict, texture_index: int) -> int | None:
 
 
 def convert_materials(gltf: dict) -> None:
-    """Leave out the frost layers and reduce every material to what the app draws.
+    """Leave out the frost layers and invisible parts, and reduce every material to what the app draws.
 
     `alphaMode`, `alphaCutoff` and `doubleSided` stay as the source has them.
     """
-    _leave_out_frost(gltf)
+    _leave_out_undrawn(gltf)
     for material in gltf.get('materials', []):
         _simplify(material)
 
 
-def _leave_out_frost(gltf: dict) -> None:
-    """Remove the primitives of frost materials from their meshes."""
-    frost = {index for index, material in enumerate(gltf.get('materials', [])) if is_frost(material)}
-    leave_out(gltf, lambda primitive: primitive.get('material') in frost)
+def _leave_out_undrawn(gltf: dict) -> None:
+    """Remove the primitives of undrawn materials from their meshes."""
+    undrawn = {index for index, material in enumerate(gltf.get('materials', [])) if is_undrawn(material)}
+    leave_out(gltf, lambda primitive: primitive.get('material') in undrawn)
 
 
 def leave_out(gltf: dict, is_left_out: Callable[[dict], bool]) -> None:

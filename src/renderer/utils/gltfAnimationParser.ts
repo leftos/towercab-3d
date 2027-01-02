@@ -791,8 +791,9 @@ function parseGroundDataFromArrayBuffer(arrayBuffer: ArrayBuffer, glbUrl: string
   const gearAnimations = animations.filter((a) => isGearClip(a.name))
 
   // Compute ground data at both gear states
-  const gearUpMinY = computeMinYAtGearState(extendedNodes, gearAnimations, 0.0, gltfJson)
-  const gearDownMinY = computeMinYAtGearState(extendedNodes, gearAnimations, 1.0, gltfJson)
+  const bin = new DataView(binDataChunk)
+  const gearUpMinY = computeMinYAtGearState(extendedNodes, gearAnimations, 0.0, gltfJson, bin)
+  const gearDownMinY = computeMinYAtGearState(extendedNodes, gearAnimations, 1.0, gltfJson, bin)
 
   const noseWheel = readNoseWheel(glbUrl, { version: 2, json: gltfJson, bin: binDataChunk })
   return { gearUpMinY, gearDownMinY, noseWheel }

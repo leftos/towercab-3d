@@ -9,7 +9,7 @@ import type { SourceModelInfo } from '@/services/MSFSModelConversionService'
 
 type InvokeMock = ReturnType<typeof vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>>
 
-const CONVERTER_VERSION = 12
+const CONVERTER_VERSION = 14
 export const CLEAR = 'clear_converted_models'
 export const CONVERT = 'convert_msfs_model'
 

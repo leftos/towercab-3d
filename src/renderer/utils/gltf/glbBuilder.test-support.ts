@@ -1,6 +1,6 @@
 /**
- * Builds small glTF binaries for tests: box meshes given by their accessor bounds, a node tree and keyed clips.
- * The box meshes carry no vertices, since the readers under test take a mesh's size from its accessor's min and max.
+ * Builds small glTF binaries for tests: meshes, a node tree and keyed clips.
+ * A box mesh carries no vertices, only its accessor's min and max; a mesh of vertices carries both.
  */
 
 import type { ModelDocument } from '@/utils/gltf/noseWheelReader'
@@ -13,6 +13,18 @@ export interface TestBox {
   max: Vec3
 }
 
+/** A primitive with its positions in the binary chunk, its accessor's min and max taken from them */
+export interface TestVertices {
+  vertices: Vec3[]
+  /** Bytes from one vertex to the next in the buffer view; packed when absent */
+  byteStride?: number
+  /** Fields that replace those of the built accessor and of its buffer view; undefined drops one */
+  accessor?: Record<string, unknown>
+  view?: Record<string, unknown>
+}
+
+export type TestPrimitive = TestBox | TestVertices
+
 export interface TestNode {
   name?: string
   translation?: Vec3
@@ -21,6 +33,8 @@ export interface TestNode {
   matrix?: number[]
   children?: number[]
   box?: TestBox
+  /** The primitives of the node's mesh, in place of `box` */
+  primitives?: TestPrimitive[]
 }
 
 export interface TestChannel {
@@ -75,6 +89,16 @@ export function box(center: Vec3, size: Vec3): TestBox {
   }
 }
 
+/** The smallest box that holds some points */
+function boundsOf(points: Vec3[]): TestBox {
+  const along = (pick: (...values: number[]) => number): Vec3 => [
+    pick(...points.map((p) => p[0])),
+    pick(...points.map((p) => p[1])),
+    pick(...points.map((p) => p[2])),
+  ]
+  return { min: along(Math.min), max: along(Math.max) }
+}
+
 /** The quaternion of a turn about an axis, counterclockwise when seen with the axis pointing at the viewer */
 export function turn(axis: Vec3, degrees: number): number[] {
   const half = (degrees * Math.PI) / 360
@@ -112,10 +136,21 @@ export function buildGlb2(nodes: TestNode[], clips: TestClip[] = []): ArrayBuffe
     return accessors.length - 1
   }
 
-  const nodesJson = nodes.map(({ box: bounds, ...node }) => {
-    if (!bounds) return node
-    accessors.push({ componentType: 5126, count: 8, type: 'VEC3', min: bounds.min, max: bounds.max })
-    meshes.push({ primitives: [{ attributes: { POSITION: accessors.length - 1 } }] })
+  const addPrimitive = (primitive: TestPrimitive): object => {
+    if ('min' in primitive) {
+      accessors.push({ componentType: 5126, count: 8, type: 'VEC3', min: primitive.min, max: primitive.max })
+    } else {
+      const { vertices, byteStride, accessor, view } = primitive
+      const index = addKeys(vertices, 'VEC3', FLOATS, byteStride)
+      accessors[index] = { ...accessors[index], ...boundsOf(vertices), ...accessor }
+      bufferViews[bufferViews.length - 1] = { ...bufferViews[bufferViews.length - 1], ...view }
+    }
+    return { attributes: { POSITION: accessors.length - 1 } }
+  }
+
+  const nodesJson = nodes.map(({ box: bounds, primitives = bounds ? [bounds] : [], ...node }) => {
+    if (primitives.length === 0) return node
+    meshes.push({ primitives: primitives.map(addPrimitive) })
     return { ...node, mesh: meshes.length - 1 }
   })
   const animations = clips.map((clip) => ({

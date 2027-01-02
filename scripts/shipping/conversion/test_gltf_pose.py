@@ -347,9 +347,9 @@ LEG = turn('z', -41)
 # The names the app's steering pattern is tested with, so that the two cannot part unseen
 STEERING_NAMES = (
     'custom_anim_C_WHEEL_LR c_wheel c_wheel_key GEAR_STEER GEAR_Steering center_gear_steer front_gear_steer nose_steer '
-    'nose_steering custom_anim_GEAR_CENTER_STEER_ANGLE_03 GEAR_STEER_1 custom_anim_C_WHEEL_LR_0_12'
+    'nose_steering custom_anim_GEAR_CENTER_STEER_ANGLE_03 GEAR_STEER_1 custom_anim_C_WHEEL_LR_0_12 Steering'
 ).split()
-OTHER_NAMES = ['STEER_GEAR_L', 'STEER_GEAR_R', 'c_tire_key', 'c_wheel_spin', 'l_gear_steer', 'GEAR_STEER_L', 'c_gear']
+OTHER_NAMES = ['STEER_GEAR_L', 'STEER_GEAR_R', 'c_tire_key', 'c_wheel_spin', 'l_gear_steer', 'GEAR_STEER_L', 'c_gear', 'Steering_L']
 
 
 def steered(degrees: float) -> list[float]:

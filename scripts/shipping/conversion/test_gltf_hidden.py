@@ -10,7 +10,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from test_gltf_geometry import FLOAT, ConvertedModelCase, SmallGltf, drawn_indices, part
+from test_gltf_geometry import FLOAT, ConvertedModelCase, SmallGltf, drawn_corners, drawn_indices, part
 from test_gltf_materials import PAINT, textured
 
 # Texture coordinates of one triangle each, on an 8x8 texture whose left half has alpha 0
@@ -45,8 +45,8 @@ class HiddenTriangleTests(ConvertedModelCase):
         gltf, binary = self.convert(model)
         if "mesh" not in gltf["nodes"][0]:
             return []
-        indices = drawn_indices(gltf, binary, gltf["meshes"][0]["primitives"][0])
-        return [indices[start : start + 3] for start in range(0, len(indices), 3)]
+        corners = drawn_corners(gltf, binary, gltf["meshes"][0]["primitives"][0])
+        return [corners[start : start + 3] for start in range(0, len(corners), 3)]
 
     def test_a_triangle_all_under_the_cutoff_goes_and_one_half_under_stays(self) -> None:
         self.paint()

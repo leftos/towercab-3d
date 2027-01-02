@@ -47,12 +47,14 @@ try:
     import io
     import time
     import os
+    import dds_format
     import gltf_compact
     import gltf_geometry
     import gltf_images
     import gltf_materials
     import gltf_pose
     import gltf_skin
+    import gltf_vertices
 except ImportError as e:
     _startup_error(
         f"Failed to import required module: {e.name}",
@@ -78,7 +80,10 @@ except Exception as e:
 #      materials stay see-through, frost layers and parts the livery hides are left out
 #   11: Skinned wings, flaps and slats stand where the aircraft has them; rudders, elevators and ailerons are neutral;
 #       missing textures give grey or no parts; textures have mipmaps; unused data is left out
-CONVERTER_VERSION = 12  # Bump when converter output changes
+#   13: Left out on purpose: the hotfix of 0.4.0-alpha writes it, and its files count as outdated here
+#   14: Parts MSFS marks invisible and vertices no triangle uses are left out; the Twin Otter's nose wheel is straight;
+#       sRGB block textures show their paint
+CONVERTER_VERSION = 14  # Bump when converter output changes
 
 # The job format version this converter reads
 JOB_VERSION = 1
@@ -214,8 +219,8 @@ def check_gltf_uris(gltf: dict) -> None:
 def convert_dds_to_png(dds_path: Path, target_size: int | None = None, *, keep_alpha: bool) -> bytes:
     """Convert DDS file to PNG bytes, optionally resizing.
 
-    Pillow decodes the DDS pixel formats MSFS uses (BC1/BC3/BC5/BC7 and DX10);
-    any format Pillow can't decode falls back to a neutral placeholder.
+    `dds_format.open_texture` decodes the DDS pixel formats MSFS uses (BC1/BC3/BC5/BC7 and DX10);
+    any other format falls back to a neutral placeholder, with a warning.
 
     Args:
         dds_path: The texture file.
@@ -225,7 +230,7 @@ def convert_dds_to_png(dds_path: Path, target_size: int | None = None, *, keep_a
     """
     # First try PIL (faster for supported formats)
     try:
-        img = Image.open(dds_path)
+        img = dds_format.open_texture(dds_path)
         # PIL succeeded - process the image
         img = img.convert('RGBA' if keep_alpha else 'RGB')
 
@@ -242,7 +247,7 @@ def convert_dds_to_png(dds_path: Path, target_size: int | None = None, *, keep_a
         # Pillow can't decode this DDS pixel format (rare — modern Pillow handles
         # BC1/BC3/BC5/BC7 and DX10). Emit a neutral placeholder so the rest of the
         # model still converts.
-        print(f"  Warning: Could not decode {dds_path.name} (unsupported DDS format), using placeholder")
+        warn(f"could not decode {dds_path.name} (unsupported DDS format); it is drawn plain grey")
         img = Image.new('RGBA', (64, 64), (128, 128, 128, 255))
         buffer = io.BytesIO()
         img.save(buffer, format='PNG')
@@ -596,6 +601,7 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
             }
         }
 
+    gltf_vertices.drop_unused_vertices(gltf, bin_data, warn)
     gltf_compact.compact(gltf, bin_data)
     # glTF allows no buffer of length 0
     gltf['buffers'] = [{'byteLength': len(bin_data)}]

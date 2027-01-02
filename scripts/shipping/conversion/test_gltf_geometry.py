@@ -81,6 +81,14 @@ def drawn_indices(gltf: dict, binary: bytes, primitive: dict) -> list[int]:
     return list(struct.unpack_from(f"<{accessor['count']}{INDEX_FORMATS[accessor['componentType']]}", binary, start))
 
 
+def drawn_corners(gltf: dict, binary: bytes, primitive: dict) -> list[int]:
+    """The places in CORNERS of the vertices a primitive of a converted model draws, in order."""
+    position = gltf["accessors"][primitive["attributes"]["POSITION"]]
+    view = gltf["bufferViews"][position["bufferView"]]
+    start, stride = view.get("byteOffset", 0) + position.get("byteOffset", 0), view.get("byteStride", 12)
+    return [CORNERS.index(struct.unpack_from("<3f", binary, start + index * stride)) for index in drawn_indices(gltf, binary, primitive)]
+
+
 class ConvertedModelCase(unittest.TestCase):
     """Converts small glTFs from an MSFS package in a temporary folder."""
 
@@ -104,9 +112,9 @@ class ConvertedModelCase(unittest.TestCase):
         return read_glb(self.output)
 
     def convert_parts(self, model: SmallGltf) -> list[list[int]]:
-        """Converts `model` and returns the indices each primitive of its first mesh draws."""
+        """Converts `model` and returns the corners each primitive of its first mesh draws."""
         gltf, binary = self.convert(model)
-        return [drawn_indices(gltf, binary, primitive) for primitive in gltf["meshes"][0]["primitives"]]
+        return [drawn_corners(gltf, binary, primitive) for primitive in gltf["meshes"][0]["primitives"]]
 
 
 class IndexTests(ConvertedModelCase):
@@ -134,7 +142,10 @@ class IndexTests(ConvertedModelCase):
             with self.subTest(base=base):
                 model = SmallGltf()
                 vertices, indices = model.add_vertices(65536), model.add_indices([0, 1, 2])
-                model.add_mesh(part(vertices, indices, {"PrimitiveCount": 1, "BaseVertexIndex": base}))
+                # A second part draws every vertex, so none is dropped and the first one's numbers stay
+                every = struct.pack("<65538I", *range(65536), 0, 0)
+                every_vertex = model.add_accessor(model.add_view(every), UNSIGNED_INT, "SCALAR", 65538)
+                model.add_mesh(part(vertices, indices, {"PrimitiveCount": 1, "BaseVertexIndex": base}), part(vertices, every_vertex))
                 gltf, binary = self.convert(model)
                 primitive = gltf["meshes"][0]["primitives"][0]
                 self.assertEqual(gltf["accessors"][primitive["indices"]]["componentType"], component_type)
@@ -145,7 +156,7 @@ class IndexTests(ConvertedModelCase):
         vertices, indices = model.add_vertices(), model.add_indices([0, 1, 2, 3, 4, 5])
         first, second = {"PrimitiveCount": 1}, {"StartIndex": 3, "PrimitiveCount": 1}
         model.add_mesh(part(vertices, indices, first), part(vertices, indices, second))
-        model.add_mesh(part(vertices, indices, second))
+        model.add_mesh(part(vertices, indices, second), part(vertices, indices, first))
         gltf, _ = self.convert(model)
         used = [primitive["indices"] for mesh in gltf["meshes"] for primitive in mesh["primitives"]]
         self.assertEqual(used[1], used[2])
@@ -177,7 +188,8 @@ class NormalTests(ConvertedModelCase):
 
     def test_a_triangle_faces_the_way_its_normal_points(self) -> None:
         model = SmallGltf()
-        model.add_mesh(part(model.add_vertices(), model.add_indices([0, 1, 2]), {"PrimitiveCount": 1}))
+        vertices, indices = model.add_vertices(), model.add_indices([0, 1, 2, 3, 4, 5])
+        model.add_mesh(part(vertices, indices, {"PrimitiveCount": 1}), part(vertices, indices, {"StartIndex": 3, "PrimitiveCount": 1}))
         gltf, binary = self.convert(model)
         primitive = gltf["meshes"][0]["primitives"][0]
         view = gltf["bufferViews"][gltf["accessors"][primitive["attributes"]["POSITION"]]["bufferView"]]
@@ -188,7 +200,7 @@ class NormalTests(ConvertedModelCase):
 
     def test_byte_normals_become_a_normalized_vec3(self) -> None:
         model = SmallGltf()
-        vertices, indices = model.add_vertices(), model.add_indices([0, 1, 2])
+        vertices, indices = model.add_vertices(), model.add_indices([0, 1, 2, 3, 4, 5])
         model.add_mesh(part(vertices, indices), part(vertices, indices))
         source = model.gltf["accessors"][vertices["NORMAL"]]
         gltf, _ = self.convert(model)
@@ -210,7 +222,7 @@ class NormalTests(ConvertedModelCase):
         vertices = model.add_vertices()
         view = model.add_view(struct.pack("<3f", 0.0, 0.0, -1.0) * len(CORNERS))
         vertices["NORMAL"] = model.add_accessor(view, FLOAT, "VEC3", len(CORNERS))
-        model.add_mesh(part(vertices, model.add_indices([0, 1, 2])))
+        model.add_mesh(part(vertices, model.add_indices([0, 1, 2, 3, 4, 5])))
         before = dict(model.gltf["accessors"][vertices["NORMAL"]])
         self.assertEqual(self.converted_normal(model), before)
         self.assertNotIn(QUANTIZATION, json.dumps(read_glb(self.output)[0]))

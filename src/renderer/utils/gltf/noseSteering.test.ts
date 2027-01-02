@@ -340,15 +340,23 @@ describe('the clip time of a full turn', () => {
 describe('the names of nose wheel steering clips', () => {
   it.each(
     `custom_anim_C_WHEEL_LR c_wheel c_wheel_key GEAR_STEER GEAR_Steering center_gear_steer front_gear_steer nose_steer
-    nose_steering custom_anim_GEAR_CENTER_STEER_ANGLE_03 GEAR_STEER_1 custom_anim_C_WHEEL_LR_0_12`.split(/\s+/),
+    nose_steering custom_anim_GEAR_CENTER_STEER_ANGLE_03 GEAR_STEER_1 custom_anim_C_WHEEL_LR_0_12 Steering`.split(
+      /\s+/,
+    ),
   )('%s steers', (name) => {
     expect(isNoseSteeringClip(name)).toBe(true)
   })
 
-  it.each(['STEER_GEAR_L', 'STEER_GEAR_R', 'c_tire_key', 'c_wheel_spin', 'l_gear_steer', 'GEAR_STEER_L', 'c_gear'])(
-    '%s does not',
-    (name) => {
-      expect(isNoseSteeringClip(name)).toBe(false)
-    },
-  )
+  it.each([
+    'STEER_GEAR_L',
+    'STEER_GEAR_R',
+    'c_tire_key',
+    'c_wheel_spin',
+    'l_gear_steer',
+    'GEAR_STEER_L',
+    'c_gear',
+    'Steering_L',
+  ])('%s does not', (name) => {
+    expect(isNoseSteeringClip(name)).toBe(false)
+  })
 })

@@ -50,6 +50,7 @@ const CENTRE_WHEEL_CLIP_PATTERNS: RegExp[] = [
   /^c_tire(?:_anim|_blurred_key|_still_key|_roll|_key)?$/i,
   /^center_tire_roll$/i,
   /^GEAR_Center_Tire$/i,
+  /^Wheel_F_Roll$/i,
 ]
 
 /** Wheel rotation about the axle */
@@ -60,6 +61,7 @@ const WHEEL_SPIN_CLIP_PATTERNS: RegExp[] = [
   /^[lr]_tire(?:_anim|_blurred_key|_still_key|_roll|_key)?$/i,
   /^tire_anim$/i,
   /^GEAR_(?:Left|Right)_Tire$/i,
+  /^Wheel_[LR]_Roll$/i,
 ]
 
 /** Steering of the nose wheel, by the whole name; a clip that steers one side's wheels has another name */
@@ -74,6 +76,7 @@ const NOSE_STEERING_CLIP_PATTERN = new RegExp(
     'front_gear_steer',
     'nose_steer',
     'nose_steering',
+    'Steering',
     'custom_anim_GEAR_CENTER_STEER_ANGLE',
   ].join('|')})(?:${NUMBERED})?$`,
   'i',

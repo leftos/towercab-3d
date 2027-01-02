@@ -21,7 +21,7 @@ FLAPERON_CLIP = 'inner_aileron'
 # The names of the clips that steer the nose wheel, by the whole name, as the app tells them
 NOSE_STEERING_CLIP_PATTERN = re.compile(
     r'(?:custom_anim_C_WHEEL_LR|c_wheel|c_wheel_key|GEAR_STEER|GEAR_Steering|center_gear_steer|front_gear_steer'
-    r'|nose_steer|nose_steering|custom_anim_GEAR_CENTER_STEER_ANGLE)(?:_\d+)*',
+    r'|nose_steer|nose_steering|Steering|custom_anim_GEAR_CENTER_STEER_ANGLE)(?:_\d+)*',
     re.IGNORECASE | re.ASCII,
 )
 # The A340-500 and -600 are neutral at three quarters of their aileron clips; other aircraft use the same clip names

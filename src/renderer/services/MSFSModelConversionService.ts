@@ -173,19 +173,10 @@ interface RunningConversion extends QueuedConversion {
 /**
  * Converter version - must match CONVERTER_VERSION in convert_fsltl_batch.py
  * Increment this when converter logic changes to invalidate old cached GLB files
- * Version history:
- *   1: Initial version with source metadata embedding
- *   2: Added animation baking for MSFS models (fixes misaligned flaps, slats, gear, etc.)
- *   3: Fixed steering animations by using identity quaternion frame instead of frame 0
- *   4: Fixed model.cfg parsing to read GLTF filename from XML (fixes wrong engine variant textures)
- *   5: Fixed base_container resolution for FSLTL freighter variants (e.g., B77LF, B744F)
- *   6: Added --no-discovery mode; Rust now handles model.cfg parsing (fixes wrong engine variant for liveries)
- *   7: FROST materials (MSFS 2024 GeoDecalFrosted) made fully transparent instead of magenta
- *   8: Exclude cargo/attachment GTLFs from model selection; fix single-digit LOD matching
- *   9: The app hands over a JSON job; output names are a sanitized title plus a hash of it
- *  10: Each material draws its own part of a mesh, normals stay, see-through parts stay see-through, frost is left out
+ * The version history is beside the constant there. 13 is left out on purpose: the hotfix of 0.4.0-alpha writes it,
+ * and its files count as outdated here.
  */
-const CONVERTER_VERSION = 12
+const CONVERTER_VERSION = 14
 
 /** How long a remote browser waits before it asks again for a model index it does not have in full */
 const REMOTE_INDEX_RETRY_MS = 10_000

@@ -68,6 +68,24 @@ class MaterialTests(ConvertedModelCase):
         self.assertEqual(gltf["materials"], [{"name": "LIVERY", "pbrMetallicRoughness": pbr, "emissiveFactor": [0, 0, 0]}])
 
 
+class InvisiblePartTests(ConvertedModelCase):
+    """A part MSFS never draws is left out, whatever its other material fields say."""
+
+    def test_an_invisible_part_is_left_out(self) -> None:
+        for fields in ({}, {"alphaMode": "BLEND"}):
+            with self.subTest(fields=fields):
+                hidden = textured("Collisions", extensions={"ASOBO_material_invisible": {}}, **fields)
+                other = textured("DECAL", extensions={"ASOBO_material_blend_gbuffer": {"enabled": True}})
+                gltf, _ = self.convert(model_with(textured("LIVERY"), hidden, other))
+                drawn = [gltf["materials"][primitive["material"]]["name"] for primitive in gltf["meshes"][0]["primitives"]]
+                self.assertEqual(drawn, ["LIVERY", "DECAL"])
+
+    def test_a_mesh_of_invisible_parts_alone_is_drawn_by_no_node(self) -> None:
+        gltf, _ = self.convert(model_with(textured("Invisible", extensions={"ASOBO_material_invisible": {}})))
+        self.assertEqual(gltf["nodes"], [{}])
+        self.assertNotIn("meshes", gltf)
+
+
 class LeftOutMeshTests(ConvertedModelCase):
     """A node whose mesh is left out keeps nothing that needs one."""
 

@@ -53,10 +53,11 @@ Texture directories are discovered case-insensitively, matching any folder conta
 
 1. **Find texture file**: by the file name alone, whatever folder path the URI carries (`image_file_name`), in the model directory and then the texture directories, with `.DDS`, `.dds`, `.PNG`, `.png`, `.png.dds`, `.PNG.DDS` or no ending added (`TEXTURE_EXTENSIONS`); when none matches, the search runs again with the name's own ending (and a `.PNG` before it) taken off (`find_image_file`)
 2. **Convert DDS**:
-   - Decode with Pillow, which handles the DDS formats MSFS uses (BC1/BC3/BC5/BC7 and DX10)
-   - Create a neutral placeholder if Pillow can't decode the format
+   - Decode with Pillow (`open_texture` in `dds_format.py`), which handles the DDS formats MSFS uses (BC1/BC3/BC5/BC7 and DX10)
+   - Pillow refuses the sRGB forms of BC1, BC2 and BC3 (DXGI formats 72, 75 and 78), so `open_texture` opens them as 71, 74 and 77, which hold the same bytes
+   - Create a neutral grey placeholder, with a warning, if the format can't be decoded
 3. **Resize** (optional): Scale to target size (512, 1k, 2k, or full)
-4. **Alpha**: Kept only where it is transparency, in the base colour image of a `BLEND` or `MASK` material that is not frost (`images_keeping_alpha` in `gltf_materials.py`). Every other image is written as RGB. An image both kinds use keeps it, and `OPAQUE` ignores it
+4. **Alpha**: Kept only where it is transparency, in the base colour image of a `BLEND` or `MASK` material that is drawn, so neither frost nor invisible (`images_keeping_alpha` in `gltf_materials.py`). Every other image is written as RGB. An image both kinds use keeps it, and `OPAQUE` ignores it
 
 **Missing files**: an image with no file gets a warning, and every drawn material loses the textures that show it. Where that is the base colour texture, a `BLEND` or `MASK` material's primitives are left out, and any other material is neutral grey (`MISSING_GREY`).
 
@@ -148,7 +149,8 @@ Extensions are removed from:
 
 `convert_materials` in `gltf_materials.py` reduces every material to matt PBR:
 
-- **Frost**: a material whose name starts with `FROST` (in any case) is a layer of ice (`FROST`, `FROST_LOW`, `FROST_BLAST`), which MSFS shows only in icing, and its primitives are left out. The name tells it apart, since decals and liveries use the same `ASOBO_material_blend_gbuffer` blending. A mesh of frost alone is drawn by no node, so the last step drops it.
+- **Frost**: a material whose name starts with `FROST` (in any case) is a layer of ice (`FROST`, `FROST_LOW`, `FROST_BLAST`), which MSFS shows only in icing, and its primitives are left out. The name tells it apart, since decals and liveries use the same `ASOBO_material_blend_gbuffer` blending. A mesh left with no primitive is drawn by no node, so the last step drops it.
+- **Invisible parts**: the primitives of a material with the `ASOBO_material_invisible` extension, which MSFS does not draw, are left out like frost.
 - **Hidden parts**: a livery switches a part off (a satellite dome, an antenna) with alpha 0 under a `MASK` material. Such a part would still cast its shadow, so `rebuild_geometry` leaves out each triangle that no showing texel reaches (`HiddenTriangles` in `gltf_hidden.py`, on the picture as it ships). A triangle in doubt stays: no texture, a second or transformed set of texture coordinates, or one that spans the texture many times over.
 - **Kept from the source**: `alphaMode`, `alphaCutoff` and `doubleSided`.
 - **Set**: `metallicFactor` 0, `roughnessFactor` 1, `emissiveFactor` black.
@@ -165,6 +167,12 @@ if 'extensions' in tex and 'MSFT_texture_dds' in tex['extensions']:
         tex['source'] = dds_ext['source']
 ```
 
+### 8a. Unused Vertices
+
+The primitives of a mesh share their vertex lists, so a part that is left out leaves its vertices in them, inside the lists' `min` and `max`. `drop_unused_vertices` in `gltf_vertices.py` gives primitives that share lists (attributes and morph targets) new ones holding only the vertices they draw, with new index lists and new `POSITION` bounds.
+
+A list used in full stays as it is. So do the lists of primitives that cannot be read (no indices, a sparse or unknown accessor, data or an index past the end, a position that is not finite), with one warning that the model may stand too high or low.
+
 ### 9. Buffer Assembly
 
 The buffer holds, each part in its own bufferViews:
@@ -173,6 +181,7 @@ The buffer holds, each part in its own bufferViews:
 2. **Converted float32 UV data** (new sequential bufferView, no byteStride), after padding to 4 bytes
 3. **Converted PNG images** (each 4-byte aligned with its own bufferView)
 4. **Index lists** of the primitives, each 4-byte aligned with its own bufferView ("Index Lists, Winding and Normals")
+5. **Trimmed vertex and index lists**, each 4-byte aligned with its own bufferView ("Unused Vertices")
 
 The last step, `compact` in `gltf_compact.py`, drops the meshes, materials, textures, samplers, images, accessors and bufferViews that nothing names, renumbers the rest and writes the buffer anew from the bufferViews still named. Attributes in a bufferView that several accessors share are not taken apart. A GLB left with no binary data declares no buffer.
 
@@ -389,7 +398,7 @@ Then the `base_container` folder's glTF, then for AIG the folder offering `model
 The converter keeps the glTF animation clips; the viewer picks which ones to play by name (`classifyAnimationClip` in `utils/gltf/clipNames.ts`). Gear progress drives gear clips, and the surface controller (`utils/surfaceAnimationController.ts`) drives spoiler, reverser and wheel-spin clips.
 
 - **Excluded first** (driven by neither gear progress nor the surface controller; the pushback tugs pose a nose steering clip, `utils/noseWheelSteering.ts`): any name containing `STEER`, `custom_anim_C_WHEEL_LR`, `c_wheel` and `c_wheel_key`, `custom_anim_ROTATION_VELOCITY_BODY_Y_*`, `custom_anim_{LEFT,RIGHT,CENTER}_WHEEL_RPM_*`, `fx_tire_contactPoint_*`, `custom_anim_GROUND_VELOCITY_*` and `spoiler_UTT787_aileron`.
-- **Wheel spin**: `custom_anim_{CENTER,LEFT,RIGHT}_WHEEL_ROTATION_ANGLE_*`, `WHEEL_ROLL_{center,left,right}`, `{c,l,r}_tire` with the suffixes `_anim`, `_blurred_key`, `_still_key`, `_roll` or `_key`, `center_tire_roll`, `tire_anim` and `GEAR_{Center,Left,Right}_Tire`.
+- **Wheel spin**: `custom_anim_{CENTER,LEFT,RIGHT}_WHEEL_ROTATION_ANGLE_*`, `WHEEL_ROLL_{center,left,right}`, `{c,l,r}_tire` with the suffixes `_anim`, `_blurred_key`, `_still_key`, `_roll` or `_key`, `center_tire_roll`, `tire_anim`, `GEAR_{Center,Left,Right}_Tire` and `Wheel_{F,L,R}_Roll`.
 - **Spoiler**: `custom_anim_SPOILERS_{LEFT,RIGHT}_POSITION_*`, `{l,r}_spoiler_key`, `SPOILERS` (also spelled `SPOLIERS`, with an optional `_left` or `_right`), `HANDLING_Spoilers_{Ground,l,r}`, `*_Spoiler_{L,R,LR}[n]`, `Spoiler_{L,R}n`, `spoiler_Q_new`, the `TFS_777`, `TFS_A380` and `UTT_787` spoiler sets, and `AIA_Fokker_TailSpeedBrake`.
 - **Reverser**: `custom_anim_REV_THRUST`, `reverse_thrust`, `REVERSER` and `REVERSERS`, `thrust_rev_n`, `engine_rev` and `custom_anim_TURB_ENG_REVERSE_NOZZLE_PERCENT_*`.
 - **Gear**: every other clip with `GEAR` in its name (case-insensitive).

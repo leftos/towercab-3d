@@ -90,7 +90,7 @@ describe('AircraftModelService with the Community folder out of reach', () => {
 
   /** A host whose cache folder holds the model's file */
   function hostHasFile(modelName: string): void {
-    const onDisk = { path: `C:/cache/${modelName}.glb`, converter_version: 12 }
+    const onDisk = { path: `C:/cache/${modelName}.glb`, converter_version: 14 }
     invoke.mockImplementation(async (command) => {
       if (command === 'list_converted_models') throw new Error('folder busy')
       return command === 'find_converted_model' ? onDisk : null
