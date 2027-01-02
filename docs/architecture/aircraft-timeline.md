@@ -48,13 +48,13 @@ No store feeds `adsb` yet: the `adsb_traffic` command (`src-tauri/src/adsb.rs`) 
 
 When that clock steps back far enough that a new sample was received before the newest stored one of its source, `admitObservation` takes it and drops that source's samples observed at or after it. Every aircraft's drawn time goes back once by the step; a VATSIM aircraft's returns forward with its first report received after the step, since the reports received before it then count as late (below).
 
-**The ADS-B clock.** An `adsb` aircraft (`FIXED_DELAY_SOURCES`) is drawn in live playback behind the feed's time by one delay, on one clock, both for the whole source (`stores/timeline/sourceClock.ts`), with no dynamic delay, extrapolation bump, stopped-delay snap or anchor carry.
+**The ADS-B clock.** An `adsb` aircraft (`FIXED_DELAY_SOURCES`) is drawn live behind the feed's time by one delay, on one clock, both for the whole source (`stores/timeline/sourceClock.ts`), with no dynamic delay, extrapolation bump, stopped-delay snap or anchor carry.
 
-The delay is 5 s plus the poller's round (`roundMs`) over 2 s, at most `DYNAMIC_DELAY_MAX_MS` (20 s). The first round told since a start is taken at once, as a seek; later ones slide 20 ms a second.
+The delay is 5 s plus the poller's round (`roundMs`) over 2 s, at most `DYNAMIC_DELAY_MAX_MS` (20 s). The first round told since a start is taken at once, as are shorter delays until it and 2 s have passed; the rest slide 20 ms a second.
 
-The polling window works the delay out. Samples keep it as at receipt (`drawnDelayMs`) for replays and browsers. Other windows take it from the samples sent them, leaving a difference within 100 ms alone.
+The polling window works it out. Samples keep it as at receipt (`drawnDelayMs`) for replays and browsers. Other windows take it from their samples, leaving a difference within 100 ms.
 
-The clock's offset is the largest among the answers of the last 60 s. It moves there at 20 ms a second, and snaps during the 5 s after the first answer, on a rise over 2 s, or when the PC's clock is set forward.
+The clock's offset is the largest among the answers of the last 60 s. It moves there as slowly, and snaps during the 5 s after the first answer, on a rise over 2 s, or when the PC's clock is set forward.
 
 A snap is a seek for each aircraft drawn by the clock (`clockSnapped`, `priorOnClock`).
 

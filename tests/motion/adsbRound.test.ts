@@ -70,6 +70,8 @@ interface Flown {
   drawnFromS?: number
   /** Takes each batch the window relays to others, and the second it does */
   relay?: (batch: Batch, atS: number) => void
+  /** Changes an answer's batch before the window takes it */
+  alter?: (batch: Batch, answerS: number) => void
 }
 
 type Batch = { callsign: string; observation: AircraftObservation; metadata: AircraftMetadata }[]
@@ -104,7 +106,7 @@ function frameAt(s: number): Frame {
 }
 
 /** Feeds an answer every 2 s to an empty store, and draws it at FPS. */
-function fly({ durationS, roundMs, planes = [ONE, TWO], drawnFromS = 0, relay }: Flown): Frame[] {
+function fly({ durationS, roundMs, planes = [ONE, TWO], drawnFromS = 0, relay, alter }: Flown): Frame[] {
   useAircraftTimelineStore.getState().clear()
   const context: AdsbFeedContext = { receivedAtMs: 0, fieldElevationM: 0, altimeterHpa: null, memory: new Map() }
   const frames: Frame[] = []
@@ -119,6 +121,7 @@ function fly({ durationS, roundMs, planes = [ONE, TWO], drawnFromS = 0, relay }:
       const heard = planes.filter(({ untilS }) => answerS <= untilS)
       const records = heard.map((plane) => recordOf(plane, answerS))
       const batch = adsbObservations(records, T0 / 1000 + answerS, context)
+      alter?.(batch, answerS)
       useAircraftTimelineStore.getState().addObservationBatch(batch)
       relay?.(structuredClone(batch), answerS + LATENCY_MS / 1000)
       answerS += ANSWER_EVERY_S
@@ -187,6 +190,80 @@ it('the first round of a start is taken at once, as a seek, and later ones are s
       .map(({ displayTime, eastM }) => eastM - plane.startEastM - (REPORTED_MPS * (displayTime - T0)) / 1000)
     expect(Math.max(...offM.map(Math.abs)), plane.name).toBeLessThan(1)
   }
+})
+
+describe('the delay while the first told round may be of one slow request', () => {
+  /** The round of each answer in turn, the last one for all later ones */
+  const inTurn =
+    (...rounds: (number | undefined)[]) =>
+    (answerS: number) =>
+      rounds[Math.min(answerS / ANSWER_EVERY_S, rounds.length - 1)]
+  /** So many answers that tell no round */
+  const untold = (count: number) => Array<undefined>(count).fill(undefined)
+  /** What a slide has covered a second after an answer, which came in LATENCY_MS after its own second (ms) */
+  const SLID_MS = 20 * (1 - LATENCY_MS / 1000)
+
+  // Each delay is read a second after the second of its answer
+  it.each([
+    { told: '9 s, then 2.3 s twice', rounds: [9000, 2300, 2300], delays: { 1: 12_000, 3: 5300, 5: 5300 } },
+    { told: '9 s three times, then 2.3 s', rounds: [9000, 9000, 9000, 2300], delays: { 1: 12_000, 3: 12_000, 5: 12_000, 7: 5300 } },
+    { told: '9 s, then 2.3 s 20 s later', rounds: [9000, ...untold(9), 2300], delays: { 1: 12_000, 21: 12_000 - SLID_MS } },
+    { told: '2 s, then 16.1 s 20 s later', rounds: [2000, ...untold(9), 16_100], delays: { 1: 5000, 19: 5000, 21: 5000 + SLID_MS } },
+    { told: 'none, then 9 s, none and 2.3 s', rounds: [undefined, 9000, undefined, 2300], delays: { 1: 5000, 3: 12_000, 5: 12_000, 7: 5300 } },
+    { told: '8 s, then 2.3 s as its time ends', rounds: [8000, ...untold(4), 2300], delays: { 9: 11_000, 11: 5300 } },
+    { told: '7.999 s, then 2.3 s just after its time', rounds: [7999, ...untold(4), 2300], delays: { 9: 10_999, 11: 10_999 - SLID_MS } },
+  ])('follows $told', ({ rounds, delays }) => {
+    const atS = Object.keys(delays).map(Number)
+    const frames = fly({ durationS: Math.max(...atS), roundMs: inTurn(...rounds) })
+    for (const [s, delayMs] of Object.entries(delays)) {
+      expect(delayAtS(frames, Number(s)), `at ${s} s`).toBeCloseTo(delayMs, 5)
+    }
+  })
+
+  it('stays within 0.1 s through one slow request after a quick one', () => {
+    const frames = fly({ durationS: 10, roundMs: inTurn(2300, 9000, 2300) })
+    expect(delayAtS(frames, 3)).toBeCloseTo(5300 + SLID_MS, 5)
+    expect(delayAtS(frames, 10)).toBe(5300)
+    const offMs = frames.map((frame) => Math.abs(drawnAs(frame, ONE).delayMs - 5300))
+    expect(Math.max(...offMs)).toBeLessThan(100)
+  })
+
+  it.each([
+    { first: 'nothing', untold: 0 },
+    { first: '9 s', untold: 1 },
+  ])('count one answer whose samples tell 9 s and nothing as one, $first first', ({ untold }) => {
+    const alter = (batch: Batch, answerS: number) => {
+      if (answerS === 0) batch[untold].observation.roundMs = undefined
+    }
+    const frames = fly({ durationS: 4, roundMs: inTurn(9000, 2300), alter })
+    expect(delayAtS(frames, 1)).toBe(12_000)
+    expect(delayAtS(frames, 3)).toBe(5300)
+  })
+
+  it('starts the time anew after the source was cleared and started again', () => {
+    fly({ durationS: 6, roundMs: inTurn(2300) })
+    const frames = fly({ durationS: 8, roundMs: inTurn(9000, ...untold(2), 2300) })
+    expect(delayAtS(frames, 1)).toBe(12_000)
+    expect(delayAtS(frames, 7)).toBe(5300)
+  })
+
+  it('give a relayed window the delay of the sending window, at once when it is far from its own', () => {
+    const relayed: Batch[] = []
+    const hosts = fly({ durationS: 4, roundMs: inTurn(9000, 2300), relay: (batch) => relayed.push(batch) })
+    useAircraftTimelineStore.getState().clear()
+    const own: number[] = []
+    for (const { s } of hosts) {
+      vi.setSystemTime(hostMs(s))
+      if (s >= own.length * ANSWER_EVERY_S + LATENCY_MS / 1000) {
+        const batch = relayed.shift()
+        if (batch) {
+          useAircraftTimelineStore.getState().addObservationBatch(batch)
+          own.push(drawnAs(frameAt(s), ONE).delayMs)
+        }
+      }
+    }
+    expect(own).toEqual([12_000, 5300])
+  })
 })
 
 describe('a window opened while the delay of the host moves', () => {

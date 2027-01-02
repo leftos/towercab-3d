@@ -28,6 +28,12 @@ const ROUND_IN_DELAY_MS = 2000
  */
 const DELAY_APART_MAX_MS = 100
 
+/**
+ * How much longer than the first told round a shorter delay is still taken at once (ms): by a round and this, every airport has
+ * been asked again, and nothing of a slow first request is left in what the poller tells
+ */
+const SETTLE_MARGIN_MS = 2000
+
 /** One answer of the feed */
 interface Answer {
   receivedAt: number
@@ -46,9 +52,10 @@ interface Slide {
   targetMs: number
 }
 
-/** The delay, and whether its target is that of a round: until an answer tells one, there is none to slide from */
+/** The delay, and the end of the time after the first told round in which a shorter one is taken at once */
 interface Delay extends Slide {
-  hasRound: boolean
+  /** Null while no round was told: there is no delay of a round to slide from */
+  settlesUntilMs: number | null
 }
 
 interface SourceClock {
@@ -82,17 +89,32 @@ function delayForRound(roundMs: number): number {
   return Math.min(DYNAMIC_DELAY_MAX_MS, SOURCE_DISPLAY_DELAYS.adsb + Math.max(0, roundMs - ROUND_IN_DELAY_MS))
 }
 
+/** The end set by the first told round, which this one is when there is none yet; a later one does not move it. */
+function settlingEnd(before: Delay | undefined, now: number, roundMs: number): number {
+  return before?.settlesUntilMs ?? now + roundMs + SETTLE_MARGIN_MS
+}
+
 /**
- * The delay after an answer in the window that polls. The first one that tells its round takes the delay to its target at
- * once; from then on the delay slides, and one without a round leaves it on its way.
+ * The delay after an answer in the window that polls. The first that tells its round takes the delay to its target at once.
+ * Until that round and SETTLE_MARGIN_MS have passed, so does one that gives a shorter delay than the one in force; a longer
+ * one slides, and after that time every one does. An answer without a round leaves the delay on its way.
  */
 function delayWorkedOut(before: Delay | undefined, { receivedAt: now, roundMs }: Answer): Delay {
   if (roundMs === undefined) {
     if (before) return { ...before, fromMs: movedValue(before, now), since: now }
-    return { fromMs: SOURCE_DISPLAY_DELAYS.adsb, since: now, targetMs: SOURCE_DISPLAY_DELAYS.adsb, hasRound: false }
+    return {
+      fromMs: SOURCE_DISPLAY_DELAYS.adsb,
+      since: now,
+      targetMs: SOURCE_DISPLAY_DELAYS.adsb,
+      settlesUntilMs: null,
+    }
   }
   const targetMs = delayForRound(roundMs)
-  return { fromMs: before?.hasRound ? movedValue(before, now) : targetMs, since: now, targetMs, hasRound: true }
+  const settlesUntilMs = settlingEnd(before, now, roundMs)
+  if (!before || before.settlesUntilMs === null) return { fromMs: targetMs, since: now, targetMs, settlesUntilMs }
+  const inForceMs = movedValue(before, now)
+  const isAtOnce = now <= before.settlesUntilMs && targetMs < inForceMs
+  return { fromMs: isAtOnce ? targetMs : inForceMs, since: now, targetMs, settlesUntilMs }
 }
 
 /**
@@ -104,9 +126,11 @@ function delayTakenOver(before: Delay | undefined, { receivedAt: now, roundMs }:
   const ownMs = before ? movedValue(before, now) : Number.NaN
   const isSame = Math.abs(ownMs - sentMs) <= DELAY_APART_MAX_MS
   const fromMs = isSame ? ownMs : sentMs
-  if (roundMs !== undefined) return { fromMs, since: now, targetMs: delayForRound(roundMs), hasRound: true }
-  if (isSame && before?.hasRound) return { ...before, fromMs, since: now }
-  return { fromMs, since: now, targetMs: sentMs, hasRound: false }
+  if (roundMs !== undefined) {
+    return { fromMs, since: now, targetMs: delayForRound(roundMs), settlesUntilMs: settlingEnd(before, now, roundMs) }
+  }
+  if (isSame && before && before.settlesUntilMs !== null) return { ...before, fromMs, since: now }
+  return { fromMs, since: now, targetMs: sentMs, settlesUntilMs: null }
 }
 
 /**
