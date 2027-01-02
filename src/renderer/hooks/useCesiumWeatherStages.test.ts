@@ -1567,18 +1567,18 @@ describe('useCesiumWeatherStages drawn fog', () => {
 
 describe('useDrawnFogSource', () => {
   it('releases the source on cleanup while the stage stays enabled', () => {
-    const viewer = fakeViewer()
     const refs = {
       stage: { current: { enabled: true } },
+      frame: { current: null },
+      inputs: { current: { fogExtinction: 3 } },
       fog: { current: { density: stageFogDensity(2, 1) } },
     } as unknown as Parameters<typeof useDrawnFogSource>[2]
     hookState.begin()
     hookState.clear()
-    useDrawnFogSource(viewer as unknown as Cesium.Viewer, true, refs)
+    useDrawnFogSource(fakeViewer() as unknown as Cesium.Viewer, true, refs)
     hookState.runLayoutEffects()
     hookState.runEffects()
     expect(drawnFog()?.densityPerMeter).toBe(stageFogDensity(2, 1))
-
     hookState.unmount()
     expect(drawnFog()).toBeNull()
   })

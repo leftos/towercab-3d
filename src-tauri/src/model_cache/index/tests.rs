@@ -431,3 +431,23 @@ fn a_file_of_the_same_size_and_time_is_not_read_again() {
     assert_eq!(after.model_key, before.model_key);
     assert_eq!(listed(&index, &dir.0), [name]);
 }
+
+#[test]
+fn a_peek_gives_a_current_file_alone_and_is_no_use() {
+    let dir = TempDir::new("index-peek");
+    let name = write_own(&dir.0, "A");
+    let outdated = output_file_name("fsltl", "B");
+    let index = ModelCacheIndex::default();
+    listed(&index, &dir.0);
+    write_versioned_glb(&dir.0.join(&outdated), "B", Some(CONVERTER_VERSION - 1));
+    let peek = |name: &str| index.peek_current(&dir.0, name).expect("a readable folder");
+    let used = || index.state().entries[&key_of(&name)].used;
+
+    let before = used();
+    assert_eq!(peek(&name), Some(dir.0.join(&name)));
+    assert_eq!(used(), before, "the peek counted as a use");
+    assert_eq!(peek(&outdated), None);
+
+    served(&index, &dir.0, &name).expect("the file");
+    assert!(used() > before, "a download is a use");
+}

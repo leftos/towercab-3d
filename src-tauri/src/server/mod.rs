@@ -42,7 +42,8 @@ use diagnostics::save_diagnostic_handler;
 use global_settings::{get_global_settings, settings_methods, update_global_settings};
 use mods::{discover_mods, list_aircraft_mods, serve_aircraft_mod, serve_any_mod_file};
 use msfs_models::{
-    get_msfs_model_index, list_msfs_converted_models, request_msfs_conversion, serve_msfs_model,
+    get_msfs_model_index, get_msfs_model_lights, list_msfs_converted_models,
+    request_msfs_conversion, serve_msfs_model,
 };
 use observations::observations_websocket_handler;
 use presence::presence_websocket_handler;
@@ -264,6 +265,7 @@ fn create_router(state: Arc<ServerState>) -> Router {
         .route("/api/msfs/models", get(list_msfs_converted_models))
         .route("/api/msfs/index", get(get_msfs_model_index))
         .route("/api/msfs/convert", post(request_msfs_conversion))
+        .route("/api/msfs/lights/:name", get(get_msfs_model_lights))
         .route("/api/msfs/*path", get(serve_msfs_model))
         .route("/api/tower-positions", get(get_tower_positions))
         .merge(tower_position_route(update_tower_position))
@@ -304,6 +306,8 @@ const SAVE_TOWER_POSITION_ERROR: &str = "Could not save the tower position";
 const VMR_RULES_ERROR: &str = "Could not read VMR rules";
 /// The 500 a remote client gets when `/api/water/:icao` fails.
 const WATER_ERROR: &str = "Could not load lakes and rivers";
+/// The 500 a remote client gets when `/api/msfs/lights/:name` fails.
+const MODEL_LIGHTS_ERROR: &str = "Could not read the lights of the model";
 /// The 500 a remote client gets when `/api/diagnostic` fails.
 const DIAGNOSTIC_ERROR: &str = "Could not save the diagnostic";
 /// The 500 a remote client gets when a file it asked for could not be read or checked.
@@ -350,6 +354,7 @@ mod tests {
             ),
             (VMR_RULES_ERROR, "Could not read VMR rules"),
             (WATER_ERROR, "Could not load lakes and rivers"),
+            (MODEL_LIGHTS_ERROR, "Could not read the lights of the model"),
             (DIAGNOSTIC_ERROR, "Could not save the diagnostic"),
             (READ_FILE_ERROR, "Could not read the file"),
         ];

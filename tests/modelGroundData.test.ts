@@ -64,6 +64,14 @@ describe('the lowest point of a model file', () => {
     expect(data?.gearDownMinY).toBeCloseTo(-4.5, 5)
   })
 
+  it('comes with the names of its nodes and the scale of model_scale', async () => {
+    files.set('m.glb', withGear())
+    expect((await parseGroundDataFromUrl('m.glb'))?.nodes).toEqual({ names: ['body', 'leg', 'wheel'], scale: 1 })
+    const scaled = { name: 'model_scale', scale: [0.82, 0.82, 0.82], children: [0] }
+    files.set('small.glb', buildGlb2([{ name: 'body', box: box([0, 0, 0], [4, 4, 30]) }, scaled], []))
+    expect((await parseGroundDataFromUrl('small.glb'))?.nodes).toEqual({ names: ['body', 'model_scale'], scale: 0.82 })
+  })
+
   it('is one figure for a glTF 1.0 file, from the axis most parts are low on', async () => {
     files.set(
       'old.glb',
@@ -102,7 +110,8 @@ describe('the nose wheel beside the ground heights', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     files.set('empty.glb', buildGlb2([{ name: 'nothing' }]))
     const data = await parseGroundDataFromUrl('empty.glb')
-    expect(data).toEqual({ gearUpMinY: 0, gearDownMinY: 0, noseWheel: null })
+    const nodes = { names: ['nothing'], scale: 1 }
+    expect(data).toEqual({ gearUpMinY: 0, gearDownMinY: 0, noseWheel: null, nodes })
     expect(logged.mock.calls[0][0]).toContain('empty.glb')
     expect(getModelGroundData('empty.glb')).toBe(data)
   })

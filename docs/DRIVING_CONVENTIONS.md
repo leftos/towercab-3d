@@ -55,7 +55,9 @@ The dev API reads the desktop dev build's settings file (`%APPDATA%\com.towercab
 
 `TC3D_SETTINGS_FILE`, `TC3D_MODS_DIR` and `TC3D_SCENERY_DIR` replace the three defaults. A settings file inside `server.fs.allow` or the project root makes the server refuse to start, since `/@fs/` would serve it.
 
-Airline liveries need `TC3D_MSFS_DIR`, a folder of converted FSLTL models with a `manifest.json`; without it every aircraft is drawn with a built-in model. `scripts/dev/film/exportModels.ts` fills one from the desktop development build's conversion cache on this PC, with the models a replay's airlines and types need:
+Airline liveries need `TC3D_MSFS_DIR`, a folder of converted FSLTL models with a `manifest.json`; without it every aircraft is drawn with a built-in model. `scripts/dev/film/exportModels.ts` fills one from the desktop development build's conversion cache on this PC, with the models a replay's airlines and types need.
+
+It reads each model's lights from the FSLTL package in the Community folder the desktop development settings name, writes them into the manifest's optional `lights` field, and prints the models whose lights it could not read:
 
 `pnpm exec node scripts/dev/film/exportModels.ts --replay <replay.json> [--also <modelName>] --out <folder>`
 
@@ -67,7 +69,7 @@ On a machine without the settings file (the Windows gate builder) the token come
 
 `/api/dev-health` answers only `{ settings: found|missing|unreadable, ionToken: boolean, modsRoot: found|missing, sceneryRoot: found|missing }`, and the start-up log prints `mods root: found|missing; scenery root: found|missing`, never the paths.
 
-The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/water/:icao`, `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once) and `/api/web-cache` (see web-download-cache).
+The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/water/:icao`, `/api/msfs/*` (from `TC3D_MSFS_DIR`), `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once) and `/api/web-cache` (see web-download-cache).
 
 `PATCH /api/global-settings` is merged into a copy the server holds in memory until it stops (the settings file is never written), so a later load sees it; `POST /api/log` is accepted and dropped, and other writes get 405. The host WebSockets close at once.
 
@@ -570,6 +572,7 @@ Measured on headless Edge in checks driven over raw CDP (or `playwright-headless
 - Snow and water on the ground: `__tc3d.groundSnow.hold(state)` holds a state (`stationIcao`, `waterMm`, `depthMm`, `isLoose`, `wetness`, `standingMm`), which insets get too, and `state()` reads the one in force (held, else from the reports, else null); `hold(null)` returns to the reports'. The weather stage draws the snow of the state in force (`depthMm`), top-down included.
 - Wet ground draws a ground state's `standingMm` as pools when its `stationIcao` is the airport on screen and the ground is wet; its `wetness` counts only as the least the film starts with at a place.
 - Droplets on the cab glass: `__tc3d.cabGlass.hold(1)` sets their wetness at once, in dry weather too (0 to 1; `null` returns it to the weather's, which went on meanwhile), and `state()` reads back the drawn, weather and held wetness and `inCab`. A `drawn` of 0 under a held value means they are gated off (Low quality or a switch) or not drawn this frame, as outside the cab.
+- Lamps: `await __tc3d.stageLamps(list, groupGains)` puts lamps (`StagedLamp`: `lat`, `lon`, `heightM` above the ground, `kind`, `heading` of the beam) in place of those there were, and `null` takes them away. The gains are for the runway's, the taxiways' and the aircraft's lamps, in this order, 1 where left out; no lamp is drawn top-down.
 - `__tc3d.aircraft.list()` and `.get(callsign)` give the aircraft as drawn on the last frame: position, drawn and reported height, height above ground, ground contact, speed, heading and the instant shown. `phase` comes from the aircraft list's sort, which runs every second even while the list is hidden; it is null for an aircraft the list's filters leave out (label distance, traffic type, weather, search, airport, display limit) and while no airport is selected. Each inset's frame has its own.
 - Some tileset features are duplicates with no vertices; pick the one that has geometry.
 - `npm i` in a driver folder fails without a `package.json`; add one first.

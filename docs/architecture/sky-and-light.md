@@ -1,6 +1,6 @@
 # Sky and light
 
-The sky, the haze and the sea the app draws of its own, how day, dusk and night light the ground, buildings, scenery, cab and aircraft, sun shadows, the environment maps, and which depth textures a frame offers. Clouds, fog and rain are in [weather.md](weather.md); the facade shader's own night windows are in [buildings.md](buildings.md). Back to the [index](../architecture.md).
+The sky, the haze and the sea the app draws of its own, how day, dusk and night light the ground, buildings, scenery, cab and aircraft, sun shadows, the environment maps, glowing lamps, and which depth textures a frame offers. Clouds, fog and rain are in [weather.md](weather.md); the facade shader's own night windows are in [buildings.md](buildings.md). Back to the [index](../architecture.md).
 
 ## Tasks
 
@@ -16,6 +16,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Sun shadow strength and who receives shadows | `utils/shadowDarkness.ts` → `hooks/useCesiumLighting.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`cabShadowDarkness`) → `utils/cabShadow.ts` → `hooks/useSceneryModels.ts` (`shadowMode`) → `hooks/useBuildingSky.ts` (`useBuildingShadowMode`) → `hooks/useAircraftModels.ts` → `utils/shadowDarkness.test.ts`, `hooks/useCesiumLighting.test.ts`, `tests/cabShadow.test.ts` | "Step 3" below |
 | The light and shadow inside a scenery tower cab | `utils/sceneryLight.ts` (`applyCabLight`, `SceneryShaders.cabShaderFor`) → `utils/cabShadow.ts` → `hooks/useSceneryModels.ts` (`shadowMode`, `lightModel`, `applyCabs`) → `utils/cabView.ts` → `constants/lighting.ts` → `hooks/useCesiumLighting.ts` → `utils/shadowDarkness.ts` (`cabShadowDarkness`) → `components/CesiumViewer/CesiumViewer.tsx` → `utils/naturalLight.ts` (`cabShare`) → `utils/shadowDarkness.test.ts` → `utils/sceneryLight.test.ts` → `tests/cabShadow.test.ts` → `tests/useSceneryModels.test.ts` | "Environment-Map Lighting" below; "Step 4c" in [scenery-and-cab.md](scenery-and-cab.md) |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" in [buildings.md](buildings.md) |
+| Glowing lamps (size and glow, beams, flashes, what hides them, light thrown on surfaces), or lamps staged by hand | `utils/lamps/lampMath.ts` → `utils/lamps/lampShader.glsl.ts` → `utils/lamps/lampLayer.ts` → `hooks/useLamps.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/harnessLamps.ts` → `types/harness.ts` → `utils/drawnFog.ts` → `utils/lamps/lampMath.test.ts` → `utils/lamps/lampLayer.test.ts` | "The Lamps" below |
 
 ## The Light Outside
 
@@ -69,13 +70,25 @@ The selected airport's lakes and rivers are painted into the mask ([Lakes and ri
 
 On a CesiumJS update, check `utils/seaMirror.ts`, which also reaches private globe and frame fields. The same patch marks terrain in the scene's alpha, after the statement that calls `computeDayColor` (`TERRAIN_MARK`). When that statement or `computeWaterColor` is not found exactly once, one `[seaMirror]` console error names the CesiumJS version and the sea draws as before; water and terrain then go unmarked for the [drawn snow](weather-ground.md#drawing-the-snow).
 
+## The Lamps
+
+Glowing lamps have one renderer, `LampLayer` (`utils/lamps/lampLayer.ts`), a primitive each viewport gets from `useLamps`. It draws in CesiumJS's overlay pass, after every post-process stage, so it dims each lamp by the haze and the METAR fog itself (`HAZE_TRANSMITTANCE`, and `FOG_TRANSMITTANCE` of `cloudStage.glsl.ts` with what `drawnFog` gives). Only the development harness fills it (`utils/harnessLamps.ts`).
+
+It holds a fixed buffer, written once (`setFixedLamps`), and a moving one drawn over it, which `writeFrame` writes in each drawn frame (`writeMovingLamps`). Each lamp is in one of eight groups with a gain of its own (`setGroupGain`). A lamp is drawn where the light reaching the eye is over the least it sees at the sun's height (`eyeThresholdLux`), and its size and glow grow with it.
+
+- The shader tests the scene's depth itself, with a tolerance per lamp (`toleranceM`): how far something may stand before it, or, below 0, how far the drawn ground may be off in height.
+- A flashing lamp goes by the traffic data's clock, and each flash is lit in at least one drawn frame (`isFlashLit`).
+- Thrown light (`packThrownLight`) adds colour to whatever the picture shows within its radius.
+- Clouds hide no lamp: whoever places one in or above a drawn layer dims it or leaves it out.
+- No lamp is drawn in the top-down view, without a logarithmic depth buffer or while the scene picks.
+
 ## Reading the Frame's Depth
 
 Two depth pictures of a frame are read, and they differ in what they hold.
 
 | Depth | Holds | Read by |
 |-------|-------|---------|
-| Scene depth: `globeDepth.depthStencilTexture`, and a post-process stage's `depthTexture` | Terrain, 3D Tiles and the opaque parts of every model, aircraft included; 1.0 where nothing is drawn | `hooks/useCesiumPrecipitation.ts` (drops), `hooks/weather/cabGlass.ts` (droplets), `hooks/weather/cloudStage.glsl.ts`, `hooks/weather/compositeStage.glsl.ts`, `hooks/weather/snowCover.glsl.ts` and `hooks/weather/blowingSnow.glsl.ts` (snow) |
+| Scene depth: `globeDepth.depthStencilTexture`, and a post-process stage's `depthTexture` | Terrain, 3D Tiles and the opaque parts of every model, aircraft included; 1.0 where nothing is drawn | `hooks/useCesiumPrecipitation.ts` (drops), `hooks/weather/cabGlass.ts` (droplets), `hooks/weather/cloudStage.glsl.ts`, `hooks/weather/compositeStage.glsl.ts`, `hooks/weather/snowCover.glsl.ts` and `hooks/weather/blowingSnow.glsl.ts` (snow), `utils/lamps/lampShader.glsl.ts` |
 | Globe depth copy: the colour texture of `globeDepth._copyDepthFramebuffer`, packed, 0 where nothing is drawn | What is drawn before the other models: terrain, 3D buildings and the scenery models other than the tower, the cab and those with `takesSnow` false; no aircraft | `hooks/useLabelOcclusion.ts`, `hooks/weather/snowCover.glsl.ts` and `hooks/weather/blowingSnow.glsl.ts` (through `hooks/useSnowCover.ts`) |
 
 ## Environment-Map Lighting
@@ -155,6 +168,12 @@ useHaze(viewer, { sunElevation, cloudCover, airportElevationM, viewMode, isFogTu
 - Adds the haze's post-process stage once, before the outlines and the weather stage, and alone writes scene.fog.renderable ("The Haze")
 - Calls useSeaMirror with the same inputs, which changes the globe's water shader and switches globe.showWaterEffect on ("The Sea")
 
+#### After step 5: useLamps
+
+useLamps(viewer, isTopDown) (hooks/useLamps.ts)
+
+- Adds the `LampLayer` first in `scene.primitives`, so the drops on the cab glass are drawn over the lamps; `lampLayerOf(viewer)` finds it ("The Lamps")
+
 #### After the buildings effects: useBuildingShadowMode, then useBuildingSky
 
 useBuildingShadowMode(buildingsTileset, buildingsCastShadows), then useBuildingSky(viewer, buildingsTileset, currentAirport) (hooks/useBuildingSky.ts)
@@ -164,6 +183,7 @@ useBuildingShadowMode(buildingsTileset, buildingsCastShadows), then useBuildingS
 ## Footguns
 
 - `FlatteningTerrainProvider` must keep the water mask on the tiles it levels. Without it, CesiumJS borrows the wrong piece of a coarser tile's mask and draws runways as water.
+- `utils/lamps/lampLayer.ts` draws with CesiumJS's private renderer classes and fields. Where a version lacks one, no lamp is drawn and one `[Lamps]` error names it; its test runs on fakes, so check `ENGINE_FIELDS` and `SCENE_FIELDS` on a CesiumJS update.
 
 ## Tests
 

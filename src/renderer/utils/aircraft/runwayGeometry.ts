@@ -66,16 +66,19 @@ function placeOn(lat: number, lon: number, runway: Runway): RunwayPlace | null {
   }
 }
 
+const halfWidthFt = (runway: Runway) => (runway.widthFt || DEFAULT_WIDTH_FT) / 2
+
 /** How far from its line a runway's surface is taken to reach (ft) */
-const reachFt = (runway: Runway) => (runway.widthFt || DEFAULT_WIDTH_FT) / 2 + RUNWAY_WIDTH_BUFFER_FT
+const reachFt = (runway: Runway) => halfWidthFt(runway) + RUNWAY_WIDTH_BUFFER_FT
 
 /**
- * Whether a place is on a runway's pavement or within a margin past it. The pavement reaches past each end of the line by
- * what the runway's length has over the distance between the ends, and by nothing where it has nothing over.
+ * Whether a place is on a runway's pavement or within a margin past it, and no further from its line than a reach to the
+ * side. The pavement reaches past each end of the line by what the runway's length has over the distance between the
+ * ends, and by nothing where it has nothing over.
  */
-function isOnPavement(runway: Runway, { alongFt, acrossFt, lengthFt }: RunwayPlace, marginFt: number): boolean {
+function isOnPavement(runway: Runway, { alongFt, acrossFt, lengthFt }: RunwayPlace, marginFt: number, sideFt: number) {
   const pastFt = Math.max(0, runway.lengthFt - lengthFt) + marginFt
-  return acrossFt <= reachFt(runway) && alongFt >= -pastFt && alongFt <= lengthFt + pastFt
+  return acrossFt <= sideFt && alongFt >= -pastFt && alongFt <= lengthFt + pastFt
 }
 
 /**
@@ -89,7 +92,7 @@ function isOnPavement(runway: Runway, { alongFt, acrossFt, lengthFt }: RunwayPla
  */
 export function isOnRunway(lat: number, lon: number, runway: Runway): boolean {
   const place = placeOn(lat, lon, runway)
-  return place !== null && isOnPavement(runway, place, 0)
+  return place !== null && isOnPavement(runway, place, 0, reachFt(runway))
 }
 
 /** The end a direction of travel along a runway starts from, and how far off the runway's line the direction is */
@@ -101,7 +104,7 @@ function endFor(runway: Runway, bearingDeg: number, directionDeg: number): { end
 /** How well an aircraft fits a runway (less is better), or null when it is off its surface or points across it */
 function fitOn(lat: number, lon: number, directionDeg: number, runway: Runway) {
   const place = placeOn(lat, lon, runway)
-  if (!place || !isOnPavement(runway, place, RUNWAY_END_MARGIN_FT)) return null
+  if (!place || !isOnPavement(runway, place, RUNWAY_END_MARGIN_FT, reachFt(runway))) return null
   const { end, offDeg } = endFor(runway, place.bearingDeg, directionDeg)
   if (offDeg > RUNWAY_ALIGNMENT_DEG) return null
   const misfit = place.acrossFt / reachFt(runway) + offDeg / RUNWAY_ALIGNMENT_DEG
@@ -123,7 +126,7 @@ export function occupiedRunway(
   lat: number,
   lon: number,
   directionDeg: number,
-  runways: Runway[],
+  runways: readonly Runway[],
 ): RunwayProximity | null {
   let best: ReturnType<typeof fitOn> = null
   for (const runway of runways) {
@@ -140,4 +143,32 @@ export function occupiedRunway(
     isInbound: false,
     lateralOffsetFt: best.acrossFt,
   }
+}
+
+/**
+ * What of the runways is under an aircraft, reaching a margin past each runway's sides and ends. Along where it points
+ * along any runway it is on, so that a crossing runway does not hide the one it lines up on.
+ *
+ * @param lat Latitude of the aircraft
+ * @param lon Longitude of the aircraft
+ * @param headingDeg True direction the aircraft points in
+ * @param runways The airport's runways
+ * @param marginFt How far past the pavement still counts (ft)
+ * @returns 'along' or 'across', or null for an aircraft on no runway
+ */
+export function runwayUnder(
+  lat: number,
+  lon: number,
+  headingDeg: number,
+  runways: readonly Runway[],
+  marginFt: number,
+): 'along' | 'across' | null {
+  let under: 'across' | null = null
+  for (const runway of runways) {
+    const place = placeOn(lat, lon, runway)
+    if (!place || !isOnPavement(runway, place, marginFt, halfWidthFt(runway) + marginFt)) continue
+    if (endFor(runway, place.bearingDeg, headingDeg).offDeg <= RUNWAY_ALIGNMENT_DEG) return 'along'
+    under = 'across'
+  }
+  return under
 }

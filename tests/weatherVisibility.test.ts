@@ -15,7 +15,7 @@ function aircraftAt(distanceMeters: number): Cartesian3 {
 }
 
 function fogAt(densityPerMeter: number): DrawnFog {
-  return { densityPerMeter, cameraPosition: CAMERA_POSITION }
+  return { densityPerMeter, cameraPosition: CAMERA_POSITION, heightScaleM: 300, extinction: 3, cameraHeightM: 0 }
 }
 
 /** The fog the stage draws for a visibility report, or null when it draws none. */

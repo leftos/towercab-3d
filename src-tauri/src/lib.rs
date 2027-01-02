@@ -1121,6 +1121,7 @@ pub fn run() {
             msfs::list_fsltl_models,
             msfs::list_aig_models,
             msfs::convert_msfs_model,
+            msfs::lights::msfs_model_lights,
             model_cache::list_converted_models,
             model_cache::find_converted_model,
             model_cache::clear_converted_models,
@@ -1143,9 +1144,8 @@ pub fn run() {
             vnas::vnas_is_authenticated,
             vnas::vnas_get_session_artcc,
             vnas::vnas_get_session_airports,
-            // Logging
+            // Logging and app commands
             log_from_frontend,
-            // App commands
             restart_app,
         ])
         .run(context)

@@ -301,6 +301,19 @@ impl ModelCacheIndex {
             .map(|_| folder.join(file_name)))
     }
 
+    /// As `current_file`, for an ask that is no use of the file and so stamps and saves nothing.
+    pub(crate) fn peek_current(
+        &self,
+        folder: &Path,
+        file_name: &str,
+    ) -> Result<Option<PathBuf>, String> {
+        self.scanned(folder)?;
+        Ok(self
+            .look_up(folder, file_name, |_| false)
+            .filter(is_current)
+            .map(|_| folder.join(file_name)))
+    }
+
     /// Deletes every own file in `folder`; one that cannot be deleted is logged and left. Answers with
     /// what `before_deletion` gives, called once the folder was read and before the first file goes, and
     /// with the number of own files that could not be deleted.

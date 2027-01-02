@@ -121,6 +121,13 @@ pub(super) fn push_unique(dirs: &mut Vec<String>, more: impl IntoIterator<Item =
     }
 }
 
+/// The path the existing `target` resolves to once links are followed, None when that lies outside `root`,
+/// which must be resolved itself
+pub(super) fn canonical_inside(target: &Path, root: &Path) -> std::io::Result<Option<PathBuf>> {
+    let canonical = target.canonicalize()?;
+    Ok(canonical.starts_with(root).then_some(canonical))
+}
+
 /// Whether two paths name the same existing folder once junctions, symlinks and `..` are resolved.
 /// A path that cannot be resolved (it does not exist) never matches.
 pub(super) fn same_folder(a: &Path, b: &Path) -> bool {

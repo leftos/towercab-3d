@@ -1,14 +1,14 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ACCEPTED_CONVERTER_VERSION, exportModels } from '../scripts/dev/film/exportModels'
+import { ACCEPTED_CONVERTER_VERSION, exportModels, withoutLightsLine } from '../scripts/dev/film/exportModels'
 
 let dir = ''
 
 /** A GLB holding only its JSON chunk, naming its model as the converter does. */
 function glb(liveryTitle: string, converterVersion: number): Buffer {
-  const extras = { towercab3d: { liveryTitle, converterVersion, source: 'fsltl' } }
+  const extras = { towercab3d: { liveryTitle, converterVersion, source: 'fsltl', folderName: `FSLTL_${liveryTitle}` } }
   let json = JSON.stringify({ asset: { version: '2.0', extras } })
   json = json.padEnd(Math.ceil(json.length / 4) * 4, ' ')
   const header = Buffer.alloc(20)
@@ -42,8 +42,23 @@ beforeEach(() => {
 
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-const run = (also: string[], out = join(dir, 'out')) =>
-  exportModels({ replays: [join(dir, 'replay.json')], also, out, dataDir: join(dir, 'data') })
+const run = (also: string[], out = join(dir, 'out'), communityPath: string | null = null) =>
+  exportModels({ replays: [join(dir, 'replay.json')], also, out, dataDir: join(dir, 'data'), communityPath })
+
+const airplanes = () => join(dir, 'Community', 'fsltl-traffic-base', 'SimObjects', 'Airplanes')
+
+/** Puts an aircraft folder with those files in the package. */
+function aircraft(name: string, files: Record<string, string | Buffer>): void {
+  mkdirSync(join(airplanes(), name), { recursive: true })
+  for (const [file, text] of Object.entries(files)) writeFileSync(join(airplanes(), name, file), text)
+}
+
+/** Exports Delta and Extra and gives the lights in the manifest and the models the report names without. */
+function exportedLights() {
+  const { withoutLights, lightsError } = run(['Extra'], join(dir, 'out'), join(dir, 'Community'))
+  const entries = JSON.parse(readFileSync(join(dir, 'out', 'manifest.json'), 'utf8'))
+  return { lights: entries.map((written: { lights?: unknown }) => written.lights), withoutLights, lightsError }
+}
 
 describe('exportModels', () => {
   it('copies the current models of the pairs and the named extras, with their manifest', () => {
@@ -51,6 +66,7 @@ describe('exportModels', () => {
     expect(report.found).toEqual(['DAL B738'])
     expect(report.missing).toEqual(['ASA B738'])
     expect(report.files).toBe(2)
+    expect(report.withoutLights).toEqual(['Delta', 'Extra'])
     expect(report.bytes).toBe(glb('Delta', ACCEPTED_CONVERTER_VERSION).length + glb('Extra', ACCEPTED_CONVERTER_VERSION).length)
     expect(readdirSync(join(dir, 'out')).sort()).toEqual(['fsltl_delta.glb', 'fsltl_extra.glb', 'manifest.json'])
     expect(JSON.parse(readFileSync(join(dir, 'out', 'manifest.json'), 'utf8'))).toEqual([
@@ -71,6 +87,54 @@ describe('exportModels', () => {
         converterVersion: ACCEPTED_CONVERTER_VERSION,
       },
     ])
+  })
+
+  it("writes each model's lights as the package has them, in the order of their numbers", () => {
+    const systems = 'LightDef.10=Type:3\r\n lightdef.2 = Type:2#Node: ; Beam L\r\n;lightdef.1 = Type:9\r\nlightdef.3=\r\n'
+    aircraft('fsltl_delta', { 'systems.cfg': systems, 'flight_model.cfg': 'reference_datum_position = 83.5, 0, 0 ; 1/4 chord' })
+    aircraft('FSLTL_Extra', { 'systems.cfg': Buffer.from('lightdef.0=Node:f\xe9u', 'latin1') })
+    expect(exportedLights()).toEqual({
+      lights: [
+        { lights: ['Type:2#Node:', 'Type:3'], datum: '83.5, 0, 0' },
+        { lights: ['Node:féu'], datum: null },
+      ],
+      withoutLights: [],
+      lightsError: null,
+    })
+  })
+
+  it('leaves out what the host would not send', () => {
+    const many = Array.from({ length: 130 }, (_, n) => `lightdef.${n}=Type:${n}`).join('\n')
+    const refused = ['C:/a', String.raw`\\srv\a`, 'x'.repeat(513)].map((text, n) => `lightdef.${n}=${text}`)
+    aircraft('FSLTL_Delta', { 'systems.cfg': many })
+    aircraft('FSLTL_Extra', { 'systems.cfg': refused.join('\n'), 'flight_model.cfg': 'reference_datum_position=/a' })
+    const [delta, extra] = exportedLights().lights
+    expect(delta.lights).toHaveLength(128)
+    expect(extra).toEqual({ lights: [], datum: null })
+  })
+
+  it('names the models whose package files cannot be read or lie outside it', () => {
+    aircraft('FSLTL_Delta', { 'systems.cfg': ' '.repeat(1024 * 1024 + 1) })
+    const outside = join(dir, 'outside')
+    mkdirSync(outside)
+    writeFileSync(join(outside, 'systems.cfg'), 'lightdef.0=Type:1')
+    symlinkSync(outside, join(airplanes(), 'FSLTL_Extra'), 'junction')
+    expect(exportedLights()).toEqual({
+      lights: [undefined, undefined],
+      withoutLights: ['Delta', 'Extra'],
+      lightsError: 'systems.cfg is too long',
+    })
+  })
+
+  it('says the first error once, beside the models without lights', () => {
+    aircraft('FSLTL_Delta', { 'systems.cfg': ' '.repeat(1024 * 1024 + 1) })
+    mkdirSync(join(airplanes(), 'FSLTL_Extra', 'systems.cfg'), { recursive: true })
+    const { withoutLights, lightsError } = exportedLights()
+    expect(withoutLightsLine({ withoutLights, lightsError })).toBe(
+      'models whose lights could not be read (2): Delta, Extra; first error: systems.cfg is too long',
+    )
+    expect(withoutLightsLine({ withoutLights: ['Extra'], lightsError: null })).toBe('models whose lights could not be read (1): Extra')
+    expect(withoutLightsLine({ withoutLights: [], lightsError: null })).toBeNull()
   })
 
   it.each(['Nothing', 'Old'])('refuses --also %s, which has no converted model, before copying', (name) => {

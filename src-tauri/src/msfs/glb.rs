@@ -10,6 +10,8 @@ pub(crate) struct GlbExtras {
     pub converter_version: Option<u32>,
     pub source: Option<String>,
     pub livery_title: Option<String>,
+    /// The name of the package folder the source glTF's aircraft is in
+    pub folder_name: Option<String>,
 }
 
 /// The most bytes a GLB JSON chunk may declare; a longer one is refused without allocating.
@@ -89,6 +91,7 @@ pub(crate) fn read_glb_extras(glb_path: &std::path::Path) -> Option<GlbExtras> {
             .and_then(|version| u32::try_from(version).ok()),
         source: text("source"),
         livery_title: text("liveryTitle"),
+        folder_name: text("folderName"),
     })
 }
 

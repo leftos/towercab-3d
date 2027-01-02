@@ -15,6 +15,7 @@ use tauri::Manager;
 
 use crate::conversion::{Caller, ConversionError, ConversionOwner};
 use crate::model_cache::{self, index::ModelCacheIndex};
+use crate::msfs::lights::{model_lights, ModelLights};
 use crate::msfs::{
     find_index_entry, remote_index, IndexLookup, ModelIndexStore, RemoteCachedModel,
     RemoteModelIndex, SourceModelInfo,
@@ -22,7 +23,10 @@ use crate::msfs::{
 use crate::settings::{get_global_settings_file, read_settings_file, MsfsModelSettings};
 
 use super::static_files::serve_file;
-use super::{run_blocking, ServerState};
+use super::{remote_error, run_blocking, ServerState, MODEL_LIGHTS_ERROR};
+
+/// The one 404 for every model without lights to send, whatever is missing.
+const MODEL_LIGHTS_MISSING: &str = "No lights for this model";
 
 /// GET /api/msfs/models - List converted MSFS models (FSLTL/AIG)
 /// Returns flat list of cached GLB files with their model keys for remote browser clients
@@ -69,6 +73,24 @@ async fn serve_found(found: Option<PathBuf>) -> Result<Response<Body>, (StatusCo
         Some(path) => serve_file(&path).await,
         None => Err((StatusCode::NOT_FOUND, "File not found".to_string())),
     }
+}
+
+/// GET /api/msfs/lights/:name - The light lines of a converted model's aircraft, as its package has them
+pub(super) async fn get_msfs_model_lights(
+    State(state): State<Arc<ServerState>>,
+    Path(name): Path<String>,
+) -> Result<Response<Body>, (StatusCode, String)> {
+    lights_response(model_lights(&state.app_handle, name).await)
+}
+
+/// A browser asks again each time, since the package can be installed or updated meanwhile.
+fn lights_response(
+    lights: Result<Option<ModelLights>, String>,
+) -> Result<Response<Body>, (StatusCode, String)> {
+    let lights = lights
+        .map_err(|e| remote_error(MODEL_LIGHTS_ERROR, e))?
+        .ok_or_else(|| (StatusCode::NOT_FOUND, MODEL_LIGHTS_MISSING.to_string()))?;
+    Ok(([(header::CACHE_CONTROL, "no-cache")], Json(lights)).into_response())
 }
 
 /// GET /api/msfs/index - Get the MSFS model index for remote clients
@@ -591,6 +613,39 @@ mod tests {
             body,
             std::fs::read(dir.0.join(&name)).expect("read the GLB")
         );
+    }
+
+    #[tokio::test]
+    async fn lights_are_sent_to_be_asked_for_anew() {
+        let lights = ModelLights {
+            lights: vec!["Type:1".to_string()],
+            datum: None,
+        };
+        let response = lights_response(Ok(Some(lights))).expect("an answer");
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-cache");
+        assert_eq!(
+            json_body(response).await,
+            serde_json::json!({ "lights": ["Type:1"], "datum": null })
+        );
+    }
+
+    #[test]
+    fn missing_lights_are_a_404_and_failed_ones_a_500_without_a_host_path() {
+        use crate::settings::host_path_walk::{assert_holds_no_host_path, HOST_PATHS};
+
+        let missing = lights_response(Ok(None)).expect_err("no lights");
+        assert_eq!(
+            missing,
+            (StatusCode::NOT_FOUND, MODEL_LIGHTS_MISSING.to_string())
+        );
+        for path in HOST_PATHS {
+            let (status, body) = lights_response(Err(path.to_string())).expect_err("a failure");
+            assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+            assert_eq!(body, MODEL_LIGHTS_ERROR);
+            assert_holds_no_host_path(&serde_json::Value::String(body));
+        }
     }
 
     #[test]

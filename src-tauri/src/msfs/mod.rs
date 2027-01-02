@@ -12,6 +12,7 @@ mod folder;
 mod fs_paths;
 mod glb;
 mod gltf;
+pub(crate) mod lights;
 mod listing;
 mod plan;
 mod remote;

@@ -19,7 +19,7 @@ Find the area of the change, then read its doc: it holds the area's tasks, detai
 | Ground contact | Contact, drawn height, resting heights, hovering types, gear and surfaces | `hooks/interpolation/`, `utils/aircraft/` | [`architecture/aircraft-contact.md`](architecture/aircraft-contact.md) |
 | Aircraft drawing | Which aircraft are drawn, models, labels, flight phases | `hooks/`, `utils/aircraft/`, `scripts/ground-vehicles/` | [`architecture/aircraft-drawing.md`](architecture/aircraft-drawing.md) |
 | Weather | METAR to clouds, fog, rain, snow, lightning, wet ground; what weather hides | `hooks/weather/`, `hooks/`, `utils/` | [`architecture/weather.md`](architecture/weather.md), then [reports](architecture/weather-reports.md), [clouds and fog](architecture/weather-clouds.md), [precipitation](architecture/weather-precipitation.md), [ground](architecture/weather-ground.md) |
-| Sky and light | Sky, haze, sea, frame depth, environment maps, day and night light of each layer, shadows | `hooks/`, `utils/` | [`architecture/sky-and-light.md`](architecture/sky-and-light.md) |
+| Sky and light | Sky, haze, sea, frame depth, environment maps, day and night light of each layer, shadows, lamps | `hooks/`, `utils/` | [`architecture/sky-and-light.md`](architecture/sky-and-light.md) |
 | Buildings | OSM buildings: typing, measuring, facades, lit windows | `utils/`, `services/`, `scripts/shipping/data-generation/` | [`architecture/buildings.md`](architecture/buildings.md) |
 | Scenery and the tower cab | Scenery mods, their models, the cab and its wizard, mods, the official store | `components/UI/mods/`, `services/`, `src-tauri/src/scenery/`, `scripts/scenery/` | [`architecture/scenery-and-cab.md`](architecture/scenery-and-cab.md) |
 | Camera and viewports | Camera state, tower point, bookmarks, views and insets, frame loops | `components/CesiumViewer/`, `components/Viewport/`, `stores/viewport/` | [`architecture/camera-and-viewports.md`](architecture/camera-and-viewports.md) |
@@ -70,6 +70,7 @@ The order in which `CesiumViewer.tsx` calls its hooks is critical. The numbers a
 - Then `useCesiumPrecipitation` ([weather](architecture/weather-precipitation.md)): draws after every post-process stage.
 - **4c** `useSceneryModels` ([scenery-and-cab](architecture/scenery-and-cab.md)): only `useTowerGround` is called here. The hook itself comes after step 8 and `useWeatherStageDriveAids`, or a cab is shown by the last frame's camera; `useAgentHarness` comes after it.
 - **5** `useAircraftModels`, then `usePushbackTugs`, which draws at the aircraft the former shows ([aircraft-drawing](architecture/aircraft-drawing.md)).
+- Then `useLamps` ([sky-and-light](architecture/sky-and-light.md)).
 - **6** `useDatablockLayer` and `useDatablockWeather`, then `useLabelOcclusion`, **7** `useCesiumLabels` ([aircraft-drawing](architecture/aircraft-drawing.md)): step 7 takes the layer and both checks.
 - **8** `useCesiumCamera` ([camera-and-viewports](architecture/camera-and-viewports.md)).
 - **8a** `useBinocularCamera`, then `useBinocularKeys` ([camera-and-viewports](architecture/camera-and-viewports.md)): the zoom is laid over the camera step 8 wrote, so its `preRender` listener comes after.
@@ -124,7 +125,6 @@ requestAnimationFrame
     └─ Renders aircraft models from model pool
          ↓
 3. Cesium postRender Event (listener attached by useFrameListeners)
-    ├─ useAircraftModels updates (already done in preRender)
     ├─ useLabelOcclusion sends for the pixels of its test drawn this frame
     │
     ├─ useCesiumLabels (its own listener) lays out the frame's labels
@@ -190,7 +190,6 @@ Frame-timing log: 5 second interval, written only below 50 FPS
 ## Deep docs
 
 - [Coordinate Systems](./coordinate-systems.md) - Geographic, Cartesian3, ENU conversions
-- [CLAUDE.md](../CLAUDE.md) - Development guide for LLM agents
 - [Cesium Documentation](https://cesium.com/docs/)
 
 External services:

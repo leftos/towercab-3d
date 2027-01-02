@@ -1,7 +1,7 @@
 /**
  * The dev API's converted MSFS models: a folder of GLBs and the manifest that names them, the two lists the page asks
- * for in a browser, and the file a request names. Only a `.glb` directly in the folder leaves it, and no answer or log
- * line quotes a path or anything from the manifest.
+ * for in a browser, the lights of a model, and the file a request names. Only a `.glb` directly in the folder leaves it,
+ * no answer quotes a path, and no log line quotes one or anything from the manifest.
  */
 
 import { readFileSync, realpathSync, statSync } from 'node:fs'
@@ -12,6 +12,12 @@ import { isPlainSegment, type ResolvedPath, resolveUnderRoot } from './safePath'
 /** The manifest's name in the folder. */
 export const MSFS_MANIFEST = 'manifest.json'
 
+/** The light lines of an aircraft, as the desktop app's host answers them (ModelLights in msfs/lights.rs). */
+export interface ModelLights {
+  lights: string[]
+  datum: string | null
+}
+
 /** One model of the folder, as the manifest lists it. */
 export interface MsfsManifestEntry {
   modelName: string
@@ -21,6 +27,8 @@ export interface MsfsManifestEntry {
   /** The GLB's name in the folder. */
   file: string
   converterVersion: number
+  /** Absent when the package could not be read at the export. */
+  lights?: ModelLights
 }
 
 /** How a request below the models' route is answered. */
@@ -31,6 +39,7 @@ interface UsableModel {
   size: number
 }
 
+const LIGHTS_ROUTE = 'lights/'
 const GLB: ReadonlySet<string> = new Set(['.glb'])
 
 function json(status: number, body: unknown): MsfsAnswer {
@@ -62,6 +71,12 @@ function isTextOrNull(value: unknown): boolean {
   return value === null || typeof value === 'string'
 }
 
+function isLightsOrAbsent(value: unknown): boolean {
+  if (value === undefined) return true
+  const { lights, datum } = (value ?? {}) as Partial<Record<keyof ModelLights, unknown>>
+  return Array.isArray(lights) && lights.every((line) => typeof line === 'string') && isTextOrNull(datum)
+}
+
 function isEntry(value: unknown): value is MsfsManifestEntry {
   const entry = value as Partial<Record<keyof MsfsManifestEntry, unknown>> | null
   if (typeof entry !== 'object' || entry === null) return false
@@ -70,6 +85,7 @@ function isEntry(value: unknown): value is MsfsManifestEntry {
     texts.every((text) => typeof text === 'string') &&
     isTextOrNull(entry.airlineCode) &&
     isTextOrNull(entry.atcId) &&
+    isLightsOrAbsent(entry.lights) &&
     typeof entry.converterVersion === 'number'
   )
 }
@@ -126,12 +142,21 @@ function fileAnswer(root: string, encodedName: string): MsfsAnswer {
 export function createMsfsAnswers(msfsRoot: string | null, warn: (message: string) => void): (rest: string) => MsfsAnswer {
   let reportedLeftOut = 0
 
+  function unreadableManifest(): MsfsAnswer {
+    warn('[dev-api] the MSFS model manifest could not be read')
+    return json(500, { error: 'The MSFS model manifest could not be read' })
+  }
+
+  function lightsAnswer(root: string, encodedName: string): MsfsAnswer {
+    const entries = readManifest(root)
+    if (!entries) return unreadableManifest()
+    const lights = entries.find(({ file }) => encodeURIComponent(file) === encodedName)?.lights
+    return lights ? json(200, lights) : json(404, { error: 'File not found' })
+  }
+
   function listAnswer(root: string, body: (models: UsableModel[]) => unknown): MsfsAnswer {
     const entries = readManifest(root)
-    if (!entries) {
-      warn('[dev-api] the MSFS model manifest could not be read')
-      return json(500, { error: 'The MSFS model manifest could not be read' })
-    }
+    if (!entries) return unreadableManifest()
     const models = usableModels(root, entries)
     const leftOut = entries.length - models.length
     if (leftOut > 0 && leftOut !== reportedLeftOut) {
@@ -146,6 +171,7 @@ export function createMsfsAnswers(msfsRoot: string | null, warn: (message: strin
     if (!root) return json(404, { error: 'File not found' })
     if (rest === 'index') return listAnswer(root, indexBody)
     if (rest === 'models') return listAnswer(root, modelsBody)
+    if (rest.startsWith(LIGHTS_ROUTE)) return lightsAnswer(root, rest.slice(LIGHTS_ROUTE.length))
     return fileAnswer(root, rest)
   }
 }

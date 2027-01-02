@@ -18,6 +18,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Change which runway or end a label names | `utils/aircraft/runwayGeometry.ts` → `utils/aircraft/flightPhaseDetector.ts` → `utils/aircraft/phaseStabilization.ts` (`updateRunway`) → `utils/aircraft/runwayStay.ts` → `utils/aircraft/runwayGeometry.test.ts`, `tests/motion/runwayNames.test.ts` | "Flight phases and runway labels" below |
 | Use an aircraft's flight phase elsewhere, or feed a flight-phase or shot director | `utils/aircraft/types.ts` → `utils/aircraft/flightPhaseDetector.ts` (`detectFlightPhase`) → `utils/aircraft/phaseStabilization.ts` → `constants/flightPhase.ts` → `utils/smartSort.ts` (`calculateSmartSort`) → `components/UI/AircraftPanel.tsx` (the one caller) → `hooks/useAircraftInterpolation.ts` → `stores/aircraftTimelineStore.ts` → `services/RunwayService.ts` → `types/airport.ts` → `tests/motion/phase.test.ts` | "Flight phases and runway labels" below |
 | Datablocks and leader lines (draw, layout, click, weather culling, hiding behind buildings) | `hooks/useCesiumLabels.ts` → `hooks/labelWingspan.ts` (leader line wingspan) → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `hooks/useLabelOcclusion.ts` → `hooks/labelOcclusion.glsl.ts` → `utils/labelOcclusion.ts` → `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts`, `hooks/labelWingspan.test.ts`, `hooks/useLabelOcclusion.test.ts`, `utils/labelOcclusion.test.ts` | "Step 6" below |
+| Change which lights of an aircraft are on, or how its flashes are shifted | `utils/aircraft/lightState.ts` → `utils/aircraft/runwayGeometry.ts` (`runwayUnder`) → `utils/aircraft/lightState.test.ts` | "The aircraft's lights" below |
 
 ## Which aircraft are drawn
 
@@ -100,7 +101,7 @@ The main view also reports how each load ended (`tellLoadEnded` in `hooks/useAir
 
 ## What is read from a model file
 
-`parseGroundDataFromUrl` (`utils/gltfAnimationParser.ts`) downloads a model file once and caches a `ModelGroundData` by URL: the lowest point with the gear up and down, and the nose wheel (`noseWheel`) with its steering. `useAircraftModels` uses the heights, and `usePushbackTugs` places a tug by the nose wheel of the model on screen and turns it by its steering ("The pushback tugs" below).
+`parseGroundDataFromUrl` (`utils/gltfAnimationParser.ts`) downloads a model file once and caches a `ModelGroundData` by URL: the lowest point with the gear up and down, the nose wheel (`noseWheel`) with its steering, and the node names and `model_scale` factor (`nodes`) that the lights of a converted model are fitted by. `useAircraftModels` uses the heights, and `usePushbackTugs` places a tug by the nose wheel of the model on screen and turns it by its steering ("The pushback tugs" below).
 
 The heights of a glTF 2.0 file are those of its lowest vertex in the gear's pose (`computeMinYAtGearState`, `utils/gltf/groundDataComputation.ts`), since the box of a part posed turned reaches below the part. A part whose positions cannot be read counts with its box. A glTF 1.0 file's heights come from its accessors' `min` and `max` (`parseGroundDataGltf1`).
 
@@ -149,6 +150,21 @@ The dev harness's `window.__tc3d.tugs` (`tugHandle`) answers for its own window:
 All the work `usePushbackTugs` does in a frame is timed as `tugUpdate` (`performanceMonitor`), which `perf().current` and `perf().window` report.
 
 `node scripts/dev/tugs/pushReplay.ts <flights|twenty> <out.json>` writes a replay file of made-up pushes at KSFO. An imported replay never reaches insets: entering one empties their traffic. Samples posted through `addObservationBatch` in the main window do reach them.
+
+## The aircraft's lights
+
+No feed tells a light switch, so `LightStates` (`utils/aircraft/lightState.ts`) tells the lights from what the aircraft does; nothing draws them yet. Its rows are in `groundPattern` and `offRunwayPattern`: airborne, on a roll, along or across a runway, pushed back, taxiing, stopped lately, parked. Navigation lights go by night alone.
+
+It keeps the time of each callsign's last move, so that an aircraft that waits keeps its beacon for `RECENT_MOVE_MS`. When a replay is set back or skipped on, it asks the recorded data for that time again (`readLastMove`).
+
+- Contact alone does not make an aircraft airborne or not: a vNAS aircraft at its gate reads as out of contact until its height has settled, so speed decides too.
+- RealTraffic's parked flag stays set after an aircraft has taxied off. It darkens only one that has not moved lately.
+- `runwayUnder` reaches a margin given by the caller past the pavement. `isOnRunway` reaches much farther and takes in hold lines and parallel taxiways at small fields.
+- A track that is not known, and that of a standing aircraft, falls back to the heading. Give `track` as null where there is none.
+
+Where each light of a converted model sits comes from its MSFS package. `aircraftLightsOf` (`services/aircraftLights.ts`) asks the host for the light lines and the datum, and `utils/aircraft/lightLines.ts` gives each its kind, colour and place.
+
+A light at a position needs the datum and is scaled as the model's `model_scale` node is. A light at a node takes the model file's spelling of the name, and is dropped when the file has no such node.
 
 ## Coordinate Transform Pipeline
 
@@ -269,9 +285,11 @@ useLabelFollowClick(viewer, areClicksTaken)
 - `services/AircraftModelService.ts`: model lookup and matching
 - `services/MSFSModelConversionService.ts`: FSLTL/AIG model conversion
 - `services/AircraftDimensionsService.ts`: aircraft size data for scaling
+- `services/aircraftLights.ts`, `utils/aircraft/lightLines.ts`: where each light of a converted aircraft sits, from its MSFS package
 - `utils/aircraft/drawnAircraft.ts`: the record of the aircraft a frame shows
 - `utils/noseWheelSteering.ts`: turns the nose wheels of aircraft models by their steering clip
 - `utils/aircraft/runwayGeometry.ts`: an aircraft's place on a runway's surface, and the runway and end it is on
+- `utils/aircraft/lightState.ts`: which of an aircraft's lights are on, and the shift of its flashes
 - `utils/tugPool.ts`: the slots the pushback tug models are loaded into
 - `utils/tugReport.ts`: what the harness says of the tugs, and why an aircraft has none
 - `utils/gltfAnimationParser.ts`: animation and ground data of a model file, cached by URL
