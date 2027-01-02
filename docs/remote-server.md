@@ -46,6 +46,7 @@ pub struct ServerState {
 | `/api/vmr-rules` | GET | Parse and serve VMR rules |
 | `/api/airport-surfaces` | GET | The bundled airport taxiway and apron polygons, decompressed from `airport-surfaces.json.gz`; a missing file answers 404, a read failure `Could not load airport surfaces` |
 | `/api/aerodromes` | GET | The bundled OSM aerodrome boundaries of towered airports, decompressed from `aerodromes.json.gz`; a missing file answers 404, a read failure `Could not load aerodromes` |
+| `/api/water/:icao` | GET | The lakes and rivers around an airport, as JSON, with `Cache-Control: no-cache`; the first ask for an airport makes the host download its file (see "Lakes and rivers on the host" in [scenery-and-cab.md](architecture/scenery-and-cab.md#lakes-and-rivers-on-the-host)). None for the airport answers 404 `No lakes and rivers for this airport`, a failure `Could not load lakes and rivers` |
 | `/api/observations/ws` | WS | Observations WebSocket |
 | `/api/presence` | WS | Remote client presence tracking, official scenery change notices and saved airport data notices |
 | `/api/proxy` | GET | CORS proxy (Aviation Weather) |
@@ -54,7 +55,7 @@ pub struct ServerState {
 
 Dev builds only: under `pnpm run vite:headless` (port 5174; never `pnpm run dev`, `vite preview` or a build) the Vite dev server answers a subset of this table itself, writing nothing to disk, for headless agent checks (`scripts/dev/devApi.ts`; recipe in `DRIVING_CONVENTIONS.md`, rule headless-first-render-checks).
 
-It serves `/api/global-settings` GET and PATCH, the mod routes, `/api/tower-positions` GET, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/proxy` and `/api/dev-health`.
+It serves `/api/global-settings` GET and PATCH, the mod routes, `/api/tower-positions` GET, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/water/:icao` (from the folder `TC3D_WATER_DIR` only), `/api/proxy` and `/api/dev-health`.
 
 Official scenery comes from no store there: the mod routes list the airport folders of the serving tree's `scenery/` (or `TC3D_SCENERY_DIR`) under the version in each airport's `manifest.json`, and serve only `.official/{ICAO}/{version}/{manifest.json or model.glb}` of that version from it.
 
@@ -68,14 +69,15 @@ Separately, every Vite dev server here, `pnpm run dev` included, answers `GET /a
 
 ### Request path containment
 
-Every route that builds a file path from a request, except the MSFS model files, resolves it with `resolve_within` in `server/paths.rs` and refuses a path that leaves its root: through `..`, a drive prefix, a UNC path, an NTFS stream (`:`), a symlink or junction (a dangling one included), or a name Windows cannot hold (`< > " | ? *`, control characters). `\` separates components like `/`. The static root (`dist`) is canonicalised once when the server starts; a missing `dist` fails the start.
+Every route that builds a file path from a request, except the MSFS model files and the water files, resolves it with `resolve_within` in `server/paths.rs` and refuses a path that leaves its root: through `..`, a drive prefix, a UNC path, an NTFS stream (`:`), a symlink or junction (a dangling one included), or a name Windows cannot hold (`< > " | ? *`, control characters). `\` separates components like `/`. The static root (`dist`) is canonicalised once when the server starts; a missing `dist` fails the start.
 
 - **Static files** (`/`, `/assets/*`, other paths): a refused path answers 404, never the SPA page. A missing file without a known asset extension still falls back to `index.html`.
 - **Mod files** (`/api/mods/file/*`, `/api/mods/aircraft/*`): 403 for a refused path, 404 for a missing file.
 - **MSFS models** (`/api/msfs/*path`): only a plain file name of a model a browser may see is served; anything else is 404 (see `model_cache::own_file`).
+- **Water files** (`/api/water/:icao`): the code must be three or four capitals or digits (`is_airport_code`) before it names a file; anything else answers 500 `Could not load lakes and rivers`.
 - **`PUT /api/tower-positions/:icao`**: the code must be 3-4 ASCII letters, digits or `_` (e.g. `EK_2`), upper-cased to `<CODE>.json` in `tower-positions`; anything else is 400.
 - **`POST /api/diagnostic`**: the filename must match `tc3d-diag-<middle>.tc3d-diag.json`, the middle made of ASCII letters, digits, `-`, `_` and `.`; anything else is 400.
-- An I/O error while resolving a root or path answers 500 with the fixed text `Could not read the file` on every route above; the detail goes to the host log.
+- An I/O error while resolving a root or path answers 500 with the fixed text `Could not read the file` on every route above but the MSFS models and the water files, which answer their own fixed texts; the detail goes to the host log.
 
 ### Security
 
@@ -187,7 +189,7 @@ Host paths are not treated as secret, and converted GLBs embed their MSFS source
   The Cesium ion token is the one exception: a remote client may set it only while the host's is empty, and never overwrites one.
 - Every field has a class in `FIELD_CLASSES`: **public** (remote clients see and change it), **host-owned** (they see it but never change it), **host-private** (a path on the host: they neither see nor change it) or **secret** (hidden unless they need it, never changed). A test in `settings.rs` walks every JSON path of a fully populated `GlobalSettings` and requires each to be classed, so a new field fails it until classified.
 - `GET /api/global-settings` answers a 500 with exactly `Could not read the settings`, and `PATCH` with exactly `Could not save the settings`; the host log gets `[Server] Could not read the settings: <detail>` (or `Could not save ...`) at error level, since the detail can name the settings file's path.
-- Every other remote-reachable 500 body is fixed text too, with the detail in the host log as `[Server] <message>: <detail>`. The texts: `/api/airport-surfaces` "Could not load airport surfaces"; `/api/aerodromes` "Could not load aerodromes"; the mod routes "Could not list mods"; `GET /api/tower-positions` "Could not read tower positions" and `PUT` "Could not save the tower position"; `/api/vmr-rules` "Could not read VMR rules".
+- Every other remote-reachable 500 body is fixed text too, with the detail in the host log as `[Server] <message>: <detail>`. The texts: `/api/airport-surfaces` "Could not load airport surfaces"; `/api/aerodromes` "Could not load aerodromes"; the mod routes "Could not list mods"; `GET /api/tower-positions` "Could not read tower positions" and `PUT` "Could not save the tower position"; `/api/vmr-rules` "Could not read VMR rules"; `/api/water/:icao` "Could not load lakes and rivers".
 
   `/api/tower-position-overrides` answers "Could not list tower position overrides".
 

@@ -908,7 +908,7 @@ pub fn run() {
                     None
                 }
             };
-            app.manage(scenery::commands::SceneryHost::new(scenery_root));
+            app.manage(scenery::commands::SceneryHost::new(scenery_root, scenery::water_folder()));
 
             // Register updater plugin (desktop only)
             #[cfg(desktop)]
@@ -1069,14 +1069,14 @@ pub fn run() {
             mods::tower_positions::update_tower_position,
             mods::discover_all_mods,
             mods::update_mod_repos,
-            // Official scenery commands
+            // Official scenery and VMR parsing commands
             scenery::commands::scenery_status,
             scenery::commands::scenery_refresh,
             scenery::commands::scenery_install,
             scenery::commands::scenery_cancel,
             scenery::commands::scenery_remove,
             scenery::commands::scenery_card,
-            // VMR parsing commands
+            scenery::commands::scenery_water,
             vmr::parse_vmr_files,
             // Global settings commands
             settings::get_global_settings_path,

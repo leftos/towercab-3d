@@ -8,14 +8,20 @@
 //! - `list.txt`: the last accepted list, whole, with its signature
 //! - `files/{ICAO}/{version}/`: one version of an airport, installed once it holds `manifest.json`
 //! - `cards/{ICAO}-{sha256}.webp`: the picture of a listed airport, whole, installed or not
+//! - `water/{ICAO}.json.gz`: the lakes and rivers around an airport, the last that were fetched
 
 pub mod commands;
 mod fetch;
 mod list;
 mod store;
 #[cfg(test)]
+mod test_support;
+#[cfg(test)]
 mod tests;
 mod version;
+mod water;
+#[cfg(test)]
+mod water_tests;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -44,6 +50,15 @@ pub const OFFICIAL_FOLDER: &str = ".official";
 /// The folder of this host's scenery store.
 pub fn store_root(app: &tauri::AppHandle) -> tauri::Result<PathBuf> {
     Ok(app.path().app_local_data_dir()?.join("scenery"))
+}
+
+/// The folder that stands in for the published water files: `TC3D_WATER_DIR`, in debug builds only.
+pub fn water_folder() -> Option<PathBuf> {
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    let folder = std::env::var_os("TC3D_WATER_DIR")?;
+    (!folder.is_empty()).then(|| PathBuf::from(folder))
 }
 
 /// Why a scenery operation failed. The text is fit for a user and names no path or address; the
@@ -176,7 +191,7 @@ impl CodeLocks {
 /// The scenery folder of this host, with the locks on it.
 ///
 /// An install takes the download lock, then its airport's; a removal its airport's alone. The list
-/// lock and a card's lock are never held together with another.
+/// lock, a card's lock and a water file's are never held together with another.
 pub struct SceneryStore {
     root: PathBuf,
     /// Held from before the list is fetched until it is saved.
@@ -187,6 +202,8 @@ pub struct SceneryStore {
     airport_locks: CodeLocks,
     /// Held while the card of an airport is looked for and fetched. No other work waits for one.
     card_locks: CodeLocks,
+    /// Held while the water file of an airport is looked for and fetched. No other work waits for one.
+    water_locks: CodeLocks,
     /// Runs once, right after a manifest got its name.
     #[cfg(test)]
     after_rename: tests::Hook,
@@ -201,6 +218,7 @@ impl SceneryStore {
             download_lock: Arc::default(),
             airport_locks: CodeLocks::default(),
             card_locks: CodeLocks::default(),
+            water_locks: CodeLocks::default(),
             #[cfg(test)]
             after_rename: tests::Hook::default(),
         }

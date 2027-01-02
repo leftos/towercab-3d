@@ -17,7 +17,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Drawing scenery models, what 3D buildings draws, hiding the buildings they replace, their day and night light, scenery in insets, a scenery model's failure reaching Errors, from an inset too | `utils/buildings3D.ts` → `utils/sceneryManifest.ts` (`replaces`, `replacesParts`, `removes`) with `src-tauri/resources/check_scenery.py` → `services/sceneryResolution.ts` → `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `utils/sceneryHiding.ts` → `utils/buildingStyle.ts` (`setHiddenBuildings`) → `utils/buildingPartHiding.ts` → `utils/buildingBaseLookup.ts` (reads the tiles the parts are found in) → `utils/sceneryLight.ts` → `utils/cabView.ts` → `services/ModService.ts` (`getInsetScenery`, `reportSceneryModelError`, `forwardSceneryErrors`, `listSceneryError`) → `hooks/useInsetStoreSync.ts` → `stores/insetSceneryStore.ts` → `hooks/useSharedWorkerConsumer.ts` → `workers/shared-data.worker.ts` → `services/SettingsSharedWorkerService.ts` → `utils/modsScreen.ts` → `components/UI/mods/ModErrorsPage.tsx` → `tests/sceneryOnDemand.test.ts`, `tests/modService.insetErrors.test.ts`, `workers/shared-data.worker.test.ts` | "Step 4c" below; [inset-architecture.md](../inset-architecture.md) |
 | Animate or gate part of a scenery model | `utils/sceneryLight.ts` → `hooks/useSceneryModels.ts` → `hooks/useLampFlash.ts` → `utils/lampFlash.ts` → `utils/groundedModel.ts` → `tests/useSceneryModels.test.ts` | "Step 4c" below |
 | Add a model role that draws by its own rule | `types/mod.ts` → `services/ModService.ts` → `hooks/useSceneryModels.ts` → `utils/cabView.ts` → `utils/sceneryLight.ts` | "Step 4c" below |
-| Official scenery on the host (signed list, downloads, install, cancel, remove, sweep, status, the window's commands) | `src-tauri/src/scenery/mod.rs` → `list.rs` → `store.rs` → `fetch.rs` → `commands.rs` → `tests.rs`, all in that folder; then `services/SceneryService.ts` → `services/SceneryService.test.ts` | "Official Scenery Store" below |
+| Official scenery on the host (signed list, downloads, install, cancel, remove, sweep, status, the window's commands, lake and river files) | `src-tauri/src/scenery/mod.rs` → `list.rs` → `store.rs` → `water.rs` → `fetch.rs` → `commands.rs` → `tests.rs` → `water_tests.rs` → `test_support.rs`, all in that folder; for the lake and river files also `src-tauri/src/server/water.rs` → `src-tauri/src/server/mod.rs` → `scripts/dev/devApi.ts` → `tests/devApi.water.test.ts` → `utils/waterShapes.ts` → `scripts/scenery/publish/water.ts`; then `services/SceneryService.ts` → `services/SceneryService.test.ts` | "Official Scenery Store" below |
 | Offer or show official scenery in the UI | `services/SceneryService.ts` → `stores/sceneryStore.ts` → `utils/sceneryCards.ts` → `utils/modsScreen.ts` → `hooks/useSceneryPictures.ts` → `components/UI/ModsModal.tsx` → `components/UI/mods/`; the offers: `utils/sceneryOffers.ts` → `hooks/useSceneryOfferGate.ts` → `components/UI/SceneryBanner.tsx` → `components/UI/ScenerySplash.tsx` → `components/UI/AirportSelector.tsx`; tests: `utils/sceneryOffers.test.ts`, `hooks/useSceneryOfferGate.test.ts`, `components/UI/SceneryBanner.test.ts`, `components/UI/ScenerySplash.test.ts`, `components/UI/dialogModalStack.test.ts`, `tests/sceneryStore.test.ts`, `tests/sceneryCards.test.ts`, `tests/sceneryFocus.test.ts`, `tests/modsScreen.test.ts`, `tests/useSceneryPictures.test.ts` | "Official Scenery Store" below |
 | Publish official scenery, and the lake and river files with its list | `scripts/scenery/publish.ts` → `scripts/scenery/publish/` → `src-tauri/src/scenery/list.rs` → `tests/publishScenery*.test.ts` | [scenery-publishing.md](../scenery-publishing.md) |
 | Run or check a headless Blender job for a scenery model | `scripts/scenery/blender-job.ps1` → `.gate/toolchain.toml` → `scripts/scenery/common/` | [agents/modeller.md](../agents/modeller.md) |
@@ -26,13 +26,17 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 
 ## Official Scenery Store
 
-`src-tauri/src/scenery/` is the host's store for official airport scenery, which is published as releases of `leftos/towercab-3d-scenery`, apart from app releases; [scenery-publishing.md](../scenery-publishing.md) says how to publish one. The app sweeps it at start, before a window or an HTTP request can read it, mod discovery lists its installed airports, and the commands in `commands.rs` work on it. The desktop window's Official scenery page uses those commands.
+`src-tauri/src/scenery/` is the host's store for official airport scenery, which is published as releases of `leftos/towercab-3d-scenery`, apart from app releases; [scenery-publishing.md](../scenery-publishing.md) says how to publish one. The app sweeps it at start, before a window or an HTTP request can read it, mod discovery lists its installed airports, and the commands in `commands.rs` work on it. The desktop window's Official scenery page uses those commands, all but `scenery_water`.
 
-`SceneryStore` is the root folder and the locks on it, and needs no key. A `Publisher` holds the public key that lists are signed with and a `ScenerySource`; `HttpSource` is the HTTPS client that implements the trait. A refresh, an install and a card take a `Publisher`. Nothing updates by itself.
+The same store keeps the [lake and river files](#lakes-and-rivers-on-the-host), which are no part of an airport's scenery.
+
+`SceneryStore` is the root folder and the locks on it, and needs no key. A `Publisher` holds the public key that lists are signed with and a `ScenerySource`; `HttpSource` is the HTTPS client that implements the trait. A refresh, an install, a card and a water file take a `Publisher`. Nothing updates by itself.
 
 **The list** is one file: a `minisign` signature followed by the JSON whose exact bytes it signs. The JSON holds the list's `release`, a counter of publications, and its `airports`, each with a `code`, `name`, `version`, `format`, `files` (`name`, `size`, `sha256`), for its picture a `card` (`size`, `sha256`) and, for an airport with a tower cab, a `cab` (`{}`, or `{author}`).
 
-The JSON may also hold a `water` section, which the publisher writes for the lake and river files ([scenery-publishing.md](../scenery-publishing.md#lakes-and-rivers)); the app does not read it.
+The JSON may also hold a `water` section, which the publisher writes for the lake and river files ([scenery-publishing.md](../scenery-publishing.md#lakes-and-rivers)). A bad section never refuses the list (`read_section` in `water.rs`).
+
+A section that does not parse, or has release 0 or a format other than `WATER_FORMAT`, counts as none. An airport's entry counts as none when its code, size (at most `MAX_WATER_BYTES`) or checksum is invalid, when it ends past the archive, or when its code was already listed.
 
 The signature is checked before the JSON is parsed, and the saved list is verified again every time it is read; a damaged one counts as none.
 
@@ -55,6 +59,7 @@ A fetch of the list that is not complete after `LIST_TIMEOUT` (30 s) is given up
 list.txt                     the last accepted list, whole, with its signature
 files/{ICAO}/{version}/      one version of an airport
 cards/{ICAO}-{sha256}.webp   the card picture of a listed airport, installed or not
+water/{ICAO}.json.gz         the lakes and rivers around an airport, the last that were fetched
 ```
 
 The installed version of an airport is the highest version folder that holds a `manifest.json`, so finding it needs no network and no list. A folder whose name is not exactly a version is ignored and left alone. An install fetches the manifest last, as `manifest.json.part`, and renames it once every file has its listed size and SHA-256 and is flushed to disk. A failed install deletes its folder, and an older installed version stays.
@@ -69,7 +74,7 @@ Removing an airport deletes its manifests, oldest first, then its folders. The s
 
 Only the sweep at start deletes cards, so a path once answered stays good until the app ends: a refresh deletes none, and removing an airport leaves its card. The sweep deletes `.part` files and the cards the saved list does not name. Without a list it can read and trust it keeps every whole card.
 
-**Locks:** an install takes the one download lock, then its airport's lock; a removal takes its airport's lock alone, so it waits for no other airport's download. The list lock is held from before the list is fetched until it is saved, never together with the others. Each airport's card has a lock of its own, which only calls for that card wait for.
+**Locks:** an install takes the one download lock, then its airport's lock; a removal takes its airport's lock alone, so it waits for no other airport's download. The list lock is held from before the list is fetched until it is saved, never together with the others. Each airport's card and each airport's water file have a lock of their own, which only calls for that file wait for. A water call also waits for a running refresh, and lets the list lock go before it takes its own.
 
 Finding the installed version and reading status take none, and neither does the sweep, which runs before anything else can write.
 
@@ -79,9 +84,9 @@ Finding the installed version and reading status take none, and neither does the
 
 An update is offered, and an install downloads, only when the listed version is higher than the installed one.
 
-**Commands** (`commands.rs`) are `scenery_status`, `scenery_refresh`, `scenery_install` (which also updates), `scenery_cancel`, `scenery_remove` and `scenery_card`. A failure reaches the page as `{kind, message}`. A second install of an airport whose install is queued or running is refused as `alreadyDownloading`.
+**Commands** (`commands.rs`) are `scenery_status`, `scenery_refresh`, `scenery_install` (which also updates), `scenery_cancel`, `scenery_remove`, `scenery_card` and `scenery_water`. A failure reaches the page as `{kind, message}`. A second install of an airport whose install is queued or running is refused as `alreadyDownloading`.
 
-`PUBLIC_KEY` holds the key the lists are signed with; a build without one answers `notAvailable` to refresh, install and card.
+`PUBLIC_KEY` holds the key the lists are signed with; a build without one answers `notAvailable` to refresh, install, card and water.
 
 **Events:** `scenery-changed` (`{code}`) is sent only when an install renamed a manifest or a removal deleted one. `scenery-progress` (`{code, progress, doneBytes, totalBytes}`) is sent every 5 percent of a download and at its end.
 
@@ -89,7 +94,19 @@ An update is offered, and an install downloads, only when the listed version is 
 
 Whenever `scenery-changed` is sent, browsers on the network are told too, over the presence socket (`docs/remote-sockets.md`, "Presence Tracking").
 
-The commands are the desktop window's alone: no HTTP route runs them. The page calls them through `services/SceneryService.ts`, which also cancels an install the host does not know of yet, and in a remote browser fails every call as `notAvailable`.
+The commands are the desktop window's alone: no HTTP route runs them, though `GET /api/water/:icao` gives browsers what `scenery_water` answers ([remote-server.md](../remote-server.md)). The page calls them through `services/SceneryService.ts`, which also cancels an install the host does not know of yet, and in a remote browser fails every call as `notAvailable`.
+
+### Lakes and rivers on the host
+
+`scenery_water(code)` and `GET /api/water/:icao` both call `SceneryHost::water`, which answers the JSON text of an airport's water file, or nothing when there is none. The page asks for neither.
+
+The release and the airport's place in the archive come from the saved list; a water call fetches no list. The file is the entry's byte range of `water.bin` in the release `water-{N}`, and only status 206 is taken, since a server that ignores the range answers 200 with the whole archive.
+
+The fetched bytes are checked against the listed size and SHA-256, unpacked (to at most `MAX_UNPACKED_BYTES`) and written through a `.part` file.
+
+A kept file with the listed checksum is answered without a fetch. When the listed file cannot be had, an older kept one is answered in its place. An airport the list gives no water is answered from its kept file, when there is one. The sweep deletes only `.part` files here, and removing an airport leaves its water.
+
+In debug builds, `TC3D_WATER_DIR` names a folder of `water-{ICAO}.json.gz` files as `build-water.py` cuts them, which is read in place of the list and the download.
 
 **In the page:** `stores/sceneryStore.ts` owns the calls, so closing the screen changes no download. The app starts it and fetches the list at each start, and the Official scenery page fetches it again when the screen opens. The page is `components/UI/mods/OfficialSceneryPage.tsx`, its card and page states and its focus rule are in `utils/sceneryCards.ts`, and `hooks/useSceneryPictures.ts` gets the pictures.
 

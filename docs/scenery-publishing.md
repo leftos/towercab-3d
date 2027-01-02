@@ -43,7 +43,7 @@ Take it from the app: set the camera on the airport's scenery buildings, take a 
 
 ## Lakes and rivers
 
-`check` and `publish` take `--water <folder>`, the output folder of `scripts/shipping/data-generation/build-water.py`: its `index.json` and the `water-{ICAO}.json.gz` files it names. The app does not read the published water yet.
+`check` and `publish` take `--water <folder>`, the output folder of `scripts/shipping/data-generation/build-water.py`: its `index.json` and the `water-{ICAO}.json.gz` files it names. The app's host fetches and serves them ([scenery-and-cab.md](architecture/scenery-and-cab.md#lakes-and-rivers-on-the-host)), but its pages ask for none yet.
 
 The airports' files are joined, by code, into one archive, `water.bin`, in the release `water-{N}`. The list's `water` section gives that `release`, the files' `format`, the archive's `size` and `sha256`, and for each airport its `code`, `offset`, `size` and `sha256`, so that one airport can be read by a byte range.
 

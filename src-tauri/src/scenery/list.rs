@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
 use crate::scenery::fetch::{fetch_error, list_url, ScenerySource};
+use crate::scenery::water::{read_section, ListedWater};
 use crate::scenery::{
     disk_error, write_whole, Held, Publisher, SceneryError, SceneryStore, SceneryVersion,
 };
@@ -37,6 +38,9 @@ const MAX_AUTHOR_CHARS: usize = 60;
 pub(super) struct SceneryList {
     pub(super) release: u32,
     pub(super) airports: Vec<ListedAirport>,
+    /// None when the list gives no lakes and rivers, or a section that breaks a rule.
+    #[serde(default, deserialize_with = "read_section")]
+    pub(super) water: Option<ListedWater>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -286,7 +290,7 @@ pub(super) fn is_scenery_file_name(name: &str) -> bool {
     name == MANIFEST || name.strip_suffix(".glb").is_some_and(is_model)
 }
 
-fn is_sha256(text: &str) -> bool {
+pub(super) fn is_sha256(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 

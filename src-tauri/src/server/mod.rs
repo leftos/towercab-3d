@@ -22,6 +22,7 @@ pub(crate) mod test_logs;
 mod test_support;
 mod tower_positions;
 mod vmr_rules;
+mod water;
 
 pub use observations::ObservationMessage;
 
@@ -54,6 +55,7 @@ use tower_positions::{
     get_tower_position_overrides, get_tower_positions, tower_position_route, update_tower_position,
 };
 use vmr_rules::get_vmr_rules;
+use water::get_water;
 
 use crate::scenery::commands::SceneryHost;
 use crate::settings::{get_global_settings_file, read_settings_file, ALLOW_NON_LOCAL_CLIENTS};
@@ -270,6 +272,7 @@ fn create_router(state: Arc<ServerState>) -> Router {
             get(get_tower_position_overrides),
         )
         .route("/api/vmr-rules", get(get_vmr_rules))
+        .route("/api/water/:icao", get(get_water))
         .route("/api/proxy", get(proxy_request))
         // Unified observations WebSocket for all data sources (VATSIM, vNAS, RealTraffic)
         .route("/api/observations/ws", get(observations_websocket_handler))
@@ -299,6 +302,8 @@ const LIST_TOWER_POSITION_OVERRIDES_ERROR: &str = "Could not list tower position
 const SAVE_TOWER_POSITION_ERROR: &str = "Could not save the tower position";
 /// The 500 a remote client gets when `/api/vmr-rules` fails.
 const VMR_RULES_ERROR: &str = "Could not read VMR rules";
+/// The 500 a remote client gets when `/api/water/:icao` fails.
+const WATER_ERROR: &str = "Could not load lakes and rivers";
 /// The 500 a remote client gets when `/api/diagnostic` fails.
 const DIAGNOSTIC_ERROR: &str = "Could not save the diagnostic";
 /// The 500 a remote client gets when a file it asked for could not be read or checked.
@@ -344,6 +349,7 @@ mod tests {
                 "Could not save the tower position",
             ),
             (VMR_RULES_ERROR, "Could not read VMR rules"),
+            (WATER_ERROR, "Could not load lakes and rivers"),
             (DIAGNOSTIC_ERROR, "Could not save the diagnostic"),
             (READ_FILE_ERROR, "Could not read the file"),
         ];
