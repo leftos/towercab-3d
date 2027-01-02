@@ -32,7 +32,6 @@ describe.each([
     vi.spyOn(rig.userVMRService, 'getAlternatives').mockReturnValue(['KEPT'])
     seed(livery('OTHER', 'DAL'))
     rig.files.add('KEPT')
-    vi.useFakeTimers()
     log.length = 0
     broken.add(LIST)
     rig.msfs.hostGeneration(FIRST + 1)

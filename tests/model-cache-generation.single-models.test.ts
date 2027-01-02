@@ -143,7 +143,6 @@ describe('a model the list names after a drop', () => {
   const blockedUntil = () => rig.msfs.conversionBlockedUntil('OWN', 'fsltl')
 
   it('is drawn at once though its conversion failed between two tries for the list', async () => {
-    vi.useFakeTimers()
     for (const request of [LIST, CONVERT]) broken.add(request)
     rig.msfs.hostGeneration(FIRST + 1)
     draw()
@@ -179,7 +178,6 @@ describe('a model the list names after a drop', () => {
   })
 
   it('stays blocked when its file failed to load twice', async () => {
-    vi.useFakeTimers()
     broken.add(LIST)
     rig.msfs.hostGeneration(FIRST + 1)
     await settle()

@@ -47,12 +47,11 @@ export function hold(request: string): () => void {
   return release
 }
 
-/** Lets everything run that does not wait for a held request, or for a timer a test has faked */
+/** Lets everything run that does not wait for a held request or for a timer */
 export async function settle(): Promise<void> {
   for (let round = 0; round < 10; round++) {
     await vi.dynamicImportSettled()
-    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0)
-    else await new Promise((resolve) => setTimeout(resolve, 0))
+    await vi.advanceTimersByTimeAsync(0)
   }
 }
 
@@ -186,7 +185,12 @@ export function useOtherFolder(...titles: string[]): void {
 
 export const STAND_IN = { matchedModel: 'OWN', matchType: 'pending', modelUrl: './b738.glb', isFsltl: false }
 
-/** Puts the host and the console back to where every test starts, its commands answered through the mock */
+/**
+ * Puts the host and the console back to where every test starts, its commands answered through the mock.
+ *
+ * Timers are faked from here on, so that the teardown drops every wait a page starts: a real one, such as the
+ * wait before the next try for a list, would run out during a later test and write to the log the tests share.
+ */
 export function setUpModelHost(invoke: InvokeMock): void {
   rig.folder = 'C:/old'
   rig.files = new Set()
@@ -195,13 +199,17 @@ export function setUpModelHost(invoke: InvokeMock): void {
   gates.clear()
   for (const method of ['log', 'warn', 'error'] as const) vi.spyOn(console, method).mockImplementation(() => {})
   invoke.mockImplementation((command, args) => answerCommand(command, String(args?.liveryTitle ?? '')))
+  vi.useFakeTimers()
 }
 
 /** Lets go of what a test held and undoes its fakes */
 export async function tearDownModelHost(): Promise<void> {
   for (const release of releases.splice(0)) release()
-  await settle()
-  vi.useRealTimers()
-  vi.restoreAllMocks()
-  vi.unstubAllGlobals()
+  try {
+    await settle()
+  } finally {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
 }
