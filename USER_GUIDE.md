@@ -1237,7 +1237,7 @@ While the window that reads the models is open, camera keys and shortcuts wait.
 
 TowerCab 3D matches aircraft to models in this order:
 
-1. **Exact Match**: Aircraft type + airline code (e.g., B738 + UAL → United B738)
+1. **Exact Match**: Aircraft type + airline code (e.g., B738 + UAL → United B738). Where one source has both the airline's plain livery and a special one named after it (the same name plus " - " and more), the plain one is used
 2. **Airline Fallback**: Any model for the airline (when exact type unavailable)
 3. **Dimension Match**: Closest model by wingspan/length with automatic scaling
 4. **Generic Fallback**: Built-in B738 model

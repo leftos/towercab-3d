@@ -11,7 +11,8 @@ Files are in the order to read them, under `src/renderer/` except `src-tauri/`, 
 | MSFS model indexing, the index cache, or what a remote browser gets from it | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package`; `ModelIndexStore`, `load_model_cache`, `save_model_cache`, `remote_index`, `find_index_entry`; the `tests` module) → `src-tauri/src/server/msfs_models.rs` (`/api/msfs/*`) → `services/MSFSModelConversionService.ts` (`initialize`, `buildFsltlIndex`, `fetchRemoteModelIndex`) → `stores/globalSettingsStore.ts` (`updateMsfsModels`) → `components/UI/settings/panels/ModelSourcesPanel.tsx`, `VmrFilesPanel.tsx`, `ModelCachePanel.tsx` (`settings/registry/models.ts`) | "Model Index Cache" below; [remote-server.md](remote-server.md) |
 | Which glTF a livery's model comes from (attachments, LOD choice, aircraft.cfg parsing, borrowed models) | `src-tauri/src/msfs.rs` (`parse_aircraft_cfg_str` → `find_gltf_in_model_dir`, `is_attachment_gltf` → `AircraftFolder::own_model_gltf` → `ModelRegistry` → `IndexContext::resolve`) | "Livery Texture Folder Order" below |
 | Converter tests, or the GLB source lookup | `scripts/shipping/conversion/test_*.py` → `scripts/debugging/lookup_glb_source.py` → `.claude/rules/msfs-conversion.md` | "Debugging" below |
-| MSFS model conversion: a livery fails to convert, or converts with the wrong paint, shading or see-through parts; job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `scripts/shipping/conversion/gltf_materials.py` → `scripts/shipping/conversion/gltf_geometry.py` → `src-tauri/src/msfs.rs` (`read_glb_extras`, `convert_msfs_model`, `texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | "Conversion Owner" below |
+| Change what a converted GLB holds, or the converter version | `scripts/shipping/conversion/convert_fsltl_batch.py` → `src-tauri/src/conversion.rs` → `services/MSFSModelConversionService.ts` → `utils/gltfAnimationParser.ts` → `utils/gltf/groundDataComputation.ts` → `scripts/dev/film/exportModels.ts` → `scripts/shipping/build/fsltl_converter.spec` | "Converter Version System" below |
+| MSFS model conversion: a livery fails to convert, or converts with the wrong paint, shading or see-through parts; job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `scripts/shipping/conversion/gltf_materials.py` → `scripts/shipping/conversion/gltf_geometry.py` → the other `gltf_*.py` beside it ("File Locations") → `src-tauri/src/msfs.rs` (`read_glb_extras`, `convert_msfs_model`, `texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | "Conversion Owner" below |
 | Change how a model conversion is started (what asks for one, which goes first) | `hooks/useAircraftModels.ts` → `services/AircraftModelService.ts` → `services/MSFSModelConversionService.ts` (`convertModel`, `queueConversion`, `processQueue`, `setCameraPosition`) → `src-tauri/src/msfs.rs` (`convert_msfs_model`) → `src-tauri/src/conversion.rs` → `services/MSFSModelConversionService.test.ts` | "Conversion Owner" below |
 | Conversion queue: limits, timeouts, kill, cancel, shared jobs, what a remote gets back | `src-tauri/src/conversion.rs` (`ConversionOwner`, `acquire_permits`, `execute`, the `tests` module) → `src-tauri/src/server/msfs_models.rs` (`request_msfs_conversion`, `convert_for_remote`) → `services/MSFSModelConversionService.ts` (`executeRemoteConversion`, `handleRefusal`) | "Conversion Owner" below; [remote-server.md](remote-server.md) |
 | Which liveries a headless page, a still or a film take draws | `services/MSFSModelConversionService.ts` (`fetchRemoteModelIndex`, `loadRemoteConvertedModels`) → `services/AircraftModelService.ts` (`checkMsfsModel`) → `hooks/useAircraftModels.ts` → `scripts/dev/devApi.ts` → `scripts/dev/msfsModels.ts` → `scripts/dev/film/exportModels.ts` → `tests/devApiModels.test.ts` | [DRIVING_CONVENTIONS.md](DRIVING_CONVENTIONS.md) |
@@ -71,19 +72,17 @@ Entry points per layer:
 ## Source Model Differences
 
 ### FSLTL Models
-- **Skinning**: None (no `skins` array)
-- **Animations**: Node-based only (gear rotation/translation)
+- **Skinning**: Only small parts of some general aviation models (such as brakes and legs)
+- **Animations**: Node-based only (gear, control surfaces)
 - **Attributes**: POSITION, TEXCOORD_0, TEXCOORD_1, NORMAL, TANGENT, COLOR_0
 - **Complexity**: Simpler, designed for AI traffic performance
 
 ### AIG Models
 - **Skinning**: Yes in source (wing flex, stabilizer flex via GPU skinning)
-  - **Note**: Skinning is stripped during conversion due to MSFS/glTF incompatibility
-  - Wings render correctly without skinning (vertices already in model space)
-  - Slats use non-skinned bone-parented meshes (r_slats1/l_slats1)
+  - **Note**: A converted model has no skins; each skinned mesh hangs on the parent of its skin's skeleton, whose frame its vertices are in ([MSFS Skinning Incompatibility](#msfs-skinning-incompatibility-fixed))
 - **Animations**: Both node-based and skeletal (Wingflex_L/R, Stabilizer_Flex)
 - **Attributes**: POSITION, TEXCOORD_0, TEXCOORD_1, NORMAL, TANGENT, COLOR_0, JOINTS_0, WEIGHTS_0
-  - **Note**: JOINTS_0 and WEIGHTS_0 are removed during conversion (skinning stripped)
+  - **Note**: JOINTS_0 and WEIGHTS_0 are removed during conversion, with the skins
 - **Complexity**: Higher fidelity, more detailed models
 
 ## Conversion Steps
@@ -95,6 +94,14 @@ with open(gltf_path, 'r', encoding='utf-8') as f:
 ```
 
 Load the source GLTF JSON and binary buffer.
+
+### 1b. Parts for a Parked Aircraft
+
+AIG's models carry chocks, open doors with stairs, tie-down ropes and covers, which MSFS shows only while the aircraft stands still with its lights off. The rule is in the package's behaviour file, not in the glTF, and the app draws none of these parts.
+
+FSLTL's Citation CJ4 and King Air 350 carry a fuel hose and a power cable of the same kind.
+
+`leave_out_ground_parts` in `gltf_ground_parts.py` takes the mesh and morph weights from every node whose name starts with one of `GROUND_PART_PREFIXES` (in any case), and from its descendants, before the images and materials are read. The nodes stay, so node indices and clips stay valid; the last step drops what nothing names ("Buffer Assembly").
 
 ### 2. Animation Detection
 ```python
@@ -133,14 +140,19 @@ Texture directories are discovered case-insensitively, matching any folder conta
 
 ### 3. Texture Conversion (DDS → PNG)
 
-For each image in the GLTF:
+`embed_images` in `gltf_images.py` runs once the materials are simplified ("Material Simplification"). It reads and decodes only the images a drawn part shows; the others go in the last step ("Buffer Assembly"). For each such image:
 
-1. **Find texture file**: Search model directory and texture directories for `.DDS`, `.dds`, `.PNG`, `.png` variants
+1. **Find texture file**: by the file name alone, whatever folder path the URI carries (`image_file_name`), in the model directory and then the texture directories, with `.DDS`, `.dds`, `.PNG`, `.png`, `.png.dds`, `.PNG.DDS` or no ending added (`TEXTURE_EXTENSIONS`); when none matches, the search runs again with the name's own ending (and a `.PNG` before it) taken off (`find_image_file`)
 2. **Convert DDS**:
-   - Decode with Pillow, which handles the DDS formats MSFS uses (BC1/BC3/BC5/BC7 and DX10)
-   - Create a neutral placeholder if Pillow can't decode the format
+   - Decode with Pillow (`open_texture` in `dds_format.py`), which handles the DDS formats MSFS uses (BC1/BC3/BC5/BC7 and DX10)
+   - Pillow refuses the sRGB forms of BC1, BC2 and BC3 (DXGI formats 72, 75 and 78), so `open_texture` opens them as 71, 74 and 77, which hold the same bytes
+   - Create a neutral grey placeholder, with a warning, if the format can't be decoded
 3. **Resize** (optional): Scale to target size (512, 1k, 2k, or full)
-4. **Alpha**: Kept only where it is transparency, in the base colour image of a `BLEND` or `MASK` material that is not frost (`images_keeping_alpha` in `gltf_materials.py`). Every other image is written as RGB. An image both kinds use keeps it, and `OPAQUE` ignores it
+4. **Alpha**: Kept only where it is transparency, in the base colour image of a `BLEND` or `MASK` material that is drawn, so neither frost nor invisible (`images_keeping_alpha` in `gltf_materials.py`). Every other image is written as RGB. An image both kinds use keeps it, and `OPAQUE` ignores it
+
+**Missing files**: an image with no file gets a warning, and every drawn material loses the textures that show it. Where that is the base colour texture, a `BLEND` or `MASK` material's primitives are left out, and any other material is neutral grey (`MISSING_GREY`).
+
+**Mipmaps**: every texture has a sampler with `minFilter` `LINEAR_MIPMAP_LINEAR`; textures that came without a sampler share a new one.
 
 MSFS uses the alpha of `OPAQUE` paint to switch between day and night, so it is dropped there. A kept alpha is resized apart from the colour (`resize_image`), since Pillow resizes RGBA with premultiplied colour, which blackens the colour under transparent parts.
 
@@ -148,23 +160,7 @@ MSFS uses the alpha of `OPAQUE` paint to switch between day and night, so it is 
 
 MSFS stores UV coordinates as float16 values but declares them as `componentType: 5122` (SHORT).
 
-### 4a. SCALAR WEIGHTS_0 Expansion (AIG models)
-
-Some AIG models use non-standard `type: SCALAR` for WEIGHTS_0 instead of the required VEC4. The converter expands these to VEC4 format:
-
-```python
-# MSFS non-standard: WEIGHTS_0 as SCALAR FLOAT
-# glTF spec requires: WEIGHTS_0 as VEC4
-
-# Read single weight value
-w = struct.unpack('<f', bin_data[pos:pos+4])[0]
-
-# Expand to VEC4 (w, 0, 0, 0) as normalized UNSIGNED_SHORT
-w_ushort = min(65535, max(0, int(w * 65535)))
-new_weights_data.extend(struct.pack('<4H', w_ushort, 0, 0, 0))
-```
-
-### 4b. UV float16 Details
+### 4a. UV float16 Details
 
 ```python
 # glTF componentType 5122 = SHORT, but MSFS uses it for float16
@@ -195,8 +191,8 @@ The following mesh primitive attributes are removed:
 | `COLOR_0` | Vertex colors not needed for traffic display |
 | `TEXCOORD_1` | Secondary UVs (lightmaps) not used |
 | `TANGENT` | Tangents removed (no normal mapping) |
-| `JOINTS_0` | Bone indices removed (skinning stripped from AIG models) |
-| `WEIGHTS_0` | Bone weights removed (skinning stripped from AIG models) |
+| `JOINTS_*` | Bone indices, removed from every primitive, with or without a skin ("MSFS Skinning Incompatibility") |
+| `WEIGHTS_*` | Bone weights, removed likewise |
 
 **Preserved attributes:**
 - `POSITION` - Vertex positions (required)
@@ -205,7 +201,7 @@ The following mesh primitive attributes are removed:
 
 ### 5a. Index Lists, Winding and Normals
 
-`rebuild_geometry` in `gltf_geometry.py` gives each indexed triangle primitive its own index list, appended to the buffer; the source's lists stay in it.
+`rebuild_geometry` in `gltf_geometry.py` gives each indexed triangle primitive its own index list, appended to the buffer; the source's lists are left to the last step ("Buffer Assembly").
 
 - **Own part**: `StartIndex`, `3 * PrimitiveCount` indices and `BaseVertexIndex` from `extras.ASOBO_primitive`, which is then removed. A primitive without it takes its whole accessor. Equal parts share one list.
 - **Winding**: every triangle is turned round, to glTF's counter-clockwise order.
@@ -244,7 +240,8 @@ Extensions are removed from:
 
 `convert_materials` in `gltf_materials.py` reduces every material to matt PBR:
 
-- **Frost**: a material whose name starts with `FROST` (in any case) is a layer of ice (`FROST`, `FROST_LOW`, `FROST_BLAST`), which MSFS shows only in icing, and its primitives are left out. The name tells it apart, since decals and liveries use the same `ASOBO_material_blend_gbuffer` blending. A mesh of frost alone stays in the file, drawn by no node.
+- **Frost**: a material whose name starts with `FROST` (in any case) is a layer of ice (`FROST`, `FROST_LOW`, `FROST_BLAST`), which MSFS shows only in icing, and its primitives are left out. The name tells it apart, since decals and liveries use the same `ASOBO_material_blend_gbuffer` blending. A mesh left with no primitive is drawn by no node, so the last step drops it.
+- **Invisible parts**: the primitives of a material with the `ASOBO_material_invisible` extension, which MSFS does not draw, are left out like frost.
 - **Hidden parts**: a livery switches a part off (a satellite dome, an antenna) with alpha 0 under a `MASK` material. Such a part would still cast its shadow, so `rebuild_geometry` leaves out each triangle that no showing texel reaches (`HiddenTriangles` in `gltf_hidden.py`, on the picture as it ships). A triangle in doubt stays: no texture, a second or transformed set of texture coordinates, or one that spans the texture many times over.
 - **Kept from the source**: `alphaMode`, `alphaCutoff` and `doubleSided`.
 - **Set**: `metallicFactor` 0, `roughnessFactor` 1, `emissiveFactor` black.
@@ -261,15 +258,27 @@ if 'extensions' in tex and 'MSFT_texture_dds' in tex['extensions']:
         tex['source'] = dds_ext['source']
 ```
 
+### 8a. Model Scale
+
+Some packages draw a model at the wrong size. `apply_model_scale` in `gltf_scale.py` looks the source glTF's file name (in any case) up in `MODEL_SCALES`, which holds AIG's Learjets. A model listed there gets one new node with that scale, appended last, as the only root of each scene, so no node index, clip or skin changes. It runs once the poses are baked ("Animation Baking for Static Display").
+
+### 8b. Unused Vertices
+
+The primitives of a mesh share their vertex lists, so a part that is left out leaves its vertices in them, inside the lists' `min` and `max`. `drop_unused_vertices` in `gltf_vertices.py` gives primitives that share lists (attributes and morph targets) new ones holding only the vertices they draw, with new index lists and new `POSITION` bounds.
+
+A list used in full stays as it is. So do the lists of primitives that cannot be read (no indices, a sparse or unknown accessor, data or an index past the end, a position that is not finite), with one warning that the model may stand too high or low.
+
 ### 9. Buffer Assembly
 
-The final GLB buffer contains:
+The buffer holds, each part in its own bufferViews:
 
-1. **Original binary data** (positions, indices, skinning data)
-2. **Padding** (4-byte alignment)
-3. **Converted PNG images** (each with its own bufferView)
-4. **Converted float32 UV data** (new sequential bufferView, no byteStride)
-5. **Index lists** of the primitives, each 4-byte aligned with its own bufferView ("Index Lists, Winding and Normals")
+1. **Source binary data** (the source's own bufferViews: vertex and animation data)
+2. **Converted float32 UV data** (new sequential bufferView, no byteStride), after padding to 4 bytes
+3. **Converted PNG images** (each 4-byte aligned with its own bufferView)
+4. **Index lists** of the primitives, each 4-byte aligned with its own bufferView ("Index Lists, Winding and Normals")
+5. **Trimmed vertex and index lists**, each 4-byte aligned with its own bufferView ("Unused Vertices")
+
+The last step, `compact` in `gltf_compact.py`, drops the meshes, materials, textures, samplers, images, accessors and bufferViews that nothing names, renumbers the rest and writes the buffer anew from the bufferViews still named. Attributes in a bufferView that several accessors share are not taken apart. A GLB left with no binary data declares no buffer.
 
 ### 10. GLB Output
 
@@ -304,18 +313,20 @@ Offset  Size  Attribute
 12      8     TEXCOORD_0 (VEC2 FLOAT, after conversion)
 20      8     TEXCOORD_1 (VEC2, removed)
 28      8     JOINTS_0 (VEC4 UNSIGNED_SHORT)
-36      8     WEIGHTS_0 (VEC4 UNSIGNED_SHORT, normalized)
+36      8     WEIGHTS_0 (VEC4 UNSIGNED_SHORT, normalized; SCALAR FLOAT in some models)
 44      4     (padding to 48-byte stride)
 ```
 
 **JOINTS_0**: Indices into the skin's `joints` array (0-based)
 **WEIGHTS_0**: Normalized weights (0-65535 → 0.0-1.0), must sum to 1.0
 
+Both are removed in conversion ("Attribute Removal").
+
 ### Skin Structure
 ```json
 {
   "name": "skeleton #0",
-  "skeleton": 91,           // Root node index
+  "skeleton": 91,           // The vertices are in the frame of its parent
   "joints": [91, 92, 103],  // Node indices for bones
   "inverseBindMatrices": 0  // Accessor for MAT4 array
 }
@@ -330,205 +341,58 @@ The converter preserves interleaved data but doesn't de-interleave. Some rendere
 
 ### MSFS Skinning Incompatibility (Fixed)
 
-**Problem**: AIG models with GPU skinning (wings, slats) rendered incorrectly in standard glTF loaders:
-- Left wing detached and positioned far from fuselage
-- Right wing flipped both horizontally and vertically
-- Slats positioned incorrectly or forming an X pattern
+**Problem**: skinned parts (wings, flaps, slats, spoilers, and legs or brakes on some general aviation models) stand in the wrong place in a standard glTF loader.
 
-**Root Cause**: MSFS interprets glTF skinning differently than the specification:
+**Root cause**: the vertices of an MSFS skinned mesh are in the frame of the **parent of its skin's `skeleton` node**. That is neither model space nor where standard glTF skinning, with or without the `inverseBindMatrices`, puts them, and the transform of the mesh's own node does not apply.
 
-1. **inverseBindMatrices ignored**: MSFS doesn't apply these matrices. Standard loaders do, causing double-transformation of vertices already in model space.
+**Fix**: `place_skinned_meshes` in `gltf_skin.py` treats every skinned part alike, slats included:
 
-2. **Node transforms applied differently**: Skinned mesh nodes in AIG models have non-zero translations (e.g., `wing_r: [20.3, 1.28, 1.46]`) but the vertices are already positioned correctly in model space. Standard loaders apply both skinning AND node transforms.
-
-3. **Skeleton hierarchy differences**: MSFS uses skeleton bones for different purposes:
-   - Wing bones position wings for wing-flex animation
-   - Slat bones (Bone002) position slats relative to wing leading edge
-
-**Investigation Process**:
-```
-Vertex analysis showed:
-  wing_r: X center = 17.1 (correct position in model space)
-  wing_l: X center = -17.1 (correct position in model space)
-
-But node transforms:
-  wing_r: translation [20.3, 1.28, 1.46] → standard loaders add this!
-  wing_l: translation [-20.3, 1.28, 1.46] with 180° Y rotation
-
-Two types of slat meshes:
-  r_slats/l_slats: SKINNED, parented to ROOT → in skeleton-local space
-  r_slats1/l_slats1: NOT skinned, parented to Bone002 → correctly positioned
-```
-
-**Fix**: The converter now strips MSFS skinning and fixes geometry:
-
-```python
-# For each skinned node:
-for node in gltf.get('nodes', []):
-    if 'skin' in node:
-        del node['skin']  # Remove skin reference
-
-        if 'slat' in node_name.lower():
-            # Hide skinned slats (skeleton-local space, can't position)
-            # Non-skinned slat meshes in bone hierarchy render correctly
-            del node['mesh']
-        else:
-            # Wings: zero transforms (vertices already in model space)
-            node['translation'] = [0.0, 0.0, 0.0]
-            if 'rotation' in node:
-                del node['rotation']
-
-        # Auto-detect left meshes needing mirror
-        if is_left and x_center > 1.0:
-            node['scale'] = [-1.0, 1.0, 1.0]
-
-# Remove skins array and JOINTS_0/WEIGHTS_0 attributes
-del gltf['skins']
-```
-
-**Result**: Wings now render in correct positions. Slats use the non-skinned bone-parented meshes (r_slats1/l_slats1) which render correctly.
-
-**Compatibility**: This fix is safe for all MSFS models:
-- FSLTL models: No skinning, this section is a no-op
-- AIG models: Skinning stripped, geometry fixed
-
-### AIG SCALAR WEIGHTS_0 (Fixed)
-**Problem**: Some AIG models use `type: SCALAR` for WEIGHTS_0 instead of the required VEC4. This caused:
-- Broken wing geometry (wings misplaced, rotated incorrectly)
-- Wing pieces rendering in wrong positions
-- Standard glTF loaders (Babylon.js, Cesium) misinterpreting the data
-
-**Root Cause**: BufferView stride=44 with:
-- POSITION at offset 0 (12 bytes)
-- JOINTS_0 at offset 28 (8 bytes, VEC4 USHORT)
-- WEIGHTS_0 at offset 36 (4 bytes, SCALAR FLOAT - **non-standard!**)
-
-The SCALAR weight value was always 1.0, meaning "100% bound to first joint".
-
-**Fix**: Converter now detects SCALAR WEIGHTS_0 and expands to VEC4:
-- Input: SCALAR FLOAT `1.0`
-- Output: VEC4 UNSIGNED_SHORT normalized `(65535, 0, 0, 0)` = `(1.0, 0.0, 0.0, 0.0)`
-
-**Note**: This conversion happens before the skinning fix strips the WEIGHTS_0 attributes, so it's technically redundant for AIG models. However, keeping it ensures the buffer data is valid if we ever need to re-enable skinning for specific models.
+- The mesh and its morph weights move to a new node, named `<node>_placed` and appended to the node list, under the parent of the skeleton, with no transform of its own. The old node keeps its transform and children.
+- A skin that names no `skeleton` is placed by its first joint. A skeleton without a parent, or a skin that names neither, puts the mesh at the root of the scene.
+- A node naming a skin the file lacks keeps its mesh, with a warning.
+- The skins are removed, and every `JOINTS_*` and `WEIGHTS_*` attribute of every primitive, skinned or not. No part is mirrored or hidden by its name.
 
 ### Animation Baking for Static Display (Fixed)
 
-**Problem**: AIG models have animated parts (flaps, spoilers, slats, gear) rendering misaligned - standing up vertically instead of lying flat, clipping through the wing.
+**Problem**: a model drawn without its animations playing has parts out of place: flaps, spoilers or gear standing up through the wing, rudders and ailerons hard over.
 
-**Root Cause**: MSFS models are designed to look correct WITH animations at their first keyframe (t=0). The animations compensate for the coordinate system differences between the main body and animated parts:
-- Main body meshes: Direct children of scene root, in glTF Y-up coordinates
-- Animated parts: Under `node_36` with rotation `[0, 0.707, 0.707, 0]` (Z-up to Y-up conversion)
-- Animations: Contain transforms at t=0 that position parts correctly relative to the rotated coordinate system
+**Root cause**: MSFS poses many parts by their clips, not by the nodes' own transforms, and the neutral of a control surface is at no fixed place in its clip.
 
-Standard glTF loaders render animated parts incorrectly in static state (without animation playback).
+**Fix**: `bake_poses` in `gltf_pose.py` writes one pose of every clip into the nodes it moves; the animations stay in the file.
 
-**Investigation Process**:
-```
-User testing revealed:
-1. Removing node_36 rotation made it WORSE (wrong approach!)
-2. Playing specific animations fixed positioning:
-   - custom_anim_FLAPS_AIRLINER
-   - custom_anim_SLATS_AIRLINER
-   - l_spoiler_key / r_spoiler_key
-3. After running all animations, nothing was misaligned anymore
-4. Conclusion: Need to bake first keyframe of ALL animations
-```
+Every clip first gives each of its nodes its first key, or for a rotation the key nearest identity when one is within 5 degrees of it (`_neutral_key`). A nose wheel steering clip then poses its nodes where the wheel is straight ("Steering Animation Neutral Position"). A clip with `wingflex` in its name leaves the joints of the source's skins alone, since a converted wing has no skin to bend with them; this keeps the ailerons, slats and spoilers on it.
 
-**MSFS Landing Gear Animation Structure**: According to MSFS docs, landing gear animations are split 50/50:
-- **Frame 0 (neutral position)**: The "rest state" for static display
-- **Frames 0-50%**: Extension/retraction (or static neutral for non-retractable)
-- **Frames 50-100%**: Compression animation
+A control surface clip (`aileron`, `elevator` or `rudder` in its name, trim tabs included; never one with `spoiler`) then poses its nodes at the share of its time where the surface is neutral, parents before children, interpolating between keys:
 
-This confirms that baking frame 0 gives us the correct static display state.
+| Clip | Neutral |
+|---|---|
+| Rudder, aileron | The middle |
+| `inner_aileron` (777 flaperon) | The start |
+| `l_aileron_key`, `r_aileron_key` in a glTF of the TFS A340-500 or -600 | Three quarters |
+| Elevator, per node | The more level end, when it is level; else the middle |
 
-**Fix**: Bake the first keyframe (t=0) of ALL animations into static node transforms:
+Many elevator clips only droop, so an end is neutral. The converter measures the pitch of the surface under the node at the start, middle and end: the node takes the more level end when its pitch is under `LEVEL_PITCH` and the middle is not more level by over `MIDDLE_OVERRULES_END_BY`. A surface too small to measure takes the middle.
 
-```python
-# Bake first frame of ALL animations into node transforms
-if 'animations' in gltf and 'accessors' in gltf and 'bufferViews' in gltf:
-    for anim in gltf['animations']:
-        for channel in anim.get('channels', []):
-            target_node = channel['target']['node']
-            target_path = channel['target']['path']  # 'translation', 'rotation', or 'scale'
-            sampler = anim['samplers'][channel['sampler']]
+A surface clip whose data cannot be read or measured keeps its first pose, with a warning.
 
-            # Read the output accessor (animation data)
-            output_acc = gltf['accessors'][sampler['output']]
-            output_bv = gltf['bufferViews'][output_acc['bufferView']]
-            offset = output_bv.get('byteOffset', 0) + output_acc.get('byteOffset', 0)
-
-            # Read first keyframe value and apply to node
-            if target_path == 'translation':
-                first_value = struct.unpack_from('<3f', bin_data, offset)
-                gltf['nodes'][target_node]['translation'] = list(first_value)
-            elif target_path == 'rotation':
-                first_value = struct.unpack_from('<4f', bin_data, offset)
-                gltf['nodes'][target_node]['rotation'] = list(first_value)
-            elif target_path == 'scale':
-                first_value = struct.unpack_from('<3f', bin_data, offset)
-                gltf['nodes'][target_node]['scale'] = list(first_value)
-```
-
-**Result**: All animated parts (flaps, slats, spoilers, gear, doors, etc.) now render in correct positions for static display. The node_36 rotation is preserved and the animations compensate for it.
-
-**Compatibility**: Safe for all MSFS models:
-- **FSLTL models**: May have animations that benefit from baking
-- **AIG models**: Critical fix for correct rendering
-- **Models without animations**: No-op, no animations to bake
+The flaperons of AIG's 787 are skinned parts, which a clip moves through joints alone, so posing nodes leaves them as modelled, far up. `pose_skinned_meshes` in `gltf_skin_pose.py` runs while the skins are still there: it moves the vertices and normals of every mesh skinned to a joint of the clips in `LEVEL_SHARES` by the motion of its joints, to the share of the clip where the flaperon is in line with the flaps. The moved lists are new ones, so a primitive that shares the old ones keeps them. A mesh that cannot be read stays as it is, with a warning.
 
 ### Steering Animation Neutral Position (Fixed)
 
-**Problem**: Front landing gear steering wheels render rotated 90 degrees sideways, clipping through the fuselage, instead of pointing straight forward.
+**Problem**: a nose wheel stands turned on a parked aircraft.
 
-**Root Cause**: Steering animations (e.g., `custom_anim_C_WHEEL_LR`) have their neutral/straight-ahead position at a middle keyframe, not at frame 0:
-- **Frame 0**: Quaternion `[0, 0.707, 0, 0.707]` = 90° left turn
-- **Frame 1**: Quaternion `[0, 0, 0, 1]` = IDENTITY = straight forward (neutral)
-- **Frame 2**: Quaternion `[0, -0.707, 0, 0.707]` = 90° right turn
+**Root cause**: a steering clip's straight-ahead pose need not be its first key, and the rotation key nearest identity need not be straight either: a node's own frame can be turned against the aircraft.
 
-This is different from extension/retraction animations where frame 0 is the correct neutral position.
+**Fix**: after the first pose ("Animation Baking for Static Display"), `_pose_steering` in `gltf_pose.py` poses every node of a nose wheel steering clip at one clip time, the one at which the wheel is straight. A steering clip is told by its whole name (`NOSE_STEERING_CLIP_PATTERN`).
 
-**Investigation**:
-```
-Analysis of custom_anim_C_WHEEL_LR (3 keyframes):
-  Frame 0 (t=100s): 90° from identity (wheel turned left)
-  Frame 1 (t=150s):  0° from identity (wheel straight) ← NEUTRAL
-  Frame 2 (t=200s): 90° from identity (wheel turned right)
+The time comes from the clip's rotation channel that turns the widest. A channel that turns from `PISTON_TURN_DEG` up to `FULL_TURN_DEG` is a piston and is left out.
 
-Landing gear extension (c_gear) has no identity keyframe:
-  Frame 0: 189° from identity (rotated for extension mechanism)
-  All frames are far from identity - this is correct behavior
-```
+| That channel | Straight |
+|---|---|
+| Turns `FULL_TURN_DEG` or more | Its first key: a full turn is straight at both ends |
+| Turns less | The middle of its widest run that turns one way: the middle key, or half way between the two middle keys when that leaves even sides |
 
-**Fix**: For rotation channels, scan all keyframes to find the one closest to identity quaternion `[0,0,0,1]`. If a near-identity keyframe exists (angle < 5°), use that instead of frame 0:
-
-```python
-# For rotations, find the keyframe closest to identity quaternion
-if target_path == 'rotation' and keyframe_count > 1:
-    min_angle = float('inf')
-    best_frame = 0
-
-    for i in range(keyframe_count):
-        quat = struct.unpack_from('<4f', bin_data, frame_offset)
-        # Angle from identity = 2 * acos(w)
-        angle = 2 * math.acos(max(-1.0, min(1.0, quat[3])))
-
-        if angle < min_angle:
-            min_angle = angle
-            best_frame = i
-
-    # Use identity frame if close enough (< 5°)
-    if min_angle < 0.087:  # 5 degrees in radians
-        keyframe_to_use = best_frame
-```
-
-**Result**:
-- **Steering wheels**: Point straight forward (identity quaternion used)
-- **Landing gear**: Still use frame 0 (no identity keyframe exists)
-- **Other animations**: Automatically select correct neutral position
-
-**Compatibility**: Safe for all animations:
-- Animations with identity keyframes use the neutral position
-- Animations without identity keyframes use frame 0 (existing behavior)
+The nodes keep their first pose when no channel tells a time: no rotation channel can be measured, the sweep is under `LEAST_STEERING_DEG`, or the two middle keys leave uneven sides. A steering clip whose data cannot be read keeps it too, with a warning.
 
 ### FSLTL Model.cfg Path Resolution (Fixed)
 
@@ -563,7 +427,9 @@ FSLTL_A321/                  (base model folder)
 - `texture_dirs`: Pre-computed texture directories including base model's textures
 - `liveries`: each livery's `title` and the absolute `output` path of its GLB
 - Python converter uses these paths instead of doing its own discovery, but still checks that each one resolves (junctions and symlinks followed) inside the model's MSFS package, the folder holding `SimObjects/Airplanes`; a texture folder outside it is dropped with a warning, and a `gltf_path` outside its package fails the livery
-- The converter reads no `aircraft.cfg`. Every glTF buffer and image URI must be a single plain file name beside the glTF (no path separators, drive colon, URI scheme including `data:`, `.`/`..`, trailing dot or space, device names, or `< > " | ? *`); otherwise that livery fails
+- The converter reads no `aircraft.cfg`. Every glTF buffer URI must be a single plain file name beside the glTF (no path separators, drive colon, URI scheme including `data:`, `.`/`..`, trailing dot or space, device names, or `< > " | ? *`).
+
+  An image URI may carry a folder path: only the name after its last separator is looked up ("Texture Conversion"), and that name must be plain and the URI free of colons. Otherwise that livery fails
 
 This ensures consistent behavior - Rust is the single source of truth for path resolution.
 
@@ -629,7 +495,7 @@ Then the `base_container` folder's glTF, then for AIG the folder offering `model
 The converter keeps the glTF animation clips; the viewer picks which ones to play by name (`classifyAnimationClip` in `utils/gltfAnimationParser.ts`). Gear progress drives gear clips, and the surface controller (`utils/surfaceAnimationController.ts`) drives spoiler, reverser and wheel-spin clips.
 
 - **Excluded first** (driven by nothing): any name containing `STEER`, `custom_anim_C_WHEEL_LR`, `c_wheel` and `c_wheel_key`, `custom_anim_ROTATION_VELOCITY_BODY_Y_*`, `custom_anim_{LEFT,RIGHT,CENTER}_WHEEL_RPM_*`, `fx_tire_contactPoint_*`, `custom_anim_GROUND_VELOCITY_*` and `spoiler_UTT787_aileron`.
-- **Wheel spin**: `custom_anim_{CENTER,LEFT,RIGHT}_WHEEL_ROTATION_ANGLE_*`, `WHEEL_ROLL_{center,left,right}`, `{c,l,r}_tire` with the suffixes `_anim`, `_blurred_key`, `_still_key`, `_roll` or `_key`, `center_tire_roll`, `tire_anim` and `GEAR_{Center,Left,Right}_Tire`.
+- **Wheel spin**: `custom_anim_{CENTER,LEFT,RIGHT}_WHEEL_ROTATION_ANGLE_*`, `WHEEL_ROLL_{center,left,right}`, `{c,l,r}_tire` with the suffixes `_anim`, `_blurred_key`, `_still_key`, `_roll` or `_key`, `center_tire_roll`, `tire_anim` and `GEAR_{Center,Left,Right}_Tire` and `Wheel_{F,L,R}_Roll`.
 - **Spoiler**: `custom_anim_SPOILERS_{LEFT,RIGHT}_POSITION_*`, `{l,r}_spoiler_key`, `SPOILERS` (also spelled `SPOLIERS`, with an optional `_left` or `_right`), `HANDLING_Spoilers_{Ground,l,r}`, `*_Spoiler_{L,R,LR}[n]`, `Spoiler_{L,R}n`, `spoiler_Q_new`, the `TFS_777`, `TFS_A380` and `UTT_787` spoiler sets, and `AIA_Fokker_TailSpeedBrake`.
 - **Reverser**: `custom_anim_REV_THRUST`, `reverse_thrust`, `REVERSER` and `REVERSERS`, `thrust_rev_n`, `engine_rev` and `custom_anim_TURB_ENG_REVERSE_NOZZLE_PERCENT_*`.
 - **Gear**: every other clip with `GEAR` in its name (case-insensitive).
@@ -648,7 +514,7 @@ Converted GLB files contain embedded source metadata in `asset.extras.towercab3d
     "version": "2.0",
     "extras": {
       "towercab3d": {
-        "converterVersion": 10,
+        "converterVersion": 13,
         "source": "aig",
         "liveryTitle": "AIGAIM_United Airlines Boeing 737 MAX 8",
         "folderName": "AIGAIM_AIA_B737-MAX8",
@@ -680,6 +546,7 @@ The `converterVersion` field tracks which version of the conversion logic was us
 - **Version 8**: Exclude cargo/attachment GTLFs from model selection; fix single-digit LOD matching (fixes invisible hulls on freighter models)
 - **Version 9**: The app hands over a JSON job; output names are a sanitized title plus a hash of it (every GLB converted earlier is converted again once)
 - **Version 10**: Each material draws its own part of a mesh, normals are kept with the winding they belong to, see-through materials stay see-through, frost layers and parts the livery hides are left out
+- **Version 13**: Skinned wings, flaps and slats stand where the aircraft has them; rudders, elevators, ailerons and nose wheels are neutral; missing textures give grey or no parts; textures have mipmaps; sRGB block textures show their paint; AIG's Learjets are drawn at their size; invisible parts, AIG's chocks, stairs, ropes and covers, and unused data are left out
 
 **Implementation:**
 - Python converter: `CONVERTER_VERSION` constant in `convert_fsltl_batch.py`
@@ -756,6 +623,8 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 5. **Generic**: the type's ZZZZ (no-airline) livery.
 6. **Closest of any airline**: closest by size, skipping liveries registered to a private aircraft (no airline code, non-empty registration).
 
+Within one source, when the first livery listed for a type and airline has a " - " suffix in its name and the source also has the one named without it, that plain one moves to just before it (`plainBeforeSpecial` in `utils/aircraft/plainLivery.ts`). This order also decides between equally close stand-ins.
+
 With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapped or direct model, the built-in closest by size, then PA28 (GA) or B738. Reloading the MSFS model index clears the cached matches.
 
 ## Settings (`GlobalSettings.msfsModels`)
@@ -777,9 +646,27 @@ With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapp
 | `scripts/shipping/conversion/gltf_geometry.py` | Each primitive's index list, the winding and the normals |
 | `scripts/shipping/conversion/gltf_materials.py` | Materials, frost, which images keep alpha |
 | `scripts/shipping/conversion/gltf_hidden.py` | Which triangles a `MASK` material's texture hides |
+| `scripts/shipping/conversion/gltf_skin.py` | Where a skinned mesh goes |
+| `scripts/shipping/conversion/gltf_skin_pose.py` | Skinned parts that stand deflected in their source, moved level |
+| `scripts/shipping/conversion/gltf_pose.py` | The one pose written into the nodes each clip moves |
+| `scripts/shipping/conversion/gltf_ground_parts.py` | Parts only a parked aircraft shows |
+| `scripts/shipping/conversion/gltf_scale.py` | Models drawn at the wrong size |
+| `scripts/shipping/conversion/gltf_images.py` | Finds, converts and embeds the drawn parts' textures |
+| `scripts/shipping/conversion/dds_format.py` | Opens DDS textures, the sRGB block formats among them |
+| `scripts/shipping/conversion/gltf_vertices.py` | Drops the vertices no drawn triangle uses |
+| `scripts/shipping/conversion/gltf_compact.py` | Drops what nothing names and writes the buffer anew |
 | `scripts/shipping/conversion/test_gltf_geometry.py` | Tests of `gltf_geometry.py` |
 | `scripts/shipping/conversion/test_gltf_materials.py` | Tests of `gltf_materials.py` and of the texture alpha |
 | `scripts/shipping/conversion/test_gltf_hidden.py` | Tests of `gltf_hidden.py` |
+| `scripts/shipping/conversion/test_gltf_skin.py` | Tests of `gltf_skin.py` |
+| `scripts/shipping/conversion/test_gltf_skin_pose.py` | Tests of `gltf_skin_pose.py` |
+| `scripts/shipping/conversion/test_gltf_pose.py` | Tests of `gltf_pose.py` |
+| `scripts/shipping/conversion/test_gltf_ground_parts.py` | Tests of `gltf_ground_parts.py` |
+| `scripts/shipping/conversion/test_gltf_scale.py` | Tests of `gltf_scale.py` |
+| `scripts/shipping/conversion/test_gltf_images.py` | Tests of `gltf_images.py` |
+| `scripts/shipping/conversion/test_gltf_vertices.py` | Tests of `gltf_vertices.py` |
+| `scripts/shipping/conversion/test_gltf_compact.py` | Tests of `gltf_compact.py` |
+| `scripts/shipping/conversion/test_dds_format.py` | Tests of `dds_format.py` |
 | `scripts/shipping/conversion/test_convert_fsltl_batch.py` | Tests of the converter: package path refusal, atomic writes, the job |
 | `scripts/shipping/conversion/test_lookup_glb_source.py` | Tests of the GLB source lookup utility |
 | `scripts/debugging/lookup_glb_source.py` | GLB source file lookup utility |

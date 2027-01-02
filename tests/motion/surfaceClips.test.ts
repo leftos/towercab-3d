@@ -62,6 +62,7 @@ const WHEEL_SPIN = words(`
   custom_anim_RIGHT_WHEEL_ROTATION_ANGLE_35 custom_anim_RIGHT_WHEEL_ROTATION_ANGLE_36
   GEAR_Center_Tire GEAR_Left_Tire GEAR_Right_Tire
   WHEEL_ROLL_center WHEEL_ROLL_left WHEEL_ROLL_right
+  Wheel_L_Roll Wheel_R_Roll Wheel_F_Roll
 `)
 
 const GEAR = words(`
@@ -92,7 +93,7 @@ const GEAR = words(`
 /** Steering, wheel RPM, tyre contact points, ground-velocity flap swings, roll spoilers and motionless generic clips. */
 const NONE = words(`
   custom_anim_C_WHEEL_LR c_wheel c_wheel_key GEAR_STEER GEAR_Steering center_gear_steer front_gear_steer
-  nose_steer nose_steering custom_anim_GEAR_CENTER_STEER_ANGLE_03 custom_anim_GEAR_CENTER_STEER_ANGLE_09
+  nose_steer nose_steering Steering custom_anim_GEAR_CENTER_STEER_ANGLE_03 custom_anim_GEAR_CENTER_STEER_ANGLE_09
   custom_anim_ROTATION_VELOCITY_BODY_Y_08 custom_anim_ROTATION_VELOCITY_BODY_Y_10
   custom_anim_LEFT_WHEEL_RPM_07 custom_anim_RIGHT_WHEEL_RPM_08 custom_anim_CENTER_WHEEL_RPM_09
   fx_tire_contactpoint_center_left fx_tire_contactPoint_center_left fx_tire_contactPoint_center_leftAction

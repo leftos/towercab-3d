@@ -9,6 +9,10 @@ import { interpolateQuat, interpolateVec3 } from './animationInterpolation'
 import { getBoundingBoxCorners, identityMatrix, matrixFromTRS, multiplyMatrices, transformPoint } from './matrixMath'
 import type { Animation, ExtendedNodeData, MeshBounds, ModelGroundData, ModelWingData } from './types'
 
+const FLOAT = 5126
+/** Three floats */
+const POSITION_BYTES = 12
+
 /**
  * Parse extended node data including hierarchy and mesh bounds
  */
@@ -103,8 +107,75 @@ export function getMeshBounds(gltfJson: any, meshIndex: number): MeshBounds | nu
   }
 }
 
+/** The y of a point turned into model space */
+function turnedY(matrix: number[], x: number, y: number, z: number): number {
+  const w = matrix[3] * x + matrix[7] * y + matrix[11] * z + matrix[15]
+  const safeW = Math.abs(w) < 1e-10 ? 1 : w
+  return (matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13]) / safeW
+}
+
+/** The y of a box's lowest corner once turned into model space */
+function lowestCornerY(bounds: MeshBounds, matrix: number[]): number {
+  return Math.min(...getBoundingBoxCorners(bounds).map(([x, y, z]) => turnedY(matrix, x, y, z)))
+}
+
+/** Whether a buffer view holds an accessor's floats as they are, in the binary chunk */
+// biome-ignore lint/suspicious/noExplicitAny: glTF JSON parsing
+function holdsFloats(view: any, accessor: any): boolean {
+  return view.buffer === 0 && !view.extensions && !accessor.sparse && accessor.componentType === FLOAT
+}
+
+/**
+ * Where an accessor's positions start in the binary chunk and the bytes from one to the next, or undefined where they
+ * are not plain floats of the binary chunk in a buffer view that reaches the last of them
+ */
+// biome-ignore lint/suspicious/noExplicitAny: glTF JSON parsing
+function positionLayout(gltfJson: any, bin: DataView, accessor: any): [start: number, stride: number] | undefined {
+  const view = gltfJson.bufferViews?.[accessor.bufferView]
+  if (!view || !holdsFloats(view, accessor)) return undefined
+  const viewStart = view.byteOffset ?? 0
+  const start = viewStart + (accessor.byteOffset ?? 0)
+  const stride = view.byteStride ?? POSITION_BYTES
+  const end = start + (accessor.count - 1) * stride + POSITION_BYTES
+  return end <= Math.min(viewStart + view.byteLength, bin.byteLength) ? [start, stride] : undefined
+}
+
+/**
+ * The y of an accessor's lowest vertex once turned into model space, or undefined where it cannot be read or no vertex
+ * has a finite one
+ */
+// biome-ignore lint/suspicious/noExplicitAny: glTF JSON parsing
+function lowestVertexY(gltfJson: any, bin: DataView, accessor: any, matrix: number[]): number | undefined {
+  const layout = positionLayout(gltfJson, bin, accessor)
+  if (!layout) return undefined
+  const [start, stride] = layout
+  let lowest = Infinity
+  for (let i = 0; i < accessor.count; i++) {
+    const at = start + i * stride
+    const y = turnedY(matrix, bin.getFloat32(at, true), bin.getFloat32(at + 4, true), bin.getFloat32(at + 8, true))
+    if (Number.isFinite(y)) lowest = Math.min(lowest, y)
+  }
+  return Number.isFinite(lowest) ? lowest : undefined
+}
+
+/** The y of a mesh's lowest vertex, a primitive whose positions cannot be read counting with its box */
+// biome-ignore lint/suspicious/noExplicitAny: glTF JSON parsing
+function lowestMeshY(gltfJson: any, bin: DataView, meshIndex: number, matrix: number[]): number {
+  let lowest = Infinity
+  for (const primitive of gltfJson.meshes[meshIndex].primitives) {
+    const accessor = gltfJson.accessors[primitive.attributes?.POSITION]
+    if (!accessor?.min || !accessor.max) continue
+    lowest = Math.min(lowest, lowestVertexY(gltfJson, bin, accessor, matrix) ?? lowestCornerY(accessor, matrix))
+  }
+  return lowest
+}
+
 /**
  * Compute the minimum Y coordinate across all meshes at a specific gear state
+ *
+ * The box of a part that is posed turned reaches below the part, so the height is that of the lowest vertex. A part's
+ * lowest turned box corner is no higher than its lowest vertex, so vertices are read from the lowest corner up, and
+ * only until no part left can reach lower.
  */
 export function computeMinYAtGearState(
   nodes: Map<number, ExtendedNodeData>,
@@ -112,25 +183,22 @@ export function computeMinYAtGearState(
   gearProgress: number,
   // biome-ignore lint/suspicious/noExplicitAny: glTF JSON parsing
   gltfJson: any,
+  bin: DataView,
 ): number {
   // Get gear animation transforms at the specified progress
   const animatedTransforms = computeGearAnimationTransforms(gearAnimations, gearProgress, gltfJson)
 
+  const parts = [...nodes.values()].flatMap(({ index, meshIndex, meshBounds }) => {
+    if (meshIndex === null || !meshBounds) return []
+    const matrix = getWorldMatrix(index, nodes, animatedTransforms)
+    return [{ meshIndex, matrix, bound: lowestCornerY(meshBounds, matrix) }]
+  })
+  parts.sort((a, b) => a.bound - b.bound)
+
   let globalMinY = Infinity
-
-  // For each node with a mesh, compute world-space bounds
-  for (const [nodeIdx, node] of nodes) {
-    if (!node.meshBounds) continue
-
-    // Get world matrix for this node (walking up the hierarchy)
-    const worldMatrix = getWorldMatrix(nodeIdx, nodes, animatedTransforms)
-
-    // Transform the 8 corners of the bounding box
-    const corners = getBoundingBoxCorners(node.meshBounds)
-    for (const corner of corners) {
-      const worldCorner = transformPoint(corner, worldMatrix)
-      globalMinY = Math.min(globalMinY, worldCorner[1]) // Y is up in glTF
-    }
+  for (const { meshIndex, matrix, bound } of parts) {
+    if (bound >= globalMinY) break
+    globalMinY = Math.min(globalMinY, lowestMeshY(gltfJson, bin, meshIndex, matrix))
   }
 
   return Number.isFinite(globalMinY) ? globalMinY : 0

@@ -444,6 +444,7 @@ const WHEEL_SPIN_CLIP_PATTERNS: RegExp[] = [
   /^center_tire_roll$/i,
   /^tire_anim$/i,
   /^GEAR_(?:Center|Left|Right)_Tire$/i,
+  /^Wheel_[LRF]_Roll$/i,
 ]
 
 const matchesAny = (patterns: RegExp[], name: string): boolean => patterns.some((p) => p.test(name))
@@ -887,8 +888,9 @@ function parseGroundDataFromArrayBuffer(arrayBuffer: ArrayBuffer): ModelGroundDa
     const gearAnimations = animations.filter((a) => isGearClip(a.name))
 
     // Compute ground data at both gear states
-    const gearUpMinY = computeMinYAtGearState(extendedNodes, gearAnimations, 0.0, gltfJson)
-    const gearDownMinY = computeMinYAtGearState(extendedNodes, gearAnimations, 1.0, gltfJson)
+    const bin = new DataView(binDataChunk)
+    const gearUpMinY = computeMinYAtGearState(extendedNodes, gearAnimations, 0.0, gltfJson, bin)
+    const gearDownMinY = computeMinYAtGearState(extendedNodes, gearAnimations, 1.0, gltfJson, bin)
 
     return { gearUpMinY, gearDownMinY }
   } catch (error) {

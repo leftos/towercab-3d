@@ -43,7 +43,7 @@ function scanned(fileName: string, modelKey: string | null, converterVersion: nu
   }
 }
 
-const CURRENT_VERSION = 10
+const CURRENT_VERSION = 13
 
 function model(name: string): SourceModelInfo {
   const folder = 'C:/Community/fsltl-traffic-base/SimObjects/Airplanes/FSLTL_B738_ZZZZ'
@@ -291,6 +291,15 @@ describe('MSFSModelConversionService remote model index', () => {
 
     expect(names()).toEqual(['Only'])
     expect(indexRequests).toBe(1)
+  })
+
+  it('lists a plain livery before a special one the host listed first', async () => {
+    const { service, names } = await indexedService()
+    answers = [index(['AIB320 Air Serbia - White', 'AIB320 Air Serbia'], true)]
+
+    await service.initialize()
+
+    expect(names()).toEqual(['AIB320 Air Serbia', 'AIB320 Air Serbia - White'])
   })
 
   it('keeps the cached matches when the same names come again', async () => {

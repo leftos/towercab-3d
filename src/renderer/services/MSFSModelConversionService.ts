@@ -22,6 +22,7 @@
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import type { MSFSModelSettings, MSFSModelSource } from '@/types'
 import { closestMatchScale } from '@/utils/aircraft/closestScale'
+import { plainBeforeSpecial } from '@/utils/aircraft/plainLivery'
 import { isTauri } from '@/utils/tauriApi'
 import { aircraftDimensionsService } from './AircraftDimensionsService'
 
@@ -166,8 +167,9 @@ interface QueuedConversion {
  *   8: Exclude cargo/attachment GTLFs from model selection; fix single-digit LOD matching
  *   9: The app hands over a JSON job; output names are a sanitized title plus a hash of it
  *  10: Each material draws its own part of a mesh, normals stay, see-through parts stay see-through, frost is left out
+ *  13: Wings, flaps and nose wheels stand straight; invisible and parked parts are left out; missing textures show grey
  */
-const CONVERTER_VERSION = 10
+const CONVERTER_VERSION = 13
 
 /** How long a remote browser waits before it asks again for a model index it does not have in full */
 const REMOTE_INDEX_RETRY_MS = 10_000
@@ -180,22 +182,18 @@ const REMOTE_INDEX_RETRY_LIMIT_MS = 15 * 60_000
  * each entry gets its own array, so no two models share one.
  */
 function remoteSourceModels(source: MSFSModelSource, models: RemoteModel[]): Map<string, SourceModelInfo> {
-  return new Map(
-    models.map((model) => [
-      model.modelName,
-      {
-        source,
-        modelName: model.modelName,
-        folderName: '',
-        aircraftFolderPath: '',
-        gltfPath: '',
-        textureDirs: [],
-        aircraftType: model.aircraftType,
-        airlineCode: model.airlineCode,
-        atcId: model.atcId,
-      },
-    ]),
-  )
+  const infos = models.map((model) => ({
+    source,
+    modelName: model.modelName,
+    folderName: '',
+    aircraftFolderPath: '',
+    gltfPath: '',
+    textureDirs: [],
+    aircraftType: model.aircraftType,
+    airlineCode: model.airlineCode,
+    atcId: model.atcId,
+  }))
+  return new Map(plainBeforeSpecial(infos).map((model) => [model.modelName, model]))
 }
 
 /** Whether two source maps hold the same model names */
@@ -766,7 +764,7 @@ class MSFSModelConversionServiceClass {
         })
 
         this.fsltlModels.clear()
-        for (const model of models) {
+        for (const model of plainBeforeSpecial(models)) {
           this.fsltlModels.set(model.modelName, model)
         }
 
@@ -815,7 +813,7 @@ class MSFSModelConversionServiceClass {
         })
 
         this.aigModels.clear()
-        for (const model of models) {
+        for (const model of plainBeforeSpecial(models)) {
           this.aigModels.set(model.modelName, model)
         }
 
