@@ -67,10 +67,18 @@ export interface ModelGroundHeights {
   gearDownMinY: number
 }
 
-/** Ground offset data computed from model geometry */
+/** What the nodes of a model file tell of the lights its package places on it */
+export interface ModelNodes {
+  names: readonly string[]
+  /** The factor the converter draws the model at, 1 for nearly all */
+  scale: number
+}
+
+/** What is read once from a model file: its ground offsets, its nose wheel and its nodes */
 export interface ModelGroundData extends ModelGroundHeights {
   /** Where the nose wheel stands and how it steers, or null for a file it could not be read from */
   noseWheel: NoseWheelData | null
+  nodes: ModelNodes
 }
 
 /**

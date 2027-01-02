@@ -25,7 +25,15 @@ export type {
 } from './gltf'
 export { type AnimationClipClass, classifyAnimationClip, isGearClip } from './gltf/clipNames'
 
-import type { Animation, AnimationKey, AnimationSet, AnimationTrack, ModelGroundData, NodeData } from './gltf'
+import type {
+  Animation,
+  AnimationKey,
+  AnimationSet,
+  AnimationTrack,
+  ModelGroundData,
+  ModelNodes,
+  NodeData,
+} from './gltf'
 import { computeMinYAtGearState, getKeysAtTime, parseExtendedNodes, parseGroundDataGltf1 } from './gltf'
 import { type AnimationClipClass, classifyAnimationClip, isGearClip } from './gltf/clipNames'
 import { type GltfClip, readKeys, type UnreadClip } from './gltf/modelParts'
@@ -749,6 +757,14 @@ export async function parseGroundDataFromUrl(glbUrl: string): Promise<ModelGroun
   return parse.promise
 }
 
+/** The name of the one node the converter hangs a model under that its package draws too large (gltf_scale.py) */
+const SCALE_NODE = 'model_scale'
+
+function readModelNodes(nodes: { name?: string; scale?: number[] }[]): ModelNodes {
+  const names = nodes.flatMap(({ name }) => (name ? [name] : []))
+  return { names, scale: nodes.find(({ name }) => name === SCALE_NODE)?.scale?.[0] ?? 1 }
+}
+
 /**
  * Parse ground data from a GLB array buffer
  *
@@ -773,7 +789,8 @@ function parseGroundDataFromArrayBuffer(arrayBuffer: ArrayBuffer, glbUrl: string
 
   if (isGltf1) {
     // glTF 1.0 format (FR24/FlightGear models)
-    return { ...parseGroundDataGltf1(gltfJson), noseWheel: readNoseWheel(glbUrl, { version: 1, json: gltfJson }) }
+    const noseWheel = readNoseWheel(glbUrl, { version: 1, json: gltfJson })
+    return { ...parseGroundDataGltf1(gltfJson), noseWheel, nodes: { names: [], scale: 1 } }
   }
 
   // glTF 2.0 format (FSLTL models)
@@ -796,5 +813,5 @@ function parseGroundDataFromArrayBuffer(arrayBuffer: ArrayBuffer, glbUrl: string
   const gearDownMinY = computeMinYAtGearState(extendedNodes, gearAnimations, 1.0, gltfJson, bin)
 
   const noseWheel = readNoseWheel(glbUrl, { version: 2, json: gltfJson, bin: binDataChunk })
-  return { gearUpMinY, gearDownMinY, noseWheel }
+  return { gearUpMinY, gearDownMinY, noseWheel, nodes: readModelNodes(gltfJson.nodes ?? []) }
 }

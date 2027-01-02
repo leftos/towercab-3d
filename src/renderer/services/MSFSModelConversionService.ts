@@ -19,6 +19,7 @@
  * @see AircraftModelService - Uses this for FSLTL/AIG model lookup
  */
 
+import { forgetMissingLights } from '@/services/aircraftLights'
 import {
   askHostToConvert,
   ConversionFailures,
@@ -393,9 +394,7 @@ class MSFSModelConversionServiceClass {
     }
   }
 
-  /**
-   * Replace both source maps with an answer's. Returns whether the set of model names changed.
-   */
+  /** Replace both source maps with an answer's. Returns whether the set of model names changed. */
   private applyRemoteModelIndex(index: RemoteModelIndex): boolean {
     const changed = !sameNames(this.fsltlModels, index.fsltl) || !sameNames(this.aigModels, index.aig)
     this.replaceSourceModels('fsltl', index.fsltl)
@@ -403,6 +402,7 @@ class MSFSModelConversionServiceClass {
     this.isFolderUnreachable = !index.communityReachable
     if (changed) {
       this.failures.clear()
+      forgetMissingLights()
       console.log(
         `[MSFSConversion] Loaded ${index.fsltl.size + index.aig.size} models from remote (${index.fsltl.size} FSLTL, ${index.aig.size} AIG)${index.complete ? '' : ', host still listing'}`,
       )
@@ -410,9 +410,7 @@ class MSFSModelConversionServiceClass {
     return changed
   }
 
-  /**
-   * Ask again for the model index in the background, unless that is already going on
-   */
+  /** Ask again for the model index in the background, unless that is already going on */
   private startRemoteIndexRefresh(): void {
     if (this.refreshingRemoteIndex) return
     this.refreshingRemoteIndex = true
@@ -722,6 +720,7 @@ class MSFSModelConversionServiceClass {
   private setSourceModels(source: MSFSModelSource, models: Map<string, SourceModelInfo>): void {
     this.replaceSourceModels(source, models)
     this.failures.clear()
+    forgetMissingLights()
   }
 
   private replaceSourceModels(source: MSFSModelSource, models: Map<string, SourceModelInfo>): void {

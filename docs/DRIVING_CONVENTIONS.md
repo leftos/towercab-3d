@@ -55,7 +55,9 @@ The dev API reads the desktop dev build's settings file (`%APPDATA%\com.towercab
 
 `TC3D_SETTINGS_FILE`, `TC3D_MODS_DIR` and `TC3D_SCENERY_DIR` replace the three defaults. A settings file inside `server.fs.allow` or the project root makes the server refuse to start, since `/@fs/` would serve it.
 
-Airline liveries need `TC3D_MSFS_DIR`, a folder of converted FSLTL models with a `manifest.json`; without it every aircraft is drawn with a built-in model. `scripts/dev/film/exportModels.ts` fills one from the desktop development build's conversion cache on this PC, with the models a replay's airlines and types need:
+Airline liveries need `TC3D_MSFS_DIR`, a folder of converted FSLTL models with a `manifest.json`; without it every aircraft is drawn with a built-in model. `scripts/dev/film/exportModels.ts` fills one from the desktop development build's conversion cache on this PC, with the models a replay's airlines and types need.
+
+It reads each model's lights from the FSLTL package in the Community folder the desktop development settings name, writes them into the manifest's optional `lights` field, and prints the models whose lights it could not read:
 
 `pnpm exec node scripts/dev/film/exportModels.ts --replay <replay.json> [--also <modelName>] --out <folder>`
 
@@ -67,7 +69,7 @@ On a machine without the settings file (the Windows gate builder) the token come
 
 `/api/dev-health` answers only `{ settings: found|missing|unreadable, ionToken: boolean, modsRoot: found|missing, sceneryRoot: found|missing }`, and the start-up log prints `mods root: found|missing; scenery root: found|missing`, never the paths.
 
-The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/water/:icao`, `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once) and `/api/web-cache` (see web-download-cache).
+The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/water/:icao`, `/api/msfs/*` (from `TC3D_MSFS_DIR`), `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once) and `/api/web-cache` (see web-download-cache).
 
 `PATCH /api/global-settings` is merged into a copy the server holds in memory until it stops (the settings file is never written), so a later load sees it; `POST /api/log` is accepted and dropped, and other writes get 405. The host WebSockets close at once.
 

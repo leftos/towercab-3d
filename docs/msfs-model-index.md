@@ -81,18 +81,23 @@ When the host first reads a cache folder, it deletes the converter's GLBs that h
 - **Damaged GLBs**: `model_cache.rs` compares the length in each own GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no key or converter version (and logs a warning), so the host's sweep deletes it and the model is converted again. One too damaged for its JSON to be read cannot be told from a foreign file and stays, and converting its livery fails until the file is moved out of the cache folder.
 - **Converted-model index**: `ModelCacheIndex` in `src-tauri/src/model_cache/index.rs`, held in Tauri managed state, remembers each own file of one folder with its size and modified time. The first list, find, serve or count of a folder scans it.
 
-  A list, find or serve does not read a file again while its size and time are the same. A changed or missing file is proved on disk again, and so is one unknown to the index when it is found or served; a delete always proves the file.
+  A list, find, serve or lights lookup does not read a file again while its size and time are the same. A changed or missing file is proved on disk again, and so is one unknown to the index when it is found or served; a delete always proves the file.
 
   A list goes by the names in the folder and proves the files the index does not know, so a file copied in by hand is listed too.
 
-  The conversion owner adds each model it publishes. A missing folder holds nothing and is scanned again at the next request; one that cannot be read at its scan is an error for list, find, serve and count.
-- **Time of last use**: the index holds when each own file was last used. A use is a find that answers with it, a browser's download, a publish, and the desktop page's report of what is on screen; a list is none. A file with no saved time takes its modified time.
+  The conversion owner adds each model it publishes. A missing folder holds nothing and is scanned again at the next request; one that cannot be read at its scan is an error for list, find, serve, count and the lights lookup.
+- **Time of last use**: the index holds when each own file was last used. A use is a find that answers with it, a browser's download, a publish, and the desktop page's report of what is on screen; a list is none, and neither is a lights lookup. A file with no saved time takes its modified time.
 
   The desktop page (`reportOnScreen` in `services/onScreenModels.ts`, never a remote browser) sends `report_models_on_screen` with the converted models its aircraft have, when that set changes; after a failed call it sends nothing for 5 s, then the set again. A report stamps the models in it and those that just left it.
 
   The times are saved in `model-cache-use.json` in the app data folder, by lower-case file name, never a path (`src-tauri/src/model_cache/stamps.rs`), so they survive a restart. Deleting a file or clearing the cache drops its time, and a scan of another folder drops the times of the one before.
 
   A saved file that is unreadable or of another layout version is ignored with a warning, and a failed save is written again by the next one.
+- **Lights of a model**: the page may ask for the lights of a converted model by its file name alone, through the command `msfs_model_lights` or `GET /api/msfs/lights/:name` (`model_lights` in `src-tauri/src/msfs/lights.rs`). Only a current own file is answered (`peek_current`), and the lookup is no use of it. The answer is `{lights, datum}`: each `lightdef.N` value of `systems.cfg` and the `reference_datum_position` of `flight_model.cfg`, with no meaning given to them.
+
+  Of what the GLB says, only `source` and `folderName` are used: the aircraft folder is found by that name in the source's package in today's Community folder, switched on or not. `gltfPath` is never followed, since the cache folder is the user's pick and resolving a network path already contacts that machine. Nothing read may resolve outside the package, and a value with a slash of either kind is left out, so no answer carries a path.
+
+  The page (`aircraftLightsOf` in `services/aircraftLights.ts`) keeps the answer by model address. `utils/aircraft/lightLines.ts` gives the lines their meaning: a light at a position needs the datum, and its place is multiplied by the scale of the model's `model_scale` node. A missing or failed answer is asked for again after a minute, and at once after the model index is replaced.
 - **Sweep**: after a scan of a folder the host deletes every outdated or damaged own file, whatever the size limit, then trims. One that cannot be deleted is logged and stays in the index.
 - **Size limit**: the host alone keeps the own files of the folder in use within `msfsModels.cacheLimitMB`, in the default folder as in a chosen one (`src-tauri/src/model_cache/trim.rs`). It trims after a scan of a folder, after a conversion is published and when a settings write lowers the limit. A limit under 500 MB in the settings file counts as 500, and settings that cannot be read delete nothing.
 

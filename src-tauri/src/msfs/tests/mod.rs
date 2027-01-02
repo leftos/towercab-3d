@@ -2,6 +2,7 @@
 
 mod folder_change;
 mod glb;
+mod lights;
 mod listing_failures;
 mod out_of_reach;
 mod paintless;

@@ -37,5 +37,6 @@ export type {
   ExtendedNodeData,
   MeshBounds,
   ModelGroundData,
+  ModelNodes,
   NodeData,
 } from './types'

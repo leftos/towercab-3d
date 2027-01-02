@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::msfs::aircraft_cfg::{decode_cfg_bytes, extract_cfg_value_inline};
-use crate::msfs::fs_paths::{find_child_file, join_lexically};
+use crate::msfs::fs_paths::{canonical_inside, find_child_file, join_lexically};
 use crate::normalize_path_string;
 
 /// How many `texture.cfg` files deep a fallback chain is followed, the texture folder's own cfg being depth 1
@@ -125,8 +125,17 @@ fn resolve_fallback(
 
 /// The canonical path of an existing fallback folder inside the package, else `None` after a warning
 fn fallback_inside_package(target: &Path, root: &Path, cfg_path: &Path) -> Option<PathBuf> {
-    let canonical = match target.canonicalize() {
-        Ok(path) => path,
+    match canonical_inside(target, root) {
+        Ok(Some(canonical)) => Some(canonical),
+        Ok(None) => {
+            tracing::warn!(
+                "[MSFSDetection] {} names fallback {} outside the package {}; skipping it",
+                cfg_path.display(),
+                target.display(),
+                root.display()
+            );
+            None
+        }
         Err(e) => {
             tracing::warn!(
                 "[MSFSDetection] {} names fallback {} which cannot be resolved ({}); skipping it",
@@ -134,19 +143,9 @@ fn fallback_inside_package(target: &Path, root: &Path, cfg_path: &Path) -> Optio
                 target.display(),
                 e
             );
-            return None;
+            None
         }
-    };
-    if !canonical.starts_with(root) {
-        tracing::warn!(
-            "[MSFSDetection] {} names fallback {} outside the package {}; skipping it",
-            cfg_path.display(),
-            target.display(),
-            root.display()
-        );
-        return None;
     }
-    Some(canonical)
 }
 
 /// The extensions, in any case, of the files that paint a texture folder

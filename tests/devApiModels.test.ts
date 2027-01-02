@@ -110,7 +110,7 @@ function send(port: number, path: string, method = 'GET', headers: Record<string
   })
 }
 
-const ROUTES = ['/api/msfs/index', '/api/msfs/models', '/api/msfs/fsltl_delta.glb']
+const ROUTES = ['/api/msfs/index', '/api/msfs/models', '/api/msfs/fsltl_delta.glb', '/api/msfs/lights/fsltl_delta.glb']
 
 describe('dev API converted MSFS models', () => {
   it('lists the manifest for the index and the models with sizes read from the files', async () => {
@@ -137,6 +137,18 @@ describe('dev API converted MSFS models', () => {
     const reply = await send(port, `/api/msfs/${encodeURIComponent(GENERIC.file)}`)
     expect(reply).toEqual({ status: 200, type: 'model/gltf-binary', body: 'generic' })
     expect((await send(port, '/api/msfs/absent.glb')).status).toBe(404)
+  })
+
+  it("answers a model's lights from its manifest entry alone", async () => {
+    const lights = { lights: ['Type:1#Node:'], datum: null }
+    manifest([DELTA, { ...GENERIC, lights }])
+    const port = await listen(msfsRoot)
+    const reply = await send(port, `/api/msfs/lights/${encodeURIComponent(GENERIC.file)}`)
+    expect({ status: reply.status, body: JSON.parse(reply.body) }).toEqual({ status: 200, body: lights })
+    for (const name of [DELTA.file, 'absent.glb', '..%2Fsecret.glb', '%', '']) {
+      expect((await send(port, `/api/msfs/lights/${name}`)).status, name).toBe(404)
+    }
+    expect(JSON.parse((await send(port, '/api/msfs/models')).body)).toHaveLength(2)
   })
 
   it.each([
@@ -190,11 +202,12 @@ describe('dev API converted MSFS models', () => {
     ['not JSON', '{"SECRET-manifest'],
     ['no array', { SECRET: 1 }],
     ['of a wrong entry', [{ ...DELTA, modelName: 5 }]],
+    ['of wrong lights', [{ ...DELTA, lights: { lights: [5], datum: null } }]],
   ])('answers 500 with fixed text when the manifest is %s', async (_label, content) => {
     if (content === null) rmSync(join(msfsRoot, 'manifest.json'))
     else manifest(content)
     const port = await listen(msfsRoot)
-    for (const path of ['/api/msfs/index', '/api/msfs/models']) {
+    for (const path of ['/api/msfs/index', '/api/msfs/models', '/api/msfs/lights/fsltl_delta.glb']) {
       warnings = []
       const reply = await send(port, path)
       expect(reply.status).toBe(500)

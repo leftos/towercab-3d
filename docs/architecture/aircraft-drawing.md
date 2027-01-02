@@ -101,7 +101,7 @@ The main view also reports how each load ended (`tellLoadEnded` in `hooks/useAir
 
 ## What is read from a model file
 
-`parseGroundDataFromUrl` (`utils/gltfAnimationParser.ts`) downloads a model file once and caches a `ModelGroundData` by URL: the lowest point with the gear up and down, and the nose wheel (`noseWheel`) with its steering. `useAircraftModels` uses the heights, and `usePushbackTugs` places a tug by the nose wheel of the model on screen and turns it by its steering ("The pushback tugs" below).
+`parseGroundDataFromUrl` (`utils/gltfAnimationParser.ts`) downloads a model file once and caches a `ModelGroundData` by URL: the lowest point with the gear up and down, the nose wheel (`noseWheel`) with its steering, and the node names and `model_scale` factor (`nodes`) that the lights of a converted model are fitted by. `useAircraftModels` uses the heights, and `usePushbackTugs` places a tug by the nose wheel of the model on screen and turns it by its steering ("The pushback tugs" below).
 
 The heights of a glTF 2.0 file are those of its lowest vertex in the gear's pose (`computeMinYAtGearState`, `utils/gltf/groundDataComputation.ts`), since the box of a part posed turned reaches below the part. A part whose positions cannot be read counts with its box. A glTF 1.0 file's heights come from its accessors' `min` and `max` (`parseGroundDataGltf1`).
 
@@ -281,6 +281,7 @@ useLabelFollowClick(viewer, areClicksTaken)
 - `services/AircraftModelService.ts`: model lookup and matching
 - `services/MSFSModelConversionService.ts`: FSLTL/AIG model conversion
 - `services/AircraftDimensionsService.ts`: aircraft size data for scaling
+- `services/aircraftLights.ts`, `utils/aircraft/lightLines.ts`: where each light of a converted aircraft sits, from its MSFS package
 - `utils/aircraft/drawnAircraft.ts`: the record of the aircraft a frame shows
 - `utils/noseWheelSteering.ts`: turns the nose wheels of aircraft models by their steering clip
 - `utils/aircraft/runwayGeometry.ts`: an aircraft's place on a runway's surface, and the runway and end it is on

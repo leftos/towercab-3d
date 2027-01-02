@@ -193,6 +193,7 @@ fn read_glb_extras_reads_a_json_chunk_over_one_megabyte() {
             converter_version: Some(9),
             source: Some("fsltl".to_string()),
             livery_title: Some("T".to_string()),
+            folder_name: None,
         })
     );
 }
