@@ -1079,6 +1079,7 @@ In a remote browser, the settings that all devices share are shown read-only, ma
 | **Aircraft pitch and roll** | Tilts aircraft based on climb, descent and turn rate | On |
 | **Pitch and roll strength** | Strength of pitch/roll; needs Aircraft pitch and roll | 100% |
 | **Aircraft outlines** | Black outlines on built-in models (high GPU cost): On, Main view (not in insets) or Off | Off |
+| **Pushback tugs** | Draws a tug at the nose of airliners being pushed back. Needs vNAS or RealTraffic data | On |
 
 **MSFS aircraft models:**
 
@@ -1318,6 +1319,9 @@ If a livery fails to convert, another livery or the next best match is drawn in 
 - **Spoilers, Thrust Reversers and Wheels**: On models that have the matching animations, spoilers deploy at touchdown and stay out through the rollout, thrust reversers deploy while the aircraft decelerates and stay out until the rollout ends. On a takeoff rejected from 60 kt or more, both open together if the aircraft is still above 50 kt when the reports show it slowing, and close at 40 kt; with reports far apart, as on VATSIM alone, a rejection can go unseen. The wheels spin with the aircraft's groundspeed (backwards in a pushback) and coast to a stop after liftoff. A touch-and-go ends the rollout. A replay sought into a rollout or a rejected takeoff shows the spoilers and reversers stowed.
 
   For VATSIM and RealTraffic aircraft, which report no height, the surfaces wait until the aircraft is drawn fully on the ground
+- **Pushback Tugs**: A tug appears hitched at the nose of an airliner being pushed back, and turns with it: one with a tow bar up to the size of the 757-200, a wide, low one without a bar for longer aircraft such as wide-bodies. Aircraft under 19.5 m long get none. It stays about 25 seconds after the push, then drives off and fades
+
+  Tugs need vNAS or RealTraffic data, since VATSIM's reports come too seldom. On models that can steer, the nose wheels turn with the tug. At night, with **Day and night light** on, a beacon flashes on it
 - **Multiple Engine Variants**: Supports aircraft with GE, PW, or RR engine variants
 - **Missing Textures**: A solid part whose texture file is missing is drawn grey; a see-through part is not drawn
 - **Texture Scaling**: Choose texture resolution (Full 4K, 2K, 1K, or 512) to balance quality and storage

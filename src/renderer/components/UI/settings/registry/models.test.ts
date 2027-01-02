@@ -59,6 +59,7 @@ describe('the Aircraft models page', () => {
         'models.rendering.orientationEmulation',
         'models.rendering.orientationIntensity',
         'models.rendering.outlines',
+        'models.rendering.pushbackTugs',
       ],
       [
         'models.msfs.modelSources',
@@ -118,6 +119,15 @@ describe('the Aircraft models page', () => {
       insetGraphics: { ...graphics.insetGraphics, silhouettes: true },
     })
     expect(OUTLINES.get(useSettingsStore.getState())).toBe('off')
+  })
+
+  it('writes and reads the pushback tugs toggle', () => {
+    const toggle = deviceSettingById('models.rendering.pushbackTugs')
+    for (const on of [false, true]) {
+      toggle.set(useSettingsStore.getState(), on)
+      expect(useSettingsStore.getState().graphics.pushbackTugs).toBe(on)
+      expect(toggle.get(useSettingsStore.getState())).toBe(on)
+    }
   })
 
   const CACHE_LIMIT = sharedSettingById('models.msfs.cacheLimit')

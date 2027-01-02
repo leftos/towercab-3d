@@ -2,7 +2,7 @@
 
 The approved design of TC3D-363 (Draw a pushback tug hitched to an aircraft that is pushing back), built in the parts named under "Steps to build it".
 
-An aircraft that is pushed back is drawn today sliding backwards on its own. This design draws a tug at its nose for the push, lets it unhitch and drive off, and says when no tug may appear.
+Without a tug, an aircraft that is pushed back is drawn sliding backwards on its own. This design draws a tug at its nose for the push, lets it unhitch and drive off, and says when no tug may appear.
 
 ## Rulings it stands on
 
@@ -246,8 +246,9 @@ No free towbarless tug that the app may ship was found, and the towbarless kind 
 
 ## The setting
 
-- **Pushback Tugs**, on, per device: `graphics.pushbackTugs`. Hint: "Draws a tug at the nose of airliners being pushed back. Needs vNAS or RealTraffic data."
+- **Pushback tugs**, on, per device: `graphics.pushbackTugs`. Hint: "Draws a tug at the nose of airliners being pushed back. Needs vNAS or RealTraffic data."
 - In the settings drawer: the field and its default in `types/settings.ts`, a higher `version` in `settingsStore.ts`, and one `deviceSetting` toggle in `components/UI/settings/registry/models.ts`, section "Look and motion", id `models.rendering.pushbackTugs`, with its `fileKeys`.
+- A value stored by a development build, from before the row, is dropped, so the default applies.
 - It belongs to no graphics quality level: it costs too little. Insets get it with the other graphics settings. No Rust change, since it is not a shared setting.
 
 ## How an agent checks it
@@ -257,7 +258,7 @@ No free towbarless tug that the app may ship was found, and the towbarless kind 
 
   `TugsHandle` (`types/harness.ts`) says what each means.
 - `perf().current.tugUpdate` and `perf().window.tugUpdate` give the tugs' own time a frame.
-- The setting has no row in the drawer yet: `window.__tc3d.stores.settings.getState().updateGraphicsSettings({ pushbackTugs: true })` turns it on.
+- The setting is on by default. Its row is "Pushback tugs" in Settings, Aircraft models, "Look and motion"; a script turns it off with `window.__tc3d.stores.settings.getState().updateGraphicsSettings({ pushbackTugs: false })`.
 - **Traffic to look at:** `node scripts/dev/tugs/pushReplay.ts <scene> <out.json>` writes a replay file of made-up vNAS pushes at KSFO, which needs no login or live feed.
 
   The scene `flights` has five aircraft: a straight push, a 90 degree push each way, a push with a pause and a push cut short by a taxi. The scene `twenty` has twenty pushes at once.

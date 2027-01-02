@@ -13,6 +13,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - After snowfall, snow now lies on the ground and on level roofs, as deep as the airport's last reports make it; the control tower's roof turns white too.
 - Lakes and rivers near airports with a tower now mirror the evening sky like the sea, and stay open water when snow lies.
 - An aircraft that rejects its takeoff now raises its spoilers and opens its thrust reversers until it has slowed to 40 knots.
+- A tug now pushes airliners back from the gate, with vNAS or RealTraffic data; **Pushback tugs** under Settings → Aircraft models switches it off.
 
 ### Changed
 - Converted FSLTL and AIG models are now kept and reused after a restart without a cache folder of your own; Clear cache removes them.

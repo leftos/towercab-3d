@@ -582,7 +582,7 @@ export interface GraphicsSettings {
   /** Show the moon in the sky (default: true) */
   showMoon: boolean
 
-  /** Draw pushback tugs at aircraft that push back (default: false) */
+  /** Draw pushback tugs at aircraft that push back (default: true) */
   pushbackTugs: boolean
 
   /**
@@ -1987,7 +1987,7 @@ export const DEFAULT_SETTINGS: Omit<
     enableLogDepth: true,
     enableGroundAtmosphere: true,
     showMoon: true,
-    pushbackTugs: false,
+    pushbackTugs: true,
     enableAmbientOcclusion: false,
     enableAircraftSilhouettes: false,
     enableShadows: true,

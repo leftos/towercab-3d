@@ -138,6 +138,9 @@ interface SettingsStoreWithPresets {
 // biome-ignore lint/suspicious/noExplicitAny: migrations pass along arbitrary persisted state
 type MigrationStep = (state: any) => any
 
+/** v56 → v57: no release showed the Pushback tugs switch, so a stored value was never a choice */
+const dropTugs: MigrationStep = ({ graphics: { pushbackTugs, ...graphics } = {}, ...state }) => ({ ...state, graphics })
+
 // ============================================================================
 // MIGRATIONS WITH CUSTOM LOGIC
 // ============================================================================
@@ -173,6 +176,7 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
   [52, migrateBuildingShadows],
   [53, dropNightDarkening],
   [54, renameVisibleFog],
+  [57, dropTugs],
 ]
 
 /**
@@ -508,7 +512,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 56,
+      version: 57,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState

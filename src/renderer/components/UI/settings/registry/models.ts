@@ -106,6 +106,16 @@ export const MODELS_SECTIONS: readonly SettingSection[] = [
           ],
         },
       }),
+      deviceSetting({
+        id: 'models.rendering.pushbackTugs',
+        fileKeys: ['graphics.pushbackTugs'],
+        label: 'Pushback tugs',
+        hint: 'Draws a tug at the nose of airliners being pushed back. Needs vNAS or RealTraffic data.',
+        keywords: ['tug', 'pushback', 'tractor', 'gate', 'towbar'],
+        get: (settings) => settings.graphics.pushbackTugs,
+        set: (store, pushbackTugs) => store.updateGraphicsSettings({ pushbackTugs }),
+        control: { kind: 'toggle' },
+      }),
     ],
   },
   {
