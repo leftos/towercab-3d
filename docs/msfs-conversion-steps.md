@@ -12,6 +12,12 @@ with open(gltf_path, 'r', encoding='utf-8') as f:
 
 Load the source GLTF JSON and binary buffer.
 
+### 1b. Parts for a Parked Aircraft
+
+AIG's models carry chocks, open doors with stairs, tie-down ropes and covers, which MSFS shows only while the aircraft stands still with its lights off. The rule is in the package's behaviour file, not in the glTF, and the app draws none of these parts.
+
+`leave_out_ground_parts` in `gltf_ground_parts.py` takes the mesh and morph weights from every node whose name starts with one of `GROUND_PART_PREFIXES` (in any case), and from its descendants, before the images and materials are read. The nodes stay, so node indices and clips stay valid; the last step drops what nothing names ("Buffer Assembly").
+
 ### 2. Animation Detection
 ```python
 def detect_animations(gltf: dict) -> bool:
@@ -167,7 +173,11 @@ if 'extensions' in tex and 'MSFT_texture_dds' in tex['extensions']:
         tex['source'] = dds_ext['source']
 ```
 
-### 8a. Unused Vertices
+### 8a. Model Scale
+
+Some packages draw a model at the wrong size. `apply_model_scale` in `gltf_scale.py` looks the source glTF's file name (in any case) up in `MODEL_SCALES`, which holds AIG's Learjets. A model listed there gets one new node with that scale, appended last, as the only root of each scene, so no node index, clip or skin changes. It runs once the poses are baked ("Animation Baking for Static Display").
+
+### 8b. Unused Vertices
 
 The primitives of a mesh share their vertex lists, so a part that is left out leaves its vertices in them, inside the lists' `min` and `max`. `drop_unused_vertices` in `gltf_vertices.py` gives primitives that share lists (attributes and morph targets) new ones holding only the vertices they draw, with new index lists and new `POSITION` bounds.
 

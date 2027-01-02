@@ -47,7 +47,7 @@ The `converterVersion` field tracks which version of the conversion logic was us
 - **Version 11**: Skinned wings, flaps and slats stand where the aircraft has them; rudders, elevators and ailerons are neutral; a texture named with a folder path is read by its file name alone; a missing texture gives a grey part, or none where see-through; textures have mipmaps; unused data is left out
 - **Version 12**: Nose wheels stand straight, posed from their steering clips
 - **Version 13**: Left out on purpose: the hotfix of 0.4.0-alpha writes it, and its files count as outdated here
-- **Version 14**: Parts MSFS marks invisible and vertices no triangle uses are left out; the Twin Otter's nose wheel is straight; sRGB block textures show their paint
+- **Version 14**: Parts MSFS marks invisible and vertices no triangle uses are left out; the Twin Otter's nose wheel is straight; sRGB block textures show their paint; AIG's chocks, stairs, ropes and covers are left out and its Learjets are drawn at their size
 
 **Implementation:**
 - Python converter: `CONVERTER_VERSION` constant in `convert_fsltl_batch.py`

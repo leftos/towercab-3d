@@ -50,9 +50,11 @@ try:
     import dds_format
     import gltf_compact
     import gltf_geometry
+    import gltf_ground_parts
     import gltf_images
     import gltf_materials
     import gltf_pose
+    import gltf_scale
     import gltf_skin
     import gltf_vertices
 except ImportError as e:
@@ -82,7 +84,8 @@ except Exception as e:
 #       missing textures give grey or no parts; textures have mipmaps; unused data is left out
 #   13: Left out on purpose: the hotfix of 0.4.0-alpha writes it, and its files count as outdated here
 #   14: Parts MSFS marks invisible and vertices no triangle uses are left out; the Twin Otter's nose wheel is straight;
-#       sRGB block textures show their paint
+#       sRGB block textures show their paint; AIG's chocks, stairs, ropes and covers are left out and its Learjets are
+#       drawn at their size
 CONVERTER_VERSION = 14  # Bump when converter output changes
 
 # The job format version this converter reads
@@ -375,6 +378,7 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
     with open(resolved_gltf, 'r', encoding='utf-8') as f:
         gltf = json.load(f)
     check_gltf_uris(gltf)
+    gltf_ground_parts.leave_out_ground_parts(gltf)
 
     # Detect animations
     has_animations = detect_animations(gltf)
@@ -601,6 +605,7 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
             }
         }
 
+    gltf_scale.apply_model_scale(gltf, gltf_path.name)
     gltf_vertices.drop_unused_vertices(gltf, bin_data, warn)
     gltf_compact.compact(gltf, bin_data)
     # glTF allows no buffer of length 0

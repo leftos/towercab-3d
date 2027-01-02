@@ -48,6 +48,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - The new aircraft of FSLTL 1.7.4, such as its A321neo, 777-300ER and Embraers, no longer carry white boxes or float above the ground.
 - The Dash 8, A330, A380 and some other converted aircraft no longer stand up to 0.7 m above the ground.
 - The wheels of FSLTL's new Twin Otter now turn as it taxis.
+- AIG's business jets and light aircraft no longer fly with chocks, open doors, stairs and tie-down ropes.
+- AIG's Learjets are now drawn at their real size; they were up to 23% too large.
 - Twelve FSLTL liveries, such as Volaris El Salvador and Sky Express, now show their paint instead of plain grey.
 - A 777-300 without a model of its own is now drawn with one of its own length, not a 777-200's.
 - A click in an inset now gives it the keyboard again, so its camera keys work at once.

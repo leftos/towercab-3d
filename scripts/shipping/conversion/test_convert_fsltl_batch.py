@@ -346,6 +346,38 @@ class ConverterAtomicWriteTests(unittest.TestCase):
         self.assertEqual(self.output_names(), untouched)
 
 
+class ConverterAigFixTests(unittest.TestCase):
+    """What AIG's models need besides: parts for a parked aircraft left out, and the Learjets drawn at their size."""
+
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.aircraft = build_package(Path(temp.name) / "Community")
+        self.output = Path(temp.name) / "out" / "model.glb"
+
+    def convert(self, name: str, nodes: list[dict], roots: list[int]) -> dict:
+        """Converts the one-triangle model under file name `name` with these nodes, and returns the GLB's document."""
+        gltf_path = self.aircraft / "model" / name
+        write_gltf(gltf_path, "t.bin", "ok.png")
+        gltf = json.loads(gltf_path.read_text(encoding="utf-8"))
+        gltf.update(nodes=nodes, scenes=[{"nodes": roots}], scene=0)
+        gltf_path.write_text(json.dumps(gltf), encoding="utf-8")
+        converter.convert_single_gltf(gltf_path, self.output, [self.aircraft / "TEXTURE"])
+        return read_glb(self.output)[0]
+
+    def test_parts_for_a_parked_aircraft_are_left_out(self) -> None:
+        chocks = [{"name": "custom_part_vis_blocks_VC", "mesh": 0, "children": [1]}, {"mesh": 0}]
+        gltf = self.convert("t.gltf", chocks, [0])
+        self.assertEqual(gltf["nodes"], [{"name": "custom_part_vis_blocks_VC", "children": [1]}, {}])
+        self.assertNotIn("meshes", gltf)
+        self.assertNotIn("images", gltf)
+
+    def test_a_learjet_drawn_too_large_hangs_under_a_scaled_root(self) -> None:
+        gltf = self.convert("JBAI Learjet 40 MSFS_LOD0.gltf", [{"mesh": 0}], [0])
+        self.assertEqual(gltf["scenes"], [{"nodes": [1]}])
+        self.assertEqual((gltf["nodes"][1]["children"], gltf["nodes"][1]["scale"]), ([0], [0.825] * 3))
+
+
 class ConverterJobTests(unittest.TestCase):
     """The converter converts what a JSON job names, writes each GLB at the job's output path and reports in a result file."""
 
