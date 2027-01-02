@@ -52,10 +52,7 @@ import gzip
 import itertools
 import json
 import math
-import os
 import re
-import shutil
-import subprocess
 import sys
 import time
 from collections import Counter
@@ -65,15 +62,22 @@ from pathlib import Path
 import osmium
 import shapely
 from data_common import (
+    EXTRACT_BATCH,
+    EXTRACTS_MANIFEST,  # noqa: F401 -- the tests reach it through this module
     METRES_PER_DEG_LAT,
     METRES_PER_DEG_LON,
+    REGION_BATCH,
     AreaPolygon,
     area_rings,
+    cut_extracts,
     encode_json,
+    group_regions,  # noqa: F401 -- the tests reach it through this module
+    load_tower_positions,
     load_towered_icaos,
     planet_name,
     point_in_boundary,
     ring_area,
+    run_extracts,  # noqa: F401 -- the tests reach it through this module
     run_filter,
     valid_points,
 )
@@ -113,18 +117,6 @@ OVERTURE_ATTRIBUTION_HEADER = "Building types also use Overture Maps Foundation 
 # Coverage: the aerodrome boundary plus this margin, or this circle around the tower without one.
 COVERAGE_MARGIN_M = 1000.0
 NO_BOUNDARY_RADIUS_M = 3000.0
-
-# Stage 2 cuts twice, as osmium's manual advises for many extracts: regions from the filtered planet,
-# then each airport from its region file. Regions are the cells of a REGION_CELL_DEG grid; an airport
-# belongs to the cell holding its bounding box centre. osmium holds an id index per extract in a pass,
-# about the highest node id / 8 bytes each, more for the smart strategy, so passes are kept small:
-# --region-batch regions per pass from the planet, --batch airports per pass from a region.
-REGION_CELL_DEG = 10
-REGION_BATCH = 6
-EXTRACT_BATCH = 25
-# The relation types the smart strategy keeps whole, and the file recording each extract's bounding box.
-SMART_RELATION_TYPES = "multipolygon,building"
-EXTRACTS_MANIFEST = "extracts.json"
 
 # The planet filter: every object a rule below reads, plus the grouping relations.
 FILTER_EXPRESSIONS = (
@@ -1070,169 +1062,6 @@ def airport_hints(data: _BuildingFile, airport: Airport, obstacles: list[Obstacl
 
 
 # =============================================================================
-# Planet filter and extracts (stage 2)
-# =============================================================================
-
-
-def _is_fresh(path: Path, source: Path) -> bool:
-    return path.exists() and path.stat().st_mtime > source.stat().st_mtime
-
-
-def _load_manifest(extract_dir: Path) -> dict[str, list[float]]:
-    """ICAO -> the bounding box its current extract was cut with, from EXTRACTS_MANIFEST."""
-    path = extract_dir / EXTRACTS_MANIFEST
-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-
-
-def _run_extract_pass(osmium_exe: Path, source: Path, bboxes: dict[str, tuple], extract_dir: Path) -> None:
-    """Run one `osmium extract --config` pass for a batch of airports.
-
-    The extracts are written into `<extract_dir>/.partial` and moved into place only after osmium
-    exits 0, so an interrupted pass never leaves a truncated extract for the next run to reuse.
-
-    Args:
-        osmium_exe: The osmium-tool executable.
-        source: The filtered planet.
-        bboxes: ICAO -> (min lon, min lat, max lon, max lat) for this pass.
-        extract_dir: Folder the extracts `<ICAO>.osm.pbf` are moved into.
-    """
-    partial = extract_dir / ".partial"
-    shutil.rmtree(partial, ignore_errors=True)
-    partial.mkdir(parents=True)
-    config = {"directory": str(partial), "extracts": [{"output": f"{icao}.osm.pbf", "bbox": list(bbox)} for icao, bbox in bboxes.items()]}
-    config_path = partial / "config.json"
-    config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8", newline="\n")
-    command = [str(osmium_exe), "extract", "--config", str(config_path), "--strategy", "smart"]
-    command += ["--option", f"types={SMART_RELATION_TYPES}", "--overwrite", "--no-progress", str(source)]
-    print(f"Extracting {len(bboxes)} airports in one pass ({min(bboxes)}..{max(bboxes)})")
-    start = time.time()
-    result = subprocess.run(command, check=False)
-    if result.returncode != 0:
-        shutil.rmtree(partial, ignore_errors=True)
-        raise subprocess.CalledProcessError(result.returncode, command)
-    for icao in bboxes:
-        os.replace(partial / f"{icao}.osm.pbf", extract_dir / f"{icao}.osm.pbf")
-    shutil.rmtree(partial)
-    print(f"  done in {time.time() - start:.0f} s")
-
-
-def run_extracts(
-    osmium_exe: Path,
-    source: Path,
-    bboxes: dict[str, tuple],
-    extract_dir: Path,
-    force: bool,
-    *,
-    batch: int = EXTRACT_BATCH,
-    label: str = "Extracts",
-) -> dict[str, Path]:
-    """Cut one extract per named bounding box (an airport or a region) from `source`, `batch` per pass.
-
-    The smart strategy keeps the multipolygon and grouping relations that reach into a box whole.
-    An extract is reused when it is newer than `source`, EXTRACTS_MANIFEST records the same box
-    for it, and `force` is off; the others are cut.
-
-    Args:
-        osmium_exe: The osmium-tool executable.
-        source: The filtered planet.
-        bboxes: Name (an ICAO or a region cell) -> (min lon, min lat, max lon, max lat).
-        extract_dir: Folder for the extracts, `<name>.osm.pbf`, and the manifest (created if missing).
-        force: Cut every extract again.
-        batch: Extracts per osmium pass.
-        label: What the summary line calls the extracts ("Extracts", "Regions").
-
-    Returns:
-        Name -> extract path.
-    """
-    extract_dir.mkdir(parents=True, exist_ok=True)
-    outputs = {icao: extract_dir / f"{icao}.osm.pbf" for icao in bboxes}
-    manifest = _load_manifest(extract_dir)
-    stale = sorted(name for name, path in outputs.items() if force or manifest.get(name) != list(bboxes[name]) or not _is_fresh(path, source))
-    print(f"{label}: {len(outputs) - len(stale)} reused, {len(stale)} to cut, {batch} per pass")
-    for chunk in itertools.batched(stale, batch):
-        _run_extract_pass(osmium_exe, source, {icao: bboxes[icao] for icao in chunk}, extract_dir)
-        manifest.update({icao: list(bboxes[icao]) for icao in chunk})
-        manifest_text = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
-        (extract_dir / EXTRACTS_MANIFEST).write_text(manifest_text, encoding="utf-8", newline="\n")
-    return outputs
-
-
-def region_cell(bbox: tuple) -> str:
-    """The REGION_CELL_DEG grid cell holding a bounding box's centre, named by its south-west corner (W130N30)."""
-    west = math.floor((bbox[0] + bbox[2]) / 2 / REGION_CELL_DEG) * REGION_CELL_DEG
-    south = math.floor((bbox[1] + bbox[3]) / 2 / REGION_CELL_DEG) * REGION_CELL_DEG
-    return f"{'W' if west < 0 else 'E'}{abs(west):03d}{'S' if south < 0 else 'N'}{abs(south):02d}"
-
-
-def group_regions(bboxes: dict[str, tuple]) -> tuple[dict[str, list[str]], dict[str, tuple]]:
-    """Group the airports into regions.
-
-    Args:
-        bboxes: ICAO -> (min lon, min lat, max lon, max lat).
-
-    Returns:
-        (members, boxes): cell -> its sorted ICAOs, and cell -> the union of its airports' boxes.
-    """
-    members: dict[str, list[str]] = {}
-    for icao in sorted(bboxes):
-        members.setdefault(region_cell(bboxes[icao]), []).append(icao)
-    boxes = {
-        cell: (
-            min(bboxes[i][0] for i in icaos),
-            min(bboxes[i][1] for i in icaos),
-            max(bboxes[i][2] for i in icaos),
-            max(bboxes[i][3] for i in icaos),
-        )
-        for cell, icaos in members.items()
-    }
-    return members, boxes
-
-
-def cut_extracts(
-    osmium_exe: Path,
-    filtered: Path,
-    bboxes: dict[str, tuple],
-    work: Path,
-    force: bool,
-    *,
-    batch: int = EXTRACT_BATCH,
-    region_batch: int = REGION_BATCH,
-    first_pass_only: bool = False,
-) -> dict[str, Path]:
-    """Cut the regions from the filtered planet, then each airport from its own region file.
-
-    Both cuts follow `run_extracts`' rules: smart strategy, a .partial folder per pass, and reuse
-    by bounding box and age unless `force`.
-
-    Args:
-        osmium_exe: The osmium-tool executable.
-        filtered: The filtered planet.
-        bboxes: ICAO -> (min lon, min lat, max lon, max lat).
-        work: The work folder; regions go to `<work>/regions`, airports to `<work>/extracts`.
-        force: Cut every region and airport again.
-        batch: Airports per osmium pass from a region.
-        region_batch: Regions per osmium pass from the filtered planet.
-        first_pass_only: A trial: after the regions, cut only one pass of the largest region's airports.
-
-    Returns:
-        ICAO -> extract path, for the airports cut or reused.
-    """
-    members, boxes = group_regions(bboxes)
-    regions = run_extracts(osmium_exe, filtered, boxes, work / "regions", force, batch=region_batch, label="Regions")
-    for cell in sorted(regions):
-        print(f"Region {cell}: {len(members[cell])} airports, {regions[cell].stat().st_size:,} bytes")
-    cells = sorted(members, key=lambda cell: (-len(members[cell]), cell)) if first_pass_only else sorted(members)
-    outputs: dict[str, Path] = {}
-    for cell in cells:
-        icaos = members[cell][:batch] if first_pass_only else members[cell]
-        cut = run_extracts(osmium_exe, regions[cell], {i: bboxes[i] for i in icaos}, work / "extracts", force, batch=batch)
-        outputs.update(cut)
-        if first_pass_only:
-            break
-    return outputs
-
-
-# =============================================================================
 # Outputs (stage 6)
 # =============================================================================
 
@@ -1385,29 +1214,6 @@ def load_boundaries(path: Path) -> dict[str, dict]:
         ICAO -> {"polygons": [{"outer": ring, "holes"?: [ring]}]}.
     """
     return json.loads(gzip.decompress(path.read_bytes()))["airports"]
-
-
-def load_tower_positions(directory: Path, icaos: set[str]) -> dict[str, tuple[float, float]]:
-    """Each airport's tower position, from its tower position file's view3d.
-
-    Args:
-        directory: The tower position folder, one `<ICAO>.json` per airport.
-        icaos: The airports to read.
-
-    Returns:
-        ICAO -> (lon, lat).
-
-    Raises:
-        SystemExit: A file has no view3d position.
-    """
-    towers: dict[str, tuple[float, float]] = {}
-    for icao in sorted(icaos):
-        path = directory / f"{icao}.json"
-        view = json.loads(path.read_text(encoding="utf-8")).get("view3d")
-        if not view:
-            raise SystemExit(f"No view3d tower position in {path}")
-        towers[icao] = (view["lon"], view["lat"])
-    return towers
 
 
 def _release_id(value: str) -> str:

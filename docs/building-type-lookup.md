@@ -57,7 +57,9 @@ Findings that drive the design:
 1. Coverage polygon per airport (section 2).
 2. `osmium tags-filter` on the planet for `nwr/building nwr/building:part r/type=building nwr/amenity nwr/tourism nwr/shop nwr/aeroway nwr/man_made nwr/parking` (reused when newer than the planet, as `run_filter` does today),
 
-   Then a two-stage `osmium extract --config`, strategy `smart` so multipolygons crossing a box stay whole: first one extract per 10-degree region (`--region-batch` regions per pass) from the filtered planet, then one extract per airport bounding box (`--batch` airports per pass) from the region files. One pass over the filtered planet (about 42 GB) takes about 9 minutes, so the planet is read once per region batch; one pass of 100 airport extracts straight from the planet runs out of memory.
+   Then a two-stage `osmium extract --config`, strategy `smart` so multipolygons crossing a box stay whole: first one extract per 10-degree region (`--region-batch` regions per pass) from the filtered planet, then one extract per airport bounding box (`--batch` airports per pass) from the region files (`cut_extracts` in `data_common.py`, which `build-water.py` uses too).
+
+   One pass over the filtered planet (about 42 GB) takes about 9 minutes, so the planet is read once per region batch; one pass of 100 airport extracts straight from the planet runs out of memory.
 3. Per airport, pyosmium reads the extract with areas: building footprints (ways and multipolygon relations with `building`, and `type=building` grouping relations through their `outline` member), POI nodes and site areas. Shapely `STRtree` joins them (section 5).
 4. TC3D-429: places for each airport's bounding box (`overture_places.py`), downloaded as GeoJSON to `<work>/overture/<release>/<ICAO>.geojson`, reused while `bboxes.json` beside them records the same box, and joined.
 5. TC3D-430: DOF rows inside the coverage polygon, joined.

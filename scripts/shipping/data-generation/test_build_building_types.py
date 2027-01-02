@@ -2185,7 +2185,7 @@ class TestRegionCut(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_each_airport_is_cut_from_its_region_file_and_holds_its_buildings(self):
-        with mock.patch.object(bbt, "run_extracts", wraps=bbt.run_extracts) as spy:
+        with mock.patch("data_common.run_extracts", wraps=bbt.run_extracts) as spy:
             extracts = bbt.cut_extracts(OSMIUM_EXE, self.filtered, self.bboxes, self.tmp / "work", False)
         regions = self.tmp / "work" / "regions"
         self.assertEqual(sorted(p.name for p in regions.glob("*.osm.pbf")), ["E000N00.osm.pbf", "E010N00.osm.pbf"])
