@@ -30,7 +30,7 @@ Snow is a term of the weather composite pass, over the finished picture (`SNOW_C
 
 It is drawn under Weather effects and Rain and snow, in every view and at every quality. Far snow fades into the haze, and into CesiumJS's own fog only while that fog is drawn.
 
-Terrain, 3D buildings and the scenery in the globe's depth copy turn white where level. Where the scene's depth is nearer than that copy a model stands in front and stays clean: aircraft, vehicles, cabs, control towers, and scenery whose manifest sets `takesSnow` false. Runways, taxiways and inland lakes are covered like any ground.
+Terrain, 3D buildings and the scenery in the globe's depth copy turn white where level. Where the scene's depth is nearer than that copy a model stands in front and stays clean: aircraft, vehicles, cabs, control towers, and scenery whose manifest sets `takesSnow` false. Runways, taxiways and inland lakes are covered like any ground; a lake or river painted into the water mask stays clean like the sea, but no shapes are given ("The Sea" in [sky-and-light](sky-and-light.md)).
 
 A control tower has a snow shader of its own (`TOWER_SNOW_LINES` in `utils/sceneryLight.ts`), which `utils/towerSnow.ts` switches on with the stage's snow; its glowing faces stay clean.
 
@@ -38,7 +38,7 @@ A control tower has a snow shader of its own (`TOWER_SNOW_LINES` in `utils/scene
 
 It is written only while a viewport draws snow, lying or blowing (`markWater`). `snowGround` and `blowingSnow` read it, only through `openShare` and `isTerrain` (`SNOW_LIGHT`); the composite then writes alpha 1.
 
-- The globe's shader writes 0 on water and `TERRAIN_ALPHA` on land (`utils/seaMirror.glsl.ts`); both come with the water patch ("The Sea" in [sky-and-light](sky-and-light.md)).
+- The globe's shader writes 0 on water, painted lakes and rivers included, and `TERRAIN_ALPHA` on land (`utils/seaMirror.glsl.ts`); both come with the water patch ("The Sea" in [sky-and-light](sky-and-light.md)).
 - Scenery in the depth copy writes 0 (with OIT) where a material is a lamp, its strongest emissive channel over `SNOW_LAMP_GLOW`; softer glow takes the snow, and cut-out (MASK) materials take it in full (`COVERED_LINES`).
 - See-through things leave the share of the picture that shows through them, since CesiumJS's translucent composite is patched to keep it.
 - A measuring line on the ground takes its own opacity off (`utils/groundLine.ts`).

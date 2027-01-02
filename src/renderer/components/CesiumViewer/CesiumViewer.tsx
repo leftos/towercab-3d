@@ -58,6 +58,7 @@ import { useSceneryModels } from '../../hooks/useSceneryModels'
 import { useSunElevation } from '../../hooks/useSunElevation'
 import { useTerrainFlattening } from '../../hooks/useTerrainFlattening'
 import { useTerrainQuality } from '../../hooks/useTerrainQuality'
+import { useWaterShapes } from '../../hooks/useWaterShapes'
 import { useAircraftFilterStore } from '../../stores/aircraftFilterStore'
 import { useAirportStore } from '../../stores/airportStore'
 import { useDatablockPositionStore } from '../../stores/datablockPositionStore'
@@ -336,6 +337,9 @@ function CesiumViewer({
     enabled: enableTerrainFlattening,
     blendDistance: terrainBlendDistance,
   })
+
+  // Without shapes the terrain keeps the water it came with
+  useWaterShapes(viewer, null)
 
   // =========================================================================
   // 3. Lighting and Shadow Configuration

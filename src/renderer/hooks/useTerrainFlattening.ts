@@ -23,7 +23,7 @@ import { airportSurfacesService } from '../services/AirportSurfacesService'
 import { useViewportStore } from '../stores/viewportStore'
 import { type FlatteningTerrainProvider, getFlatteningTerrainProvider } from '../terrain/FlatteningTerrainProvider'
 import type { Runway } from '../types/airport'
-import { announceGroundChange, hasFineTileIn, reloadGlobeTiles } from '../utils/terrainCache'
+import { announceGroundChange, FINE_TILE_LEVEL, hasFineTileIn, reloadGlobeTiles } from '../utils/terrainCache'
 
 interface UseTerrainFlatteningOptions {
   /** Cesium viewer instance */
@@ -176,7 +176,7 @@ function buildGround(ground: FlattenedGround, icao: string, inputs: GroundInputs
   )
   // New tiles come with the new polygons; only tiles the globe already holds there are of another shape
   const levelledArea = widenByBlendStrip(Cesium.Rectangle.fromDegrees(...bounds))
-  return { reload: hasFineTileIn(viewer, levelledArea), announce: true }
+  return { reload: hasFineTileIn(viewer, levelledArea, FINE_TILE_LEVEL), announce: true }
 }
 
 /** Brings the polygons up to date with the inputs; null when they already were. */

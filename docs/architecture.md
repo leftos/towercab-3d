@@ -61,7 +61,7 @@ The aircraft and the cab share one axis convention: `compassToModelHeading` poin
 The order in which `CesiumViewer.tsx` calls its hooks is critical. The numbers are the steps the area docs name; each step's detail is in its area. `useAircraftInterpolation` is a singleton that runs independently and feeds steps 5, 6, 7 and 8.
 
 - **1** `useCesiumViewer` ([camera-and-viewports](architecture/camera-and-viewports.md)): makes the viewer and the model pool, which every step below needs.
-- **2** `useTerrainQuality`, **2a** `useTerrainFlattening` ([terrain-and-imagery](architecture/terrain-and-imagery.md)): a changed ground is announced, and what stands on it samples it again.
+- **2** `useTerrainQuality`, **2a** `useTerrainFlattening`, then `useWaterShapes` ([terrain-and-imagery](architecture/terrain-and-imagery.md)): a changed ground is announced, and what stands on it samples it again.
 - **3** `useSunElevation`, then `useCesiumLighting` ([sky-and-light](architecture/sky-and-light.md)): the sun's height is worked out first and passed in.
 - **3a** `useNaturalLight`, **3c** `useNaturalSky` ([sky-and-light](architecture/sky-and-light.md)).
 - **4** `useCesiumWeatherStages` ([weather](architecture/weather-clouds.md)): its stage stays after the silhouette stage, or aircraft in cloud get an outline.

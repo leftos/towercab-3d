@@ -16,7 +16,7 @@ const TERRAIN_CHECK_INTERVAL_MS = 100
  * Coarsest tile level whose ground is trusted: coarser tiles span more than an airport, so their few
  * vertices there neither draw levelled ground nor report a height close to it while the tiles reload.
  */
-const FINE_TILE_LEVEL = 11
+export const FINE_TILE_LEVEL = 11
 
 /** A loaded terrain tile, with the mesh it renders and the vertex data of its own terrain. */
 interface LoadedTile {
@@ -51,15 +51,16 @@ export function announceGroundChange(viewer: Cesium.Viewer): void {
 }
 
 /**
- * Whether the globe holds a tile fine enough to show levelled ground that meets the bounds
+ * Whether the globe holds a tile of a level or finer that meets the bounds
  *
  * @param viewer - Cesium.Viewer instance
  * @param bounds - Area to look in
+ * @param coarsestLevel - Coarsest tile level that counts
  */
-export function hasFineTileIn(viewer: Cesium.Viewer, bounds: Cesium.Rectangle): boolean {
+export function hasFineTileIn(viewer: Cesium.Viewer, bounds: Cesium.Rectangle, coarsestLevel: number): boolean {
   let found = false
   surfaceOf(viewer.scene.globe).forEachLoadedTile((tile) => {
-    found ||= tile.level >= FINE_TILE_LEVEL && Cesium.Rectangle.intersection(tile.rectangle, bounds) !== undefined
+    found ||= tile.level >= coarsestLevel && Cesium.Rectangle.intersection(tile.rectangle, bounds) !== undefined
   })
   return found
 }

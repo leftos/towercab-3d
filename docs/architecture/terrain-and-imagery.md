@@ -1,6 +1,6 @@
 # Terrain and imagery
 
-The globe: terrain quality and tile caches, flattening the ground of an airport, where runway heights come from, the imagery provider and the map credits. What stands on the ground samples it again when it changes: scenery ([scenery-and-cab.md](scenery-and-cab.md)) and the camera ([camera-and-viewports.md](camera-and-viewports.md)). Back to the [index](../architecture.md).
+The globe: terrain quality and tile caches, flattening the ground of an airport, painting lakes and rivers into the water mask, where runway heights come from, the imagery provider and the map credits. What stands on the ground samples it again when it changes: scenery ([scenery-and-cab.md](scenery-and-cab.md)) and the camera ([camera-and-viewports.md](camera-and-viewports.md)). Back to the [index](../architecture.md).
 
 ## Tasks
 
@@ -9,6 +9,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Task | Files, in order | Deep doc |
 |---|---|---|
 | Terrain flattening, reloading the ground, what stands on it following | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` (`reloadGlobeTiles`, `announceGroundChange`) → `utils/groundedModel.ts` → `utils/cameraGround.ts` → `tests/useTerrainFlattening.test.ts` | "Step 2a" below |
+| Change what the globe treats as water (the terrain's water mask, shapes painted into it) | `hooks/useCesiumViewer.ts` → `hooks/useWaterShapes.ts` → `utils/waterShapes.ts` → `terrain/paintedWaterProvider.ts` → `terrain/waterPaint.ts` → `utils/terrainCache.ts` → `utils/seaMirror.glsl.ts` → `utils/waterMark.ts` → `hooks/useWaterShapes.test.ts`, `terrain/paintedWaterProvider.test.ts`, `terrain/waterPaint.test.ts` | "Lakes and rivers" below |
 | Imagery provider, its fallback and its colours | `components/UI/settings/registry/connections.ts` → `stores/globalSettingsStore.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useImageryProvider.ts` → `utils/imagerySwitch.ts` → `hooks/useInsetStoreSync.ts` → `tests/imagerySwitch.test.ts`, `tests/googleCredits.test.ts` | "Imagery provider" below |
 | Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/settings/registry/about.ts` → `components/UI/settings/panels/AboutPanel.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `utils/googleCredits.ts` → `hooks/useMapCreditBand.ts` → `assets/styles/global.css` → `components/UI/TouchControls.css` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
 | Change how runways and pavement are flattened, or what clears the terrain | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `services/AirportSurfacesService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` → `components/CesiumViewer/CesiumViewer.tsx` (Clear terrain cache) → `terrain/FlatteningTerrainProvider.test.ts` | [plans/terrain-flattening-review.md](../plans/terrain-flattening-review.md) |
@@ -79,6 +80,16 @@ useTerrainFlattening({ viewer, currentAirportIcao, runways, enabled, blendDistan
 - Reloads the globe's tiles in place (reloadGlobeTiles) when the globe may hold tiles of another shape: the ground blinks out once and comes back; the disk cache is kept, and only the Clear terrain cache button empties it
 - Announces a changed ground by raising terrainProviderChanged with the same provider (announceGroundChange), so what stands on the ground samples it again
 
+#### Lakes and rivers: useWaterShapes, after step 2a
+
+useWaterShapes(viewer, shapes); `CesiumViewer.tsx` passes null, which leaves the terrain with the water it came with. `decodeWaterShapes(icao, file)` (`utils/waterShapes.ts`) reads the shapes from the JSON of an airport's water file.
+
+- `getWaterPainter(provider).setShapes` (`terrain/paintedWaterProvider.ts`) wraps `requestTileGeometry` of each terrain provider once, beside the levelling's wrapper and in either order, since a levelled tile keeps the mask of the tile it came from
+- `paintWater` (`terrain/waterPaint.ts`) raises the texels inside a shape and outside its holes to `LAKE_MASK`, on a copy of the tile's mask; sea stays sea, and a tile that came as all land gets a mask of its own
+- Tiles coarser than `COARSEST_PAINTED_LEVEL` are not painted
+- When the shapes change or go, or the provider is replaced, the globe's tiles are loaded again if it may hold one to repaint (`hasFineTileIn` from that level)
+- What a lake looks like and what it leaves free of snow: "The Sea" in [sky-and-light.md](sky-and-light.md)
+
 ### When something is missing
 
 ```
@@ -94,7 +105,11 @@ Terrain Sampling Failure
 
 ## File map
 
+- `hooks/useWaterShapes.ts`: hands the shapes to the viewer's terrain provider and reloads the tiles they change
 - `services/RunwayService.ts`: runway data for flight phase
+- `terrain/paintedWaterProvider.ts`: the terrain provider wrapper that paints arriving tiles
+- `terrain/waterPaint.ts`: rasterises shapes into a tile's water mask
+- `utils/waterShapes.ts`: the water shape type and the decoder of an airport's water file
 
 ## Footguns
 
@@ -105,4 +120,5 @@ Terrain Sampling Failure
 ## Tests
 
 - `tests/useTerrainFlattening.test.ts`, `terrain/FlatteningTerrainProvider.test.ts`, `services/RunwayService.test.ts` and `services/AirportPolygonService.test.ts`: the ground.
+- `hooks/useWaterShapes.test.ts`, `terrain/paintedWaterProvider.test.ts`, `terrain/waterPaint.test.ts` and `utils/waterShapes.test.ts`: painted water.
 - `tests/imagerySwitch.test.ts`, `tests/googleCredits.test.ts`, `tests/mapCredits.test.ts` and `tests/useMapCreditBand.test.ts`: imagery and credits.

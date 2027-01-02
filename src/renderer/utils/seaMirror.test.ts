@@ -1,5 +1,6 @@
 import * as Cesium from 'cesium'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LAKE_MASK } from '@/terrain/waterPaint'
 import type { HazeInputs } from '@/utils/haze'
 import { LUMINANCE } from '@/utils/hazeStage.glsl'
 import { MAX_CAMERA_HEIGHT_M } from '@/utils/naturalSky'
@@ -156,10 +157,27 @@ describe('the mark on water', () => {
 
   it('takes the alpha down on water alone, and by nothing while it is not wanted', () => {
     expect(SEA_MIRROR_BODY).toContain(
-      'float alpha = imageryColor.a * smoothstep(0.1, 0.5, 1.0 - water * u_waterMark * step(0.5, u_initialColor.a));',
+      'float alpha = imageryColor.a * smoothstep(0.1, 0.5, 1.0 - marked * u_waterMark * step(0.5, u_initialColor.a));',
     )
     expect(SEA_MIRROR_BODY.match(/return vec4\([^;]*, alpha\);/g)).toHaveLength(2)
     expect(SEA_MIRROR_BODY.match(/return /g)).toHaveLength(2)
+  })
+
+  it.each([
+    { name: 'land', texel: 0, mirrored: 0, marked: 0 },
+    { name: 'a lake', texel: LAKE_MASK, mirrored: 0, marked: 1 },
+    { name: 'the sea', texel: 255, mirrored: 1, marked: 1 },
+    { name: "half a lake's edge", texel: LAKE_MASK / 2, mirrored: 0, marked: 0.5 },
+  ])('tells what mirrors from what is marked: $name', ({ texel, mirrored, marked }) => {
+    const lines = SEA_MIRROR_BODY.match(/float (water|marked) = .*;/g) ?? []
+    const smoothstep = (low: number, high: number, x: number) => {
+      const share = Math.min(Math.max((x - low) / (high - low), 0), 1)
+      return share * share * (3 - 2 * share)
+    }
+    const body = `${lines.join('\n').replaceAll('float', 'const')}\nreturn { water, marked }`
+    const shares = new Function('smoothstep', 'maskValue', body)(smoothstep, texel / 255)
+    expect(shares.water).toBeCloseTo(mirrored, 6)
+    expect(shares.marked).toBeCloseTo(marked, 6)
   })
 })
 

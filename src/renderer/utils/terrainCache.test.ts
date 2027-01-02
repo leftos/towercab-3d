@@ -171,14 +171,20 @@ describe('hasFineTileIn', () => {
     { name: 'a level 11 tile over the bounds', level: 11, rectangle: over, expected: true },
     { name: 'a level 10 tile over the bounds', level: 10, rectangle: over, expected: false },
     { name: 'a level 14 tile far away', level: 14, rectangle: away, expected: false },
-  ])('is $expected for $name', ({ level, rectangle, expected }) => {
+  ])('is $expected for $name when level 11 is fine enough', ({ level, rectangle, expected }) => {
     const { viewer, tiles } = createViewer()
     tiles.push({ level, rectangle })
-    expect(hasFineTileIn(viewer, airport)).toBe(expected)
+    expect(hasFineTileIn(viewer, airport, 11)).toBe(expected)
+  })
+
+  it('takes the level that is fine enough from its caller', () => {
+    const { viewer, tiles } = createViewer()
+    tiles.push({ level: 6, rectangle: over })
+    expect([6, 7].map((level) => hasFineTileIn(viewer, airport, level))).toEqual([true, false])
   })
 
   it('is false for a globe without tiles', () => {
-    expect(hasFineTileIn(createViewer().viewer, airport)).toBe(false)
+    expect(hasFineTileIn(createViewer().viewer, airport, 0)).toBe(false)
   })
 })
 
