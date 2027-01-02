@@ -47,6 +47,15 @@ import {
   type SceneryList,
   type UploadFile,
 } from './publish/types.ts'
+import {
+  planWater,
+  readWaterFolder,
+  waterDraft,
+  waterNotesLine,
+  waterSummaryLine,
+  waterTag,
+  type WaterRelease,
+} from './publish/water.ts'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const LIST_FILE = 'scenery-1.txt'
@@ -81,10 +90,15 @@ interface PublishPaths {
 
 type Command = 'check' | 'publish' | 'public-key'
 
-interface ParsedArgs {
-  command: Command
+interface Flags {
   yes: boolean
   again: boolean
+  /** The folder of water files to publish; null keeps the water of the previous list. */
+  water: string | null
+}
+
+interface ParsedArgs extends Flags {
+  command: Command
 }
 
 interface ListSigner {
@@ -191,7 +205,8 @@ async function previousList(
     const outcome = await readVerifiedList(context, ordered[0], keyLine)
     if (outcome.kind === 'verified') return outcome.list
     throw new Error(
-      `${ordered[0].tag}: its list does not verify: ${outcome.reason}; publish again with: ${NEW_LIST_COMMAND}`,
+      `${ordered[0].tag}: its list does not verify: ${outcome.reason}; ` +
+        `add --water <folder> if that list carried new water; publish again with: ${NEW_LIST_COMMAND}`,
     )
   }
   for (let at = 0; at < ordered.length; at++) {
@@ -317,12 +332,18 @@ function countFiles(airports: AirportRelease[]): number {
   return airports.reduce((count, airport) => count + airport.files.length, 0)
 }
 
-function summaryLines(plan: PublicationPlan, listSize: number): string[] {
+/** The files a publication uploads besides the list: those of its airports and the water archive. */
+function countUploads(airports: AirportRelease[], water: WaterRelease | null): number {
+  return countFiles(airports) + (water && !water.adopted ? 1 : 0)
+}
+
+function summaryLines(plan: PublicationPlan, listSize: number, waterGiven: boolean): string[] {
   const airports = airportReleases(plan.changed).filter((airport) => !airport.adopted)
   return [
     `list ${plan.list.release}: ${airports.length} airport(s) to publish, ` +
-      `${countFiles(airports)} file(s) to upload, list ${listSize} bytes`,
+      `${countUploads(airports, plan.water)} file(s) to upload, list ${listSize} bytes`,
     ...summaryAirportLines(plan.changed),
+    ...(waterGiven ? [waterSummaryLine(plan.water)] : []),
   ]
 }
 
@@ -505,11 +526,12 @@ function notChecked(tag: string, reasons: string[]): PublishedFailure {
   return new PublishedFailure(`${tag} is public, but it could not be checked: ${reasons.join('; ')}`, 'public', false)
 }
 
-async function verifyAirport(context: PublishContext, tag: string, airport: AirportRelease): Promise<void> {
+/** Downloads a release's files from their public addresses and compares them; `cure` says what to do when they differ. */
+async function verifyFiles(context: PublishContext, tag: string, files: ReleaseFile[], cure: string): Promise<void> {
   const downloaded: SceneryFile[] = []
   const failures: string[] = []
   const expected: SceneryFile[] = []
-  for (const { name, data } of airport.files) {
+  for (const { name, data } of files) {
     const url = publicUrl(tag, name)
     try {
       downloaded.push(describeFile(name, await context.releases.downloadPublic(url)))
@@ -519,9 +541,7 @@ async function verifyAirport(context: PublishContext, tag: string, airport: Airp
     }
   }
   const differing = differingFiles(expected, downloaded).map((name) => `${publicUrl(tag, name)} differs`)
-  if (differing.length > 0) {
-    throw notMatching(tag, [...differing, ...failures], `raise the version of ${airport.code} and publish again`)
-  }
+  if (differing.length > 0) throw notMatching(tag, [...differing, ...failures], cure)
   if (failures.length > 0) throw notChecked(tag, failures)
 }
 
@@ -536,7 +556,13 @@ async function publishAirport(context: PublishContext, airport: AirportRelease):
     latest: false,
     files,
   })
-  await verifyAirport(context, tag, airport)
+  await verifyFiles(context, tag, files, `raise the version of ${code} and publish again`)
+}
+
+async function publishWater(context: PublishContext, water: WaterRelease): Promise<void> {
+  const draft = waterDraft(water)
+  await publishRelease(context, { ...draft, latest: false })
+  await verifyFiles(context, draft.tag, draft.files, 'run publish again with --water, which makes the next number')
 }
 
 /** Stops when a list that this run did not see at its start is on GitHub, as a release, a draft or a tag. */
@@ -553,10 +579,11 @@ async function checkNoOtherList(context: PublishContext, start: PublicationStart
 
 async function verifyList(
   context: PublishContext,
-  release: number,
+  plan: PublicationPlan,
   signedList: Buffer,
   keyLine: string,
 ): Promise<void> {
+  const { release } = plan.list
   const tag = listTag(release)
   const url = publicUrl(tag, LIST_FILE)
   let actual: Buffer
@@ -565,7 +592,8 @@ async function verifyList(
   } catch (error) {
     throw notChecked(tag, [`${url}: ${messageOf(error)}`])
   }
-  const cure = `apps keep the list they already have; publish again with: ${NEW_LIST_COMMAND}`
+  const command = `${NEW_LIST_COMMAND}${plan.water ? ' --water <folder>' : ''}`
+  const cure = `apps keep the list they already have; publish again with: ${command}`
   if (!actual.equals(signedList)) throw notMatching(tag, [describeDifference(url, signedList, actual)], cure)
   const answer = await waitForLatest(context, release, signedList, keyLine)
   if (answer.kind === 'wrong') {
@@ -584,7 +612,7 @@ async function publishList(
 ): Promise<void> {
   await checkNoOtherList(context, start)
   const tag = listTag(plan.list.release)
-  const lines = airportLines(plan.changed)
+  const lines = [...airportLines(plan.changed), ...(plan.water ? [waterNotesLine(plan.water)] : [])]
   await publishRelease(context, {
     tag,
     title: `Scenery list ${plan.list.release}`,
@@ -594,25 +622,70 @@ async function publishList(
   })
 }
 
-/** Adds to a failure before the list was published what is public, what users see and what to do. */
-function listNotPublished(error: unknown, publicCount: number, plan: PublicationPlan): Error {
+/** What a publication has made public before its list. */
+interface PublicSoFar {
+  airports: number
+  water: boolean
+}
+
+/** Says what is public although the list is not; empty when nothing is. */
+function publicSoFar(error: unknown, done: PublicSoFar, plan: PublicationPlan): string {
   const total = airportReleases(plan.changed).length
-  const atLeast = error instanceof PublishedFailure && error.state === 'unknown' ? 'at least ' : ''
-  const count = publicCount === 0 ? '' : `${atLeast}${publicCount} of ${total} airport(s) are public, but `
-  const reason = `${messageOf(error)}; ${count}the list was not published`
-  if (error instanceof OtherListError) return new Error(`${reason}; run publish again`, { cause: error })
+  const unknown = error instanceof PublishedFailure && error.state === 'unknown'
+  const atLeast = unknown && done.airports < total ? 'at least ' : ''
+  const airports = done.airports > 0 ? [`${atLeast}${done.airports} of ${total} airport(s)`] : []
+  const water = done.water && plan.water ? [waterTag(plan.water.section.release)] : []
+  if (airports.length + water.length === 0) return ''
+  return `${[...airports, ...water].join(' and ')} ${airports.length > 0 ? 'are' : 'is'} public, but `
+}
+
+/** Adds to a failure before the list was published what is public, what users see and what to do. */
+function listNotPublished(error: unknown, done: PublicSoFar, plan: PublicationPlan): Error {
+  const reason = `${messageOf(error)}; ${publicSoFar(error, done, plan)}the list was not published`
+  const withWater = plan.water ? ' with --water' : ''
+  if (error instanceof OtherListError) return new Error(`${reason}; run publish again${withWater}`, { cause: error })
   const saysCure = error instanceof PublishedFailure && error.saysCure
-  const next = saysCure ? '' : `; run publish ${plan.again ? '--again' : 'again'} to finish`
+  const next = saysCure ? '' : `; run publish ${plan.again ? '--again' : 'again'}${withWater} to finish`
   return new Error(`${reason}, so users see no change${next}`, { cause: error })
 }
 
-function listFailure(error: unknown, publicCount: number, plan: PublicationPlan): unknown {
-  if (!(error instanceof PublishedFailure)) return listNotPublished(error, publicCount, plan)
+function listFailure(error: unknown, done: PublicSoFar, plan: PublicationPlan): unknown {
+  if (!(error instanceof PublishedFailure)) return listNotPublished(error, done, plan)
   if (error.saysCure) return error
   return new Error(
     `${error.message}; users may already see list ${plan.list.release}; check it with: ${CHECK_COMMAND}`,
     { cause: error },
   )
+}
+
+function leftPublic(error: unknown): boolean {
+  return error instanceof PublishedFailure && error.state === 'public'
+}
+
+/** Publishes the releases the list will name, the water after the airports; returns what is then public. */
+async function publishParts(
+  context: PublishContext,
+  plan: PublicationPlan,
+  uploads: AirportRelease[],
+): Promise<PublicSoFar> {
+  const { water } = plan
+  const done = { airports: airportReleases(plan.changed).length - uploads.length, water: water?.adopted ?? false }
+  for (const airport of uploads) {
+    try {
+      await publishAirport(context, airport)
+      done.airports += 1
+    } catch (error) {
+      if (leftPublic(error)) done.airports += 1
+      throw listNotPublished(error, done, plan)
+    }
+  }
+  if (!water || water.adopted) return done
+  try {
+    await publishWater(context, water)
+  } catch (error) {
+    throw listNotPublished(error, { ...done, water: leftPublic(error) }, plan)
+  }
+  return { ...done, water: true }
 }
 
 async function publishPlan(
@@ -622,27 +695,17 @@ async function publishPlan(
   signedList: Buffer,
   keyLine: string,
 ): Promise<void> {
-  const airports = airportReleases(plan.changed)
-  const uploads = airports.filter((airport) => !airport.adopted)
-  let publicCount = airports.length - uploads.length
-  for (const airport of uploads) {
-    try {
-      await publishAirport(context, airport)
-      publicCount += 1
-    } catch (error) {
-      const isPublic = error instanceof PublishedFailure && error.state === 'public'
-      throw listNotPublished(error, isPublic ? publicCount + 1 : publicCount, plan)
-    }
-  }
+  const uploads = airportReleases(plan.changed).filter((airport) => !airport.adopted)
+  const done = await publishParts(context, plan, uploads)
   try {
     await publishList(context, start, plan, signedList)
-    await verifyList(context, plan.list.release, signedList, keyLine)
+    await verifyList(context, plan, signedList, keyLine)
   } catch (error) {
-    throw listFailure(error, publicCount, plan)
+    throw listFailure(error, done, plan)
   }
   context.out(
     `published list ${plan.list.release}: ${uploads.length} airport(s) published, ` +
-      `${countFiles(uploads)} file(s) uploaded`,
+      `${countUploads(uploads, plan.water)} file(s) uploaded`,
   )
 }
 
@@ -678,10 +741,12 @@ interface Preparation {
   latestIsRight: boolean
 }
 
-async function prepare(command: 'check' | 'publish', again: boolean, context: PublishContext): Promise<Preparation> {
+async function prepare(args: ParsedArgs, context: PublishContext): Promise<Preparation> {
+  const { command, again } = args
   const paths = resolvePaths(context)
   const cities = loadCities(readFileSync(paths.airportsPath, 'utf8'))
   const airports = checkScenery(paths.sceneryRoot, cities)
+  const cut = args.water === null ? null : readWaterFolder(args.water)
   const keyPath = sceneryKeyPath(context.env)
   const publicKey = readPublicKey(keyPath)
   checkAppKey(paths.commandsPath, publicKey, context)
@@ -699,36 +764,33 @@ async function prepare(command: 'check' | 'publish', again: boolean, context: Pu
   for (const compare of releasesToCompare(previous, airports, { releases, tags })) {
     files.set(compare.release.tag, await readPublicFiles(context, compare))
   }
+  const download = (tag: string, name: string) => context.releases.downloadPublic(publicUrl(tag, name))
+  const water = cut && (await planWater(cut, previous?.water, { releases, tags }, download))
   return {
-    plan: planPublication(previous, airports, { releases, tags, files }, again),
+    plan: planPublication(previous, airports, { releases, tags, files }, again, water),
     start: { startingIds: new Set(releases.map((entry) => entry.id)), startingTags: new Set(tags) },
     signer: { keyPath, publicKey, repoRoot: paths.repoRoot },
     latestIsRight,
   }
 }
 
-async function runScenery(
-  command: 'check' | 'publish',
-  yes: boolean,
-  again: boolean,
-  context: PublishContext,
-): Promise<number> {
-  const { plan, start, signer, latestIsRight } = await prepare(command, again, context)
+async function runScenery(args: ParsedArgs, context: PublishContext): Promise<number> {
+  const { plan, start, signer, latestIsRight } = await prepare(args, context)
   for (const warning of plan.warnings) context.error(warning)
   if (plan.nothingChanged) {
     context.out('nothing to publish')
     return latestIsRight ? 0 : 1
   }
   const signedList = await signPlan(context, plan, signer)
-  for (const line of summaryLines(plan, signedList.length)) context.out(line)
-  if (command === 'check') return latestIsRight ? 0 : 1
-  if (!yes) await confirmPublish(context)
+  for (const line of summaryLines(plan, signedList.length, args.water !== null)) context.out(line)
+  if (args.command === 'check') return latestIsRight ? 0 : 1
+  if (!args.yes) await confirmPublish(context)
   await publishPlan(context, start, plan, signedList, signer.publicKey.keyLine)
   return 0
 }
 
 function usage(context: PublishContext): number {
-  context.error('usage: node scripts/scenery/publish.ts check|publish [--yes] [--again]|public-key')
+  context.error('usage: node scripts/scenery/publish.ts check|publish [--yes] [--again] [--water <folder>]|public-key')
   return 1
 }
 
@@ -736,17 +798,29 @@ function isCommand(value: string | undefined): value is Command {
   return value === 'check' || value === 'publish' || value === 'public-key'
 }
 
-function parseFlags(command: Command, rest: string[]): { yes: boolean; again: boolean } | null {
-  if (rest.some((arg) => arg !== '--yes' && arg !== '--again')) return null
-  const yes = rest.includes('--yes')
+/** Takes `--water <folder>` out of the flags; null when the folder is missing. */
+function takeWater(rest: string[]): { water: string | null; others: string[] } | null {
+  const at = rest.indexOf('--water')
+  if (at === -1) return { water: null, others: rest }
+  const water = rest[at + 1]
+  if (!water || water.startsWith('--')) return null
+  return { water, others: [...rest.slice(0, at), ...rest.slice(at + 2)] }
+}
+
+function parseFlags(command: Command, rest: string[]): Flags | null {
+  const taken = takeWater(rest)
+  if (!taken) return null
+  const { water, others } = taken
+  if (others.some((arg) => arg !== '--yes' && arg !== '--again')) return null
+  const yes = others.includes('--yes')
   if (yes && command !== 'publish') return null
-  return { yes, again: rest.includes('--again') }
+  return { yes, again: others.includes('--again'), water }
 }
 
 function parseArgs(argv: string[]): ParsedArgs | null {
   const [command, ...rest] = argv
   if (!isCommand(command)) return null
-  if (command === 'public-key') return rest.length === 0 ? { command, yes: false, again: false } : null
+  if (command === 'public-key') return rest.length === 0 ? { command, yes: false, again: false, water: null } : null
   const flags = parseFlags(command, rest)
   return flags ? { command, ...flags } : null
 }
@@ -766,7 +840,7 @@ export async function runCommand(argv: string[], context: PublishContext): Promi
   if (!parsed) return usage(context)
   if (parsed.command === 'public-key') return runPublicKey(context)
   try {
-    return await runScenery(parsed.command, parsed.yes, parsed.again, context)
+    return await runScenery(parsed, context)
   } catch (error) {
     context.error(`publish: ${messageOf(error)}`)
     return 1

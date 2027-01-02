@@ -15,6 +15,8 @@ import json
 import math
 import tempfile
 import unittest
+from concurrent.futures import Future
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from unittest import mock
 
@@ -222,6 +224,28 @@ class TestFile(_WaterCase):
         self.assertEqual([shapely.is_valid(Polygon(ring)) for ring in rings], [True, True])
 
 
+class _FakeWorker:
+    """A worker process that works in this one; the airports in `deadly` end it, and a worker that ended takes nothing more."""
+
+    deadly: frozenset[str] = frozenset()
+
+    def __init__(self, max_workers: int):
+        assert max_workers == 1
+        self.ended = False
+
+    def submit(self, task, icao: str, *args) -> Future:
+        future = Future()
+        self.ended = self.ended or icao in self.deadly
+        if self.ended:
+            future.set_exception(BrokenProcessPool("a process ended"))
+        else:
+            future.set_result(task(icao, *args))
+        return future
+
+    def shutdown(self) -> None:
+        self.ended = True
+
+
 class TestRun(_WaterCase):
     def setUp(self):
         super().setUp()
@@ -237,12 +261,12 @@ class TestRun(_WaterCase):
             position = {"view3d": {"lon": TOWER[0], "lat": TOWER[1]}}
             (towers / f"{icao}.json").write_text(json.dumps(position), encoding="utf-8")
 
-    def fake_extracts(self, _osmium: Path, _filtered: Path, bboxes: dict, *_) -> dict[str, Path]:
+    def fake_extracts(self, _osmium: Path, _filtered: Path, bboxes: dict, *_, **__) -> dict[str, Path]:
         return {icao: self.extracts[icao] for icao in bboxes}
 
     def run_main(self, *options: str) -> tuple[int, str]:
         """Run the script with the planet filter and the extracts faked; the exit status and the error output."""
-        argv = ["build-water.py", "--planet", str(self.tmp / PLANET), "--work", str(self.tmp / "work"), *options]
+        argv = ["build-water.py", "--planet", str(self.tmp / PLANET), "--work", str(self.tmp / "work"), "--jobs", "1", *options]
         out, err = io.StringIO(), io.StringIO()
         with contextlib.ExitStack() as stack:
             stack.enter_context(mock.patch.object(bw.sys, "argv", argv))
@@ -317,6 +341,43 @@ class TestRun(_WaterCase):
         self.assertIn("2 shapes", counts["KAAA"])
         self.assertIn("1 broken", counts["KAAA"])
         self.assertNotIn("broken", counts["KBBB"])
+
+    def test_one_job_makes_no_process(self):
+        with mock.patch.object(bw, "ProcessPoolExecutor", side_effect=AssertionError("a process was made")):
+            self.assertEqual(self.run_main("--jobs", "1"), (0, ""))
+        self.assertEqual(len(self.files()), 3)
+
+    def test_several_jobs_give_the_files_of_one_job(self):
+        self.run_main()
+        first = self.files()
+        with mock.patch.object(bw, "ProcessPoolExecutor", _FakeWorker):
+            self.assertEqual(self.run_main("--jobs", "4"), (0, ""))
+        self.assertEqual(self.files(), first)
+
+    def test_failed_airport_is_told_the_same_way_with_several_jobs(self):
+        self.extracts["KAAA"].write_text("<osm", encoding="utf-8")
+        alone = self.run_main()
+        with mock.patch.object(bw, "ProcessPoolExecutor", _FakeWorker):
+            together = self.run_main("--jobs", "2")
+        self.assertEqual(together, alone)
+        self.assertEqual(together[0], 1)
+        self.assertEqual(sorted(self.files()), ["index.json", "water-KBBB.json.gz"])
+
+    def test_airport_whose_worker_died_has_failed_and_the_others_are_cut(self):
+        self.extracts["KCCC"] = self.extracts["KBBB"]
+        (self.tmp / "towers" / "KCCC.json").write_text((self.tmp / "towers" / "KBBB.json").read_text("utf-8"), "utf-8")
+        with mock.patch.object(bw, "ProcessPoolExecutor", _FakeWorker), mock.patch.object(_FakeWorker, "deadly", {"KAAA"}):
+            status, err = self.run_main("--jobs", "2")
+        self.assertEqual(status, 1)
+        self.assertIn("1 of 3 airports failed: KAAA", err)
+        listed = [entry["icao"] for entry in json.loads(self.files()["index.json"])["airports"]]
+        self.assertEqual(listed, ["KBBB", "KCCC"])
+
+    def test_less_than_one_job_is_refused(self):
+        for jobs in ("0", "-1", "x"):
+            with self.assertRaises(SystemExit):
+                self.run_main("--jobs", jobs)
+        self.assertFalse(self.out.exists())
 
     def test_interrupted_run_leaves_no_index(self):
         self.run_main()

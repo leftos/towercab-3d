@@ -59,7 +59,7 @@ describe('sceneryList', () => {
     const tags = [...releasesOf(previous).map((release) => release.tag), ...(extra.releases ?? [])]
     const releases = tags.map((tag, at) => releaseEntry(at + 1, tag, false))
     const published = { releases, tags: [...tags, ...(extra.tags ?? [])], files: extra.files ?? new Map() }
-    return planPublication(previous, current, published, extra.again ?? false)
+    return planPublication(previous, current, published, extra.again ?? false, null)
   }
 
   it('sortsAirportsAndFilesAndWritesTheExactBytes', () => {
@@ -142,7 +142,7 @@ describe('sceneryList', () => {
       scanned('KSFO', 'San Francisco', '1.2.0', { 'manifest.json': 'm', 'tower.glb': 't', 'base.glb': 'b' }),
       scanned('KDEN', 'Denver', '0.1.0', { 'manifest.json': 'm', 'tower.glb': 'd' }),
     ]
-    const plan = planPublication(null, current, { releases: [], tags: [], files: new Map() }, false)
+    const plan = planPublication(null, current, { releases: [], tags: [], files: new Map() }, false, null)
     expect(plan.nothingChanged).toBe(false)
     expect(plan.list.release).toBe(1)
     expect(plan.list.airports.map((a) => [a.code, a.version, a.format])).toEqual([
@@ -220,7 +220,7 @@ describe('sceneryList', () => {
     const current = [scanned('KSFO', 'San Francisco', '1.0.0', contents)]
     const published = { releases: [releaseEntry(1, 'list-1', false)], tags: ['list-1', 'KSFO-v1.0.0'], files: new Map() }
     for (const again of [false, true]) {
-      expect(() => planPublication(previous, current, published, again)).toThrow(
+      expect(() => planPublication(previous, current, published, again, null)).toThrow(
         new Error('KSFO is unchanged, but its release KSFO-v1.0.0 is not published; raise its version'),
       )
     }
@@ -258,7 +258,7 @@ describe('sceneryList', () => {
 
   it('listsTheCardApartFromTheFilesWithItsSizeAndHashAndUploadsIt', () => {
     writeValidScenery(['KSFO'])
-    const plan = planPublication(null, checkScenery(sceneryRoot, CITIES), { releases: [], tags: [], files: new Map() }, false)
+    const plan = planPublication(null, checkScenery(sceneryRoot, CITIES), { releases: [], tags: [], files: new Map() }, false, null)
     const [entry] = plan.list.airports
     const card = { size: lossyWebp().length, sha256: sha256(lossyWebp()) }
     expect(entry.card).toEqual(card)
@@ -650,7 +650,7 @@ describe('the cab in the list', () => {
     writeFolder(sceneryRoot, 'KSFO', cabFiles('KSFO', ' DN '))
     writeFolder(sceneryRoot, 'KOAK', cabFiles('KOAK'))
     writeFolder(sceneryRoot, 'KLAX', defaultFiles('KLAX'))
-    return planPublication(null, checkScenery(sceneryRoot, CITIES), nothingPublished, false)
+    return planPublication(null, checkScenery(sceneryRoot, CITIES), nothingPublished, false, null)
   }
 
   it('names the author of an airport with a cab, and gives an airport without one no key', () => {
@@ -666,7 +666,7 @@ describe('the cab in the list', () => {
   it('writes the same bytes as before for an airport without a cab', () => {
     writeValidScenery()
     const current = checkScenery(sceneryRoot, CITIES)
-    const plan = planPublication(null, current, nothingPublished, false)
+    const plan = planPublication(null, current, nothingPublished, false, null)
     const before: SceneryList = { release: 1, airports: current.map(listedAsScanned) }
     expect(plan.listBytes).toEqual(serializeList(before))
   })
@@ -695,7 +695,7 @@ describe('the cab in the list', () => {
     const previous = firstPlan().list
     const releases = previous.airports.map(({ code }, at) => releaseEntry(at + 1, `${code}-v1.0.0`, false))
     const published = { releases, tags: [], files: new Map() }
-    const plan = planPublication(previous, checkScenery(sceneryRoot, CITIES), published, false)
+    const plan = planPublication(previous, checkScenery(sceneryRoot, CITIES), published, false, null)
     expect(plan.nothingChanged).toBe(true)
     expect(plan.list.airports[2].cab).toEqual({ author: 'DN' })
   })

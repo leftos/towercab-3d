@@ -13,6 +13,7 @@ import {
   type SceneryList,
 } from './types.ts'
 import { compareSceneryVersions, parseSceneryVersion, type SceneryVersion } from './version.ts'
+import { orderedWater, parseWater, waterRefusals, waterWarnings, type WaterRelease } from './water.ts'
 
 export interface ReleaseFile {
   name: string
@@ -60,6 +61,8 @@ export interface PublicationPlan {
   list: SceneryList
   listBytes: Buffer
   changed: ChangedAirport[]
+  /** The water to release; null when the list keeps the water of the one before. */
+  water: WaterRelease | null
   warnings: string[]
   /** Whether a new list was asked for even when nothing changed. */
   again: boolean
@@ -122,7 +125,11 @@ export function serializeList(list: SceneryList): Buffer {
       ...(airport.card && { card: { size: airport.card.size, sha256: airport.card.sha256 } }),
       ...(airport.cab && { cab: airport.cab }),
     }))
-  const json = JSON.stringify({ release: list.release, airports }, null, 2)
+  const json = JSON.stringify(
+    { release: list.release, airports, ...(list.water && { water: orderedWater(list.water) }) },
+    null,
+    2,
+  )
   return Buffer.from(`${json}\n`, 'utf8')
 }
 
@@ -196,6 +203,7 @@ export function parseListJson(bytes: Buffer): SceneryList {
   return {
     release: parsed.release,
     airports: parsed.airports.map((entry, at) => parseAirportEntry(entry, `airports[${at}]`)),
+    ...(parsed.water !== undefined && { water: parseWater(parsed.water, 'water') }),
   }
 }
 
@@ -354,15 +362,17 @@ function higherVersionWarning(entry: ListedAirport, published: PublishedState): 
  *     current: The checked airports of the scenery folder.
  *     published: The releases and tags on GitHub, with the files of those `releasesToCompare` names.
  *     again: Whether a new list is wanted even when nothing changed.
+ *     water: The water to release; null keeps what the previous list says of it.
  *
  * Throws:
- *     Error: One line for each airport that stops the publication.
+ *     Error: One line for each airport, and for the water, that stops the publication.
  */
 export function planPublication(
   previous: SceneryList | null,
   current: ScannedAirport[],
   published: ComparedState,
   again: boolean,
+  water: WaterRelease | null,
 ): PublicationPlan {
   const previousByCode = airportsByCode(previous)
   const decisions = [...current]
@@ -371,15 +381,20 @@ export function planPublication(
   const refusals = [
     ...vanishedRefusals(previous, current),
     ...decisions.flatMap((decision) => (decision.refusal === null ? [] : [decision.refusal])),
+    ...waterRefusals(previous?.water, water, published),
   ]
   if (refusals.length > 0) throw new Error(refusals.join('\n'))
   const airports = decisions.map((decision) => decision.entry)
   const changed = decisions.flatMap((decision) => (decision.change === null ? [] : [decision.change]))
-  const nothingChanged = changed.length === 0 && !again
+  const nothingChanged = changed.length === 0 && !water && !again
   const release = nothingChanged && previous ? previous.release : nextListNumber(published, previous)
-  const list: SceneryList = { release, airports }
-  const warnings = airports.flatMap((entry) => higherVersionWarning(entry, published))
-  return { list, listBytes: serializeList(list), changed, warnings, again, nothingChanged }
+  const listedWater = water?.section ?? previous?.water
+  const list: SceneryList = { release, airports, ...(listedWater && { water: listedWater }) }
+  const warnings = [
+    ...airports.flatMap((entry) => higherVersionWarning(entry, published)),
+    ...waterWarnings(previous?.water, water, published),
+  ]
+  return { list, listBytes: serializeList(list), changed, water, warnings, again, nothingChanged }
 }
 
 export function airportReleases(changed: ChangedAirport[]): AirportRelease[] {

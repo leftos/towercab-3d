@@ -26,9 +26,28 @@ export interface ListedAirport {
   cab?: ListedCab
 }
 
+/** One airport's water file, as a part of the archive. */
+export interface ListedWaterAirport {
+  code: string
+  offset: number
+  size: number
+  sha256: string
+}
+
+/** The lakes and rivers of all airports: one archive in a release of its own, read in parts. */
+export interface ListedWater {
+  release: number
+  /** The format of the airports' files. */
+  format: number
+  size: number
+  sha256: string
+  airports: ListedWaterAirport[]
+}
+
 export interface SceneryList {
   release: number
   airports: ListedAirport[]
+  water?: ListedWater
 }
 
 export interface ScannedAirport {

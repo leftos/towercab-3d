@@ -23,13 +23,14 @@ Outputs (ODbL 1.0, derived from OpenStreetMap):
 
 Usage:
     uv run --no-project --python 3.12 --with osmium --with shapely python \
-        scripts/shipping/data-generation/build-water.py [--airports ICAO,ICAO] [--planet PBF] [--work DIR] [--out DIR]
+        scripts/shipping/data-generation/build-water.py [--airports ICAO,ICAO] [--planet PBF] [--work DIR] [--out DIR] [--jobs N]
 
 Options:
     --airports    Cut only these airports (default: every towered airport)
     --planet      Path to the OSM planet .osm.pbf; its name is recorded as the files' source
     --work        Folder for the filtered planet and the extracts, in a folder per planet (created if missing)
     --out         Folder for the outputs (default: "out" in the work folder)
+    --jobs        Airports cut at the same time, each in a process of its own (default: 8); 1 uses no other process
 """
 
 import argparse
@@ -40,8 +41,11 @@ import os
 import sys
 import time
 import traceback
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from pathlib import Path
+from queue import SimpleQueue
 
 import osmium
 import shapely
@@ -71,6 +75,11 @@ TOWER_POSITIONS_DIR = PROJECT_ROOT / "src-tauri" / "resources" / "tower-position
 DEFAULT_PLANET = Path("H:/osm/planet/planet-261123.osm.pbf")
 DEFAULT_WORK = Path("H:/osm/work/water")
 OSMIUM = Path("H:/osm/tools/osmium/Library/bin/osmium.exe")
+
+DEFAULT_JOBS = 8
+# Airports per osmium pass: its smart strategy holds its ID sets for every extract of a pass, and with this water
+# 25 airports took 27 GB of memory and 2 took 7.6 GB.
+EXTRACT_BATCH = 2
 
 FILE_VERSION = 1
 LICENCE = "ODbL 1.0"
@@ -315,7 +324,61 @@ def write_whole(path: Path, data: bytes) -> None:
         partial.unlink(missing_ok=True)
 
 
-def write_airports(extracts: dict[str, Path], towers: dict[str, tuple[float, float]], source: str, out: Path) -> list[str]:
+def write_airport(icao: str, extract: Path, tower: tuple[float, float], source: str, out: Path) -> bool:
+    """Write one airport's file and its progress line; whether it was written, its error printed when not."""
+    start = time.time()
+    path = airport_file(out, icao)
+    try:
+        document, broken = water_document(icao, extract, tower, source)
+        write_whole(path, gzip.compress(encode_json(document), mtime=0))
+    except Exception:
+        # One write, so that the errors of two processes do not mix.
+        print(f"Error: {icao} failed\n{traceback.format_exc()}", end="", file=sys.stderr, flush=True)
+        return False
+    points = sum(len(ring) // 2 for polygon in document["polygons"] for ring in polygon)
+    counts = f"{len(document['polygons'])} shapes, {points:,} points, {path.stat().st_size:,} bytes"
+    if broken:
+        print(f"Warning: {icao} has open water without a polygon: {', '.join(broken)}", file=sys.stderr)
+        counts += f", {len(broken)} broken"
+    print(f"{icao}: {counts}, {time.time() - start:.1f} s", flush=True)
+    return True
+
+
+def write_in_processes(tasks: list[tuple], jobs: int) -> list[bool]:
+    """Run `write_airport` over its argument lists in `jobs` processes at a time.
+
+    Each worker is a pool of one process, so that a process that dies names its airport and only its worker is replaced.
+
+    Returns:
+        Whether each airport's file was written, in the order of the tasks.
+    """
+    workers: SimpleQueue[ProcessPoolExecutor] = SimpleQueue()
+    for _ in range(jobs):
+        workers.put(ProcessPoolExecutor(1))
+
+    def write(task: tuple) -> bool:
+        worker = workers.get()
+        try:
+            return worker.submit(write_airport, *task).result()
+        except BrokenProcessPool as error:
+            print(f"Error: {task[0]} failed: {error}", file=sys.stderr, flush=True)
+            worker.shutdown()
+            worker = ProcessPoolExecutor(1)
+            return False
+        finally:
+            workers.put(worker)
+
+    try:
+        with ThreadPoolExecutor(jobs) as threads:
+            return list(threads.map(write, tasks))
+    finally:
+        while not workers.empty():
+            workers.get().shutdown()
+
+
+def write_airports(
+    extracts: dict[str, Path], towers: dict[str, tuple[float, float]], source: str, out: Path, jobs: int
+) -> list[str]:
     """Write each airport's file, going on past an airport that fails.
 
     Args:
@@ -323,31 +386,17 @@ def write_airports(extracts: dict[str, Path], towers: dict[str, tuple[float, flo
         towers: ICAO -> the tower position as (lon, lat).
         source: The planet's name.
         out: The output folder.
+        jobs: How many airports to cut at the same time; 1 cuts them in this process.
 
     Returns:
         The ICAOs of the airports that failed; their earlier files are left as they were.
     """
     # Removed first, so that an interrupted run leaves no index with the hashes of replaced files.
     (out / INDEX_NAME).unlink(missing_ok=True)
-    failed: list[str] = []
-    for icao, extract in sorted(extracts.items()):
-        start = time.time()
-        path = airport_file(out, icao)
-        try:
-            document, broken = water_document(icao, extract, towers[icao], source)
-            write_whole(path, gzip.compress(encode_json(document), mtime=0))
-        except Exception:
-            print(f"Error: {icao} failed", file=sys.stderr)
-            traceback.print_exc()
-            failed.append(icao)
-            continue
-        points = sum(len(ring) // 2 for polygon in document["polygons"] for ring in polygon)
-        counts = f"{len(document['polygons'])} shapes, {points:,} points, {path.stat().st_size:,} bytes"
-        if broken:
-            print(f"Warning: {icao} has open water without a polygon: {', '.join(broken)}", file=sys.stderr)
-            counts += f", {len(broken)} broken"
-        print(f"{icao}: {counts}, {time.time() - start:.1f} s", flush=True)
-    return failed
+    tasks = [(icao, extract, towers[icao], source, out) for icao, extract in sorted(extracts.items())]
+    jobs = min(jobs, len(tasks))
+    written = [write_airport(*task) for task in tasks] if jobs <= 1 else write_in_processes(tasks, jobs)
+    return [task[0] for task, done in zip(tasks, written, strict=True) if not done]
 
 
 def write_index(out: Path, failed: list[str]) -> None:
@@ -395,12 +444,21 @@ def choose_airports(wanted: str | None) -> set[str]:
     return icaos
 
 
+def job_count(text: str) -> int:
+    """The --jobs value, refused under 1."""
+    jobs = int(text)
+    if jobs < 1:
+        raise argparse.ArgumentTypeError("at least 1 job is needed")
+    return jobs
+
+
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Cut the lakes and rivers around every towered airport from OSM")
     parser.add_argument("--airports", help="Comma-separated ICAO codes to cut (default: every towered airport)")
     parser.add_argument("--planet", type=Path, default=DEFAULT_PLANET, help="OSM planet .osm.pbf")
     parser.add_argument("--work", type=Path, default=DEFAULT_WORK, help="Folder for the filtered planet and the extracts")
     parser.add_argument("--out", type=Path, help='Folder for the outputs (default: "out" in the work folder)')
+    parser.add_argument("--jobs", type=job_count, default=DEFAULT_JOBS, help="Airports cut at the same time (default: 8)")
     return parser.parse_args()
 
 
@@ -425,11 +483,11 @@ def main() -> int:
     filtered = work / "water.osm.pbf"
     run_filter(OSMIUM, args.planet, FILTER_EXPRESSIONS, filtered, False)
     bboxes = {icao: Frame.around(towers[icao]).bbox() for icao in icaos}
-    extracts = cut_extracts(OSMIUM, filtered, bboxes, work, False)
+    extracts = cut_extracts(OSMIUM, filtered, bboxes, work, False, batch=EXTRACT_BATCH)
 
     out = args.out or args.work / "out"
     out.mkdir(parents=True, exist_ok=True)
-    failed = write_airports(extracts, towers, source, out)
+    failed = write_airports(extracts, towers, source, out, args.jobs)
     write_index(out, failed)
     if failed:
         print(f"Error: {len(failed)} of {len(icaos)} airports failed: {' '.join(failed)}", file=sys.stderr)

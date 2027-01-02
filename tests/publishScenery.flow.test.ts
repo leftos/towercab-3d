@@ -538,7 +538,7 @@ describe('publishFlow', () => {
       const fake = new FakeReleases()
       const { context, error } = contextFor(fake)
       expect(await runCommand(argv, context)).toBe(1)
-      expect(error).toEqual(['usage: node scripts/scenery/publish.ts check|publish [--yes] [--again]|public-key'])
+      expect(error).toEqual(['usage: node scripts/scenery/publish.ts check|publish [--yes] [--again] [--water <folder>]|public-key'])
       expect(fake.calls).toEqual([])
     }
   })

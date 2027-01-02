@@ -413,7 +413,7 @@ describe('the script itself', () => {
   it('starts in plain Node, which strips types and runs nothing else of TypeScript', () => {
     const script = join(__dirname, '..', 'scripts', 'scenery', 'publish.ts')
     const run = spawnSync(process.execPath, [script, 'nonsense'], { encoding: 'utf8' })
-    expect(run.stderr).toContain('usage: node scripts/scenery/publish.ts check|publish [--yes] [--again]|public-key')
+    expect(run.stderr).toContain('usage: node scripts/scenery/publish.ts check|publish [--yes] [--again] [--water <folder>]|public-key')
     expect(run.status).toBe(1)
   })
 })
