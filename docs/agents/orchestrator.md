@@ -23,7 +23,7 @@ Each runs as `pwsh -NoProfile -File tools/gate.ps1 run --log <log> --timeout <n>
 
   That folder is sent to the builder with each routed run of the worktree and what the run writes there comes back, so they need no `--local` (`pnpm vitest run --config .tmp/routed/<name>/vitest.config.ts`, `node .tmp/routed/<name>/<script>.mjs`).
 
-  Write their paths relative to the file (`import.meta.dirname`), put an old version of a file there instead of reading git history, keep big data out, never put a token there, and delete the folder when it is done with. `pnpm install` and `tauri dev` stay on this PC. A debug app build (`pnpm exec tauri build --debug --no-bundle …`) is routed like a test run; only the step that starts the app is `--local`.
+  Write their paths relative to the file (`import.meta.dirname`), put an old version of a file there instead of reading git history, keep big data out, never put a token there, and delete the folder when it is done with. `pnpm install` and `tauri dev` stay on this PC. A debug app build (`pnpm exec tauri build --debug --no-bundle …`) and the converter (`pnpm run build:converter`) are routed like a test run, and their output comes back into the tree; only the step that starts the app is `--local`.
 
   A script meant for the Mac mini (Metal) goes under `.tmp/routed/mac/` or `.tmp/routed/metal/` and runs with `--os macos`; elsewhere under `.tmp/routed/` it goes to the Windows builder. The stills script asks for Direct3D 11 and a Windows browser path, so stills on Metal need a copy of it there with `--use-angle=metal` and `TC3D_BROWSER` set.
 
