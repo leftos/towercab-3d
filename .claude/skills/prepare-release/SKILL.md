@@ -245,6 +245,21 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
 
    Then open https://leftos.dev/towercab-3d/ and check the version, the trailer link and the new pictures.
 
+## A hotfix
+
+A hotfix ships the issues of `vHotfix` ahead of `vNext`, from the last release tag (`~/.claude/docs/plan-operations.md`, "Hotfix"). The steps above hold, with these differences. `<tree>` is the worktree of the branch `hotfix/v<version>`, which is cut from that tag.
+
+- **Steps 0.1 and 1:** the work is done in `<tree>`, on the hotfix branch, with the fixes committed. The version is the last release's with its last number raised.
+- **Step 0.4 and 7.5, the Mac app:** the script builds `-Tree <tree>` and takes the private crate from the folder beside it, so put one there first: `git -C ../towercab-3d-vnas worktree add --detach ../towercab-3d.wt/towercab-3d-vnas origin/main`. Run the script from the main checkout, which alone has it, and copy the three files from `<tree>/.tmp/macos-release/` to where Step 8.3 looks.
+- **Step 4 and 7.2, the changelog:** the tag has no `[Unreleased]` section. Write the version's own section above the last release's. The bullets are those main's `[Unreleased]` has for the same fixes.
+- **Step 7.3:** run the checks of the tag, not main's: a command, profile or switch main has gained since may not exist there. The branch gets no CI before the tag, since `build.yml` runs for main alone.
+- **Step 7.4:** in `<tree>`, run the main checkout's `build-signed.ps1` by its full path.
+- **Step 7.6:** push the branch, then the tag.
+- **Step 8.4, the pictures:** ask the owner whether the page shows any.
+- **Step 8.7:** add `--hotfix`. Without it the command cuts `vNext`.
+- **Step 8.8, the website:** the version, the link to the notes and what the fix changes in the page's claims. The **New in** section stays that of the last full release.
+- **After publishing:** on main, move the version's section into `CHANGELOG.md` under `[Unreleased]` and take the same bullets out of `[Unreleased]`, so that the next release does not announce them again. Delete the branch here and on GitHub, and the two worktrees.
+
 ## Errors and recovery
 
 - **Pre-flight fails (Step 0):** Stop, report, don't proceed. No state mutated yet.

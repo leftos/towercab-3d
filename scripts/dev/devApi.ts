@@ -1,10 +1,10 @@
-import { createReadStream, existsSync, realpathSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync, realpathSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { BlockList, isIPv4, isIPv6 } from 'node:net'
 import { join, resolve, sep } from 'node:path'
 import type { Duplex } from 'node:stream'
 import { pipeline } from 'node:stream'
-import { createGunzip } from 'node:zlib'
+import { createGunzip, gunzipSync } from 'node:zlib'
 import { type Plugin, runnerImport } from 'vite'
 import { parseSceneryVersion } from '../scenery/publish/version.ts'
 import {
@@ -57,6 +57,8 @@ export interface DevApiOptions {
   sceneryRoot: string | null
   /** The folder of converted MSFS models and their manifest, or null for none. */
   msfsRoot: string | null
+  /** The folder of cut water files (`water-{ICAO}.json.gz`), or none. */
+  waterDir?: string | null
   /** The bundled `tower-positions` folder (src-tauri/resources/tower-positions). */
   bundledTowerPositionsDir: string
   /** The bundled `airport-surfaces.json.gz`. */
@@ -87,6 +89,7 @@ LOOPBACK.addAddress('::1', 'ipv6')
 const ION_SERVER = 'https://api.cesium.com'
 const ION_ENDPOINT_ROUTE = /^\/api\/ion\/v1\/assets\/(\d+)\/endpoint$/
 const MSFS_ROUTE = '/api/msfs/'
+const WATER_ROUTE = '/api/water/'
 const MOD_FILE_ROUTES: [prefix: string, subfolder: string][] = [
   ['/api/mods/file/', ''],
   ['/api/mods/aircraft/', 'aircraft'],
@@ -103,6 +106,8 @@ const MOD_FILE_TYPES: Record<string, string> = {
   '.ktx2': 'image/ktx2',
 }
 const MOD_FILE_EXTENSIONS: ReadonlySet<string> = new Set(Object.keys(MOD_FILE_TYPES))
+/** The most a water file unpacks to, as in the host's water.rs. */
+const MAX_WATER_BYTES = 32 * 1024 * 1024
 const METAR_LIMITS = { timeoutMs: 15_000, maxBytes: 5 * 1024 * 1024 }
 const ION_LIMITS = { timeoutMs: 15_000, maxBytes: 1024 * 1024 }
 const SETTINGS_UNREADABLE = { error: 'The dev settings file could not be read' }
@@ -235,6 +240,19 @@ function streamFile(res: ServerResponse, path: string, contentType: string, logg
   }
   if (gunzip) pipeline(createReadStream(path), createGunzip(), res, onDone)
   else pipeline(createReadStream(path), res, onDone)
+}
+
+/**
+ * The unpacked water file of an airport, or null when the folder has none.
+ *
+ * Raises:
+ *     Error: `code` is no airport code, or its file cannot be read or unpacked.
+ */
+function readWater(folder: string | null, code: string): Buffer | null {
+  if (!isAirportCode(code)) throw new Error('not an airport code')
+  const path = folder === null ? null : join(folder, `water-${code}.json.gz`)
+  if (path === null || !existsSync(path)) return null
+  return gunzipSync(readFileSync(path), { maxOutputLength: MAX_WATER_BYTES })
 }
 
 /**
@@ -373,6 +391,20 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
     streamFile(res, resolved.path, MOD_FILE_TYPES[extension], logger, false)
   }
 
+  /** Answers the lakes and rivers of an airport with the statuses and texts of the host's route. */
+  function serveWater(res: ServerResponse, code: string): void {
+    let water: Buffer | null
+    try {
+      water = readWater(options.waterDir ?? null, code)
+    } catch {
+      logger.warn('[dev-api] the water of an airport could not be read')
+      sendJson(res, 500, { error: 'Could not load lakes and rivers' })
+      return
+    }
+    if (water) sendBytes(res, 200, 'application/json', water)
+    else sendJson(res, 404, { error: 'No lakes and rivers for this airport' })
+  }
+
   function serveAirportSurfaces(res: ServerResponse): void {
     if (!existsSync(options.airportSurfacesFile)) {
       sendJson(res, 404, { error: 'Airport surfaces data not found' })
@@ -448,6 +480,7 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
       if (path.startsWith(prefix)) return serveModFile(res, subfolder, path.slice(prefix.length))
     }
     if (path.startsWith(MSFS_ROUTE)) return serveMsfs(res, path.slice(MSFS_ROUTE.length))
+    if (path.startsWith(WATER_ROUTE)) return serveWater(res, path.slice(WATER_ROUTE.length))
     const ionEndpoint = ION_ENDPOINT_ROUTE.exec(path)
     if (ionEndpoint) {
       if (!isSameOriginCall(req)) return sendJson(res, 403, { error: 'Only the page itself may call Cesium ion' })
@@ -574,18 +607,20 @@ export function refuseApiWebSocket(req: IncomingMessage, socket: Duplex): void {
  * The dev API's options from the environment: `TC3D_SETTINGS_FILE`, `TC3D_MODS_DIR` and
  * `TC3D_SCENERY_DIR` when set, else the desktop dev build's settings file and mods folder and the
  * serving tree's `scenery/`; `TC3D_ION_TOKEN` (trimmed; empty or unset as null) as the ion token;
- * `TC3D_MSFS_DIR` (trimmed; empty or unset as null) as the folder of converted models; and the bundled
- * resources in `repoRoot`.
+ * `TC3D_MSFS_DIR` and `TC3D_WATER_DIR` (each trimmed; empty or unset as null) as the folders of
+ * converted models and of cut water files; and the bundled resources in `repoRoot`.
  */
 export function devApiOptionsFromEnv(repoRoot: string, logger: DevApiLogger): DevApiOptions {
   const trimmedIonToken = (process.env.TC3D_ION_TOKEN ?? '').trim()
   const trimmedMsfsDir = (process.env.TC3D_MSFS_DIR ?? '').trim()
+  const trimmedWaterDir = (process.env.TC3D_WATER_DIR ?? '').trim()
   return {
     settingsFile: devSettingsFile(process.env, process.platform),
     ionToken: trimmedIonToken === '' ? null : trimmedIonToken,
     modsRoot: devModsRoot(process.env, repoRoot),
     sceneryRoot: devSceneryRoot(process.env, repoRoot),
     msfsRoot: trimmedMsfsDir === '' ? null : trimmedMsfsDir,
+    waterDir: trimmedWaterDir === '' ? null : trimmedWaterDir,
     bundledTowerPositionsDir: join(repoRoot, 'src-tauri', 'resources', 'tower-positions'),
     airportSurfacesFile: join(repoRoot, 'src-tauri', 'resources', 'airport-surfaces.json.gz'),
     aerodromesFile: join(repoRoot, 'src-tauri', 'resources', 'aerodromes.json.gz'),

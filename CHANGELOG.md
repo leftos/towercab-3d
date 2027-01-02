@@ -28,6 +28,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Puddles on wet ground now grow with the rain of the last hours; after long or heavy rain they stand as large, shining pools.
 - An airport picked from the main menu is now flown to, as from one airport to another; before, the view jumped there.
 - Low clouds near the horizon at High **Weather quality** are now smooth, without the fine speckle.
+- The performance monitor (**F1**) now also shows the slowest frames, your setup, settings and memory, and **Copy text** copies it all for a report.
 
 ### Fixed
 - Runways at US airports now lie where the FAA says; at many airports the ends stood 15 m or more beside the real runway.
@@ -40,6 +41,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - The Fokker 50, 70 and 100, the CRJ1000, the Islander and the Beluga are now drawn by their real size.
 - AIG's Dash 8-311 and FSLTL's Bonanza now appear in their own paint; their models could not be converted before.
 - Parts of FSLTL and AIG aircraft whose texture is missing are no longer bright magenta: solid parts are grey, see-through ones are left out.
+- A livery whose paint is missing from your FSLTL or AIG folder is now passed over, and the aircraft wears another one.
 - One failed conversion or a lost connection no longer hides a livery until you restart; another livery of the airline stands in meanwhile.
 - AIG's A380 has a wing on each side again, and its 787, A350, A330, 757 and 777 have all their flaps and slats in place.
 - Converted FSLTL and AIG models are still drawn when the Community folder cannot be reached, as with an unplugged drive; the app says so.
@@ -49,12 +51,15 @@ All notable changes to TowerCab 3D will be documented in this file.
 - The Dash 8, A330, A380 and some other converted aircraft no longer stand up to 0.7 m above the ground.
 - The wheels of FSLTL's new Twin Otter now turn as it taxis.
 - AIG's business jets and light aircraft no longer fly with chocks, open doors, stairs and tie-down ropes.
+- AIG's 787 no longer stands and flies with a flap on each wing turned up.
+- FSLTL's Citation CJ4 and King Air 350 no longer carry a fuel hose and a power cable.
 - AIG's Learjets are now drawn at their real size; they were up to 23% too large.
 - Twelve FSLTL liveries, such as Volaris El Salvador and Sky Express, now show their paint instead of plain grey.
 - An airline's aircraft now wears its normal livery where you have it, not a special one that happened to come first, as with Air Serbia's A320.
 - A 777-300 without a model of its own is now drawn with one of its own length, not a 777-200's.
 - A click in an inset now gives it the keyboard again, so its camera keys work at once.
 - One tap on the + or - button of a touch screen now zooms by one step, not two.
+- The server addresses in Settings can now also be copied in a browser on another device.
 - The height shown in the top-down view is now really in feet; it was metres with the label ft.
 - Saving a tower position with Shift now works, also from a browser, and the camera stands at the same place after a restart.
 - **M** now turns the measuring tool on and off, as the keyboard help always said.

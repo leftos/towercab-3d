@@ -56,6 +56,7 @@ try:
     import gltf_pose
     import gltf_scale
     import gltf_skin
+    import gltf_skin_pose
     import gltf_vertices
 except ImportError as e:
     _startup_error(
@@ -85,7 +86,7 @@ except Exception as e:
 #   13: Left out on purpose: the hotfix of 0.4.0-alpha writes it, and its files count as outdated here
 #   14: Parts MSFS marks invisible and vertices no triangle uses are left out; the Twin Otter's nose wheel is straight;
 #       sRGB block textures show their paint; AIG's chocks, stairs, ropes and covers are left out and its Learjets are
-#       drawn at their size
+#       drawn at their size; 787 flaperons stand level; FSLTL's fuel hose and power cable are left out
 CONVERTER_VERSION = 14  # Bump when converter output changes
 
 # The job format version this converter reads
@@ -480,6 +481,7 @@ def convert_single_gltf(gltf_path: Path, output_path: Path, texture_dirs: list[P
 
     # The joints are read before the skins go: wing flex is not baked into them
     joints = gltf_skin.skin_joints(gltf)
+    gltf_skin_pose.pose_skinned_meshes(gltf, bin_data, warn)
     gltf_skin.place_skinned_meshes(gltf, warn)
 
     gltf_materials.convert_materials(gltf)

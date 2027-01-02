@@ -709,7 +709,7 @@ export function useAircraftModels(
       edgeDetection.selected = builtinModels
     }
 
-    performanceMonitor.endTimer('aircraftUpdate')
+    performanceMonitor.endTimer('aircraftUpdate', drawnRef.current.size)
   }, [
     viewer,
     interpolatedAircraft,

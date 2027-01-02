@@ -395,8 +395,13 @@ export type {
 // ============================================================================
 
 export type {
-  // Per-frame timings from the performance monitor
+  // Counts and timings from the performance monitor
+  DrawnCounts,
+  FramePeriod,
   PerformanceMetrics,
+  TimingFigure,
+  TimingSeries,
+  TimingSummary,
 } from './performance'
 
 // ============================================================================

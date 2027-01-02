@@ -61,11 +61,13 @@ Airline liveries need `TC3D_MSFS_DIR`, a folder of converted FSLTL models with a
 
 For a run on the builder, put the folder under `.tmp/routed/`, name it with the gate's `--env TC3D_MSFS_DIR=<folder>`, and delete it after the run: it is large, and the models are never committed.
 
+Lakes and rivers need `TC3D_WATER_DIR`, a folder of `water-{ICAO}.json.gz` files as `scripts/shipping/data-generation/build-water.py` cuts them; without it the dev server answers `/api/water/:icao` with 404. A debug build of the desktop app reads the folder too, in place of the published files.
+
 On a machine without the settings file (the Windows gate builder) the token comes from `TC3D_ION_TOKEN`, which wins over the file's. A run that needs it goes through `pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout <n> --slot heavy -- <command>`: it reads the token on this PC and forwards it by a bare `--env TC3D_ION_TOKEN`, printing it nowhere. Never write `TC3D_ION_TOKEN=<value>`, and never store the token in a file the run can reach.
 
 `/api/dev-health` answers only `{ settings: found|missing|unreadable, ionToken: boolean, modsRoot: found|missing, sceneryRoot: found|missing }`, and the start-up log prints `mods root: found|missing; scenery root: found|missing`, never the paths.
 
-The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once) and `/api/web-cache` (see web-download-cache).
+The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/water/:icao`, `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once) and `/api/web-cache` (see web-download-cache).
 
 `PATCH /api/global-settings` is merged into a copy the server holds in memory until it stops (the settings file is never written), so a later load sees it; `POST /api/log` is accepted and dropped, and other writes get 405. The host WebSockets close at once.
 

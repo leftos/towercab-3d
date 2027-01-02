@@ -12,6 +12,7 @@ import type { InterpolatedAircraftState } from '../types/vatsim'
 import { createEmptyLabelDrawer, type EmptyLabelDrawer } from '../utils/emptyLabelDraw'
 import { calculateDistanceNM } from '../utils/geoMath'
 import { type LabelAircraftData, type LayoutConfig, layoutLabels, layoutLabelsSimple } from '../utils/labelLayout'
+import { performanceMonitor } from '../utils/performanceMonitor'
 import { wingspanForLabel } from './labelWingspan'
 import type { DatablockLayer } from './useDatablockLayer'
 import type { DatablockWeatherCheck } from './useDatablockWeather'
@@ -235,11 +236,11 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
   if (!emptyLabelDrawerRef.current) emptyLabelDrawerRef.current = createEmptyLabelDrawer()
   const { arm: armLabelDraw, clearIfMissingReference: clearLabelsIfMissingReference } = emptyLabelDrawerRef.current
 
-  // Update labels
-  const updateLabels = useCallback(() => {
+  // Draws this frame's labels and gives back how many there are
+  const updateLabels = useCallback((): number => {
     if (!viewer || !layer || !refLat || !refLon || !refAltitudeFeet) {
       clearLabelsIfMissingReference(layer)
-      return
+      return 0
     }
     armLabelDraw()
 
@@ -612,6 +613,7 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
     }
 
     layOutAndDraw(layer, visibleLabels, layoutConfig, autoAvoidOverlaps)
+    return visibleLabels.length
   }, [
     viewer,
     layer,
@@ -650,7 +652,13 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
     // Use a wrapper that calls the ref, so the same listener stays attached
     // even when the underlying callback changes
     const onPostRender = () => {
-      updateLabelsRef.current()
+      performanceMonitor.startTimer('labels')
+      let labelCount: number | undefined
+      try {
+        labelCount = updateLabelsRef.current()
+      } finally {
+        performanceMonitor.endTimer('labels', labelCount)
+      }
     }
 
     const removeListener = viewer.scene.postRender.addEventListener(onPostRender)

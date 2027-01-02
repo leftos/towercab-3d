@@ -1591,6 +1591,10 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 4. Close other GPU-intensive applications
 5. Ensure your graphics drivers are up to date
 
+**Reporting it:** while the app is slow, press **F1** to open the performance monitor (without a keyboard, open **Show tools** and tap the performance monitor button), click **Copy text** and paste the result into your report. It copies in a remote browser too.
+
+The monitor shows the **Average** and **Slow 5%** figures (the 95th percentile, which one frame in twenty is worse than) over the last 300 frames, and **Details** adds lines on your setup, the scene, the settings and memory. The copied text has all of it, whether **Details** is open or not. Safari and Firefox cannot measure two of the figures, which show a dash there.
+
 ### Camera Stuck or Unresponsive
 
 **Symptom:** Camera controls don't work

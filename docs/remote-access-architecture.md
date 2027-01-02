@@ -16,7 +16,7 @@ Files are in the order to read them, under `src/renderer/` except `src-tauri/`, 
 
 | Task | Files, in order | Deep doc |
 |---|---|---|
-| How insets and remote browsers hear that an aircraft was removed or a source's data ended | `stores/aircraftTimelineStore.ts` → `stores/aircraftRemovalListeners.ts` → `services/SettingsSharedWorkerService.ts` (`broadcastRemovals`, `broadcastSourceDrops`) → `src-tauri/src/lib.rs` (`broadcast_source_drops`) → `src-tauri/src/server/observations.rs` (`Removals`, `SourceDrops`) → `hooks/useSharedWorkerConsumer.ts` → `hooks/useRemoteObservations.ts` (`toSourceDrops`) | [remote-sockets.md](remote-sockets.md) |
+| How insets and remote browsers hear that an aircraft was removed or a source's data ended | `stores/aircraftTimelineStore.ts` → `stores/aircraftRemovalListeners.ts` → `services/SettingsSharedWorkerService.ts` (`broadcastRemovals`, `broadcastSourceDrops`) → `src-tauri/src/server/relay_commands.rs` (`broadcast_source_drops`) → `src-tauri/src/server/observations.rs` (`Removals`, `SourceDrops`) → `hooks/useSharedWorkerConsumer.ts` → `hooks/useRemoteObservations.ts` (`toSourceDrops`) | [remote-sockets.md](remote-sockets.md) |
 | What a remote browser receives for each aircraft | `services/SettingsSharedWorkerService.ts` (`toRemoteObservation`) → `src-tauri/src/server/observations.rs` (`ObservationData`) → `types/remote.ts` (`RemoteObservationData`) → `hooks/useRemoteObservations.ts` (`toTimelineObservation`) → `stores/aircraftTimelineStore.ts` → `tests/remoteObservations.test.ts` | [remote-sockets.md](remote-sockets.md) |
 | Change how a lost remote socket is noticed, closed or reconnected, or how the server's stop closes sockets | `src-tauri/src/server/observations.rs` (`SocketRelay`, `SocketEnd`) → `src-tauri/src/server/presence.rs` → `src-tauri/src/server/mod.rs` (`server_stopped`) → `src-tauri/src/lib.rs` (`stop_http_server`) → `services/remoteSocket.ts` → `hooks/useRemoteObservations.ts` → `hooks/usePresenceWebSocket.ts` → `src-tauri/src/server/test_support.rs` → `hooks/useRemoteObservations.test.ts` | [remote-sockets.md](remote-sockets.md), "Connection Life" |
 | Add or change an endpoint of the remote server, or its access checks | `src-tauri/src/server/mod.rs` (`create_router`) → `src-tauri/src/server/access.rs` → the endpoint group's module in `src-tauri/src/server/` → `src-tauri/src/server/paths.rs` → `utils/tauriApi.ts` → for a file route's desktop twin, `src-tauri/src/mods.rs` and `src-tauri/src/files.rs` → for the proxy, `src-tauri/src/server/proxy.rs` with `services/metarBoxCache.ts` → `src-tauri/src/lib.rs` (the server's start with the app) → `src-tauri/src/server/test_support.rs` and the tests in `src-tauri/src/server/access.rs` | [remote-server.md](remote-server.md), "API Endpoints" |
@@ -125,7 +125,8 @@ Detection: remoteMode.ts
 | File | Purpose |
 |------|---------|
 | `src-tauri/src/server/` | HTTP server (axum), one module per group of endpoints (see "HTTP Server (Rust)" in [remote-server.md](./remote-server.md)) |
-| `src-tauri/src/lib.rs` | Tauri commands for observation broadcasting |
+| `src-tauri/src/server/relay_commands.rs` | Tauri commands that relay the main window's aircraft: observations, removals, source drops, pushback history |
+| `src-tauri/src/lib.rs` | `broadcast_observation_message`, and the commands for subscriptions, vNAS state and the synced airport |
 | `src-tauri/src/settings.rs` | GlobalSettings struct and file I/O |
 | `src-tauri/src/msfs/` | MSFS model detection (`mod.rs`), indexing (`listing.rs`) |
 | `src-tauri/src/model_cache.rs` | The converted-model cache folder and which files in it a browser may fetch |
@@ -165,7 +166,7 @@ Detection: remoteMode.ts
 5. Server sends `init` message with vNAS session info and the model cache's generation
 6. `globalSettingsStore` fetches settings via `GET /api/global-settings`
 7. Cesium viewer initializes with host's Ion token
-8. Observations begin flowing, aircraft appear
+8. Observations begin flowing and aircraft appear; those being pushed back come with their earlier reports ([remote-sockets.md](./remote-sockets.md), "Pushback History")
 9. If touch device, `DeviceOptimizationPrompt` suggests presets
 
 ## Architecture Diagram
@@ -194,11 +195,15 @@ Detection: remoteMode.ts
 │  │ Rust Backend (src-tauri/)                                            │  │
 │  │                                                                       │  │
 │  │  lib.rs                          server/                             │  │
-│  │  ├─ broadcast_observations()     ├─ OBSERVATIONS_TX channel          │  │
-│  │  ├─ broadcast_aircraft_removals()├─ REST API handlers                │  │
-│  │  ├─ broadcast_source_drops()     │                                   │  │
-│  │  ├─ broadcast_subscriptions()    ├─ WebSocket handlers               │  │
-│  │  └─ broadcast_airport_sync()     └─ Access middleware                │  │
+│  │  ├─ broadcast_subscriptions()    ├─ relay_commands.rs                │  │
+│  │  └─ broadcast_airport_sync()     │   ├─ broadcast_observations()     │  │
+│  │                                  │   ├─ broadcast_aircraft_removals()│  │
+│  │                                  │   ├─ broadcast_source_drops()     │  │
+│  │                                  │   └─ send_aircraft_history()      │  │
+│  │                                  ├─ OBSERVATIONS_TX channel          │  │
+│  │                                  ├─ REST API handlers                │  │
+│  │                                  ├─ WebSocket handlers               │  │
+│  │                                  └─ Access middleware                │  │
 │  │                                                                       │  │
 │  │  settings.rs                     msfs/                               │  │
 │  │  ├─ GlobalSettings struct        ├─ Model detection                  │  │

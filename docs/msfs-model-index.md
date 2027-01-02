@@ -106,9 +106,15 @@ When the host first reads a cache folder, it deletes the converter's GLBs that h
 
   The indexed contents match aircraft.cfg keys exactly (`atc_id_enable` does not overwrite `atc_id`, and `model = "X"` with spaces is read), and each livery lists only its own texture folders (see [Livery Texture Folder Order](msfs-conversion-steps.md#livery-texture-folder-order-fixed)).
 
+  A livery without paint of its own is not in the index ([Model Index Cache](#model-index-cache)).
+
 ## Model Index Cache
 
 `index_source` in `src-tauri/src/msfs/listing.rs` keeps one index per source (FSLTL and AIG), with a fingerprint per aircraft folder: the folder's own modification time and its `aircraft.cfg`'s modification time and size. The cache also records the package path and the `Airplanes` folder's modification time.
+
+An `aircraft.cfg` livery that names a texture folder of its own (a non-empty `texture=`) is left out when that folder is missing or itself holds no picture (`dds`, `png`, `jpg`, `jpeg`, `bmp` or `tga`), so matching takes another livery or type rather than draw a grey aircraft. A folder that cannot be listed keeps its livery, with a warning in the host log.
+
+Each fingerprint also holds the texture folders found without a picture, with their modification times. Each listing that has a held index looks at those times again.
 
 `ModelIndexStore`, held in Tauri managed state, keeps each source's index in memory, with the cache file as its persistence. The file is read once, on first use; a file that is missing or cannot be parsed gives no index, and a corrupt one is logged as a warning. A read that fails is tried again on the next use.
 
@@ -118,7 +124,7 @@ One listing of a source runs at a time. It puts its index in memory first and th
 - **Full scan**: there is no usable cache (none, unreadable, another version or another package), an aircraft folder was added or removed, or the `Airplanes` folder's time changed.
 - **Partial re-index**: some folders' fingerprints changed. `scan_package` still reads every aircraft folder, but resolves liveries again only for the changed folders, the folders of their old and new ICAO types, and the folders that borrow a model or texture from them or name them (`base_container`, `model.cfg`). The other folders keep their cached models.
 
-A livery added inside an existing aircraft folder appears on the next start when it changes that folder's fingerprint, as an edit to `aircraft.cfg` does. An in-place edit of a `texture.cfg` or `model.cfg` alone changes no fingerprint and is not noticed.
+A livery added inside an existing aircraft folder appears on the next start when it changes that folder's fingerprint, as an edit to `aircraft.cfg` does. Paint put into a texture folder that was found empty changes that folder's time, so the next start notices it. An in-place edit of a `texture.cfg` or `model.cfg` alone changes no fingerprint and is not noticed.
 
 A folder that could not be read in full (its listing, its `aircraft.cfg` or a `model.cfg`) is saved so that the next start reads it again. A missing or unlistable `Airplanes` folder, at any point of the scan, returns no models and saves nothing.
 

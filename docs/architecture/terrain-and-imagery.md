@@ -88,7 +88,7 @@ useTerrainFlattening({ viewer, currentAirportIcao, runways, enabled, blendDistan
 
 #### Lakes and rivers: useWaterShapes, after step 2a
 
-useWaterShapes(viewer, shapes); `CesiumViewer.tsx` passes null, which leaves the terrain with the water it came with. `decodeWaterShapes(icao, file)` (`utils/waterShapes.ts`) reads the shapes from the JSON of an airport's water file.
+useWaterShapes(viewer, shapes); `CesiumViewer.tsx` passes null, which leaves the terrain with the water it came with. `decodeWaterShapes(icao, file)` (`utils/waterShapes.ts`) reads the shapes from the JSON of an airport's water file. The host serves that file ([scenery-and-cab.md](scenery-and-cab.md#lakes-and-rivers-on-the-host)), and the page does not ask for it.
 
 - `getWaterPainter(provider).setShapes` (`terrain/paintedWaterProvider.ts`) wraps `requestTileGeometry` of each terrain provider once, beside the levelling's wrapper and in either order, since a levelled tile keeps the mask of the tile it came from
 - `paintWater` (`terrain/waterPaint.ts`) raises the texels inside a shape and outside its holes to `LAKE_MASK`, on a copy of the tile's mask; sea stays sea, and a tile that came as all land gets a mask of its own

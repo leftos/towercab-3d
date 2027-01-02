@@ -15,9 +15,10 @@ use crate::scenery::list::{
     is_airport_code, is_scenery_file_name, read_list_file, read_saved_list, ListedAirport,
     ListedCab, ListedCard, ListedFile, CARD, LIST_PART, MANIFEST,
 };
+use crate::scenery::water::sweep_water;
 use crate::scenery::{
     blocking, create_new_file, disk_error, is_missing_entry, remove_file_if_there, write_whole,
-    Cancel, Held, Publisher, SceneryError, SceneryStore, SceneryVersion,
+    Body, Cancel, Held, Publisher, SceneryError, SceneryStore, SceneryVersion,
 };
 
 const FILES_FOLDER: &str = "files";
@@ -132,11 +133,11 @@ fn folder_entry(path: &Path) -> io::Result<FolderEntry> {
     }
 }
 
-fn is_own_folder(path: &Path) -> io::Result<bool> {
+pub(super) fn is_own_folder(path: &Path) -> io::Result<bool> {
     Ok(folder_entry(path)? == FolderEntry::Folder)
 }
 
-fn is_own_file(path: &Path) -> io::Result<bool> {
+pub(super) fn is_own_file(path: &Path) -> io::Result<bool> {
     match fs::symlink_metadata(path) {
         Ok(metadata) => Ok(metadata.is_file()),
         Err(e) if is_missing_entry(&e) => Ok(false),
@@ -381,7 +382,7 @@ impl ListedAirport {
 
 /// Makes `folder` a folder of the store, also when another task makes it at the same time. A link in
 /// its place is an error.
-fn ensure_own_folder(folder: &Path) -> io::Result<()> {
+pub(super) fn ensure_own_folder(folder: &Path) -> io::Result<()> {
     if is_own_folder(folder)? {
         return Ok(());
     }
@@ -391,7 +392,7 @@ fn ensure_own_folder(folder: &Path) -> io::Result<()> {
     }
 }
 
-fn hex(digest: &[u8]) -> String {
+pub(super) fn hex(digest: &[u8]) -> String {
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
@@ -690,18 +691,24 @@ fn listed_cards(root: &Path, key: Option<&PublicKey>) -> Option<HashSet<String>>
     Some(names.collect())
 }
 
+/// The names in a folder of the store; none when it is missing or a link, or, logged, when it cannot
+/// be read.
+pub(super) fn names_to_sweep(folder: &Path) -> Vec<String> {
+    let names = match is_own_folder(folder) {
+        Ok(true) => names_in(folder),
+        Ok(false) => Ok(Vec::new()),
+        Err(e) => Err(e),
+    };
+    names.unwrap_or_else(|e| {
+        log_leftover(folder, Err(e));
+        Vec::new()
+    })
+}
+
 /// Deletes half-written cards, and with a list to go by every card it does not name.
 fn sweep_cards(root: &Path, key: Option<&PublicKey>) {
     let folder = root.join(CARDS_FOLDER);
-    let names = match is_own_folder(&folder) {
-        Ok(true) => names_in(&folder),
-        Ok(false) => return,
-        Err(e) => Err(e),
-    };
-    let names = match names {
-        Ok(names) => names,
-        Err(e) => return log_leftover(&folder, Err(e)),
-    };
+    let names = names_to_sweep(&folder);
     let listed = listed_cards(root, key);
     let is_unlisted = |name: &String| listed.as_ref().is_some_and(|cards| !cards.contains(name));
     for name in names {
@@ -712,30 +719,32 @@ fn sweep_cards(root: &Path, key: Option<&PublicKey>) {
     }
 }
 
-impl<S: ScenerySource> Publisher<S> {
-    /// Fetches a card into memory, never more of it than the list says it has.
-    async fn fetch_card(&self, url: &str, card: &ListedCard) -> Result<Vec<u8>, SceneryError> {
-        let mut body = self.source.fetch(url);
-        let mut bytes = Vec::new();
-        while let Some(chunk) = body.next().await {
-            let chunk = chunk.map_err(|e| fetch_error(url, &e))?;
-            if (bytes.len() + chunk.len()) as u64 > card.size {
-                let size = card.size;
-                tracing::warn!("[Scenery] Refusing {url}: more than the listed {size} bytes");
-                return Err(SceneryError::Damaged);
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        let found = hex(&Sha256::digest(&bytes));
-        if bytes.len() as u64 != card.size || found != card.sha256 {
-            let (read, size, sha256) = (bytes.len(), card.size, &card.sha256);
-            tracing::warn!(
-                "[Scenery] Refusing {url}: {read} bytes of {size}, SHA-256 {found} for {sha256}"
-            );
+/// Reads the body of `url` into memory, never more of it than the list says it has, and checks it
+/// against the listed size and checksum.
+pub(super) async fn read_checked(
+    url: &str,
+    mut body: Body,
+    size: u64,
+    sha256: &str,
+) -> Result<Vec<u8>, SceneryError> {
+    let mut bytes = Vec::new();
+    while let Some(chunk) = body.next().await {
+        let chunk = chunk.map_err(|e| fetch_error(url, &e))?;
+        if (bytes.len() + chunk.len()) as u64 > size {
+            tracing::warn!("[Scenery] Refusing {url}: more than the listed {size} bytes");
             return Err(SceneryError::Damaged);
         }
-        Ok(bytes)
+        bytes.extend_from_slice(&chunk);
     }
+    let found = hex(&Sha256::digest(&bytes));
+    if bytes.len() as u64 != size || found != sha256 {
+        let read = bytes.len();
+        tracing::warn!(
+            "[Scenery] Refusing {url}: {read} bytes of {size}, SHA-256 {found} for {sha256}"
+        );
+        return Err(SceneryError::Damaged);
+    }
+    Ok(bytes)
 }
 
 impl SceneryStore {
@@ -758,7 +767,8 @@ impl SceneryStore {
         if card.is_on_disk {
             return Ok(card.path);
         }
-        let bytes = publisher.fetch_card(&card.url, &card.listed).await?;
+        let body = publisher.source.fetch(&card.url);
+        let bytes = read_checked(&card.url, body, card.listed.size, &card.listed.sha256).await?;
         let root = self.root.clone();
         let save = move || save_card(&root, &card.path, &bytes).map(|()| card.path);
         held.run(save).await
@@ -770,7 +780,7 @@ impl SceneryStore {
 // =============================================================================
 
 /// Logs a failed clean-up step, which the next sweep tries again.
-fn log_leftover(path: &Path, result: io::Result<()>) {
+pub(super) fn log_leftover(path: &Path, result: io::Result<()>) {
     if let Err(e) = result {
         tracing::warn!("[Scenery] Could not delete {path:?}, leaving it for the next sweep: {e}");
     }
@@ -841,7 +851,7 @@ fn sweep_airports(root: &Path) {
 }
 
 /// Deletes superseded and interrupted versions, empty airport folders and temporary files,
-/// and the cards the saved list does not name.
+/// and the cards the saved list does not name. Of the water files only the temporary ones go.
 ///
 /// Without a `key`, or a list that can be read and trusted, every whole card stays. This is the only
 /// place that deletes one, so the path of a card stays good until the app ends. Nothing else may write to the store meanwhile. What cannot be deleted is logged and does not
@@ -850,6 +860,7 @@ pub fn sweep(root: &Path, key: Option<&PublicKey>) {
     let part = root.join(LIST_PART);
     log_leftover(&part, remove_file_if_there(&part));
     sweep_cards(root, key);
+    sweep_water(root);
     sweep_airports(root);
 }
 

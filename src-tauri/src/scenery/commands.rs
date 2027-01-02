@@ -11,13 +11,14 @@ use tauri::{AppHandle, Emitter, State};
 use tokio::sync::broadcast;
 
 use crate::scenery::list::is_airport_code;
+use crate::scenery::water::read_local_water;
 use crate::scenery::{
     Cancel, HttpSource, InstallProgress, Publisher, SceneryError, ScenerySource, SceneryStatus,
     SceneryStore,
 };
 
 /// The minisign public key, in base64, that scenery lists are signed with. Without one no list can
-/// be trusted, so refresh, install and card answer `NotAvailable`.
+/// be trusted, so refresh, install, card and water answer `NotAvailable`.
 const PUBLIC_KEY: Option<&str> = Some("RWQhwkNo5IlFos00qH3RZ9MQt4eeAKSq/NFESoCxnYFN+GObA9FF0YOr");
 
 /// Tells that the installed version of an airport is another one than before: `{code}`.
@@ -153,7 +154,8 @@ impl ProgressEvents<'_> {
     }
 }
 
-/// The commands on one store. The store and its locks need no publisher; refresh, install and card do.
+/// The commands on one store. The store and its locks need no publisher; refresh, install, card and
+/// water do.
 pub struct SceneryCommands<S> {
     store: SceneryStore,
     publisher: Option<Publisher<S>>,
@@ -196,6 +198,11 @@ impl<S: ScenerySource> SceneryCommands<S> {
     /// The file of an airport's card picture, from disk or fetched.
     pub async fn card(&self, code: &str) -> Result<PathBuf, SceneryError> {
         self.store.card(self.publisher()?, code).await
+    }
+
+    /// The lakes and rivers of an airport as JSON text, from disk or fetched; none when there are none.
+    pub async fn water(&self, code: &str) -> Result<Option<String>, SceneryError> {
+        self.store.water(self.publisher()?, code).await
     }
 
     /// Installs or updates an airport. Refused while an install of that airport is under way.
@@ -258,20 +265,26 @@ impl<S: ScenerySource> SceneryCommands<S> {
 }
 
 /// The scenery of this app, managed by Tauri. It is there whatever is missing: without a folder
-/// every command but cancel answers `Disk`, without a publisher refresh, install and card answer
-/// `NotAvailable`.
+/// every command but cancel answers `Disk`, without a publisher refresh, install, card and
+/// water answer `NotAvailable`.
 pub struct SceneryHost {
     commands: Option<SceneryCommands<HttpSource>>,
     changes: broadcast::Sender<String>,
+    water_folder: Option<PathBuf>,
 }
 
 impl SceneryHost {
-    pub fn new(root: Option<PathBuf>) -> Self {
+    /// With a `water_folder`, water is read from it alone, in place of the list and the download.
+    pub fn new(root: Option<PathBuf>, water_folder: Option<PathBuf>) -> Self {
         let (changes, _) = broadcast::channel(16);
         let commands = root.map(|root| {
             SceneryCommands::new(SceneryStore::new(root), publisher(), changes.clone())
         });
-        Self { commands, changes }
+        Self {
+            commands,
+            changes,
+            water_folder,
+        }
     }
 
     /// The sender of scenery changes, which outlives any one server.
@@ -281,6 +294,15 @@ impl SceneryHost {
 
     fn commands(&self) -> Result<&SceneryCommands<HttpSource>, SceneryError> {
         self.commands.as_ref().ok_or(SceneryError::Disk)
+    }
+
+    /// The lakes and rivers of an airport as JSON text, for the window and for browsers; none when
+    /// there are none.
+    pub async fn water(&self, code: &str) -> Result<Option<String>, SceneryError> {
+        match &self.water_folder {
+            Some(folder) => read_local_water(folder, code).await,
+            None => self.commands()?.water(code).await,
+        }
     }
 }
 
@@ -354,6 +376,15 @@ pub async fn scenery_card(
     code: String,
 ) -> Result<PathBuf, SceneryError> {
     host.commands()?.card(&code).await
+}
+
+/// Answers the JSON text of the airport's lakes and rivers, or null when there are none.
+#[tauri::command]
+pub async fn scenery_water(
+    host: State<'_, SceneryHost>,
+    code: String,
+) -> Result<Option<String>, SceneryError> {
+    host.water(&code).await
 }
 
 #[cfg(test)]

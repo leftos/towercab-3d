@@ -1,199 +1,247 @@
-import { useEffect, useState } from 'react'
-import type { PerformanceMetrics } from '@/types'
-import { performanceMonitor } from '../../utils/performanceMonitor'
+import { type MouseEvent, useEffect, useRef, useState } from 'react'
+import type { PerformanceMetrics, TimingSummary } from '@/types'
+import { copyText } from '@/utils/copyText'
+import { readPerformanceFacts } from '@/utils/performanceFacts'
+import { performanceMonitor } from '@/utils/performanceMonitor'
+import {
+  type DetailLine,
+  detailLines,
+  reportText,
+  TIMING_GROUPS,
+  type TimingRow,
+  timingText,
+} from '@/utils/performanceReport'
 import './PerformanceHUD.css'
 
-interface PerformanceHUDProps {
-  visible: boolean
+const FIGURES_MS = 100
+const DETAILS_MS = 1000
+const COPY_ANSWER_MS = 2000
+
+/** How much a figure stands out */
+type Tone = 'good' | 'slow' | 'bad' | 'minor' | undefined
+
+/** Shown where there is no figure yet, or the browser cannot measure one */
+const NO_FIGURE = '–'
+
+/** The tone of a time that is fine up to one limit and bad over another */
+const toneOver = (value: number, slowOver: number, badOver: number): Tone => {
+  if (value > badOver) return 'bad'
+  return value > slowOver ? 'slow' : 'good'
 }
 
-export function PerformanceHUD({ visible }: PerformanceHUDProps) {
-  const [metrics, setMetrics] = useState<PerformanceMetrics>(performanceMonitor.getMetrics())
+const rateTone = (_value: number, interval: number) => toneOver(interval, 1000 / 55, 1000 / 30)
+const minor = (): Tone => 'minor'
 
-  useEffect(() => {
-    if (!visible) return
+/** The tone of a figure; `interval` is the frame interval of the same column. A series without one is plain. */
+const TONES: Partial<Record<TimingRow['series'], (value: number, interval: number) => Tone>> = {
+  fps: rateTone,
+  frameInterval: rateTone,
+  work: (value) => toneOver(value, 16.67, 33.33),
+  blockedJs: (value) => (value > 4 ? toneOver(value, 4, 16.67) : 'minor'),
+  present: minor,
+  gpu: (value, interval) => toneOver(value, Math.min(16.67, interval * 0.7), interval * 0.7),
+  cesiumUpdate: minor,
+  cesiumDraw: minor,
+  other: () => 'slow',
+}
 
-    // Update metrics display at 10Hz (every 100ms)
-    const intervalId = setInterval(() => {
-      setMetrics(performanceMonitor.getMetrics())
-    }, 100)
+interface FigureProps {
+  row: TimingRow
+  timings: TimingSummary
+  column: 'mean' | 'p95'
+}
 
-    return () => clearInterval(intervalId)
-  }, [visible])
+function Figure({ row: { series }, timings, column }: FigureProps) {
+  const value = timings[series]?.[column]
+  if (value === undefined) return <span className="performance-value minor">{NO_FIGURE}</span>
+  const tone = TONES[series]?.(value, timings.frameInterval?.[column] ?? 0)
+  return (
+    <span className={tone ? `performance-value ${tone}` : 'performance-value'}>
+      {timingText(series, value) + (series === 'fps' ? '' : 'ms')}
+    </span>
+  )
+}
 
-  if (!visible) return null
+/** A row's share of the series it is a part of, such as "(68.6%)" */
+function shareText({ series, shareOf }: TimingRow, timings: TimingSummary): string {
+  const part = timings[series]?.mean
+  const total = shareOf && timings[shareOf]?.mean
+  return part !== undefined && total ? `(${((part / total) * 100).toFixed(1)}%)` : ''
+}
 
-  const formatMs = (ms: number) => ms.toFixed(2)
-  const formatFps = (fps: number) => Math.round(fps)
+function Timings({ timings }: { timings: TimingSummary }) {
+  return (
+    <>
+      <div className="performance-row performance-head">
+        <span />
+        <span>Average</span>
+        <span />
+        <span>Slow 5%</span>
+      </div>
+      {TIMING_GROUPS.map((rows) => (
+        <div key={rows[0].series} className="performance-group">
+          {rows.map((row) => (
+            <div key={row.series} className="performance-row">
+              <span className="performance-label">{row.label}:</span>
+              <Figure row={row} timings={timings} column="mean" />
+              <span className="performance-pct">{shareText(row, timings)}</span>
+              <Figure row={row} timings={timings} column="p95" />
+            </div>
+          ))}
+        </div>
+      ))}
+    </>
+  )
+}
 
-  // Calculate percentages of total frame interval
-  const frameTotal = metrics.frameInterval || 1
+function Counts({ metrics }: { metrics: PerformanceMetrics }) {
+  return (
+    <div className="performance-group">
+      <div className="performance-row wide">
+        <span className="performance-label">Primitives:</span>
+        <span className="performance-value">{metrics.cesiumPrimitives}</span>
+      </div>
+      <div className="performance-row wide">
+        <span className="performance-label">Tiles:</span>
+        <span className="performance-value">
+          {metrics.cesiumTilesLoaded} loaded
+          {metrics.cesiumTilesLoading > 0 && <span className="slow"> +{metrics.cesiumTilesLoading} loading</span>}
+        </span>
+      </div>
+    </div>
+  )
+}
 
-  // Our work time breakdown
-  const operationsPct = ((metrics.totalFrame / frameTotal) * 100).toFixed(1)
-  const idlePct = ((metrics.idleTime / frameTotal) * 100).toFixed(1)
+/** How the last press of the copy button ended, or null when that is over */
+export type CopyAnswer = 'copied' | 'failed' | null
 
-  // Individual component percentages of operations
-  const opsTotal = metrics.totalFrame || 1
-  const interpolationPct = ((metrics.interpolation / opsTotal) * 100).toFixed(1)
-  const aircraftUpdatePct = ((metrics.aircraftUpdate / opsTotal) * 100).toFixed(1)
-  const cesiumRenderPct = ((metrics.cesiumRender / opsTotal) * 100).toFixed(1)
-  const unaccountedPct = ((metrics.unaccountedTime / opsTotal) * 100).toFixed(1)
+const COPY_LABELS = { copied: 'Copied', failed: 'Could not copy' } as const
+const COPY_CLASSES = { copied: 'performance-copy done', failed: 'performance-copy failed' } as const
 
-  // Color code based on performance
-  const fpsColor = metrics.fps >= 55 ? '#0f0' : metrics.fps >= 30 ? '#ff0' : '#f00'
-  const frameColor = metrics.totalFrame <= 16.67 ? '#0f0' : metrics.totalFrame <= 33.33 ? '#ff0' : '#f00'
+/** Keeps a mouse or touch press from taking the focus, so that F1 and the camera keys go on working */
+const keepFocus = (event: MouseEvent) => event.preventDefault()
 
-  // Frame interval comes directly from metrics now
-  const frameInterval = metrics.frameInterval
+export interface PerformanceMonitorViewProps {
+  timings: TimingSummary
+  metrics: PerformanceMetrics
+  /** The lines under "Details", or null while they are closed */
+  details: readonly DetailLine[] | null
+  copyAnswer: CopyAnswer
+  onToggleDetails: () => void
+  onCopy: () => void
+}
 
-  // GPU timing (real GPU execution time via timer queries). -1 means unsupported.
-  const gpuMs = metrics.gpuCesiumMs
-  // GPU-bound frames show gpuMs close to the frame interval; a small gpuMs with a large
-  // idle points at a scheduling/present problem instead.
-  const gpuColor = gpuMs > frameTotal * 0.7 ? '#f00' : gpuMs > 16.67 ? '#ff0' : '#0f0'
+function FoldLine({
+  details,
+  copyAnswer,
+  onToggleDetails,
+  onCopy,
+}: Omit<PerformanceMonitorViewProps, 'timings' | 'metrics'>) {
+  return (
+    <div className="performance-foldline">
+      <button
+        type="button"
+        className="performance-details"
+        aria-expanded={details !== null}
+        onMouseDown={keepFocus}
+        onClick={onToggleDetails}
+      >
+        Details
+      </button>
+      <button
+        type="button"
+        className={copyAnswer ? COPY_CLASSES[copyAnswer] : 'performance-copy'}
+        onMouseDown={keepFocus}
+        onClick={onCopy}
+      >
+        {copyAnswer ? COPY_LABELS[copyAnswer] : 'Copy text'}
+      </button>
+    </div>
+  )
+}
 
-  // Split the idle gap into JS that blocked the main thread vs pure GPU/compositor wait.
-  const blockedJs = metrics.blockedJsMs
-  const presentWait = Math.max(0, metrics.idleTime - blockedJs)
-  const blockedColor = blockedJs > 16.67 ? '#f00' : blockedJs > 4 ? '#ff0' : '#888'
-
+export function PerformanceMonitorView({ timings, metrics, ...fold }: PerformanceMonitorViewProps) {
   return (
     <div className="performance-hud">
       <div className="performance-header">Performance monitor (F1)</div>
-
-      <div className="performance-row">
-        <span className="performance-label">FPS:</span>
-        <span className="performance-value" style={{ color: fpsColor }}>
-          {formatFps(metrics.fps)}
-        </span>
-      </div>
-
-      <div className="performance-row">
-        <span className="performance-label">Frame interval:</span>
-        <span className="performance-value" style={{ color: fpsColor }}>
-          {formatMs(frameInterval)}ms
-        </span>
-      </div>
-
-      <div className="performance-divider" />
-
-      {/* Frame breakdown - these should add up to frame interval */}
-      <div className="performance-row">
-        <span className="performance-label">Work time:</span>
-        <span className="performance-value" style={{ color: frameColor }}>
-          {formatMs(metrics.totalFrame)}ms
-          <span className="performance-pct">({operationsPct}%)</span>
-        </span>
-      </div>
-
-      <div className="performance-row">
-        <span className="performance-label">Idle/VSync:</span>
-        <span className="performance-value">
-          {formatMs(metrics.idleTime)}ms
-          <span className="performance-pct">({idlePct}%)</span>
-        </span>
-      </div>
-
-      <div className="performance-row">
-        <span className="performance-label"> Blocked JS:</span>
-        <span className="performance-value" style={{ color: blockedColor }}>
-          {formatMs(blockedJs)}ms
-        </span>
-      </div>
-
-      <div className="performance-row">
-        <span className="performance-label"> GPU/present:</span>
-        <span className="performance-value" style={{ color: '#888' }}>
-          {formatMs(presentWait)}ms
-        </span>
-      </div>
-
-      <div className="performance-divider" />
-
-      {/* Real GPU execution time (timer queries) - reveals GPU-bound frames the JS timers miss */}
-      <div className="performance-row">
-        <span className="performance-label">GPU:</span>
-        <span className="performance-value" style={{ color: metrics.gpuSupported ? gpuColor : '#888' }}>
-          {metrics.gpuSupported ? `${formatMs(gpuMs)}ms` : 'n/a (no timer ext)'}
-        </span>
-      </div>
-
-      <div className="performance-divider" />
-
-      {/* Work breakdown - these should add up to Work Time */}
-      <div className="performance-row">
-        <span className="performance-label"> Cesium:</span>
-        <span className="performance-value">
-          {formatMs(metrics.cesiumRender)}ms
-          <span className="performance-pct">({cesiumRenderPct}%)</span>
-        </span>
-      </div>
-
-      <div className="performance-row">
-        <span className="performance-label"> Update:</span>
-        <span className="performance-value" style={{ color: '#888' }}>
-          {formatMs(metrics.cesiumUpdate)}ms
-        </span>
-      </div>
-
-      <div className="performance-row">
-        <span className="performance-label"> Draw:</span>
-        <span className="performance-value" style={{ color: '#888' }}>
-          {formatMs(metrics.cesiumDraw)}ms
-        </span>
-      </div>
-
-      <div className="performance-row">
-        <span className="performance-label"> Interpolation:</span>
-        <span className="performance-value">
-          {formatMs(metrics.interpolation)}ms
-          <span className="performance-pct">({interpolationPct}%)</span>
-        </span>
-      </div>
-
-      <div className="performance-row">
-        <span className="performance-label"> Aircraft:</span>
-        <span className="performance-value">
-          {formatMs(metrics.aircraftUpdate)}ms
-          <span className="performance-pct">({aircraftUpdatePct}%)</span>
-        </span>
-      </div>
-
-      {metrics.unaccountedTime > 0.5 && (
-        <div className="performance-row">
-          <span className="performance-label"> Other:</span>
-          <span className="performance-value" style={{ color: '#ff0' }}>
-            {formatMs(metrics.unaccountedTime)}ms
-            <span className="performance-pct">({unaccountedPct}%)</span>
-          </span>
-        </div>
+      <Timings timings={timings} />
+      <Counts metrics={metrics} />
+      <FoldLine {...fold} />
+      {fold.details && (
+        <dl className="performance-block">
+          {fold.details.map(({ title, text }) => (
+            <div key={title}>
+              <dt>{title}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
       )}
-
-      <div className="performance-divider" />
-
-      <div className="performance-row">
-        <span className="performance-label"> Primitives:</span>
-        <span className="performance-value">{metrics.cesiumPrimitives}</span>
-      </div>
-
-      <div className="performance-row">
-        <span className="performance-label"> Tiles:</span>
-        <span className="performance-value">
-          {metrics.cesiumTilesLoaded} loaded
-          {metrics.cesiumTilesLoading > 0 && (
-            <span style={{ color: '#ff0' }}> +{metrics.cesiumTilesLoading} loading</span>
-          )}
-        </span>
-      </div>
-
-      {metrics.gpuRenderer && (
-        <div className="performance-footer" style={{ wordBreak: 'break-word' }}>
-          {metrics.gpuRenderer}
-        </div>
-      )}
-
-      <div className="performance-footer">Target: 60 FPS (16.67ms interval)</div>
+      {metrics.gpuRenderer && <div className="performance-footer">{metrics.gpuRenderer}</div>}
     </div>
   )
+}
+
+/** Everything the monitor knows now, as text */
+function currentReport(): string {
+  const timings = performanceMonitor.getTimingSummary()
+  const { cesiumPrimitives, cesiumTilesLoaded, cesiumTilesLoading } = performanceMonitor.getMetrics()
+  return reportText({
+    facts: readPerformanceFacts(),
+    timings,
+    counts: timings.frameInterval && {
+      primitives: cesiumPrimitives,
+      tilesLoaded: cesiumTilesLoaded,
+      tilesLoading: cesiumTilesLoading,
+    },
+    at: new Date(),
+  })
+}
+
+const currentFigures = () => ({
+  timings: performanceMonitor.getTimingSummary(),
+  metrics: performanceMonitor.getMetrics(),
+})
+
+/** The monitor while it is on screen; it starts with "Details" closed each time */
+export function PerformanceMonitor() {
+  const [figures, setFigures] = useState(currentFigures)
+  const [details, setDetails] = useState<readonly DetailLine[] | null>(null)
+  const [copyAnswer, setCopyAnswer] = useState<CopyAnswer>(null)
+  const answerTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const isOpen = details !== null
+
+  useEffect(() => {
+    const poll = setInterval(() => setFigures(currentFigures()), FIGURES_MS)
+    return () => {
+      clearInterval(poll)
+      clearTimeout(answerTimer.current)
+    }
+  }, [])
+  useEffect(() => {
+    if (!isOpen) return
+    const poll = setInterval(() => setDetails(detailLines(readPerformanceFacts())), DETAILS_MS)
+    return () => clearInterval(poll)
+  }, [isOpen])
+
+  const onCopy = async () => {
+    const isCopied = await copyText(currentReport())
+    setCopyAnswer(isCopied ? 'copied' : 'failed')
+    clearTimeout(answerTimer.current)
+    answerTimer.current = setTimeout(() => setCopyAnswer(null), COPY_ANSWER_MS)
+  }
+
+  return (
+    <PerformanceMonitorView
+      {...figures}
+      details={details}
+      copyAnswer={copyAnswer}
+      onToggleDetails={() => setDetails(isOpen ? null : detailLines(readPerformanceFacts()))}
+      onCopy={() => void onCopy()}
+    />
+  )
+}
+
+export function PerformanceHUD({ visible }: { visible: boolean }) {
+  return visible ? <PerformanceMonitor /> : null
 }

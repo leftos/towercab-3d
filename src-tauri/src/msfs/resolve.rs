@@ -1,15 +1,16 @@
 //! Resolving each livery of a package to its glTF, texture folders, type and airline.
 
-use std::collections::HashMap;
-use std::path::Path;
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
 
-use crate::msfs::SourceModelInfo;
 use crate::msfs::aircraft_cfg::parse_aircraft_cfg_title;
+use crate::msfs::cache::dir_mtime_ns;
 use crate::msfs::folder::AircraftFolder;
 use crate::msfs::fs_paths::{collect_texture_dirs, push_unique, same_folder};
 use crate::msfs::gltf::{find_gltf_in_dir, find_gltf_in_model_dir};
 use crate::msfs::source::SourceConfig;
-use crate::msfs::textures::texture_dirs_with_fallbacks;
+use crate::msfs::textures::{holds_picture, texture_dirs_with_fallbacks};
+use crate::msfs::SourceModelInfo;
 
 /// Airline code from a texture folder suffix (`ASA-Alaska` -> `ASA`), if it looks like one
 fn airline_from_texture_name(texture_name: &str) -> Option<String> {
@@ -65,7 +66,12 @@ pub(super) struct ModelRegistry {
 }
 
 impl ModelRegistry {
-    pub(super) fn register(&mut self, folder: &AircraftFolder, config: &SourceConfig, package_root: &Path) {
+    pub(super) fn register(
+        &mut self,
+        folder: &AircraftFolder,
+        config: &SourceConfig,
+        package_root: &Path,
+    ) {
         self.register_type_oci(folder);
         let is_base_model = if config.folder_prefix == "FSLTL_" {
             let parts: Vec<&str> = folder.name.split('_').collect();
@@ -164,6 +170,60 @@ struct ResolvedModel {
     shared_texture_dirs: Vec<String>,
 }
 
+/// What one aircraft folder offers
+#[derive(Default)]
+pub(super) struct FolderModels {
+    pub(super) models: Vec<SourceModelInfo>,
+    /// Texture folders found without a picture: lower-case name and modification time
+    pub(super) empty_texture_folders: BTreeMap<String, u64>,
+}
+
+/// The texture folders of one aircraft folder already looked at for paint
+#[derive(Default)]
+struct PaintLook {
+    painted: HashMap<PathBuf, bool>,
+    empty: BTreeMap<String, u64>,
+}
+
+impl PaintLook {
+    /// Whether a livery's texture folder holds paint, looking at each folder once
+    fn has_paint(&mut self, dir: Option<&Path>) -> bool {
+        let Some(dir) = dir else {
+            return false;
+        };
+        if let Some(painted) = self.painted.get(dir) {
+            return *painted;
+        }
+        let painted = self.look_at(dir);
+        self.painted.insert(dir.to_path_buf(), painted);
+        painted
+    }
+
+    fn look_at(&mut self, dir: &Path) -> bool {
+        // Taken before the listing, so a picture that arrives in between changes the time
+        let mtime_ns = dir_mtime_ns(dir);
+        match holds_picture(dir) {
+            Ok(true) => true,
+            Ok(false) => {
+                if let Some(name) = dir.file_name() {
+                    let name = name.to_string_lossy().to_lowercase();
+                    self.empty.insert(name, mtime_ns);
+                }
+                false
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+            Err(e) => {
+                tracing::warn!(
+                    "[MSFSDetection] Cannot list {}, keeping its livery: {}",
+                    dir.display(),
+                    e
+                );
+                true
+            }
+        }
+    }
+}
+
 /// What every folder of one listing run shares
 pub(super) struct IndexContext<'a> {
     pub(super) registry: &'a ModelRegistry,
@@ -227,10 +287,11 @@ impl IndexContext<'_> {
         })
     }
 
-    pub(super) fn folder_models(&self, folder: &AircraftFolder) -> Vec<SourceModelInfo> {
+    pub(super) fn folder_models(&self, folder: &AircraftFolder) -> FolderModels {
         if !folder.cfg.liveries.is_empty() {
-            self.livery_models(folder)
-        } else if folder
+            return self.livery_models(folder);
+        }
+        let models = if folder
             .child_dirs
             .iter()
             .any(|(name, _)| name.starts_with("texture."))
@@ -238,11 +299,17 @@ impl IndexContext<'_> {
             self.texture_folder_models(folder)
         } else {
             self.single_folder_model(folder).into_iter().collect()
+        };
+        FolderModels {
+            models,
+            ..FolderModels::default()
         }
     }
 
-    /// One entry per [fltsim] livery: its own texture folder and fallbacks, then the shared folders
-    fn livery_models(&self, folder: &AircraftFolder) -> Vec<SourceModelInfo> {
+    /// One entry per [fltsim] livery: its own texture folder and fallbacks, then the shared folders.
+    /// A livery that names a texture folder without paint gets none.
+    fn livery_models(&self, folder: &AircraftFolder) -> FolderModels {
+        let mut look = PaintLook::default();
         let mut resolved_by_model: HashMap<Option<&str>, Option<ResolvedModel>> = HashMap::new();
         let mut models = Vec::new();
         for livery in &folder.cfg.liveries {
@@ -256,8 +323,11 @@ impl IndexContext<'_> {
             let Some(resolved) = resolved else {
                 continue;
             };
-            let mut texture_dirs = folder
-                .own_texture_dir(&livery.texture_folder)
+            let own_dir = folder.own_texture_dir(&livery.texture_folder);
+            if !livery.texture_folder.is_empty() && !look.has_paint(own_dir) {
+                continue;
+            }
+            let mut texture_dirs = own_dir
                 .map(|dir| texture_dirs_with_fallbacks(dir, self.package_root))
                 .unwrap_or_default();
             push_unique(
@@ -277,7 +347,10 @@ impl IndexContext<'_> {
             info.atc_id = livery.atc_id.clone();
             models.push(info);
         }
-        models
+        FolderModels {
+            models,
+            empty_texture_folders: look.empty,
+        }
     }
 
     /// No [fltsim] liveries: one entry per `texture.*` folder, named folder + suffix

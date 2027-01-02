@@ -1,6 +1,6 @@
 //! The observations WebSocket, which carries aircraft positions from every data source to remote browsers.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -29,6 +29,12 @@ const MAX_UNANSWERED_PINGS: u8 = 3;
 const SEND_LIMIT: Duration = Duration::from_secs(10);
 /// How many requests of one page may wait to be served.
 const MAX_WAITING_REQUESTS: usize = 64;
+/// Tells the main window the number of a socket that has had its greeting, so that it sends that socket the earlier
+/// reports of aircraft being pushed back.
+const SOCKET_READY_EVENT: &str = "observations-socket-ready";
+/// The number of the next observations socket. No number is used twice while the app runs, also not after the server
+/// stopped and started again.
+static NEXT_SOCKET: AtomicU64 = AtomicU64::new(1);
 
 /// Observation data broadcast to remote clients
 /// Contains position data from any source (VATSIM, vNAS, RealTraffic)
@@ -90,6 +96,16 @@ pub struct SourceDropData {
     pub at: u64,
 }
 
+/// The earlier reports of one aircraft being pushed back, for a page that did not see the push begin
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AircraftHistoryData {
+    pub callsign: String,
+    pub observations: Vec<ObservationData>,
+    /// When VATSIM last listed the aircraft with no newer report (Unix timestamp in ms, the host clock), if it did
+    pub last_listed_at: Option<u64>,
+}
+
 /// Messages sent over the observations WebSocket
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase", tag = "type")]
@@ -106,6 +122,16 @@ pub enum ObservationMessage {
     #[serde(rename = "source_drops")]
     SourceDrops {
         drops: Vec<SourceDropData>,
+        sent_at: u64,
+    },
+
+    /// The earlier reports of an aircraft being pushed back, for one page that has just connected
+    #[serde(rename = "history")]
+    History {
+        /// The number of the socket it is for; every other socket passes it over
+        #[serde(skip)]
+        socket: u64,
+        aircraft: AircraftHistoryData,
         sent_at: u64,
     },
 
@@ -156,6 +182,16 @@ pub enum ObservationMessage {
     Heartbeat,
 }
 
+impl ObservationMessage {
+    /// Whether the socket of this number sends the message to its page
+    fn is_for(&self, id: u64) -> bool {
+        match self {
+            Self::History { socket, .. } => *socket == id,
+            _ => true,
+        }
+    }
+}
+
 /// Request from remote client (vNAS subscription or airport change)
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -181,6 +217,7 @@ pub struct ClientRequest {
 /// - `observations`: Batch of aircraft position updates
 /// - `removals`: Aircraft that have disconnected
 /// - `source_drops`: Sources whose data ended, with what each aircraft carries on from
+/// - `history`: After connect, the earlier reports of one aircraft being pushed back
 /// - `subscriptions`: Current vNAS subscriptions (when changed)
 /// - `session_facilities`: The session's airports with the subscriptions, when the airports change
 /// - `vnas_state`: vNAS connection state (when changed)
@@ -215,12 +252,15 @@ async fn handle_observations_websocket(
     let (requests, waiting) = mpsc::channel(MAX_WAITING_REQUESTS);
     let synced_airport = state.synced_airport.read().ok().and_then(|g| g.clone());
     let cache_generation = state.app_handle.state::<CacheGeneration>().announced();
+    let app_handle = state.app_handle.clone();
     let feed = SocketFeed {
+        id: next_socket_id(),
         greeting: greeting(
             synced_airport,
             is_realtraffic_active(&state),
             cache_generation,
         ),
+        on_greeted: Box::new(move |id| tell_main_window(&app_handle, id)),
         messages,
         stopped,
         requests,
@@ -232,6 +272,17 @@ async fn handle_observations_websocket(
     };
     // Requests run beside the relay, so a slow one holds up no aircraft, and one under way is never cut off
     tokio::join!(relay, serve_requests(&state, waiting));
+}
+
+fn next_socket_id() -> u64 {
+    NEXT_SOCKET.fetch_add(1, Ordering::Relaxed)
+}
+
+/// Asks the main window for the earlier reports that the page of a socket needs (see `SOCKET_READY_EVENT`).
+fn tell_main_window(app_handle: &tauri::AppHandle, id: u64) {
+    if let Err(e) = app_handle.emit_to("main", SOCKET_READY_EVENT, id) {
+        tracing::error!("[Observations WS] No earlier reports for socket {id}: {e}");
+    }
 }
 
 /// What a page is told first: the vNAS session and subscriptions with the model cache's generation, then the synced
@@ -306,8 +357,12 @@ enum SocketEnd {
 
 /// What a socket's relay works from.
 struct SocketFeed {
+    /// The socket's number, from `next_socket_id`; a page is never told it
+    id: u64,
     /// Sent before anything else
     greeting: Vec<ObservationMessage>,
+    /// Called with the socket's number once the greeting is sent
+    on_greeted: Box<dyn FnOnce(u64) + Send>,
     messages: broadcast::Receiver<ObservationMessage>,
     stopped: watch::Receiver<bool>,
     /// Takes the page's requests
@@ -332,6 +387,7 @@ where
     // After the host's own sleep one ping is due, not every one it slept through
     pings.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let relay = SocketRelay {
+        id: feed.id,
         sender,
         receiver,
         messages: feed.messages,
@@ -342,12 +398,13 @@ where
     tokio::select! {
         biased;
         _ = server_stopped(&mut stopped) => SocketEnd::ServerStopped,
-        end = relay.run(feed.greeting) => end,
+        end = relay.run(feed.greeting, feed.on_greeted) => end,
     }
 }
 
 /// One page's socket while it is open.
 struct SocketRelay<S, R> {
+    id: u64,
     sender: S,
     receiver: R,
     messages: broadcast::Receiver<ObservationMessage>,
@@ -362,12 +419,17 @@ where
     S: Sink<Message, Error = axum::Error> + Unpin,
     R: Stream<Item = Result<Message, axum::Error>> + Unpin,
 {
-    async fn run(mut self, greeting: Vec<ObservationMessage>) -> SocketEnd {
+    async fn run(
+        mut self,
+        greeting: Vec<ObservationMessage>,
+        on_greeted: Box<dyn FnOnce(u64) + Send>,
+    ) -> SocketEnd {
         for message in &greeting {
             if let Err(end) = self.send(message).await {
                 return end;
             }
         }
+        on_greeted(self.id);
         loop {
             if let Err(end) = self.step().await {
                 return end;
@@ -382,7 +444,8 @@ where
             frame = self.receiver.next() => self.receive(frame),
             _ = self.pings.tick() => self.ping().await,
             message = self.messages.recv() => match message {
-                Ok(message) => self.send(&message).await,
+                Ok(message) if message.is_for(self.id) => self.send(&message).await,
+                Ok(_) => Ok(()),
                 Err(_) => Err(SocketEnd::Lagged),
             },
         }
@@ -761,6 +824,29 @@ mod tests {
         let parsed: SourceDropData = serde_json::from_value(json).unwrap();
         assert_eq!(parsed.at, 3);
         assert_eq!(parsed.seed.map(|seed| seed.received_at), Some(2));
+    }
+
+    #[test]
+    fn history_message_has_its_wire_names_and_names_no_socket() {
+        let message = ObservationMessage::History {
+            socket: 7,
+            aircraft: AircraftHistoryData {
+                callsign: "DAL123".to_string(),
+                observations: vec![observation(None)],
+                last_listed_at: None,
+            },
+            sent_at: 4,
+        };
+        let json = serde_json::to_value(message).unwrap();
+        let sent = serde_json::to_value(observation(None)).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "type": "history",
+                "aircraft": { "callsign": "DAL123", "observations": [sent], "lastListedAt": null },
+                "sent_at": 4,
+            })
+        );
     }
 
     #[test]

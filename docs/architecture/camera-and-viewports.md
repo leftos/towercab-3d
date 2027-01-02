@@ -18,6 +18,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Send, clear or replay something between the main window and its insets (weather, settings, aircraft, models, a new message) | `stores/aircraftTimelineStore.ts` → `hooks/useAircraftModels.ts` → `types/shared-worker.ts` → `services/SettingsSharedWorkerService.ts` → `workers/shared-data.worker.ts` → `hooks/useSharedWorkerConsumer.ts` → `components/InsetApp.tsx` → `hooks/useInsetStoreSync.ts` → `hooks/useInsetStoreSync.test.ts`, `tests/insetModels.test.ts`, `tests/sourceDrops.test.ts` | [inset-architecture.md](../inset-architecture.md), "Communication Channels" |
 | Report something set in an inset back to the main window | `components/InsetApp.tsx` → `utils/insetCameraReporter.ts` → `types/shared-worker.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `utils/insetCamera.ts` → `stores/viewport/globalSettingsSync.ts` | [inset-architecture.md](../inset-architecture.md), "Persistence" |
 | How fast each view draws (frame caps, inset loop, frame timing, inset turns) | `components/CesiumViewer/CesiumViewer.tsx` (`targetFrameRate`, inset loop effect) → `utils/insetRenderLoop.ts` → `utils/insetTurns.ts` → `hooks/useInsetTurns.ts` → `hooks/useFrameListeners.ts` → `utils/performanceMonitor.ts` → `utils/frameStats.ts` → `hooks/useAgentHarness.ts` (`perf`, `insetTurns`) | [inset-architecture.md](../inset-architecture.md), "Rendering" |
+| What the performance monitor (F1) shows and copies (rows, figures, "Details", "Copy text") | `components/UI/PerformanceHUD.tsx` → `utils/performanceReport.ts` → `utils/performanceFacts.ts` → `utils/performanceMonitor.ts` → `utils/frameStats.ts` → `types/performance.ts` → `utils/copyText.ts` → `utils/performanceReport.test.ts`, `utils/performanceFacts.test.ts`, `utils/performanceMonitor.test.ts`, `components/UI/PerformanceHUD.test.ts` | "File map" below |
 | The viewport system | `stores/viewportStore.ts` → `components/Viewport/ViewportManager.tsx` → `components/Viewport/ViewportContainer.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `hooks/useDragResize.ts` | "Multi-Viewport Architecture" below, [inset-architecture.md](../inset-architecture.md) |
 | Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/insetRenderLoop.ts` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/settings/registry/scene.ts` | "Multi-Viewport Architecture" and "Step 1" below; "Hook Call Order" in the [index](../architecture.md) |
 
@@ -309,7 +310,7 @@ useBinocularCamera(viewer, viewportId, interpolatedAircraft, isInputEnabled), th
 useFrameListeners(viewer, { updateCameraPosition, setCameraGeoPosition, isInset, ... })
 
 - Attaches the Cesium scene's per-frame listeners once per viewer; every option is read through a ref refreshed on each render, so a re-render never re-attaches them
-- Phase marks for performanceMonitor, GPU timers (main viewport only) and the once-per-viewer `[GPU] Cesium renderer=...` log
+- Phase marks for performanceMonitor (the main viewport also gives it its viewer, which the monitor reads facts from), GPU timers (main viewport only) and the once-per-viewer `[GPU] Cesium renderer=...` log
 - In postRender: the weather store's updateCameraPosition and the auto-airport-switch position
 
 #### After useFrameListeners: useInsetTurns
@@ -347,11 +348,14 @@ useInsetTurns(viewer, { isInset, maxFps })
 - `services/towerPositionSave.ts`: what a Shift+click save writes, asks and tells
 - `services/towerPositionFiles.ts`: reads the tower positions the host serves
 - `src-tauri/src/mods/tower_positions.rs`: the tower position files on the host, merged view by view
-- `utils/frameStats.ts`: median/p95 over a rolling sample window
-- `utils/performanceMonitor.ts`: phase timers, GPU timers, longtask attribution, 300-frame window in dev builds
+- `utils/frameStats.ts`: rolling sample windows, with their median or mean and p95
+- `utils/performanceMonitor.ts`: phase timers, GPU timers, longtask attribution, 300-frame windows in every build
+- `utils/performanceReport.ts`: the monitor's rows, its "Details" lines and the copied text
+- `utils/performanceFacts.ts`: reads the setup, scene, settings and memory facts those tell
+- `components/UI/PerformanceHUD.tsx`: the monitor on screen
 - `types/airport.ts`: Airport data structures, tower height
 - `types/camera.ts`: ViewMode, FollowMode, CameraState, etc.
-- `types/performance.ts`: PerformanceMetrics, FrameWindowSummary
+- `types/performance.ts`: PerformanceMetrics, TimingSummary, FrameWindowSummary
 - `types/viewport.ts`: Viewport, ViewportLayout, etc.
 - `constants/camera.ts`: FOV/pitch limits, speeds
 

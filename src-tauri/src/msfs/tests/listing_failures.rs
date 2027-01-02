@@ -11,7 +11,7 @@ use crate::msfs::plan::{plan_index, stored_folder_fingerprints, IndexPlan};
 use crate::msfs::source::FSLTL_SOURCE;
 use crate::msfs::store::SourceIndex;
 use crate::msfs::tests::{
-    add_marker, age_stored_airplanes_mtime, age_stored_folder_mtime, airplanes, has_component,
+    paint, add_marker, age_stored_airplanes_mtime, age_stored_folder_mtime, airplanes, has_component,
     index_aig, index_aig_with_hook, livery_folder, model_named, read_cache, write_fixture,
     TempFolder,
 };
@@ -112,7 +112,7 @@ fn a_model_cfg_in_windows_1252_is_read_and_not_reindexed_each_time() {
         b"; caf\xE9 comment\n[models]\nnormal=..\\..\\AIGAIM_T_B738\\model\\B738.xml\n",
     )
     .expect("write model.cfg");
-    fs::create_dir_all(borrower.join("texture.TX")).expect("create texture folder");
+    paint(&borrower, "texture.TX");
 
     let first = index_aig(&package, &cache_dir);
     let model = model_named(&first, "T Encoded Model");
@@ -144,14 +144,14 @@ fn a_variation_base_container_is_recorded_and_reindexes_the_follower() {
         &owner.join("aircraft.cfg"),
         "[General]\nicao_type_designator=B738\n[fltsim.0]\ntitle=T Owner\ntexture=TX\n",
     );
-    fs::create_dir_all(owner.join("texture.TX")).expect("create owner texture folder");
+    paint(&owner, "texture.TX");
     let follower = airplanes(&package).join("AIGAIM_T_A321");
     write_fixture(
         &follower.join("aircraft.cfg"),
         "[General]\nicao_type_designator=A321\n[VARIATION]\nbase_container=..\\AIGAIM_T_B738\n\
          [fltsim.0]\ntitle=T Follower\ntexture=TX\n",
     );
-    fs::create_dir_all(follower.join("texture.TX")).expect("create follower texture folder");
+    paint(&follower, "texture.TX");
     let first = index_aig(&package, &cache_dir);
     assert!(
         first.iter().all(|model| model.model_name != "T Follower"),
@@ -201,7 +201,7 @@ fn a_new_unprefixed_folder_named_by_a_model_cfg_is_found_on_the_next_index() {
         &borrower.join("model.cp").join("model.cfg"),
         "[models]\nnormal=..\\..\\SharedBase\\model\\B738.xml\n",
     );
-    fs::create_dir_all(borrower.join("texture.TX")).expect("create borrower texture folder");
+    paint(&borrower, "texture.TX");
     let first = index_aig(&package, &cache_dir);
     assert!(
         first

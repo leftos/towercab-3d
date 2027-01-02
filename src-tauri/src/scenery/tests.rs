@@ -1,33 +1,21 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::slice;
 use std::sync::Mutex as SyncMutex;
 use std::time::Duration;
 
-use futures_util::stream;
 use futures_util::StreamExt;
 use minisign_verify::Signature;
-use sha2::{Digest, Sha256};
 use tokio::sync::{broadcast, oneshot};
 
 use crate::conversion::test_support::TempDir;
 use crate::scenery::commands::SceneryCommands;
 use crate::scenery::fetch::{client_builder, file_url, list_url};
 use crate::scenery::list::{parse_list, read_saved_list, signed_json, SceneryList};
+use crate::scenery::test_support::{
+    link_folder, run_in_turn, settle, sha256, tree, until_parked, Action, Signer, Step, TestSource,
+    LIST_URL,
+};
 use crate::scenery::*;
-
-const LIST_URL: &str =
-    "https://github.com/leftos/towercab-3d-scenery/releases/latest/download/scenery-1.txt";
-
-enum Step {
-    Bytes(Vec<u8>),
-    Fail,
-    /// Does what a test wants done at this point of the body.
-    Do(Action),
-    /// Tells the test the body got here, then waits for its signal.
-    Park(oneshot::Sender<()>, oneshot::Receiver<()>),
-}
-
-type Action = Box<dyn FnOnce() + Send>;
 
 /// What a test runs at one moment inside the store, once.
 #[derive(Clone, Default)]
@@ -43,87 +31,6 @@ impl Hook {
         if let Some(action) = action {
             action();
         }
-    }
-}
-
-/// Answers each URL once, with the steps a test gave; any other fetch fails.
-#[derive(Clone, Default)]
-struct TestSource(Arc<SyncMutex<Answers>>);
-
-#[derive(Default)]
-struct Answers {
-    steps: HashMap<String, Vec<Step>>,
-    hooks: HashMap<String, Action>,
-    fetched: Vec<String>,
-}
-
-impl TestSource {
-    fn answer(&self, url: impl Into<String>, steps: Vec<Step>) {
-        self.0.lock().unwrap().steps.insert(url.into(), steps);
-    }
-
-    fn on_fetch(&self, url: impl Into<String>, hook: impl FnOnce() + Send + 'static) {
-        self.0
-            .lock()
-            .unwrap()
-            .hooks
-            .insert(url.into(), Box::new(hook));
-    }
-
-    fn fetched(&self) -> Vec<String> {
-        self.0.lock().unwrap().fetched.clone()
-    }
-}
-
-impl ScenerySource for TestSource {
-    fn fetch(&self, url: &str) -> Body {
-        let mut answers = self.0.lock().unwrap();
-        answers.fetched.push(url.to_string());
-        if let Some(hook) = answers.hooks.remove(url) {
-            hook();
-        }
-        let steps = answers
-            .steps
-            .remove(url)
-            .unwrap_or_else(|| vec![Step::Fail]);
-        stream::iter(steps)
-            .filter_map(|step| async move {
-                match step {
-                    Step::Bytes(bytes) => Some(Ok(bytes)),
-                    Step::Fail => Some(Err(FetchError("the test's failure".to_string()))),
-                    Step::Do(action) => {
-                        action();
-                        None
-                    }
-                    Step::Park(reached, go_on) => {
-                        reached.send(()).expect("the test waits for the park");
-                        go_on.await.expect("the test releases the park");
-                        None
-                    }
-                }
-            })
-            .boxed()
-    }
-}
-
-struct Signer(minisign::KeyPair);
-
-impl Signer {
-    fn new() -> Self {
-        Self(
-            minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::Ed25519)
-                .expect("key pair"),
-        )
-    }
-
-    fn key(&self) -> PublicKey {
-        PublicKey::from_base64(&self.0.pk.to_base64()).expect("public key")
-    }
-
-    fn sign(&self, json: &str) -> Vec<u8> {
-        let signature =
-            minisign::sign(None, &self.0.sk, json.as_bytes(), None, None).expect("signature");
-        [signature.to_string().as_bytes(), json.as_bytes()].concat()
     }
 }
 
@@ -203,11 +110,6 @@ impl Published {
         }
         json
     }
-}
-
-fn sha256(content: &[u8]) -> String {
-    let digest = Sha256::digest(content);
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn file_json(name: &str, content: &[u8]) -> serde_json::Value {
@@ -1183,22 +1085,6 @@ async fn an_airport_carries_the_cab_the_list_gives_it() {
 
 // ----- Install -----
 
-/// Everything below a folder: files with their contents, folders with none.
-fn tree(folder: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
-    let mut found = BTreeMap::new();
-    for entry in fs::read_dir(folder).into_iter().flatten() {
-        let path = entry.expect("entry").path();
-        if path.is_dir() {
-            found.extend(tree(&path));
-            found.insert(path, None);
-        } else {
-            let content = fs::read(&path).expect("file");
-            found.insert(path, Some(content));
-        }
-    }
-    found
-}
-
 impl Fixture {
     fn airport(&self, code: &str) -> PathBuf {
         self.root().join("files").join(code)
@@ -1242,7 +1128,7 @@ impl Fixture {
 
     /// Forgets the fetches so far.
     fn clear_fetched(&self) {
-        self.source.0.lock().unwrap().fetched.clear();
+        self.source.clear_fetched();
     }
 
     /// Makes the fetch of a file wait; gives the signal that it does, and the one to go on.
@@ -1298,38 +1184,6 @@ impl Fixture {
         ];
         self.source.answer(airport.url(name), steps);
         (is_reached, go_on)
-    }
-}
-
-/// Waits until a running task is parked in a fetch.
-async fn until_parked<T: fmt::Debug>(
-    task: &mut tokio::task::JoinHandle<T>,
-    reached: oneshot::Receiver<()>,
-) {
-    tokio::select! {
-        reached = reached => reached.expect("the fetch is answered"),
-        ended = task => panic!("ended before its fetch: {ended:?}"),
-    }
-}
-
-/// Runs a test on one async thread and one file thread, which makes `settle` exact.
-fn run_in_turn(test: impl std::future::Future<Output = ()>) {
-    tokio::runtime::Builder::new_current_thread()
-        .max_blocking_threads(1)
-        .enable_time()
-        .build()
-        .expect("runtime")
-        .block_on(test);
-}
-
-/// Lets every task go as far as it can: each round runs all tasks that are ready and all file
-/// work they queued, and an install has far fewer steps than there are rounds.
-async fn settle() {
-    for _ in 0..200 {
-        tokio::task::yield_now().await;
-        tokio::task::spawn_blocking(|| ())
-            .await
-            .expect("file thread");
     }
 }
 
@@ -2158,22 +2012,6 @@ impl Drop for Undeletable {
         // The folder may be gone; the test's own assertions cover that.
         let _ = fs::set_permissions(&self.folder, fs::Permissions::from_mode(0o755));
     }
-}
-
-#[cfg(windows)]
-fn link_folder(link: &Path, target: &Path) {
-    let mklink = std::process::Command::new("cmd")
-        .args(["/c", "mklink", "/J"])
-        .arg(link)
-        .arg(target)
-        .output();
-    let output = mklink.expect("run mklink");
-    assert!(output.status.success(), "mklink /J failed: {output:?}");
-}
-
-#[cfg(unix)]
-fn link_folder(link: &Path, target: &Path) {
-    std::os::unix::fs::symlink(target, link).expect("symlink");
 }
 
 impl Fixture {

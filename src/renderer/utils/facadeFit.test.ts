@@ -50,6 +50,7 @@ import {
   windowHashes,
   windowLit,
 } from '@/utils/facadeFit'
+import { openingFault } from '@/utils/facadeFit.test-support'
 import { FACADE_GRAMMARS, FACADE_LIGHTS } from '@/utils/facadeShader'
 
 type Vec3 = readonly [number, number, number]
@@ -134,26 +135,7 @@ const GENERIC = FACADE_GRAMMARS[FacadeClass.GENERIC]
 
 /** Whether the opening holding a point lies whole between the run's end piers and the face's bands. */
 function expectWholeOpening(fit: FacadeFit, match: FaceMatch, grammar: FitGrammar, label: string, levels = 0): void {
-  const closed = match.length < 0
-  const length = Math.abs(match.length)
-  const pier = closed ? 0 : FACADE_PIER_M
-  const i = Math.floor(fit.cell[0])
-  const j = Math.floor(fit.cell[1])
-  const eps = 1e-6
-  if (closed) {
-    const bays = length / fit.bay
-    expect(Math.abs(bays - Math.round(bays)), label).toBeLessThan(1e-6)
-    expect(i, label).toBeGreaterThanOrEqual(0)
-    expect(i, label).toBeLessThan(Math.round(bays))
-  } else {
-    expect(pier + (i + grammar.lo[0]) * fit.bay, label).toBeGreaterThanOrEqual(pier - eps)
-    expect(pier + (i + grammar.hi[0]) * fit.bay, label).toBeLessThanOrEqual(length - pier + eps)
-  }
-  const wall = match.h1 - match.h0
-  const bands = fittedBands(wall, fittedRows(wall, grammar, levels))
-  const bottom = match.h0 + bands.base
-  expect(bottom + (j + grammar.lo[1]) * fit.pitch, label).toBeGreaterThanOrEqual(bottom - eps)
-  expect(bottom + (j + grammar.hi[1]) * fit.pitch, label).toBeLessThanOrEqual(match.h1 - bands.parapet + eps)
+  expect(openingFault(fit, match, grammar, levels), label).toBeUndefined()
 }
 
 describe('matchFace', () => {
@@ -291,6 +273,7 @@ describe('fitOpening', () => {
     for (const prisms of [RECT, L, U, COURTYARD, NOTCH, KINK, JOG, ROUND16, ARC]) {
       const built = tableOf(prisms)
       const openings = grammars.map(() => 0)
+      const faults: string[] = []
       prismRings(prisms[0]).forEach((ring, r) => {
         for (let e = 0; e < ring.length; e++) {
           const length = edgeLength(prisms[0], r, e)
@@ -299,16 +282,19 @@ describe('fitOpening', () => {
               const { point, normal } = onEdge(prisms[0], r, e, along, z)
               const match = matchAt(built, point, normal)
               if (match === undefined) continue
+              const height = heightAt(built, point)
               grammars.forEach((grammar, g) => {
-                const fit = fitOpening(match, heightAt(built, point), grammar, 0)
+                const fit = fitOpening(match, height, grammar, 0)
                 if (!fit.opening) return
                 openings[g]++
-                expectWholeOpening(fit, match, grammar, `edge ${e} at ${along.toFixed(2)}, ${z}`)
+                const fault = openingFault(fit, match, grammar)
+                if (fault !== undefined) faults.push(`edge ${e} at ${along.toFixed(2)}, ${z}: ${fault}`)
               })
             }
           }
         }
       })
+      expect(faults.slice(0, 5), `${faults.length} broken openings`).toEqual([])
       for (const count of openings) expect(count).toBeGreaterThan(0)
     }
   })

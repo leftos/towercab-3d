@@ -12,19 +12,22 @@
  * - Aircraft observations (for inset-local interpolation)
  * - The earlier samples of aircraft being pushed back, once to each new inset
  *
+ * In the desktop app it also relays the aircraft to remote browsers, with the same earlier samples for each that connects.
+ *
  * @see shared-data.worker.ts - SharedWorker implementation
  * @see useSharedWorkerConsumer - Inset consumer hook
  */
 
 import { modService } from '@/services/ModService'
 import { isLivePlayback } from '@/stores/timeline/drawnSamples'
-import { historiesOfPushes, type PushHistory } from '@/stores/timeline/pushHistory'
+import { type AircraftHistory, historiesOfPushes, type PushHistory } from '@/stores/timeline/pushHistory'
 import { serializedWeather } from '@/utils/serializedWeather'
 import { insetTowerHeight } from '@/utils/towerHeight'
 import {
   registerBroadcastCallbacks,
   registerClearBroadcastCallback,
   registerDropBroadcastCallback,
+  registerHistoryBroadcastCallback,
   useAircraftTimelineStore,
 } from '../stores/aircraftTimelineStore'
 import { useAirportStore } from '../stores/airportStore'
@@ -34,7 +37,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { useViewportStore } from '../stores/viewportStore'
 import { useWeatherStore } from '../stores/weatherStore'
 import type { AircraftMetadata, AircraftObservation } from '../types/aircraft-timeline'
-import type { RemoteObservationData } from '../types/remote'
+import type { RemoteAircraftHistory, RemoteObservationData } from '../types/remote'
 import type {
   SceneryErrorReport,
   SerializedAirport,
@@ -49,6 +52,8 @@ import SharedDataWorkerUrl from '../workers/shared-data.worker.ts?sharedworker&u
 import type { ModelInfo } from './AircraftModelService'
 
 const SETTINGS_DEBOUNCE_MS = 100
+/** The host's event for a browser that has connected, with the number of its socket (server/observations.rs) */
+const SOCKET_READY_EVENT = 'observations-socket-ready'
 
 /**
  * Convert one live observation into the shape the host broadcasts to remote browsers.
@@ -92,6 +97,23 @@ export function toRemoteObservation({
   }
 }
 
+/** Convert the earlier samples of one aircraft into the shape the host sends a browser that has just connected. */
+function toRemoteHistory({
+  callsign,
+  observations,
+  metadata,
+  metadataBySource,
+  lastListedAt,
+}: AircraftHistory): RemoteAircraftHistory {
+  // The samples are never of ADS-B, so neither is what is told of them
+  const told = metadataBySource?.others ?? metadata
+  return {
+    callsign,
+    observations: observations.map((observation) => toRemoteObservation({ callsign, observation, metadata: told })),
+    lastListedAt,
+  }
+}
+
 /** What an inset draws an aircraft's model with, as one string: a model is sent again only when this changes. */
 function modelKey({ modelUrl, wantedUrl, scale, rotationOffset, isFsltl }: ModelInfo): string {
   return `${modelUrl}|${wantedUrl ?? modelUrl}|${scale.x},${scale.y},${scale.z}|${rotationOffset ?? 0}|${isFsltl === true}`
@@ -119,6 +141,12 @@ class SettingsSharedWorkerService {
   private unsubscribers: (() => void)[] = []
   /** The key of the model sent for each callsign. While an inset is open it holds what the worker's cache holds. */
   private sentModels = new Map<string, string>()
+  /**
+   * Settles, and never fails, once the host has taken every history sent to a browser so far. A later relay waits for it
+   * before its own call: nothing keeps two calls to the host in order, and a small removal that overtook a large history
+   * would bring the aircraft back.
+   */
+  private sentHistories: Promise<void> = Promise.resolve()
 
   /**
    * Initialize the service - creates SharedWorker and sets up subscriptions
@@ -198,6 +226,7 @@ class SettingsSharedWorkerService {
       this.subscribeToStoreChanges()
 
       this.registerTimelineCallbacks()
+      void this.followNewBrowsers()
 
       this.isInitialized = true
       console.log('[SettingsSharedWorkerService] Initialization complete')
@@ -213,7 +242,20 @@ class SettingsSharedWorkerService {
       (callsigns) => this.broadcastRemovals(callsigns),
     )
     registerDropBroadcastCallback((drops) => this.broadcastSourceDrops(drops))
+    registerHistoryBroadcastCallback((history) => this.broadcastHistory(history))
     registerClearBroadcastCallback(() => this.broadcastCleared())
+  }
+
+  /** Have the host tell of each browser that connects, to send it a history (desktop app only) */
+  private async followNewBrowsers(): Promise<void> {
+    try {
+      if (isRemoteMode()) return
+      const { listen } = await import('@tauri-apps/api/event')
+      const unlisten = await listen<number>(SOCKET_READY_EVENT, ({ payload }) => this.sendHistoryToBrowser(payload))
+      this.unsubscribers.push(unlisten)
+    } catch (error) {
+      console.error('[SettingsSharedWorkerService] New browsers get no earlier reports; listening failed:', error)
+    }
   }
 
   /**
@@ -504,19 +546,53 @@ class SettingsSharedWorkerService {
   }
 
   /**
-   * Send a new inset, and no other, the earlier samples of the aircraft being pushed back, so that it shows the same tugs.
-   * Nothing is sent without such an aircraft, or while a replay or an opened file plays. The store is read and the message
-   * posted in one go, so that the history stands at one point among the live reports.
+   * The earlier samples of the aircraft being pushed back, or null when there is no such aircraft or while a replay or an
+   * opened file plays. The store is read and the time taken in one go, so that the history stands at one point among the
+   * live reports: the caller sends it, or has later reports wait for it, before it does anything else.
    */
-  private sendPushHistory(viewportId: string): void {
-    if (!isLivePlayback()) return
+  private readPushHistory(): PushHistory | null {
+    if (!isLivePlayback()) return null
     const sentAt = Date.now()
     const { timelines, getInterpolatedState } = useAircraftTimelineStore.getState()
     const drawnAt = (callsign: string) => getInterpolatedState(callsign, sentAt)?.displayTime ?? null
     const aircraft = historiesOfPushes(timelines.values(), drawnAt)
-    if (aircraft.length === 0) return
-    const payload: PushHistory = { sentAt, aircraft }
-    this.postMessage({ type: 'aircraft-history', payload, viewportId, source: 'main' })
+    return aircraft.length > 0 ? { sentAt, aircraft } : null
+  }
+
+  /**
+   * Send a new inset, and no other, the earlier samples of the aircraft being pushed back, so that it shows the same tugs.
+   */
+  private sendPushHistory(viewportId: string): void {
+    const payload = this.readPushHistory()
+    if (payload) this.postMessage({ type: 'aircraft-history', payload, viewportId, source: 'main' })
+  }
+
+  /** Hand a history that the host sent this browser's page on to each of its insets. */
+  private broadcastHistory(payload: PushHistory): void {
+    for (const { id } of useViewportStore.getState().getInsetViewports()) {
+      this.postMessage({ type: 'aircraft-history', payload, viewportId: id, source: 'main' })
+    }
+  }
+
+  /** Send the browser whose socket has this number, and no other, the earlier samples of the aircraft being pushed back. */
+  private sendHistoryToBrowser(socket: number): void {
+    const history = this.readPushHistory()
+    if (!history) return
+    const sent = this.relayHistoryToRemote(socket, history)
+    this.sentHistories = this.sentHistories.then(() => sent)
+  }
+
+  /** Relay a history to one remote browser via Tauri commands, one for each aircraft. */
+  private async relayHistoryToRemote(socket: number, { sentAt, aircraft }: PushHistory): Promise<void> {
+    const relay = async (history: AircraftHistory): Promise<void> => {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core')
+        await invoke('send_aircraft_history', { socket, aircraft: toRemoteHistory(history), sentAt })
+      } catch (error) {
+        console.error(`[SettingsSharedWorkerService] Failed to relay the history of ${history.callsign}:`, error)
+      }
+    }
+    await Promise.all(aircraft.map(relay))
   }
 
   /**
@@ -554,12 +630,14 @@ class SettingsSharedWorkerService {
       metadata: AircraftMetadata
     }>,
   ): Promise<void> {
+    const earlierHistories = this.sentHistories
     try {
       const { invoke } = await import('@tauri-apps/api/core')
 
       // Convert to ObservationData format
       const data = observations.map(toRemoteObservation)
 
+      await earlierHistories
       await invoke('broadcast_observations', { observations: data })
     } catch (error) {
       // Silently ignore - Tauri may not be available or command may fail
@@ -571,8 +649,10 @@ class SettingsSharedWorkerService {
    * Relay aircraft removals to remote browsers via Tauri command.
    */
   private async relayRemovalsToRemote(callsigns: string[]): Promise<void> {
+    const earlierHistories = this.sentHistories
     try {
       const { invoke } = await import('@tauri-apps/api/core')
+      await earlierHistories
       await invoke('broadcast_aircraft_removals', { callsigns })
     } catch (error) {
       // Silently ignore
@@ -585,9 +665,11 @@ class SettingsSharedWorkerService {
    * reads the age of each drop and seed.
    */
   private async relaySourceDropsToRemote(drops: SourceDrop[]): Promise<void> {
+    const earlierHistories = this.sentHistories
     try {
       const { invoke } = await import('@tauri-apps/api/core')
       const data = drops.map((drop) => ({ ...drop, seed: drop.seed && toRemoteObservation(drop.seed) }))
+      await earlierHistories
       await invoke('broadcast_source_drops', { drops: data, sentAt: Date.now() })
     } catch (error) {
       // Silently ignore
