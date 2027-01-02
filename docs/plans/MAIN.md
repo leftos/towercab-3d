@@ -4,11 +4,8 @@
 
 ## Hotfix
 
-- [ ] TC3D-1060 Put the whole converter of main into the hotfix 0.4.1 · release vHotfix
-
-## Do first
-
-- [ ] TC3D-1063 Stop the facade fit test from timing out on a busy machine · release vNext — Urgent · Tooling and CI
+- [/] TC3D-1060 Put the whole converter of main into the hotfix 0.4.1 · release vHotfix
+- [/] TC3D-1064 Stand the flaperons of AIG's 787 level, and leave the fuel hose off FSLTL's CJ4 and King Air · release vHotfix
 
 ## Cleared runways
 
@@ -28,9 +25,9 @@
 ## Night lights
 
 - [ ] TC3D-1026 Light aircraft and airports at night · release vNext
-  - [ ] TC3D-1028 Draw lamps with a glow over haze and fog, for aircraft and airport lights alike · release vNext
   - [ ] TC3D-870 Draw the lights of aircraft at night: beacon, strobes, wingtips, then landing and taxi lights · release vNext
   - [ ] TC3D-71 Design airport lighting: runway, approach and taxiway lights and stop bars · release vNext
+  - [ ] TC3D-1068 Merge feat/night-lights to main (#291)
 
 ## Custom scenery
 
@@ -102,7 +99,6 @@
 ### No milestone
 - [ ] TC3D-786 Build up rain and snow on the ground, and let taxiing and departing aircraft kick it up · release vNext
   - [ ] TC3D-938 Keep lakes and rivers open water when snow lies · release vNext
-    - [ ] TC3D-1019 Fetch and keep the lake and river file of an airport in the host · release vNext
     - [ ] TC3D-1020 Draw lakes and rivers free of snow from the downloaded shapes · release vNext
     - [!] TC3D-1021 Publish the lake and river files with the signed scenery list · release vNext
   - [ ] TC3D-958 Keep shadows visible on lying snow · release vNext+1
@@ -185,8 +181,9 @@
 - [ ] TC3D-953 Keep checksums of the FSLTL and AIG models that were checked, and list what a mod update changed · ships when ready
 - [ ] TC3D-964 Let a model from the mods folder win over a stand-in of another type · release vNext+1
 - [ ] TC3D-1031 Count and clear the model cache right while files are swept or locked · release vNext+1
-- [ ] TC3D-1053 Skip a livery whose texture folder is missing or empty · release vNext
 - [ ] TC3D-1054 Match AIG liveries whose airline code or type is wrong in the package
+- [ ] TC3D-1066 Draw a DR40 with FSLTL's DR400 · release vNext+1
+- [ ] TC3D-1067 Check the ailerons of FSLTL's DA40 and the elevator of its TBM9 for a turned pose
 
 ## Aircraft motion model
 
@@ -385,7 +382,6 @@
 - [ ] TC3D-210 Replace the terrain flattening with the greenfield airfield surface · release vNext
 - [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext
   - [ ] TC3D-945 Send a new inset or browser the recent reports of each aircraft, so that it shows the tugs already there · release vNext
-    - [/] TC3D-1033 Send a newly connected browser the reports of aircraft being pushed back · release vNext
   - [ ] TC3D-934 Record real pushbacks and set the tug's thresholds from them · release vNext+1
   - [ ] TC3D-935 Switch the pushback tugs on, with their setting and guide · release vNext
 - [ ] TC3D-725 Show live CRC displays on the monitors of the tower cab, and zoom to the real window · release vNext
@@ -463,7 +459,8 @@
 - [ ] TC3D-1000 Keep an inset's scenery error listed when official scenery is read again unchanged · release vNext+1
 - [ ] TC3D-1002 Remove the light and dark bands on a distant aircraft's fuselage when zoomed in from the cab
 - [ ] TC3D-1041 Keep the frame rate when zooming in on distant buildings · release vNext
-- [ ] TC3D-1050 Show in the performance monitor what a screenshot needs to explain a slow picture · release vNext
+- [/] TC3D-1050 Show in the performance monitor what a screenshot needs to explain a slow picture · release vNext
+- [ ] TC3D-1065 Stand the built-in PA-28 on the ground, and check the other built-in models · release vNext+1
 
 ## Design files
 
