@@ -9,7 +9,11 @@ The owner's rulings on the v0.4 video hold here, unless one is changed below. It
 - Captions name each feature; no voice. Music is licensed, with credit, and the owner hears the choice before the edit.
 - Labels and datablocks stay out, but for a shot or two that need them.
 - Traffic comes from YAAT training scenarios, never from a CRC session or real traffic.
-- FSLTL aircraft are shown with credit, and Bing imagery stays.
+- Only FSLTL and built-in aircraft are shown, FSLTL with credit: every shot is checked for AIG models, and none is picked. Bing imagery stays.
+- CRC's displays are shown on the cab monitors, with the credit below. As a precaution from the research, not an owner's ruling: no VATSIM name or logo on the end card, and no callsigns of live members in the picture.
+- New credits beside those of the last video. On the end card, long enough to read, and in the description: "Buildings, lakes and airport details: © OpenStreetMap contributors, available under the Open Database License - https://www.openstreetmap.org/copyright" (in place of the line on buildings).
+
+  In the description: "Airport data: X-Plane Scenery Gateway and its contributors (GPL-2.0) - https://gateway.x-plane.com" and "Radar displays: CRC by the vNAS team, © Ross Alan Carlson - https://vnas.vatsim.net/crc".
 - Only what ships is filmed, from an optimized build of the release's locked code, drawn frame by frame on a builder (`scripts/dev/film/film.ts --render`) and joined by `scripts/dev/film/cut/cut.ts`.
 - Shots are approved as test pictures before filming, and a rough cut before the final takes.
 
@@ -41,11 +45,10 @@ A shot whose feature does not ship leaves, and its seconds go first to shots 12 
 ## Open, for the owner
 
 - The music: another track by the same composer, or a new search; asked with a page to listen to.
-- Shot 11 shows a CRC display. Whether CRC's picture may be shown in a published video is looked up first, as for the imagery and FSLTL last time.
 
 ## Steps
 
-1. Terms of anything new that is shown, the YAAT scenarios for the traffic, and the shot list as a film plan, with a test picture of each shot's start and end as soon as its feature is on main.
+1. The YAAT scenarios for the traffic, and the shot list as a film plan, with a test picture of each shot's start and end as soon as its feature is on main.
 2. The owner approves the test pictures and the music.
 3. At the code lock: a rough cut, the owner's review, the final takes, the final cut.
 4. The release, with the video on YouTube and linked at the top of its notes.
