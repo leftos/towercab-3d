@@ -52,6 +52,8 @@ export interface PlacedLamp {
   width: number
   /** Radius of the glow round a lamp of an aircraft close by, metres; 0 for a lamp on the ground */
   haloM: number
+  /** Whether it is light thrown on what stands within `haloM`, `width` strong, and no lamp */
+  isWash?: boolean
 }
 
 /** Numbers each lamp takes in the buffer */
@@ -87,7 +89,7 @@ export function packLamp(data: Float32Array, index: number, lamp: PlacedLamp): v
   data[o + 17] = rule
   data[o + 18] = width
   data[o + 19] = haloM
-  data[o + 20] = look.isPure ? 1 : 0
+  data[o + 20] = lamp.isWash ? 2 : look.isPure ? 1 : 0
   data[o + 21] = look.isHelpedByDay ? 1 : 0
 }
 

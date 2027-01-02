@@ -6,6 +6,7 @@ import type { Runway } from '@/types/airport'
 import type { InterpolatedAircraftState } from '@/types/vatsim'
 import type { DrawnAircraft } from '@/utils/aircraft/drawnAircraft'
 import { AircraftLampFill } from '@/utils/lamps/aircraftLampFill'
+import { beaconTrial } from '@/utils/lamps/aircraftLampTable'
 import { lampsOfAirport, placeAirportLamps } from '@/utils/lamps/airportLampFill'
 import { LampLayer, lampSize } from '@/utils/lamps/lampLayer'
 import { airportLightSetting } from '@/utils/lamps/lampMath'
@@ -27,6 +28,7 @@ interface LampLayers {
   airport: LampLayer
   aircraft: LampLayer
   size: Cesium.Cartesian4
+  beacon: typeof beaconTrial
   /** How often the airport's lights were put on the ground */
   placed: number
 }
@@ -45,6 +47,7 @@ export function useLamps(viewer: Cesium.Viewer | null, options: LampOptions): vo
       airport: new LampLayer(viewer),
       aircraft: new LampLayer(viewer),
       size: lampSize,
+      beacon: beaconTrial,
       placed: 0,
     }
     const inputs = () => {

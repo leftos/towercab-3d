@@ -10,6 +10,58 @@ export type AircraftLampKind = 'navRed' | 'navGreen' | 'navWhite' | 'beacon' | '
 export interface AircraftLamp {
   kind: AircraftLampKind
   at: Vector
+  /** Set for the red light a beacon throws on what is near it, in place of the lamp itself */
+  wash?: { radiusM: number; strength: number; isGround: boolean }
+}
+
+/** Trial only: how strong the beacons are, and whether they stay lit for a picture; a stills plan sets it in the page */
+export const beaconTrial: { mode: 'A' | 'B' | 'C'; isHeld: boolean } = { mode: 'A', isHeld: false }
+
+interface BeaconStrength {
+  /** Times the width of its glow from afar, and the radius of that glow close by in metres */
+  width: number
+  haloM: number
+  /** Its red light on the aircraft and on the ground below */
+  skin: { radiusM: number; strength: number } | null
+  ground: { radiusM: number; strength: number } | null
+}
+
+export const BEACON_STRENGTH: Readonly<Record<typeof beaconTrial.mode, BeaconStrength>> = {
+  A: { width: 1, haloM: 0.88, skin: null, ground: null },
+  B: {
+    width: 1.6,
+    haloM: 2.25,
+    skin: { radiusM: 5, strength: 0.5 },
+    ground: { radiusM: 11, strength: 0.35 },
+  },
+  C: {
+    width: 2.3,
+    haloM: 4.5,
+    skin: { radiusM: 7, strength: 0.65 },
+    ground: { radiusM: 16.5, strength: 0.5 },
+  },
+}
+
+/** How far the ground is below the beacon under the belly, metres */
+const BELLY_BEACON_HEIGHT_M = 1.3
+
+/**
+ * The lights in the order they are drawn, with the red light of the beacons first. A strobe's flash is drawn over the
+ * landing lights beside it, and so is a beacon that throws light.
+ */
+export function inDrawingOrder(lamps: readonly AircraftLamp[]): AircraftLamp[] {
+  const { skin, ground } = BEACON_STRENGTH[beaconTrial.mode]
+  const rank = ({ kind }: AircraftLamp) => (kind === 'strobe' ? 2 : Number(kind === 'beacon' && skin !== null))
+  const ordered = [...lamps].sort((a, b) => rank(a) - rank(b))
+  const beacons = lamps.filter(({ kind }) => kind === 'beacon')
+  if (!skin || !ground || beacons.length === 0) return ordered
+  const belly = beacons.reduce((low, lamp) => (lamp.at[2] < low.at[2] ? lamp : low))
+  const below: Vector = [belly.at[0], belly.at[1], belly.at[2] - BELLY_BEACON_HEIGHT_M]
+  return [
+    { kind: 'beacon', at: below, wash: { ...ground, isGround: true } },
+    ...beacons.map((lamp) => ({ ...lamp, wash: { ...skin, isGround: false } })),
+    ...ordered,
+  ]
 }
 
 const sector = (colour: LampLook['colour'], candela: number, halfDeg: number): LampLook => ({
@@ -68,7 +120,7 @@ export const HALO_M: Readonly<Record<AircraftLampKind, number>> = {
   navGreen: 0.5,
   navWhite: 0.5,
   beacon: 1,
-  strobe: 1,
+  strobe: 0.67,
   taxi: 0.5,
   landing: 0.5,
 }

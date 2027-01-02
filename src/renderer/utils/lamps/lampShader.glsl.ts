@@ -13,7 +13,7 @@ in vec4 light;  // colour, candela
 in vec4 axis;   // along the beam; share of the light beside it, below 0 for a beam both ways
 in vec4 beam;   // cosines of the beam's outer and inner edge; flash period and shift, seconds
 in vec4 extra;  // seconds a flash is lit; rule; share of its full size; radius of an aircraft lamp's glow, metres
-in vec2 tint;   // whether its middle keeps its colour; whether it is helped along by day
+in vec2 tint;   // whether its middle keeps its colour, 2 for light thrown on things; whether it is helped along by day
 uniform mat4 u_toEye;
 uniform vec3 u_camera;
 uniform vec3 u_up;
@@ -39,6 +39,7 @@ out float v_sharp;  // how much of its core fog leaves
 out float v_pure;
 out float v_fall;  // how far from its middle half the glow is gone, px
 out float v_near;  // whether an aircraft lamp is so close that it has a size of its own
+out vec4 v_wash;  // for light thrown on things, its middle before the eye and its radius, metres
 
 ${HAZE_TRANSMITTANCE}
 
@@ -90,6 +91,7 @@ void main() {
   v_pure = tint.x;
   v_fall = 1.0;
   v_near = 0.0;
+  v_wash = vec4(0.0);
   vec4 eye = u_toEye * vec4(place.xyz, 1.0);
   if (isOut() || eye.z > -0.5) {
     return;
@@ -98,6 +100,14 @@ void main() {
   float dist = length(toLamp);
   vec3 ray = toLamp / dist;
   float seen = seenThroughAir(ray, dist);
+  if (tint.x > 1.5) {
+    vec4 middle = czm_projection * eye;
+    vec2 reach = vec2(czm_projection[0][0], czm_projection[1][1]) * extra.w / max(-eye.z - extra.w, 1.0);
+    gl_Position = vec4(middle.xy / middle.w + reach * corner, 0.0, 1.0);
+    v_light = vec4(light.rgb, extra.z * seen);
+    v_wash = vec4(eye.xyz, extra.w);
+    return;
+  }
   // Glasses that enlarge the picture also gather more light.
   float zoom = max(czm_projection[1][1] / 1.732, 1.0);
   bool isStepped = abs(extra.y - 1.0) < 0.5 || extra.y > 3.5;
@@ -119,9 +129,12 @@ void main() {
   float scatter = 1.0 - seen;
   float pxPerMetre = czm_projection[1][1] * 0.5 * u_viewport.y / -eye.z;
   float real = (extra.w > 0.0 ? 0.25 : 0.1) * pxPerMetre;
-  float core = max(mix(u_size.x, u_size.y, s) * px * extra.z, min(real, 12.0 * px));
-  float glow = core + u_size.z * px * extra.z * pow(s, 1.5) * (1.0 + 1.2 * scatter);
-  float halo = min(extra.w * pxPerMetre, 48.0 * px);
+  // A beacon that throws light has a wide, soft glow round a small middle, from afar too.
+  bool isThrown = extra.w > 1.5;
+  float core = max(mix(u_size.x, u_size.y, s) * px * (isThrown ? 1.0 : extra.z), min(real, 12.0 * px));
+  float spread = pow(isThrown ? max(s, 0.5) : s, 1.5);
+  float glow = core + u_size.z * px * extra.z * spread * (1.0 + 1.2 * scatter);
+  float halo = min(extra.w * pxPerMetre, (isThrown ? 160.0 : 48.0) * px);
   // The glow fades toward its edge, so it reaches farther than the halo an eye makes out.
   glow = max(glow, 2.5 * halo);
   v_near = smoothstep(3.0, 12.0, halo / px);
@@ -129,6 +142,11 @@ void main() {
   v_px = (glow + 1.0) * corner;
   gl_Position = vec4(ndc + v_px / u_viewport * 2.0, 0.0, 1.0);
   v_size = vec3(core, glow, u_size.w * (0.3 + 0.7 * s) * (1.0 + 0.6 * scatter) * (1.0 + 0.5 * v_near));
+  if (isThrown) {
+    v_size.z = 1.2;
+    v_pure = 1.0 - v_near;
+    v_near = 1.0;
+  }
   v_sharp = 1.0 - 0.45 * scatter;
   v_light = vec4(light.rgb, smoothstep(0.0, 1.0, level) * free);
 }
@@ -142,7 +160,27 @@ in float v_sharp;
 in float v_pure;
 in float v_fall;
 in float v_near;
+in vec4 v_wash;
+uniform vec2 u_viewport;
+uniform sampler2D u_depth;
+
+// Light thrown on whatever the picture shows within its radius, skin and ground alike.
+vec4 washColour() {
+  float raw = textureLod(u_depth, gl_FragCoord.xy / u_viewport, 0.0).r;
+  if (raw >= 1.0) {
+    discard;
+  }
+  vec4 eye = czm_windowToEyeCoordinates(gl_FragCoord.xy, raw);
+  float off = distance(eye.xyz / eye.w, v_wash.xyz) / v_wash.w;
+  float left = max(1.0 - off * off, 0.0);
+  return vec4(v_light.rgb * v_light.a * left * left, 0.0);
+}
+
 void main() {
+  if (v_wash.w > 0.0) {
+    out_FragColor = washColour();
+    return;
+  }
   float r = length(v_px);
   // Close by, the middle melts into the glow: a hard edge would look like a sticker.
   float from = mix(v_size.x - 0.7, 0.2 * v_size.x, v_near);

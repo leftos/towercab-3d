@@ -13,7 +13,10 @@ import {
   AIRCRAFT_LOOKS,
   type AircraftLamp,
   aimOf,
+  BEACON_STRENGTH,
+  beaconTrial,
   HALO_M,
+  inDrawingOrder,
   lampsBySize,
   lampsOfModel,
 } from '@/utils/lamps/aircraftLampTable'
@@ -27,8 +30,6 @@ const KEEPS_BEACON_MS = 5 * 60_000
 /** How far a light may lie under the skin of its model; those of wingtips, tail and beacons are placed less exactly */
 const BEAM_TOLERANCE_M = 0.5
 const TIP_TOLERANCE_M = 1.5
-/** How much wider than a steady lamp a strobe is drawn, so that it winks beside the landing lights */
-const STROBE_WIDTH = 1.5
 /**
  * From afar the whole aircraft is a few pixels wide, so its nose would hide the lights of its wings on some frames and
  * not on others. So its own body hides none: this is the least it lets through, and a share of the distance, since the
@@ -38,6 +39,9 @@ const FAR_TOLERANCE_M = 25
 const FAR_TOLERANCE_SHARE = 0.01
 const NEAR_M = 500
 const FAR_M = 1000
+/** The same for a beacon that throws light: the nose must not hide the one under the belly from ahead */
+const BEACON_NEAR_M = 100
+const BEACON_FAR_M = 400
 const TURNED_BACK_DEG = 180
 const START_LAMPS = 256
 
@@ -55,19 +59,17 @@ const isOn = (lamp: AircraftLamp, state: LightState): boolean => {
 function toleranceOf(kind: AircraftLamp['kind'], distanceM: number): number {
   const near = kind === 'landing' || kind === 'taxi' ? BEAM_TOLERANCE_M : TIP_TOLERANCE_M
   const far = Math.max(FAR_TOLERANCE_M, FAR_TOLERANCE_SHARE * distanceM)
-  const share = Cesium.Math.clamp((distanceM - NEAR_M) / (FAR_M - NEAR_M), 0, 1)
+  const isThrown = kind === 'beacon' && BEACON_STRENGTH[beaconTrial.mode].skin !== null
+  const [from, to] = isThrown ? [BEACON_NEAR_M, BEACON_FAR_M] : [NEAR_M, FAR_M]
+  const share = Cesium.Math.clamp((distanceM - from) / (to - from), 0, 1)
   return near + (far - near) * share
 }
 
 /** The share of its full size a light is drawn in; seen from above all keep theirs */
 function widthOf(kind: AircraftLamp['kind'], distanceM: number, sunDeg: number): number {
-  if (kind === 'strobe') return STROBE_WIDTH
+  if (kind === 'beacon') return BEACON_STRENGTH[beaconTrial.mode].width
   return kind === 'landing' ? landingWidth(distanceM, sunDeg) : 1
 }
-
-/** Puts the strobes last, so that a flash is drawn over the landing lights beside it */
-const strobesLast = (lamps: AircraftLamp[]): AircraftLamp[] =>
-  lamps.sort((a, b) => Number(a.kind === 'strobe') - Number(b.kind === 'strobe'))
 
 /** The lights of a viewer's aircraft, and what is remembered of their movement */
 export class AircraftLampFill {
@@ -100,26 +102,30 @@ export class AircraftLampFill {
       const lamps = shown ? this.lampsOf(shown, state) : this.farLamps(state)
       const turn = shown && shown.placement.rotationOffset !== TURNED_BACK_DEG ? -1 : 1
       const matrix = shown ? shown.model.modelMatrix : this.farMatrix(state)
-      for (const lamp of lamps) if (isOn(lamp, lights)) this.write(lamp, matrix, turn, origin, state.callsign)
+      const isInAir = state.inContact === false
+      for (const lamp of lamps) {
+        if (!isOn(lamp, lights) || (lamp.wash && (!isNight || (lamp.wash.isGround && isInAir)))) continue
+        this.write(lamp, matrix, turn, origin, state.callsign)
+      }
     }
     this.layer.changed(this.count)
   }
 
   private lampsOf({ url }: DrawnAircraft, { aircraftType }: InterpolatedAircraftState): AircraftLamp[] {
-    const key = `${url} ${aircraftType ?? ''} ${aircraftDimensionsService.isLoaded()}`
+    const key = `${beaconTrial.mode} ${url} ${aircraftType ?? ''} ${aircraftDimensionsService.isLoaded()}`
     const known = this.byModel.get(key)
     if (known) return known
-    const lamps = strobesLast(lampsOfModel(url, aircraftDimensionsService.getDimensions(aircraftType)))
+    const lamps = inDrawingOrder(lampsOfModel(url, aircraftDimensionsService.getDimensions(aircraftType)))
     this.byModel.set(key, lamps)
     return lamps
   }
 
   private farLamps({ aircraftType }: InterpolatedAircraftState): AircraftLamp[] {
-    const key = `far ${aircraftType ?? ''} ${aircraftDimensionsService.isLoaded()}`
+    const key = `${beaconTrial.mode} far ${aircraftType ?? ''} ${aircraftDimensionsService.isLoaded()}`
     const known = this.byModel.get(key)
     if (known) return known
     const { length, wingspan } = aircraftDimensionsService.getDimensions(aircraftType) ?? { length: 38, wingspan: 34 }
-    const lamps = strobesLast(lampsBySize({ noseM: length / 2, tailM: -length / 2, spanM: wingspan, groundM: 0 }))
+    const lamps = inDrawingOrder(lampsBySize({ noseM: length / 2, tailM: -length / 2, spanM: wingspan, groundM: 0 }))
     this.byModel.set(key, lamps)
     return lamps
   }
@@ -175,7 +181,10 @@ export class AircraftLampFill {
     const aim = aimOf(lamp)
     Cesium.Cartesian3.fromElements(turn * aim[0], -turn * aim[1], aim[2], axis)
     Cesium.Cartesian3.normalize(Cesium.Matrix4.multiplyByPointAsVector(matrix, axis, axis), axis)
-    const look = AIRCRAFT_LOOKS[lamp.kind]
+    const { wash, kind } = lamp
+    const known = AIRCRAFT_LOOKS[kind]
+    const look = kind === 'beacon' && beaconTrial.isHeld ? { ...known, flash: undefined } : known
+    const haloM = kind === 'beacon' ? BEACON_STRENGTH[beaconTrial.mode].haloM : HALO_M[kind]
     packLamp(layer.data, this.count++, {
       look,
       place: [place.x, place.y, place.z],
@@ -183,8 +192,9 @@ export class AircraftLampFill {
       shiftS: look.flash ? flashShiftS(`${name} ${lamp.kind}`, look.flash.periodS) : 0,
       toleranceM: toleranceOf(lamp.kind, distanceM),
       rule: LAMP_RULE.plain,
-      width: layer.isTopDown ? 1 : widthOf(lamp.kind, distanceM, this.sunDeg),
-      haloM: HALO_M[lamp.kind],
+      width: wash?.strength ?? (layer.isTopDown ? 1 : widthOf(kind, distanceM, this.sunDeg)),
+      haloM: wash?.radiusM ?? haloM,
+      isWash: wash !== undefined,
     })
   }
 }
