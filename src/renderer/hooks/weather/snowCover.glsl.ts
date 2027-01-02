@@ -1,4 +1,5 @@
 import { glslFloat } from '@/hooks/weather/cloudStage.glsl'
+import { PAVEMENT_SNOW } from '@/hooks/weather/pavementSnow.glsl'
 import { HAZE_LIGHT } from '@/utils/hazeStage.glsl'
 import { TERRAIN_ALPHA } from '@/utils/waterMark'
 
@@ -185,7 +186,7 @@ float openInCesiumFog(float dist) {
   float m = czm_fogVisualDensityScalar;
   return exp(-((m * s + m) * (s * (1.0 + m))));
 }
-
+${PAVEMENT_SNOW}
 // The scene colour of terrain or a tile with snow on it. dist and rd are the pixel's; bare has the scene's alpha in a.
 vec3 snowGround(vec4 bare, vec2 uv, float dist, vec3 rd) {
   float land = openShare(bare.a);
@@ -202,6 +203,10 @@ vec3 snowGround(vec4 bare, vec2 uv, float dist, vec3 rd) {
   // The grain frays the soft edges of the patches and the drifts.
   world += grain;
   float cover = openCover(world, footprint, roughness(bare.rgb, uv), grain) * level * land * openInCesiumFog(dist);
+  // A roof stands on pavement too, and keeps its snow.
+  if (isTerrain(bare.a) || atTerrain(uv, p)) {
+    cover *= 1.0 - clearedShare(p, world, dist, rd);
+  }
   float seen = u_hazeOn > 0.5 ? hazeTransmittance(u_hazeCameraHeight, rd.z, dist) : 1.0;
   vec3 haze = u_hazeOn > 0.5 ? hazeColor(rd.xy) : vec3(0.0);
   float clear = max(dot(bare.rgb - haze * (1.0 - seen), SNOW_GREY) / max(seen, 0.15), 0.0);

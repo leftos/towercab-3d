@@ -2,6 +2,7 @@ import * as Cesium from 'cesium'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { BLOWING_SNOW, type BlowingSnowKind } from '@/constants/weather'
 import { type Lightning, lightningNow } from '@/hooks/useLightning'
+import { type PavementMaskHolder, pavementUniforms } from '@/hooks/usePavementMask'
 import { createSnowPictures, destroySnowPictures, type SnowPictures } from '@/hooks/weather/blowingSnowPictures'
 import { type CloudFrame, cameraInFrame } from '@/hooks/weather/rainShare'
 import { groundStateInForce } from '@/stores/weather/groundState'
@@ -56,8 +57,18 @@ export function snowLightUniforms(scene: Cesium.Scene) {
   }
 }
 
-/** The uniforms of `SNOW_COVER` */
-export function snowUniforms(scene: Cesium.Scene, snow: SnowCover) {
+/**
+ * The uniforms of `SNOW_COVER`
+ *
+ * @param pavement - The mask of the pavement that is cleared
+ * @param frame - Reads the stage's frame
+ */
+export function snowUniforms(
+  scene: Cesium.Scene,
+  snow: SnowCover,
+  pavement: PavementMaskHolder,
+  frame: () => CloudFrame,
+) {
   const amounts = new Cesium.Cartesian4()
   const slope = new Cesium.Cartesian2()
   return {
@@ -71,6 +82,7 @@ export function snowUniforms(scene: Cesium.Scene, snow: SnowCover) {
       return Cesium.Cartesian2.fromElements(SNOW_SLOPE[0] - steeper, SNOW_SLOPE[1] - steeper, slope)
     },
     u_cesiumFogOn: () => (scene.fog.enabled && scene.fog.renderable ? 1 : 0),
+    ...pavementUniforms(scene, pavement, frame),
   }
 }
 

@@ -10,6 +10,7 @@ import {
 import { CLOUD_NOISE_RETRY_MS, CLOUD_STORM } from '@/constants/weather'
 import { useGroundWetness } from '@/hooks/useGroundWetness'
 import { useLightning } from '@/hooks/useLightning'
+import { pavementMaskCap, usePavementMask } from '@/hooks/usePavementMask'
 import { createBlowingSnow, useBlowingSnow, useSnowCover, useSnowOnTowers } from '@/hooks/useSnowCover'
 import type { WeatherStageForm } from '@/hooks/weather/compositeStage.glsl'
 import {
@@ -526,7 +527,7 @@ export function useDrawnFogSource(viewer: Cesium.Viewer | null, fogDrawn: boolea
 
 /** What the stage's uniform callbacks and pre-render listeners read, before any weather is written into it */
 function initialStageRefs(
-  parts: Pick<StageRefs, 'lightning' | 'wetGround' | 'snow' | 'isInset'>,
+  parts: Pick<StageRefs, 'lightning' | 'wetGround' | 'snow' | 'pavement' | 'isInset'>,
   wind: WindState,
   quality: WeatherStageQuality,
 ): StageRefs {
@@ -666,9 +667,11 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     preset,
   })
   useSnowOnTowers(viewer, gates.snow ? snowDepthMm : 0)
+  const pavement = usePavementMask(viewer, airportIcao, gates.snow, pavementMaskCap(isInset))
 
   const quality = weatherStageQuality(preset)
-  const refs = useRef<StageRefs>(initialStageRefs({ lightning, wetGround, snow, isInset }, wind, quality)).current
+  const parts = { lightning, wetGround, snow, pavement, isInset }
+  const refs = useRef<StageRefs>(initialStageRefs(parts, wind, quality)).current
   useLayoutEffect(() => {
     refs.quality.current = quality
   }, [quality, refs])

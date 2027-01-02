@@ -7,6 +7,7 @@ import { HAS_DEV_TOOLS } from '@/constants/devTools'
 import { aircraftModelLoads, isAircraftModelPoolReady } from '@/hooks/useAircraftModels'
 import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
+import { pavementMaskHandle } from '@/hooks/usePavementMask'
 import { tugHandle } from '@/hooks/usePushbackTugs'
 import { cabGlassHandle } from '@/hooks/weather/cabGlass'
 import { WEATHER_STAGE_NAME } from '@/hooks/weather/createWeatherStage'
@@ -64,7 +65,7 @@ function weatherStageHandle(viewer: Cesium.Viewer): WeatherStageHandle {
  *
  * The global exposes the Cesium viewer and the viewport/weather/settings store hooks, plus `camera`, `lookAt`,
  * `project`, `perf`, `insetTurns` and `aircraft` helpers and the `weatherStage`, `lightning`, `wetGround`, `groundSnow`,
- * `scenery` and `tugs` handles. Agent-driven tests use it to inspect and drive the running app through
+ * `pavementMask`, `scenery` and `tugs` handles. Agent-driven tests use it to inspect and drive the running app through
  * the `tauri-app` and `playwright` MCP servers.
  *
  * The whole body sits behind `HAS_DEV_TOOLS`, so Vite drops it from a release.
@@ -151,6 +152,9 @@ export function useAgentHarness(
         },
         get wetGround() {
           return wetGroundHandle(viewer)
+        },
+        get pavementMask() {
+          return pavementMaskHandle(viewer)
         },
         get cabGlass() {
           return cabGlassHandle(viewer)

@@ -4,6 +4,7 @@ import { type BlowingSnowKind, CLOUD_NOISE, WET_GROUND_SPLASHES } from '@/consta
 import { DropAxes, placeCab } from '@/hooks/useCesiumPrecipitation'
 import { drawnPools, drawnShine, drawnSplashRate, drawnWetness, type WetGround } from '@/hooks/useGroundWetness'
 import { type Lightning, lightningNow } from '@/hooks/useLightning'
+import type { PavementMaskHolder } from '@/hooks/usePavementMask'
 import {
   type BlowingSnow,
   blowingSnowUniforms,
@@ -116,6 +117,8 @@ export interface StageRefs extends DriftRefs {
   wetGround: WetGround
   /** The snow lying on the ground */
   snow: SnowCover
+  /** The mask of the pavement the snow is cleared off (`usePavementMask`) */
+  pavement: PavementMaskHolder
   /** The snow the wind carries over it; stepped by `useBlowingSnow`, only read here */
   blowing: BlowingSnow
   /** The cover the wet ground's sheen goes by */
@@ -342,10 +345,11 @@ function cloudUniforms(refs: StageRefs, noise: CloudNoiseTextures, light: ViewWe
 
 /** The uniforms of the snow a form has, lying and carried by the wind, and the light they share */
 function snowFormUniforms(viewer: Cesium.Viewer, refs: StageRefs, { snow, blowingSnow }: WeatherStageForm) {
+  const frame = frameReader(refs.frame)
   return {
     ...(snow || blowingSnow ? snowLightUniforms(viewer.scene) : {}),
-    ...(snow ? snowUniforms(viewer.scene, refs.snow) : {}),
-    ...(blowingSnow ? blowingSnowUniforms(viewer, refs.blowing, frameReader(refs.frame)) : {}),
+    ...(snow ? snowUniforms(viewer.scene, refs.snow, refs.pavement, frame) : {}),
+    ...(blowingSnow ? blowingSnowUniforms(viewer, refs.blowing, frame) : {}),
   }
 }
 

@@ -273,6 +273,9 @@ export interface AgentHarness {
   /** The snow and water on the ground of the airport */
   groundSnow: GroundSnowHandle
 
+  /** The mask of the airport's pavement in the main viewport, read live on each access */
+  readonly pavementMask: PavementMaskHandle
+
   /** The rain droplets on the main viewport's tower cab glass, read live on each access */
   readonly cabGlass: CabGlassHandle
 
@@ -409,6 +412,26 @@ export interface GroundSnowHandle {
   state: () => StationGroundState | null
   /** Holds a state; null returns to the reports', which went on meanwhile */
   hold: (state: StationGroundState | null) => void
+}
+
+/** The mask of an airport's pavement, by which its runways and taxiways stay dark under snow */
+export interface PavementMaskState {
+  /** Airport of the mask, null while none is wanted */
+  icao: string | null
+  /** none: not wanted, or the airport has no pavement; failed: it could not be made, which is logged */
+  state: 'none' | 'building' | 'ready' | 'failed'
+  /** Cells a side; null until it is ready, as is the rest */
+  cells: number | null
+  /** Meters a cell spans */
+  cellM: number | null
+  /** Milliseconds the build took in the worker, and on the page */
+  workerMs: number | null
+  pageMs: number | null
+}
+
+/** Dev handle on the pavement mask of the main viewport, read only */
+export interface PavementMaskHandle {
+  state: () => PavementMaskState
 }
 
 /** Dev handle on the rain droplets on the tower cab glass of the main viewport */
