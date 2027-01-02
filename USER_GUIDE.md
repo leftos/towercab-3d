@@ -1299,7 +1299,7 @@ While the window that reads the models is open, camera keys and shortcuts wait.
 TowerCab 3D takes the first of these that it finds among your FSLTL and AIG models:
 
 1. **Registration**: A livery made for the aircraft's own registration and type
-2. **Exact Match**: An installed livery of the exact type and airline (e.g., B738 + UAL → United B738). When a VMR rule names one of several such liveries, that one is used
+2. **Exact Match**: An installed livery of the exact type and airline (e.g., B738 + UAL → United B738). When a VMR rule names one of several such liveries, that one is used. Otherwise, where one source has both the airline's plain livery and a special one named after it (the same name plus " - " and more), the plain one is tried first
 3. **VMR Rule**: A model that one of your imported VMR files names for the type and airline
 4. **Airline Fallback**: The airline's model nearest in size, scaled to fit
 5. **Plain Livery**: The type's livery with no airline (ZZZZ)

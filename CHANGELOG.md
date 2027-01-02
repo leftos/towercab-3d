@@ -51,6 +51,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - AIG's business jets and light aircraft no longer fly with chocks, open doors, stairs and tie-down ropes.
 - AIG's Learjets are now drawn at their real size; they were up to 23% too large.
 - Twelve FSLTL liveries, such as Volaris El Salvador and Sky Express, now show their paint instead of plain grey.
+- An airline's aircraft now wears its normal livery where you have it, not a special one that happened to come first, as with Air Serbia's A320.
 - A 777-300 without a model of its own is now drawn with one of its own length, not a 777-200's.
 - A click in an inset now gives it the keyboard again, so its camera keys work at once.
 - One tap on the + or - button of a touch screen now zooms by one step, not two.

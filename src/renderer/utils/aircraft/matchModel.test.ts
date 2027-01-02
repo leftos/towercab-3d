@@ -380,6 +380,70 @@ describe('matchCandidates for a type without a size', () => {
   })
 })
 
+describe('a special livery listed before the plain one', () => {
+  const PLAIN = model('X A320', 'A320', 'UAL')
+  const SPECIAL = model('X A320 - White', 'A320', 'UAL')
+  const OTHER_SPECIAL = model('X A320 - Red', 'A320', 'UAL')
+
+  const exact = (models: SourceModelInfo[]) => steps([models]).filter((step) => step.startsWith('exact:'))
+
+  it('is tried after the plain one', () => {
+    expect(exact([SPECIAL, PLAIN])).toEqual(['exact:X A320', 'exact:X A320 - White'])
+  })
+
+  it('leaves a plain one past the third place first and convertible', () => {
+    const specials = Array.from({ length: 11 }, (_, i) => model(`X A320 - ${i}`, 'A320', 'UAL'))
+    const [first] = matchCandidates(A320_UAL, buildModelIndex([[...specials, PLAIN]]), [], dimensionsOf)
+
+    expect([first?.step, first?.model?.modelName, first?.mayConvert]).toEqual(['exact', 'X A320', true])
+  })
+
+  it.each([
+    ['no plain one: as listed', [SPECIAL, OTHER_SPECIAL], ['exact:X A320 - White', 'exact:X A320 - Red']],
+    ['plain one first: as listed', [PLAIN, SPECIAL], ['exact:X A320', 'exact:X A320 - White']],
+  ])('%s', (_case, models, expected) => {
+    expect(exact(models)).toEqual(expected)
+  })
+
+  it('takes the name before the first separator as the plain one', () => {
+    const white = model('X A320 - White - opb Y', 'A320', 'UAL')
+
+    expect(exact([white, PLAIN])).toEqual(['exact:X A320', 'exact:X A320 - White - opb Y'])
+    expect(exact([white, SPECIAL])).toEqual(['exact:X A320 - White - opb Y', 'exact:X A320 - White'])
+  })
+
+  it.each([
+    ['another type', model('X A320', 'A21N', 'UAL')],
+    ['another airline', model('X A320', 'A320', 'DAL')],
+  ])('is not moved behind a plain one of %s', (_case, plain) => {
+    expect(exact([SPECIAL, OTHER_SPECIAL, plain])).toEqual(['exact:X A320 - White', 'exact:X A320 - Red'])
+  })
+
+  it('keeps the first source ahead of a plain one in another source', () => {
+    const plain = model('X A320', 'A320', 'UAL', { source: 'aig' })
+
+    expect(steps([[SPECIAL], [plain]]).slice(0, 2)).toEqual(['exact:X A320 - White', 'exact:X A320'])
+  })
+
+  it('still loses to a rule that names the special one', () => {
+    expect(steps([[SPECIAL, PLAIN]], A320_UAL, ['X A320 - White'])[0]).toBe('exact:X A320 - White')
+  })
+
+  it("stands in as the airline's nearest in size by its plain one", () => {
+    const request: MatchRequest = { ...A320_UAL, aircraftType: 'A321' }
+
+    expect(steps([[SPECIAL, PLAIN]], request)[0]).toBe('closestAirline:X A320')
+  })
+
+  it('is not moved among private liveries', () => {
+    const special = model('X A320 - White', 'A320', null, { atcId: 'N200XY' })
+    const plain = model('X A320', 'A320', null, { atcId: 'N300XY' })
+    const request: MatchRequest = { aircraftType: 'A320', airlineCode: null, callsign: 'N100VE' }
+
+    expect(steps([[special, plain]], request)[0]).toBe('sameType:X A320 - White')
+  })
+})
+
 describe('airlineFallback', () => {
   it('searches by source before type', () => {
     const fsltl = [model('F_B739', 'B739', 'UAL'), model('F_A320', 'A320', 'UAL')]

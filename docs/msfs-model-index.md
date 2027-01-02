@@ -182,6 +182,8 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 6. **Same type** (`sameType`): another livery of the exact type, at its own size. For an aircraft with no airline code, the plain livery (no airline code, no registration), then a private one. For a type without a known size, the type's first livery that is not private, then a private one. An aircraft that is both gets them in that order.
 7. **Closest of any airline**: closest by size, skipping liveries registered to a private aircraft (no airline code, non-empty registration).
 
+Within one source, when the first livery listed for a type and airline has a " - " suffix in its name, the one of that pair named without it moves to just before it (`plainBeforeSpecial`). This order also decides the stand-ins by size and the unknown-type fallback; VMR rules, the order of the sources and the limit of 3 below are unaffected.
+
 A model from step 5 or 6 is reported as `fallback`, and as `pending` while it converts.
 
 Of the exact type-and-airline liveries only the first 3 in step 2's order may be converted, whichever step finds them; any other is drawn only if already converted (`mayConvert` on each of `matchCandidates`' candidates).
