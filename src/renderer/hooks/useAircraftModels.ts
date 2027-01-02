@@ -2,6 +2,10 @@ import * as Cesium from 'cesium'
 import { useCallback, useEffect, useRef } from 'react'
 import { aircraftDimensionsService } from '@/services/AircraftDimensionsService'
 import { reportOnScreen } from '@/services/onScreenModels'
+import { runwayService } from '@/services/RunwayService'
+import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
+import { useAirportStore } from '@/stores/airportStore'
+import type { Runway } from '@/types/airport'
 import { createDrawnRecords, fillDrawnAircraft } from '@/utils/aircraft/drawnAircraft'
 import {
   beginSlotLoad,
@@ -14,6 +18,7 @@ import {
   skipUpdateWhileHidden,
   slotNeedsLoad,
 } from '@/utils/aircraft/modelPool'
+import { type TakeoffSource, takeoffSignalsFor } from '@/utils/aircraft/takeoffSignals'
 import type { OutsideLight } from '@/utils/naturalLight'
 import { aircraftLight, applyAircraftLight, sceneryNightGlow } from '@/utils/sceneryLight'
 import {
@@ -100,6 +105,41 @@ function tellLoadEnded(address: string, isLoaded: boolean): void {
   if (isInsetContext()) return
   if (isLoaded) aircraftModelService.modelLoaded(address)
   else aircraftModelService.modelLoadFailed(address)
+}
+
+/** The runways of the airport in use, whose data is asked for once and read again when the airport changes. */
+class AirportRunways {
+  private hasAskedForData = false
+  private airportIcao: string | null = null
+  private runways: Runway[] | null = null
+
+  /** The runways of an airport, none without one, or null until the data is there. */
+  read(airportIcao: string | null): Runway[] | null {
+    this.askForData()
+    if (airportIcao !== this.airportIcao) this.runways = null
+    this.airportIcao = airportIcao
+    if (!this.runways && runwayService.isLoaded()) {
+      this.runways = airportIcao ? runwayService.getRunwaysWithCoordinates(airportIcao) : []
+    }
+    return this.runways
+  }
+
+  /** Loads what an inset has not: the service does nothing where it is there */
+  private askForData(): void {
+    if (this.hasAskedForData) return
+    this.hasAskedForData = true
+    runwayService.loadRunways().catch(() => {
+      // The service has logged why. Without runways a takeoff is told from 60 kt on.
+    })
+  }
+}
+
+const airportRunways = new AirportRunways()
+
+/** Where the takeoff of a drawn aircraft is read from */
+const takeoffSource: TakeoffSource = {
+  reportsOf: (callsign) => useAircraftTimelineStore.getState().getShownObservations(callsign),
+  runways: () => airportRunways.read(useAirportStore.getState().currentAirport?.icao ?? null),
 }
 
 /** Has the ground data and animations of an address read anew when its model lands after an earlier failure. */
@@ -626,7 +666,7 @@ export function useAircraftModels(
             const wingspanM = aircraftDimensionsService.getDimensions(aircraft.aircraftType)?.wingspan ?? null
             const surfacePose = updateSurfaceAnimation(
               aircraft.callsign,
-              surfaceFrameFor(aircraft, wheelRadiusForWingspan(wingspanM)),
+              surfaceFrameFor(aircraft, wheelRadiusForWingspan(wingspanM), takeoffSignalsFor(aircraft, takeoffSource)),
             )
             applySurfaceAnimation(model, surfacePose, modelInfo.modelUrl)
           }

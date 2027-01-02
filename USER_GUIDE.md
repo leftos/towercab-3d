@@ -1313,7 +1313,7 @@ If a livery fails to convert, another livery or the next best match is drawn in 
 ### Features
 
 - **Landing Gear Animation**: Gear is down on the ground and extends when descending below 2,000ft AGL; it retracts shortly after liftoff once the aircraft is climbing
-- **Spoilers, Thrust Reversers and Wheels**: On models that have the matching animations, spoilers deploy at touchdown and stay out through the rollout, thrust reversers deploy while the aircraft decelerates and stay out until the rollout ends, and the wheels spin with the aircraft's groundspeed (backwards in a pushback) and coast to a stop after liftoff. A touch-and-go ends the rollout.
+- **Spoilers, Thrust Reversers and Wheels**: On models that have the matching animations, spoilers deploy at touchdown and stay out through the rollout, thrust reversers deploy while the aircraft decelerates and stay out until the rollout ends. On a takeoff rejected from 60 kt or more, both open together if the aircraft is still above 50 kt when the reports show it slowing, and close at 40 kt; with reports far apart, as on VATSIM alone, a rejection can go unseen. The wheels spin with the aircraft's groundspeed (backwards in a pushback) and coast to a stop after liftoff. A touch-and-go ends the rollout. A replay sought into a rollout or a rejected takeoff shows the spoilers and reversers stowed.
 
   For VATSIM and RealTraffic aircraft, which report no height, the surfaces wait until the aircraft is drawn fully on the ground
 - **Multiple Engine Variants**: Supports aircraft with GE, PW, or RR engine variants

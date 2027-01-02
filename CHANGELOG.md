@@ -11,6 +11,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - A scenery mod can now replace one part of a map building whose outline covers several, and the rest stays; the modding guide shows how.
 - When the report says so, drifting snow now streams low over the field with the wind, and blowing snow hides what stands in it.
 - After snowfall, snow now lies on the ground and on level roofs, as deep as the airport's last reports make it; the control tower's roof turns white too.
+- An aircraft that rejects its takeoff now raises its spoilers and opens its thrust reversers until it has slowed to 40 knots.
 
 ### Changed
 - Converted FSLTL and AIG models are now kept and reused after a restart without a cache folder of your own; Clear cache removes them.

@@ -893,6 +893,15 @@ export const SURFACE_SEEK_SECONDS = 5
 export const SURFACE_TOUCH_AND_GO_SPEEDUP_KTS = 10
 
 /**
+ * Groundspeed above which the spoilers and reversers still go out when a rejected takeoff is told (knots). Under it they
+ * would be called back at REJECTED_TAKEOFF_STOW_KTS before they were out.
+ */
+export const REJECTED_TAKEOFF_DEPLOY_MIN_KTS = 50
+
+/** Groundspeed at or below which both stow after a rejected takeoff (knots) */
+export const REJECTED_TAKEOFF_STOW_KTS = 40
+
+/**
  * Seconds of data time over which the groundspeed change decides whether the aircraft is decelerating, for the
  * reversers. Measured by the surface controller itself, so it holds on slow frames and fast replay.
  */

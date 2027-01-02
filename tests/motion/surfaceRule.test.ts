@@ -12,6 +12,7 @@ import { SOURCE_DISPLAY_DELAYS } from '@/constants/aircraft-timeline'
 import { KNOTS_TO_MS } from '@/constants/units'
 import type { AircraftDataSource, AircraftMetadata, AircraftObservation } from '@/types/aircraft-timeline'
 import { isPushingBack } from '@/utils/aircraft/pushback'
+import type { TakeoffSignals } from '@/utils/aircraft/takeoffSignals'
 import {
   clearAllSurfaceStates,
   reverserTarget,
@@ -71,7 +72,11 @@ const rule = (inContact: boolean, groundspeedKts: number, accelerationKtsPerSec:
   accelerationKtsPerSec,
   secondsSinceTouchdown: sst,
   reverserLatched: false,
+  rejectedTakeoffHoldsOut: false,
 })
+
+/** What is told of a takeoff without reports or runways */
+const NO_SIGNALS: TakeoffSignals = { trend: null, onRunway: 'unknown' }
 
 describe('spoilerTarget', () => {
   it.each([
@@ -171,6 +176,8 @@ describe('updateSurfaceAnimation', () => {
     dataTime: T0 + Math.round(s * 1000),
     wheelRadiusM: 0.55,
     isReplay: false,
+    ...NO_SIGNALS,
+    hovers: false,
   })
   /**
    * Feeds each step's frame and 10 Hz frames up to the next step (with the earlier step's contact and the groundspeed
@@ -369,9 +376,9 @@ describe('updateSurfaceAnimation', () => {
       timestamp: T0 + s * 1000,
       isReplay,
     })
-    expect(surfaceFrameFor(aircraftAt(115, 8, true), 0.55).isReplay).toBe(true)
+    expect(surfaceFrameFor(aircraftAt(115, 8, true), 0.55, NO_SIGNALS).isReplay).toBe(true)
     fly('STATEB', [...FINAL_AND_TOUCHDOWN, [true, 115, 8]], true)
-    const live = surfaceFrameFor(aircraftAt(70, 600, false), 0.55)
+    const live = surfaceFrameFor(aircraftAt(70, 600, false), 0.55, NO_SIGNALS)
     expect(live.isReplay).toBe(false)
     expect(updateSurfaceAnimation('STATEB', live)).toMatchObject({ spoiler: 0, reverser: 0 })
   })
@@ -425,17 +432,17 @@ describe('updateSurfaceAnimation', () => {
     })
 
     it('passes the blend weight and whether it came from the landing blend through for a source without a height above ground', () => {
-      expect(surfaceFrameFor(aircraft(null), 0.55)).toMatchObject({ groundBlendWeight: 0.9, groundBlendDescending: true })
+      expect(surfaceFrameFor(aircraft(null), 0.55, NO_SIGNALS)).toMatchObject({ groundBlendWeight: 0.9, groundBlendDescending: true })
     })
 
     it('passes null for both with a height above ground (vNAS)', () => {
-      expect(surfaceFrameFor(aircraft(2), 0.55)).toMatchObject({ groundBlendWeight: null, groundBlendDescending: null })
+      expect(surfaceFrameFor(aircraft(2), 0.55, NO_SIGNALS)).toMatchObject({ groundBlendWeight: null, groundBlendDescending: null })
     })
 
     it('marks the source airborne only without a height above ground and when reported airborne', () => {
-      expect(surfaceFrameFor(aircraft(null, true), 0.55).sourceAirborne).toBe(true)
-      expect(surfaceFrameFor(aircraft(null, false), 0.55).sourceAirborne).toBe(false)
-      expect(surfaceFrameFor(aircraft(2, true), 0.55).sourceAirborne).toBe(false)
+      expect(surfaceFrameFor(aircraft(null, true), 0.55, NO_SIGNALS).sourceAirborne).toBe(true)
+      expect(surfaceFrameFor(aircraft(null, false), 0.55, NO_SIGNALS).sourceAirborne).toBe(false)
+      expect(surfaceFrameFor(aircraft(2, true), 0.55, NO_SIGNALS).sourceAirborne).toBe(false)
     })
   })
 
@@ -566,7 +573,7 @@ describe('updateSurfaceAnimation', () => {
         timestamp: T0,
         isReplay: false,
       }
-      const vnasFrame = surfaceFrameFor(aircraft, 0.55)
+      const vnasFrame = surfaceFrameFor(aircraft, 0.55, NO_SIGNALS)
       expect(vnasFrame.sourceAirborne).toBe(false)
       updateSurfaceAnimation('VNASLABEL', vnasFrame)
       const pose = updateSurfaceAnimation('VNASLABEL', { ...vnasFrame, dataTime: T0 + 100 })

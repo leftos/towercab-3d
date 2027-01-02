@@ -114,6 +114,82 @@ export const TOUCHDOWN_AGL_FT = 10
 export const LEVEL_TOUCHDOWN_MAX_DESCENT_FPM = 60
 
 // ============================================================================
+// TAKEOFF AND REJECTED TAKEOFF (utils/aircraft/takeoffMotion.ts)
+// ============================================================================
+
+/** How far back from the drawn moment the change of speed is measured (ms): vNAS's own speed covers the last 3 s */
+export const SPEED_TREND_BEHIND_MS = 3000
+
+/** How far ahead of the drawn moment it reads reports (ms): a rejected takeoff is told 1 to 2 s sooner by them */
+export const SPEED_TREND_AHEAD_MS = 2000
+
+/** Shortest time between the two ends of that window (ms): a 2 s feed's spacing, less the jitter of its times */
+export const SPEED_TREND_MIN_SPAN_MS = 1900
+
+/** Spacing (ms) over which a pair of reports is sparse: it is judged by the speed it changes, with no hold */
+export const SPARSE_PAIR_MIN_MS = 5000
+
+/** Gain (kt/s) that begins a takeoff once held. Over the speed noise of vNAS, and over most taxiing. */
+export const TAKEOFF_MIN_GAIN_KTS_PER_S = 2
+
+/** Seconds the gain of a takeoff, or the slowing of a rejected one, must hold. At 1 s noise alone told rejections. */
+export const TAKEOFF_HOLD_SECONDS = 2
+
+/** Speed (kt) a sparse pair must gain to begin a takeoff, or lose to reject one */
+export const SPARSE_PAIR_MIN_CHANGE_KTS = 15
+
+/** Change of speed (kt/s) a sparse pair must show as well, either way */
+export const SPARSE_PAIR_MIN_KTS_PER_S = 1
+
+/**
+ * Speed (kt) from which an aircraft takes off where no runway is known, and from which a takeoff can be rejected.
+ * Measured: the fastest taxi of a 71-minute vNAS recording reached 58 kt.
+ */
+export const TAKEOFF_CERTAIN_SPEED_KTS = 60
+
+/** Seconds after a touchdown before a new takeoff can begin: the speed vNAS gives still jumps at the touchdown */
+export const TAKEOFF_AFTER_TOUCHDOWN_SECONDS = 3
+
+/** Gain (kt/s) under which a takeoff has stalled. An estimate. */
+export const TAKEOFF_STALLED_KTS_PER_S = 0.5
+
+/** Seconds stalled after which a takeoff under ROLL_CERTAIN_SPEED_KTS is over: it was a false start */
+export const TAKEOFF_STALLED_SLOW_SECONDS = 2
+
+/** Seconds stalled after which a faster one is over. An estimate, longer than the noise of a real roll. */
+export const TAKEOFF_STALLED_FAST_SECONDS = 10
+
+/** Seconds stalled after which a takeoff measured by sparse pairs is over: it outlasts one flat pair of 15 s reports */
+export const TAKEOFF_STALLED_SPARSE_SECONDS = 20
+
+/**
+ * Seconds without ground contact after which a takeoff is over: it has lifted off. An estimate, longer than any flicker
+ * of a source's ground flag and shorter than a circuit, whose landing is then one like any other.
+ */
+export const TAKEOFF_LIFTOFF_SECONDS = 30
+
+/** Slowing (kt/s) that rejects a takeoff once held */
+export const REJECTED_TAKEOFF_MIN_SLOWING_KTS_PER_S = 1.5
+
+/** Speed (kt) under the highest report of the takeoff that the newest must be as well, so that one dip tells nothing */
+export const REJECTED_TAKEOFF_MIN_LOSS_KTS = 5
+
+/** Speed (kt) under which a rejected takeoff is over, so that a new one can begin: a taxi off the runway */
+export const REJECTED_TAKEOFF_END_KTS = 25
+
+/**
+ * How far past the edge of a runway's width an aircraft still takes off from it (ft). An estimate, half the 150 ft from
+ * the line at which a small field's parallel taxiway runs.
+ */
+export const TAKEOFF_RUNWAY_MARGIN_FT = 75
+
+/**
+ * Distance (NM) from every runway end of the selected airport past which an aircraft on none of its runways is not at
+ * that airport: on the ground of even the widest airport, some runway end is nearer than this.
+ */
+export const TAKEOFF_AIRPORT_RANGE_NM = 2.5
+
+// ============================================================================
 // ALIGNMENT THRESHOLDS (degrees)
 // ============================================================================
 

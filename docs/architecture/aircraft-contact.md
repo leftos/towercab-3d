@@ -12,6 +12,7 @@ Files are in the order to read them, under `src/renderer/` except `tests/`, `scr
 | Change when an aircraft leaves or enters ground contact | `hooks/interpolation/groundContact.ts` (`updateContact`) → `contactFrame.ts` (`contactOverRest`), `typeRest.ts`, `laneB.ts` and `contactHold.ts` beside it → `utils/aircraft/raisedRest.ts` (`entersRaisedRest`, `leavesRaisedRest`) → `constants/aircraft-timeline.ts` (`CONTACT_ENTER_HEIGHT_METERS`, `CONTACT_EXIT_HEIGHT_METERS`, `DROP_CONTACT_*`) → `hooks/interpolation/hoverState.ts` and `utils/aircraft/hoverContact.ts` (hovering types) → `hooks/interpolation/correctHeight.ts` → `hooks/interpolation/groundBlend.ts` (a source without a height) → `tests/motion/contact.test.ts`, `tests/motion/laneB.test.ts`, `tests/motion/contactHold.test.ts`, `tests/motion/raisedRest.test.ts`, `tests/motion/helicopter.contact.test.ts` | "Ground contact and gear" below |
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/interpolation/typeRest.ts` (`typeRestConfirmed`, `contactRestFor`) → `hooks/interpolation/restOffset.ts` (`restOffsetTarget`) → `stores/timeline/settleRuns.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` and its siblings `restingHeight.*.test.ts` (by the flights they play; the rig is `restingHeightRig.ts`) → `tests/motion/laneB.test.ts` | "Ground contact and gear" below |
 | How a helicopter or other hovering type is drawn (contact, height over terrain, terrain sampling) | `utils/aircraft/restingHeight.ts` (`isHoveringType`) → `utils/aircraft/hoverContact.ts` → `stores/timeline/motionPastSamples.ts` (`silenceAround`) → `stores/timeline/drawnHeight.ts` (`silentHoverHeight`) → `utils/aircraft/terrainSampling.ts` → `hooks/useGroundAircraftTerrain.ts` → `hooks/interpolation/hoverState.ts` (`trackHoverType`, `hoverContact`) → `hooks/interpolation/restOffset.ts` (`hoverRestOffset`) → `hooks/interpolation/terrainHeight.ts` (`terrainSampleFor`) → `tests/motion/helicopter.*.test.ts` on `helicopterRig.ts` | "Ground contact and gear" below |
+| Change when spoilers and reversers deploy, or when a takeoff or a rejected one is told | `utils/surfaceAnimationController.ts` → `utils/aircraft/takeoffMotion.ts` → `utils/aircraft/takeoffSignals.ts` → `constants/flightPhase.ts` (`TAKEOFF_*`, `REJECTED_TAKEOFF_*`) and `constants/rendering.ts` (`SURFACE_*`, `REJECTED_TAKEOFF_*`) → `hooks/useAircraftModels.ts` (`takeoffSource`) → `tests/motion/` (`surfaceRule`, `takeoffMotion`, `takeoffSignals`, `rejectedTakeoff`) | "Ground contact and gear" below |
 
 ## Ground contact and gear
 
@@ -137,7 +138,7 @@ The vNAS 50/80 ft `onGround` flag stays on the observation for labels only: a vN
 
 Right after the gear, `useAircraftModels.ts` feeds `updateSurfaceAnimation` (`utils/surfaceAnimationController.ts`) and applies the pose with `applySurfaceAnimation` (`gearAnimationController.ts`), for FSLTL/AIG models only. The controller runs on the data-source time of the frame (`aircraft.timestamp`), so a paused replay stops the wheels and holds a reverser mid-travel; the gear's own transition stays on the wall clock.
 
-`surfaceFrameFor` builds the controller's frame from the aircraft state alone (its data time, `isReplay` and contact inputs), so the replay flag always matches the frame's data. A source with a height above ground (vNAS) uses the shared `inContact`. A source without one (VATSIM, RealTraffic) is in contact when the shared contact holds and either the blend weight did not come from the landing blend (`InterpolatedAircraftState.groundBlendDescending` false: the departure blend or the ground cases) or the aircraft is drawn fully on the terrain (`isDrawnOnTerrain` in `utils/aircraft/drawnContact.ts`, which the phase detector also reads: a weight of `DRAWN_ON_TERRAIN_BLEND_WEIGHT`, 0.99, or more). The landing case needs the stricter weight because the shared contact passes about 30 m up on a landing; the other cases do not, because on the rollout and taxi the weight falls below 0.99 whenever the reported altitude sits more than about 5 m above the sampled terrain.
+`surfaceFrameFor` builds the controller's frame from the aircraft state (its data time, `isReplay`, type and contact inputs), so the replay flag always matches the frame's data, and from the takeoff signals (`takeoffSignalsFor`, below). A source with a height above ground (vNAS) uses the shared `inContact`. A source without one (VATSIM, RealTraffic) is in contact when the shared contact holds and either the blend weight did not come from the landing blend (`InterpolatedAircraftState.groundBlendDescending` false: the departure blend or the ground cases) or the aircraft is drawn fully on the terrain (`isDrawnOnTerrain` in `utils/aircraft/drawnContact.ts`, which the phase detector also reads: a weight of `DRAWN_ON_TERRAIN_BLEND_WEIGHT`, 0.99, or more). The landing case needs the stricter weight because the shared contact passes about 30 m up on a landing; the other cases do not, because on the rollout and taxi the weight falls below 0.99 whenever the reported altitude sits more than about 5 m above the sampled terrain.
 
 Above 60 kt a source without a height is out of surface contact while it reports itself airborne in two consecutive samples (`InterpolatedAircraftState.reportedAirborne`, from RealTraffic's ground flag), so a low pass turns no wheel and deploys nothing, and one wrong sample changes nothing. At 60 kt or less the flag is not trusted, since some transponders report airborne while taxiing.
 
@@ -145,15 +146,39 @@ The rule keeps no state between frames, so first sight and a seek onto a rollout
 
 Spoilers deploy at a touchdown above 60 kt (`SURFACE_DEPLOY_MIN_GROUNDSPEED_KTS`) on every landing and stay out through the rollout. Reversers deploy 1.5 s after touchdown while the aircraft is above 60 kt and decelerating, and latch out until the rollout ends. Deceleration is the groundspeed change over a window of at least 0.5 s of data time (`SURFACE_DECELERATION_WINDOW_SECONDS`) measured by the controller itself, so it holds at low frame rates and in fast replay.
 
-The rollout ends at 60 kt or when the groundspeed rises 10 kt above its minimum since touchdown (a touch-and-go). A touchdown is a contact after at least 2 s out of contact, so a contact flicker is not a second one. Wheels spin at groundspeed over a radius set by the type's wingspan (`wheelRadiusForWingspan`), backwards in a pushback, and coast linearly to zero over 5 s after liftoff. The pushback rule (`isPushingBack`, `utils/aircraft/pushback.ts`) is shared with the phase detector.
+The rollout ends at 60 kt or when the groundspeed rises 10 kt above its minimum since touchdown (a touch-and-go). A touchdown is a contact after at least 2 s out of contact, so a contact flicker is not a second one.
+
+In a takeoff (below), contact that comes back is a touchdown only once the aircraft slows or the takeoff has stalled, and none once it has gone on gaining speed for 2 s: the ground flag had flickered.
+
+Wheels spin at groundspeed over a radius set by the type's wingspan (`wheelRadiusForWingspan`), backwards in a pushback, and coast linearly to zero over 5 s after liftoff. The pushback rule (`isPushingBack`, `utils/aircraft/pushback.ts`) is shared with the phase detector.
 
 A seek snaps the spoilers and reversers to their targets and keeps the wheel phase. A step back in data time is a seek; so is a step forward of more than 5 s (`SURFACE_SEEK_SECONDS`) in replay, and a switch between replay and live; live, a longer forward gap just continues.
 
-After a seek, or on first sight, an aircraft in contact deploys nothing for that rollout; one first seen out of contact is armed, so its next contact is a touchdown. `tests/motion/` covers it (`surfaceRule`, `surfaceScenario`, `surfaceClips`, `surfaceClipPlayback`).
+After a seek, or on first sight, an aircraft in contact deploys nothing for that rollout unless it then rejects a takeoff; one first seen out of contact is armed, so its next contact is a touchdown.
+
+A takeoff is then judged from that frame alone: one gaining speed on a runway at 40 kt or more (`ROLL_CERTAIN_SPEED_KTS`) is taking off, while slowing tells nothing, so a replay sought into a rollout, a rejected one included, shows no spoilers or reversers.
+
+`tests/motion/` covers it (`surfaceRule`, `surfaceScenario`, `surfaceClips`, `surfaceClipPlayback`, `takeoffMotion`, `takeoffSignals`, `rejectedTakeoff`).
+
+Takeoffs and rejected takeoffs (`utils/aircraft/takeoffMotion.ts`, pure rules on data time; hovering types have none) are judged by the speeds the source reports around the drawn moment (`speedTrend`), never by the drawn speed. Without a measurement every state and hold stays as it is.
+
+Reports up to 5 s apart are a dense feed, whose change must hold for 2 s (`TAKEOFF_HOLD_SECONDS`); a wider pair, as VATSIM's 15 s, is judged by itself and must change the speed by 15 kt at 1 kt/s or more (`SPARSE_PAIR_*`).
+
+A takeoff begins in contact on a gain: 2 kt/s or more on a dense feed, or a sparse pair reaching 40 kt. It needs the aircraft on a runway and along it (`takeoffSignals.ts`: within 75 ft past the runway's width). An aircraft off the runways but at the selected airport begins none.
+
+Where no runway is known (no airport or runway data, or more than 2.5 NM from every runway end, `TAKEOFF_AIRPORT_RANGE_NM`) it takes 60 kt (`TAKEOFF_CERTAIN_SPEED_KTS`). After a touchdown it takes 3 s, 40 kt and 10 kt over the lowest speed since.
+
+It is over at a touchdown, after 30 s out of contact (a lift-off), or once stalled, gaining under 0.5 kt/s: for 2 s below 40 kt, 10 s at or above it, 20 s on a sparse feed.
+
+It is rejected when it slows instead: by 1.5 kt/s held 2 s and 5 kt under its highest report, or over a sparse pair. A takeoff that never reported 60 kt just ends.
+
+A rejection told above 50 kt (`REJECTED_TAKEOFF_DEPLOY_MIN_KTS`) deploys spoilers and reversers together, without the landing's 1.5 s delay. Both stow at 40 kt (`REJECTED_TAKEOFF_STOW_KTS`), after 2 s out of contact or on a 10 kt speed-up, and stay stowed. The rejection is over under 25 kt or after 2 s out of contact.
 
 ## File map
 
 - `hooks/interpolation/`: the interpolation loop's per-frame modules
+- `utils/aircraft/takeoffMotion.ts`: when an aircraft is taking off and when it has rejected its takeoff
+- `utils/aircraft/takeoffSignals.ts`: what its reports and the airport's runways tell of a takeoff in one frame
 
 ## Tests
 

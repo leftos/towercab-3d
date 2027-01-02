@@ -95,9 +95,9 @@ No source measures the height or life of these clouds, so the figures below are 
 - **Shade:** the side away from the sun is grey-blue, a little darker than the snow, and follows the snow's own light over the day. Without it a white cloud does not show on white ground; darker and bluer than that it reads as smoke.
 - **Water sheets** need their own drawing: soft round puffs read as white balls, not as water thrown sideways.
 - **Wet snow** gives no cloud, only tyre spray.
-- **Thrust is a value of its own,** read from windowed speed change, never per frame. A takeoff is an aircraft on and aligned with a runway that gains at least 2 kt/s for 2 s, and holds until lift-off or slowing; reports 15 s apart use aligned, rising and above 30 kt. A fast taxi or a backtrack is idle.
+- **Thrust is a value of its own,** read from windowed speed change, never per frame. A takeoff is an aircraft on and aligned with a runway that gains at least 2 kt/s for 2 s, and holds until lift-off or slowing; reports 15 s apart use aligned, rising and the later one at 40 kt or more (60 kt where no runway is known). A fast taxi or a backtrack is idle.
 - **Reverse** needs 2 s of slowing at 1.5 kt/s or more, which keeps touch-and-goes clean. A list names the types without reversers (BAe 146, F28, 328JET, light jets, pistons). Tail-mounted engines start their cloud at the tail; propellers at the propellers.
-- **A rejected takeoff** stops the takeoff cloud within 1 s and raises the reverse one. `utils/surfaceAnimationController.ts` gives it no reversers today, since it waits for a touchdown first; that is fixed there.
+- **A rejected takeoff** is told by `utils/aircraft/takeoffMotion.ts`, only from a takeoff that reported 60 kt. It stops the takeoff cloud within 1 s of being told and raises the reverse one. The model's spoilers and reversers open with it when told above 50 kt and stow at 40 ("Ground contact and gear" in [aircraft-contact.md](../architecture/aircraft-contact.md)).
 - **What feeds it:** place, speed, heading, contact and size of each drawn aircraft. No engine positions exist, so the origin comes from length and wingspan.
 - **Who gets one:** a few tens at most, the nearest and largest on screen, ranked each second. A takeoff or landing never loses its place to a taxiing aircraft, nor drops out on the roll.
 

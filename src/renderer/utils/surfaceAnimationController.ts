@@ -5,7 +5,7 @@
  * have turned. Pure state: applying the result to a model is `applySurfaceAnimation` in gearAnimationController.ts.
  *
  * ## Rules
- * - Spoilers deploy at a touchdown above 60 kt and stay out while in contact above 60 kt.
+ * - After a landing, spoilers deploy at a touchdown above 60 kt and stay out while in contact above 60 kt.
  * - Reversers deploy from 1.5 s after the touchdown while in contact, above 60 kt and decelerating (the groundspeed
  *   fell over the last 0.5 s of data time, measured here, so slow frames and fast replay still see it), and once out
  *   stay out until the rollout ends.
@@ -15,10 +15,15 @@
  *   above the terrain, first seen or seeked onto, keeps it). Such a source that reports itself airborne in two
  *   consecutive samples is out of contact above 60 kt whatever the blend (so a low pass deploys nothing), while at
  *   60 kt or less its flag is not trusted and the blends stand (some transponders report airborne while taxiing).
- * - Both stow on contact loss and when the rollout ends: at 60 kt, or when the groundspeed rises 10 kt above its
- *   minimum since touchdown (a touch-and-go). A touchdown is a contact after at least 2 s out of contact, so a contact
+ * - On a rejected takeoff (`takeoffMotion`) both deploy together at the moment it is told, above 50 kt, without the
+ *   delay of a landing. They stow at 40 kt, once contact has been lost for 2 s, or when the groundspeed has risen 10 kt
+ *   over its lowest since, and then stay stowed.
+ * - After a landing both stow on contact loss and when the rollout ends: at 60 kt, or when the groundspeed rises 10 kt
+ *   above its minimum since touchdown (a touch-and-go). A touchdown is a contact after at least 2 s out of contact, so a contact
  *   flicker on the rollout is not a second touchdown; an aircraft first seen out of contact counts as airborne long
- *   enough, and one first seen in contact (spawned on the rollout, or rolling for takeoff) deploys nothing.
+ *   enough, and one first seen in contact (spawned on the rollout, or rolling for takeoff) deploys nothing unless it
+ *   then rejects a takeoff. Contact that comes back within 30 s in a takeoff is a touchdown only once the aircraft
+ *   slows or its takeoff has stalled, and none when it goes on gaining speed: the ground flag had flickered.
  * - Wheels turn at groundspeed over the wheel circumference in contact, backwards in a pushback, and coast linearly to
  *   zero over 5 s after liftoff.
  *
@@ -26,7 +31,8 @@
  * Everything runs on the data-source time of the frame (`aircraft.timestamp`), so a paused replay stops the wheels and
  * holds a reverser mid-travel. A seek snaps the spoilers and reversers to their targets and keeps the wheel phase: a
  * data-time step backwards, in replay a step forwards by more than 5 s, or a switch between replay and live either
- * way. Live, a longer gap just continues. The gear's own transition stays on the wall clock.
+ * way. Live, a longer gap just continues. After a seek a takeoff is judged afresh from the frame alone, and one that is
+ * already being rejected deploys nothing. The gear's own transition stays on the wall clock.
  */
 
 import {
@@ -50,6 +56,17 @@ import { KNOTS_TO_MS } from '@/constants/units'
 import type { InterpolatedAircraftState } from '@/types/vatsim'
 import { isDrawnOnTerrain } from '@/utils/aircraft/drawnContact'
 import { isPushingBack } from '@/utils/aircraft/pushback'
+import { isHoveringType } from '@/utils/aircraft/restingHeight'
+import {
+  hasTakeoffGoneOn,
+  isTouchdownBarred,
+  nextTakeoffState,
+  type RunwayAnswer,
+  type SpeedTrend,
+  startTakeoffState,
+  type TakeoffState,
+} from '@/utils/aircraft/takeoffMotion'
+import type { TakeoffSignals } from '@/utils/aircraft/takeoffSignals'
 
 /** One frame of aircraft state for the spoilers, reversers and wheels */
 export interface SurfaceFrameInput {
@@ -86,6 +103,12 @@ export interface SurfaceFrameInput {
    * frame whose replay flag differs from the previous frame's is a seek too
    */
   isReplay: boolean
+  /** The change of speed the source's reports show around the drawn moment, or null without a measurement */
+  trend: SpeedTrend | null
+  /** Whether the aircraft is on a runway and along it */
+  onRunway: RunwayAnswer
+  /** Whether the type is one that hovers, which rejects no takeoff */
+  hovers: boolean
 }
 
 /** The spoiler, reverser and wheel pose of one aircraft */
@@ -110,6 +133,8 @@ export interface SurfaceRuleInput {
   secondsSinceTouchdown: number | null
   /** Whether the reversers have deployed in this rollout: once out they stay out until the rollout ends */
   reverserLatched: boolean
+  /** Whether a rejected takeoff holds the spoilers and reversers out */
+  rejectedTakeoffHoldsOut: boolean
 }
 
 /** What the wheel-spin rule sees of one frame */
@@ -134,10 +159,14 @@ interface SurfaceState {
   contactLostAt: number | null
   /** Data time of the touchdown the current rollout began with; null when no rollout is running */
   touchdownAt: number | null
+  /** Whether contact came back as at a touchdown in a takeoff that is not seen to end, so that it may be a flicker */
+  isTouchdownDue: boolean
   /** Lowest groundspeed since the touchdown (knots), for the touch-and-go end of the rollout */
   minGroundspeedKts: number
   /** Whether the reversers have deployed in this rollout */
   reverserLatched: boolean
+  /** Whether the aircraft is taking off or has rejected its takeoff */
+  takeoff: TakeoffState
   /** Whether the last frame came from a replay */
   isReplay: boolean
   /** Data time (ms) and groundspeed (knots) of the frame the current deceleration window started at */
@@ -169,6 +198,7 @@ export type SurfaceAircraft = Pick<
   | 'track'
   | 'timestamp'
   | 'isReplay'
+  | 'aircraftType'
 >
 
 /**
@@ -177,9 +207,14 @@ export type SurfaceAircraft = Pick<
  *
  * @param aircraft - The interpolated aircraft of this frame
  * @param wheelRadiusM - Wheel radius in meters (wheelRadiusForWingspan)
+ * @param signals - What its reports and the runways tell of a takeoff (takeoffSignalsFor)
  * @returns The frame for updateSurfaceAnimation
  */
-export function surfaceFrameFor(aircraft: SurfaceAircraft, wheelRadiusM: number): SurfaceFrameInput {
+export function surfaceFrameFor(
+  aircraft: SurfaceAircraft,
+  wheelRadiusM: number,
+  signals: TakeoffSignals,
+): SurfaceFrameInput {
   const heightless = aircraft.heightAboveGround === null
   return {
     inContact: aircraft.inContact === true,
@@ -192,6 +227,9 @@ export function surfaceFrameFor(aircraft: SurfaceAircraft, wheelRadiusM: number)
     dataTime: aircraft.timestamp,
     wheelRadiusM,
     isReplay: aircraft.isReplay,
+    trend: signals.trend,
+    onRunway: signals.onRunway,
+    hovers: isHoveringType(aircraft.aircraftType),
   }
 }
 
@@ -235,27 +273,34 @@ function isRollingOut(input: SurfaceRuleInput): boolean {
 }
 
 /**
- * Spoiler target: deployed from the touchdown while in contact above 60 kt, stowed otherwise.
+ * Spoiler target: deployed from the touchdown while in contact above 60 kt and while a rejected takeoff holds them out,
+ * stowed otherwise.
  *
- * @param input - This frame's contact, speed and time since touchdown
+ * @param input - This frame's contact, speed, time since touchdown and rejected takeoff
  * @returns 1 for deployed, 0 for stowed
  */
 export function spoilerTarget(input: SurfaceRuleInput): number {
-  return isRollingOut(input) ? 1 : 0
+  return input.rejectedTakeoffHoldsOut || isRollingOut(input) ? 1 : 0
 }
 
 /**
- * Reverser target: deploys from 1.5 s after the touchdown while in contact, above 60 kt and decelerating; once
- * deployed (latched) it stays out while the rollout runs, whatever the acceleration.
+ * Whether the rollout of a landing has the reversers out: from 1.5 s after the touchdown while in contact, above 60 kt
+ * and decelerating; once deployed (latched) they stay out while the rollout runs, whatever the acceleration.
+ */
+function isReversingAfterLanding(input: SurfaceRuleInput): boolean {
+  if (!isRollingOut(input)) return false
+  if (input.reverserLatched) return true
+  return (input.secondsSinceTouchdown ?? 0) >= REVERSER_DELAY_SECONDS && input.accelerationKtsPerSec < 0
+}
+
+/**
+ * Reverser target: deployed as the rollout of a landing has them, and while a rejected takeoff holds them out.
  *
- * @param input - This frame's contact, speed, acceleration, time since touchdown and latch
+ * @param input - This frame's contact, speed, acceleration, time since touchdown, latch and rejected takeoff
  * @returns 1 for deployed, 0 for stowed
  */
 export function reverserTarget(input: SurfaceRuleInput): number {
-  if (!isRollingOut(input)) return 0
-  if (input.reverserLatched) return 1
-  const delayed = (input.secondsSinceTouchdown ?? 0) >= REVERSER_DELAY_SECONDS
-  return delayed && input.accelerationKtsPerSec < 0 ? 1 : 0
+  return input.rejectedTakeoffHoldsOut || isReversingAfterLanding(input) ? 1 : 0
 }
 
 /**
@@ -280,6 +325,21 @@ function travel(value: number, target: number, seconds: number, deploySeconds: n
   return Math.max(target, value - seconds / stowSeconds)
 }
 
+/** Step the takeoff by this frame, after the rollout it may follow was brought up to date */
+function stepTakeoff(state: SurfaceState, frame: SurfaceFrameInput, contact: boolean, isSeek: boolean): void {
+  state.takeoff = nextTakeoffState(state.takeoff, {
+    inContact: contact,
+    groundspeedKts: frame.groundspeedKts,
+    trend: frame.trend,
+    onRunway: frame.onRunway,
+    secondsSinceTouchdown: secondsSince(state.touchdownAt, frame),
+    lowestSinceTouchdownKts: state.minGroundspeedKts,
+    hovers: frame.hovers,
+    dataTime: frame.dataTime,
+    isSeek,
+  })
+}
+
 /**
  * Forget touchdown and liftoff, as when the aircraft is first seen (or after a seek). One seen out of contact counts
  * as airborne long enough, so its next contact is a touchdown. `contact` is this frame's surface contact.
@@ -288,6 +348,7 @@ function rememberFirstSight(state: SurfaceState, frame: SurfaceFrameInput, conta
   state.inContact = contact
   state.contactLostAt = contact ? null : Number.NEGATIVE_INFINITY
   state.touchdownAt = null
+  state.isTouchdownDue = false
   state.minGroundspeedKts = frame.groundspeedKts
   state.reverserLatched = false
   state.isReplay = frame.isReplay
@@ -296,6 +357,7 @@ function rememberFirstSight(state: SurfaceState, frame: SurfaceFrameInput, conta
   state.windowAccelKtsPerSec = 0
   state.liftoffAt = null
   state.liftoffRevPerSec = 0
+  stepTakeoff(state, frame, contact, true)
 }
 
 /** Close the deceleration window once it spans 0.5 s of data time, and start the next one at this frame */
@@ -319,14 +381,22 @@ function endRolloutWhenOver(state: SurfaceState, frame: SurfaceFrameInput): void
   }
 }
 
+/** Begin the rollout of a touchdown that is due, unless a takeoff bars it; one that goes on shows there was none */
+function settleTouchdown(state: SurfaceState, frame: SurfaceFrameInput): void {
+  if (hasTakeoffGoneOn(state.takeoff)) {
+    state.isTouchdownDue = false
+  } else if (!isTouchdownBarred(state.takeoff, frame.trend)) {
+    state.isTouchdownDue = false
+    state.touchdownAt = frame.dataTime
+    state.minGroundspeedKts = frame.groundspeedKts
+  }
+}
+
 /** Track touchdowns, liftoffs and the end of the rollout, from this frame's surface contact */
 function rememberContact(state: SurfaceState, frame: SurfaceFrameInput, contact: boolean): void {
   if (contact && !state.inContact) {
     const outOfContactMs = state.contactLostAt === null ? 0 : frame.dataTime - state.contactLostAt
-    if (outOfContactMs >= SURFACE_TOUCHDOWN_ARM_SECONDS * 1000) {
-      state.touchdownAt = frame.dataTime
-      state.minGroundspeedKts = frame.groundspeedKts
-    }
+    if (outOfContactMs >= SURFACE_TOUCHDOWN_ARM_SECONDS * 1000) state.isTouchdownDue = true
     state.contactLostAt = null
     state.liftoffAt = null
   } else if (!contact && state.inContact) {
@@ -335,8 +405,10 @@ function rememberContact(state: SurfaceState, frame: SurfaceFrameInput, contact:
     state.liftoffRevPerSec = state.wheelRevPerSec
     state.reverserLatched = false
   }
+  if (contact && state.isTouchdownDue) settleTouchdown(state, frame)
   endRolloutWhenOver(state, frame)
   state.inContact = contact
+  stepTakeoff(state, frame, contact, false)
 }
 
 /** Seconds from a remembered data time to this frame, or null when nothing is remembered */
@@ -357,8 +429,10 @@ function firstSightState(frame: SurfaceFrameInput): SurfaceState {
     inContact: false,
     contactLostAt: null,
     touchdownAt: null,
+    isTouchdownDue: false,
     minGroundspeedKts: frame.groundspeedKts,
     reverserLatched: false,
+    takeoff: startTakeoffState(frame.dataTime),
     isReplay: frame.isReplay,
     speedRefAt: frame.dataTime,
     speedRefKts: frame.groundspeedKts,
@@ -403,10 +477,12 @@ export function updateSurfaceAnimation(callsign: string, frame: SurfaceFrameInpu
     accelerationKtsPerSec: state.windowAccelKtsPerSec,
     secondsSinceTouchdown: secondsSince(state.touchdownAt, frame),
     reverserLatched: state.reverserLatched,
+    rejectedTakeoffHoldsOut: state.takeoff.holdsSurfacesOut,
   }
   const spoilerTo = spoilerTarget(rule)
   const reverserTo = reverserTarget(rule)
-  state.reverserLatched = reverserTo === 1
+  // The latch is the landing's: a rejected takeoff holds the reversers out by itself
+  state.reverserLatched = isReversingAfterLanding(rule)
   state.wheelRevPerSec = wheelSpinRate({
     inContact: contact,
     groundspeedKts: frame.groundspeedKts,

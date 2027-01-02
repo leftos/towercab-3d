@@ -1,5 +1,5 @@
 import * as Cesium from 'cesium'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Drives the hook without a DOM: it is rendered once, its effects run at once and every frame is a call of `frame.draw`.
 const frame = vi.hoisted(() => ({ draw: () => {} }))
@@ -48,6 +48,13 @@ vi.mock('@/services/AircraftModelService', () => ({
 vi.mock('@/services/MSFSModelConversionService', () => ({
   MSFSModelConversionService: { setCameraPosition: () => {} },
 }))
+vi.mock('@/services/RunwayService', () => ({
+  runwayService: {
+    loadRunways: async () => {},
+    isLoaded: () => true,
+    getRunwaysWithCoordinates: () => [],
+  },
+}))
 vi.mock('@/services/SettingsSharedWorkerService', () => ({
   settingsSharedWorkerService: { broadcastModelInfo: () => {} },
 }))
@@ -89,6 +96,18 @@ import { MSFSModelConversionService } from '@/services/MSFSModelConversionServic
 import type { ViewMode } from '@/types'
 import type { InterpolatedAircraftState } from '@/types/vatsim'
 import { hdrFactor, type OutsideLight } from '@/utils/naturalLight'
+
+// No unit test fetches the runway file: the network is stubbed for every test here.
+const fetched: string[] = []
+beforeEach(() => {
+  vi.stubGlobal('fetch', async (address: unknown) => {
+    fetched.push(String(address))
+    return new Response(null, { status: 404 })
+  })
+})
+afterAll(() => {
+  expect(fetched.filter((address) => address.endsWith('runways.csv'))).toEqual([])
+})
 
 const DAY: OutsideLight = { sunHeight: null, cloudCover: 0, nightFloor: 0.16 }
 const DUSK: OutsideLight = { sunHeight: -6, cloudCover: 0, nightFloor: 0.16 }

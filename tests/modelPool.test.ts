@@ -6,6 +6,8 @@ import type * as Cesium from 'cesium'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { aircraftModelLoads, isAircraftModelPoolReady, useAircraftModels } from '@/hooks/useAircraftModels'
 import type { ModelPoolRefs } from '@/hooks/useCesiumViewer'
+import type { AircraftObservation } from '@/types/aircraft-timeline'
+import type { Runway } from '@/types/airport'
 import type { InterpolatedAircraftState } from '@/types/vatsim'
 import {
   beginSlotLoad,
@@ -20,6 +22,7 @@ import {
   skipUpdateWhileHidden,
   slotNeedsLoad,
 } from '@/utils/aircraft/modelPool'
+import type { TakeoffSignals } from '@/utils/aircraft/takeoffSignals'
 
 const hookState = vi.hoisted(() => ({
   destroyed: false,
@@ -27,6 +30,11 @@ const hookState = vi.hoisted(() => ({
   fromGltfAsync: vi.fn(),
   keepSkyAboveEllipsoid: vi.fn(),
   modelUrl: './a320.glb',
+  isConverted: false,
+  airportIcao: null as string | null,
+  areRunwaysLoaded: false,
+  loadRunways: vi.fn(async () => {}),
+  updateSurfaceAnimation: vi.fn((_callsign: string, _frame: unknown) => ({})),
 }))
 
 // Drive useAircraftModels without a React renderer: hooks run once, effects at once.
@@ -72,7 +80,7 @@ vi.mock('@/services/AircraftDimensionsService', () => ({
 }))
 vi.mock('@/services/AircraftModelService', () => ({
   aircraftModelService: {
-    getModelInfo: () => ({ modelUrl: hookState.modelUrl, scale: { x: 1, y: 1, z: 1 }, rotationOffset: 0, isFsltl: false }),
+    getModelInfo: () => ({ modelUrl: hookState.modelUrl, scale: { x: 1, y: 1, z: 1 }, rotationOffset: 0, isFsltl: hookState.isConverted }),
     modelLoaded: () => {},
     modelLoadFailed: () => {},
   },
@@ -98,9 +106,26 @@ vi.mock('@/hooks/useSharedWorkerConsumer', () => ({
 }))
 vi.mock('@/utils/surfaceAnimationController', () => ({
   clearSurfaceState: () => {},
-  surfaceFrameFor: () => ({}),
-  updateSurfaceAnimation: () => ({}),
+  surfaceFrameFor: (_aircraft: unknown, _wheelRadiusM: number, signals: TakeoffSignals) => signals,
+  updateSurfaceAnimation: hookState.updateSurfaceAnimation,
   wheelRadiusForWingspan: () => 1,
+}))
+vi.mock('@/services/RunwayService', () => ({
+  runwayService: {
+    loadRunways: hookState.loadRunways,
+    isLoaded: () => hookState.areRunwaysLoaded,
+    getRunwaysWithCoordinates: (icao: string) => RUNWAYS[icao] ?? [],
+  },
+}))
+vi.mock('@/stores/airportStore', () => ({
+  useAirportStore: {
+    getState: () => ({ currentAirport: hookState.airportIcao === null ? null : { icao: hookState.airportIcao } }),
+  },
+}))
+vi.mock('@/stores/aircraftTimelineStore', () => ({
+  useAircraftTimelineStore: {
+    getState: () => ({ getShownObservations: (callsign: string) => (callsign === 'AAL1' ? ROLL_REPORTS : undefined) }),
+  },
 }))
 vi.mock('@/utils/gearAnimationController', () => ({
   applyGearAnimation: () => {},
@@ -132,6 +157,24 @@ vi.mock('@/utils/performanceMonitor', () => ({
     getMetrics: () => ({ fps: 60, frameInterval: 16, totalFrame: 1 }),
   },
 }))
+
+/** An east-west runway across the place the aircraft of these tests is at, or `lat` degrees north of it. */
+const runwayAt = (lat: number): Runway => ({
+  ident: '09/27',
+  lowEnd: { ident: '09', lat, lon: -0.01, headingTrue: 90, elevationFt: 0, displacedThresholdFt: 0 },
+  highEnd: { ident: '27', lat, lon: 0.01, headingTrue: 270, elevationFt: 0, displacedThresholdFt: 0 },
+  lengthFt: 7300,
+  widthFt: 150,
+  surface: 'ASPH',
+  lighted: true,
+  closed: false,
+})
+const RUNWAYS: Record<string, Runway[]> = { HERE: [runwayAt(0)], AWAY: [runwayAt(0.02)] }
+
+/** A takeoff roll gaining 3 kt/s */
+const ROLL_REPORTS = [0, 1, 2, 3].map(
+  (s) => ({ observedAt: s * 1000, groundspeed: 60 + 3 * s, source: 'vnas' }) as AircraftObservation,
+)
 
 interface FakeModel {
   ready: boolean
@@ -555,6 +598,38 @@ describe('useAircraftModels failed load', () => {
     expect(refs.modelPoolUrls.current.get(0)).toBe('./a320.glb')
     expect(refs.modelPoolIsFsltl.current.get(0)).toBe(false)
     expect(refs.modelPoolLoading.current.has(0)).toBe(true)
+  })
+})
+
+describe('the takeoff signals of a converted aircraft', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    hookState.modelUrl = './a320.glb'
+    hookState.isConverted = false
+  })
+
+  it('reach the surfaces with the runways of the airport, once they are loaded and known', () => {
+    vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} })
+    hookState.modelUrl = './b738.glb'
+    hookState.isConverted = true
+    const rolling = { inContact: true, track: 90, interpolatedGroundspeed: 65, displayTime: 1500 }
+    const aircraft = { ...fakeAircraft(), ...rolling }
+    useAircraftModels(fakeViewer(), fakePoolRefs(), new Map([['AAL1', aircraft]]), '3d', null, 0, null, DAY)
+    const drawnWith = (airportIcao: string | null) => {
+      hookState.airportIcao = airportIcao
+      hookState.preRender?.()
+      return hookState.updateSurfaceAnimation.mock.lastCall
+    }
+    const trend = { ktsPerS: 3, isSparse: false, fromKts: 60, toKts: 69 }
+
+    expect(drawnWith('HERE')).toEqual(['AAL1', { trend, onRunway: 'unknown' }])
+    hookState.areRunwaysLoaded = true
+    expect(drawnWith('HERE')).toEqual(['AAL1', { trend, onRunway: 'yes' }])
+    expect(drawnWith('AWAY')).toEqual(['AAL1', { trend, onRunway: 'no' }])
+    expect(drawnWith('NONE')).toEqual(['AAL1', { trend, onRunway: 'unknown' }])
+    expect(drawnWith('HERE')).toEqual(['AAL1', { trend, onRunway: 'yes' }])
+    expect(drawnWith(null)).toEqual(['AAL1', { trend, onRunway: 'unknown' }])
+    expect(hookState.loadRunways).toHaveBeenCalledOnce()
   })
 })
 

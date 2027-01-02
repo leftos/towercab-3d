@@ -19,6 +19,7 @@ type InterpModule = typeof import('@/hooks/useAircraftInterpolation') &
   typeof import('@/hooks/interpolation/terrainHeight')
 type GearModule = typeof import('@/utils/gearAnimationController')
 type SurfaceModule = typeof import('@/utils/surfaceAnimationController')
+type SignalsModule = typeof import('@/utils/aircraft/takeoffSignals')
 type SmartModule = typeof import('@/utils/smartSort')
 type AircraftMap = ReturnType<InterpModule['useAircraftInterpolation']>
 type AircraftEntry = NonNullable<ReturnType<AircraftMap['get']>>
@@ -211,6 +212,8 @@ interface FrameDeps {
   interp: InterpModule
   gear: GearModule
   surface: SurfaceModule
+  signals: SignalsModule
+  runways: SortContext['runways']
   groundEllip: number
   flightByCs: Map<string, Flight>
 }
@@ -514,7 +517,14 @@ function recordFrame(deps: FrameDeps, feed: FeedState, e: AircraftEntry, now: nu
 
   const surfaces = deps.surface.updateSurfaceAnimation(
     e.callsign,
-    deps.surface.surfaceFrameFor(e, deps.surface.wheelRadiusForWingspan(35.78)),
+    deps.surface.surfaceFrameFor(
+      e,
+      deps.surface.wheelRadiusForWingspan(35.78),
+      deps.signals.takeoffSignalsFor(e, {
+        reportsOf: (callsign) => deps.tl.useAircraftTimelineStore.getState().getShownObservations(callsign),
+        runways: () => deps.runways,
+      }),
+    ),
   )
 
   const list = feed.frames.get(e.callsign) ?? []
@@ -585,17 +595,21 @@ export async function runScenario(opts: ScenarioOptions): Promise<ScenarioResult
     const gear = await import('@/utils/gearAnimationController')
     const smart = await import('@/utils/smartSort')
     const surface = await import('@/utils/surfaceAnimationController')
+    const signals = await import('@/utils/aircraft/takeoffSignals')
 
     const groundEllip = geo.geoidService.mslToEllipsoidal(LAT0, LON0, GROUND_MSL)
     const terrainHeight = groundEllip + (opts.terrainOffsetM ?? 0)
     const unsampled = opts.unsampledReferenceOffsetM !== undefined
     const { flights, runwayThr } = buildFlights(opts.goAroundFt ?? GO_AROUND_FT, opts.levelPass ?? null)
     const observations = buildObservations(flights, opts, groundEllip)
+    const context = buildRunwayContext(runwayThr, opts.fieldElevationBelowGroundFt ?? 0)
     const deps: FrameDeps = {
       tl,
       interp,
       gear,
       surface,
+      signals,
+      runways: context.runways,
       groundEllip,
       flightByCs: new Map(flights.map((f) => [f.callsign, f])),
     }
@@ -606,7 +620,6 @@ export async function runScenario(opts: ScenarioOptions): Promise<ScenarioResult
       gearInit: new Set(),
       prevXY: new Map(),
     }
-    const context = buildRunwayContext(runwayThr, opts.fieldElevationBelowGroundFt ?? 0)
 
     vat.useVatsimStore.setState({ referencePosition: { latitude: LAT0, longitude: LON0 } })
     rafCallback = null
