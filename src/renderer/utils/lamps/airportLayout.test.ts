@@ -88,8 +88,24 @@ describe('airportLamps', () => {
       { code: 103, points: apart },
     ]
     const holds = airportLamps(field({}, lines)).filter(({ kind }) => kind === 'hold')
-    expect(holds.length).toBeGreaterThan(30)
-    for (const { lat, rule } of holds) expect(rule).toBe(lat < 40.015 ? LAMP_RULE.goodVisibility : LAMP_RULE.plain)
+    expect(holds).toHaveLength(6)
+    for (const { lat, rule } of holds) {
+      expect(rule).toBe(lat < 40.015 ? LAMP_RULE.steppedGoodVisibility : LAMP_RULE.stepped)
+    }
+  })
+  it('gives a clearance bar the three lamps of its middle, 1.5 m apart, and a guard bar its full row', () => {
+    const points: [number, number][] = [
+      [40.01, -100],
+      [40.0105, -100],
+    ]
+    const norths = (code: number, kind: string) =>
+      airportLamps(field({}, [{ code, points }]))
+        .filter((lamp) => lamp.kind === kind)
+        .map(({ lat }) => (lat - 40.01025) * 110_990)
+    const bar = norths(103, 'hold')
+    expect(bar).toHaveLength(3)
+    for (const [i, north] of bar.entries()) expect(north).toBeCloseTo((i - 1) * 1.5, 3)
+    expect(norths(104, 'guard').length).toBeGreaterThan(15)
   })
   it('puts one lamp where two lines run on top of each other', () => {
     const points: [number, number][] = [

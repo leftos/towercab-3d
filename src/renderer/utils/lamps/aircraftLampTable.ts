@@ -18,6 +18,7 @@ const sector = (colour: LampLook['colour'], candela: number, halfDeg: number): L
   innerDeg: halfDeg - 5,
   outerDeg: halfDeg + 5,
   side: 0,
+  isHelpedByDay: true,
 })
 
 /** How each light looks. A flash is drawn for 0.1 s, so that no screen misses it. */
@@ -31,18 +32,45 @@ export const AIRCRAFT_LOOKS: Readonly<Record<AircraftLampKind, LampLook>> = {
     innerDeg: 180,
     outerDeg: 180,
     side: 1,
+    isHelpedByDay: true,
     flash: { periodS: 1, litS: 0.1 },
   },
   strobe: {
-    colour: [0.88, 0.94, 1],
-    candela: 3000,
+    colour: [0.55, 0.76, 1],
+    candela: 30_000,
     innerDeg: 100,
     outerDeg: 130,
     side: 0.02,
+    isHelpedByDay: true,
     flash: { periodS: 1.2, litS: 0.1 },
   },
-  taxi: { colour: [1, 0.94, 0.82], candela: 40_000, innerDeg: 6, outerDeg: 50, side: 0.002 },
-  landing: { colour: [1, 0.96, 0.88], candela: 300_000, innerDeg: 4, outerDeg: 45, side: 0.0006 },
+  taxi: {
+    colour: [1, 0.94, 0.82],
+    candela: 40_000,
+    innerDeg: 6,
+    outerDeg: 50,
+    side: 0.002,
+    isHelpedByDay: true,
+  },
+  landing: {
+    colour: [1, 0.96, 0.88],
+    candela: 300_000,
+    innerDeg: 4,
+    outerDeg: 45,
+    side: 0.0006,
+    isHelpedByDay: true,
+  },
+}
+
+/** Radius of the glow round each light close by, metres */
+export const HALO_M: Readonly<Record<AircraftLampKind, number>> = {
+  navRed: 0.5,
+  navGreen: 0.5,
+  navWhite: 0.5,
+  beacon: 1,
+  strobe: 1,
+  taxi: 0.5,
+  landing: 0.5,
 }
 
 const SIDE_COS = Math.cos((55 * Math.PI) / 180)

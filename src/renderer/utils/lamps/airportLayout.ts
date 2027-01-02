@@ -29,6 +29,9 @@ const GREEN = [0.1, 1, 0.45] as const
 const BLUE = [0.16, 0.32, 1] as const
 const FLASH = [0.85, 0.92, 1] as const
 
+/** Blue and amber lamps keep their colour in the middle */
+const isPure = (colour: LampLook['colour']) => colour === BLUE || colour === YELLOW
+
 const edge = (colour: LampLook['colour'], bothWays = false): LampLook => ({
   colour,
   candela: 10_000,
@@ -36,6 +39,8 @@ const edge = (colour: LampLook['colour'], bothWays = false): LampLook => ({
   outerDeg: 45,
   side: 0.05,
   bothWays,
+  isPure: isPure(colour),
+  isHelpedByDay: true,
 })
 const inset = (colour: LampLook['colour'], bothWays = false): LampLook => ({
   colour,
@@ -50,8 +55,9 @@ const taxi = (colour: LampLook['colour']): LampLook => ({
   candela: 200,
   innerDeg: 20,
   outerDeg: 80,
-  side: 0.25,
+  side: 0.1,
   bothWays: true,
+  isPure: isPure(colour),
 })
 const bar = (colour: LampLook['colour'], candela: number): LampLook => ({
   colour,
@@ -59,6 +65,7 @@ const bar = (colour: LampLook['colour'], candela: number): LampLook => ({
   innerDeg: 20,
   outerDeg: 80,
   side: 0.05,
+  isPure: isPure(colour),
 })
 const allRound = (colour: LampLook['colour'], candela: number): LampLook => ({
   colour,
@@ -66,6 +73,7 @@ const allRound = (colour: LampLook['colour'], candela: number): LampLook => ({
   innerDeg: 180,
   outerDeg: 180,
   side: 1,
+  isPure: isPure(colour),
 })
 const ahead = (colour: LampLook['colour'], candela: number, side: number): LampLook => ({
   colour,
@@ -328,9 +336,14 @@ function addRunway(layout: Layout, { widthM, centre, edge: edgeCode, ends }: Air
   }
 }
 
-/** Calls back at even steps along a line, with the line's direction there */
-function walk(line: Point[], stepM: number, visit: (at: Point, along: Point, index: number) => void): void {
-  let next = 0
+/** Calls back at even steps along a line from a place on it on, with the line's direction there */
+function walk(
+  line: Point[],
+  startM: number,
+  stepM: number,
+  visit: (at: Point, along: Point, index: number) => void,
+): void {
+  let next = startM
   let index = 0
   for (let i = 1; i < line.length; i++) {
     const [from, to] = [line[i - 1], line[i]]
@@ -349,6 +362,8 @@ interface LineLights {
   gapM: number
   /** Whether its light goes to the right of the line, where the taxiway is, and not along it */
   isBar?: boolean
+  /** How many lamps stand in the middle of the line; absent for lamps along all of it */
+  middle?: number
   rule?: LampRule
 }
 
@@ -357,7 +372,7 @@ const LINE_LIGHTS: Readonly<Record<number, readonly LineLights[]>> = {
   4: [STOP_BAR],
   101: [{ kinds: ['taxiGreen'], stepM: 15.2, gapM: 3, rule: LAMP_RULE.stepped }],
   102: [{ kinds: ['taxiEdge'], stepM: 30, gapM: 6 }],
-  103: [{ kinds: ['hold'], stepM: 3, gapM: 1, isBar: true }],
+  103: [{ kinds: ['hold'], stepM: 1.5, gapM: 0.5, isBar: true, middle: 3, rule: LAMP_RULE.stepped }],
   104: [{ kinds: ['guard'], stepM: 3, gapM: 1, isBar: true, rule: LAMP_RULE.goodVisibility }, STOP_BAR],
   105: [{ kinds: ['taxiGreen', 'taxiAmber'], stepM: 15.2, gapM: 3, rule: LAMP_RULE.stepped }],
   106: [{ kinds: ['hazardRed'], stepM: 15, gapM: 6 }],
@@ -371,9 +386,13 @@ const LONGEST_BAR_M = 150
 const lengthOf = (line: Point[]) =>
   line.slice(1).reduce((sum, [e, n], i) => sum + Math.hypot(e - line[i][0], n - line[i][1]), 0)
 
-function addLine(layout: Layout, line: Point[], { kinds, stepM, gapM, isBar, rule }: LineLights): void {
-  if (isBar && lengthOf(line) > LONGEST_BAR_M) return
-  walk(line, stepM, (at, along, index) => {
+function addLine(layout: Layout, line: Point[], lights: LineLights): void {
+  const { kinds, stepM, gapM, isBar, middle, rule } = lights
+  const lengthM = lengthOf(line)
+  if (isBar && lengthM > LONGEST_BAR_M) return
+  const startM = middle ? Math.max((lengthM - (middle - 1) * stepM) / 2, 0) : 0
+  walk(line, startM, stepM, (at, along, index) => {
+    if (middle && index >= middle) return
     if (!layout.take(kinds[0], at, gapM)) return
     const kind = kinds[index % kinds.length]
     const isAllRound = AIRPORT_LOOKS[kind].outerDeg === 180
@@ -412,7 +431,7 @@ function yieldToStopBars(lamps: AirportLamp[], ground: Ground): void {
   for (const lamp of lamps) {
     if (lamp.kind !== 'hold') continue
     const [x, y] = at(lamp)
-    if (stops.some(([e, n]) => Math.hypot(e - x, n - y) < SAME_HOLD_M)) lamp.rule = LAMP_RULE.goodVisibility
+    if (stops.some(([e, n]) => Math.hypot(e - x, n - y) < SAME_HOLD_M)) lamp.rule = LAMP_RULE.steppedGoodVisibility
   }
 }
 

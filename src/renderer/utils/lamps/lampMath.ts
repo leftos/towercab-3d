@@ -16,12 +16,22 @@ export interface LampLook {
   side: number
   /** Whether it shines the same way behind it */
   bothWays?: boolean
+  /** Whether its middle keeps its colour, and is not washed out to white */
+  isPure?: boolean
+  /** Whether it is helped along by day in poor visibility, where a screen would lose it */
+  isHelpedByDay?: boolean
   /** How often it flashes and how long a flash is, seconds; absent for a steady lamp */
   flash?: { periodS: number; litS: number }
 }
 
 /** When a lamp is drawn, and whether the tower turns it down on a clear night: a stop bar takes the place of a hold bar */
-export const LAMP_RULE = { plain: 0, stepped: 1, lowVisibility: 2, goodVisibility: 3 } as const
+export const LAMP_RULE = {
+  plain: 0,
+  stepped: 1,
+  lowVisibility: 2,
+  goodVisibility: 3,
+  steppedGoodVisibility: 4,
+} as const
 export type LampRule = (typeof LAMP_RULE)[keyof typeof LAMP_RULE]
 
 /** A lamp at its place, in the axes of its layer */
@@ -38,10 +48,14 @@ export interface PlacedLamp {
    */
   toleranceM: number
   rule: LampRule
+  /** Share of its full size on the screen */
+  width: number
+  /** Radius of the glow round a lamp of an aircraft close by, metres; 0 for a lamp on the ground */
+  haloM: number
 }
 
 /** Numbers each lamp takes in the buffer */
-export const LAMP_STRIDE = 18
+export const LAMP_STRIDE = 22
 
 /** A lamp that shines all round has its beam's edges beyond any cosine */
 const ALL_ROUND_DEG = 180
@@ -50,7 +64,7 @@ const DEG = Math.PI / 180
 
 /** Writes a lamp into a buffer of `LAMP_STRIDE` numbers a lamp */
 export function packLamp(data: Float32Array, index: number, lamp: PlacedLamp): void {
-  const { look, place, axis, shiftS, toleranceM, rule } = lamp
+  const { look, place, axis, shiftS, toleranceM, rule, width, haloM } = lamp
   const isAllRound = look.outerDeg >= ALL_ROUND_DEG
   const o = index * LAMP_STRIDE
   data[o] = place[0]
@@ -71,10 +85,27 @@ export function packLamp(data: Float32Array, index: number, lamp: PlacedLamp): v
   data[o + 15] = shiftS
   data[o + 16] = look.flash?.litS ?? 0
   data[o + 17] = rule
+  data[o + 18] = width
+  data[o + 19] = haloM
+  data[o + 20] = look.isPure ? 1 : 0
+  data[o + 21] = look.isHelpedByDay ? 1 : 0
+}
+
+type Knots = ReadonlyArray<readonly [at: number, value: number]>
+
+/** The value at a place on a line of straight pieces, level beyond its ends */
+function between(knots: Knots, at: number): number {
+  if (at <= knots[0][0]) return knots[0][1]
+  for (let i = 1; i < knots.length; i++) {
+    const [fromAt, from] = knots[i - 1]
+    const [toAt, to] = knots[i]
+    if (at < toAt) return from + ((to - from) * (at - fromAt)) / (toAt - fromAt)
+  }
+  return knots[knots.length - 1][1]
 }
 
 /** The least light an eye sees, as powers of ten of lux, by the sun's height in degrees */
-const THRESHOLD_KNOTS: ReadonlyArray<readonly [number, number]> = [
+const THRESHOLD_KNOTS: Knots = [
   [-12, -5.8],
   [-6, -5.2],
   [0, -4],
@@ -87,14 +118,32 @@ const THRESHOLD_KNOTS: ReadonlyArray<readonly [number, number]> = [
  * @param sunDeg - Sun height, degrees
  */
 export function eyeThresholdLux(sunDeg: number): number {
-  const last = THRESHOLD_KNOTS.length - 1
-  if (sunDeg <= THRESHOLD_KNOTS[0][0]) return 10 ** THRESHOLD_KNOTS[0][1]
-  for (let i = 1; i <= last; i++) {
-    const [fromDeg, from] = THRESHOLD_KNOTS[i - 1]
-    const [toDeg, to] = THRESHOLD_KNOTS[i]
-    if (sunDeg < toDeg) return 10 ** (from + ((to - from) * (sunDeg - fromDeg)) / (toDeg - fromDeg))
-  }
-  return 10 ** THRESHOLD_KNOTS[last][1]
+  return 10 ** between(THRESHOLD_KNOTS, sunDeg)
+}
+
+const M_PER_NM = 1852
+/** Share of its full size a landing light has at night, by the power of ten of its distance in nautical miles */
+const LANDING_WIDTH_KNOTS: Knots = [
+  [0, 1],
+  [Math.log10(3), 0.7],
+  [1, 0.5],
+]
+/** How much of that loss of size is left, by the sun's height in degrees */
+const DARK_KNOTS: Knots = [
+  [-12, 1],
+  [-4, 0.4],
+  [3, 0],
+]
+
+/**
+ * The share of its full size a landing light is drawn in: a far one must not hang over the field like a moon
+ *
+ * @param distanceM - Distance to the eye, metres
+ * @param sunDeg - Sun height, degrees
+ */
+export function landingWidth(distanceM: number, sunDeg: number): number {
+  const loss = 1 - between(LANDING_WIDTH_KNOTS, Math.log10(Math.max(distanceM, 1) / M_PER_NM))
+  return 1 - loss * between(DARK_KNOTS, sunDeg)
 }
 
 /** Seconds after which the clock the lamps flash by starts anew: a whole number of every period used, and short enough for a float */
@@ -119,6 +168,8 @@ const LIGHTS_ON_VISIBILITY_SM = 3
 const STOP_BAR_VISIBILITY_SM = 0.5
 /** Share of their full light the runway and approach lights have on a clear night */
 const CLEAR_NIGHT_STEP = 0.1
+/** How many times their light the lamps that are helped along have by day in poor visibility */
+const DAY_GAIN = 3
 
 /** How an airport's lights are set */
 export interface AirportLightSetting {
@@ -126,6 +177,8 @@ export interface AirportLightSetting {
   /** Share of their full light the runway and approach lights have */
   step: number
   hasStopBars: boolean
+  /** How many times their light runway edge lights and the lamps of aircraft have */
+  dayGain: number
 }
 
 /**
@@ -140,5 +193,6 @@ export function airportLightSetting(sunDeg: number, visibilitySM: number): Airpo
     isOn: isPoor || sunDeg < LIGHTS_ON_SUN_DEG,
     step: isPoor || sunDeg > 0 ? 1 : CLEAR_NIGHT_STEP,
     hasStopBars: visibilitySM <= STOP_BAR_VISIBILITY_SM,
+    dayGain: isPoor && sunDeg > 0 ? DAY_GAIN : 1,
   }
 }

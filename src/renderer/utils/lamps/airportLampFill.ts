@@ -61,6 +61,8 @@ export async function placeAirportLamps(
       shiftS: lamp.shiftS,
       toleranceM: -GROUND_ERROR_M,
       rule: lamp.rule,
+      width: 1,
+      haloM: 0,
     })
   })
   layer.setFrame(toFixed)

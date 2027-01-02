@@ -102,6 +102,8 @@ export function useLamps(viewer: Cesium.Viewer | null, options: LampOptions): vo
     layers.airport.show = setting.isOn
     layers.airport.step = setting.step
     layers.airport.hasStopBars = setting.hasStopBars
+    layers.airport.dayGain = setting.dayGain
+    layers.aircraft.dayGain = setting.dayGain
     layers.airport.isTopDown = isTopDown
     layers.aircraft.isTopDown = isTopDown
   }, [layers, isTopDown, sunElevation, visibilitySM])

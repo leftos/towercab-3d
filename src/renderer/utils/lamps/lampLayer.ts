@@ -58,7 +58,8 @@ const ATTRIBUTES = [
   [2, 4, 4],
   [3, 8, 4],
   [4, 12, 4],
-  [5, 16, 2],
+  [5, 16, 4],
+  [6, 20, 2],
 ] as const
 
 interface LampGpu {
@@ -92,7 +93,7 @@ function lampProgram(context: PrivateContext, logDepth: boolean) {
     context,
     vertexShaderSource: new engine.ShaderSource({ defines, sources: [LAMP_VS] }),
     fragmentShaderSource: new engine.ShaderSource({ defines, sources: [LAMP_FS] }),
-    attributeLocations: { corner: 0, place: 1, light: 2, axis: 3, beam: 4, extra: 5 },
+    attributeLocations: { corner: 0, place: 1, light: 2, axis: 3, beam: 4, extra: 5, tint: 6 },
   })
   if (!program.allUniforms) throw new Error('The lamp shader did not link')
   return program
@@ -110,6 +111,8 @@ export class LampLayer {
   /** Share of their light the lamps that can be turned down have */
   step = 1
   hasStopBars = false
+  /** How many times their light the lamps that are helped along have */
+  dayGain = 1
   isTopDown = false
   /** Writes the lamps of a frame before it is drawn, for lamps that move */
   fill: ((sunDeg: number) => void) | null = null
@@ -245,6 +248,7 @@ export class LampLayer {
       u_time: () => (getAircraftDataSource().timestamp / 1000) % FLASH_CLOCK_S,
       u_threshold: () => eyeThresholdLux(this.sunDeg),
       u_step: () => this.step,
+      u_dayGain: () => this.dayGain,
       u_lowVisibility: () => (this.hasStopBars ? 1 : 0),
       u_flat: () => (this.isTopDown ? 1 : 0),
       u_hazeOn: () => (haze()?.isDrawn() ? 1 : 0),

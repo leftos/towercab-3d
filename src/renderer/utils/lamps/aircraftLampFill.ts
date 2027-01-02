@@ -9,16 +9,35 @@ import type { DrawnAircraft } from '@/utils/aircraft/drawnAircraft'
 import { headingDifference } from '@/utils/aircraft/geoMath'
 import { isOnRunway, occupiedRunway } from '@/utils/aircraft/runwayGeometry'
 import { facadeNightAt } from '@/utils/facadeNight'
-import { AIRCRAFT_LOOKS, type AircraftLamp, aimOf, lampsBySize, lampsOfModel } from '@/utils/lamps/aircraftLampTable'
+import {
+  AIRCRAFT_LOOKS,
+  type AircraftLamp,
+  aimOf,
+  HALO_M,
+  lampsBySize,
+  lampsOfModel,
+} from '@/utils/lamps/aircraftLampTable'
 import { aircraftLightState, type LightState } from '@/utils/lamps/aircraftLightState'
 import type { LampLayer } from '@/utils/lamps/lampLayer'
-import { flashShiftS, LAMP_RULE, LAMP_STRIDE, packLamp } from '@/utils/lamps/lampMath'
+import { flashShiftS, LAMP_RULE, LAMP_STRIDE, landingWidth, packLamp } from '@/utils/lamps/lampMath'
 import { aircraftModelHeading } from '@/utils/modelOrientation'
 
 /** How long a stopped aircraft keeps its beacon */
 const KEEPS_BEACON_MS = 5 * 60_000
-/** How far a light may lie under the skin of its model; more where it is placed by the aircraft's size alone */
-const TOLERANCE_M = 0.5
+/** How far a light may lie under the skin of its model; those of wingtips, tail and beacons are placed less exactly */
+const BEAM_TOLERANCE_M = 0.5
+const TIP_TOLERANCE_M = 1.5
+/** How much wider than a steady lamp a strobe is drawn, so that it winks beside the landing lights */
+const STROBE_WIDTH = 1.5
+/**
+ * From afar the whole aircraft is a few pixels wide, so its nose would hide the lights of its wings on some frames and
+ * not on others. So its own body hides none: this is the least it lets through, and a share of the distance, since the
+ * depth drawn for so small a body is off by more the farther it is.
+ */
+const FAR_TOLERANCE_M = 25
+const FAR_TOLERANCE_SHARE = 0.01
+const NEAR_M = 500
+const FAR_M = 1000
 const TURNED_BACK_DEG = 180
 const START_LAMPS = 256
 
@@ -33,6 +52,23 @@ const isOn = (lamp: AircraftLamp, state: LightState): boolean => {
   return lamp.kind === 'landing' ? state.landing : state.navigation
 }
 
+function toleranceOf(kind: AircraftLamp['kind'], distanceM: number): number {
+  const near = kind === 'landing' || kind === 'taxi' ? BEAM_TOLERANCE_M : TIP_TOLERANCE_M
+  const far = Math.max(FAR_TOLERANCE_M, FAR_TOLERANCE_SHARE * distanceM)
+  const share = Cesium.Math.clamp((distanceM - NEAR_M) / (FAR_M - NEAR_M), 0, 1)
+  return near + (far - near) * share
+}
+
+/** The share of its full size a light is drawn in; seen from above all keep theirs */
+function widthOf(kind: AircraftLamp['kind'], distanceM: number, sunDeg: number): number {
+  if (kind === 'strobe') return STROBE_WIDTH
+  return kind === 'landing' ? landingWidth(distanceM, sunDeg) : 1
+}
+
+/** Puts the strobes last, so that a flash is drawn over the landing lights beside it */
+const strobesLast = (lamps: AircraftLamp[]): AircraftLamp[] =>
+  lamps.sort((a, b) => Number(a.kind === 'strobe') - Number(b.kind === 'strobe'))
+
 /** The lights of a viewer's aircraft, and what is remembered of their movement */
 export class AircraftLampFill {
   private readonly movedAt = new Map<string, number>()
@@ -42,6 +78,7 @@ export class AircraftLampFill {
   private readonly axis = new Cesium.Cartesian3()
   private readonly matrix = new Cesium.Matrix4()
   private count = 0
+  private sunDeg = 0
 
   constructor(
     private readonly layer: LampLayer,
@@ -55,6 +92,7 @@ export class AircraftLampFill {
     const origin = this.viewer.camera.positionWC
     this.layer.setFrame(Cesium.Matrix4.fromTranslation(origin, this.frame))
     this.count = 0
+    this.sunDeg = sunDeg
     const isNight = facadeNightAt(sunDeg) > 0
     for (const state of aircraft.values()) {
       const lights = this.lightsOf(state, runways, isNight)
@@ -71,7 +109,7 @@ export class AircraftLampFill {
     const key = `${url} ${aircraftType ?? ''} ${aircraftDimensionsService.isLoaded()}`
     const known = this.byModel.get(key)
     if (known) return known
-    const lamps = lampsOfModel(url, aircraftDimensionsService.getDimensions(aircraftType))
+    const lamps = strobesLast(lampsOfModel(url, aircraftDimensionsService.getDimensions(aircraftType)))
     this.byModel.set(key, lamps)
     return lamps
   }
@@ -81,7 +119,7 @@ export class AircraftLampFill {
     const known = this.byModel.get(key)
     if (known) return known
     const { length, wingspan } = aircraftDimensionsService.getDimensions(aircraftType) ?? { length: 38, wingspan: 34 }
-    const lamps = lampsBySize({ noseM: length / 2, tailM: -length / 2, spanM: wingspan, groundM: 0 })
+    const lamps = strobesLast(lampsBySize({ noseM: length / 2, tailM: -length / 2, spanM: wingspan, groundM: 0 }))
     this.byModel.set(key, lamps)
     return lamps
   }
@@ -133,6 +171,7 @@ export class AircraftLampFill {
     Cesium.Cartesian3.fromElements(turn * ahead, -turn * right, up, place)
     Cesium.Matrix4.multiplyByPoint(matrix, place, place)
     Cesium.Cartesian3.subtract(place, origin, place)
+    const distanceM = Cesium.Cartesian3.magnitude(place)
     const aim = aimOf(lamp)
     Cesium.Cartesian3.fromElements(turn * aim[0], -turn * aim[1], aim[2], axis)
     Cesium.Cartesian3.normalize(Cesium.Matrix4.multiplyByPointAsVector(matrix, axis, axis), axis)
@@ -142,8 +181,10 @@ export class AircraftLampFill {
       place: [place.x, place.y, place.z],
       axis: [axis.x, axis.y, axis.z],
       shiftS: look.flash ? flashShiftS(`${name} ${lamp.kind}`, look.flash.periodS) : 0,
-      toleranceM: TOLERANCE_M,
+      toleranceM: toleranceOf(lamp.kind, distanceM),
       rule: LAMP_RULE.plain,
+      width: layer.isTopDown ? 1 : widthOf(lamp.kind, distanceM, this.sunDeg),
+      haloM: HALO_M[lamp.kind],
     })
   }
 }

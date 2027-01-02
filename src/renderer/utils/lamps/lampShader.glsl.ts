@@ -12,7 +12,8 @@ in vec4 place;  // in the layer's axes, metres; how far it shows through what st
 in vec4 light;  // colour, candela
 in vec4 axis;   // along the beam; share of the light beside it, below 0 for a beam both ways
 in vec4 beam;   // cosines of the beam's outer and inner edge; flash period and shift, seconds
-in vec2 extra;  // seconds a flash is lit; rule
+in vec4 extra;  // seconds a flash is lit; rule; share of its full size; radius of an aircraft lamp's glow, metres
+in vec2 tint;   // whether its middle keeps its colour; whether it is helped along by day
 uniform mat4 u_toEye;
 uniform vec3 u_camera;
 uniform vec3 u_up;
@@ -21,6 +22,7 @@ uniform sampler2D u_depth;
 uniform float u_time;
 uniform float u_threshold;
 uniform float u_step;
+uniform float u_dayGain;
 uniform float u_lowVisibility;
 uniform float u_flat;
 uniform float u_hazeOn;
@@ -34,6 +36,9 @@ out vec2 v_px;
 out vec4 v_light;
 out vec3 v_size;
 out float v_sharp;  // how much of its core fog leaves
+out float v_pure;
+out float v_fall;  // how far from its middle half the glow is gone, px
+out float v_near;  // whether an aircraft lamp is so close that it has a size of its own
 
 ${HAZE_TRANSMITTANCE}
 
@@ -82,6 +87,9 @@ void main() {
   v_light = vec4(0.0);
   v_size = vec3(1.0);
   v_sharp = 1.0;
+  v_pure = tint.x;
+  v_fall = 1.0;
+  v_near = 0.0;
   vec4 eye = u_toEye * vec4(place.xyz, 1.0);
   if (isOut() || eye.z > -0.5) {
     return;
@@ -92,7 +100,8 @@ void main() {
   float seen = seenThroughAir(ray, dist);
   // Glasses that enlarge the picture also gather more light.
   float zoom = max(czm_projection[1][1] / 1.732, 1.0);
-  float candela = light.a * (abs(extra.y - 1.0) < 0.5 ? u_step : 1.0);
+  bool isStepped = abs(extra.y - 1.0) < 0.5 || extra.y > 3.5;
+  float candela = light.a * (isStepped ? u_step : 1.0) * mix(1.0, u_dayGain, tint.y);
   float lux = candela * beamGain(dot(-ray, axis.xyz)) * seen * zoom * zoom / (dist * dist);
   float level = log(max(lux / u_threshold, 1.0e-9)) / 2.302585;
   if (level <= 0.0) {
@@ -108,12 +117,18 @@ void main() {
   }
   float s = clamp(level / 4.0, 0.0, 1.0);
   float scatter = 1.0 - seen;
-  float real = 0.1 * czm_projection[1][1] * 0.5 * u_viewport.y / -eye.z;
-  float core = max(mix(u_size.x, u_size.y, s) * px, min(real, 12.0 * px));
-  float glow = core + u_size.z * px * pow(s, 1.5) * (1.0 + 1.2 * scatter);
+  float pxPerMetre = czm_projection[1][1] * 0.5 * u_viewport.y / -eye.z;
+  float real = (extra.w > 0.0 ? 0.25 : 0.1) * pxPerMetre;
+  float core = max(mix(u_size.x, u_size.y, s) * px * extra.z, min(real, 12.0 * px));
+  float glow = core + u_size.z * px * extra.z * pow(s, 1.5) * (1.0 + 1.2 * scatter);
+  float halo = min(extra.w * pxPerMetre, 48.0 * px);
+  // The glow fades toward its edge, so it reaches farther than the halo an eye makes out.
+  glow = max(glow, 2.5 * halo);
+  v_near = smoothstep(3.0, 12.0, halo / px);
+  v_fall = max(core + 0.14 * glow, 0.6 * halo);
   v_px = (glow + 1.0) * corner;
   gl_Position = vec4(ndc + v_px / u_viewport * 2.0, 0.0, 1.0);
-  v_size = vec3(core, glow, u_size.w * (0.3 + 0.7 * s) * (1.0 + 0.6 * scatter));
+  v_size = vec3(core, glow, u_size.w * (0.3 + 0.7 * s) * (1.0 + 0.6 * scatter) * (1.0 + 0.5 * v_near));
   v_sharp = 1.0 - 0.45 * scatter;
   v_light = vec4(light.rgb, smoothstep(0.0, 1.0, level) * free);
 }
@@ -124,17 +139,23 @@ in vec2 v_px;
 in vec4 v_light;
 in vec3 v_size;
 in float v_sharp;
+in float v_pure;
+in float v_fall;
+in float v_near;
 void main() {
   float r = length(v_px);
-  float core = v_sharp * (1.0 - smoothstep(v_size.x - 0.7, v_size.x + 0.7, r));
+  // Close by, the middle melts into the glow: a hard edge would look like a sticker.
+  float from = mix(v_size.x - 0.7, 0.2 * v_size.x, v_near);
+  float core = v_sharp * (1.0 - smoothstep(from, v_size.x + 0.7, r));
   float edge = max(1.0 - r / v_size.y, 0.0);
-  float fall = r / (v_size.x + 0.14 * v_size.y);
+  float fall = r / v_fall;
   float glow = v_size.z * edge * edge / (1.0 + fall * fall);
-  float strength = (core + glow) * v_light.a;
+  float strength = (core + glow * (1.0 - v_pure * core)) * v_light.a;
   if (strength < 0.003) {
     discard;
   }
   // Only the middle of a bright lamp blinds, and hides what is behind it: its glow keeps its colour and adds to the picture.
-  out_FragColor = vec4(mix(v_light.rgb, vec3(1.0), 0.45 * core * v_size.z) * strength, 0.85 * core * v_light.a);
+  float white = mix(0.45 * v_size.z, 0.15, v_pure) * core;
+  out_FragColor = vec4(mix(v_light.rgb, vec3(1.0), white) * strength, 0.85 * core * v_light.a);
 }
 `
