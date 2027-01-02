@@ -4,6 +4,7 @@
  */
 import type { SourceDrop } from '@/stores/heldUpdates'
 import type { ReconciliationState } from '@/stores/timeline/drawState'
+import type { PushHistory } from '@/stores/timeline/pushHistory'
 import type {
   AircraftDataSource,
   AircraftMetadata,
@@ -64,6 +65,12 @@ export interface AircraftTimelineStore {
       metadata: AircraftMetadata
     }>,
   ) => void
+
+  /**
+   * Put the earlier samples of aircraft being pushed back, which the main window sends a window that has just opened,
+   * into the timelines, between the live reports that came before them. Outside live playback nothing happens.
+   */
+  addHistory: (history: PushHistory) => void
 
   /**
    * Apply the live updates, source drops and removals held during a buffer replay in the order they came, without broadcasting

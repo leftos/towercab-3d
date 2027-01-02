@@ -10,12 +10,15 @@
  * - Weather data (fog, clouds)
  * - Airport info, with the airport's scenery
  * - Aircraft observations (for inset-local interpolation)
+ * - The earlier samples of aircraft being pushed back, once to each new inset
  *
  * @see shared-data.worker.ts - SharedWorker implementation
  * @see useSharedWorkerConsumer - Inset consumer hook
  */
 
 import { modService } from '@/services/ModService'
+import { isLivePlayback } from '@/stores/timeline/drawnSamples'
+import { historiesOfPushes, type PushHistory } from '@/stores/timeline/pushHistory'
 import { serializedWeather } from '@/utils/serializedWeather'
 import { insetTowerHeight } from '@/utils/towerHeight'
 import {
@@ -155,6 +158,9 @@ class SettingsSharedWorkerService {
             if (viewportId && payload) {
               this.handleInsetLog(viewportId, payload as string)
             }
+            break
+          case 'register-inset':
+            if (viewportId) this.sendPushHistory(viewportId)
             break
           case 'inset-scenery-error':
             modService.listSceneryError(payload as SceneryErrorReport)
@@ -495,6 +501,22 @@ class SettingsSharedWorkerService {
 
     this.sentModels.clear()
     this.postMessage({ type: 'aircraft-cleared', payload: null, source: 'main' })
+  }
+
+  /**
+   * Send a new inset, and no other, the earlier samples of the aircraft being pushed back, so that it shows the same tugs.
+   * Nothing is sent without such an aircraft, or while a replay or an opened file plays. The store is read and the message
+   * posted in one go, so that the history stands at one point among the live reports.
+   */
+  private sendPushHistory(viewportId: string): void {
+    if (!isLivePlayback()) return
+    const sentAt = Date.now()
+    const { timelines, getInterpolatedState } = useAircraftTimelineStore.getState()
+    const drawnAt = (callsign: string) => getInterpolatedState(callsign, sentAt)?.displayTime ?? null
+    const aircraft = historiesOfPushes(timelines.values(), drawnAt)
+    if (aircraft.length === 0) return
+    const payload: PushHistory = { sentAt, aircraft }
+    this.postMessage({ type: 'aircraft-history', payload, viewportId, source: 'main' })
   }
 
   /**

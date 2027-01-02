@@ -45,6 +45,7 @@ type SharedWorkerMessageType =
   | 'observations-update' // Raw observations for timeline-based interpolation
   | 'aircraft-removals' // Aircraft that have been removed
   | 'aircraft-cleared' // The main window cleared all its aircraft (no payload)
+  | 'aircraft-history' // Earlier samples of the aircraft being pushed back, for one new inset
   | 'source-drops' // A source's data ended for some aircraft, each with its VATSIM seed
   | 'model-info-update' // Model assignments for callsigns
   | 'settings-update'
@@ -53,7 +54,7 @@ type SharedWorkerMessageType =
   | 'imagery-update'
   | 'airport-update'
   | 'viewport-camera'
-  | 'register-inset'
+  | 'register-inset' // From an inset, and passed on to the main window
   | 'unregister-inset'
   | 'inset-log'
   | 'inset-scenery-error'
@@ -143,6 +144,25 @@ const dataCache = {
 // MESSAGE HANDLING
 // ============================================================================
 
+/**
+ * A new inset (inset → main): it gets the cached data. The main window is told once live reports reach the inset, so that
+ * none falls between them and the history it answers with.
+ */
+function handleRegisterInset(port: MessagePort, viewportId: string | undefined) {
+  if (!viewportId) return
+  const cachedToken = dataCache.cesiumToken ? 'exists' : 'missing'
+  console.log('[SharedWorker] Registering inset:', viewportId, 'cached token:', cachedToken)
+  insetPorts.set(viewportId, port)
+  sendCachedDataToPort(port)
+  mainAppPort?.postMessage({ type: 'register-inset', payload: null, viewportId, timestamp: Date.now() })
+}
+
+/** The history of the aircraft being pushed back (main → one inset): not cached, since it is of this moment */
+function handleAircraftHistory(port: MessagePort, { payload, viewportId, source }: SharedWorkerInboundMessage) {
+  if (!viewportId || (source !== 'main' && port !== mainAppPort)) return
+  insetPorts.get(viewportId)?.postMessage({ type: 'aircraft-history', payload, viewportId, timestamp: Date.now() })
+}
+
 /** The main window cleared its aircraft (main → insets): forget every model, and have each inset empty too */
 function handleAircraftCleared(port: MessagePort, source: SharedWorkerInboundMessage['source']) {
   if (source !== 'main' && port !== mainAppPort) return
@@ -170,18 +190,7 @@ function handleMessage(port: MessagePort, event: MessageEvent<SharedWorkerInboun
 
   switch (type) {
     case 'register-inset':
-      // Register an inset viewport
-      if (viewportId) {
-        console.log(
-          '[SharedWorker] Registering inset:',
-          viewportId,
-          'cached token:',
-          dataCache.cesiumToken ? 'exists' : 'missing',
-        )
-        insetPorts.set(viewportId, port)
-        // Send cached data to newly connected inset
-        sendCachedDataToPort(port)
-      }
+      handleRegisterInset(port, viewportId)
       break
 
     case 'unregister-inset':
@@ -279,6 +288,10 @@ function handleMessage(port: MessagePort, event: MessageEvent<SharedWorkerInboun
 
     case 'aircraft-cleared':
       handleAircraftCleared(port, source)
+      break
+
+    case 'aircraft-history':
+      handleAircraftHistory(port, event.data)
       break
 
     case 'model-info-update':

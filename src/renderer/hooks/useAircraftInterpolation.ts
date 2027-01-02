@@ -134,7 +134,7 @@ function collectTimelineStates(
 ): void {
   // The timeline store handles interpolation uniformly for all sources:
   // - Main app: Uses VATSIM/vNAS/RealTraffic with source-specific display delays
-  // - Insets: Uses broadcast observations (fed from useBroadcastAircraft)
+  // - Insets: Uses broadcast observations (`observations-update`)
   // - Buffer replay: Scrubs through existing timeline with virtual "now" time
   // - Imported replay: Uses loaded snapshots with zero display delay
   // With no reference position (no airport selected yet) nothing is drawn, so nothing is worked out
@@ -297,7 +297,7 @@ export function useAircraftInterpolation(): Map<string, InterpolatedAircraftStat
 
   // Start singleton animation loop (only once, regardless of hook calls)
   // Both main app and insets now run the animation loop - insets use the timeline
-  // store populated by useBroadcastAircraft for smooth interpolation.
+  // store fed with broadcast observations for smooth interpolation.
   useEffect(() => {
     if (!animationLoopRunning) {
       animationLoopRunning = true

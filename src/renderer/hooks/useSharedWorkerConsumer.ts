@@ -8,18 +8,19 @@
  * - Receives Cesium Ion token
  * - Provides state for the inset app to render
  *
- * NOTE: Aircraft data is handled separately by useBroadcastAircraft hook
- * which uses delta-compressed broadcasts via aircraft-broadcast.worker.ts
+ * Aircraft come as the main window's raw reports (`observations-update`), which go into this window's own timeline store
+ * with its removals, source drops and clears. A new inset also gets the earlier samples of the aircraft being pushed back
+ * (`aircraft-history`).
  *
  * @see useSharedWorkerProvider - Provider hook for main app
  * @see shared-data.worker.ts - SharedWorker implementation
- * @see useBroadcastAircraft - Hook for receiving aircraft broadcasts
  */
 
 import { useEffect, useRef, useState } from 'react'
 import { modService } from '@/services/ModService'
 import { useAircraftTimelineStore } from '../stores/aircraftTimelineStore'
 import type { SourceDrop } from '../stores/heldUpdates'
+import type { PushHistory } from '../stores/timeline/pushHistory'
 import type { AircraftMetadata, AircraftObservation } from '../types/aircraft-timeline'
 import type {
   ModelInfoUpdatePayload,
@@ -144,12 +145,88 @@ function handleAircraftCleared(): void {
   modelInfoCache.clear()
 }
 
+/**
+ * Puts the earlier samples of the aircraft being pushed back into the timeline store
+ */
+function handleHistoryForTimeline(history: PushHistory): void {
+  if (!autoFeedToTimeline) return
+  useAircraftTimelineStore.getState().addHistory(history)
+}
+
 // Register the default handlers (always active, will check autoFeedToTimeline flag)
 observationsCallbacks.add(handleObservationsForTimeline)
 dropsCallbacks.add(handleDropsForTimeline)
 removalsCallbacks.add(handleRemovalsForTimeline)
 removalsCallbacks.add(handleRemovalsForModelCache)
 modelInfoCallbacks.add(handleModelInfoForCache)
+
+/** Hands a value to every registered callback */
+function notifyAll<T>(callbacks: Set<(value: T) => void>, value: T): void {
+  for (const callback of callbacks) {
+    callback(value)
+  }
+}
+
+function handleCesiumToken(token: string): void {
+  console.log('[SharedWorkerConsumer] Got cesium-token, callbacks:', tokenCallbacks.size)
+  notifyAll(tokenCallbacks, token)
+}
+
+/**
+ * Passes a message from the SharedWorker on to its callbacks
+ */
+function handleWorkerMessage(event: MessageEvent<SharedWorkerOutboundMessage>): void {
+  const { type, payload } = event.data
+  console.log('[SharedWorkerConsumer] Received message:', type)
+
+  switch (type) {
+    case 'settings-update':
+      notifyAll(settingsCallbacks, payload as SerializedSettings)
+      break
+
+    case 'weather-update':
+      notifyAll(weatherCallbacks, payload as SerializedWeather)
+      break
+
+    case 'cesium-token':
+      handleCesiumToken(payload as string)
+      break
+
+    case 'imagery-update':
+      notifyAll(imageryCallbacks, payload as SerializedImagery)
+      break
+
+    case 'airport-update':
+      notifyAll(airportCallbacks, payload as SerializedAirport | null)
+      break
+
+    case 'observations-update':
+      // Raw observations for timeline-based interpolation
+      notifyAll(observationsCallbacks, payload as ObservationsBatch)
+      break
+
+    case 'source-drops':
+      // The end of a source's data for some aircraft
+      notifyAll(dropsCallbacks, payload as SourceDrop[])
+      break
+
+    case 'aircraft-removals':
+      notifyAll(removalsCallbacks, payload as string[])
+      break
+
+    case 'aircraft-cleared':
+      handleAircraftCleared()
+      break
+
+    case 'aircraft-history':
+      handleHistoryForTimeline(payload as PushHistory)
+      break
+
+    case 'model-info-update':
+      notifyAll(modelInfoCallbacks, (payload as ModelInfoUpdatePayload).models)
+      break
+  }
+}
 
 /**
  * Get or create the singleton SharedWorker connection for insets
@@ -170,80 +247,7 @@ function getSharedWorkerConnection(): { worker: SharedWorker; port: MessagePort 
       sharedWorkerPort = sharedWorker.port
 
       // Handle incoming messages
-      sharedWorkerPort.onmessage = (event: MessageEvent<SharedWorkerOutboundMessage>) => {
-        const { type, payload } = event.data
-        console.log('[SharedWorkerConsumer] Received message:', type)
-
-        switch (type) {
-          // NOTE: 'aircraft-update' removed - aircraft data now comes from useBroadcastAircraft
-
-          case 'settings-update':
-            for (const callback of settingsCallbacks) {
-              callback(payload as SerializedSettings)
-            }
-            break
-
-          case 'weather-update':
-            for (const callback of weatherCallbacks) {
-              callback(payload as SerializedWeather)
-            }
-            break
-
-          case 'cesium-token':
-            console.log('[SharedWorkerConsumer] Got cesium-token, callbacks:', tokenCallbacks.size)
-            for (const callback of tokenCallbacks) {
-              callback(payload as string)
-            }
-            break
-
-          case 'imagery-update':
-            for (const callback of imageryCallbacks) {
-              callback(payload as SerializedImagery)
-            }
-            break
-
-          case 'airport-update':
-            for (const callback of airportCallbacks) {
-              callback(payload as SerializedAirport | null)
-            }
-            break
-
-          case 'observations-update':
-            // Raw observations for timeline-based interpolation
-            for (const callback of observationsCallbacks) {
-              callback(payload as ObservationsBatch)
-            }
-            break
-
-          case 'source-drops':
-            // The end of a source's data for some aircraft
-            for (const callback of dropsCallbacks) {
-              callback(payload as SourceDrop[])
-            }
-            break
-
-          case 'aircraft-removals':
-            // Aircraft removal notifications
-            for (const callback of removalsCallbacks) {
-              callback(payload as string[])
-            }
-            break
-
-          case 'aircraft-cleared':
-            handleAircraftCleared()
-            break
-
-          case 'model-info-update':
-            // Model info updates from main app
-            {
-              const modelPayload = payload as ModelInfoUpdatePayload
-              for (const callback of modelInfoCallbacks) {
-                callback(modelPayload.models)
-              }
-            }
-            break
-        }
-      }
+      sharedWorkerPort.onmessage = handleWorkerMessage
 
       sharedWorkerPort.onmessageerror = (error) => {
         console.error('[SharedWorkerConsumer] Message error:', error)
@@ -288,7 +292,8 @@ export function insetLog(message: string, viewportId?: string): void {
 
 /**
  * State provided to inset consumers
- * NOTE: Aircraft data comes from useBroadcastAircraft hook, not here
+ * Aircraft are not here: they arrive as `observations-update` (and, for a new inset, `aircraft-history`) and go into the
+ * timeline store.
  */
 export interface SharedWorkerConsumerState {
   /** Settings snapshot from main app */

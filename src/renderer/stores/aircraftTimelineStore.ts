@@ -45,6 +45,7 @@ import { isAbsentFromRecording, isBeyondDrawRange } from '@/stores/timeline/fram
 import { lapsesBefore, lapsesBeforeEnds, lapsesBy } from '@/stores/timeline/heldLapses'
 import { interpolateTimeline } from '@/stores/timeline/interpolateTimeline'
 import { forgetReplayOnly } from '@/stores/timeline/loneReport'
+import { admitHistories } from '@/stores/timeline/pushHistory'
 import {
   bufferDurationMs,
   drawnTimelines,
@@ -201,8 +202,11 @@ function skipAircraft(callsign: string, update: FrameUpdate): void {
   update.delaysChanged = true
 }
 
-/** Adds updates to the timelines as `admit` does, in one change of the store. */
-function storeUpdates(batch: HeldUpdate[], admit: (batch: HeldUpdate[], maps: TimelineMaps) => void): void {
+/** Adds updates or histories to the timelines as `admit` does, in one change of the store. */
+function storeUpdates<T extends { callsign: string }>(
+  batch: T[],
+  admit: (batch: T[], maps: TimelineMaps) => void,
+): void {
   const { timelines, dynamicDelays, recentlyRemoved } = useAircraftTimelineStore.getState()
   const updated = { timelines: new Map(timelines), dynamicDelays: new Map(dynamicDelays) }
   admit(batch, updated)
@@ -359,6 +363,10 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     if (observationBroadcastCallback && batch.length > 0) {
       observationBroadcastCallback(batch)
     }
+  },
+
+  addHistory: ({ aircraft }) => {
+    if (isLivePlayback()) storeUpdates(aircraft, admitHistories)
   },
 
   releaseHeldUpdates: () => {

@@ -29,7 +29,8 @@ Inset viewports are additional Cesium viewers that run in **isolated iframes**. 
 |------|---------|
 | `components/Viewport/InsetCesiumViewer.tsx` | Wrapper that creates iframe, handles postMessage communication |
 | `hooks/useInsetBinoculars.ts` | Both sides of an inset's binoculars: the main window's requests and closes, the inset's report |
-| `services/SettingsSharedWorkerService.ts` | Sends settings, weather, token, airport, aircraft observations, removals, clears and model info to insets via SharedWorker |
+| `services/SettingsSharedWorkerService.ts` | Sends settings, weather, token, airport, aircraft observations, removals, clears and model info to insets via SharedWorker, and a new inset's history |
+| `stores/timeline/pushHistory.ts` | Which aircraft a new inset gets the history of, and how a history is merged into a timeline store |
 | `workers/shared-data.worker.ts` | SharedWorker that carries everything between the main window and its insets |
 | `hooks/useInsetTurns.ts`, `utils/insetTurns.ts` | The main window's arbiter that lets insets take turns drawing (see "Taking Turns") |
 
@@ -53,7 +54,7 @@ Inset viewports are additional Cesium viewers that run in **isolated iframes**. 
 
 ## Communication Channels
 
-The main window and its insets share one SharedWorker (`shared-data.worker.ts`). It caches the token, settings, weather, imagery, airport and model info, and sends them to an inset when it registers. Observations are not cached: a new inset's timeline fills as they arrive. The first inset to open resets the cached model info (`aircraft-cleared`), since the worker hears of no removal while there is no inset.
+The main window and its insets share one SharedWorker (`shared-data.worker.ts`). It caches the token, settings, weather, imagery, airport and model info, and sends them to an inset when it registers. Observations are not cached: a new inset's timeline fills as they arrive, except for the aircraft under a push ("A new inset's history"). The first inset to open resets the cached model info (`aircraft-cleared`), since the worker hears of no removal while there is no inset.
 
 ```
 Main App                    SharedWorker                 Inset
@@ -63,6 +64,8 @@ Main App                    SharedWorker                 Inset
    │ weather-update ───────────>│                          │
    │                            │<──────── register-inset  │
    │                            │ (sends cached data) ────>│
+   │<────── register-inset ─────│                          │
+   │ aircraft-history ─────────>│──── aircraft-history ───>│
    │                            │                          │
    │ imagery-update ───────────>│───── imagery-update ────>│
    │ airport-update ───────────>│───── airport-update ────>│
@@ -79,7 +82,8 @@ Main App                    SharedWorker                 Inset
 - `weather-update`: Fog density, visibility, sky obscuration, obscuration kind, cloud layers, wind, precipitation, ground state (`useInsetStoreSync` puts it in the inset's weather store, so its clouds drift with it, from where the main view's stand (see "Cloud drift"), and its rain and snow are drawn, fewer drops in a smaller inset)
 - `imagery-update`: Imagery provider settings
 - `airport-update`: Current airport ICAO, name, position, elevation, time zone (the building lights follow its local hour), tower height (`insetTowerHeight`: the view origin's where the tower position has one) and scenery
-- `register-inset`: Inset registers with viewportId
+- `register-inset`: Inset registers with viewportId; the worker passes it on to the main window
+- `aircraft-history`: Earlier samples of the aircraft being pushed back (`PushHistory`), to one new inset; not cached
 - `observations-update`: Raw aircraft observations with their metadata
 - `aircraft-removals`: Aircraft that have left
 - `source-drops`: A source's data ended for some aircraft (`SourceDrop[]`: callsign, source, VATSIM seed, time); not cached
@@ -128,6 +132,14 @@ useCesiumLabels (postRender callback)
   - Reads sharedInterpolatedStates each frame
   - Draws the labels on the 2D datablock canvas
 ```
+
+### A new inset's history
+
+Without its earlier samples a new inset would find no push in an aircraft first seen in mid-push, or after it with the tug yet to leave. So the worker, having sent a new inset the cached data, passes its `register-inset` on to the main window, which answers that inset alone over the port of the live reports: no report falls between.
+
+`historiesOfPushes` picks each aircraft whose live list holds a push, that a frame drawn now would show, and whose tug is not gone for good. Its history is that list without ADS-B samples, with its metadata. Nothing is sent when there is none, during a replay or with a file open. Other aircraft start without their past.
+
+The inset's `addHistory`, in live playback alone, merges each history past the admission of live reports, for which its samples are too old (`admitHistories`). A sample both hold is there once, and the inset's own copy stays.
 
 ### Source Drops
 
@@ -232,7 +244,7 @@ An inset's `insetLog` (`hooks/useSharedWorkerConsumer.ts`) logs to its own conso
 
 ### Common Issues
 
-1. **No or few aircraft in a new inset**: observations are not cached, so its timeline fills as they arrive.
+1. **No or few aircraft in a new inset**: observations are not cached, so its timeline fills as they arrive; only the aircraft under a push come with their earlier samples.
 
 2. **Static datablocks**: The `useCesiumLabels` hook reads `interpolatedAircraft` in a postRender callback. Ensure the Map is being updated.
 

@@ -32,6 +32,7 @@ export type SharedWorkerMessageType =
   | 'observations-update' // Raw observations for timeline-based interpolation
   | 'aircraft-removals' // Aircraft that have been removed
   | 'aircraft-cleared' // The main window cleared all its aircraft (no payload)
+  | 'aircraft-history' // Earlier samples of the aircraft being pushed back, for one new inset (PushHistory)
   | 'source-drops' // A source's data ended for some aircraft, each with its VATSIM seed (SourceDrop[])
   | 'model-info-update' // Model assignments for callsigns
   | 'settings-update'
@@ -40,7 +41,7 @@ export type SharedWorkerMessageType =
   | 'imagery-update'
   | 'airport-update'
   | 'viewport-camera'
-  | 'register-inset'
+  | 'register-inset' // From an inset, and passed on to the main window
   | 'unregister-inset'
   | 'inset-log' // Log forwarding from inset to main
   | 'inset-scenery-error' // A scenery model error of an inset, for the main window to list (SceneryErrorReport)

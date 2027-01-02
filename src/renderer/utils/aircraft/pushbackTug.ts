@@ -375,6 +375,11 @@ export function phaseOf(found: Push | null, displayTime: number): TugState | nul
   }
 }
 
+/** Whether a found push's tug is gone for good at an instant; one that has yet to appear is not */
+export function isTugGone(push: Push, time: number): boolean {
+  return phaseByClock(push, time) === null || leftByCut(push.cut, time) === 0
+}
+
 /**
  * The aircraft's tug at the displayed instant, reading no sample past PUSH_LOOKAHEAD_MS after it.
  *
