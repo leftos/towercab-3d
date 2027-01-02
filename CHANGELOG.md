@@ -2,6 +2,33 @@
 
 All notable changes to TowerCab 3D will be documented in this file.
 
+## [0.4.1-alpha] - 2027-01-02
+
+### Highlights
+- The new aircraft of FSLTL 1.7.4, such as its A321neo, 777-300ER and Embraers, no longer carry white boxes or float above the ground.
+- FSLTL and AIG aircraft have all their wings, flaps and rudders in place, straight nose wheels, and their wheels on the ground.
+- AIG's business jets and light aircraft no longer fly with chocks, open doors, stairs and tie-down ropes.
+- Your FSLTL and AIG aircraft convert once more after this update, so some show a stand-in for a while.
+
+### Changed
+- Converted FSLTL and AIG models take up over a quarter less disk space, and their paint looks smoother from afar.
+
+### Fixed
+- The new aircraft of FSLTL 1.7.4, such as its A321neo, 777-300ER and Embraers, no longer carry white boxes or float above the ground.
+- The Dash 8, A330, A380 and some other converted aircraft no longer stand up to 0.7 m above the ground.
+- AIG's A380 has a wing on each side again, and its 787, A350, A330, 757 and 777 have all their flaps and slats in place.
+- Rudders, elevators and ailerons of FSLTL and AIG aircraft no longer stand turned to one side.
+- The nose wheel of FSLTL and AIG aircraft now stands straight; on more than a third of the models it was turned to one side.
+- The wheels of FSLTL's new Twin Otter now turn as it taxis.
+- AIG's business jets and light aircraft no longer fly with chocks, open doors, stairs and tie-down ropes.
+- AIG's 787 no longer stands and flies with a flap on each wing turned up.
+- FSLTL's Citation CJ4 and King Air 350 no longer carry a fuel hose and a power cable.
+- AIG's Learjets are now drawn at their real size; they were up to 23% too large.
+- Twelve FSLTL liveries, such as Volaris El Salvador and Sky Express, now show their paint instead of plain grey.
+- AIG's Dash 8-311 and FSLTL's Bonanza now appear in their own paint; their models could not be converted before.
+- Parts of FSLTL and AIG aircraft whose texture is missing are no longer bright magenta: solid parts are grey, see-through ones are left out.
+- An airline's aircraft now wears its normal livery where you have it, not a special one that happened to come first, as with Air Serbia's A320.
+
 ## [0.4.0-alpha] - 2026-12-30
 
 ### Highlights
