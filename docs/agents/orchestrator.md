@@ -27,6 +27,8 @@ Each runs as `pwsh -NoProfile -File tools/gate.ps1 run --log <log> --timeout <n>
 
   A script meant for the Mac mini (Metal) goes under `.tmp/routed/mac/` or `.tmp/routed/metal/` and runs with `--os macos`; elsewhere under `.tmp/routed/` it goes to the Windows builder. The stills script asks for Direct3D 11 and a Windows browser path, so stills on Metal need a copy of it there with `--use-angle=metal` and `TC3D_BROWSER` set.
 
+  A browser a scratch script starts keeps its profile outside `.tmp/routed/`, in the system's temp folder (`mkdtemp`): a profile is large, and its locked files break the transfer.
+
   The one exception: a scratch script that needs this PC's logins or tools (`gh`, a browser sign-in, a local app) goes under `.tmp/<name>/`, outside `.tmp/routed/`, since the builder has none of them. A read-only `gh` probe of a few seconds runs bare, without the gate.
 
   A profiling or timing run holds a builder alone in a critical slot when it can run there (owner): `--slot critical --alone --os windows --reason "<why>" --timeout <at most 600> -- pnpm exec node .tmp/routed/<name>/<script>`; gate allows the pattern `pnpm exec node .tmp/routed/*` for it. Only what needs this PC stays on it: `--slot critical --alone --local` with a `--reason`.
