@@ -72,6 +72,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Insets no longer keep old aircraft when you change the traffic source or open or close a replay file.
 - A crafted link opened on your network can no longer run a stranger's web page as the app and read its settings.
 - A scenery model that fails to load only in an inset is now listed under **Errors** on the **Mods and Scenery** screen.
+- A mod whose manifest.json cannot be read is now listed under **Errors** too, with what is wrong and how to fix it.
+- Mod models saved as .gltf with separate .bin and texture files now load in the desktop app.
 - An airport picked while the camera is still flying is now the one you end at, in the view you left it in.
 - Switching between 3D and the top-down view during a flight now takes effect at the landing.
 - An aircraft followed during a flight no longer changes the view you come back to.

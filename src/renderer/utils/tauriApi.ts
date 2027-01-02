@@ -86,6 +86,9 @@ export async function appDataPath(...segments: string[]): Promise<string> {
   return join(await appDataDir(), ...segments)
 }
 
+/** Why a mod's manifest.json gives no mod, as the host tells it */
+export type ManifestProblem = 'unreadable' | 'byteOrderMark' | 'invalidJson' | 'unknownType' | 'missingType'
+
 /**
  * Discovered mod info from recursive search
  */
@@ -100,8 +103,10 @@ export interface DiscoveredMod {
    * browser, `mods/` and the folder's path under the mods root, `/`-separated with its case kept
    */
   path: string
-  /** Detected mod type: "aircraft", "tower" or "scenery" */
-  modType: 'aircraft' | 'tower' | 'scenery'
+  /** Detected mod type: "aircraft", "tower" or "scenery", or "unknown" with a `problem` */
+  modType: 'aircraft' | 'tower' | 'scenery' | 'unknown'
+  /** What is wrong with the manifest of a mod of an unknown type; the desktop app and the dev server both send it */
+  problem?: ManifestProblem | null
   /** Whether this is inside a git repository */
   isGitRepo: boolean
   /** Name of the git repo folder (if applicable) */

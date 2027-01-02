@@ -15,6 +15,7 @@ import type {
 } from '../types/mod'
 import { getModelFormat, isSupportedModelFormat, SUPPORTED_MODEL_FORMATS } from '../types/mod'
 import type { SceneryErrorReport } from '../types/shared-worker'
+import { MANIFEST_PROBLEMS } from '../utils/manifestProblems'
 import { parseSceneryManifest } from '../utils/sceneryManifest'
 import { convertToAssetUrlSync, type DiscoveredMod, joinPath, modApi } from '../utils/tauriApi'
 import { customVMRService } from './CustomVMRService'
@@ -66,6 +67,14 @@ export interface ModError {
 const MODEL_FILE_TYPES = SUPPORTED_MODEL_FORMATS.join(', ')
 const MODEL_FILE_FIX = `Set modelFile in manifest.json to a model file of one of these types: ${MODEL_FILE_TYPES}.`
 const MODEL_FILE_PROBLEM = 'manifest.json names no model file, or one of a type the app cannot draw'
+
+/** What is wrong with an aircraft manifest that does not say which aircraft the model is for, and what to do about it */
+export const AIRCRAFT_TYPES_FIX = 'Add aircraftTypes to manifest.json, a list of ICAO type codes such as ["B738"].'
+export const AIRCRAFT_TYPES_PROBLEM = 'manifest.json names no aircraft types.'
+
+function namesAircraftTypes({ aircraftTypes }: { aircraftTypes?: unknown }): boolean {
+  return Array.isArray(aircraftTypes) && aircraftTypes.some((type) => typeof type === 'string')
+}
 
 /** What the Errors page says of a mod of the kind "tower", which draws nothing */
 const OLD_TOWER_MOD = {
@@ -442,7 +451,8 @@ class ModService {
 
   /**
    * Read a discovered mod's manifest and load the mod by its type; a failure is listed under Errors
-   * A mod of the kind "tower" is listed there unread, switched off or not
+   * A mod of the kind "tower", or with a problem the host found in its manifest, is listed there unread, switched
+   * off or not
    */
   private async loadDiscoveredMod(modInfo: DiscoveredMod): Promise<void> {
     if (modInfo.modType === 'tower') {
@@ -452,6 +462,11 @@ class ModService {
         type: 'tower',
         gitInfo: gitInfoOf(modInfo),
       })
+      return
+    }
+    if (modInfo.problem) {
+      const { error, fix } = MANIFEST_PROBLEMS[modInfo.problem]
+      this.loadingResult.errors.push(modError(modInfo, error, fix))
       return
     }
 
@@ -559,6 +574,10 @@ class ModService {
     enabled: boolean,
     gitInfo?: ModGitInfo,
   ): Promise<void> {
+    if (!namesAircraftTypes(manifest)) {
+      this.loadingResult.errors.push(modError(modInfo, AIRCRAFT_TYPES_PROBLEM, AIRCRAFT_TYPES_FIX))
+      return
+    }
     if (!manifest.modelFile || !this.validateModelFile(manifest.modelFile)) {
       this.loadingResult.errors.push(modError(modInfo, MODEL_FILE_PROBLEM, MODEL_FILE_FIX))
       return
@@ -574,7 +593,7 @@ class ModService {
     this.loadingResult.aircraft.push({
       id: modInfo.id,
       path: modInfo.path,
-      aircraftTypes: manifest.aircraftTypes || [],
+      aircraftTypes: manifest.aircraftTypes,
       manifest,
       enabled,
       gitInfo,

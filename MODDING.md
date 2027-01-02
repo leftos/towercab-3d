@@ -121,7 +121,7 @@ Share the repository URL with others so they can clone it!
   1. Explicit `"type": "aircraft"` or `"type": "scenery"` field (recommended; required for scenery)
   2. Presence of `aircraftTypes` field → aircraft mod
   3. `"type": "tower"`, or an `airports` field without a `type` → an old tower mod, which is only named under **Errors** (see [Turn an Old Tower Mod Into a Scenery Mod](#turn-an-old-tower-mod-into-a-scenery-mod))
-- A manifest the app cannot parse, or that has no type it knows, is left out without a line under **Errors**. The [scenery checker](#8-check-the-mod) reports it for a folder you name, or for any in `mods` when you name none
+- A manifest that cannot be read, is not JSON, starts with a byte order mark, has an unknown `type`, or has `models`, `airport` or `modelFile` and no type, is listed under **Errors** with its fix, even when switched off. One below a folder that is itself listed, as a mod or under **Errors**, is not listed, nor is other JSON without a type
 - Restart TowerCab 3D after cloning new repos or updating mods
 
 ## Aircraft Mods
@@ -522,7 +522,7 @@ app="/Applications/TowerCab 3D.app/Contents/Resources"
 python3 "$app/resources/check_scenery.py" "$app/mods/MySFO"
 ```
 
-The full form is `check_scenery.py [--strict] [folder ...]`. With no folder, it checks every scenery mod in the app's `mods` folder, and reports any manifest there that the app would leave out without saying so.
+The full form is `check_scenery.py [--strict] [folder ...]`. With no folder, it checks every scenery mod in the app's `mods` folder, and also reports any manifest there that gives the app no mod.
 
 For each model it prints its size, triangles and file size, then what it found, or `OK` when there is no error or warning. These lines are from a small test mod with a fault of each kind:
 
@@ -870,7 +870,7 @@ Click **Mods and Scenery** in the controls bar or the replay bar. In the desktop
 - **Aircraft models**: Lists all aircraft mods with their aircraft types
 - **VMR files**: Shows loaded VMR files and rule counts
 - **Tower positions**: Shows counts of bundled and custom tower positions
-The screen's **Errors** page, with a count in the menu, lists mods that failed to load (bad manifest fields, a model that fails to load, etc.), two scenery mods of your own for one airport that clash, a cab-only mod that is not used, an old tower mod, and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
+The screen's **Errors** page, with a count in the menu, lists mods that failed to load (a broken `manifest.json`, bad manifest fields, a model that fails to load, etc.), two scenery mods of your own for one airport that clash, a cab-only mod that is not used, an old tower mod, and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
 
 ### Enabling/Disabling Mods
 

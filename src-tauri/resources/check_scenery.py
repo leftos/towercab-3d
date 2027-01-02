@@ -475,18 +475,18 @@ def _guarded_manifest(read, folder):
 def _read_manifest_json(folder):
     path = folder / "manifest.json"
     if not path.is_file():
-        return None, ["manifest.json is missing, so the app will not list the mod"]
+        return None, ["manifest.json is missing, so the app will not load the mod"]
     raw = path.read_bytes()
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
-        return None, ["manifest.json is not valid UTF-8, so the app will not list the mod"]
+        return None, ["manifest.json is not valid UTF-8, so the app will not load the mod"]
     if text.startswith("\ufeff"):
-        return None, ["manifest.json starts with a byte order mark, so the app will not list the mod"]
+        return None, ["manifest.json starts with a byte order mark, so the app will not load the mod"]
     try:
         parsed = json.loads(text, parse_constant=_reject_constant)
     except ValueError:
-        return None, ["manifest.json is not valid JSON, so the app will not list the mod"]
+        return None, ["manifest.json is not valid JSON, so the app will not load the mod"]
     return parsed, []
 
 
@@ -505,8 +505,8 @@ def _checked_manifest(folder):
     kind = parsed.get("type", MISSING)
     if kind != "scenery" or not isinstance(kind, str):
         if kind is MISSING:
-            return None, ['manifest.json has no type "scenery", so the app will not list the mod']
-        return None, [f'manifest.json has type {js_shown(kind)}, not "scenery", so the app will not list the mod']
+            return None, ['manifest.json has no type "scenery", so the app will not load the mod']
+        return None, [f'manifest.json has type {js_shown(kind)}, not "scenery", so the app will not load the mod']
     errors, manifest = parse_manifest(parsed)
     if errors:
         return None, errors

@@ -23,10 +23,11 @@ export interface ModErrorEntry {
   guideUrl: string | null
 }
 
-const ERROR_KINDS: Record<ModError['type'], string> = {
+const ERROR_KINDS: Record<ModError['type'], string | null> = {
   aircraft: 'Aircraft model',
   tower: 'Tower mod',
   scenery: 'Scenery',
+  unknown: null,
 }
 
 /**

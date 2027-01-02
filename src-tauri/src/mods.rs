@@ -14,6 +14,20 @@ pub mod tower_positions;
 use crate::normalize_path_string;
 use crate::scenery::{installed_all, store_root, InstalledScenery, OFFICIAL_FOLDER};
 
+/// Why a `manifest.json` gives no mod. A code and no message, so that no host path leaves with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ManifestProblem {
+    /// It could not be read, or is not UTF-8 text
+    Unreadable,
+    ByteOrderMark,
+    InvalidJson,
+    /// Its `type` is none the app knows, or is not text
+    UnknownType,
+    /// It has no `type`, and fields that only a mod's manifest has
+    MissingType,
+}
+
 /// A discovered mod with its path and detected type
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,8 +41,10 @@ pub struct DiscoveredMod {
     /// `mods/.official/{ICAO}/{version}`; the path a remote client is sent in place of `path`
     #[serde(skip)]
     pub mods_path: String,
-    /// Detected mod type: "aircraft", "tower" or "scenery"
+    /// Detected mod type: "aircraft", "tower" or "scenery", or "unknown" with a `problem`
     pub mod_type: String,
+    /// What is wrong with the manifest of a mod of an unknown type; `None` for every other mod
+    pub problem: Option<ManifestProblem>,
     /// Whether this is inside a git repository
     pub is_git_repo: bool,
     /// Name of the git repo folder (if applicable)
@@ -159,7 +175,7 @@ pub fn discover_all_mods(app: tauri::AppHandle) -> Result<Vec<DiscoveredMod>, St
 }
 
 /// The mods in the mods folder, then the official scenery in the store.
-fn discover_mods_in(mods_root: &PathBuf, store_root: &Path) -> Result<Vec<DiscoveredMod>, String> {
+fn discover_mods_in(mods_root: &Path, store_root: &Path) -> Result<Vec<DiscoveredMod>, String> {
     let mut discovered = discover_user_mods(mods_root)?;
     discovered.extend(discover_official_scenery(store_root));
     Ok(discovered)
@@ -190,7 +206,7 @@ fn discover_official_scenery(store_root: &Path) -> Vec<DiscoveredMod> {
 
 /// The mod an installed airport is, when its manifest is that of scenery for `code`.
 fn official_mod(code: &str, scenery: &InstalledScenery) -> Result<DiscoveredMod, String> {
-    let manifest = read_manifest(&scenery.folder)?;
+    let manifest = read_manifest(&scenery.folder).map_err(|e| e.message)?;
     let text = |field: &str| manifest.get(field).and_then(|value| value.as_str());
     if text("type") != Some("scenery") {
         return Err("its manifest is not of type 'scenery'".to_string());
@@ -203,6 +219,7 @@ fn official_mod(code: &str, scenery: &InstalledScenery) -> Result<DiscoveredMod,
         path: normalize_path_string(&scenery.folder),
         mods_path: format!("mods/{}/{}/{}", OFFICIAL_FOLDER, code, scenery.version),
         mod_type: "scenery".to_string(),
+        problem: None,
         is_git_repo: false,
         repo_name: None,
         official: true,
@@ -210,9 +227,9 @@ fn official_mod(code: &str, scenery: &InstalledScenery) -> Result<DiscoveredMod,
 }
 
 /// The mods in the mods folder, by path; none when there is no such folder.
-fn discover_user_mods(mods_root: &PathBuf) -> Result<Vec<DiscoveredMod>, String> {
+fn discover_user_mods(mods_root: &Path) -> Result<Vec<DiscoveredMod>, String> {
     let mut discovered = Vec::new();
-    discover_mods_recursive(mods_root, mods_root, &mut discovered)?;
+    discover_mods_recursive(mods_root, mods_root, false, &mut discovered)?;
 
     // Sort by path for consistent ordering
     discovered.sort_by(|a, b| a.path.cmp(&b.path));
@@ -220,10 +237,11 @@ fn discover_user_mods(mods_root: &PathBuf) -> Result<Vec<DiscoveredMod>, String>
     Ok(discovered)
 }
 
-/// Recursively search for manifest.json files
+/// Recursively search for manifest.json files; `is_inside_mod` says that `dir` or a folder above it was listed
 fn discover_mods_recursive(
-    dir: &PathBuf,
-    mods_root: &PathBuf,
+    dir: &Path,
+    mods_root: &Path,
+    is_inside_mod: bool,
     discovered: &mut Vec<DiscoveredMod>,
 ) -> Result<(), String> {
     let entries = match fs::read_dir(dir) {
@@ -234,87 +252,128 @@ fn discover_mods_recursive(
     for entry in entries.flatten() {
         let path = entry.path();
 
-        // Skip hidden directories (like .git)
-        if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
-            if name.starts_with('.') {
-                continue;
-            }
+        if is_skipped_folder(&path) || !path.is_dir() {
+            continue;
         }
-
-        // Skip tower-positions directory (not a mod, contains position JSON files)
-        if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
-            if name == "tower-positions" {
-                continue;
-            }
-        }
-
-        if path.is_dir() {
-            // Check if this directory contains a manifest.json
-            let manifest_path = path.join("manifest.json");
-            if manifest_path.exists() {
-                // Try to determine mod type from manifest content
-                if let Ok(mod_info) = parse_manifest_for_discovery(&path, mods_root) {
-                    discovered.push(mod_info);
-                }
-            }
-
-            // Continue searching subdirectories
-            discover_mods_recursive(&path, mods_root, discovered)?;
-        }
+        let found = if path.join("manifest.json").exists() {
+            discover_mod(&path, mods_root, is_inside_mod)
+        } else {
+            None
+        };
+        let is_listed = found.is_some();
+        discovered.extend(found);
+        discover_mods_recursive(&path, mods_root, is_inside_mod || is_listed, discovered)?;
     }
 
     Ok(())
 }
 
-/// Read the manifest.json of a mod folder as JSON
-fn read_manifest(mod_dir: &Path) -> Result<serde_json::Value, String> {
-    let content = fs::read_to_string(mod_dir.join("manifest.json"))
-        .map_err(|e| format!("Failed to read manifest: {}", e))?;
-    serde_json::from_str(&content).map_err(|e| format!("Failed to parse manifest: {}", e))
+/// Hidden folders (like .git), and tower-positions, which holds position files and no mod
+fn is_skipped_folder(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with('.') || name == "tower-positions")
 }
 
-/// Parse a manifest.json to determine mod type and extract discovery info
-fn parse_manifest_for_discovery(mod_dir: &Path, mods_root: &Path) -> Result<DiscoveredMod, String> {
-    let manifest = read_manifest(mod_dir)?;
+/// A manifest that gives no mod: what is wrong with it, and the words for the log
+#[derive(Debug)]
+struct ManifestError {
+    /// `None` when the file is not a mod's manifest at all, a web page's for example
+    problem: Option<ManifestProblem>,
+    message: String,
+}
 
-    // Determine mod type:
-    // 1. Check explicit "type" field first (preferred)
-    // 2. Fall back to heuristics based on aircraftTypes/airports fields (never for scenery)
-    let mod_type = if let Some(type_field) = manifest.get("type").and_then(|v| v.as_str()) {
-        match type_field {
-            "aircraft" => "aircraft",
-            // An old tower mod, which the app lists under Errors
-            "tower" => "tower",
-            "scenery" => "scenery",
-            _ => {
-                return Err(format!(
-                    "Invalid mod type: '{}'. Must be 'aircraft' or 'scenery'",
-                    type_field
-                ))
-            }
+impl ManifestError {
+    fn new(problem: ManifestProblem, message: String) -> Self {
+        Self {
+            problem: Some(problem),
+            message,
         }
-    } else if manifest.get("aircraftTypes").is_some() {
-        "aircraft"
-    } else if manifest.get("airports").is_some() {
-        "tower"
-    } else {
-        return Err(
+    }
+}
+
+/// Read the manifest.json of a mod folder as JSON
+fn read_manifest(mod_dir: &Path) -> Result<serde_json::Value, ManifestError> {
+    let content = fs::read_to_string(mod_dir.join("manifest.json")).map_err(|e| {
+        ManifestError::new(
+            ManifestProblem::Unreadable,
+            format!("Failed to read manifest: {}", e),
+        )
+    })?;
+    if content.starts_with('\u{feff}') {
+        return Err(ManifestError::new(
+            ManifestProblem::ByteOrderMark,
+            "Failed to parse manifest: it starts with a byte order mark".to_string(),
+        ));
+    }
+    serde_json::from_str(&content).map_err(|e| {
+        ManifestError::new(
+            ManifestProblem::InvalidJson,
+            format!("Failed to parse manifest: {}", e),
+        )
+    })
+}
+
+/// The mod type a folder's manifest.json gives: its `type`, else what its aircraftTypes or airports field tells
+/// (never scenery)
+fn parse_manifest_for_discovery(mod_dir: &Path) -> Result<&'static str, ManifestError> {
+    let manifest = read_manifest(mod_dir)?;
+    if let Some(type_field) = manifest.get("type") {
+        return match type_field.as_str() {
+            Some("aircraft") => Ok("aircraft"),
+            // An old tower mod, which the app lists under Errors
+            Some("tower") => Ok("tower"),
+            Some("scenery") => Ok("scenery"),
+            other => Err(ManifestError::new(
+                ManifestProblem::UnknownType,
+                format!(
+                    "Invalid mod type: '{}'. Must be 'aircraft' or 'scenery'",
+                    other.map_or_else(|| type_field.to_string(), str::to_string)
+                ),
+            )),
+        };
+    }
+    if manifest.get("aircraftTypes").is_some() {
+        return Ok("aircraft");
+    }
+    if manifest.get("airports").is_some() {
+        return Ok("tower");
+    }
+    let has_mod_field = ["models", "airport", "modelFile"]
+        .iter()
+        .any(|field| manifest.get(field).is_some());
+    Err(ManifestError {
+        problem: has_mod_field.then_some(ManifestProblem::MissingType),
+        message:
             "Unknown mod type: missing 'type' field and no aircraftTypes or airports field found"
                 .to_string(),
-        );
-    };
+    })
+}
 
-    // Check if this is inside a git repo by looking for .git in parent directories
+/// The mod a folder with a manifest.json is, or `None`. A bad manifest gives an entry with its problem, unless the
+/// folder is inside that of another mod, where a manifest need not be a mod's.
+fn discover_mod(mod_dir: &Path, mods_root: &Path, is_inside_mod: bool) -> Option<DiscoveredMod> {
+    let (mod_type, problem) = match parse_manifest_for_discovery(mod_dir) {
+        Ok(mod_type) => (mod_type, None),
+        Err(_) if is_inside_mod => return None,
+        Err(e) => {
+            let problem = e.problem?;
+            tracing::warn!("[Mods] Bad manifest in {:?}: {}", mod_dir, e.message);
+            ("unknown", Some(problem))
+        }
+    };
+    let Some(mods_path) = mods_relative_path(mod_dir, mods_root) else {
+        tracing::warn!("[Mods] Ignoring {:?}: its name is not plain UTF-8", mod_dir);
+        return None;
+    };
     let (is_git_repo, repo_name) = find_git_repo_info(mod_dir, mods_root);
 
-    let mods_path = mods_relative_path(mod_dir, mods_root)
-        .ok_or_else(|| "Mod folder is not a plain path under the mods folder".to_string())?;
-
-    Ok(DiscoveredMod {
+    Some(DiscoveredMod {
         id: mods_path.to_lowercase(),
         path: normalize_path_string(mod_dir),
         mods_path,
         mod_type: mod_type.to_string(),
+        problem,
         is_git_repo,
         repo_name,
         official: false,
@@ -606,7 +665,7 @@ mod tests {
         fs::create_dir_all(&dir).expect("create mod folder");
         fs::write(dir.join("manifest.json"), r#"{"type":"aircraft"}"#).expect("write manifest");
 
-        let found = parse_manifest_for_discovery(&dir, &root);
+        let found = discover_mod(&dir, &root, false);
         if let Err(e) = fs::remove_dir_all(&root) {
             eprintln!("failed to remove temp dir {:?}: {}", root, e);
         }
@@ -615,39 +674,28 @@ mod tests {
         assert_eq!(found.id, "mods/aircraft/b738");
     }
 
-    /// What discovery makes of a mod folder named `name` holding `manifest`.
-    fn discover_manifest(name: &str, manifest: &str) -> Result<DiscoveredMod, String> {
-        let root = std::env::temp_dir().join(format!("tc3d-mods-{}-{}", name, std::process::id()));
-        let dir = root.join(name);
-        fs::create_dir_all(&dir).expect("create mod folder");
-        fs::write(dir.join("manifest.json"), manifest).expect("write manifest");
-
-        let found = parse_manifest_for_discovery(&dir, &root);
-        if let Err(e) = fs::remove_dir_all(&root) {
-            eprintln!("failed to remove temp dir {:?}: {}", root, e);
-        }
-        found
-    }
-
     #[test]
     fn scenery_manifest_is_discovered_as_scenery() {
-        let found = discover_manifest("scenery-ksfo", r#"{"type":"scenery","airport":"KSFO"}"#)
-            .expect("mod is discovered");
+        let root = TempDir::new("mods-scenery");
+        let dir = place_manifest(&root.0, "scenery-ksfo", KSFO_MANIFEST);
+        let found = discover_mod(&dir, &root.0, false).expect("mod is discovered");
         assert_eq!(found.mod_type, "scenery");
         assert_eq!(found.id, "mods/scenery-ksfo");
     }
 
     #[test]
     fn unknown_mod_type_is_refused_naming_the_two_types() {
-        let refused = discover_manifest("boat", r#"{"type":"boat"}"#);
+        let root = TempDir::new("mods-boat");
+        let dir = place_manifest(&root.0, "boat", r#"{"type":"boat"}"#);
+        let refused = parse_manifest_for_discovery(&dir);
         assert_eq!(
-            refused.err().as_deref(),
+            refused.err().map(|e| e.message).as_deref(),
             Some("Invalid mod type: 'boat'. Must be 'aircraft' or 'scenery'")
         );
     }
 
     /// Writes `manifest` into a new folder at `parts` under `root`, and returns the folder.
-    fn place_manifest(root: &Path, parts: &str, manifest: &str) -> PathBuf {
+    fn place_manifest(root: &Path, parts: &str, manifest: impl AsRef<[u8]>) -> PathBuf {
         let dir = parts
             .split('/')
             .fold(root.to_path_buf(), |dir, part| dir.join(part));
@@ -658,6 +706,116 @@ mod tests {
 
     fn ids(found: &[DiscoveredMod]) -> Vec<&str> {
         found.iter().map(|found| found.id.as_str()).collect()
+    }
+
+    /// The id, type and problem of every mod found with each of `manifests` in its folder.
+    fn found_with(manifests: &[(&str, &[u8])]) -> Vec<(String, String, Option<ManifestProblem>)> {
+        let dir = TempDir::new("mods-manifest-problem");
+        let (mods, store) = (dir.0.join("mods"), dir.0.join("no-store"));
+        for (parts, manifest) in manifests {
+            place_manifest(&mods, parts, manifest);
+        }
+        discover_mods_in(&mods, &store)
+            .expect("mods are discovered")
+            .into_iter()
+            .map(|found| (found.id, found.mod_type, found.problem))
+            .collect()
+    }
+
+    fn assert_problem(manifest: &[u8], problem: ManifestProblem) {
+        let expected = (
+            "mods/ksfo".to_string(),
+            "unknown".to_string(),
+            Some(problem),
+        );
+        assert_eq!(found_with(&[("KSFO", manifest)]), [expected]);
+    }
+
+    fn assert_good(manifest: &[u8], mod_type: &str) {
+        let expected = ("mods/koak".to_string(), mod_type.to_string(), None);
+        assert_eq!(found_with(&[("KOAK", manifest)]), [expected]);
+    }
+
+    #[test]
+    fn a_manifest_cut_short_is_invalid_json() {
+        assert_problem(br#"{"type":"scenery","#, ManifestProblem::InvalidJson);
+    }
+
+    #[test]
+    fn a_good_manifest_after_a_byte_order_mark_has_that_problem() {
+        let manifest = format!("\u{feff}{KSFO_MANIFEST}");
+        assert_problem(manifest.as_bytes(), ManifestProblem::ByteOrderMark);
+    }
+
+    #[test]
+    fn a_manifest_that_is_not_utf8_is_unreadable() {
+        assert_problem(b"{\"type\":\"\xff\"}", ManifestProblem::Unreadable);
+    }
+
+    #[test]
+    fn a_type_the_app_does_not_know_is_unknown_also_when_it_is_no_text() {
+        assert_problem(br#"{"type":"boat"}"#, ManifestProblem::UnknownType);
+        assert_problem(br#"{"type":5,"models":[]}"#, ManifestProblem::UnknownType);
+    }
+
+    #[test]
+    fn a_manifest_with_mod_fields_and_no_type_misses_its_type() {
+        assert_problem(
+            br#"{"airport":"KSFO","models":[]}"#,
+            ManifestProblem::MissingType,
+        );
+    }
+
+    #[test]
+    fn json_that_is_no_mod_manifest_is_not_listed() {
+        for manifest in [&br#"{"name":"x","icons":[]}"#[..], b"[]", br#""x""#] {
+            assert_eq!(found_with(&[("page", manifest)]), []);
+        }
+    }
+
+    #[test]
+    fn a_bad_manifest_inside_a_mod_is_not_listed() {
+        let found = found_with(&[("a", KSFO_MANIFEST.as_bytes()), ("a/b", b"not json")]);
+        assert_eq!(found, [("mods/a".to_string(), "scenery".to_string(), None)]);
+    }
+
+    #[test]
+    fn a_bad_manifest_below_one_that_is_no_mods_is_listed() {
+        let page = br#"{"name":"x","icons":[]}"#;
+        let found = found_with(&[("a", page), ("a/b", b"not json")]);
+        let problem = Some(ManifestProblem::InvalidJson);
+        assert_eq!(
+            found,
+            [("mods/a/b".to_string(), "unknown".to_string(), problem)]
+        );
+    }
+
+    #[test]
+    fn a_bad_manifest_below_another_bad_one_is_not_listed() {
+        let found = found_with(&[("a", b"not json"), ("a/b", b"not json")]);
+        let problem = Some(ManifestProblem::InvalidJson);
+        assert_eq!(
+            found,
+            [("mods/a".to_string(), "unknown".to_string(), problem)]
+        );
+    }
+
+    #[test]
+    fn a_bad_manifest_in_a_repository_carries_its_name() {
+        let dir = TempDir::new("mods-bad-in-repo");
+        let (mods, store) = (dir.0.join("mods"), dir.0.join("no-store"));
+        place_manifest(&mods, "repo/scenery/KSFO", "not json");
+        fs::create_dir_all(mods.join("repo/.git")).expect("create git folder");
+        let found = discover_mods_in(&mods, &store).expect("mods are discovered");
+        assert_eq!(ids(&found), ["mods/repo/scenery/ksfo"]);
+        assert_eq!(found[0].problem, Some(ManifestProblem::InvalidJson));
+        assert_eq!(found[0].repo_name.as_deref(), Some("repo"));
+    }
+
+    #[test]
+    fn a_manifest_without_a_type_goes_by_its_airports_or_aircraft_types() {
+        assert_good(br#"{"airports":["KOAK"]}"#, "tower");
+        assert_good(br#"{"aircraftTypes":["B738"]}"#, "aircraft");
     }
 
     const KSFO_MANIFEST: &str = r#"{"type":"scenery","airport":"KSFO"}"#;

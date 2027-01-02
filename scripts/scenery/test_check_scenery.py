@@ -296,35 +296,35 @@ class ModManifestFile(unittest.TestCase):
 
     def test_missing_manifest(self):
         folder = make_mod(self.temp.name)
-        self.assert_error(folder, "manifest.json is missing, so the app will not list the mod")
+        self.assert_error(folder, "manifest.json is missing, so the app will not load the mod")
 
     def test_manifest_not_utf8(self):
         folder = make_mod(self.temp.name, b'{"type":"scenery","name":"\xff"}')
-        self.assert_error(folder, "manifest.json is not valid UTF-8, so the app will not list the mod")
+        self.assert_error(folder, "manifest.json is not valid UTF-8, so the app will not load the mod")
 
     def test_manifest_with_byte_order_mark(self):
         folder = make_mod(self.temp.name, b'\xef\xbb\xbf{"type":"scenery"}')
-        self.assert_error(folder, "manifest.json starts with a byte order mark, so the app will not list the mod")
+        self.assert_error(folder, "manifest.json starts with a byte order mark, so the app will not load the mod")
 
     def test_manifest_not_json(self):
         folder = make_mod(self.temp.name, b'{"type": "scenery",')
-        self.assert_error(folder, "manifest.json is not valid JSON, so the app will not list the mod")
+        self.assert_error(folder, "manifest.json is not valid JSON, so the app will not load the mod")
 
     def test_manifest_nan_and_infinity_are_not_json(self):
         for literal in (b"NaN", b"Infinity", b"-Infinity"):
             with self.subTest(literal.decode()):
                 path = Path(self.temp.name) / literal.decode()
                 folder = make_mod(path, b'{"type":"scenery","name":' + literal + b"}")
-                self.assert_error(folder, "manifest.json is not valid JSON, so the app will not list the mod")
+                self.assert_error(folder, "manifest.json is not valid JSON, so the app will not load the mod")
 
     def test_manifest_wrong_type(self):
         folder = make_mod(self.temp.name, dict(VALID_MANIFEST, type="aircraft"))
-        self.assert_error(folder, 'manifest.json has type "aircraft", not "scenery", so the app will not list the mod')
+        self.assert_error(folder, 'manifest.json has type "aircraft", not "scenery", so the app will not load the mod')
 
     def test_manifest_missing_type(self):
         whole = {key: value for key, value in VALID_MANIFEST.items() if key != "type"}
         folder = make_mod(self.temp.name, whole)
-        self.assert_error(folder, 'manifest.json has no type "scenery", so the app will not list the mod')
+        self.assert_error(folder, 'manifest.json has no type "scenery", so the app will not load the mod')
 
 
 OLD_TOWER_MESSAGE = (
@@ -2039,10 +2039,10 @@ class CommandLine(CheckerCase):
         text = json.dumps(VALID_MANIFEST).encode("utf-8")
         no_type = json.dumps({key: value for key, value in VALID_MANIFEST.items() if key != "type"}).encode("utf-8")
         cases = [
-            (b"\xef\xbb\xbf" + text, "manifest.json starts with a byte order mark, so the app will not list the mod"),
-            (text[:-1], "manifest.json is not valid JSON, so the app will not list the mod"),
-            (no_type, 'manifest.json has no type "scenery", so the app will not list the mod'),
-            (text.replace(b'"scenery"', b'"scenary"'), 'manifest.json has type "scenary", not "scenery", so the app will not list the mod'),
+            (b"\xef\xbb\xbf" + text, "manifest.json starts with a byte order mark, so the app will not load the mod"),
+            (text[:-1], "manifest.json is not valid JSON, so the app will not load the mod"),
+            (no_type, 'manifest.json has no type "scenery", so the app will not load the mod'),
+            (text.replace(b'"scenery"', b'"scenary"'), 'manifest.json has type "scenary", not "scenery", so the app will not load the mod'),
         ]
         installed = self.install_checker(self.root)
         for manifest, message in cases:

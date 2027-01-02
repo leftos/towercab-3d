@@ -18,7 +18,7 @@ import { PassThrough } from 'node:stream'
 import { gzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDevApiHandler, type DevApiOptions, devApiOptionsFromEnv, refuseApiWebSocket } from '../scripts/dev/devApi'
-import { devSceneryRoot } from '../scripts/dev/mods'
+import { type DiscoveredMod, devSceneryRoot } from '../scripts/dev/mods'
 import { devSettingsView, ION_PLACEHOLDER, remoteView } from '../scripts/dev/settingsView'
 
 const STORED_SETTINGS = {
@@ -531,15 +531,17 @@ describe('devApi', () => {
         id: 'mods/tc3d-mod-ksfo/tower/ksfo',
         path: 'mods/tc3d-mod-ksfo/tower/KSFO',
         modType: 'tower',
+        problem: null,
         isGitRepo: true,
         repoName: 'tc3d-mod-ksfo',
         official: false,
       },
-      { id: 'mods/towers/koak', path: 'mods/towers/KOAK', modType: 'tower', isGitRepo: false, repoName: null, official: false },
+      { id: 'mods/towers/koak', path: 'mods/towers/KOAK', modType: 'tower', problem: null, isGitRepo: false, repoName: null, official: false },
       {
         id: 'mods/.official/koak',
         path: `mods/.official/KOAK/${SCENERY_VERSION}`,
         modType: 'scenery',
+        problem: null,
         isGitRepo: false,
         repoName: null,
         official: true,
@@ -548,6 +550,7 @@ describe('devApi', () => {
         id: 'mods/.official/ksfo',
         path: `mods/.official/KSFO/${SCENERY_VERSION}`,
         modType: 'scenery',
+        problem: null,
         isGitRepo: false,
         repoName: null,
         official: true,
@@ -566,16 +569,11 @@ describe('devApi', () => {
       writeFileSync(join(fixture.modsRoot, 'scenery', name, 'manifest.json'), JSON.stringify(manifest))
     }
     const port = await listen(options())
-    const discovered: { id: string }[] = JSON.parse((await send(port, '/api/mods/discover')).body)
-    expect(discovered.filter((mod) => mod.id.startsWith('mods/scenery/'))).toEqual([
-      {
-        id: 'mods/scenery/ksfo',
-        path: 'mods/scenery/KSFO',
-        modType: 'scenery',
-        isGitRepo: false,
-        repoName: null,
-        official: false,
-      },
+    const discovered: DiscoveredMod[] = JSON.parse((await send(port, '/api/mods/discover')).body)
+    expect(discovered.filter((mod) => mod.id.startsWith('mods/scenery/')).map((mod) => [mod.path, mod.modType, mod.problem])).toEqual([
+      ['mods/scenery/KSFO', 'scenery', null],
+      ['mods/scenery/boat', 'unknown', 'unknownType'],
+      ['mods/scenery/untyped', 'unknown', 'missingType'],
     ])
   })
 
@@ -588,6 +586,7 @@ describe('devApi', () => {
         id: 'mods/.official/koak',
         path: `mods/.official/KOAK/${SCENERY_VERSION}`,
         modType: 'scenery',
+        problem: null,
         isGitRepo: false,
         repoName: null,
         official: true,
@@ -596,6 +595,7 @@ describe('devApi', () => {
         id: 'mods/.official/ksfo',
         path: `mods/.official/KSFO/${SCENERY_VERSION}`,
         modType: 'scenery',
+        problem: null,
         isGitRepo: false,
         repoName: null,
         official: true,

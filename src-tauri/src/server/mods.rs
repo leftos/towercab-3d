@@ -13,7 +13,7 @@ use axum::{
 };
 use serde::Serialize;
 
-use crate::mods::{discover_all_mods, find_mods_root, DiscoveredMod};
+use crate::mods::{discover_all_mods, find_mods_root, DiscoveredMod, ManifestProblem};
 use crate::scenery::{served_file, store_root, ServedFile, OFFICIAL_FOLDER};
 
 use super::paths::{resolve_within, ResolveError};
@@ -29,7 +29,8 @@ pub(super) struct ModInfo {
 }
 
 /// A discovered mod as a remote client sees it: `path` is `mods/` and the folder's path under
-/// the mods root (`/`-separated, case kept), and `id` is that lowercased. For `official` scenery
+/// the mods root (`/`-separated, case kept), and `id` is that lowercased. `problem` is a code, never a message, so
+/// that it names no host path. For `official` scenery
 /// `path` is `mods/.official/{ICAO}/{version}`, and `id` leaves out the version. The dev server's
 /// `scripts/dev/mods.ts` sends the same shape without `official`, for the mods folder alone.
 #[derive(Serialize)]
@@ -38,6 +39,7 @@ pub(super) struct RemoteDiscoveredMod {
     id: String,
     path: String,
     mod_type: String,
+    problem: Option<ManifestProblem>,
     is_git_repo: bool,
     repo_name: Option<String>,
     official: bool,
@@ -51,6 +53,7 @@ fn remote_discovered_mods(mods: Vec<DiscoveredMod>) -> Vec<RemoteDiscoveredMod> 
             id: found.id,
             path: found.mods_path,
             mod_type: found.mod_type,
+            problem: found.problem,
             is_git_repo: found.is_git_repo,
             repo_name: found.repo_name,
             official: found.official,
@@ -251,6 +254,7 @@ mod tests {
             mod_type: mod_type.to_string(),
             is_git_repo: false,
             repo_name: None,
+            problem: None,
             official: false,
         }
     }
@@ -262,18 +266,32 @@ mod tests {
             let mods = vec![
                 discovered_mod(&mods_root, &["Aircraft", "B738"], "aircraft"),
                 discovered_mod(&mods_root, &["towers", "KOAK", "KOAK"], "tower"),
+                DiscoveredMod {
+                    problem: Some(ManifestProblem::InvalidJson),
+                    ..discovered_mod(&mods_root, &["scenery", "KSFO"], "unknown")
+                },
             ];
             let reply = serde_json::to_value(remote_discovered_mods(mods)).expect("serialise");
             assert_holds_no_host_path(&reply);
             assert_eq!(
                 entry_keys(&reply),
-                key_set(&["id", "path", "modType", "isGitRepo", "repoName", "official"]),
+                key_set(&[
+                    "id",
+                    "path",
+                    "modType",
+                    "problem",
+                    "isGitRepo",
+                    "repoName",
+                    "official"
+                ]),
                 "a new discover field needs a decision on whether a remote may see it"
             );
             assert_eq!(reply[0]["id"], "mods/aircraft/b738");
             assert_eq!(reply[0]["path"], "mods/Aircraft/B738");
             assert_eq!(reply[1]["id"], "mods/towers/koak/koak");
             assert_eq!(reply[1]["path"], "mods/towers/KOAK/KOAK");
+            assert!(reply[1]["problem"].is_null());
+            assert_eq!(reply[2]["problem"], "invalidJson");
         }
     }
 

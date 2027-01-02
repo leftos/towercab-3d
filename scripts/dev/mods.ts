@@ -4,13 +4,18 @@ import { basename, dirname, extname, join, relative, resolve, sep } from 'node:p
 import { parseSceneryVersion } from '../scenery/publish/version.ts'
 import { withoutIonToken } from './childEnv'
 
+/** Why a `manifest.json` gives no mod (mods.rs `ManifestProblem`): a code, so that no host path leaves with it. */
+type ManifestProblem = 'unreadable' | 'byteOrderMark' | 'invalidJson' | 'unknownType' | 'missingType'
+
 /** A mod folder as `GET /api/mods/discover` lists it (the shape of mods.rs `DiscoveredMod`). */
 export interface DiscoveredMod {
   /** `path` lowercased: how `disabledMods` names the mod. */
   id: string
   /** `mods/` and the folder's path under the mods root, with `/` separators. */
   path: string
-  modType: 'aircraft' | 'tower' | 'scenery'
+  modType: 'aircraft' | 'tower' | 'scenery' | 'unknown'
+  /** What is wrong with the manifest of a mod of an unknown type; null for every other mod. */
+  problem: ManifestProblem | null
   isGitRepo: boolean
   repoName: string | null
   /** Whether this is official scenery from the scenery folder, not a folder the user put in the mods folder. */
@@ -167,6 +172,7 @@ export function discoverOfficialScenery(sceneryRoot: string | null, warn: (messa
       id: `mods/${OFFICIAL_FOLDER}/${name.toLowerCase()}`,
       path: `mods/${OFFICIAL_FOLDER}/${name}/${folder.version}`,
       modType: 'scenery',
+      problem: null,
       isGitRepo: false,
       repoName: null,
       official: true,
@@ -229,12 +235,40 @@ function fileInside(path: string, realRoot: string): string | null {
   return real && statSync(real).isFile() ? real : null
 }
 
-function modType(manifest: Json): DiscoveredMod['modType'] | null {
-  if (manifest.type === 'aircraft' || manifest.type === 'tower' || manifest.type === 'scenery') return manifest.type
-  if (manifest.type !== undefined) return null
-  if ('aircraftTypes' in manifest) return 'aircraft'
-  if ('airports' in manifest) return 'tower'
-  return null
+type ManifestReading = Pick<DiscoveredMod, 'modType' | 'problem'>
+
+/** Fields that only a mod's manifest has, by which one whose author forgot the type is known. */
+const MOD_FIELDS = ['models', 'airport', 'modelFile']
+
+function broken(problem: ManifestProblem): ManifestReading {
+  return { modType: 'unknown', problem }
+}
+
+function readingOfJson(manifest: Json): ManifestReading | null {
+  const { type } = manifest
+  if (type === 'aircraft' || type === 'tower' || type === 'scenery') return { modType: type, problem: null }
+  if (type !== undefined) return broken('unknownType')
+  if ('aircraftTypes' in manifest) return { modType: 'aircraft', problem: null }
+  if ('airports' in manifest) return { modType: 'tower', problem: null }
+  return MOD_FIELDS.some((field) => field in manifest) ? broken('missingType') : null
+}
+
+/** The type a manifest gives its mod, or its problem; null for JSON that is no mod's manifest. */
+function readingOfManifest(manifestPath: string): ManifestReading | null {
+  let text: string
+  try {
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(manifestPath))
+  } catch {
+    return broken('unreadable')
+  }
+  if (text.startsWith('\ufeff')) return broken('byteOrderMark')
+  let manifest: unknown
+  try {
+    manifest = JSON.parse(text)
+  } catch {
+    return broken('invalidJson')
+  }
+  return isObject(manifest) ? readingOfJson(manifest) : null
 }
 
 /** The git repository folder holding `dir`, looked for from `dir` up to (not including) the root. */
@@ -245,55 +279,58 @@ function gitRepoName(dir: string, realRoot: string): string | null {
   return null
 }
 
-function readDiscoveredMod(dir: string, realRoot: string): DiscoveredMod | null {
+/** The mod a folder is; a bad manifest is left out in the folder of another mod, where it need not be a mod's. */
+function readDiscoveredMod(dir: string, realRoot: string, isInsideMod: boolean): DiscoveredMod | null {
   const manifestPath = join(dir, 'manifest.json')
   if (!existsSync(manifestPath)) return null
-  let manifest: unknown
-  try {
-    manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-  } catch {
-    // The desktop app skips a mod whose manifest does not parse; so does the dev server.
-    return null
-  }
-  const type = isObject(manifest) ? modType(manifest) : null
-  if (!type) return null
+  const reading = readingOfManifest(manifestPath)
+  if (!reading || (reading.problem && isInsideMod)) return null
   const repoName = gitRepoName(dir, realRoot)
   const path = `mods/${relative(realRoot, dir).split(sep).join('/')}`
   return {
     id: path.toLowerCase(),
     path,
-    modType: type,
+    ...reading,
     isGitRepo: repoName !== null,
     repoName,
     official: false,
   }
 }
 
-function discoverUnder(dir: string, realRoot: string, visited: Set<string>, found: DiscoveredMod[]): void {
-  let entries: Dirent[]
+/** The entries of a folder; none of one that cannot be listed, which the desktop app skips too. */
+function entriesOf(dir: string): Dirent[] {
   try {
-    entries = readdirSync(dir, { withFileTypes: true })
+    return readdirSync(dir, { withFileTypes: true })
   } catch (error) {
-    // The desktop app skips a folder it cannot list; so does the dev server.
-    if (isMissingEntry(error) || (error as NodeJS.ErrnoException).code === 'EACCES') return
+    if (isMissingEntry(error) || (error as NodeJS.ErrnoException).code === 'EACCES') return []
     throw error
   }
-  for (const entry of entries) {
+}
+
+function discoverUnder(
+  dir: string,
+  realRoot: string,
+  visited: Set<string>,
+  found: DiscoveredMod[],
+  isInsideMod: boolean,
+): void {
+  for (const entry of entriesOf(dir)) {
     if (entry.name.startsWith('.') || entry.name === 'tower-positions') continue
     const child = join(dir, entry.name)
     const real = folderInside(child, realRoot)
     if (!real || visited.has(real)) continue
     visited.add(real)
-    const mod = readDiscoveredMod(child, realRoot)
+    const mod = readDiscoveredMod(child, realRoot, isInsideMod)
     if (mod) found.push(mod)
-    discoverUnder(child, realRoot, visited, found)
+    discoverUnder(child, realRoot, visited, found, isInsideMod || mod !== null)
   }
 }
 
 /**
  * Every folder under the mods root holding a `manifest.json`, as mods.rs `discover_all_mods` finds
  * them: dot-folders and `tower-positions` skipped, the type taken from the manifest's `type`, else
- * `aircraftTypes`, else `airports` (scenery needs the explicit `type`). Links and junctions are followed only to folders inside the root,
+ * `aircraftTypes`, else `airports` (scenery needs the explicit `type`). A bad manifest is listed with its
+ * `problem`, unless a folder above it is listed. Links and junctions are followed only to folders inside the root,
  * and paths are given relative to it, so no host path leaves the server. The official scenery of
  * `sceneryRoot` follows the user's mods, by code, as the desktop app lists it.
  */
@@ -304,7 +341,7 @@ export function discoverMods(
 ): DiscoveredMod[] {
   const realRoot = realFolder(modsRoot)
   const found: DiscoveredMod[] = []
-  if (realRoot) discoverUnder(realRoot, realRoot, new Set([realRoot]), found)
+  if (realRoot) discoverUnder(realRoot, realRoot, new Set([realRoot]), found, false)
   found.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   return [...found, ...discoverOfficialScenery(sceneryRoot, warn)]
 }
