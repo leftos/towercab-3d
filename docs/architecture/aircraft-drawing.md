@@ -162,6 +162,10 @@ It keeps the time of each callsign's last move, so that an aircraft that waits k
 - `runwayUnder` reaches a margin given by the caller past the pavement. `isOnRunway` reaches much farther and takes in hold lines and parallel taxiways at small fields.
 - A track that is not known, and that of a standing aircraft, falls back to the heading. Give `track` as null where there is none.
 
+Where each light of a converted model sits comes from its MSFS package. `aircraftLightsOf` (`services/aircraftLights.ts`) asks the host for the light lines and the datum, and `utils/aircraft/lightLines.ts` gives each its kind, colour and place.
+
+A light at a position needs the datum and is scaled as the model's `model_scale` node is. A light at a node takes the model file's spelling of the name, and is dropped when the file has no such node.
+
 ## Coordinate Transform Pipeline
 
 ```
