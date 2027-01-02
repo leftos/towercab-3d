@@ -1,6 +1,6 @@
 # ADS-B stage 2: how the source is drawn
 
-Design of TC3D-897 (ADS-B stage 2: draw the source with a fixed delay and hold silent aircraft), part of [adsb-fi.md](adsb-fi.md).
+Design of TC3D-897 (ADS-B stage 2: draw the source with a fixed delay and hold silent aircraft), part of [adsb-fi.md](../adsb-fi.md).
 
 Read against X:/dev/towercab-3d, main, 24ba5c07ef. ST = src/renderer/stores/timeline. SR = src/renderer. Nothing was run in the app: what the current code does is read from the source, and the distances are arithmetic.
 
